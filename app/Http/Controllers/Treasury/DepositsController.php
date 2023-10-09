@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Http\Controllers\Treasury;
+
+use App\Http\Controllers\Controller;
+use App\Models\Deposits;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+class DepositsController extends Controller
+{
+    //
+
+    public function resultChecker($result)
+    {
+
+        if ($result != null) {
+            if (is_object($result)) {
+                if (!empty(get_object_vars($result))) {
+                    return response()->json($result);
+                } elseif (count($result) > 0) {
+                    // If $result is an array and it's not empty, you can return it here.
+                    return response()->json($result);
+                } else {
+                    return response()->json(["message" => "No Record Found"], 400);
+                }
+            }
+        }
+        // If $result is null, an empty array, or an empty object, return "No Record Found."
+        return response()->json(["message" => "No Record Found"], 400);
+    }
+
+    public function rules()
+    {
+        return [
+            'brcode' => 'required|max:255',
+            'acctcode' => 'required|max:255',
+            'amount' => 'required|max:255',
+            'collectiondate' => 'required|max:255',
+            'depositdate' => 'required|max:255',
+        ];
+    }
+
+    public function message()
+    {
+        return [
+            'brcode.required' => 'BrCode is requiried',
+            'acctcode.required' => 'Account Code is required',
+            'amount.required' => 'Amount is requiried',
+            'collectiondate.required' => 'Collection Date is requiried',
+            'depositdate.required' => 'Deposit Date is requiried',
+        ];
+    }
+
+    public function getDeposits()
+    {
+        $deposits = Deposits::all();
+        return $this->resultChecker($deposits);
+    }
+
+    public function getDeposit($id)
+    {
+        $deposit = Deposits::find($id);
+        return $this->resultChecker($deposit);
+    }
+
+    public function store(Request $request)
+    {
+        $validate = Validator::make($request->all(), $this->rules(), $this->message());
+
+        if ($validate->fails()) {
+            return response()->json(['message' => $validate->errors()->first()], 400);
+        }
+        $deposit = Deposits::create([
+            'brcode' => $request->brcode,
+            'acctcode' => $request->acctcode,
+            'amount' => $request->amount,
+            'collectiondate' => $request->collectiondate,
+            'depositdate' => $request->depositdate,
+            'remarks' => $request->remarks,
+        ]);
+
+        if ($deposit) {
+            return response()->json(['message' => 'New Bank Saved Succesfully']);
+        }
+        return response()->json(['message' => 'Error Saving'], 400);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $validate = Validator::make($request->all(), $this->rules(), $this->message());
+
+        if ($validate->fails()) {
+            return response()->json(['message' => $validate->errors()->first()], 400);
+        }
+
+        $deposit = Deposits::find($id);
+
+        if ($deposit) {
+            $updated = $deposit->update([
+                'brcode' => $request->brcode,
+                'acctcode' => $request->acctcode,
+                'amount' => $request->amount,
+                'collectiondate' => $request->collectiondate,
+                'depositdate' => $request->depositdate,
+                'remarks' => $request->remarks,
+            ]);
+
+            if ($updated) {
+                return response()->json(['message' => 'Bank Deposit Updated Succesfully']);
+            }
+            return response()->json(['message' => 'Error Updating'], 400);
+        }
+        return response()->json(['message' => 'Record Not Found'], 400);
+    }
+
+}
