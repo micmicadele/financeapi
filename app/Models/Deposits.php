@@ -11,6 +11,7 @@ class Deposits extends Model
 
     protected $table = "trea_tbl_deposits";
     public $primaryKey = "uid";
+    public $timestamps = false;
     public $fillable = [
         'brcode',
         'acctcode',
