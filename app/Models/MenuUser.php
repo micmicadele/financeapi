@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class MenuUser extends Model
 {
     use HasFactory;
+    protected $connection = 'sqlsrv';
     protected $table = "menu_user";
     public $fillable = [
         'EmpId',

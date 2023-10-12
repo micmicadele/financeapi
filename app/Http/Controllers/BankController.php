@@ -93,7 +93,7 @@ class BankController extends Controller
             'BegBal' => $request->BegBal,
             'accttype' => $request->accttype,
             'bankbranch' => $request->bankbranch,
-            'begbalsetupdate' => $request->begbalsetupdate,
+            'begbalsetupdate' => date('Y-m-d'),
         ]);
 
         if ($bank) {
@@ -123,7 +123,7 @@ class BankController extends Controller
                 'BegBal' => $request->BegBal,
                 'accttype' => $request->accttype,
                 'bankbranch' => $request->bankbranch,
-                'begbalsetupdate' => $request->begbalsetupdate,
+                'begbalsetupdate' => date('Y-m-d'),
             ]);
 
             if ($updated) {

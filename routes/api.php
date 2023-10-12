@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BranchController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -20,3 +21,10 @@ require __DIR__ . "/finance_accounting_api.php";
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
+
+Route::group(
+    ['prefix' => 'branch'],
+    function () {
+        Route::get('/', [BranchController::class, 'getBranches']);
+    }
+);

@@ -17,6 +17,7 @@ class User extends Authenticatable
      *
      * @var array<int, string>
      */
+    protected $connection = 'sqlsrv';
     protected $fillable = [
         'name',
         'email',
