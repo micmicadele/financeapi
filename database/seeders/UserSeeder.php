@@ -21,6 +21,7 @@ class UserSeeder extends Seeder
             'suffix' => '',
             'role' => 'admin',
             'status' => '1', //active
+            'brcode' => '001',
         ]);
     }
 }

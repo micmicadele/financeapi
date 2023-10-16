@@ -18,5 +18,6 @@ class Users extends Model
         'suffix',
         'role',
         'status',
+        'brcode',
     ];
 }
