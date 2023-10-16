@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
+use App\Models\Bank;
 use App\Models\Deposits;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -54,13 +55,24 @@ class DepositsController extends Controller
 
     public function getDeposits()
     {
-        $deposits = Deposits::all();
+        // $deposits = Deposits::all();
+        $deposits = Deposits::select('trea_tbl_deposits.*', 'trea_tbl_banks.bankbranch', 'trea_lib_banks.bankname')
+            ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
+            ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+
+            ->get();
+
         return $this->resultChecker($deposits);
     }
 
     public function getDeposit($id)
     {
-        $deposit = Deposits::find($id);
+        // $deposit = Deposits::find($id);
+        $deposit = Deposits::select('trea_tbl_deposits.*', 'trea_tbl_banks.bankbranch', 'trea_lib_banks.bankname')
+            ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
+            ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+            ->where('trea_tbl_deposits.uid', '=', $id)
+            ->first();
         return $this->resultChecker($deposit);
     }
 
@@ -112,6 +124,15 @@ class DepositsController extends Controller
             return response()->json(['message' => 'Error Updating'], 400);
         }
         return response()->json(['message' => 'Record Not Found'], 400);
+    }
+
+    public function getBankAccount($id)
+    {
+        $banks = Bank::select('trea_tbl_banks.bankbranch', 'trea_tbl_banks.acctcode', 'trea_lib_banks.bankname')
+            ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+            ->where('brcode', '=', $id)
+            ->get();
+        return $this->resultChecker($banks);
     }
 
 }

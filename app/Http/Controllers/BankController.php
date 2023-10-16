@@ -64,7 +64,16 @@ class BankController extends Controller
 
     public function getBanks()
     {
-        $banks = Bank::all();
+
+        // $banks = Bank::join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+        //     ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', )
+        //     ->get();
+
+        $banks = Bank::join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
+            ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc')
+            ->get();
+
         return $this->resultChecker($banks);
     }
 
@@ -93,7 +102,7 @@ class BankController extends Controller
             'BegBal' => $request->BegBal,
             'accttype' => $request->accttype,
             'bankbranch' => $request->bankbranch,
-            'begbalsetupdate' => $request->begbalsetupdate,
+            'begbalsetupdate' => date('Y-m-d'),
         ]);
 
         if ($bank) {
@@ -123,7 +132,7 @@ class BankController extends Controller
                 'BegBal' => $request->BegBal,
                 'accttype' => $request->accttype,
                 'bankbranch' => $request->bankbranch,
-                'begbalsetupdate' => $request->begbalsetupdate,
+                'begbalsetupdate' => date('Y-m-d'),
             ]);
 
             if ($updated) {

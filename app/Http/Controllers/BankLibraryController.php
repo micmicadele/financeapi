@@ -52,6 +52,11 @@ class BankLibraryController extends Controller
     {
         //
         $banks = BankList::all();
+
+        // $banks = BankList::select()
+        //     ->join('lbBranch', 'lbBranch.BrCode','=','')
+        //     ->get();
+
         return $this->resultChecker($banks);
     }
 

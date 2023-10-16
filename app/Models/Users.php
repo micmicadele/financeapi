@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Users extends Model
 {
     use HasFactory;
+    protected $connection = 'sqlsrv';
     protected $table = "users";
     public $fillable = [
         'EmpId',
@@ -17,5 +18,6 @@ class Users extends Model
         'suffix',
         'role',
         'status',
+        'brcode',
     ];
 }

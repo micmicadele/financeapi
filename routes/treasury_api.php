@@ -37,6 +37,7 @@ Route::group(
 Route::group(
     ['prefix' => 'deposit'],
     function () {
+        Route::get('account/{id}', [DepositsController::class, 'getBankAccount']);
         Route::post('/', [DepositsController::class, 'store']);
         Route::get('/', [DepositsController::class, 'getDeposits']);
         Route::get('/{id}', [DepositsController::class, 'getDeposit']);
