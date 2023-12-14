@@ -44,3 +44,10 @@ Route::group(
         Route::put('/{id}', [DepositsController::class, 'update']);
     }
 );
+
+Route::group(
+    ['prefix' => 'dashboard'],
+    function () {
+        Route::get('report', [DepositsController::class, 'getReport']);
+    }
+);

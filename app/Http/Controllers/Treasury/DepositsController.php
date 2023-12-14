@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Bank;
 use App\Models\Deposits;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class DepositsController extends Controller
@@ -132,6 +133,18 @@ class DepositsController extends Controller
             ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
             ->where('brcode', '=', $id)
             ->get();
+        return $this->resultChecker($banks);
+    }
+
+    public function getReport()
+    {
+        $banks = Deposits::select('trea_tbl_banks.*', 'trea_tbl_deposits.*', DB::raw("CONCAT(trea_lib_banks.bankinitial, ' - ', lbBranch.BrLoc) AS depository_banks"))
+            ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
+            ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+            ->join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
+            ->orderBy('depository_banks', 'asc')
+            ->get();
+
         return $this->resultChecker($banks);
     }
 
