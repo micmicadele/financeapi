@@ -70,7 +70,7 @@ class DepositsController extends Controller
     public function getDeposit($id)
     {
         // $deposit = Deposits::find($id);
-        $deposit = Deposits::select('trea_tbl_deposits.*', 'trea_tbl_banks.bankbranch', 'trea_lib_banks.bankname')
+        $deposit = Deposits::select('trea_tbl_deposits.*', 'trea_tbl_banks.bankbranch', 'trea_lib_banks.bankname', 'trea_tbl_banks.acctnumber')
             ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
             ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
             ->where('trea_tbl_deposits.uid', '=', $id)
@@ -143,8 +143,8 @@ class DepositsController extends Controller
             ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
             ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
             ->join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
-        // trea_tbl_deposits
             ->orderBy('depository_banks', 'asc')
+
             ->get();
 
         return $this->resultChecker($banks);
