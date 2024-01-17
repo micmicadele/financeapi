@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Controllers\Helpers;
+
+use App\Http\Controllers\Controller;
+use DateTime;
+
+class DateHelperCtrl extends Controller
+{
+    //
+    public function dateRangeHandler(object $data)
+    {
+        //define post data
+        $year = (int) $data->yr;
+        $month = $data->mnth;
+
+        //date range (start and end) on chosen month
+        $start_period =  date('Y-m-01', strtotime($year . '-' . $month . '-' . '01'));
+        $end_period =  date('Y-m-t', strtotime($start_period));
+
+        //return object
+        return (object) ['start_period' => $start_period, 'end_period' => $end_period];
+    }
+
+    public function getInfoBetweenDate(object $data)
+    {
+        $start_date = new DateTime($data->start_period);
+        $end_date = new DateTime($data->end_period);
+
+        $date_data = $start_date->diff($end_date);
+
+        return $date_data;
+    }
+}
