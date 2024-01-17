@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Models\Bank;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+class BankController extends Controller
+{
+    //
+
+    public function resultChecker($result)
+    {
+
+        if ($result != null) {
+            if (is_object($result)) {
+                if (!empty(get_object_vars($result))) {
+                    return response()->json($result);
+                } elseif (count($result) > 0) {
+                    // If $result is an array and it's not empty, you can return it here.
+                    return response()->json($result);
+                } else {
+                    return response()->json(["message" => "No Record Found"], 400);
+                }
+            }
+        }
+        // If $result is null, an empty array, or an empty object, return "No Record Found."
+        return response()->json(["message" => "No Record Found"], 400);
+    }
+
+    public function rules()
+    {
+        return [
+            'brcode' => 'required',
+            'company' => 'required',
+            'acctcode' => 'required',
+            'acctname' => 'required',
+            'acctnumber' => 'required',
+            'bankid' => 'required',
+            'BegBal' => 'required',
+            'accttype' => 'required',
+            'bankbranch' => 'required',
+            // 'begbalsetupdate' => 'required',
+        ];
+    }
+
+    public function message()
+    {
+        return [
+            'brcode.required' => 'Company Branch is required',
+            'company.required' => 'Company is required',
+            'acctcode.required' => 'Account Code is required',
+            'acctname.required' => 'Account Name is required',
+            'acctnumber.required' => 'Account Number is required',
+            'bankid.required' => 'Bank is required',
+            'BegBal.required' => 'Begining Balance is required',
+            'accttype.required' => 'Account Type is required',
+            'bankbranch.required' => 'Bank Branch is required',
+            // 'begbalsetupdate.required' => 'data is required',
+        ];
+    }
+
+    public function getBanks()
+    {
+
+        // $banks = Bank::join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+        //     ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', )
+        //     ->get();
+
+        $banks = Bank::join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
+            ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc')
+            ->get();
+
+        return $this->resultChecker($banks);
+    }
+
+    public function getBank($id)
+    {
+        $bank = Bank::find($id);
+        return $this->resultChecker($bank);
+    }
+
+    public function store(Request $request)
+    {
+
+        $validate = Validator::make($request->all(), $this->rules(), $this->message());
+
+        if ($validate->fails()) {
+            return response()->json(['message' => $validate->errors()->first()], 400);
+        }
+
+        $bank = Bank::create([
+            'brcode' => $request->brcode,
+            'company' => $request->company,
+            'acctcode' => $request->acctcode,
+            'acctname' => $request->acctname,
+            'acctnumber' => $request->acctnumber,
+            'bankid' => $request->bankid,
+            'BegBal' => $request->BegBal,
+            'accttype' => $request->accttype,
+            'bankbranch' => $request->bankbranch,
+            'begbalsetupdate' => date('Y-m-d'),
+        ]);
+
+        if ($bank) {
+            return response()->json(['message' => 'New Bank Saved Succesfully']);
+        }
+        return response()->json(['message' => 'Error Saving'], 400);
+
+    }
+
+    public function update(Request $request, $id)
+    {
+        $validate = Validator::make($request->all(), $this->rules(), $this->message());
+
+        if ($validate->fails()) {
+            return response()->json(['message' => $validate->errors()->first()], 400);
+        }
+
+        $bank = Bank::find($id);
+        if ($bank) {
+            $updated = $bank->update([
+                'brcode' => $request->brcode,
+                'company' => $request->company,
+                'acctcode' => $request->acctcode,
+                'acctname' => $request->acctname,
+                'acctnumber' => $request->acctnumber,
+                'bankid' => $request->bankid,
+                'BegBal' => $request->BegBal,
+                'accttype' => $request->accttype,
+                'bankbranch' => $request->bankbranch,
+                'begbalsetupdate' => date('Y-m-d'),
+            ]);
+
+            if ($updated) {
+                return response()->json(['message' => 'Bank Updated Succesfully']);
+            }
+            return response()->json(['message' => 'Error Updating'], 400);
+        }
+        return response()->json(['message' => 'Record Not Found'], 400);
+
+    }
+}

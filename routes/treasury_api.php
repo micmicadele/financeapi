@@ -1,0 +1,53 @@
+<?php
+
+use App\Http\Controllers\BankController;
+use App\Http\Controllers\BankLibraryController;
+use App\Http\Controllers\Treasury\DepositsController;
+use App\Http\Controllers\UsersController;
+use Illuminate\Support\Facades\Route;
+
+Route::group(
+    ['prefix' => 'user'],
+    function () {
+        Route::get('menu/{id}', [UsersController::class, 'getUserMenu']);
+        Route::get('/{id}', [UsersController::class, 'getUserInfo']);
+    }
+);
+
+Route::group(
+    ['prefix' => 'bank'],
+    function () {
+        Route::post('/', [BankController::class, 'store']);
+        Route::get('/', [BankController::class, 'getBanks']);
+        Route::get('/{id}', [BankController::class, 'getBank']);
+        Route::put('/{id}', [BankController::class, 'update']);
+    }
+);
+
+Route::group(
+    ['prefix' => 'profiling'],
+    function () {
+        Route::post('bank', [BankLibraryController::class, 'store']);
+        Route::get('bank', [BankLibraryController::class, 'index']);
+        Route::get('bank/{id}', [BankLibraryController::class, 'show']);
+        Route::put('bank/{id}', [BankLibraryController::class, 'update']);
+    }
+);
+
+Route::group(
+    ['prefix' => 'deposit'],
+    function () {
+        Route::get('account/{id}', [DepositsController::class, 'getBankAccount']);
+        Route::post('/', [DepositsController::class, 'store']);
+        Route::get('/', [DepositsController::class, 'getDeposits']);
+        Route::get('/{id}', [DepositsController::class, 'getDeposit']);
+        Route::put('/{id}', [DepositsController::class, 'update']);
+    }
+);
+
+Route::group(
+    ['prefix' => 'dashboard'],
+    function () {
+        Route::get('report', [DepositsController::class, 'getReport']);
+    }
+);
