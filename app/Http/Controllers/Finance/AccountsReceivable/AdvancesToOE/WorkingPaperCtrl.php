@@ -15,13 +15,22 @@ use Illuminate\Support\Facades\DB;
 
 class WorkingPaperCtrl extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+
+    public function getBranchDetails(string $br_code)
     {
-        //
+
+        $branch_details = LBBranch::find($br_code);
+
+        return $branch_details;
     }
+
+    public function getAccountDetails(string $account_code)
+    {
+        $account_details = LBCoa::find($account_code);
+
+        return $account_details;
+    }
+
 
     public function getEmployeeData(object $data)
     {
@@ -112,21 +121,6 @@ class WorkingPaperCtrl extends Controller
         return $sum_val;
     }
 
-    public function getBranchDetails(string $br_code)
-    {
-
-        $branch_details = LBBranch::find($br_code);
-
-        return $branch_details;
-    }
-
-    public function getAccountDetails(string $account_code)
-    {
-        $account_details = LBCoa::find($account_code);
-
-        return $account_details;
-    }
-
     public function print(Request $request)
     {
         $advances = array();
@@ -162,7 +156,7 @@ class WorkingPaperCtrl extends Controller
 
                         $data = (array) [
                             'uid' => $value_2['uid'],
-                            'refdate' => date("m-d-Y", strtotime($value_2['refdate'])),
+                            'refdate' => $value_2['refdate'],
                             'refno' => trim($value_2['refno']),
                             'particulars' => trim($value_2['particulars']),
                         ];
@@ -176,8 +170,9 @@ class WorkingPaperCtrl extends Controller
                 }
             }
         }
+        return ['header' => $header, 'body' => $advances];
 
-        $pdf = Pdf::loadView('Finance.PrintingForms.AccountsReceivable.workingpaper', ['header' => $header, 'body' => $advances])->setPaper('legal', 'landscape');
-        return $pdf->stream('workingpaper_' . $date_periods->end_period . ".pdf");
+        // $pdf = Pdf::loadView('Finance.PrintingForms.AccountsReceivable.workingpaper', ['header' => $header, 'body' => $advances])->setPaper('legal', 'landscape');
+        // return $pdf->stream('workingpaper_' . $date_periods->end_period . ".pdf");
     }
 }
