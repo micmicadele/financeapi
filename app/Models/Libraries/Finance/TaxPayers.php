@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Models\Libraries\Finance;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class TaxPayers extends Model
+{
+    use HasFactory;
+    protected $table = "tTaxPayer";
+    protected $primaryKey = 'tin';
+    protected $connection = 'sqlsrv';
+
+    protected $fillable = [
+        'TIN',
+        'TIN1',
+        'TIN2',
+        'LastName',
+        'FirstName',
+        'MiddleName',
+        'Suffix',
+        'RegName',
+        'Address1',
+        'Address2',
+        'zipcode',
+        'Individual',
+        'purctype',
+        'atc_code',
+        'Remarks',
+        'vat',
+        'encodedby',
+        'status',
+    ];
+
+    public $timestamps = false;
+}

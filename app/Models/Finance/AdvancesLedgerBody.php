@@ -11,5 +11,18 @@ class AdvancesLedgerBody extends Model
     protected $table = 'tAdvLedgerBody';
     protected $connection = 'sqlsrv';
 
+    protected $fillable = [
+        "myuid",
+        "refdates",
+        "refnos",
+        "refdoc",
+        "remarks",
+        "begbal",
+        "debit",
+        "credit",
+        "endbal",
+        "cutoffdate"
+    ];
+
     public $timestamps = false;
 }
