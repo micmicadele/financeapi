@@ -29,8 +29,19 @@ class ForwardedBalanceCtrl extends Controller
     public function checkIfAdvancesExist(object $data)
     {
 
+        $data = AdvancesLedgerHead::where('brcode', '=', $data->brcode)
+        ->where('empid', '=', $data->empid)
+        ->where('tin', '=', $data->TIN)
+        ->where('acctcode', '=', $data->acctcode)
+        ->where('refno', '=', $data->refno)
+        ->where('particulars', 'LIKE', '%'.$data->particulars.'%')
+        ->whereDate('refdate', '<=', $data->cutoff)
+        ->first();
 
-        return true;
+        if(!empty($data)) {
+            return true;
+
+        }
     }
 
     public function addNameToList(Request $request)
@@ -107,15 +118,38 @@ class ForwardedBalanceCtrl extends Controller
         $PADDED_TIN = str_pad($TIN, 13, "0", STR_PAD_RIGHT);
 
         $ledger_head = (array) [
-
+            'brcode',
+            'empid',
+            'tin' => $PADDED_TIN,
+            'acctcode' => $request->acctcode,
+            'acctname' => $account_details->acctname,
+            'refdate',
+            'refno',
+            'particulars',
+            'remarks' => $request->EmpID . ' | ' . date('Y-m-d h:i:s'),
+            'posted' => 0,
         ];
 
         $ledger_body = (array) [
-
+            'refdates' => '',
+            'refnos',
+            'refdoc',
+            'remarks' => 'BEGINNING BALANCE',
+            'begbal' => 0,
+            'debit' => 0,
+            'credit' => 0,
+            'endbal' => 0,
+            'cutoffdate' => 0,
         ];
 
         try {
+            $advances_ledger_head = AdvancesLedgerHead::create($ledger_head);
 
+            if($advances_ledger_head) {
+                $ledger_body['myuid'] = $advances_ledger_head->uid;
+
+                AdvancesLedgerBody::create($ledger_body);
+            }
 
             DB::commit();
             return response()
