@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\AdvancesLedgerBody;
 use App\Models\Finance\AdvancesLedgerHead;
 use App\Models\Libraries\Finance\LBCoa;
@@ -15,23 +16,6 @@ use Illuminate\Support\Facades\DB;
 
 class WorkingPaperCtrl extends Controller
 {
-
-    public function getBranchDetails(string $br_code)
-    {
-
-        $branch_details = LBBranch::find($br_code);
-
-        return $branch_details;
-    }
-
-    public function getAccountDetails(string $account_code)
-    {
-        $account_details = LBCoa::find($account_code);
-
-        return $account_details;
-    }
-
-
     public function getEmployeeData(object $data)
     {
         $Ledger_data = AdvancesLedgerHead::select('tAdvLedgerHead.empid', 'tAdvLedgerHead.tin', 'tAdvLedgerNameList.disname')
@@ -45,7 +29,6 @@ class WorkingPaperCtrl extends Controller
             ->orderBy('tAdvLedgerNameList.disname')
             ->distinct('tAdvLedgerHead.empid')
             ->get();
-
 
         return $Ledger_data;
     }
@@ -65,6 +48,22 @@ class WorkingPaperCtrl extends Controller
             ->get();
 
         return $data;
+    }
+
+    public function sumAdvances(object $data, string $type)
+    {
+        $sum_val =  AdvancesLedgerHead::select(
+            DB::raw('SUM(tAdvLedgerBody.debit) as debit'),
+            DB::raw('SUM(tAdvLedgerBody.credit) as credit'),
+        )
+            ->leftJoin('tAdvLedgerBody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
+            ->where('tAdvLedgerBody.myuid', '=', $data->uid)
+            ->where('tAdvLedgerBody.refnos', 'LIKE', $type . "#%")
+            ->whereDate('tAdvLedgerBody.cutoffdate', '=', date('Y-m-d', strtotime($data->cutoff)))
+            ->where('tAdvLedgerHead.posted', '<', 2)
+            ->first();
+
+        return $sum_val;
     }
 
     public function getBalanceAndAmounts(object $data)
@@ -105,28 +104,16 @@ class WorkingPaperCtrl extends Controller
         return $values;
     }
 
-    public function sumAdvances(object $data, string $type)
-    {
-        $sum_val =  AdvancesLedgerHead::select(
-            DB::raw('SUM(tAdvLedgerBody.debit) as debit'),
-            DB::raw('SUM(tAdvLedgerBody.credit) as credit'),
-        )
-            ->leftJoin('tAdvLedgerBody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
-            ->where('tAdvLedgerBody.myuid', '=', $data->uid)
-            ->where('tAdvLedgerBody.refnos', 'LIKE', $type . "#%")
-            ->whereDate('tAdvLedgerBody.cutoffdate', '=', date('Y-m-d', strtotime($data->cutoff)))
-            ->where('tAdvLedgerHead.posted', '<', 2)
-            ->first();
-
-        return $sum_val;
-    }
 
     public function print(Request $request)
     {
-        $advances = array();
-        $branch_details = $this->getBranchDetails($request->BrCode);
-        $account_details = $this->getAccountDetails($request->acctcode);
+        $libraries = new LibrariesCtrl();
         $date_helper = new DateHelperCtrl();
+
+        $advances = array();
+        $branch_details = $libraries->getBranchDetails($request->BrCode);
+        $account_details = $libraries->getAccountDetails($request->acctcode);
+
 
         $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
 
