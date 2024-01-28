@@ -30,17 +30,16 @@ class ForwardedBalanceCtrl extends Controller
     {
 
         $data = AdvancesLedgerHead::where('brcode', '=', $data->brcode)
-        ->where('empid', '=', $data->empid)
-        ->where('tin', '=', $data->TIN)
-        ->where('acctcode', '=', $data->acctcode)
-        ->where('refno', '=', $data->refno)
-        ->where('particulars', 'LIKE', '%'.$data->particulars.'%')
-        ->whereDate('refdate', '<=', $data->cutoff)
-        ->first();
+            ->where('empid', '=', $data->empid)
+            ->where('tin', '=', $data->TIN)
+            ->where('acctcode', '=', $data->acctcode)
+            ->where('refno', '=', $data->refno)
+            ->where('particulars', 'LIKE', '%' . $data->particulars . '%')
+            ->whereDate('refdate', '<=', $data->cutoff)
+            ->first();
 
-        if(!empty($data)) {
+        if (!empty($data)) {
             return true;
-
         }
     }
 
@@ -53,14 +52,16 @@ class ForwardedBalanceCtrl extends Controller
 
         $TIN = $request->TIN;
         $PADDED_TIN = str_pad($TIN, 13, "0", STR_PAD_RIGHT);
+        $formatted_name = array_filter([$request?->fname, $request?->mname, $request?->suffix]);
+        $formatted_name_with_tin = array_filter([$request?->fname, $request?->mname, $request?->lname, $request?->suffix]);
 
         $name = (object) [
             'first' => $request->fname,
             'middle' => $request->mname,
             'last' => $request->lname,
             'suffix' => $request->suffix,
-            'full' => $request?->lname . ", " . $request?->fname . " " . $request?->mname . " " . $request?->suffix,
-            'full_tin' =>   $request?->fname . " " . $request?->mname . " " . $request?->lname . " " . $request?->suffix . " [" . $PADDED_TIN . "]",
+            'full' => $request?->lname . ", " . implode(' ', $formatted_name),
+            'full_tin' =>   implode(' ', $formatted_name_with_tin) . " [" . $PADDED_TIN . "]",
         ];
 
         $data_for_advances_ledger_list = (array) [
@@ -145,7 +146,7 @@ class ForwardedBalanceCtrl extends Controller
         try {
             $advances_ledger_head = AdvancesLedgerHead::create($ledger_head);
 
-            if($advances_ledger_head) {
+            if ($advances_ledger_head) {
                 $ledger_body['myuid'] = $advances_ledger_head->uid;
 
                 AdvancesLedgerBody::create($ledger_body);
