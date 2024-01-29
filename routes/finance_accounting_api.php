@@ -6,6 +6,6 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => 'accounts-receivable/advances-to-oe'],
     function () {
-        Route::get('/working-paper', [WorkingPaperCtrl::class, 'print']);
+        Route::post('/working-paper', [WorkingPaperCtrl::class, 'print']);
     }
 );

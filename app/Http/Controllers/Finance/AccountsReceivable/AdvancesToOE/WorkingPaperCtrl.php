@@ -105,15 +105,8 @@ class WorkingPaperCtrl extends Controller
     }
 
 
-    public function print()
+    public function print(Request $request)
     {
-        $request = (object) [
-            'BrCode' => '003',
-            'acctcode' => '100 300',
-            'month' => '04',
-            'year' => '2023',
-        ];
-
         $libraries = new LibrariesCtrl();
         $date_helper = new DateHelperCtrl();
 
