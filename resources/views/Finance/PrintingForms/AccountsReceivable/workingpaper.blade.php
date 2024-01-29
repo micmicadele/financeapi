@@ -5,11 +5,12 @@
 <title>Working Paper</title>
 
 <head>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
 
     <style>
         /** Define the margins of your page **/
         @page {
-            margin: 100px 25px;
+            margin: 70px 25px;
         }
 
         header {
@@ -37,7 +38,8 @@
 </head>
 
 <body>
-    <page backtop='55mm' backbottom='5mm' backleft='1mm' backright='1mm'>
+    <page backtop='35mm' backbottom='5mm' backleft='1mm' backright='1mm'>
+
         <!-- Define header and footer blocks before your content -->
         <header>
             <div style='position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'></div>
@@ -91,77 +93,89 @@
             </table>
         </footer>
 
-        <main>
-            <table cellspacing='0' cellpadding='0' style='font-size:9px; position:absolute; width:100mm; height:7mm; left:0mm; top:36mm;'>
-                <?php
 
-                $tempempname = '';
+        <table cellspacing='0' cellpadding='0' style='font-size:9px; position:absolute; width:100mm; height:7mm; left:0mm; top:36mm;'>
+            <?php
 
-                $total_beg_bal = 0;
-                $total_debit_dv = 0;
-                $total_credit_dv = 0;
-                $total_credit_crj = 0;
-                $total_debit_jv = 0;
-                $total_credit_jv = 0;
-                $total_debit_tbalance = 0;
-                $total_credit_tbalance = 0;
-                $total_end_bal = 0;
+            $tempempname = '';
 
-                foreach ($body as $row) {
-                    // Loop again
-                    $name = $row['ee_details']["disname"];
+            $total_beg_bal = 0;
+            $total_debit_dv = 0;
+            $total_credit_dv = 0;
+            $total_credit_crj = 0;
+            $total_debit_jv = 0;
+            $total_credit_jv = 0;
+            $total_debit_tbalance = 0;
+            $total_credit_tbalance = 0;
+            $total_end_bal = 0;
+            $i = 0;
+            foreach ($body as $row) {
+                // Loop again
+                $i += 1;
 
-                    // Column
-                    foreach ($row['merged_details'] as $col) {
+                $name = $row['ee_details']["disname"];
 
-                        $debit_tbalance = floatval($col['beginning_balance'] + $col['debit_dv'] + $col['debit_crj'] + $col['debit_jv']);
-                        $credit_tbalance = floatval($col['credit_dv'] + $col['credit_crj'] + $col['credit_jv']);
+                // Column
+                foreach ($row['merged_details'] as $col) {
 
-                        $endbal = floatval($debit_tbalance - $credit_tbalance);
+                    $date = ($col['refdates']);
+                    $dateTime = DateTime::createFromFormat('M d Y h:i:sA', $date);
+                    $formattedDate = $dateTime->format('d-m-Y');
 
-                        $total_beg_bal += floatval($col['beginning_balance']);
-                        $total_debit_dv += floatval($col['debit_dv']);
-                        $total_credit_dv += floatval($col['credit_dv']);
-                        $total_credit_crj += floatval($col['credit_crj']);
-                        $total_debit_jv += floatval($col['debit_jv']);
-                        $total_credit_jv += floatval($col['credit_jv']);
-                        $total_debit_tbalance += $debit_tbalance;
-                        $total_credit_tbalance += $credit_tbalance;
+                    $debit_tbalance = floatval($col['beginning_balance'] + $col['debit_dv'] + $col['debit_crj'] + $col['debit_jv']);
+                    $credit_tbalance = floatval($col['credit_dv'] + $col['credit_crj'] + $col['credit_jv']);
 
-                        if (($debit_tbalance == 0) && ($credit_tbalance == 0) && ($col['beginning_balance'] > 0)) {
-                            $endbal = $col['beginning_balance'];
-                        }
+                    $endbal = floatval($debit_tbalance - $credit_tbalance);
 
-                        $total_end_bal += $endbal;
+                    $total_beg_bal += floatval($col['beginning_balance']);
+                    $total_debit_dv += floatval($col['debit_dv']);
+                    $total_credit_dv += floatval($col['credit_dv']);
+                    $total_credit_crj += floatval($col['credit_crj']);
+                    $total_debit_jv += floatval($col['debit_jv']);
+                    $total_credit_jv += floatval($col['credit_jv']);
+                    $total_debit_tbalance += $debit_tbalance;
+                    $total_credit_tbalance += $credit_tbalance;
 
-                        echo "<tr>";
-                        if (trim($tempempname) !== trim($name)) {
-                            echo "<td width='150' align='left'>" . $name . "</td>";
-                        } else {
-                            echo "<td width='150' align='left'>&nbsp;</td>";
-                        }
-                        echo "<td width='230' align='left'>" . $col['particulars'] . "</td>";
-                        echo "<td width='65' align='center'>" . date("m-d-Y", strtotime($col['refdate'])) . "</td>";
-                        echo "<td width='65' align='center'>" . $col['refno'] . "</td>";
-                        echo "<td width='50' align='right'>" . ($col['beginning_balance'] != 0 ? number_format($col['beginning_balance'], 2) : '') . "</td>";
-                        echo "<td width='50' align='right'>" . ($col['debit_dv'] != 0 ? number_format($col['debit_dv'], 2) : '') . "</td>";
-                        echo "<td width='50' align='right'>" . ($col['credit_dv'] != 0 ? number_format($col['credit_dv'], 2) : '') . "</td>";
-                        echo "<td width='50' align='right'>" . ($col['credit_crj'] != 0 ? number_format($col['credit_crj'], 2) : '') . "</td>";
-                        echo "<td width='50' align='right'>" . ($col['debit_jv'] != 0 ? number_format($col['debit_jv'], 2) : '') . "</td>";
-                        echo "<td width='50' align='right'>" . ($col['credit_jv'] != 0 ? number_format($col['credit_jv'], 2) : '') . "</td>";
-                        echo "<td width='50' align='right'>" . ($debit_tbalance != 0 ? number_format($debit_tbalance, 2) : '') . "</td>";
-                        echo "<td width='50' align='right'>" . ($credit_tbalance != 0 ? number_format($credit_tbalance, 2) : '') . "</td>";
-                        echo "<td width='50' align='right'>" . number_format($endbal, 2) . "</td>";
-
-                        echo "</tr>";
-
-                        $tempempname = $name;
+                    if (($debit_tbalance == 0) && ($credit_tbalance == 0) && ($col['beginning_balance'] > 0)) {
+                        $endbal = $col['beginning_balance'];
                     }
+
+                    $total_end_bal += $endbal;
+
+                    echo "<tr>";
+                    if (trim($tempempname) !== trim($name)) {
+                        echo "<td width='150' align='left'>" . $name . "</td>";
+                    } else {
+                        echo "<td width='150' align='left'>&nbsp;</td>";
+                    }
+                    echo "<td width='230' align='left'>" . $col['particulars'] . "</td>";
+                    echo "<td width='65' align='center'>" . $formattedDate . "</td>";
+                    echo "<td width='65' align='center'>" . $col['refno'] . "</td>";
+                    echo "<td width='50' align='right'>" . ($col['beginning_balance'] != 0 ? number_format($col['beginning_balance'], 2) : '') . "</td>";
+                    echo "<td width='50' align='right'>" . ($col['debit_dv'] != 0 ? number_format($col['debit_dv'], 2) : '') . "</td>";
+                    echo "<td width='50' align='right'>" . ($col['credit_dv'] != 0 ? number_format($col['credit_dv'], 2) : '') . "</td>";
+                    echo "<td width='50' align='right'>" . ($col['credit_crj'] != 0 ? number_format($col['credit_crj'], 2) : '') . "</td>";
+                    echo "<td width='50' align='right'>" . ($col['debit_jv'] != 0 ? number_format($col['debit_jv'], 2) : '') . "</td>";
+                    echo "<td width='50' align='right'>" . ($col['credit_jv'] != 0 ? number_format($col['credit_jv'], 2) : '') . "</td>";
+                    echo "<td width='50' align='right'>" . ($debit_tbalance != 0 ? number_format($debit_tbalance, 2) : '') . "</td>";
+                    echo "<td width='50' align='right'>" . ($credit_tbalance != 0 ? number_format($credit_tbalance, 2) : '') . "</td>";
+                    echo "<td width='50' align='right'>" . number_format($endbal, 2) . "</td>";
+
+                    echo "</tr>";
+
+                    $tempempname = $name;
                 }
 
-                if (count($body) > 0) {
-                    echo "<tr><td colspan='13'><hr /></td></tr>
-                    <tr>
+                if ($i % 10 == 0) {
+                    echo "</table>
+                        <p style='page-break-after: always;'></p>
+                     <table cellspacing='0' cellpadding='0' style='font-size:9px; position:absolute; width:100mm; height:7mm; left:0mm; top:36mm;'>";
+                }
+            }
+
+            if (count($body) > 0) {
+                echo "<tr><td colspan='13'><hr /></td></tr>
+                    <tr style='page-break-after: never;'>
                     <td colspan='4' align='right'><b>TOTAL</b></td>
                     <td align='right'><b>" . ($total_beg_bal != 0 ? number_format($total_beg_bal, 2) : '') . "</b></td>
                     <td align='right'><b>" . ($total_debit_dv != 0 ? number_format($total_debit_dv, 2) : '') . "</b></td>
@@ -173,11 +187,12 @@
                     <td align='right'><b>" . ($total_credit_tbalance != 0 ? number_format($total_credit_tbalance, 2) : '') . "</b></td>
                     <td align='right'><b>" . ($total_end_bal != 0 ? number_format($total_end_bal, 2) : '') . "</b></td>
                     </tr>";
-                }
+            }
 
-                ?>
-            </table>
-        </main>
+            ?>
+
+
+
     </page>
 </body>
 

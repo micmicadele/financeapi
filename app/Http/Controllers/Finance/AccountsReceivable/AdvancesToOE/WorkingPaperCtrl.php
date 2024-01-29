@@ -35,7 +35,7 @@ class WorkingPaperCtrl extends Controller
 
     public function getAdvancesDetails(object $data, string $EmpID)
     {
-        $data = AdvancesLedgerHead::select('tAdvLedgerHead.uid', 'tAdvLedgerHead.refdate', 'tAdvLedgerHead.refno', 'tAdvLedgerHead.particulars')
+        $data = AdvancesLedgerHead::select('tAdvLedgerHead.uid', 'tAdvLedgerHead.refdate', DB::raw("CAST(tAdvLedgerBody.refdates as date) as refdates"), 'tAdvLedgerHead.refno', 'tAdvLedgerHead.particulars')
             ->leftJoin('tAdvLedgerBody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
             ->where('tAdvLedgerHead.brcode', '=', $data->branch_code)
             ->where('tAdvLedgerHead.empid', '=', $EmpID)
@@ -105,8 +105,15 @@ class WorkingPaperCtrl extends Controller
     }
 
 
-    public function print(Request $request)
+    public function print()
     {
+        $request = (object) [
+            'BrCode' => '003',
+            'acctcode' => '100 300',
+            'month' => '04',
+            'year' => '2023',
+        ];
+
         $libraries = new LibrariesCtrl();
         $date_helper = new DateHelperCtrl();
 
@@ -143,7 +150,7 @@ class WorkingPaperCtrl extends Controller
 
                         $data = (array) [
                             'uid' => $value_2['uid'],
-                            'refdate' => $value_2['refdate'],
+                            'refdates' => $value_2['refdates'],
                             'refno' => trim($value_2['refno']),
                             'particulars' => trim($value_2['particulars']),
                         ];
