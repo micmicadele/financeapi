@@ -35,7 +35,7 @@ class WorkingPaperCtrl extends Controller
 
     public function getAdvancesDetails(object $data, string $EmpID)
     {
-        $data = AdvancesLedgerHead::select('tAdvLedgerHead.uid', DB::raw("CAST(tAdvLedgerHead.refdate as date) as refdate"), 'tAdvLedgerHead.refno', 'tAdvLedgerHead.particulars')
+        $data = AdvancesLedgerHead::select('tAdvLedgerHead.uid', 'tAdvLedgerHead.refdate', 'tAdvLedgerHead.refno', 'tAdvLedgerHead.particulars')
             ->leftJoin('tAdvLedgerBody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
             ->where('tAdvLedgerHead.brcode', '=', $data->branch_code)
             ->where('tAdvLedgerHead.empid', '=', $EmpID)
@@ -157,9 +157,9 @@ class WorkingPaperCtrl extends Controller
                 }
             }
         }
-        return ['header' => $header, 'body' => $advances];
+        // return ['header' => $header, 'body' => $advances];
 
-        // $pdf = Pdf::loadView('Finance.PrintingForms.AccountsReceivable.workingpaper', ['header' => $header, 'body' => $advances])->setPaper('legal', 'landscape');
-        // return $pdf->stream('workingpaper_' . $date_periods->end_period . ".pdf");
+        $pdf = Pdf::loadView('Finance.PrintingForms.AccountsReceivable.workingpaper', ['header' => $header, 'body' => $advances])->setPaper('legal', 'landscape');
+        return $pdf->stream('workingpaper_' . $date_periods->end_period . ".pdf");
     }
 }
