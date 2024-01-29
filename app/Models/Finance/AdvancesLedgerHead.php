@@ -11,5 +11,19 @@ class AdvancesLedgerHead extends Model
     protected $table = 'tAdvLedgerHead';
     protected $connection = 'sqlsrv';
 
+    protected $fillable = [
+        'posted',
+        'posted_remarks',
+        "brcode",
+        "empid",
+        "tin",
+        "acctcode",
+        "acctname",
+        "refdate",
+        "refno",
+        "particulars",
+        "remarks"
+    ];
+
     public $timestamps = false;
 }
