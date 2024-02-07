@@ -9,3 +9,10 @@ Route::group(
         Route::post('/working-paper', [WorkingPaperCtrl::class, 'print']);
     }
 );
+
+Route::group(
+    ['prefix' => 'sales-journal'],
+    function () {
+        // Route::post('/salesjournal', [WorkingPaperCtrl::class, 'print']);
+    }
+);
