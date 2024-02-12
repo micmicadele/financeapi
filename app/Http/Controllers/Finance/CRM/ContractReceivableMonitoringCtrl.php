@@ -7,7 +7,12 @@ use App\Models\Finance\CancelContract;
 use App\Models\Finance\ContractRecord;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;
+use App\Models\Finance\CRJSundries;
 use App\Models\Finance\CRM;
+use App\Models\Finance\DMLot;
+use App\Models\Finance\JVDvAr;
+use App\Models\Finance\JVLot;
+use App\Models\Finance\JVSundries;
 use App\Models\Finance\RecallContract;
 use App\Models\Finance\SJHead;
 use App\Models\Finance\SJLot;
@@ -26,6 +31,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         $to = $request->date_to;
         $brcode = $request->brcode;
         $previousdate1 = date('Y-m-d', strtotime('-1 month', strtotime($from)));
+
+        $date3 = date("Y", strtotime($to)) . '-' . date("m", strtotime($to));
+
         $arrayData = [];
         if ($brcode == '018') {$brcode1 = "IARS";
         } else { $brcode1 = "IARS_" . $brcode;
@@ -1005,8 +1013,769 @@ class ContractReceivableMonitoringCtrl extends Controller
                         }
                     }
                     //-- Payments (lot/epi)
+                    $lot = CRJLot::select('paytype', DB::raw('SUM(principal) as principal'))
+                        ->whereIn('headuid', function ($query) use ($discontno, $from, $to, $brcode) {
+                            $query->select('fin_tbl_crjhead.uid')
+                                ->from('fin_tbl_crjhead')
+                                ->join('fin_tbl_areagpr', function ($join) {
+                                    $join->on('fin_tbl_crjhead.areaid', '=', 'fin_tbl_areagpr.areaid')
+                                        ->orOn('fin_tbl_crjhead.brcode', '=', 'fin_tbl_areagpr.bookcode');
+                                })
+                                ->where('contractnumber', $discontno)
+                                ->whereBetween('ordate', [$from, $to])
+                                ->where('bookcode', $brcode)
+                                ->where('orstatus', 'GOOD');
+                        })
+                        ->groupBy('paytype')
+                        ->get();
+
+                    if (count($lot) > 0) {
+                        $sjhead = SJHead::where('contno', '=', $discontno)
+                            ->first();
+
+                        $epitag = $sjhead ? 0 : intval($sjhead->epi);
+                        $paytype = is_null($sjhead->paytype) ? "" : trim(strtolower(utf8_encode($sjhead->paytype)));
+                        $prin = is_null($sjhead->principal) ? 0 : round(floatval($sjhead->principal), 2);
+
+                        if ($discontno != "" && $prin != 0) {
+                            foreach ($crmData as $data) {
+                                $contno1 = trim($data['ContNumber']);
+                                if ($contno1 == $discontno) {
+                                    $crjcs = is_null($data["CrjCs"]) ? 0 : round(floatval($data["CrjCs"]), 2);
+                                    $crjdp = is_null($data["CrjDp"]) ? 0 : round(floatval($data["CrjDp"]), 2);
+                                    $crjfp = is_null($data["CrjFp"]) ? 0 : round(floatval($data["CrjFp"]), 2);
+                                    $crjinst = is_null($data["CrjInst"]) ? 0 : round(floatval($data["CrjInst"]), 2);
+
+                                    if ($epitag == 0) {
+                                        //-- LOT
+                                        if ($paytype == "cash") {
+                                            $data["CrjCs"] = round($crjcs + $prin, 2);
+                                        } else if ($paytype == "dp") {
+                                            $data["CrjDp"] = round($crjdp + $prin, 2);
+                                        } else if ($paytype == "fp") {
+                                            $data["CrjFp"] = round($crjfp + $prin, 2);
+                                        } else if ($paytype == "installment") {
+                                            $data["CrjInst"] = round($crjinst + $prin, 2);
+                                        } else {
+                                            $data["CrjInst"] = round($crjinst + $prin, 2);
+                                        }
+
+                                    } else if ($epitag == 1) {
+                                        //-- EPI
+                                        $data["CrjCs"] = 0;
+                                        $data["CrjDp"] = 0;
+                                        $data["CrjFp"] = 0;
+                                        $data["CrjInst"] = 0;
+
+                                        if ($paytype == "cash") {
+                                            $data["EpiCs"] = round($crjcs + $prin, 2);
+                                        } else if ($paytype == "dp") {
+                                            $data["EpiDp"] = round($crjdp + $prin, 2);
+                                        } else if ($paytype == "fp") {
+                                            $data["EpiFp"] = round($crjfp + $prin, 2);
+                                        } else if ($paytype == "installment") {
+                                            $data["EpiInst"] = round($crjinst + $prin, 2);
+                                        } else {
+                                            $data["EpiInst"] = round($crjinst + $prin, 2);
+                                        }
+
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    //-- Payments (plan)
+                    $payments = CRJSundries::selectRaw('credit - debit AS payment, headuid')
+                        ->whereIn('headuid', function ($query) use ($brcode, $discontno, $from, $to) {
+                            $query->select('fin_tbl_crjhead.uid')
+                                ->from('fin_tbl_crjhead')
+                                ->join('fin_tbl_areagpr', function ($join) {
+                                    $join->on('fin_tbl_crjhead.areaid', '=', 'fin_tbl_areagpr.areaid')
+                                        ->orWhere('fin_tbl_crjhead.brcode', '=', 'fin_tbl_areagpr.bookcode');
+                                })
+                                ->where('fin_tbl_areagpr.bookcode', $brcode)
+                                ->where('fin_tbl_crjhead.contractnumber', $discontno)
+                                ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
+                                ->where('fin_tbl_crjhead.orstatus', 'GOOD');
+                        })
+                        ->whereIn('acctcode', ['100 200-02', '100 200-03', '100 200-06'])
+                        ->get();
+                    if (count($payments) > 0) {
+                        foreach ($payments as $data) {
+                            $prin = is_null($data->payment) ? 0 : round(floatval($data->payment), 2);
+                            $muid = trim($data->headuid);
+                            $paytype = "fp";
+
+                            if ($muid > 0) {
+                                $type = CRJLot::select('paytype')
+                                    ->where('headuid', '=', $muid)
+                                    ->first();
+
+                                if ($type) {
+                                    $paytype = is_null($type->paytype) ? "installment" : trim(strtolower(utf8_encode($type->paytype)));
+                                }
+                            }
+
+                            if ($discontno != "" && $prin != 0) {
+                                foreach ($crmData as $data) {
+                                    $contno1 = trim($data["ContNumber"]);
+                                    if ($contno1 == $discontno) {
+                                        $TrivCaBegBal = is_null($data["TrivSJ"]) ? 0 : round(floatval($data["TrivCaBegBal"]), 2);
+                                        $crjcs1 = is_null($data["TrivCs"]) || empty($data["TrivCs"]) ? 0 : round(floatval($data["TrivCs"]), 2);
+                                        $crjdp1 = is_null($data["TrivDp"]) || empty($data["TrivDp"]) ? 0 : round(floatval($data["TrivDp"]), 2);
+                                        $crjfp1 = is_null($data["TrivFp"]) || empty($data["trivfp"]) ? 0 : round(floatval($data["TrivFp"]), 2);
+                                        $crjinst1 = is_null($data["TrivInst"]) || empty($data["TrivInst"]) ? 0 : round(floatval($data["TrivInst"]), 2);
+
+                                        if ($paytype == "cash") {
+                                            $data["TrivCs"] = round($crjcs1 + $prin, 2);
+                                        } else if ($paytype == "dp") {
+                                            $data["TrivDp"] = round($crjdp1 + $prin, 2);
+                                        } else if ($paytype == "fp") {
+                                            $data["TrivFp"] = round($crjfp1 + $prin, 2);
+                                        } else if ($paytype == "installment") {
+                                            $data["TrivInst"] = round($crjinst1 + $prin, 2);
+                                        } else {
+                                            $data["TrivInst"] = round($crjinst1 + $prin, 2);
+                                        }
+
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                }
+
+            }
+            //-- Adjustments (lot)
+
+            $adjustment = JVLot::select('brcode', 'contractnumber', 'jvnumber', 'principal', 'interest', DB::raw('COUNT(*) AS doble'))
+                ->where('brcode', $brcode)
+                ->whereBetween('bookdate', [$from, $to])
+                ->groupBy('brcode', 'contractnumber', 'jvnumber', 'principal', 'interest')
+                ->havingRaw('COUNT(*) > 1')
+                ->get();
+
+            if (count($adjustment) > 0) {
+                foreach ($adjustment as $data) {
+                    $cn = trim($data->contractnumber);
+                    $jv = trim($data->jvnumber);
+                    $principal = floatval($data->principal);
+                    $interest = floatval($data->interest);
+
+                    $query = JVLot::select('uid')
+                        ->where('brcode', $brcode)
+                        ->where('contractnumber', $cn)
+                        ->where('jvnumber', $jv)
+                        ->where('principal', $principal)
+                        ->where('interest', $interest)
+                        ->orderBy('uid')
+                        ->first();
+
+                    $uid = intval($query->uid);
+
+                    $delete = JVLot::where('brcode', $brcode)
+                        ->where('contractnumber', $cn)
+                        ->where('jvnumber', $jv)
+                        ->where('principal', $principal)
+                        ->where('interest', $interest)
+                        ->where('uid', '!=', $uid)
+                        ->delete();
+
                 }
             }
+            $results = JVLot::select('brcode', 'contractnumber', DB::raw("SUBSTRING(jvnumber, 9, 4) AS jv"), 'principal')
+                ->where('brcode', $brcode)
+                ->whereBetween('bookdate', [$from, $to])
+                ->where('principal', '!=', 0)
+                ->orderBy('contractnumber')
+                ->get();
+
+            if (count($result) > 0) {
+                foreach ($result as $data) {
+                    $found = 'no';
+
+                    $disbrcode = is_null($data->brcode) ? "" : trim($data->brcode);
+                    $contno = is_null($data->contractnumber) ? "" : trim($data->contractnumber);
+                    $jvnumber = is_null($data->jv) ? "" : trim($data->jv);
+                    $prin = is_null($data->principal) ? 0 : round(floatval($data->principal), 2);
+
+                    if ($contno != "" && $prin != 0) {
+                        foreach ($crmData as $array) {
+                            $contno1 = trim($array["ContNumber"]);
+                            if ($contno1 == $contno) {
+                                $found = 'yes';
+                                $adj1 = is_null($array["AdjEntry"]) || empty($array["AdjEntry"]) ? 0 : round(floatval($array["AdjEntry"]), 2);
+                                $newadjentry = round(floatval($adj1 + $prin), 2);
+
+                                $array["AdjEntry"] = $newadjentry;
+                                break;
+                            }
+
+                        }
+
+                        if ($found == 'no' && $disbrcode != '') {
+                            //-- JV Not in previous month of CRM
+                            $crm = CRM::where('bookcode', $disbrcode)
+                                ->where('ContNumber', $contno)
+                                ->whereDate('datefrom', '<', $from)
+                                ->orderBy('datefrom', 'DESC')
+                                ->first();
+
+                            if ($crm) {
+                                $BookCode = is_null($crm->BookCode) ? "" : trim($crm->BookCode);
+                                $ContDate = date("Y-m-d", strtotime($crm->ContDate));
+                                $Mi = floatval($crm->Mi);
+                                $PayMode = trim($crm->PayMode);
+                                $AreaId = trim($crm->AreaId);
+                                $AreaName = htmlconv(trim($crm->AreaName));
+                                $ContYear = intval($crm->Others);
+                                $DevCost = intval($crm->DevCost);
+                                $PrevBal = is_null($crm->EndBal) ? 0 : round(floatval($crm->EndBal), 2);
+                            }
+                            if ($AreaId == "ORIG") {
+                                $area = DB::table("$brcode1.dbo.tSlLots")
+                                    ->select('areaid', 'areaname')
+                                    ->leftJoin('fin_tbl_areagpr', 'tSlLots.LotArea', '=', 'fin_tbl_areagpr.areaname')
+                                    ->where('fin_tbl_areagpr.brcode', $brcode)
+                                    ->where('tSlLots.ContractNumber', $ContNumber)
+                                    ->orderBy('fin_tbl_areagpr.areaname')
+                                    ->first();
+
+                                $AreaId = ($area->EOF) ? "" : trim($area->areaid);
+                                $AreaName = ($area->EOF) ? "" : htmlconv(trim($area->areaname));
+
+                                $arrayData = [
+                                    "BrCode" => $disbrcode,
+                                    "BookCode" => $BookCode,
+                                    "ContNumber" => $contno,
+                                    "ContDate" => $ContDate,
+                                    "Mi" => $Mi,
+                                    "PayMode" => $PayMode,
+                                    "BegBal" => "0",
+                                    "TrivBegBal" => "0",
+                                    "EpiBegBal" => "0",
+                                    "CaBegBal" => $PrevBal,
+                                    "TrivCaBegBal" => "0",
+                                    "EpiCaBegBal" => "0",
+                                    "ReBegBal" => "0",
+                                    "TrBegBal" => "0",
+                                    "UpBegBal" => "0",
+                                    "DwBegBal" => "0",
+                                    "JV" => "0",
+                                    "TrivJV" => "0",
+                                    "EpiJV" => "0",
+                                    "SJ" => "0",
+                                    "TrivSJ" => "0",
+                                    "EpiSJ" => "0",
+                                    "CrjCs" => "0",
+                                    "TrivCs" => "0",
+                                    "EpiCs" => "0",
+                                    "CrjDp" => "0",
+                                    "TrivDp" => "0",
+                                    "EpiDp" => "0",
+                                    "CrjFp" => "0",
+                                    "TrivFp" => "0",
+                                    "EpiFp" => "0",
+                                    "CrjInst" => "0",
+                                    "TrivInst" => "0",
+                                    "EpiInst" => "0",
+                                    "AdjEntry" => $prin,
+                                    "TrivAdj" => "0",
+                                    "EpiAdj" => "0",
+                                    "CaBalAmt" => "0",
+                                    "TrivCaBalAmt" => "0",
+                                    "EpiCaBalAmt" => "0",
+                                    "AreaId" => $AreaId,
+                                    "AreaName" => $AreaName,
+                                    "ContYear" => $ContYear,
+                                    "DevCost" => "0",
+                                    "ContStatus" => "JV#" . $jvnumber,
+                                ];
+
+                                array_push($arrayData, $crmData);
+
+                            }
+                        }
+                    }
+                }
+            }
+            //-- Adjustments (plan)
+            $adjustment = JVSundries::select('brcode', 'contractnumber', 'jvnumber', 'acctcode', 'debit', 'credit', \DB::raw('COUNT(*) AS doble'))
+                ->where('brcode', $brcode)
+                ->whereBetween('bookdate', [$from, $to])
+                ->groupBy('brcode', 'contractnumber', 'jvnumber', 'acctcode', 'debit', 'credit')
+                ->havingRaw('COUNT(*) > 1')
+                ->get();
+
+            if (count($adjustment) > 0) {
+                foreach ($adjustment as $data) {
+                    $cn = trim($data->contractnumber);
+                    $jv = trim($data->jvnumber);
+                    $acctcode = trim($data->acctcode);
+                    $debit = floatval($data->debit);
+                    $credit = floatval($data->credit);
+
+                    $src = JVSundries::select('uid')
+                        ->where('brcode', $brcode)
+                        ->where('contractnumber', $cn)
+                        ->where('jvnumber', $jv)
+                        ->where('acctcode', $acctcode)
+                        ->where('debit', $debit)
+                        ->where('credit', $credit)
+                        ->orderBy('uid')
+                        ->first();
+
+                    $uid = intval($src->uid);
+
+                    $delete = JVSundries::where('brcode', $brcode)
+                        ->where('contractnumber', $cn)
+                        ->where('jvnumber', $jv)
+                        ->where('acctcode', $acctcode)
+                        ->where('debit', $debit)
+                        ->where('credit', $credit)
+                        ->where('uid', '!=', $uid)
+                        ->delete();
+
+                }
+            }
+            $jv = JVSundries::select('brcode', 'contractnumber', DB::raw("SUBSTRING(jvnumber, 9, 4) AS jv"), 'credit', 'debit')
+                ->whereBetween('bookdate', [$from, $to])
+                ->whereIn('acctcode', ['100 200-02', '100 200-03', '100 200-06'])
+                ->orderBy('contractnumber')
+                ->get();
+
+            if (count($jv) > 0) {
+                foreach ($jv as $data) {
+                    $found = 'no';
+                    $disbrcode = is_null($data->brcode) ? "" : trim($data->brcode);
+                    $contno = is_null($data->contractnumber) ? "" : trim($data->contractnumber);
+                    $jvnumber = is_null($data->jv) ? "" : trim($data->jv);
+                    $lncredit = is_null($data->credit) ? 0 : round(floatval($data->credit), 2);
+                    $lndebit = is_null($data->debit) ? 0 : round(floatval($data->debit), 2);
+                    $prin = $lndebit;
+
+                    if ($lncredit != 0) {
+                        $prin = $lncredit;
+                    }
+
+                    if ($found == 'no') {
+                        //-- JV Not in previous month of CRM
+                        $crm = CRM::where('BookCode', $brcode)
+                            ->whereDate('datefrom', '<', $from)
+                            ->where('ContNumber', $contno)
+                            ->orderBy('datefrom', 'DESC')
+                            ->first();
+
+                        if ($crm) {
+                            $BookCode = is_null($crm->BookCode) ? "" : trim($crm->BookCode);
+                            $ContDate = date("Y-m-d", strtotime($crm->ContDate));
+                            $Mi = floatval($crm->Mi);
+                            $PayMode = trim($crm->PayMode);
+                            $AreaId = trim($crm->AreaId);
+                            $AreaName = htmlconv(trim($crm->AreaName));
+                            $ContYear = intval($crm->Others);
+                            $DevCost = intval($crm->DevCost);
+                            $PrevBal = is_null($crm->TrivEndBal) ? 0 : round(floatval($crm->TrivEndBal), 2);
+
+                            $arrayData = [
+                                "BrCode" => $disbrcode,
+                                "BookCode" => $BookCode,
+                                "ContNumber" => $contno,
+                                "ContDate" => $ContDate,
+                                "Mi" => $Mi,
+                                "PayMode" => $PayMode,
+                                "BegBal" => "0",
+                                "TrivBegBal" => "0",
+                                "EpiBegBal" => "0",
+                                "CaBegBal" => "0",
+                                "TrivCaBegBal" => $PrevBal,
+                                "EpiCaBegBal" => "0",
+                                "ReBegBal" => "0",
+                                "TrBegBal" => "0",
+                                "UpBegBal" => "0",
+                                "DwBegBal" => "0",
+                                "JV" => "0",
+                                "TrivJV" => "0",
+                                "EpiJV" => "0",
+                                "SJ" => "0",
+                                "TrivSJ" => "0",
+                                "EpiSJ" => "0",
+                                "CrjCs" => "0",
+                                "TrivCs" => "0",
+                                "EpiCs" => "0",
+                                "CrjDp" => "0",
+                                "TrivDp" => "0",
+                                "EpiDp" => "0",
+                                "CrjFp" => "0",
+                                "TrivFp" => "0",
+                                "EpiFp" => "0",
+                                "CrjInst" => "0",
+                                "TrivInst" => "0",
+                                "EpiInst" => "0",
+                                "AdjEntry" => "0",
+                                "TrivAdj" => $prin,
+                                "EpiAdj" => "0",
+                                "CaBalAmt" => "0",
+                                "TrivCaBalAmt" => "0",
+                                "EpiCaBalAmt" => "0",
+                                "AreaId" => $AreaId,
+                                "AreaName" => $AreaName,
+                                "ContYear" => $ContYear,
+                                "DevCost" => "0",
+                                "ContStatus" => "JV#" . $jvnumber,
+                            ];
+
+                            array_push($arrayData, $crmData);
+
+                        }
+                    }
+
+                }
+            }
+
+            //-- Adjustments Not in SL/DM/Recall
+            if ($brcode == "018") {
+                $db1 = "IARS";
+            } else {
+                $db1 = "IARS_" . $brcode;
+            }
+
+            $jv = JVDvAr::select('contractnumber', DB::raw("SUBSTRING(jvnumber, 9, 4) AS jv"), 'acctcode', DB::raw('(credit-debit) as adjamount'))
+                ->where('brcode', $brcode)
+                ->whereRaw("LEFT(jvnumber, 7) = '$date3'")
+                ->whereRaw("LEFT(acctcode, 7) = '100 200'")
+                ->where('contractnumber', '!=', '')
+                ->whereNotIn('jvnumber', function ($query) use ($brcode1, $from, $to) {
+                    $query->select('RefNumber')
+                        ->from("$brcode1.dbo.tSlBody")
+                        ->whereRaw("CAST(RefDate as date) >= '$from'")
+                        ->whereRaw("CAST(RefDate as date) <= '$to'");
+                })
+                ->whereNotIn('contractnumber', function ($query) use ($brcode, $from, $to) {
+                    $query->select('contractnumber')
+                        ->from('fin_tbl_dmlot')
+                        ->where('bookcode', $brcode)
+                        ->whereRaw("CAST(dmdate as date) >= '$from'")
+                        ->whereRaw("CAST(dmdate as date) <= '$to'");
+                })
+                ->whereNotIn('contractnumber', function ($query) use ($brcode, $from, $to) {
+                    $query->select('contractnumber')
+                        ->from('fin_tbl_cancelContract')
+                        ->whereRaw("CAST(cancelDate as date) >= '$from'")
+                        ->whereRaw("CAST(cancelDate as date) <= '$to'");
+                })
+                ->whereNotIn('contractnumber', function ($query) use ($brcode, $from, $to) {
+                    $query->select('ContNumber')
+                        ->from('fin_tbl_RecallContract')
+                        ->where('BrCode', $brcode)
+                        ->whereBetween('RecallDate', [$from, $to]);
+                })
+                ->orderBy('contractnumber')
+                ->get();
+
+            if (count($jv) > 0) {
+                foreach ($jv as $data) {
+                    $contno = is_null($data->contractnumber) ? "" : trim($data->contractnumber);
+                    $jvnumber = is_null($data->jv) ? "" : trim($data->jv);
+                    $acctcode = is_null($data->acctcode) ? "" : trim($data->acctcode);
+                    $adjamount = is_null($data->adjamount) ? 0 : round(floatval($data->adjamount), 2);
+                    $xadjamount = $adjamount;
+
+                    if ($contno != "") {
+                        foreach ($crmData as $array) {
+                            $contno1 = trim($array["ContNumber"]);
+
+                            $RecallBegBal = !isset($array["CaBegBal"]) ? 0 : round(floatval($array["CaBegBal"]), 2);
+                            $RecallTrivBegBal = is_null($array["TrivCaBegBal"]) || empty($array["TrivCaBegBal"]) ? 0 : round(floatval($array["TrivCaBegBal"]), 2);
+                            $RecallEpiBegBal = is_null($array["EpiCaBegBal"]) || empty($array["EpiCaBegBal"]) ? 0 : round(floatval($array["EpiCaBegBal"]), 2);
+                            $adj1 = !isset($array["JV"]) ? 0 : round(floatval($array["JV"]), 2);
+                            $adj2 = !isset($array["TrivJV"]) ? 0 : round(floatval($array["TrivJV"]), 2);
+                            $adj3 = !isset($array["EpiJV"]) ? 0 : round(floatval($array["EpiJV"]), 2);
+                            $adj1a = !isset($array["AdjEntry"]) ? 0 : round(floatval($array["AdjEntry"]), 2);
+                            $adj2a = !isset($array["TrivAdj"]) ? 0 : round(floatval($array["TrivAdj"]), 2);
+                            $adj3a = !isset($array["EpiAdj"]) ? 0 : round(floatval($array["EpiAdj"]), 2);
+                            $contstat = is_null($array["ContStatus"]) || empty($array["ContStatus"]) ? "JV#" . $jvnumber : trim($array["ContStatus"] . " JV#" . $jvnumber);
+
+                            if ($acctcode == '100 200-01' || $acctcode == '100 200-04' || $acctcode == '100 200-05') {
+                                if ($RecallBegBal > 0) {
+                                    //-- Empty adjustment if same value in recall
+                                    if ($adjamount < 0) {$xadjamount *= -1;}
+                                    if ($RecallBegBal == $xadjamount) {$adjamount = 0;}
+                                }
+
+                                if ($adjamount < 0) {
+                                    $xadjamount *= -1;
+                                    $array["JV"] = round(floatval($adj1 + $xadjamount), 2);
+                                } elseif ($adjamount > 0) {
+                                    $array["AdjEntry"] = round(floatval($adj1a + $xadjamount), 2);
+                                }
+                            } else if ($acctcode == '100 200-02' || $acctcode == '100 200-03' || $acctcode == '100 200-06') {
+                                if ($RecallTrivBegBal > 0) {
+                                    //-- Empty adjustment if same value in recall
+                                    if ($adjamount < 0) {$xadjamount *= -1;}
+                                    if ($RecallTrivBegBal == $xadjamount) {$adjamount = 0;}
+                                }
+
+                                if ($adjamount < 0) {
+                                    $xadjamount *= -1;
+                                    $array["TrivJV"] = round(floatval($adj2 + $xadjamount), 2);
+                                } elseif ($adjamount > 0) {
+                                    $array["TrivAdj"] = round(floatval($adj2a + $xadjamount), 2);
+                                }
+                            } else if ($acctcode == '100 200-07') {
+                                if ($RecallEpiBegBal > 0) {
+                                    //-- Empty adjustment if same value in recall
+                                    if ($adjamount < 0) {$xadjamount *= -1;}
+                                    if ($RecallEpiBegBal == $xadjamount) {$adjamount = 0;}
+                                }
+
+                                if ($adjamount < 0) {
+                                    $xadjamount *= -1;
+                                    $array["EpiJV"] = round(floatval($adj3 + $xadjamount), 2);
+                                } elseif ($adjamount > 0) {
+                                    $array["EpiAdj"] = round(floatval($adj3a + $xadjamount), 2);
+                                }
+                            }
+                            $array["ContStatus"] = $contstat;
+                            break;
+
+                        }
+                    }
+                }
+            }
+            //-- DM
+            $dmlot = DMLot::select('contractnumber', 'dmnumber', 'lot', 'trivplan')
+                ->where('bookcode', $brcode)
+                ->where(function ($query) {
+                    $query->where('lot', '<>', 0)
+                        ->orWhere('trivplan', '<>', 0);
+                })
+                ->whereBetween('dmdate', [$from, $to])
+                ->orderBy('contractnumber')
+                ->get();
+
+            if (count($dmlot) > 0) {
+                foreach ($dmlot as $data) {
+                    $contno = is_null($data->contractnumber) ? "" : trim($data->contractnumber);
+                    $dmnumber = is_null($data->dmnumber) ? "" : intval($data->dmnumber);
+                    $lotadj = is_null($data->lot) ? 0 : round(floatval($data->lot), 2);
+                    $trivplanadj = is_null($data->trivplan) ? 0 : round(floatval($data->trivplan), 2);
+
+                    if ($contno != "") {
+                        foreach ($crmData as $array) {
+                            $contno1 = trim($array["ContNumber"]);
+
+                            if ($contno1 == $contno) {
+                                $adj1 = is_null($array["AdjEntry"]) || empty($array["AdjEntry"]) ? 0 : round(floatval($array["AdjEntry"]), 2);
+                                $adj2 = is_null($array["TrivAdj"]) || empty($array["TrivAdj"]) ? 0 : round(floatval($array["TrivAdj"]), 2);
+                                $contstat = is_null($array["ContStatus"]) || empty($array["ContStatus"]) ? "DM#" . $dmnumber : trim($array["ContStatus"] . " DM#" . $dmnumber);
+
+                                $newadjentry = round(floatval($adj1 + $lotadj), 2);
+                                $newtrivadj = round(floatval($adj2 + $trivplanadj), 2);
+                                $array["AdjEntry"] = $newadjentry;
+                                $array["TrivAdj"] = $newtrivadj;
+                                $array["ContStatus"] = $contstat;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            //-- Double checking of adjustment if JV are all captured from TFINANCE.tJvDvAr
+            $sum = JVDvAr::select('contractnumber', 'acctcode', DB::raw('SUM(credit-debit) as adjamount'))
+                ->where('brcode', $brcode)
+                ->whereRaw("LEFT(jvnumber, 7) = '$date3'")
+                ->whereRaw("LEFT(acctcode, 7) = '100 200'")
+                ->where('contractnumber', '!=', '')
+                ->groupBy('contractnumber', 'acctcode')
+                ->orderBy('contractnumber')
+                ->get();
+
+            if (count($sum) > 0) {
+                foreach ($sum as $data) {
+                    $found = 'no';
+                    $contno = is_null($data->contractnumber) ? "" : trim($data->contractnumber);
+                    $acctcode = is_null($data->acctcode) ? "" : trim($data->acctcode);
+                    $adjamount = is_null($data->adjamount) ? 0 : round(floatval($data->adjamount), 2);
+                    $xadjamount = $adjamount;
+                    $jvnumber = "";
+
+                    if ($contno != "") {
+                        $dvar = JVDvAr::select(DB::raw('DISTINCT(SUBSTRING(jvnumber, 9, 4)) AS jv'))
+                            ->where('brcode', $brcode)
+                            ->whereRaw("LEFT(jvnumber, 7) = '$date3'")
+                            ->whereRaw("LEFT(acctcode, 7) = '100 200'")
+                            ->where('contractnumber', $contno)
+                            ->get();
+
+                        if (count($dvar) > 0) {
+                            foreach ($dvar as $ar) {
+                                $jvnumber = is_null($ar->ar) ? "" : $jvnumber . ' ' . "JV#" . trim($ar->ar);
+                            }
+                        }
+
+                        foreach ($crmData as $crm) {
+                            $contno1 = trim($crm["ContNumber"]);
+
+                            if ($contno1 == $contno) {
+                                $found = 'yes';
+                                $RecallBegBal = !isset($crm["CaBegBal"]) ? 0 : round(floatval($crm["CaBegBal"]), 2);
+                                $RecallTrivBegBal = !isset($crm["TrivCaBegBal"]) ? 0 : round(floatval($crm["TrivCaBegBal"]), 2);
+                                $RecallEpiBegBal = !isset($crm["EpiCaBegBal"]) ? 0 : round(floatval($crm["EpiCaBegBal"]), 2);
+                                $adj1 = !isset($crm["JV"]) ? 0 : round(floatval($crm["JV"]), 2);
+                                $adj2 = !isset($crm["TrivJV"]) ? 0 : round(floatval($crm["TrivJV"]), 2);
+                                $adj3 = !isset($crm["EpiJV"]) ? 0 : round(floatval($crm["EpiJV"]), 2);
+                                $adj1a = !isset($crm["AdjEntry"]) ? 0 : round(floatval($crm["AdjEntry"]), 2);
+                                $adj2a = !isset($crm["TrivAdj"]) ? 0 : round(floatval($crm["TrivAdj"]), 2);
+                                $adj3a = !isset($crm["EpiAdj"]) ? 0 : round(floatval($crm["EpiAdj"]), 2);
+                                $contstat = !isset($crm["ContStatus"]) ? $jvnumber : trim($crm["ContStatus"] . " " . $jvnumber);
+
+                                if ($acctcode == '100 200-01' || $acctcode == '100 200-04' || $acctcode == '100 200-05') {
+                                    if ($RecallBegBal > 0) {
+                                        //-- Empty adjustment if same value in recall
+                                        if ($adjamount < 0) {$xadjamount *= -1;}
+                                        if ($RecallBegBal == $xadjamount) {$adjamount = 0;}
+
+                                        $newadjentry1 = round(floatval($adj1 + $adjamount), 2);
+                                        if ($adj1 == 0) {$crm["AdjEntry"] = $newadjentry1;} elseif ($adj1 !== $adjamount) {$crm["AdjEntry"] = $adjamount;}
+
+                                    }
+
+                                } else if ($acctcode == '100 200-02' || $acctcode == '100 200-03' || $acctcode == '100 200-06') {
+                                    if ($RecallTrivBegBal > 0) {
+                                        //-- Empty adjustment if same value in recall
+                                        if ($adjamount < 0) {$xadjamount *= -1;}
+                                        if ($RecallTrivBegBal == $xadjamount) {$adjamount = 0;}
+                                    }
+                                    $newadjentry2 = round(floatval($adj2 + $adjamount), 2);
+                                    if ($adj2 == 0) {$crm["TrivAdj"] = $newadjentry2;} elseif ($adj2 !== $adjamount) {$crm["TrivAdj"] = $adjamount;}
+                                } else if ($acctcode == '100 200-07') {
+                                    if ($RecallEpiBegBal > 0) {
+                                        //-- Empty adjustment if same value in recall
+                                        if ($adjamount < 0) {$xadjamount *= -1;}
+                                        if ($RecallEpiBegBal == $xadjamount) {$adjamount = 0;}
+                                    }
+
+                                    $newadjentry3 = round(floatval($adj3 + $adjamount), 2);
+                                    if ($adj3 == 0) {$crm["EpiAdj"] = $newadjentry3;} elseif ($adj3 !== $adjamount) {$crm["EpiAdj"] = $adjamount;}
+                                }
+
+                                $crm["ContStatus"] = $contstat;
+
+                                break;
+                            }
+                        }
+
+                        if ($found == 'no') {
+                            $crm = CRM::where('BookCode', $bookcode)
+                                ->where('ContNumber', $contno)
+                                ->whereDate('DateFrom', '<', $from)
+                                ->orderBy('DateFrom', 'DESC')
+                                ->first();
+
+                            if ($crm) {
+                                $ContNumber = is_null($crm->BookCode) ? "" : trim($crm->ContNumber);
+                                $BookCode = is_null($crm->BookCode) ? "" : trim($crm->BookCode);
+                                $ContDate = date("Y-m-d", strtotime($crm->ContDate));
+                                $Mi = floatval($crm->Mi);
+                                $PayMode = trim($crm->PayMode);
+                                $AreaId = trim($crm->AreaId);
+                                $AreaName = htmlconv(trim($crm->AreaName));
+                                $ContYear = intval($crm->Others);
+                                $DevCost = intval($crm->DevCoste);
+                                $PrevBal = is_null($crm->EndBal) ? 0 : round(floatval($crm->EndBal), 2);
+                                $PrevBalTriv = is_null($crm->TrivEndBal) ? 0 : round(floatval($crm->TrivEndBal), 2);
+                                $PrevBalEpi = is_null($crm->EpiEndBal) ? 0 : round(floatval($crm->EpiEndBal), 2);
+                                $AdjEntry = $TrivAdj = $EpiAdj = 0;
+
+                                if ($acctcode == '100 200-01') {$AdjEntry = $adjamount;} else if ($acctcode == '100 200-07') {$EpiAdj = $adjamount;} else { $TrivAdj = $adjamount;}
+
+                                if ($AreaId == "ORIG") {
+                                    $results = DB::table("$brcode1.dbo.tSlLots")
+                                        ->select('areaid', 'areaname')
+                                        ->leftJoin('fin_tbl_areagpr', 'tSlLots.LotArea', '=', 'fin_tbl_areagpr.areaname')
+                                        ->where('fin_tbl_areagpr.brcode', $brcode)
+                                        ->where('tSlLots.ContractNumber', $ContNumber)
+                                        ->first();
+
+                                    if ($results) {
+                                        $AreaId = trim($results->areaid);
+                                        $AreaName = htmlconv(trim($results->areaname));
+                                    } else {
+                                        $AreaId = "";
+                                        $AreaName = "";
+                                    }
+                                }
+
+                                $arrayData = [
+                                    "BrCode" => $brcode,
+                                    "BookCode" => $BookCode,
+                                    "ContNumber" => $contno,
+                                    "ContDate" => $ContDate,
+                                    "Mi" => $Mi,
+                                    "PayMode" => $PayMode,
+                                    "BegBal" => "0",
+                                    "TrivBegBal" => "0",
+                                    "EpiBegBal" => "0",
+                                    "CaBegBal" => $PrevBal,
+                                    "TrivCaBegBal" => $PrevBalTriv,
+                                    "EpiCaBegBal" => $PrevBalEpi,
+                                    "ReBegBal" => "0",
+                                    "TrBegBal" => "0",
+                                    "UpBegBal" => "0",
+                                    "DwBegBal" => "0",
+                                    "TrivBegBal" => "0",
+                                    "JV" => "0",
+                                    "TrivJV" => "0",
+                                    "EpiJV" => "0",
+                                    "SJ" => "0",
+                                    "TrivSJ" => "0",
+                                    "EpiSJ" => "0",
+                                    "CrjCs" => "0",
+                                    "TrivCs" => "0",
+                                    "EpiCs" => "0",
+                                    "CrjDp" => "0",
+                                    "TrivDp" => "0",
+                                    "EpiDp" => "0",
+                                    "CrjFp" => "0",
+                                    "TrivFp" => "0",
+                                    "EpiFp" => "0",
+                                    "CrjInst" => "0",
+                                    "TrivInst" => "0",
+                                    "EpiInst" => "0",
+                                    "AdjEntry" => $AdjEntry,
+                                    "TrivAdj" => $TrivAdj,
+                                    "EpiAdj" => $EpiAdj,
+                                    "CaBalAmt" => "0",
+                                    "TrivCaBalAmt" => "0",
+                                    "EpiCaBalAmt" => "0",
+                                    "AreaId" => $AreaId,
+                                    "AreaName" => $AreaName,
+                                    "ContYear" => $ContYear,
+                                    "DevCost" => "0",
+                                    "ContStatus" => $jvnumber,
+                                ];
+
+                                array_push($arrayData, $crmData);
+
+                            }
+
+                        }
+                    }
+                }
+            }
+
+            //Gather cancelled contract
+            if ($brcode == "018") {
+                $db1 = "IARS";
+            } else {
+                $db1 = "IARS_" . $brcode;
+            }
+
         }
 
     }
