@@ -1776,6 +1776,334 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $db1 = "IARS_" . $brcode;
             }
 
+            $cancel = CancelContract::select('contractnumber', 'ContractDate', 'ContractYear', 'lot_bal', 'triv_bal')
+                ->whereBetween('canceldate', [$from, $to])
+                ->get();
+
+            if (count($cancel) > 0) {
+                foreach ($cancel as $data) {
+                    $contno = trim($data->contractnumber);
+                    $RunBal = round(floatval($data->lot_bal), 2);
+                    $RunBalTriv = round(floatval($data->triv_bal), 2);
+                    $contDate = date("Y-m-d", strtotime($data->ContractDate));
+                    $contyear = intval($data->ContractYear);
+
+                    if ($RunBal >= 0 || $RunBalTriv >= 0) {
+                        foreach ($crmData as $array) {
+                            if (trim($array["ContNumber"]) == $contno) {
+                                $array["CaBalAmt"] = $RunBal;
+                                $array["TrivCaBalAmt"] = $RunBalTriv;
+                                $array["ContStatus"] = "Cancelled";
+                                $recordFound = 'yes';
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            //-- Checking Final Record Before Saving
+            foreach ($crmData as $array) {
+                $cContNumber = $array["ContNumber"];
+                $cContStatus = trim(substr($array["ContStatus"], 0, 9));
+                $ContStatus = trim(substr($array["ContStatus"], 0, 13));
+                $rContStatus = trim(substr($array["ContStatus"], 0, 14));
+                $uContStatus = trim(substr($array["ContStatus"], 0, 11));
+
+                if ($rContStatus == 'Reinstate from') {
+                    $xAdjEntry = is_null($array["AdjEntry"]) || empty($array["AdjEntry"]) ? 0 : round(floatval($array["AdjEntry"]), 2);
+                    if ($xAdjEntry <= 0) {$xAdjEntry *= -1;}
+                    $array["ReBegBal"] = $xAdjEntry;
+                    $array["AdjEntry"] = 0;
+
+                    $disCont = trim(substr($array["ContStatus"], 15, 11));
+
+                    foreach ($crmData as $data) {
+                        if (trim($data["ContNumber"]) == $disCont) {
+                            $xBegBal = is_null($data["BegBal"]) || empty($data["BegBal"]) ? 0 : round(floatval($data["BegBal"]), 2);
+                            $xCaBegBal = is_null($data["CaBegBal"]) || empty($data["CaBegBal"]) ? 0 : round(floatval($data["CaBegBal"]), 2);
+                            $xReBegBal = is_null($data["ReBegBal"]) || empty($data["ReBegBal"]) ? 0 : round(floatval($data["ReBegBal"]), 2);
+                            $xTrBegBal = is_null($data["TrBegBal"]) || empty($data["TrBegBal"]) ? 0 : round(floatval($data["TrBegBal"]), 2);
+                            $xUpBegBal = is_null($data["UpBegBal"]) || empty($data["UpBegBal"]) ? 0 : round(floatval($data["UpBegBal"]), 2);
+                            $xDwBegBal = is_null($data["DwBegBal"]) || empty($data["DwBegBal"]) ? 0 : round(floatval($data["DwBegBal"]), 2);
+                            $xTrivBegBal = is_null($data["TrivBegBal"]) || empty($data["TrivBegBal"]) ? 0 : round(floatval($data["TrivBegBal"]), 2);
+                            $xTrivCaBegBal = is_null($data["TrivCaBegBal"]) || empty($data["TrivCaBegBal"]) ? 0 : round(floatval($data["TrivCaBegBal"]), 2);
+                            $xSJ = is_null($data["SJ"]) || empty($data["SJ"]) ? 0 : round(floatval($data["SJ"]), 2);
+                            $xTrivSJ = is_null($data["TrivSJ"]) || empty($data["TrivSJ"]) ? 0 : round(floatval($data["TrivSJ"]), 2);
+                            $xCrjCs = is_null($data["CrjCs"]) || empty($data["CrjCs"]) ? 0 : round(floatval($data["CrjCs"]), 2);
+                            $xTrivCs = is_null($data["TrivCs"]) || empty($data["TrivCs"]) ? 0 : round(floatval($data["TrivCs"]), 2);
+                            $xCrjDp = is_null($data["CrjDp"]) || empty($data["CrjDp"]) ? 0 : round(floatval($data["CrjDp"]), 2);
+                            $xTrivDp = is_null($data["TrivDp"]) || empty($data["TrivDp"]) ? 0 : round(floatval($data["TrivDp"]), 2);
+                            $xCrjFp = is_null($data["CrjFp"]) || empty($data["CrjFp"]) ? 0 : round(floatval($data["CrjFp"]), 2);
+                            $xTrivFp = is_null($data["TrivFp"]) || empty($data["TrivFp"]) ? 0 : round(floatval($data["TrivFp"]), 2);
+                            $xCrjInst = is_null($data["CrjInst"]) || empty($data["CrjInst"]) ? 0 : round(floatval($data["CrjInst"]), 2);
+                            $xTrivInst = is_null($data["TrivInst"]) || empty($data["TrivInst"]) ? 0 : round(floatval($data["TrivInst"]), 2);
+                            $xAdjEntry = is_null($data["AdjEntry"]) || empty($data["AdjEntry"]) ? 0 : round(floatval($data["AdjEntry"]), 2);
+                            $xTrivAdj = is_null($data["TrivAdj"]) || empty($data["TrivAdj"]) ? 0 : round(floatval($data["TrivAdj"]), 2);
+                            //$xContStatus = is_null($data["ContStatus"]) || empty($data["ContStatus"])?"Reinstate to ".$cContNumber:trim($data["ContStatus"]." Reinstate to ".$cContNumber);
+                            $xContStatus = "Reinstate to " . $cContNumber;
+
+                            $xCaBalAmt = round(floatval(($xBegBal + $xCaBegBal + $xReBegBal + $xTrBegBal + $xUpBegBal + $xDwBegBal + $xSJ) - ($xCrjCs + $xCrjDp + $xCrjFp + $xCrjInst + $xAdjEntry)), 2);
+                            $xTrivCaBalAmt = round(floatval(($xTrivBegBal + $xTrivCaBegBal + $xTrivSJ) - ($xTrivCs + $xTrivDp + $xTrivFp + $xTrivInst + $xTrivAdj)), 2);
+                            $data["CaBalAmt"] = $xCaBalAmt;
+                            $data["TrivCaBalAmt"] = $xTrivCaBalAmt;
+                            $data["ContStatus"] = $xContStatus;
+
+                            break;
+                        }
+                    }
+
+                }
+
+                if ($ContStatus == 'Transferred t') {
+                    $disCont = trim(substr($array["ContStatus"], 15, 11));
+
+                    foreach ($crmData as $data) {
+                        if (trim($data["ContNumber"]) == $cContNumber) {
+                            $xBegBal = is_null($data["BegBal"]) || empty($data["BegBal"]) ? 0 : round(floatval($data["BegBal"]), 2);
+                            $xCaBegBal = is_null($data["CaBegBal"]) || empty($data["CaBegBal"]) ? 0 : round(floatval($data["CaBegBal"]), 2);
+                            $xReBegBal = is_null($data["ReBegBal"]) || empty($data["ReBegBal"]) ? 0 : round(floatval($data["ReBegBal"]), 2);
+                            $xTrBegBal = is_null($data["TrBegBal"]) || empty($data["TrBegBal"]) ? 0 : round(floatval($data["TrBegBal"]), 2);
+                            $xUpBegBal = is_null($data["UpBegBal"]) || empty($data["UpBegBal"]) ? 0 : round(floatval($data["UpBegBal"]), 2);
+                            $xDwBegBal = is_null($data["DwBegBal"]) || empty($data["DwBegBal"]) ? 0 : round(floatval($data["DwBegBal"]), 2);
+                            $xTrivBegBal = is_null($data["TrivBegBal"]) || empty($data["TrivBegBal"]) ? 0 : round(floatval($data["TrivBegBal"]), 2);
+                            $xTrivCaBegBal = is_null($data["TrivCaBegBal"]) || empty($data["TrivCaBegBal"]) ? 0 : round(floatval($data["TrivCaBegBal"]), 2);
+                            $xSJ = is_null($data["SJ"]) || empty($data["SJ"]) ? 0 : round(floatval($data["SJ"]), 2);
+                            $xTrivSJ = is_null($data["TrivSJ"]) || empty($data["TrivSJ"]) ? 0 : round(floatval($data["TrivSJ"]), 2);
+                            $xCrjCs = is_null($data["CrjCs"]) || empty($data["CrjCs"]) ? 0 : round(floatval($data["CrjCs"]), 2);
+                            $xTrivCs = is_null($data["TrivCs"]) || empty($data["TrivCs"]) ? 0 : round(floatval($data["TrivCs"]), 2);
+                            $xCrjDp = is_null($data["CrjDp"]) || empty($data["CrjDp"]) ? 0 : round(floatval($data["CrjDp"]), 2);
+                            $xTrivDp = is_null($data["TrivDp"]) || empty($data["TrivDp"]) ? 0 : round(floatval($data["TrivDp"]), 2);
+                            $xCrjFp = is_null($data["CrjFp"]) || empty($data["CrjFp"]) ? 0 : round(floatval($data["CrjFp"]), 2);
+                            $xTrivFp = is_null($data["TrivFp"]) || empty($data["TrivFp"]) ? 0 : round(floatval($data["TrivFp"]), 2);
+                            $xCrjInst = is_null($data["CrjInst"]) || empty($data["CrjInst"]) ? 0 : round(floatval($data["CrjInst"]), 2);
+                            $xTrivInst = is_null($data["TrivInst"]) || empty($data["TrivInst"]) ? 0 : round(floatval($data["TrivInst"]), 2);
+                            $xAdjEntry = is_null($data["AdjEntry"]) || empty($data["AdjEntry"]) ? 0 : round(floatval($data["AdjEntry"]), 2);
+                            $xTrivAdj = is_null($data["TrivAdj"]) || empty($data["TrivAdj"]) ? 0 : round(floatval($data["TrivAdj"]), 2);
+
+                            $xCaBalAmt = round(floatval(($xBegBal + $xCaBegBal + $xReBegBal + $xTrBegBal + $xUpBegBal + $xDwBegBal + $xSJ) - ($xCrjCs + $xCrjDp + $xCrjFp + $xCrjInst + $xAdjEntry)), 2);
+                            $xTrivCaBalAmt = round(floatval(($xTrivBegBal + $xTrivCaBegBal + $xTrivSJ) - ($xTrivCs + $xTrivDp + $xTrivFp + $xTrivInst + $xTrivAdj)), 2);
+                            $rec["CaBalAmt"] = $xCaBalAmt;
+                            $rec["TrivCaBalAmt"] = $xTrivCaBalAmt;
+
+                            if (($xCaBalAmt + $xTrivCaBalAmt) > 0) {
+                                foreach ($crmData as $rectransfer) {
+                                    if (trim($rectransfer["ContNumber"]) == $disCont) {
+                                        $rectransfer["TrBegBal"] = $xCaBalAmt + $xTrivCaBalAmt;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            break;
+                        }
+                    }
+                }
+
+                if ($uContStatus == 'Upgraded to') {
+                    $disCont = trim(substr($array["ContStatus"], 12, 11));
+                    foreach ($crmData as $data) {
+                        if (trim($data["ContNumber"]) == $cContNumber) {
+                            $xBegBal = is_null($data["BegBal"]) || empty($data["BegBal"]) ? 0 : round(floatval($data["BegBal"]), 2);
+                            $xCaBegBal = is_null($data["CaBegBal"]) || empty($data["CaBegBal"]) ? 0 : round(floatval($data["CaBegBal"]), 2);
+                            $xReBegBal = is_null($data["ReBegBal"]) || empty($data["ReBegBal"]) ? 0 : round(floatval($data["ReBegBal"]), 2);
+                            $xTrBegBal = is_null($data["TrBegBal"]) || empty($data["TrBegBal"]) ? 0 : round(floatval($data["TrBegBal"]), 2);
+                            $xUpBegBal = is_null($data["UpBegBal"]) || empty($data["UpBegBal"]) ? 0 : round(floatval($data["UpBegBal"]), 2);
+                            $xDwBegBal = is_null($data["DwBegBal"]) || empty($data["DwBegBal"]) ? 0 : round(floatval($data["DwBegBal"]), 2);
+                            $xTrivBegBal = is_null($data["TrivBegBal"]) || empty($data["TrivBegBal"]) ? 0 : round(floatval($data["TrivBegBal"]), 2);
+                            $xTrivCaBegBal = is_null($data["TrivCaBegBal"]) || empty($data["TrivCaBegBal"]) ? 0 : round(floatval($data["TrivCaBegBal"]), 2);
+                            $xSJ = is_null($data["SJ"]) || empty($data["SJ"]) ? 0 : round(floatval($data["SJ"]), 2);
+                            $xTrivSJ = is_null($data["TrivSJ"]) || empty($data["TrivSJ"]) ? 0 : round(floatval($data["TrivSJ"]), 2);
+                            $xCrjCs = is_null($data["CrjCs"]) || empty($data["CrjCs"]) ? 0 : round(floatval($data["CrjCs"]), 2);
+                            $xTrivCs = is_null($data["TrivCs"]) || empty($data["TrivCs"]) ? 0 : round(floatval($data["TrivCs"]), 2);
+                            $xCrjDp = is_null($data["CrjDp"]) || empty($data["CrjDp"]) ? 0 : round(floatval($data["CrjDp"]), 2);
+                            $xTrivDp = is_null($data["TrivDp"]) || empty($data["TrivDp"]) ? 0 : round(floatval($data["TrivDp"]), 2);
+                            $xCrjFp = is_null($data["CrjFp"]) || empty($data["CrjFp"]) ? 0 : round(floatval($data["CrjFp"]), 2);
+                            $xTrivFp = is_null($data["TrivFp"]) || empty($data["TrivFp"]) ? 0 : round(floatval($data["TrivFp"]), 2);
+                            $xCrjInst = is_null($data["CrjInst"]) || empty($data["CrjInst"]) ? 0 : round(floatval($data["CrjInst"]), 2);
+                            $xTrivInst = is_null($data["TrivInst"]) || empty($data["TrivInst"]) ? 0 : round(floatval($data["TrivInst"]), 2);
+                            $xAdjEntry = is_null($data["AdjEntry"]) || empty($data["AdjEntry"]) ? 0 : round(floatval($data["AdjEntry"]), 2);
+                            $xTrivAdj = is_null($data["TrivAdj"]) || empty($data["TrivAdj"]) ? 0 : round(floatval($data["TrivAdj"]), 2);
+
+                            $xCaBalAmt = round(floatval(($xBegBal + $xCaBegBal + $xReBegBal + $xTrBegBal + $xUpBegBal + $xDwBegBal + $xSJ) - ($xCrjCs + $xCrjDp + $xCrjFp + $xCrjInst + $xAdjEntry)), 2);
+                            $xTrivCaBalAmt = round(floatval(($xTrivBegBal + $xTrivCaBegBal + $xTrivSJ) - ($xTrivCs + $xTrivDp + $xTrivFp + $xTrivInst + $xTrivAdj)), 2);
+                            $data["CaBalAmt"] = $xCaBalAmt;
+                            $data["TrivCaBalAmt"] = $xTrivCaBalAmt;
+
+                            if (($xCaBalAmt + $xTrivCaBalAmt) > 0) {
+                                foreach ($crmData as &$recupgrade) {
+                                    if (trim($recupgrade["ContNumber"]) == $disCont) {
+                                        $recupgrade["UpBegBal"] = $xCaBalAmt + $xTrivCaBalAmt;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            break;
+                        }
+                    }
+                }
+
+                if ($cContStatus == 'Cancelled') {
+                    foreach ($crmData as $data) {
+                        if (trim($data["ContNumber"]) == $cContNumber) {
+                            $xBegBal = is_null($data["BegBal"]) || empty($data["BegBal"]) ? 0 : round(floatval($data["BegBal"]), 2);
+                            $xTrivBegBal = is_null($data["TrivBegBal"]) || empty($data["TrivBegBal"]) ? 0 : round(floatval($data["TrivBegBal"]), 2);
+                            $xEpiBegBal = is_null($data["EpiBegBal"]) || empty($data["EpiBegBal"]) ? 0 : round(floatval($data["EpiBegBal"]), 2);
+                            $xCaBegBal = is_null($data["CaBegBal"]) || empty($data["CaBegBal"]) ? 0 : round(floatval($data["CaBegBal"]), 2);
+                            $xTrivCaBegBal = is_null($data["TrivCaBegBal"]) || empty($data["TrivCaBegBal"]) ? 0 : round(floatval($data["TrivCaBegBal"]), 2);
+                            $xEpiCaBegBal = is_null($data["EpiCaBegBal"]) || empty($data["EpiCaBegBal"]) ? 0 : round(floatval($data["EpiCaBegBal"]), 2);
+                            $xReBegBal = is_null($data["ReBegBal"]) || empty($data["ReBegBal"]) ? 0 : round(floatval($data["ReBegBal"]), 2);
+                            $xTrBegBal = is_null($data["TrBegBal"]) || empty($data["TrBegBal"]) ? 0 : round(floatval($data["TrBegBal"]), 2);
+                            $xUpBegBal = is_null($data["UpBegBal"]) || empty($data["UpBegBal"]) ? 0 : round(floatval($data["UpBegBal"]), 2);
+                            $xDwBegBal = is_null($data["DwBegBal"]) || empty($data["DwBegBal"]) ? 0 : round(floatval($data["DwBegBal"]), 2);
+                            $xSJ = is_null($data["SJ"]) || empty($data["SJ"]) ? 0 : round(floatval($data["SJ"]), 2);
+                            $xTrivSJ = is_null($data["TrivSJ"]) || empty($data["TrivSJ"]) ? 0 : round(floatval($data["TrivSJ"]), 2);
+                            $xEpiSJ = is_null($data["EpiSJ"]) || empty($data["EpiSJ"]) ? 0 : round(floatval($data["EpiSJ"]), 2);
+                            $xCrjCs = is_null($data["CrjCs"]) || empty($data["CrjCs"]) ? 0 : round(floatval($data["CrjCs"]), 2);
+                            $xTrivCs = is_null($data["TrivCs"]) || empty($data["TrivCs"]) ? 0 : round(floatval($data["TrivCs"]), 2);
+                            $xEpiCs = is_null($data["EpiCs"]) || empty($data["EpiCs"]) ? 0 : round(floatval($data["EpiCs"]), 2);
+                            $xCrjDp = is_null($data["CrjDp"]) || empty($data["CrjDp"]) ? 0 : round(floatval($data["CrjDp"]), 2);
+                            $xTrivDp = is_null($data["TrivDp"]) || empty($data["TrivDp"]) ? 0 : round(floatval($data["TrivDp"]), 2);
+                            $xEpiDp = is_null($data["EpiDp"]) || empty($data["EpiDp"]) ? 0 : round(floatval($data["EpiDp"]), 2);
+                            $xCrjFp = is_null($data["CrjFp"]) || empty($data["CrjFp"]) ? 0 : round(floatval($data["CrjFp"]), 2);
+                            $xTrivFp = is_null($data["TrivFp"]) || empty($data["TrivFp"]) ? 0 : round(floatval($data["TrivFp"]), 2);
+                            $xEpiFp = is_null($data["EpiFp"]) || empty($data["EpiFp"]) ? 0 : round(floatval($data["EpiFp"]), 2);
+                            $xCrjInst = is_null($data["CrjInst"]) || empty($data["CrjInst"]) ? 0 : round(floatval($data["CrjInst"]), 2);
+                            $xTrivInst = is_null($data["TrivInst"]) || empty($data["TrivInst"]) ? 0 : round(floatval($data["TrivInst"]), 2);
+                            $xEpiInst = is_null($data["EpiInst"]) || empty($data["EpiInst"]) ? 0 : round(floatval($data["EpiInst"]), 2);
+                            $xAdjEntry = is_null($data["AdjEntry"]) || empty($data["AdjEntry"]) ? 0 : round(floatval($data["AdjEntry"]), 2);
+                            $xTrivAdj = is_null($data["TrivAdj"]) || empty($data["TrivAdj"]) ? 0 : round(floatval($data["TrivAdj"]), 2);
+                            $xEpiAdj = is_null($data["EpiAdj"]) || empty($data["EpiAdj"]) ? 0 : round(floatval($data["EpiAdj"]), 2);
+                            $xCaBalAmt = is_null($data["CaBalAmt"]) || empty($data["CaBalAmt"]) ? 0 : round(floatval($data["CaBalAmt"]), 2);
+                            $xTrivCaBalAmt = is_null($data["TrivCaBalAmt"]) || empty($data["TrivCaBalAmt"]) ? 0 : round(floatval($data["TrivCaBalAmt"]), 2);
+                            $xEpiCaBalAmt = is_null($data["EpiCaBalAmt"]) || empty($data["EpiCaBalAmt"]) ? 0 : round(floatval($data["EpiCaBalAmt"]), 2);
+
+                            $nCaBalAmt = round(floatval(($xBegBal + $xCaBegBal + $xReBegBal + $xTrBegBal + $xUpBegBal + $xDwBegBal + $xSJ) - ($xCrjCs + $xCrjDp + $xCrjFp + $xCrjInst + $xAdjEntry)), 2);
+                            $nTrivCaBalAmt = round(floatval(($xTrivBegBal + $xTrivCaBegBal + $xTrivSJ) - ($xTrivCs + $xTrivDp + $xTrivFp + $xTrivInst + $xTrivAdj)), 2);
+                            $nEpiCaBalAmt = round(floatval(($xEpiBegBal + $xEpiCaBegBal + $xEpiSJ) - ($xEpiCs + $xEpiDp + $xEpiFp + $xEpiInst + $xEpiAdj)), 2);
+
+                            if ($nCaBalAmt == 0) {$nCaBalAmt = $xCaBalAmt;}
+                            if ($nTrivCaBalAmt == 0) {$nTrivCaBalAmt = $xTrivCaBalAmt;}
+                            if ($nCaBalAmt == $xAdjEntry) {$data["AdjEntry"] = 0;
+                                $nCaBalAmt = $xAdjEntry;}
+                            if ($nTrivCaBalAmt == $xTrivAdj) {$data["TrivAdj"] = 0;
+                                $nTrivCaBalAmt = $xTrivAdj;}
+                            if ($nEpiCaBalAmt == $xEpiCaBalAmt) {$data["EpiAdj"] = 0;
+                                $nEpiCaBalAmt = $xEpiCaBalAmt;}
+                            $data["CaBalAmt"] = $nCaBalAmt;
+                            $data["TrivCaBalAmt"] = $nTrivCaBalAmt;
+                            $data["EpiCaBalAmt"] = $nEpiCaBalAmt;
+
+                            break;
+                        }
+                    }
+                }
+
+            }
+
+            //-- Saving Extracted Record
+            foreach ($crmData as $row) {
+                $xBrCode = $row["BrCode"];
+                $xBookCode = $row["BookCode"];
+                $xContNumber = $row["ContNumber"];
+                $xContDate = $row["ContDate"];
+                $xMi = $row["Mi"];
+                $xPayMode = $row["PayMode"];
+                $xBegBal = $row["BegBal"];
+                $xTrivBegBal = $row["TrivBegBal"];
+                $xEpiBegBal = $row["EpiBegBal"];
+                $xCaBegBal = $row["CaBegBal"];
+                $xTrivCaBegBal = $row["TrivCaBegBal"];
+                $xEpiCaBegBal = $row["EpiCaBegBal"];
+                $xReBegBal = $row["ReBegBal"];
+                $xTrBegBal = $row["TrBegBal"];
+                $xUpBegBal = $row["UpBegBal"];
+                $xDwBegBal = $row["DwBegBal"];
+                $xJV = $row["JV"];
+                $xSJ = $row["SJ"];
+                $xTrivSJ = $row["TrivSJ"];
+                $xEpiSJ = $row["EpiSJ"];
+                $xCrjCs = $row["CrjCs"];
+                $xTrivCs = $row["TrivCs"];
+                $xEpiCs = $row["EpiCs"];
+                $xCrjDp = $row["CrjDp"];
+                $xTrivDp = $row["TrivDp"];
+                $xEpiDp = $row["EpiDp"];
+                $xCrjFp = $row["CrjFp"];
+                $xTrivFp = $row["TrivFp"];
+                $xEpiFp = $row["EpiFp"];
+                $xCrjInst = $row["CrjInst"];
+                $xTrivInst = $row["TrivInst"];
+                $xEpiInst = $row["EpiInst"];
+                $xAdjEntry = $row["AdjEntry"];
+                $xTrivAdj = $row["TrivAdj"];
+                $xEpiAdj = $row["EpiAdj"];
+                $xCaBalAmt = $row["CaBalAmt"];
+                $xTrivCaBalAmt = $row["TrivCaBalAmt"];
+                $xEpiCaBalAmt = $row["EpiCaBalAmt"];
+                $xAreaId = $row["AreaId"];
+                $xAreaName = str_replace("Ñ", "N", htmlSave($row["AreaName"]));
+                $xContYear = $row["ContYear"];
+                $xDevCost = $row["DevCost"];
+                $xContStatus = $row["ContStatus"];
+                //Updating Ending Balances
+                $xEndBal = round(floatval(($xBegBal + $xCaBegBal + $xReBegBal + $xTrBegBal + $xUpBegBal + $xDwBegBal + $xSJ) - ($xCrjCs + $xCrjDp + $xCrjFp + $xCrjInst + $xAdjEntry + $xCaBalAmt)), 2);
+                $xTrivEndBal = round(floatval(($xTrivBegBal + $xTrivCaBegBal + $xTrivSJ) - ($xTrivCs + $xTrivDp + $xTrivFp + $xTrivInst + $xTrivAdj + $xTrivCaBalAmt)), 2);
+                $xEpiEndBal = round(floatval(($xEpiBegBal + $xEpiCaBegBal + $xEpiSJ) - ($xEpiCs + $xEpiDp + $xEpiFp + $xEpiInst + $xEpiAdj + $xEpiCaBalAmt)), 2);
+
+                $insert = CRM::create([
+                    'BrCode' => $xBrCode,
+                    'BookCode' => $xBookCode,
+                    'ContNumber' => $xContNumber,
+                    'ContDate' => $xContDate,
+                    'Mi' => $xMi,
+                    'PayMode' => $xPayMode,
+                    'BegBal' => $xBegBal,
+                    'TrivBegBal' => $xTrivBegBal,
+                    'EpiBegBal' => $xEpiBegBal,
+                    'CaBegBal' => $xCaBegBal,
+                    'TrivCaBegBal' => $xTrivCaBegBal,
+                    'EpiCaBegBal' => $xEpiCaBegBal,
+                    'ReBegBal' => $xReBegBal,
+                    'TrBegBal' => $xTrBegBal,
+                    'UpBegBal' => $xUpBegBal,
+                    'DwBegBal' => $xDwBegBal,
+                    'SJ' => $xSJ,
+                    'TrivSJ' => $xTrivSJ,
+                    'EpiSJ' => $xEpiSJ,
+                    'CrjCs' => $xCrjCs,
+                    'TrivCs' => $xTrivCs,
+                    'EpiCs' => $xEpiCs,
+                    'CrjDp' => $xCrjDp,
+                    'TrivDp' => $xTrivDp,
+                    'EpiDp' => $xEpiDp,
+                    'CrjFp' => $xCrjFp,
+                    'TrivFp' => $xTrivFp,
+                    'EpiFp' => $xEpiFp,
+                    'CrjInst' => $xCrjInst,
+                    'TrivInst' => $xTrivInst,
+                    'EpiInst' => $xEpiInst,
+                    'AdjEntry' => $xAdjEntry,
+                    'TrivAdj' => $xTrivAdj,
+                    'EpiAdj' => $xEpiAdj,
+                    'CaBalAmt' => $xCaBalAmt,
+                    'TrivCaBalAmt' => $xTrivCaBalAmt,
+                    'EpiCaBalAmt' => $xEpiCaBalAmt,
+                    'EndBal' => $xEndBal,
+                    'TrivEndBal' => $xTrivEndBal,
+                    'EpiEndBal' => $xEpiEndBal,
+                    'ContStatus' => $xContStatus,
+                    'DateFrom' => $from,
+                    'DateTo' => $to,
+                    'AreaId' => $xAreaId,
+                    'AreaName' => $xAreaName,
+                    'Others' => $xContYear,
+                    'Posted' => 0,
+                    'DevCost' => $xDevCost,
+                ]);
+
+            }
         }
 
     }
@@ -2035,5 +2363,94 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         return response()->json($request->all());
 
+    }
+
+    public function generalFunction(Request $request)
+    {
+        $from = $request->date_from;
+        $to = $request->date_to;
+        $brcode = $request->brcode;
+
+        $update = CRM::where('bookcode', $brcode)
+            ->where('datefrom', $from)
+            ->where('dateto', $to)
+            ->where(function ($query) {
+                $query->whereNull('Others')
+                    ->orWhere('Others', 0);
+            })
+            ->update(['Others' => DB::raw('YEAR(Contdate)')]);
+
+        //-- REMOVED UNWANTED CONTRACT
+
+        $delete = CRM::where('brcode', $brcode)
+            ->whereRaw("CAST(DateFrom AS DATE) >= '$from'")
+            ->whereRaw("CAST(DateTo AS DATE) <= '$to'")
+            ->where('BegBal', 0)
+            ->where('TrivBegBal', 0)
+            ->where('EpiBegBal', 0)
+            ->where('CaBegBal', 0)
+            ->where('TrivCaBegBal', 0)
+            ->where('EpiCaBegBal', 0)
+            ->where('ReBegBal', 0)
+            ->where('TrBegBal', 0)
+            ->where('UpBegBal', 0)
+            ->where('DwBegBal', 0)
+            ->where('SJ', 0)
+            ->where('TrivSJ', 0)
+            ->where('EpiSJ', 0)
+            ->where('CrjCs', 0)
+            ->where('TrivCs', 0)
+            ->where('EpiCs', 0)
+            ->where('CrjDp', 0)
+            ->where('TrivDp', 0)
+            ->where('EpiDp', 0)
+            ->where('CrjFp', 0)
+            ->where('TrivFp', 0)
+            ->where('EpiFp', 0)
+            ->where('CrjInst', 0)
+            ->where('TrivInst', 0)
+            ->where('EpiInst', 0)
+            ->where('AdjEntry', 0)
+            ->where('TrivAdj', 0)
+            ->where('EpiAdj', 0)
+            ->where('CaBalAmt', 0)
+            ->where('TrivCaBalAmt', 0)
+            ->where('EpiCaBalAmt', 0)
+            ->where('EndBal', 0)
+            ->where('TrivEndBal', 0)
+            ->where('EpiEndBal', 0)
+            ->where('ContStatus', '')
+            ->delete();
+
+        $duplicates = CRM::select('BookCode', 'ContNumber', DB::raw('COUNT(*) AS doble'))
+            ->where('brcode', $brcode)
+            ->whereRaw("CAST(DateFrom AS DATE) >= '$from'")
+            ->whereRaw("CAST(DateTo AS DATE) <= '$to'")
+            ->groupBy('BookCode', 'ContNumber')
+            ->havingRaw('COUNT(*) > 1')
+            ->get();
+
+        if (count($duplicates) > 0) {
+            foreach ($duplicates as $duplicate) {
+                $cn = trim($duplicate->ContNumber);
+
+                $id = CRM::where('brcode', $brcode)
+                    ->where('ContNumber', $cn)
+                    ->whereRaw("CAST(DateFrom AS DATE) >= '$from'")
+                    ->whereRaw("CAST(DateTo AS DATE) <= '$to'")
+                    ->orderBy('ContNumber')
+                    ->orderBy('UniqueId')
+                    ->value('UniqueId');
+
+                $UniqueId = intval($id->UniqueId);
+
+                $delete = CRM::where('brcode', $brcode)
+                    ->where('ContNumber', $cn)
+                    ->where('UniqueId', '!=', $UniqueId)
+                    ->whereRaw("CAST(DateFrom AS DATE) >= '$from'")
+                    ->whereRaw("CAST(DateTo AS DATE) <= '$to'")
+                    ->delete();
+            }
+        }
     }
 }

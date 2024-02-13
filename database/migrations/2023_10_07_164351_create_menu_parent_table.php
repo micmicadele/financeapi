@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('parent_code', 255);
             $table->string('parent_name', 255);
+            $table->string('system_name', 255);
             $table->timestamps();
         });
     }
