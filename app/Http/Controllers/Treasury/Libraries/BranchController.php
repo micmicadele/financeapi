@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Treasury\Libraries;
 
 use App\Http\Controllers\Controller;
-use App\Models\LBBranch;
+use App\Models\Libraries\PIS\LBBranch;
 
 class BranchController extends Controller
 {

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Treasury;
 use App\Http\Controllers\Controller;
 use App\Models\Bank;
 use App\Models\Deposits;
+use App\Models\Treasury\CheckBook;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -139,15 +141,52 @@ class DepositsController extends Controller
 
     public function getReport()
     {
-        $banks = Deposits::select('trea_tbl_banks.*', 'trea_tbl_deposits.*', DB::raw("CONCAT(trea_lib_banks.bankinitial, ' - ', lbBranch.BrLoc) AS depository_banks"))
-            ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
-            ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
-            ->join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
-            ->orderBy('depository_banks', 'asc')
+        $currentDate = Carbon::now()->format('Y-m-d');
+        // $banks = Deposits::select('trea_tbl_banks.*', 'trea_tbl_deposits.*', DB::raw("CONCAT(trea_lib_banks.bankinitial, ' - ', lbBranch.BrLoc) AS depository_banks"))
 
+        //     ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
+        //     ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+        //     ->join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
+        //     ->orderBy('depository_banks', 'asc')
+        //     ->get();
+        $arrayData = [];
+
+        // Group by the account number to get the sum of checkamount for each account
+        $banks = CheckBook::select(
+            'tChckBook.AcctNum',
+            'tChckBook.BankName',
+            'tChckBook.ChkStat',
+            'tChckBook.BrCode',
+            'tChckBook.UID',
+            DB::raw('SUM(tDvChkData.checkamount) as Total')
+        )
+            ->join('tDvChkData', 'tDvChkData.accountnumber', '=', 'tChckBook.AcctNum')
+            ->where('tDvChkData.checkstatus', '=', 2)
+            ->where('tDvChkData.checkdate', '<=', $currentDate)
+            ->groupBy('tChckBook.AcctNum', 'tChckBook.BankName', 'tChckBook.ChkStat', 'tChckBook.BrCode', 'tChckBook.UID')
             ->get();
 
-        return $this->resultChecker($banks);
+        // Now $banks contains the sum of checkamount for each account
+        foreach ($banks as $index => $bank) {
+            $data = ['Total' => $bank->Total, 'AcctNum' => $bank->AcctNum];
+            $arrayData[] = $data;
+        }
+
+        // $banks = CheckBook::select(
+        //     'tChckBook.BankName',
+        //     'tChckBook.AcctNum',
+        //     'tChckBook.ChkStat',
+        //     'tChckBook.BrCode',
+        //     'tChckBook.UID',
+        //     'tDvChkData.checkamount',
+        //     DB::raw('SUM(tDvChkData.checkamount) as Total')
+        // )
+        //     ->join('tDvChkData', 'tDvChkData.accountnumber', '=', 'tChckBook.AcctNum')
+        // // ->groupBy('tChckBook.BankName', 'tChckBook.AcctNum', 'tChckBook.ChkStat', 'tChckBook.BrCode', 'tChckBook.UID')
+        // // ->distinct()
+        //     ->get();
+        return $arrayData;
+        return $this->resultChecker($arrayData);
     }
 
 }

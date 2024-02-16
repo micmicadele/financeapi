@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Treasury\Libraries;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bank;
@@ -41,7 +41,7 @@ class BankController extends Controller
             'bankid' => 'required',
             'BegBal' => 'required',
             'accttype' => 'required',
-            'bankbranch' => 'required',
+            // 'bankbranch' => 'required',
             // 'begbalsetupdate' => 'required',
         ];
     }
@@ -57,7 +57,7 @@ class BankController extends Controller
             'bankid.required' => 'Bank is required',
             'BegBal.required' => 'Begining Balance is required',
             'accttype.required' => 'Account Type is required',
-            'bankbranch.required' => 'Bank Branch is required',
+            // 'bankbranch.required' => 'Bank Branch is required',
             // 'begbalsetupdate.required' => 'data is required',
         ];
     }
@@ -70,7 +70,7 @@ class BankController extends Controller
         //     ->get();
 
         $banks = Bank::join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
-            ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+            ->leftJoin('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
             ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc')
             ->get();
 
