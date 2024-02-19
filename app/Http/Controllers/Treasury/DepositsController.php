@@ -152,26 +152,44 @@ class DepositsController extends Controller
         $arrayData = [];
 
         // Group by the account number to get the sum of checkamount for each account
+        // $banks = CheckBook::select(
+        //     'tChckBook.AcctNum',
+        //     'tChckBook.BankName',
+        //     // 'tChckBook.BrCode',
+        //     // 'tChckBook.UID',
+        //     DB::raw('SUM(tDvChkData.checkamount) as Total')
+        // )
+        //     ->join('tDvChkData', 'tDvChkData.accountnumber', '=', 'tChckBook.AcctNum')
+        //     ->join('trea_tbl_banks', 'trea_tbl_banks.acctnumber', '=', 'tChckBook.accountnumber')
+        //     ->where('tDvChkData.checkstatus', '=', 2)
+        //     ->where('tDvChkData.checkdate', '<=', $currentDate)
+        //     ->groupBy('tChckBook.AcctNum', 'tChckBook.BankName')
+        //     ->distinct()
+        //     ->get();
+
         $banks = CheckBook::select(
             'tChckBook.AcctNum',
             'tChckBook.BankName',
-            'tChckBook.ChkStat',
-            'tChckBook.BrCode',
-            'tChckBook.UID',
+            'trea_tbl_banks.BegBal',
+            // 'tChckBook.BrCode',
+            // 'tChckBook.UID',
             DB::raw('SUM(tDvChkData.checkamount) as Total')
         )
             ->join('tDvChkData', 'tDvChkData.accountnumber', '=', 'tChckBook.AcctNum')
+            ->join('trea_tbl_banks', 'trea_tbl_banks.acctnumber', '=', 'tChckBook.AcctNum')
             ->where('tDvChkData.checkstatus', '=', 2)
             ->where('tDvChkData.checkdate', '<=', $currentDate)
-            ->groupBy('tChckBook.AcctNum', 'tChckBook.BankName', 'tChckBook.ChkStat', 'tChckBook.BrCode', 'tChckBook.UID')
+            ->groupBy('tChckBook.AcctNum', 'tChckBook.BankName', 'trea_tbl_banks.BegBal')
+            ->distinct()
             ->get();
 
         // Now $banks contains the sum of checkamount for each account
-        foreach ($banks as $index => $bank) {
-            $data = ['Total' => $bank->Total, 'AcctNum' => $bank->AcctNum];
-            $arrayData[] = $data;
-        }
+        // foreach ($banks as $index => $bank) {
+        //     $data = ['Total' => $bank->Total, 'AcctNum' => $bank->AcctNum, 'BankName' => $bank->BankName];
+        //     $arrayData[] = $data;
+        // }
 
+        // $arrayData[] = $banks;
         // $banks = CheckBook::select(
         //     'tChckBook.BankName',
         //     'tChckBook.AcctNum',
@@ -185,7 +203,7 @@ class DepositsController extends Controller
         // // ->groupBy('tChckBook.BankName', 'tChckBook.AcctNum', 'tChckBook.ChkStat', 'tChckBook.BrCode', 'tChckBook.UID')
         // // ->distinct()
         //     ->get();
-        return $arrayData;
+        return $banks;
         return $this->resultChecker($arrayData);
     }
 

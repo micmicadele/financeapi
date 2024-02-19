@@ -56,4 +56,22 @@ class CheckController extends Controller
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
+    public function updateCheck($id)
+    {
+        $checkStatus = 2;
+
+        $check = DVCheckData::where('checknumber', '=', $id)
+            ->first();
+
+        if ($check) {
+            $updated = $check->update(['checkstatus' => $checkStatus]);
+            if ($updated) {
+                return response()->json(['message' => 'New Check Succesfully Added to Disbursement', 'check' => $check]);
+            }
+            return response()->json(['message' => 'No Record Found'], 400);
+
+        }
+        return response()->json(['message' => 'No Record Found'], 400);
+    }
+
 }

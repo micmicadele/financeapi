@@ -11,4 +11,11 @@ class DVCheckData extends Model
     protected $connection = 'sqlsrv';
     protected $table = "tDvChkData";
     public $primaryKey = "uid";
+
+    public $timestamps = false;
+
+    public $fillable = [
+        'checkstatus',
+    ];
+
 }

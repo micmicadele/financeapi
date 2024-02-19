@@ -71,8 +71,16 @@ class BankController extends Controller
 
         $banks = Bank::join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
             ->leftJoin('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
-            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc')
+
+            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc', 'lbBranch.BusName')
+            ->orderBy('uid', 'desc')
             ->get();
+
+        // $banks = Bank::join('pis.dbo.lbBranch AS lbBranch1', 'lbBranch1.BrCode', '=', 'trea_tbl_banks.brcode')
+        // ->leftJoin('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+        // ->join('pis.dbo.lbBranch AS lbBranch2', 'lbBranch2.BrCode', '=', 'trea_tbl_banks.brcode')
+        // ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch1.BrLoc')
+        // ->get();
 
         return $this->resultChecker($banks);
     }
