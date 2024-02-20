@@ -1,8 +1,9 @@
 <?php
 
-use App\Http\Controllers\BankController;
-use App\Http\Controllers\BankLibraryController;
+use App\Http\Controllers\Treasury\CheckController;
 use App\Http\Controllers\Treasury\DepositsController;
+use App\Http\Controllers\Treasury\Libraries\BankController;
+use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
 use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 
@@ -49,5 +50,16 @@ Route::group(
     ['prefix' => 'dashboard'],
     function () {
         Route::get('report', [DepositsController::class, 'getReport']);
+
+    }
+);
+
+Route::group(
+    ['prefix' => 'check'],
+    function () {
+        Route::get('/{id}', [CheckController::class, 'getCheck']);
+        Route::put('/{id}', [CheckController::class, 'updateCheck']);
+        Route::get('/disbursement/{id}', [CheckController::class, 'getDisbursements']);
+        Route::get('/sum/disbursement/{id}', [CheckController::class, 'getDisbursementSum']);
     }
 );

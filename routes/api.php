@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\BranchController;
+use App\Http\Controllers\Treasury\Libraries\BranchController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
