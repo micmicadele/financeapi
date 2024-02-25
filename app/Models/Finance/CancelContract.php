@@ -11,6 +11,7 @@ class CancelContract extends Model
 
     protected $table = 'fin_tbl_cancelContract';
     protected $connection = 'sqlsrv';
+    public $timestamps = false;
     public $fillable = [
         'brcode',
         'cancelDate',
@@ -19,6 +20,5 @@ class CancelContract extends Model
         'ContractYear',
         'lot_bal',
         'triv_bal',
-
     ];
 }

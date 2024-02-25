@@ -4,6 +4,14 @@ use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\WorkingPaperCtr
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use Illuminate\Support\Facades\Route;
 
+// Route::group(
+//     ['prefix' => 'finance/user'],
+//     function () {
+//         Route::get('menu/{id}', [UsersController::class, 'getUserMenu']);
+//         Route::get('/{id}', [UsersController::class, 'getUserInfo']);
+//     }
+// );
+
 Route::group(
     ['prefix' => 'accounts-receivable/advances-to-oe'],
     function () {
@@ -14,7 +22,12 @@ Route::group(
 Route::group(
     ['prefix' => 'crm'],
     function () {
+        Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBrach']);
         Route::post('/expansion', [ContractReceivableMonitoringCtrl::class, 'expansionCRM']);
-        Route::post('/recall', [ContractReceivableMonitoringCtrl::class, 'addContract']);
+        Route::post('/add', [ContractReceivableMonitoringCtrl::class, 'addContract']);
+        Route::post('/cancel', [ContractReceivableMonitoringCtrl::class, 'cancelContract']);
+        Route::post('/unpost', [ContractReceivableMonitoringCtrl::class, 'unpostCotract']);
+        Route::post('/post', [ContractReceivableMonitoringCtrl::class, 'postContract']);
+        Route::post('/recall', [ContractReceivableMonitoringCtrl::class, 'recallContract']);
     }
 );

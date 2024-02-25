@@ -17,6 +17,7 @@ use App\Models\Finance\RecallContract;
 use App\Models\Finance\SJHead;
 use App\Models\Finance\SJLot;
 use App\Models\Finance\SJTriv;
+use App\Models\Libraries\PIS\HoAcct;
 use App\Models\Libraries\PIS\LBBranch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -2108,19 +2109,85 @@ class ContractReceivableMonitoringCtrl extends Controller
 
     }
 
-    public function postContract(Request $request)
+    public function recallContract(Request $request)
     {
         $from = $request->date_from;
         $to = $request->date_to;
         $brcode = $request->brcode;
+        $contract_no = $request->contract_no;
+
+        $arrcn = explode("-", $contract_no);
+        $arrbrcode = $arrcn[0];
+        $arrcontract = $arrcn[1];
+
+        if (strlen($arrbrcode) != 3) {
+            return response()->json(['message' => "Invalid contract number format!"], 400);
+        }
+
+        if (strlen($arrcontract) != 7) {
+            return response()->json(['message' => "Invalid contract number format!"], 400);
+        }
+
+        //-- Check if included on CRJ
+        $crjHead = CRJHead::select('contractnumber')
+            ->where('brcode', '=', $brcode)
+            ->whereBetween('ordate', [$from, $to])
+            ->get();
+
+        //if the selectect contract no. not found on crjhead
+        if (count($crjHead) > 0) {
+
+        } else {
+            return response()->json(['message' => "Contract number ' . $contract_no . ' not found on CRJ!"], 400);
+        }
+
+        //-- Check if previously posted else add recall contract
+        $check = CRM::select('Posted')
+            ->where('BookCode', '=', $brcode)
+            ->where('DateFrom', '=', $from)
+            ->where('Posted', '=', 1)
+            ->first();
+        if ($check) {
+            return response()->json(['message' => "CRM Record previously posted!"], 400);
+        }
+
+        $recall = RecallContract::where('BrCode', '=', $brcode)
+            ->where('ContNumber', '=', $contract_no)
+            ->whereDate('RecallDate', '=', $from)
+            ->first();
+
+        if ($recall) {
+            return response()->json(['message' => "Contract number ' . $contract_no . ' already exist!"], 400);
+        }
+
+        $insert = RecallContract::create([
+            'BrCode' => $brcode,
+            'RecallDate' => $from,
+            'ContNumber' => $contract_no,
+        ]);
+
+        if ($insert) {
+            return response()->json(['message' => "Contract number ' . $contract_no . ' Successfully Added!"]);
+        }
+
+    }
+
+    public function postContract(Request $request)
+    {
+        $from = $request->date_from;
+        $to = $request->date_to;
+        $datex = date("m/Y", strtotime($from));
+        $datey = date("m/Y", strtotime($to));
+        $brcode = $request->brcode;
         $previousdate1 = date('Y-m-d', strtotime('-1 month', strtotime($from)));
-        if ($from != $to) {
+
+        if ($datex != $datey) {
             return response()->json(['message' => "Invalid date range!"], 400);
         }
 
         $previous = CRM::where('BookCode', $brcode)
             ->where('Posted', 1)
-            ->whereDate('datefrom', $previousdate1)
+            ->whereDate('DateFrom', $previousdate1)
             ->first();
 
         if ($previous) {
@@ -2162,7 +2229,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $sjHead = SJHead::where('brcode', $brcode)
             ->whereBetween('contdate', [$from, $to])
-            ->where('Posted', 1)
+            ->where('posted', 1)
             ->first();
 
         if (!$sjHead) {
@@ -2171,23 +2238,15 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $delete = ContractRecord::where('brcode', $brcode)
             ->whereDate('cutoffdate', $from)
-            ->get();
-
-        if (count($delete) > 0) {
-            $delete->delete();
-        }
+            ->delete();
 
         $update = CRM::where('BookCode', $brcode)
-            ->whereDate('datefrom', $from)
-            ->whereDate('dateto', $to)
-            ->get();
+            ->whereDate('DateFrom', $from)
+            ->whereDate('DateTo', $to)
+            ->update(['Posted' => 1]);
 
-        if (count($update) > 0) {
-            $update->update(['Posted' => 1]);
-
-            if ($update) {
-                return response()->json(['message' => "Record Posted Successfuly!"], 400);
-            }
+        if ($update) {
+            return response()->json(['message' => "Record Posted Successfuly!"], 400);
         }
 
     }
@@ -2201,28 +2260,20 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         try {
             DB::transaction(function () use ($from, $to, $brcode) {
+                // Update CRM records
                 $update = CRM::where('BookCode', $brcode)
                     ->whereDate('DateFrom', '>=', $from)
-                    ->get();
+                    ->update(['posted' => 0]);
 
-                if (count($update)) {
-                    $update->update(['posted' => 0]);
-                }
-
+                // Delete CRM records
                 $crm = CRM::where('BookCode', $brcode)
                     ->whereDate('DateTo', '>', $to)
-                    ->get();
-                if (count($crm)) {
-                    $crm->delete();
-                }
+                    ->delete();
 
-                $record = ContractRecord::where('BookCode', $brcode)
-                    ->whereDate('cutoffdate', '=>', $from)
-                    ->get();
-                if (count($record)) {
-                    $record->delete();
-                }
-
+                // Delete ContractRecord records
+                $record = ContractRecord::where('brcode', $brcode)
+                    ->whereDate('cutoffdate', '>=', $from)
+                    ->delete();
             });
 
             return response()->json(['message' => 'Branch code ' . $brcode . ' from ' . $from . ' to ' . $to . ' successfully unposted!']);
@@ -2234,15 +2285,15 @@ class ContractReceivableMonitoringCtrl extends Controller
 
     public function cancelContract(Request $request)
     {
+        // return response()->json($request->all());
         $contract_no = $request->contract_no;
         $from = $request->date_from;
         $to = $request->date_to;
         $brcode = $request->brcode;
 
         //-- Check if previously posted else tag contract as cancelled
-
-        $posted = CRM::where("brcode", '=', $brcode)
-            ->whereDate('datefrom', $from)
+        $posted = CRM::where("BrCode", '=', $brcode)
+            ->whereDate('DateFrom', $from)
             ->where('Posted', 1)
             ->first();
 
@@ -2279,6 +2330,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                 'lot_bal' => $endBal,
                 'triv_bal' => $crm->TrivEndBal,
             ]);
+
+            if ($insert) {
+                return response()->json(['message' => 'Contract number ' . $contract_no . ' Successfully Tagged as Cancelled!']);
+            }
 
         }
 
@@ -2452,5 +2507,43 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->delete();
             }
         }
+
     }
+
+    public function getBrach($brcode, $empid)
+    {
+
+        function checker($data)
+        {
+            if (count($data) > 0) {
+                return response()->json($data);
+            }
+            return response()->json(['message' => 'No Record Found!'], 400);
+        }
+
+        if ($empid == 168) {
+            $branch = LBBranch::select('brcode', 'brloc')
+                ->whereIn('brcode', ['004', '019'])
+                ->get();
+
+            return checker($branch);
+
+        } else {
+            if ($brcode == "001") {
+                $branch = HoAcct::select('brcode', 'brname as brloc')
+                    ->where('empid', $empid)
+                    ->orderBy('brname', 'asc')
+                    ->get();
+
+                return checker($branch);
+            } else {
+                $branch = LBBranch::select('brcode', 'brloc')
+                    ->where('brcode', $brcode)
+                    ->get();
+                return checker($branch);
+            }
+        }
+
+    }
+
 }
