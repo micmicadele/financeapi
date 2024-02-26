@@ -29,5 +29,6 @@ Route::group(
         Route::post('/unpost', [ContractReceivableMonitoringCtrl::class, 'unpostCotract']);
         Route::post('/post', [ContractReceivableMonitoringCtrl::class, 'postContract']);
         Route::post('/recall', [ContractReceivableMonitoringCtrl::class, 'recallContract']);
+        Route::post('/extract', [ContractReceivableMonitoringCtrl::class, 'extractContract']);
     }
 );
