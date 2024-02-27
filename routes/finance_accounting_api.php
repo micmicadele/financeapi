@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
+use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -11,8 +12,9 @@ Route::group(
 );
 
 Route::group(
-    ['prefix' => 'sales-journal'],
+    ['prefix' => 'crm'],
     function () {
-        // Route::post('/salesjournal', [WorkingPaperCtrl::class, 'print']);
+        Route::post('/expansion', [ContractReceivableMonitoringCtrl::class, 'expansionCRM']);
+        Route::post('/recall', [ContractReceivableMonitoringCtrl::class, 'addContract']);
     }
 );
