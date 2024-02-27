@@ -910,6 +910,334 @@ class SalesJournalCtrl extends Controller
     }
 
     public function print(Request $request){
+        $selectedDate = new DateHelperCtrl();
+
+        $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
+
+        $brcode = $request->brcode;
+        $dateStart = $date_periods->start_period;
+        $dateEnd = $date_periods->end_period;
+
+        //-- Installment
+        //-- Lot
+        $withdata = "no";
+
+        // Retrieve the first record from SjLot matching the given criteria
+        $lot = SalesJournalLot::whereHas('head', function ($query) use ($brcode, $dateStart, $dateEnd) {
+                $query->where('brcode', $brcode)
+                    ->whereBetween('contdate', [$dateStart, $dateEnd]);
+            })
+            ->where('saletype', 2)
+            ->first();
+
+        // Check if a record was found
+        if ($lot !== null) {
+            $withdata = "yes";
+
+            // Perform calculations or operations if data is present
+            $inst_total_lot = 0;
+            $inst_total_contrec = 0;
+            $inst_total_docfee = 0;
+            $inst_total_pcf = 0;
+            $inst_total_sales = 0;
+
+            $areas = SalesJournalLot::whereIn('headuid', function ($query) use ($brcode, $dateStart, $dateEnd) {
+                $query->select('uid')
+                      ->from('fin_tbl_sjhead')
+                      ->where('brcode', $brcode)
+                      ->whereBetween('contdate', [$dateStart, $dateEnd]);
+            })
+            ->select('areaid', 'areaname')
+            ->distinct()
+            ->orderBy('areaname')
+            ->get();
+
+            foreach ($areas as $area) {
+                $areaid = trim($area->areaid);
+                // Replace 'Ñ' with 'N' and encode areaname to utf8
+                $areaname = str_replace("Ñ", "N", trim(utf8_encode($area->areaname)));
+                $inst_area_lot = 0;
+                $inst_area_contrec = 0;
+                $inst_area_docfee = 0;
+                $inst_area_pcf = 0;
+                $inst_area_sales = 0;
+            
+                $sjHeads = SalesJournalHead::where('brcode', $brcode)
+                    ->whereBetween('contdate', [$dateStart, $dateEnd])
+                    ->whereIn('uid', function ($query) use ($areaid) {
+                        $query->select('headuid')
+                            ->from('fin_tbl_sjlot')
+                            ->where('areaid', $areaid)
+                            ->where('saletype', 2);
+                    })
+                    ->orderBy('contno')
+                    ->get();
+
+                // Check if any records were found
+                if ($sjHeads->isNotEmpty()) {
+                    foreach ($sjHeads as $row1) {
+                        $headuid = $row1->uid;
+                        $contdate = substr($row1->contdate, 0, 10);
+                        $contno = $row1->contno;
+                        $buyer = str_replace("Ñ", "N", trim(utf8_encode($row1->buyer)));
+                        $prevcn = $row1->prevcn ?? '';
+                        $prevcp = $row1->prevcp == 0 ? '' : $row1->prevcp;
+                        $prevlots = $row1->prevlots == 0 ? '' : $row1->prevlots;
+                        $rem = "";
+
+                        //--Transtype
+                        $apprinc = 0; $fromupg = "no";
+                        $record = SalesJournalLot::where('headuid', $headuid)
+                                ->where('areaid', $areaid)
+                                ->first();
+
+                            if ($record) {
+                                $transtype = strtoupper(trim($record->transtype));
+
+                                if (in_array($transtype, ['UPGRADE', 'UPGRADED'])) {
+                                    $frompug = "yes";
+                                    $apprinc = round(floatval($record->appraisal), 2);
+                                    $rem = "$transtype<br>Prev CN: $prevcn<br>Prev CP: $prevcp<br>Prev Lots: $prevlots<br>App. Inc.: $apprinc";
+                                } elseif (in_array($transtype, ['TRANSFER', 'DOWNGRADE', 'REINSTATE', 'REINSTATEMENT', 'RESTRUCTURE'])) {
+                                    //--tr td table here
+                                }
+                            }
+
+                        //--Lot
+                        $result = SalesJournalLot::selectRaw('SUM(nolots) as col1, SUM(amount) as col2, SUM(docfee) as col3, SUM(pcf) as col4, SUM(amount - pcf + docfee) as col5')
+                            ->where('headuid', $headuid)
+                            ->where('areaid', $areaid)
+                            ->where('saletype', 2)
+                            ->first();
+
+                        if ($result) {
+                            $newlots = intval($result->col1);
+                            $newcp = round(floatval($result->col2), 2);
+                            $newdocfee = round(floatval($result->col3), 2);
+                            $newpcf = round(floatval($result->col4), 2);
+
+                            if ($rem !== "") {
+                                $newlots -= $prevlots;
+                                $newcp -= ($prevcp + $apprinc); // Adjusting for previous values
+                                $newpcf = round($newcp * 0.1, 2); // Calculating new pcf
+                            }
+
+                            $newsales = $newcp - $newpcf + $newdocfee; // Calculating new sales
+
+                            $inst_area_lot += $newlots;
+                            $inst_area_contrec += $newcp;
+                            $inst_area_docfee += $newdocfee;
+                            $inst_area_pcf += $newpcf;
+                            $inst_area_sales += $newsales;
+
+                            $inst_total_lot += $newlots;
+                            $inst_total_contrec += $newcp;
+                            $inst_total_docfee += $newdocfee;
+                            $inst_total_pcf += $newpcf;
+                            $inst_total_sales += $newsales;
+                        }
+                    }
+                }
+            }
+        }
+        //--Trivantage
+        $withdata = SalesJournalTrivantage::whereHas('head', function ($query) use ($brcode, $dateStart, $dateEnd) {
+            $query->where('brcode', $brcode)
+                  ->whereBetween('contdate', [$dateStart, $dateEnd]);
+        })
+        ->where('saletype', 2)
+        ->exists();
+    
+        if ($withdata) {
+            $inst_total_contrec = 0;
+            $inst_total_sales = 0;
+
+            $heads = SalesJournalHead::where('brcode', $brcode)
+                    ->whereBetween('contdate', [$dateStart, $dateEnd])
+                    ->orderBy('contno')
+                    ->get();
+
+                foreach ($heads as $head) {
+                    $headuid = $head->uid;
+                    $contdate = substr($head->contdate, 0, 10);
+                    $contno = $head->contno;
+                    $buyer = str_replace("Ñ", "N", trim(utf8_encode($head->buyer)));
+
+                    // Skip processing if buyer is "CANCELLED"
+                    if ($buyer === "CANCELLED") {
+                        continue;
+                    }
+
+                    //--PLAN
+
+                    $result = SalesJournalTrivantage::where('headuid', $headuid)
+                    ->where('saletype', 2)
+                    ->selectRaw('SUM(planprice) as col1, SUM(sales) as col2')
+                    ->first();
+                
+                    $planamt = $result ? round(floatval($result->col1), 2) : 0;
+                    $salesamt = $result ? round(floatval($result->col2), 2) : 0;
+
+                    $inst_total_contrec += $planamt;
+				    $inst_total_sales += $salesamt;
+                
+                }
+        }
+
+        //-- CASH
+        //-- Lot
+        $withdata = "no";
+
+        $withdata = SalesJournalLot::whereHas('head', function ($query) use ($brcode, $dateStart, $dateEnd) {
+            $query->where('brcode', $brcode)
+                  ->whereBetween('contdate', [$dateStart, $dateEnd]);
+        })
+        ->where('saletype', 1)
+        ->exists();
+    
+        if ($withdata) {
+            $inst_total_lot = $inst_total_contrec = $inst_total_docfee = $inst_total_pcf = $inst_total_sales = 0;
+        }
+
+        //-- Per area
+        $areas = SalesJournalLot::whereIn('headuid', function ($query) use ($brcode, $dateStart, $dateEnd) {
+            $query->select('uid')
+                  ->from('fin_tbl_sjhead')
+                  ->where('brcode', $brcode)
+                  ->whereBetween('contdate', [$dateStart, $dateEnd]);
+        })
+        ->distinct()
+        ->orderBy('areaname')
+        ->get();
+    
+        foreach ($areas as $area) {
+            $areaid = trim($area->areaid);
+            $areaname = str_replace("Ñ", "N", trim(utf8_encode($area->areaname)));
+            
+            $inst_area_lot = $inst_area_contrec = $inst_area_docfee = $inst_area_pcf = $inst_area_sales = 0;
+
+            $heads = SalesJournalHead::where('brcode', $brcode)
+                    ->whereBetween('contdate', [$dateStart, $dateEnd])
+                    ->whereIn('uid', function ($query) use ($areaid) {
+                        $query->select('headuid')
+                            ->from('fin_tbl_sjlot')
+                            ->where('areaid', $areaid)
+                            ->where('saletype', 1)
+                            ->distinct();
+                    })
+                    ->orderBy('contno')
+                    ->get();
+
+                if ($heads->isNotEmpty()) {
+                    foreach ($heads as $head) {
+                        $headuid = $head->uid;
+                        $contdate = substr($head->contdate, 0, 10);
+                        $contno = $head->contno;
+                        $buyer = str_replace("Ñ", "N", trim(utf8_encode($head->buyer)));
+                        $prevcn = $head->prevcn;
+                        $prevcp = $head->prevcp == 0 ? "" : $head->prevcp;
+                        $prevlots = $head->prevlots == 0 ? "" : $head->prevlots;
+                        $rem = "";
+
+                        //--Transtype
+                        $apprinc = 0; $fromupg = "no";
+                        $record = SalesJournalLot::where('headuid', $headuid)
+                                ->where('areaid', $areaid)
+                                ->first();
+
+                            if ($record) {
+                                $transtype = strtoupper(trim($record->transtype));
+
+                                if (in_array($transtype, ['UPGRADE', 'UPGRADED'])) {
+                                    $frompug = "yes";
+                                    $apprinc = round(floatval($record->appraisal), 2);
+                                    $rem = "$transtype<br>Prev CN: $prevcn<br>Prev CP: $prevcp<br>Prev Lots: $prevlots<br>App. Inc.: $apprinc";
+                                } elseif (in_array($transtype, ['TRANSFER', 'DOWNGRADE', 'REINSTATE', 'REINSTATEMENT', 'RESTRUCTURE'])) {
+                                    //--tr td table here
+                                }
+                            }
+                        //--LOTS
+                        $result = SalesJournalLot::selectRaw('SUM(nolots) as col1, SUM(amount) as col2, SUM(docfee) as col3, SUM(pcf) as col4, SUM(amount - pcf + docfee) as col5')
+                            ->where('headuid', $headuid)
+                            ->where('areaid', $areaid)
+                            ->where('saletype', 1)
+                            ->first();
+
+                        if ($result) {
+                            $newlots = intval($result->col1);
+                            $newcp = round(floatval($result->col2), 2);
+                            $newdocfee = round(floatval($result->col3), 2);
+                            $newpcf = round(floatval($result->col4), 2);
+
+                            if ($rem !== "") {
+                                $newlots -= $prevlots;
+                                $newcp -= ($prevcp + $apprinc); // Adjusting for previous values
+                                $newpcf = round($newcp * 0.1, 2); // Calculating new pcf
+                            }
+
+                            $newsales = $newcp - $newpcf + $newdocfee; // Calculating new sales
+
+                            $inst_area_lot += $newlots;
+                            $inst_area_contrec += $newcp;
+                            $inst_area_docfee += $newdocfee;
+                            $inst_area_pcf += $newpcf;
+                            $inst_area_sales += $newsales;
+
+                            $inst_total_lot += $newlots;
+                            $inst_total_contrec += $newcp;
+                            $inst_total_docfee += $newdocfee;
+                            $inst_total_pcf += $newpcf;
+                            $inst_total_sales += $newsales;
+                        }
+                    }
+                }
+        }
+    //--Trivantage
+    $withdata = SalesJournalTrivantage::whereHas('head', function ($query) use ($brcode, $dateStart, $dateEnd) {
+        $query->where('brcode', $brcode)
+              ->whereBetween('contdate', [$dateStart, $dateEnd]);
+    })
+    ->where('saletype', 1)
+    ->exists();
+
+    if ($withdata) {
+        $inst_total_contrec = 0;
+        $inst_total_sales = 0;
+
+        $heads = SalesJournalHead::where('brcode', $brcode)
+                ->whereBetween('contdate', [$dateStart, $dateEnd])
+                ->orderBy('contno')
+                ->get();
+
+            foreach ($heads as $head) {
+                $headuid = $head->uid;
+                $contdate = substr($head->contdate, 0, 10);
+                $contno = $head->contno;
+                $buyer = str_replace("Ñ", "N", trim(utf8_encode($head->buyer)));
+
+                // Skip processing if buyer is "CANCELLED"
+                if ($buyer === "CANCELLED") {
+                    continue;
+                }
+
+                //--PLAN
+
+                $result = SalesJournalTrivantage::where('headuid', $headuid)
+                ->where('saletype', 2)
+                ->selectRaw('SUM(planprice) as col1, SUM(sales) as col2')
+                ->first();
+            
+                $planamt = $result ? round(floatval($result->col1), 2) : 0;
+                $salesamt = $result ? round(floatval($result->col2), 2) : 0;
+
+                $inst_total_contrec += $planamt;
+                $inst_total_sales += $salesamt;
+            
+            }
+    }
+    
+
+    
 
     }
 }
