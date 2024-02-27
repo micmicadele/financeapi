@@ -30,5 +30,10 @@ Route::group(
         Route::post('/post', [ContractReceivableMonitoringCtrl::class, 'postContract']);
         Route::post('/recall', [ContractReceivableMonitoringCtrl::class, 'recallContract']);
         Route::post('/extract', [ContractReceivableMonitoringCtrl::class, 'extractContract']);
+
+        //Print Routes
+        Route::post('/lot', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']);
+        Route::post('/summary', [ContractReceivableMonitoringCtrl::class, 'printCRMSummary']);
+        Route::post('/exp', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']);
     }
 );
