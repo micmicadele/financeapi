@@ -12,7 +12,10 @@ class UsersController extends Controller
     //
     public function getUserInfo($id)
     {
-        $user = Users::where('EmpId', '=', $id)->first();
+        $user = Users::select('users.*', 'tEmployee.Department')
+            ->where('tEmployee.EmpId', '=', $id)
+            ->join('pis.dbo.tEmployee', 'tEmployee.EmpID', 'users.EmpId')
+            ->first();
 
         if ($user) {
             return response()->json(['user' => $user]);
@@ -26,7 +29,7 @@ class UsersController extends Controller
             ->join('menu_child', 'menu_child.child_code', '=', 'menu_user.child_code')
             ->join('menu_parent', 'menu_parent.parent_code', '=', 'menu_child.parent_code')
             ->where('menu_user.EmpId', '=', $id)
-            ->where('menu_parent.system_name', '=', 'treasury')
+            ->where('menu_parent.system_name', '=', 'finance')
             ->get();
         if (count($menu) > 0) {
             return response()->json($menu);
