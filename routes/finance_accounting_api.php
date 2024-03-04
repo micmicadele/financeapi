@@ -32,8 +32,9 @@ Route::group(
         Route::post('/extract', [ContractReceivableMonitoringCtrl::class, 'extractContract']);
 
         //Print Routes
-        Route::post('/lot', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']);
-        Route::post('/summary', [ContractReceivableMonitoringCtrl::class, 'printCRMSummary']);
-        Route::post('/exp', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']);
+        Route::post('/lot', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']); //crmprint1
+        Route::post('/summary', [ContractReceivableMonitoringCtrl::class, 'printCRMSummary']); //crmprint3
+        Route::post('/exp', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']); //crmprintexpn
+        Route::post('/checker', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //ongoing pa sa api
     }
 );

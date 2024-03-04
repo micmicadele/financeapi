@@ -3320,6 +3320,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->get();
 
         if (count($crj) > 0) {
+
             $tEndBal = $tTrivEndBal = $tRunBal = $tRunBalTriv = $tdifflot = $tdiffplan = 0;
             foreach ($crj as $data) {
                 $contno = trim($data->cn);
@@ -3329,18 +3330,121 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->where('ContNumber', $contno)
                     ->whereDate('DateFrom', '>=', $from)
                     ->whereDate('DateTo', '<=', $to)
-                    ->orderByDesc('UniqueId')
+                    ->orderBy('UniqueId', 'DESC')
                     ->first();
 
                 if ($result) {
+                    return $result;
                     $EndBal = round(floatval($result->EndBal), 2) + round(floatval($result->EpiEndBal), 2);
                     $TrivEndBal = round(floatval($result->TrivEndBal), 2);
                     $tcrm = round(floatval($EndBal + $TrivEndBal), 2);
                     $BrCode = trim($result->BrCode);
                     if ($BrCode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $BrCode;}
+
+                    $query = "SELECT TOP(1) RunBal, RunBalTriv FROM " . $brcode1 . ".dbo.tSlBody WHERE ContractNumber=? AND cast(RefDate as date)<=? ORDER BY UniqueId DESC";
+                    $rssl = DB::connection("$brcode1")->select($query, [$contno, $to]);
+
+                    $RunBal = (empty($rssl)) ? 0 : round(floatval($rssl[0]->RunBal), 2);
+                    $RunBalTriv = (empty($rssl)) ? 0 : round(floatval($rssl[0]->RunBalTriv), 2);
+                    $tsl = round(floatval($RunBal + $RunBalTriv), 2);
+
+                    $query = "SELECT Cancelled FROM " . $brcode1 . ".dbo.tPNPA WHERE contractnumber=? AND Cancelled>0";
+                    $results = DB::connection('your_connection_name')->select($query, [$contno]);
+                    $tsl = (empty($results)) ? $tsl : 0;
+
+                    if ($tsl != $tcrm) {
+                        $difflot = round(floatval($RunBal - $EndBal), 2);
+                        $diffplan = round(floatval($RunBalTriv - $TrivEndBal), 2);
+
+                        if ($difflot != 0 || $diffplan != 0) {
+                            $tEndBal += $EndBal;
+                            $tTrivEndBal += $TrivEndBal;
+                            $tRunBal += $RunBal;
+                            $tRunBalTriv += $RunBalTriv;
+
+                            $tdifflot += $difflot;
+                            $tdiffplan += $diffplan;
+
+                            $foundrecord++;
+                            $arrsl[] = array("contno" => $contno, "RunBal" => $RunBal, "RunBalTriv" => $RunBalTriv, "EndBal" => $EndBal, "TrivEndBal" => $TrivEndBal, "difflot" => $difflot, "diffplan" => $diffplan);
+                        }
+                    }
+
                 }
             }
         }
 
+        $crm = CRM::select('ContNumber as cn', 'EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
+            ->distinct()
+            ->where('BookCode', $brcode)
+            ->whereDate('DateFrom', '>=', $from)
+            ->whereDate('DateTo', '<=', $to)
+            ->where('ContStatus', '!=', 'Cancelled')
+            ->orderBy('ContNumber')
+            ->get();
+
+        if (count($crm) > 0) {
+            foreach ($crm as $data) {
+                $contno = trim($data->cn);
+                $EndBal = round(floatval($data->EndBal), 2) + round(floatval($data->EpiEndBal), 2);
+                $TrivEndBal = round(floatval($data->TrivEndBal), 2);
+                $tcrm = round(floatval($EndBal + $TrivEndBal), 2);
+                $BrCode = trim($data->BrCode);
+
+                if ($BrCode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $BrCode;}
+
+                $rssl = DB::connection($brcode1)
+                    ->table('tSlBody')
+                    ->select('RunBal', 'RunBalTriv')
+                    ->where('ContractNumber', $contno)
+                    ->whereDate(DB::raw('cast(RefDate as date)'), '<=', $to)
+                    ->orderByDesc('UniqueId')
+                    ->first();
+
+                $RunBal = round(floatval($rssl->RunBal), 2);
+                $RunBalTriv = round(floatval($rssl->RunBalTriv), 2);
+
+                $tsl = round(floatval($RunBal + $RunBalTriv), 2);
+
+                $cancel = DB::connection($brcode1)
+                    ->table('tSlBody')
+                    ->select('RunBal', 'RunBalTriv')
+                    ->where('ContractNumber', $contno)
+                    ->whereDate('RefDate', '<=', $to)
+                    ->orderByDesc('UniqueId')
+                    ->first();
+                $tsl = ($cancel) ? $tsl : 0;
+                if ($tsl != $tcrm) {
+                    $difflot = round(floatval($RunBal - $EndBal), 2);
+                    $diffplan = round(floatval($RunBalTriv - $TrivEndBal), 2);
+
+                    if ($difflot != 0 || $diffplan != 0) {
+                        $tEndBal += $EndBal;
+                        $tTrivEndBal += $TrivEndBal;
+                        $tRunBal += $RunBal;
+                        $tRunBalTriv += $RunBalTriv;
+
+                        $tdifflot += $difflot;
+                        $tdiffplan += $diffplan;
+
+                        $foundrecord++;
+                        $arrsl[] = array("contno" => $contno, "RunBal" => $RunBal, "RunBalTriv" => $RunBalTriv, "EndBal" => $EndBal, "TrivEndBal" => $TrivEndBal, "difflot" => $difflot, "diffplan" => $diffplan);
+                    }
+                }
+            }
+        } else {
+            return response()->json(['message' => 'No Record Found!'], 400);
+
+        }
+        if (($tdifflot + $tdiffplan) == 0) {$foundrecord = 0;}
+        //- COMPARING OF CRM AND CRJ
+        $cashTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
+            ->where('fin_tbl_crjhead.brcode', $brcode)
+            ->where('fin_tbl_crjhead.paytype', 'cash')
+            ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
+            ->where('fin_tbl_crjhead.orstatus', 'good')
+            ->selectRaw('SUM(fin_tbl_crjhead.principal) as cash')
+            ->first();
+        $tcrj = ($cashTotal) ? 0 : round(floatval($cashTotal->cash), 2);
     }
 }
