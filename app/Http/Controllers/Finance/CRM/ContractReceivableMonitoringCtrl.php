@@ -2778,6 +2778,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
     public function printCRMSummary(Request $request)
     {
+        $dateToday = Carbon::now()->format('Y-m-d');
 
         $from = $request->date_from;
         $to = $request->date_to;
@@ -3200,7 +3201,24 @@ class ContractReceivableMonitoringCtrl extends Controller
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
-        return response()->json(['areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray, 'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3]);
+        // summary pdf
+
+        $head = (object) [
+            'date_from' => $from,
+            'date_to' => $to,
+        ];
+
+        return ['head' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray, 'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.CRM.crm-summary',
+            [
+                'head' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray,
+                'combinearray' => $combinearray, 'myarray1' => $myarray1,
+                'myarray2' => $myarray2, 'myarray3' => $myarray3
+            ]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream('crm-summary_' . $dateToday . ".pdf");
     }
 
     public function printCRMExpansion(Request $request)
