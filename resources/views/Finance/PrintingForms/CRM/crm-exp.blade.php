@@ -453,68 +453,6 @@
                 <td colspan='17'>&nbsp;</td>
             </tr>
 
-            @if ($ctr >= $disctr)
-        </table>
-
-        {{-- footer --}}
-        <table style="width: 100%; border-top: solid 1px #000; bottom:0mm; position:fixed; height:6mm;">
-            <tr>
-                <td style="text-align: left; width: 50%; font-size:9px;"><b>Runs date:<?php echo date('j-F Y h:i a'); ?></b></td>
-                <td style="text-align: right; width: 50%; font-size:9px;"><strong class="page-number"></strong>
-                </td>
-            </tr>
-            </tr>
-        </table>
-        {{-- footer --}}
-
-        <div style="page-break-after: always; "></div>
-
-        <table style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:0mm;">
-            <tr>
-                <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                    Contract<br />Number
-                </th>
-                <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                    Contract<br />Date
-                </th>
-                <th colspan='7' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Beginning
-                    Balance
-                </th>
-                <th colspan='4' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash Receipt
-                    Journal
-                </th>
-                <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                    Adjustment
-                    Entry
-                </th>
-                <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                    Cancelled
-                    Amount
-                </th>
-                <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                    Ending Balance
-
-                </th>
-                <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                    Remarks
-                </th>
-            </tr>
-            <tr>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Forward</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Recall</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Restruc</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Transfer</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Upgrd</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Downgrd</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>SJ</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst
-                </th>
-            </tr>
-            @endif
-
             <tr>
                 <td width="24mm"><b>GRAND TOTAL</b></td>
                 <td width="24mm"><b></b></td>
