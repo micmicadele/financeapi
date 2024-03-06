@@ -40,36 +40,30 @@
 
         <!-- Define header and footer blocks before your content -->
         <header>
-            <div
-                style="position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
-            </div>
-            <div
-                style="text-align:center;position:absolute; width:328mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
-                &nbsp;&nbsp;&nbsp;<b>CONTRACT RECEIVABLE MONITORING - LOT</b>
-            </div>
-            <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:4mm;">
-                <img src="eg_logo.png" width=250 height=70 />
-            </div>
-            </div>
-            <br />
-            <div
-                style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:11mm; font-size:12px;">
+            <div style='position:absolute; width:500mm; height:5mm; left:24mm; top:0mm; font-size:18px;'>
                 <b>{{ $header->branch_location }}</b>
             </div>
-            {{-- <div
-                style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:14mm; font-size:11px;">
-                {{ $header->branch_address }}
-            </div> --}}
-
-            <div style="position:absolute; left:5mm; top:26mm; font-size:11px">
-                <b>As of {{ date('Y-m-d', strtotime($header->date_from)) }} -
-                    {{ date('Y-m-d', strtotime($header->date_to)) }}</b>
+            <div
+                style='position:absolute; width:300mm; height:6mm; left:0mm; top:6mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'>
             </div>
-            {{-- <div style="position:absolute; left:5mm; top:30mm; font-size:11px">
-                <b>As of {{ $header->cutoff }}</b>
-            </div> --}}
+            <div
+                style='position:absolute; width:317mm; height:6mm; left:18mm; top:6mm; vertical-align:middle; background:#E3E3E3; font-size:16px; padding-left:30px;'>
+                <b>CONTRACT RECEIVABLE MONITORING - LOT</b>
+            </div>
+            <div style='position:absolute; width:100mm; height:5mm; right:0mm; top:7mm; font-size:12px;'>
+                Period From
+                {{ date('F j, Y', strtotime($header->date_from)) }} To {{ date('F j, Y', strtotime($header->date_to)) }}
+            </div>
 
-            <div style="position:absolute; width:328mm; height:7mm; left:0mm; top:36mm;">
+            <div style='position:absolute; width:20mm; height:6mm; left:4mm; top:0mm;'>
+                <img src="eg_icon.png" width=70 height=70 />
+            </div>
+
+            <div style='position:absolute; width:100mm; height:5mm; left:313mm; top:16mm; font-size:16px; color:red;'>
+                {{ $header->draft }}
+            </div>
+
+            <div style="position:absolute; width:328mm; height:7mm; left:0mm; top:24mm;">
 
                 <table cellspacing='0' cellpadding='0' border='1' style='font-size:11px;'>
                     <tr>
@@ -79,40 +73,37 @@
                         <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
                             Contract<br />Date
                         </th>
-                        <th colspan='7' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Beginning
-                            Balance
+                        <th colspan='7' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                            Beginning Balance
                         </th>
-                        <th colspan='4' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash Receipt
-                            Journal
-                        </th>
-                        <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                            Adjustment
-                            Entry
+                        <th colspan='4' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                            Cash Receipt Journal
                         </th>
                         <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                            Cancelled
-                            Amount
+                            Adjustment Entry
+                        </th>
+                        <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                            Cancelled Amount
                         </th>
                         <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
                             Ending Balance
-
                         </th>
                         <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
                             Remarks
                         </th>
                     </tr>
                     <tr>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Forward</th>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Recall</th>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Restruc</th>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Transfer</th>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Upgrd</th>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Downgrd</th>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>SJ</th>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Cash</th>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>FP</th>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>DP</th>
-                        <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Inst
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>Forward</th>
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>Recall</th>
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>Restruc</th>
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>Transfer</th>
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>Upgrd</th>
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>Downgrd</th>
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>SJ</th>
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>Cash</th>
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>FP</th>
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>DP</th>
+                        <th width='17.6mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>Inst
                         </th>
                     </tr>
                 </table>
@@ -130,7 +121,7 @@
             $totalCtr = 0;
         @endphp
 
-        <table style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:38mm;">
+        <table style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:25mm;">
             @foreach ($areaarray as $rowarea)
                 @php
                     $xdisarr = $rowarea['disarr'];
@@ -238,17 +229,17 @@
                 </th>
             </tr>
             <tr>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Forward</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Recall</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Restruc</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Transfer</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Upgrd</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Downgrd</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>SJ</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Cash</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>FP</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>DP</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Inst
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Forward</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Recall</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Restruc</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Transfer</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Upgrd</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Downgrd</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>SJ</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst
                 </th>
             </tr>
             {{-- PAGE BREAK --}}
@@ -420,17 +411,17 @@
                 </th>
             </tr>
             <tr>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Forward</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Recall</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Restruc</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Transfer</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Upgrd</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Downgrd</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>SJ</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Cash</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>FP</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>DP</th>
-                <th width='17.6mm' height='16' align='center' bgcolor='#C0C0C0'>Inst
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Forward</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Recall</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Restruc</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Transfer</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Upgrd</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Downgrd</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>SJ</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst
                 </th>
             </tr>
             @endif
@@ -570,7 +561,7 @@
             <table style="width:340mm; border-top: solid 1px #000;">
                 <tr>
                     <td style="text-align: left; width: 50%; font-size:9px;">
-                        <b>Run date:<?php echo date('j-F Y h:i a'); ?></b>
+                        <b>{{ $header->footerremarks }} : {{ date('j-F Y h:i a') }}</b>
                     </td>
                     <td style="text-align: right; width: 50%; font-size:9px;">
                         <strong class="page-number"></strong>

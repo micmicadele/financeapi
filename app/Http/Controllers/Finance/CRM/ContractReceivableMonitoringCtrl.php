@@ -2563,7 +2563,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
     public function printCRMLot(Request $request)
     {
-        $dateToday = Carbon::now()->format('Y-m-d');
         $from = $request->date_from;
         $to = $request->date_to;
         $brcode = $request->brcode;
@@ -2755,31 +2754,25 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $head = (object) [
+            'draft' => $draft,
+            'footerremarks' => $footerremarks,
             'branch_location' => $brLoc,
             'date_from' => $from,
             'date_to' => $to,
         ];
 
+        // data to be printed
         // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.crm-lot',
             ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
         )->setPaper('legal', 'landscape');
-        return $pdf->stream('crm-lot_' . $dateToday . ".pdf");
-
-        //-- To be printed
-        $tempArName = '';
-        $tempcontYear = '';
-        $t_BegBal = $t_CaBegBal = $t_ReBegBal = $t_TrBegBal = $t_UpBegBal = $t_DwBegBal = $t_SJ = $t_CrjCs = $t_CrjFp = $t_CrjDp = $t_CrjInst = $t_AdjEntry = $t_CaBalAmt = $t_EndBal = 0;
-        $rowcounter = 0;
-        $totalCtr = 0;
+        return $pdf->stream($pdfile);
     }
 
     public function printCRMSummary(Request $request)
     {
-        $dateToday = Carbon::now()->format('Y-m-d');
-
         $from = $request->date_from;
         $to = $request->date_to;
         $brcode = $request->brcode;
@@ -2812,6 +2805,8 @@ class ContractReceivableMonitoringCtrl extends Controller
         $branch = LBBranch::select('BusName')
             ->where('BrCode', $brcode)
             ->first();
+
+        $brLoc = strtoupper(trim($branch->BusName));
 
         //-- Prepared by
         $employee = Employee::selectRaw("RTRIM(FName) + ' ' + SUBSTRING(Mname, 1, 1) + '. ' + RTRIM(LName) + ' ' + RTRIM(Suffix) AS cName, Positn")
@@ -3204,11 +3199,15 @@ class ContractReceivableMonitoringCtrl extends Controller
         // summary pdf
 
         $head = (object) [
+            'draft' => $draft,
+            'footerremarks' => $footerremarks,
+            'branch_location' => $brLoc,
             'date_from' => $from,
             'date_to' => $to,
         ];
 
-        return ['head' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray, 'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3];
+        // data to be printed
+        // return ['head' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray, 'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3];
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.crm-summary',
@@ -3218,17 +3217,16 @@ class ContractReceivableMonitoringCtrl extends Controller
                 'myarray2' => $myarray2, 'myarray3' => $myarray3
             ]
         )->setPaper('legal', 'landscape');
-        return $pdf->stream('crm-summary_' . $dateToday . ".pdf");
+        return $pdf->stream($pdfile);
     }
 
     public function printCRMExpansion(Request $request)
     {
-
+        set_time_limit(0);
         $from = $request->date_from;
         $to = $request->date_to;
         $brcode = $request->brcode;
 
-        $disbody = "";
         if ($brcode == '018') {
             $brcode1 = "IARS";
         } else {
@@ -3252,6 +3250,8 @@ class ContractReceivableMonitoringCtrl extends Controller
         $branch = LBBranch::select('BusName')
             ->where('BrCode', $brcode)
             ->first();
+
+        $brLoc = strtoupper(trim($branch->BusName));
 
         //-- Gather Per AreaName
         $areas = CRM::select('AreaName', 'Others', 'DevCost')
@@ -3420,8 +3420,23 @@ class ContractReceivableMonitoringCtrl extends Controller
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
-        //data to be printed
-        return response()->json(['myarray' => $myarray, 'areaarray' => $areaarray]);
+
+        $head = (object) [
+            'draft' => $draft,
+            'branch_location' => $brLoc,
+            'date_from' => $from,
+            'date_to' => $to,
+            'footerremarks' => $footerremarks,
+        ];
+
+        // data to be printed
+        // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.CRM.crm-exp',
+            ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream($pdfile);
     }
 
     public function crmChecker(Request $request)

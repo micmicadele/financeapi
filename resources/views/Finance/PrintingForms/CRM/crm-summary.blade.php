@@ -47,7 +47,7 @@
             &nbsp;&nbsp;&nbsp;<b>CONTRACT RECEIVABLE MONITORING - PLAN</b>
         </div>
         <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:4mm;">
-            <img src="eg_logo.png" width=250 height=70 />
+            <img src="eg_icon.png" width=250 height=70 />
         </div>
         </div>
         <br />
