@@ -20,10 +20,9 @@ use App\Models\Finance\SJTriv;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\HoAcct;
 use App\Models\Libraries\PIS\LBBranch;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 
 class ContractReceivableMonitoringCtrl extends Controller
 {
@@ -289,7 +288,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 "AreaName" => $areaname,
                                 "ContYear" => $contyear,
                                 "DevCost" => "0",
-                                "ContStatus" => ""
+                                "ContStatus" => "",
                             ];
 
                             array_push($arrayData, $crmData);
@@ -659,7 +658,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     "AreaName" => $areaname,
                                     "ContYear" => $contyear,
                                     "DevCost" => "0",
-                                    "ContStatus" => "Reinstate from " . $prevcontno
+                                    "ContStatus" => "Reinstate from " . $prevcontno,
                                 ];
                                 array_push($arrayData, $crmData);
                             }
@@ -779,7 +778,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                                             "AreaName" => $AreaName,
                                             "ContYear" => $ContYear,
                                             "DevCost" => "0",
-                                            "ContStatus" => "Recall"
+                                            "ContStatus" => "Recall",
                                         ];
 
                                         array_push($arrayData, $crmData);
@@ -3053,23 +3052,20 @@ class ContractReceivableMonitoringCtrl extends Controller
 
             if ($result1) {
                 $foundrecord++;
-                $BegBal = (float) $result1->Fields['begbal']->value;
-                $CaBegBal = (float) $result1->Fields['cabegbal']->value;
-                $ReBegBal = (float) $result1->Fields['rebegbal']->value;
-                $TrBegBal = (float) $result1->Fields['trbegbal']->value;
-                $UpBegBal = (float) $result1->Fields['upbegbal']->value;
-                $DwBegBal = (float) $result1->Fields['dwbegbal']->value;
-                $SJ = (float) $result1->Fields['sj']->value;
-                if ($SJ == 0) {
-                    $SJ = '';
-                }
-                $CrjCs = (float) $result1->Fields['crjcs']->value;
-                $CrjFp = (float) $result1->Fields['crjfp']->value;
-                $CrjDp = (float) $result1->Fields['crjdp']->value;
-                $CrjInst = (float) $result1->Fields['crjinst']->value;
-                $AdjEntry = (float) $result1->Fields['adjentry']->value;
-                $CaBalAmt = (float) $result1->Fields['cabalamt']->value;
-                $EndBal = (float) $result1->Fields['endbal']->value;
+                $BegBal = (float) $result1->begbal;
+                $CaBegBal = (float) $result1->cabegbal;
+                $ReBegBal = (float) $result1->rebegbal;
+                $TrBegBal = (float) $result1->trbegbal;
+                $UpBegBal = (float) $result1->upbegbal;
+                $DwBegBal = (float) $result1->dwbegbal;
+                $SJ = (float) $result1->sj;if ($SJ == 0) {$SJ = '';}
+                $CrjCs = (float) $result1->crjcs;
+                $CrjFp = (float) $result1->crjfp;
+                $CrjDp = (float) $result1->crjdp;
+                $CrjInst = (float) $result1->crjinst;
+                $AdjEntry = (float) $result1->adjentry;
+                $CaBalAmt = (float) $result1->cabalamt;
+                $EndBal = (float) $result1->endbal;
 
                 $myarray3[$xdisarr][] = array(
                     "Type" => "LOT",
@@ -3109,16 +3105,16 @@ class ContractReceivableMonitoringCtrl extends Controller
 
             if ($result2) {
                 $foundrecord++;
-                $addme += $TrivBegBal = (float) $result2->trivbegbal['trivbegbal']->value;
-                $addme += $TrivCaBegBal = (float) $result2->trivcabegbal['trivcabegbal']->value;
-                $addme += $TrivSJ = (float) $result2->trivsj['trivsj']->value;
-                $addme += $TrivCs = (float) $result2->trivcs['trivcs']->value;
-                $addme += $TrivFp = (float) $result2->trivfp['trivfp']->value;
-                $addme += $TrivDp = (float) $result2->trivdp['trivdp']->value;
-                $addme += $TrivInst = (float) $result2->trivinst['trivinst']->value;
-                $addme += $TrivAdj = (float) $result2->trivadj['trivadj']->value;
-                $addme += $TrivCaBalAmt = (float) $result2->trivcabalamt['trivcabalamt']->value;
-                $addme += $TrivEndBal = (float) $result2->trivendbal['trivendbal']->value;
+                $addme += $TrivBegBal = (float) $result2->trivbegbal;
+                $addme += $TrivCaBegBal = (float) $result2->trivcabegbal;
+                $addme += $TrivSJ = (float) $result2->trivsj;
+                $addme += $TrivCs = (float) $result2->trivcs;
+                $addme += $TrivFp = (float) $result2->trivfp;
+                $addme += $TrivDp = (float) $result2->trivdp;
+                $addme += $TrivInst = (float) $result2->trivinst;
+                $addme += $TrivAdj = (float) $result2->trivadj;
+                $addme += $TrivCaBalAmt = (float) $result2->trivcabalamt;
+                $addme += $TrivEndBal = (float) $result2->trivendbal;
 
                 if ($addme > 0) {
                     $myarray3[$xdisarr][] = array(
@@ -3214,7 +3210,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             [
                 'head' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray,
                 'combinearray' => $combinearray, 'myarray1' => $myarray1,
-                'myarray2' => $myarray2, 'myarray3' => $myarray3
+                'myarray2' => $myarray2, 'myarray3' => $myarray3,
             ]
         )->setPaper('legal', 'landscape');
         return $pdf->stream($pdfile);
