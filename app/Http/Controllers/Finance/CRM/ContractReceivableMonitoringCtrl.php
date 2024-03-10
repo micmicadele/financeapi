@@ -2772,6 +2772,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
     public function printCRMSummary(Request $request)
     {
+        set_time_limit(0);
         $from = $request->date_from;
         $to = $request->date_to;
         $brcode = $request->brcode;
@@ -3058,7 +3059,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $TrBegBal = (float) $result1->trbegbal;
                 $UpBegBal = (float) $result1->upbegbal;
                 $DwBegBal = (float) $result1->dwbegbal;
-                $SJ = (float) $result1->sj;if ($SJ == 0) {$SJ = '';}
+                $SJ = (float) $result1->sj;
+                if ($SJ == 0) {
+                    $SJ = '';
+                }
                 $CrjCs = (float) $result1->crjcs;
                 $CrjFp = (float) $result1->crjfp;
                 $CrjDp = (float) $result1->crjdp;
@@ -3203,12 +3207,12 @@ class ContractReceivableMonitoringCtrl extends Controller
         ];
 
         // data to be printed
-        // return ['head' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray, 'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3];
+        // return ['header' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray, 'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3];
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.crm-summary',
             [
-                'head' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray,
+                'header' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray,
                 'combinearray' => $combinearray, 'myarray1' => $myarray1,
                 'myarray2' => $myarray2, 'myarray3' => $myarray3,
             ]
