@@ -3208,6 +3208,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         // data to be printed
         // return ['header' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray, 'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3];
+        // return ['myarray3' => $myarray3];
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.crm-summary',
