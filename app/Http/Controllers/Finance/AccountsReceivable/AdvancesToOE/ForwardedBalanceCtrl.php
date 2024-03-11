@@ -316,6 +316,36 @@ class ForwardedBalanceCtrl extends Controller
         return $advances;
     }
 
+    public function printDeletedAdvances(string $employee_id, string $tin_number, string $branch_code, string $cutoff_date)
+    {
+        $data = (array)
+        [
+            'employee_information' => '',
+            'deleted_advances' => [],
+        ];
+
+        $deleted_advances = AdvancesLedgerNameList::select('tAdvLedgerHead.uid', 'disname', 'refdate', 'refno', 'particulars')
+        ->leftJoin('tAdvLedgerHead', 'tAdvLedgerHead.empid', '=', 'tAdvLedgerNameList.empid')
+        ->where('tAdvLedgerHead.BrCode', '=', $branch_code)
+        ->where('tAdvLedgerHead.empid', '=', $employee_id)
+        ->where('tAdvLedgerHead.tin', '=', $tin_number)
+        ->whereDate('refdate', '<=', $cutoff_date)
+        ->where('POSTED', '=', 2)
+        ->distinct('tAdvLedgerHead.uid')
+        ->orderBy('refno', 'desc')
+        ->orderBy('refdate', 'desc')
+        ->get();
+
+        if(count($deleted_advances) > 0) {
+            $data['employee_information']  = explode('[', trim($deleted_advances[0]['disname']))[0];
+            $data['deleted_advances'] = $deleted_advances;
+
+        }
+
+
+        return response()->json($data);
+    }
+
     public function draftPrint(Request $request)
     {
         $date_helper = new DateHelperCtrl();
@@ -323,8 +353,6 @@ class ForwardedBalanceCtrl extends Controller
         $advances = array();
 
         $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
-
-
 
         $head = (object) [
             'branch_location' => 'ETERNAL GARDENS - DAGUPAN',
