@@ -23,6 +23,20 @@ class CheckController extends Controller
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
+    public function getChecks($id)
+    {
+        $check = DVCheckData::select('accountnumber', 'checknumber', 'checkstatus', 'checkdate', 'checkamount', 'dvnumber')
+
+            ->where('checkstatus', '=', 1)
+            ->where('accountnumber', '=', $id)
+            ->get();
+
+        if ($check) {
+            return response()->json($check);
+        }
+        return response()->json(['message' => 'No Record Found'], 400);
+    }
+
     public function getDisbursements($id)
     {
         $currentDate = Carbon::now()->format('Y-m-d');

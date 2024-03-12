@@ -57,8 +57,11 @@ Route::group(
 Route::group(
     ['prefix' => 'check'],
     function () {
+
         Route::get('/{id}', [CheckController::class, 'getCheck']);
         Route::put('/{id}', [CheckController::class, 'updateCheck']);
+        Route::get('/{id}', [CheckController::class, 'getCheck']);
+        Route::get('/account/{id}', [CheckController::class, 'getChecks']);
         Route::get('/disbursement/{id}', [CheckController::class, 'getDisbursements']);
         Route::get('/sum/disbursement/{id}', [CheckController::class, 'getDisbursementSum']);
     }
