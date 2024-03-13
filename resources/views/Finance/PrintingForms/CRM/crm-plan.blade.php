@@ -47,7 +47,7 @@
             &nbsp;&nbsp;&nbsp;<b>CONTRACT RECEIVABLE MONITORING - PLAN</b>
         </div>
         <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:4mm;">
-            <img src="eg_icon.png" width=250 height=70 />
+            <img src="eg_icon.png" width=70 height=70 />
         </div>
         </div>
         <br />
@@ -68,7 +68,7 @@
             </div> --}}
 
         <div style="position:absolute; width:328mm; height:7mm; left:0mm; top:36mm;">
-            <table cellspacing='0' cellpadding='0' border='1' style='font-size:11px;'>
+            <table style='font-size:11px;'>
                 <tr>
                     <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
                         Contract<br />Number
@@ -111,18 +111,7 @@
                 </tr>
             </table>
 
-            <footer>
-                <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
-                    <tr>
-                        <td style='text-align: left; width: 50%; font-size:9px;'>
-                            <b>{{ date('j-F Y h:i a') }}</b>
-                        </td>
-                        <td style="text-align: right; width: 50%; font-size:9px;">
-                            <strong class="page-number"></strong>
-                        </td>
-                    </tr>
-                </table>
-            </footer>
+
 
         </div>
 
@@ -410,7 +399,7 @@
                         <b>Run date:<?php echo date('j-F Y h:i a'); ?></b>
                     </td>
                     <td style="text-align: right; width: 50%; font-size:9px;">
-                        <strong class="page-number"></strong>
+                        {{-- <strong class="page-number"></strong> --}}
                     </td>
                 </tr>
                 </tr>

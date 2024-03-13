@@ -65,7 +65,7 @@
 
             <div style="position:absolute; width:328mm; height:7mm; left:0mm; top:24mm;">
 
-                <table cellspacing='0' cellpadding='0' border='1' style='font-size:11px;'>
+                <table style='font-size:11px;'>
                     <tr>
                         <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
                             Contract<br />Number
@@ -93,17 +93,17 @@
                         </th>
                     </tr>
                     <tr>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Forward</th>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Recall</th>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Restruc</th>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Transfer</th>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Upgrd</th>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Downgrd</th>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>SJ</th>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
-                        <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Forward</th>
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Recall</th>
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Restruc</th>
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Transfer</th>
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Upgrd</th>
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Downgrd</th>
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>SJ</th>
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
+                        <th width='17mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst
                         </th>
                     </tr>
                 </table>
@@ -120,7 +120,7 @@
             $totalCtr = 0;
         @endphp
 
-        <table border="1" style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:25mm;">
+        <table style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:25mm;">
             @foreach ($areaarray as $rowarea)
                 @php
                     $xdisarr = $rowarea['disarr'];
@@ -299,19 +299,8 @@
                         <td width=24mm align='left'>{{ $xContStatus }}</td>
                         </tr>
 
-                        @if ($ctr % 35 == 0)
+                        @if ($ctr % 24 == 0)
         </table>
-
-        {{-- footer --}}
-        <table style="width: 100%; border-top: solid 1px #000; bottom:0mm; position:fixed; height:6mm;">
-            <tr>
-                <td style="text-align: left; width: 50%; font-size:9px;"><b>Runs date:<?php echo date('j-F Y h:i a'); ?></b></td>
-                <td style="text-align: right; width: 50%; font-size:9px;"><strong class="page-number"></strong>
-                </td>
-            </tr>
-            </tr>
-        </table>
-        {{-- footer --}}
 
         <div style="page-break-after: always; "></div>
 
@@ -323,11 +312,11 @@
                 <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
                     Contract<br />Date
                 </th>
-                <th colspan='7' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Beginning
-                    Balance
+                <th colspan='7' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                    Beginning Balance
                 </th>
-                <th colspan='4' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash Receipt
-                    Journal
+                <th colspan='4' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash
+                    Receipt Journal
                 </th>
                 <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
                     Adjustment
@@ -346,14 +335,28 @@
                 </th>
             </tr>
             <tr>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Forward</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Recall</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Restruc</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Transfer</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Upgrd</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Downgrd</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                    Forward
+                </th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                    Recall
+                </th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                    Restruc
+                </th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                    Transfer
+                </th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                    Upgrd
+                </th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                    Downgrd
+                </th>
                 <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>SJ</th>
-                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
+                <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                    Cash
+                </th>
                 <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
                 <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
                 <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst
@@ -500,7 +503,7 @@
                         <b>Run date:<?php echo date('j-F Y h:i a'); ?></b>
                     </td>
                     <td style="text-align: right; width: 50%; font-size:9px;">
-                        <strong class="page-number"></strong>
+                        {{-- <strong class="page-number"></strong> --}}
                     </td>
                 </tr>
                 </tr>
