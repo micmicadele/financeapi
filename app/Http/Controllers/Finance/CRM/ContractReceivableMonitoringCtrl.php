@@ -20,6 +20,7 @@ use App\Models\Finance\SJTriv;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\HoAcct;
 use App\Models\Libraries\PIS\LBBranch;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -50,7 +51,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         if (!$previous) {
             if ($brcode == '002' && $previousdate1 <= '2020-02-01') {
-
             } else {
                 $count = CRM::select('BrCode')
                     ->where('BrCode', $brcode)
@@ -58,7 +58,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                 if (count($count) > 0) {
                     return response()->json(['message' => "Previous month not yet posted!"], 400);
                 }
-
             }
         }
 
@@ -85,8 +84,10 @@ class ContractReceivableMonitoringCtrl extends Controller
             DB::transaction(function () use ($from, $to, $brcode, $previousdate1, $date3) {
 
                 $arrayData = [];
-                if ($brcode == '018') {$brcode1 = "IARS";
-                } else { $brcode1 = "IARS_" . $brcode;
+                if ($brcode == '018') {
+                    $brcode1 = "IARS";
+                } else {
+                    $brcode1 = "IARS_" . $brcode;
                 }
 
                 //-- Gather data from previous month
@@ -185,9 +186,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                             "ContStatus" => "",
                         ];
                         array_push($arrayData, $crmData);
-
                     }
-
                 }
 
                 //-- Gather data from SJ
@@ -244,7 +243,8 @@ class ContractReceivableMonitoringCtrl extends Controller
                             $sj2 = $contprice2;
                             $sj3 = $contprice3;
 
-                            $crmData = ["BrCode" => $brcode,
+                            $crmData = [
+                                "BrCode" => $brcode,
                                 "BookCode" => $bookcode,
                                 "ContNumber" => $contno,
                                 "ContDate" => $contdate,
@@ -288,7 +288,8 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 "AreaName" => $areaname,
                                 "ContYear" => $contyear,
                                 "DevCost" => "0",
-                                "ContStatus" => ""];
+                                "ContStatus" => "",
+                            ];
 
                             array_push($arrayData, $crmData);
                         }
@@ -358,7 +359,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                                 array_push($arrayData, $crmData);
                             }
-
                         }
 
                         if ($trans == "TRANSFER" || $trans == "TRANSFERRED") {
@@ -460,7 +460,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                                     $chk["ContStatus"] = "Downgraded to " . $contno;
                                     break;
-
                                 }
 
                                 $crmData = [
@@ -513,7 +512,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                                 array_push($arrayData, $crmData);
                             }
-
                         }
 
                         if ($trans == "UPGRADE" || $trans == "UPGRADED") {
@@ -615,7 +613,8 @@ class ContractReceivableMonitoringCtrl extends Controller
                             if ($restruc) {
                                 $ReBegBal = $TrivReBegBal = 0;
 
-                                $crmData = ["BrCode" => $brcode,
+                                $crmData = [
+                                    "BrCode" => $brcode,
                                     "BookCode" => $bookcode,
                                     "ContNumber" => $contno,
                                     "ContDate" => $contdate,
@@ -659,7 +658,8 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     "AreaName" => $areaname,
                                     "ContYear" => $contyear,
                                     "DevCost" => "0",
-                                    "ContStatus" => "Reinstate from " . $prevcontno];
+                                    "ContStatus" => "Reinstate from " . $prevcontno,
+                                ];
                                 array_push($arrayData, $crmData);
                             }
                         }
@@ -733,7 +733,8 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     if ($area) {
                                         $AreaId = trim($area->areaid);
                                         $AreaName = (trim($area->areaname));
-                                        $crmData = ["BrCode" => $BrCode,
+                                        $crmData = [
+                                            "BrCode" => $BrCode,
                                             "BookCode" => $BookCode,
                                             "ContNumber" => $ContNumber,
                                             "ContDate" => $ContDate,
@@ -777,10 +778,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                                             "AreaName" => $AreaName,
                                             "ContYear" => $ContYear,
                                             "DevCost" => "0",
-                                            "ContStatus" => "Recall"];
+                                            "ContStatus" => "Recall",
+                                        ];
 
                                         array_push($arrayData, $crmData);
-
                                     } else {
                                         $AreaId = "";
                                         $AreaName = "";
@@ -881,7 +882,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                                                         "ContStatus" => "Recall",
                                                     ];
                                                     array_push($arrayData, $crmData);
-
                                                 }
                                             } else if ($BegBal <= 0 && $recordFound == 'no') {
                                                 //- INSERT CRJ ZERO ENDING BALANCE FROM PREVIOUS LOT
@@ -983,19 +983,14 @@ class ContractReceivableMonitoringCtrl extends Controller
                                                                 "ContStatus" => "",
                                                             ];
                                                             array_push($arrayData, $crmData);
-
                                                         }
                                                     }
                                                 }
                                             }
                                         }
-
                                     }
-
                                 }
-
                             } else {
-
                             }
                         }
 
@@ -1049,7 +1044,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                                                 } else {
                                                     $data2["CrjInst"] = round($crjinst + $prin, 2);
                                                 }
-
                                             } else if ($epitag == 1) {
                                                 //-- EPI
                                                 $data2["CrjCs"] = 0;
@@ -1068,14 +1062,12 @@ class ContractReceivableMonitoringCtrl extends Controller
                                                 } else {
                                                     $data2["EpiInst"] = round($crjinst + $prin, 2);
                                                 }
-
                                             }
                                             break;
                                         }
                                     }
                                 }
                             }
-
                         }
 
                         //-- Payments (plan)
@@ -1107,7 +1099,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                                         ->where('headuid', '=', $muid)
                                         ->first();
                                     $paytype = is_null($type->paytype) ? "installment" : trim(strtolower(utf8_encode($type->paytype)));
-
                                 }
 
                                 if ($discontno != "" && $prin != 0) {
@@ -1138,9 +1129,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 }
                             }
                         }
-
                     }
-
                 }
                 //Checked ^
 
@@ -1178,7 +1167,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                             ->where('interest', $interest)
                             ->where('uid', '!=', $uid)
                             ->delete();
-
                     }
                 }
                 $results = JVLot::select('brcode', 'contractnumber', DB::raw("SUBSTRING(jvnumber, 9, 4) AS jv"), 'principal')
@@ -1208,7 +1196,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     $array1["AdjEntry"] = $newadjentry;
                                     break;
                                 }
-
                             }
 
                             if ($found == 'no' && $disbrcode != '') {
@@ -1293,7 +1280,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                                     array_push($arrayData, $crmData);
                                 }
-
                             }
                         }
                     }
@@ -1335,7 +1321,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                             ->where('credit', $credit)
                             ->where('uid', '!=', $uid)
                             ->delete();
-
                     }
                 }
                 $jv = JVSundries::select('brcode', 'contractnumber', DB::raw("SUBSTRING(jvnumber, 9, 4) AS jv"), 'credit', 'debit')
@@ -1426,10 +1411,8 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 ];
 
                                 array_push($arrayData, $crmData);
-
                             }
                         }
-
                     }
                 }
                 //checked ^
@@ -1499,8 +1482,12 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 if ($acctcode == '100 200-01' || $acctcode == '100 200-04' || $acctcode == '100 200-05') {
                                     if ($RecallBegBal > 0) {
                                         //-- Empty adjustment if same value in recall
-                                        if ($adjamount < 0) {$xadjamount *= -1;}
-                                        if ($RecallBegBal == $xadjamount) {$adjamount = 0;}
+                                        if ($adjamount < 0) {
+                                            $xadjamount *= -1;
+                                        }
+                                        if ($RecallBegBal == $xadjamount) {
+                                            $adjamount = 0;
+                                        }
                                     }
 
                                     if ($adjamount < 0) {
@@ -1512,8 +1499,12 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 } else if ($acctcode == '100 200-02' || $acctcode == '100 200-03' || $acctcode == '100 200-06') {
                                     if ($RecallTrivBegBal > 0) {
                                         //-- Empty adjustment if same value in recall
-                                        if ($adjamount < 0) {$xadjamount *= -1;}
-                                        if ($RecallTrivBegBal == $xadjamount) {$adjamount = 0;}
+                                        if ($adjamount < 0) {
+                                            $xadjamount *= -1;
+                                        }
+                                        if ($RecallTrivBegBal == $xadjamount) {
+                                            $adjamount = 0;
+                                        }
                                     }
 
                                     if ($adjamount < 0) {
@@ -1525,8 +1516,12 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 } else if ($acctcode == '100 200-07') {
                                     if ($RecallEpiBegBal > 0) {
                                         //-- Empty adjustment if same value in recall
-                                        if ($adjamount < 0) {$xadjamount *= -1;}
-                                        if ($RecallEpiBegBal == $xadjamount) {$adjamount = 0;}
+                                        if ($adjamount < 0) {
+                                            $xadjamount *= -1;
+                                        }
+                                        if ($RecallEpiBegBal == $xadjamount) {
+                                            $adjamount = 0;
+                                        }
                                     }
 
                                     if ($adjamount < 0) {
@@ -1538,7 +1533,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 }
                                 $array["ContStatus"] = $contstat;
                                 break;
-
                             }
                         }
                     }
@@ -1633,31 +1627,53 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     if ($acctcode == '100 200-01' || $acctcode == '100 200-04' || $acctcode == '100 200-05') {
                                         if ($RecallBegBal > 0) {
                                             //-- Empty adjustment if same value in recall
-                                            if ($adjamount < 0) {$xadjamount *= -1;}
-                                            if ($RecallBegBal == $xadjamount) {$adjamount = 0;}
+                                            if ($adjamount < 0) {
+                                                $xadjamount *= -1;
+                                            }
+                                            if ($RecallBegBal == $xadjamount) {
+                                                $adjamount = 0;
+                                            }
 
                                             $newadjentry1 = round(floatval($adj1 + $adjamount), 2);
-                                            if ($adj1 == 0) {$data11["AdjEntry"] = $newadjentry1;} elseif ($adj1 !== $adjamount) {$data11["AdjEntry"] = $adjamount;}
-
+                                            if ($adj1 == 0) {
+                                                $data11["AdjEntry"] = $newadjentry1;
+                                            } elseif ($adj1 !== $adjamount) {
+                                                $data11["AdjEntry"] = $adjamount;
+                                            }
                                         }
-
                                     } else if ($acctcode == '100 200-02' || $acctcode == '100 200-03' || $acctcode == '100 200-06') {
                                         if ($RecallTrivBegBal > 0) {
                                             //-- Empty adjustment if same value in recall
-                                            if ($adjamount < 0) {$xadjamount *= -1;}
-                                            if ($RecallTrivBegBal == $xadjamount) {$adjamount = 0;}
+                                            if ($adjamount < 0) {
+                                                $xadjamount *= -1;
+                                            }
+                                            if ($RecallTrivBegBal == $xadjamount) {
+                                                $adjamount = 0;
+                                            }
                                         }
                                         $newadjentry2 = round(floatval($adj2 + $adjamount), 2);
-                                        if ($adj2 == 0) {$data11["TrivAdj"] = $newadjentry2;} elseif ($adj2 !== $adjamount) {$data11["TrivAdj"] = $adjamount;}
+                                        if ($adj2 == 0) {
+                                            $data11["TrivAdj"] = $newadjentry2;
+                                        } elseif ($adj2 !== $adjamount) {
+                                            $data11["TrivAdj"] = $adjamount;
+                                        }
                                     } else if ($acctcode == '100 200-07') {
                                         if ($RecallEpiBegBal > 0) {
                                             //-- Empty adjustment if same value in recall
-                                            if ($adjamount < 0) {$xadjamount *= -1;}
-                                            if ($RecallEpiBegBal == $xadjamount) {$adjamount = 0;}
+                                            if ($adjamount < 0) {
+                                                $xadjamount *= -1;
+                                            }
+                                            if ($RecallEpiBegBal == $xadjamount) {
+                                                $adjamount = 0;
+                                            }
                                         }
 
                                         $newadjentry3 = round(floatval($adj3 + $adjamount), 2);
-                                        if ($adj3 == 0) {$data11["EpiAdj"] = $newadjentry3;} elseif ($adj3 !== $adjamount) {$data11["EpiAdj"] = $adjamount;}
+                                        if ($adj3 == 0) {
+                                            $data11["EpiAdj"] = $newadjentry3;
+                                        } elseif ($adj3 !== $adjamount) {
+                                            $data11["EpiAdj"] = $adjamount;
+                                        }
                                     }
 
                                     $data11["ContStatus"] = $contstat;
@@ -1688,7 +1704,13 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     $PrevBalEpi = is_null($crm->EpiEndBal) ? 0 : round(floatval($crm->EpiEndBal), 2);
                                     $AdjEntry = $TrivAdj = $EpiAdj = 0;
 
-                                    if ($acctcode == '100 200-01') {$AdjEntry = $adjamount;} else if ($acctcode == '100 200-07') {$EpiAdj = $adjamount;} else { $TrivAdj = $adjamount;}
+                                    if ($acctcode == '100 200-01') {
+                                        $AdjEntry = $adjamount;
+                                    } else if ($acctcode == '100 200-07') {
+                                        $EpiAdj = $adjamount;
+                                    } else {
+                                        $TrivAdj = $adjamount;
+                                    }
 
                                     if ($AreaId == "ORIG") {
                                         $results = DB::table("$brcode1.dbo.tSlLots")
@@ -1757,9 +1779,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     ];
 
                                     array_push($arrayData, $crmData);
-
                                 }
-
                             }
                         }
                     }
@@ -1808,7 +1828,9 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                     if ($rContStatus == 'Reinstate from') {
                         $xAdjEntry = is_null($array["AdjEntry"]) || empty($array["AdjEntry"]) ? 0 : round(floatval($array["AdjEntry"]), 2);
-                        if ($xAdjEntry <= 0) {$xAdjEntry *= -1;}
+                        if ($xAdjEntry <= 0) {
+                            $xAdjEntry *= -1;
+                        }
                         $array["ReBegBal"] = $xAdjEntry;
                         $array["AdjEntry"] = 0;
 
@@ -1848,7 +1870,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 break;
                             }
                         }
-
                     }
 
                     if ($ContStatus == 'Transferred t') {
@@ -1979,14 +2000,24 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 $nTrivCaBalAmt = round(floatval(($xTrivBegBal + $xTrivCaBegBal + $xTrivSJ) - ($xTrivCs + $xTrivDp + $xTrivFp + $xTrivInst + $xTrivAdj)), 2);
                                 $nEpiCaBalAmt = round(floatval(($xEpiBegBal + $xEpiCaBegBal + $xEpiSJ) - ($xEpiCs + $xEpiDp + $xEpiFp + $xEpiInst + $xEpiAdj)), 2);
 
-                                if ($nCaBalAmt == 0) {$nCaBalAmt = $xCaBalAmt;}
-                                if ($nTrivCaBalAmt == 0) {$nTrivCaBalAmt = $xTrivCaBalAmt;}
-                                if ($nCaBalAmt == $xAdjEntry) {$data16["AdjEntry"] = 0;
-                                    $nCaBalAmt = $xAdjEntry;}
-                                if ($nTrivCaBalAmt == $xTrivAdj) {$data16["TrivAdj"] = 0;
-                                    $nTrivCaBalAmt = $xTrivAdj;}
-                                if ($nEpiCaBalAmt == $xEpiCaBalAmt) {$data16["EpiAdj"] = 0;
-                                    $nEpiCaBalAmt = $xEpiCaBalAmt;}
+                                if ($nCaBalAmt == 0) {
+                                    $nCaBalAmt = $xCaBalAmt;
+                                }
+                                if ($nTrivCaBalAmt == 0) {
+                                    $nTrivCaBalAmt = $xTrivCaBalAmt;
+                                }
+                                if ($nCaBalAmt == $xAdjEntry) {
+                                    $data16["AdjEntry"] = 0;
+                                    $nCaBalAmt = $xAdjEntry;
+                                }
+                                if ($nTrivCaBalAmt == $xTrivAdj) {
+                                    $data16["TrivAdj"] = 0;
+                                    $nTrivCaBalAmt = $xTrivAdj;
+                                }
+                                if ($nEpiCaBalAmt == $xEpiCaBalAmt) {
+                                    $data16["EpiAdj"] = 0;
+                                    $nEpiCaBalAmt = $xEpiCaBalAmt;
+                                }
                                 $data16["CaBalAmt"] = $nCaBalAmt;
                                 $data16["TrivCaBalAmt"] = $nTrivCaBalAmt;
                                 $data16["EpiCaBalAmt"] = $nEpiCaBalAmt;
@@ -1995,7 +2026,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                             }
                         }
                     }
-
                 }
 
                 //-- Saving Extracted Record
@@ -2098,7 +2128,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                         'Posted' => 0,
                         'DevCost' => $xDevCost,
                     ]);
-
                 }
             });
 
@@ -2106,7 +2135,6 @@ class ContractReceivableMonitoringCtrl extends Controller
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 400);
         }
-
     }
 
     public function recallContract(Request $request)
@@ -2136,7 +2164,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         //if the selectect contract no. not found on crjhead
         if (count($crjHead) > 0) {
-
         } else {
             return response()->json(['message' => "Contract number ' . $contract_no . ' not found on CRJ!"], 400);
         }
@@ -2169,7 +2196,6 @@ class ContractReceivableMonitoringCtrl extends Controller
         if ($insert) {
             return response()->json(['message' => "Contract number ' . $contract_no . ' Successfully Added!"]);
         }
-
     }
 
     public function postContract(Request $request)
@@ -2192,7 +2218,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         if ($previous) {
             if ($brcode == '200' && $previousdate1 <= '2020-02-01') {
-
             } else {
                 $count = CRM::select('BrCode')
                     ->where('BookCode', $brcode)
@@ -2200,7 +2225,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                 if (count($count) > 0) {
                     return response()->json(['message' => "Previous month not yet posted!"], 400);
                 }
-
             }
         }
 
@@ -2248,7 +2272,6 @@ class ContractReceivableMonitoringCtrl extends Controller
         if ($update) {
             return response()->json(['message' => "Record Posted Successfuly!"], 400);
         }
-
     }
 
     //-Unpost CRM (MIS Access Only)
@@ -2280,7 +2303,6 @@ class ContractReceivableMonitoringCtrl extends Controller
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 400);
         }
-
     }
 
     public function cancelContract(Request $request)
@@ -2334,9 +2356,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             if ($insert) {
                 return response()->json(['message' => 'Contract number ' . $contract_no . ' Successfully Tagged as Cancelled!']);
             }
-
         }
-
     }
 
     public function addContract(Request $request)
@@ -2376,7 +2396,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
             if ($recall) {
                 return response()->json(['message' => "Contract number '.$contract_no.' already exist!"], 400);
-
             } else {
                 $insert = RecallContract::create([
                     'BrCode' => $brcode,
@@ -2389,7 +2408,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                 }
                 return response()->json(['message' => "already exist!"]);
             }
-
         }
     }
 
@@ -2417,7 +2435,6 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         return response()->json($request->all());
-
     }
 
     public function generalFunction(Request $request)
@@ -2507,7 +2524,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->delete();
             }
         }
-
     }
 
     public function getBrach($brcode, $empid)
@@ -2527,7 +2543,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                 ->get();
 
             return checker($branch);
-
         } else {
             if ($brcode == "001") {
                 $branch = HoAcct::select('brcode', 'brname as brloc')
@@ -2543,7 +2558,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                 return checker($branch);
             }
         }
-
     }
 
     public function printCRMLot(Request $request)
@@ -2584,7 +2598,6 @@ class ContractReceivableMonitoringCtrl extends Controller
             foreach ($areas as $area) {
                 $disarr = trim(utf8_encode(str_replace("Ñ", "N", $area->AreaName))) . '^' . intval($area->Others) . '^' . floatval($area->DevCost);
                 $areaarray[] = array("disarr" => $disarr);
-
             }
         }
 
@@ -2609,20 +2622,62 @@ class ContractReceivableMonitoringCtrl extends Controller
                     $foundrecord++;
                     $ContNumber = trim($data1->ContNumber);
                     $ContDate = date("Y-m-d", strtotime($data1->ContDate));
-                    $BegBal = (float) $data1->BegBal;if ($BegBal == 0) {$BegBal = '';}
-                    $CaBegBal = (float) $data1->CaBegBal;if ($CaBegBal == 0) {$CaBegBal = '';}
-                    $ReBegBal = (float) $data1->ReBegBal;if ($ReBegBal == 0) {$ReBegBal = '';}
-                    $TrBegBal = (float) $data1->TrBegBal;if ($TrBegBal == 0) {$TrBegBal = '';}
-                    $UpBegBal = (float) $data1->UpBegBal;if ($UpBegBal == 0) {$UpBegBal = '';}
-                    $DwBegBal = (float) $data1->DwBegBal;if ($DwBegBal == 0) {$DwBegBal = '';}
-                    $SJ = (float) $data1->SJ;if ($SJ == 0) {$SJ = '';}
-                    $CrjCs = (float) $data1->CrjCs;if ($CrjCs == 0) {$CrjCs = '';}
-                    $CrjFp = (float) $data1->CrjFp;if ($CrjFp == 0) {$CrjFp = '';}
-                    $CrjDp = (float) $data1->CrjDp;if ($CrjDp <= 0) {$CrjDp = '';}
-                    $CrjInst = (float) $data1->CrjInst;if ($CrjInst == 0) {$CrjInst = '';}
-                    $AdjEntry = (float) $data1->AdjEntry;if ($AdjEntry == 0) {$AdjEntry = '';}
-                    $CaBalAmt = (float) $data1->CaBalAmt;if ($CaBalAmt == 0) {$CaBalAmt = '';}
-                    $EndBal = (float) $data1->EndBal;if ($EndBal == 0) {$EndBal = '';}
+                    $BegBal = (float) $data1->BegBal;
+                    if ($BegBal == 0) {
+                        $BegBal = '';
+                    }
+                    $CaBegBal = (float) $data1->CaBegBal;
+                    if ($CaBegBal == 0) {
+                        $CaBegBal = '';
+                    }
+                    $ReBegBal = (float) $data1->ReBegBal;
+                    if ($ReBegBal == 0) {
+                        $ReBegBal = '';
+                    }
+                    $TrBegBal = (float) $data1->TrBegBal;
+                    if ($TrBegBal == 0) {
+                        $TrBegBal = '';
+                    }
+                    $UpBegBal = (float) $data1->UpBegBal;
+                    if ($UpBegBal == 0) {
+                        $UpBegBal = '';
+                    }
+                    $DwBegBal = (float) $data1->DwBegBal;
+                    if ($DwBegBal == 0) {
+                        $DwBegBal = '';
+                    }
+                    $SJ = (float) $data1->SJ;
+                    if ($SJ == 0) {
+                        $SJ = '';
+                    }
+                    $CrjCs = (float) $data1->CrjCs;
+                    if ($CrjCs == 0) {
+                        $CrjCs = '';
+                    }
+                    $CrjFp = (float) $data1->CrjFp;
+                    if ($CrjFp == 0) {
+                        $CrjFp = '';
+                    }
+                    $CrjDp = (float) $data1->CrjDp;
+                    if ($CrjDp <= 0) {
+                        $CrjDp = '';
+                    }
+                    $CrjInst = (float) $data1->CrjInst;
+                    if ($CrjInst == 0) {
+                        $CrjInst = '';
+                    }
+                    $AdjEntry = (float) $data1->AdjEntry;
+                    if ($AdjEntry == 0) {
+                        $AdjEntry = '';
+                    }
+                    $CaBalAmt = (float) $data1->CaBalAmt;
+                    if ($CaBalAmt == 0) {
+                        $CaBalAmt = '';
+                    }
+                    $EndBal = (float) $data1->EndBal;
+                    if ($EndBal == 0) {
+                        $EndBal = '';
+                    }
                     $ContStatus = trim($data1->ContStatus);
                     $cContStatus = substr($ContStatus, 0, 11);
                     $Posted = intval($data1->Posted);
@@ -2686,36 +2741,49 @@ class ContractReceivableMonitoringCtrl extends Controller
                     }
                 }
             }
-            if ($Posted > 0) {$draft = '';
-                $footerremarks = 'Run Date:';}
-
+            if ($Posted > 0) {
+                $draft = '';
+                $footerremarks = 'Run Date:';
+            }
         }
 
         //PRINT DATA
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
-        return response()->json(['areaarray' => $areaarray, 'myarray' => $myarray]);
 
-        //-- To be printed
-        $tempArName = '';
-        $tempcontYear = '';
-        $t_BegBal = $t_CaBegBal = $t_ReBegBal = $t_TrBegBal = $t_UpBegBal = $t_DwBegBal = $t_SJ = $t_CrjCs = $t_CrjFp = $t_CrjDp = $t_CrjInst = $t_AdjEntry = $t_CaBalAmt = $t_EndBal = 0;
-        $rowcounter = 0;
-        $totalCtr = 0;
+        $head = (object) [
+            'draft' => $draft,
+            'footerremarks' => $footerremarks,
+            'branch_location' => $brLoc,
+            'date_from' => $from,
+            'date_to' => $to,
+        ];
 
+        // data to be printed
+        // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.CRM.crm-lot',
+            ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream($pdfile);
     }
 
     public function printCRMSummary(Request $request)
     {
-
+        set_time_limit(0);
         $from = $request->date_from;
         $to = $request->date_to;
         $brcode = $request->brcode;
         $empid = $request->empid;
         $disbody1 = $disbody2 = $disbody3 = "";
 
-        if ($brcode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $brcode;}
+        if ($brcode == '018') {
+            $brcode1 = "IARS";
+        } else {
+            $brcode1 = "IARS_" . $brcode;
+        }
         $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
         $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
         $selectedyear = date("Y", strtotime($to));
@@ -2737,6 +2805,8 @@ class ContractReceivableMonitoringCtrl extends Controller
         $branch = LBBranch::select('BusName')
             ->where('BrCode', $brcode)
             ->first();
+
+        $brLoc = strtoupper(trim($branch->BusName));
 
         //-- Prepared by
         $employee = Employee::selectRaw("RTRIM(FName) + ' ' + SUBSTRING(Mname, 1, 1) + '. ' + RTRIM(LName) + ' ' + RTRIM(Suffix) AS cName, Positn")
@@ -2763,8 +2833,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $Posted = intval($area->Posted);
                 $yeararray[] = array("contYear" => $contYear);
             }
-            if ($Posted > 0) {$draft = '';
-                $footerremarks = 'Run Date:';}
+            if ($Posted > 0) {
+                $draft = '';
+                $footerremarks = 'Run Date:';
+            }
         }
 
         //-- Get Per Year and Area
@@ -2817,7 +2889,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $TrBegBal = (float) $total->trbegbal;
                 $UpBegBal = (float) $total->upbegbal;
                 $DwBegBal = (float) $total->dwbegbal;
-                $SJ = (float) $total->sj;if ($SJ == 0) {$SJ = '';}
+                $SJ = (float) $total->sj;
+                if ($SJ == 0) {
+                    $SJ = '';
+                }
                 $CrjCs = (float) $total->crjcs;
                 $CrjFp = (float) $total->crjfp;
                 $CrjDp = (float) $total->crjdp;
@@ -2944,7 +3019,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                     );
                 }
             }
-
         }
 
         //-- Gather Per AreaName And Year
@@ -2979,20 +3053,23 @@ class ContractReceivableMonitoringCtrl extends Controller
 
             if ($result1) {
                 $foundrecord++;
-                $BegBal = (float) $result1->Fields['begbal']->value;
-                $CaBegBal = (float) $result1->Fields['cabegbal']->value;
-                $ReBegBal = (float) $result1->Fields['rebegbal']->value;
-                $TrBegBal = (float) $result1->Fields['trbegbal']->value;
-                $UpBegBal = (float) $result1->Fields['upbegbal']->value;
-                $DwBegBal = (float) $result1->Fields['dwbegbal']->value;
-                $SJ = (float) $result1->Fields['sj']->value;if ($SJ == 0) {$SJ = '';}
-                $CrjCs = (float) $result1->Fields['crjcs']->value;
-                $CrjFp = (float) $result1->Fields['crjfp']->value;
-                $CrjDp = (float) $result1->Fields['crjdp']->value;
-                $CrjInst = (float) $result1->Fields['crjinst']->value;
-                $AdjEntry = (float) $result1->Fields['adjentry']->value;
-                $CaBalAmt = (float) $result1->Fields['cabalamt']->value;
-                $EndBal = (float) $result1->Fields['endbal']->value;
+                $BegBal = (float) $result1->begbal;
+                $CaBegBal = (float) $result1->cabegbal;
+                $ReBegBal = (float) $result1->rebegbal;
+                $TrBegBal = (float) $result1->trbegbal;
+                $UpBegBal = (float) $result1->upbegbal;
+                $DwBegBal = (float) $result1->dwbegbal;
+                $SJ = (float) $result1->sj;
+                if ($SJ == 0) {
+                    $SJ = '';
+                }
+                $CrjCs = (float) $result1->crjcs;
+                $CrjFp = (float) $result1->crjfp;
+                $CrjDp = (float) $result1->crjdp;
+                $CrjInst = (float) $result1->crjinst;
+                $AdjEntry = (float) $result1->adjentry;
+                $CaBalAmt = (float) $result1->cabalamt;
+                $EndBal = (float) $result1->endbal;
 
                 $myarray3[$xdisarr][] = array(
                     "Type" => "LOT",
@@ -3032,16 +3109,16 @@ class ContractReceivableMonitoringCtrl extends Controller
 
             if ($result2) {
                 $foundrecord++;
-                $addme += $TrivBegBal = (float) $result2->trivbegbal['trivbegbal']->value;
-                $addme += $TrivCaBegBal = (float) $result2->trivcabegbal['trivcabegbal']->value;
-                $addme += $TrivSJ = (float) $result2->trivsj['trivsj']->value;
-                $addme += $TrivCs = (float) $result2->trivcs['trivcs']->value;
-                $addme += $TrivFp = (float) $result2->trivfp['trivfp']->value;
-                $addme += $TrivDp = (float) $result2->trivdp['trivdp']->value;
-                $addme += $TrivInst = (float) $result2->trivinst['trivinst']->value;
-                $addme += $TrivAdj = (float) $result2->trivadj['trivadj']->value;
-                $addme += $TrivCaBalAmt = (float) $result2->trivcabalamt['trivcabalamt']->value;
-                $addme += $TrivEndBal = (float) $result2->trivendbal['trivendbal']->value;
+                $addme += $TrivBegBal = (float) $result2->trivbegbal;
+                $addme += $TrivCaBegBal = (float) $result2->trivcabegbal;
+                $addme += $TrivSJ = (float) $result2->trivsj;
+                $addme += $TrivCs = (float) $result2->trivcs;
+                $addme += $TrivFp = (float) $result2->trivfp;
+                $addme += $TrivDp = (float) $result2->trivdp;
+                $addme += $TrivInst = (float) $result2->trivinst;
+                $addme += $TrivAdj = (float) $result2->trivadj;
+                $addme += $TrivCaBalAmt = (float) $result2->trivcabalamt;
+                $addme += $TrivEndBal = (float) $result2->trivendbal;
 
                 if ($addme > 0) {
                     $myarray3[$xdisarr][] = array(
@@ -3114,24 +3191,48 @@ class ContractReceivableMonitoringCtrl extends Controller
                     );
                 }
             }
-
         }
 
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
-        return response()->json(['areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray, 'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3]);
+        // summary pdf
+
+        $head = (object) [
+            'draft' => $draft,
+            'footerremarks' => $footerremarks,
+            'branch_location' => $brLoc,
+            'date_from' => $from,
+            'date_to' => $to,
+        ];
+
+        // data to be printed
+        // return ['header' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray, 'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3];
+        // return ['myarray3' => $myarray3];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.CRM.crm-summary',
+            [
+                'header' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray,
+                'combinearray' => $combinearray, 'myarray1' => $myarray1,
+                'myarray2' => $myarray2, 'myarray3' => $myarray3,
+            ]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream($pdfile);
     }
 
     public function printCRMExpansion(Request $request)
     {
-
+        set_time_limit(0);
         $from = $request->date_from;
         $to = $request->date_to;
         $brcode = $request->brcode;
 
-        $disbody = "";
-        if ($brcode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $brcode;}
+        if ($brcode == '018') {
+            $brcode1 = "IARS";
+        } else {
+            $brcode1 = "IARS_" . $brcode;
+        }
 
         $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
         $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
@@ -3151,6 +3252,8 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->where('BrCode', $brcode)
             ->first();
 
+        $brLoc = strtoupper(trim($branch->BusName));
+
         //-- Gather Per AreaName
         $areas = CRM::select('AreaName', 'Others', 'DevCost')
             ->where('brcode', $brcode)
@@ -3167,7 +3270,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $disarr = trim(utf8_encode(str_replace("Ñ", "N", $area->AreaName))) . '^' . intval($area->Others) . '^' . floatval($area->DevCost);
                 $areaarray[] = array("disarr" => $disarr);
             }
-
         }
         //-- Gather Per Contract
         foreach ($areaarray as $data) {
@@ -3192,20 +3294,62 @@ class ContractReceivableMonitoringCtrl extends Controller
                     $foundrecord++;
                     $ContNumber = trim($data1->ContNumber);
                     $ContDate = date("Y-m-d", strtotime($data1->ContDate));
-                    $BegBal = (float) $data1->BegBal;if ($BegBal == 0) {$BegBal = '';}
-                    $CaBegBal = (float) $data1->CaBegBal;if ($CaBegBal == 0) {$CaBegBal = '';}
-                    $ReBegBal = (float) $data1->ReBegBal;if ($ReBegBal == 0) {$ReBegBal = '';}
-                    $TrBegBal = (float) $data1->TrBegBal;if ($TrBegBal == 0) {$TrBegBal = '';}
-                    $UpBegBal = (float) $data1->UpBegBal;if ($UpBegBal == 0) {$UpBegBal = '';}
-                    $DwBegBal = (float) $data1->DwBegBal;if ($DwBegBal == 0) {$DwBegBal = '';}
-                    $SJ = (float) $data1->SJ;if ($SJ == 0) {$SJ = '';}
-                    $CrjCs = (float) $data1->CrjCs;if ($CrjCs == 0) {$CrjCs = '';}
-                    $CrjFp = (float) $data1->CrjFp;if ($CrjFp == 0) {$CrjFp = '';}
-                    $CrjDp = (float) $data1->CrjDp;if ($CrjDp <= 0) {$CrjDp = '';}
-                    $CrjInst = (float) $data1->CrjInst;if ($CrjInst == 0) {$CrjInst = '';}
-                    $AdjEntry = (float) $data1->AdjEntry;if ($AdjEntry == 0) {$AdjEntry = '';}
-                    $CaBalAmt = (float) $data1->CaBalAmt;if ($CaBalAmt == 0) {$CaBalAmt = '';}
-                    $EndBal = (float) $data1->EndBal;if ($EndBal == 0) {$EndBal = '';}
+                    $BegBal = (float) $data1->BegBal;
+                    if ($BegBal == 0) {
+                        $BegBal = '';
+                    }
+                    $CaBegBal = (float) $data1->CaBegBal;
+                    if ($CaBegBal == 0) {
+                        $CaBegBal = '';
+                    }
+                    $ReBegBal = (float) $data1->ReBegBal;
+                    if ($ReBegBal == 0) {
+                        $ReBegBal = '';
+                    }
+                    $TrBegBal = (float) $data1->TrBegBal;
+                    if ($TrBegBal == 0) {
+                        $TrBegBal = '';
+                    }
+                    $UpBegBal = (float) $data1->UpBegBal;
+                    if ($UpBegBal == 0) {
+                        $UpBegBal = '';
+                    }
+                    $DwBegBal = (float) $data1->DwBegBal;
+                    if ($DwBegBal == 0) {
+                        $DwBegBal = '';
+                    }
+                    $SJ = (float) $data1->SJ;
+                    if ($SJ == 0) {
+                        $SJ = '';
+                    }
+                    $CrjCs = (float) $data1->CrjCs;
+                    if ($CrjCs == 0) {
+                        $CrjCs = '';
+                    }
+                    $CrjFp = (float) $data1->CrjFp;
+                    if ($CrjFp == 0) {
+                        $CrjFp = '';
+                    }
+                    $CrjDp = (float) $data1->CrjDp;
+                    if ($CrjDp <= 0) {
+                        $CrjDp = '';
+                    }
+                    $CrjInst = (float) $data1->CrjInst;
+                    if ($CrjInst == 0) {
+                        $CrjInst = '';
+                    }
+                    $AdjEntry = (float) $data1->AdjEntry;
+                    if ($AdjEntry == 0) {
+                        $AdjEntry = '';
+                    }
+                    $CaBalAmt = (float) $data1->CaBalAmt;
+                    if ($CaBalAmt == 0) {
+                        $CaBalAmt = '';
+                    }
+                    $EndBal = (float) $data1->EndBal;
+                    if ($EndBal == 0) {
+                        $EndBal = '';
+                    }
                     $ContStatus = trim($data1->ContStatus);
                     $cContStatus = substr($ContStatus, 0, 11);
                     $Posted = intval($data1->Posted);
@@ -3267,19 +3411,33 @@ class ContractReceivableMonitoringCtrl extends Controller
                             }
                         }
                     }
-
                 }
             }
-
         }
-        if ($Posted > 0) {$draft = '';
-            $footerremarks = 'Run Date:';}
+        if ($Posted > 0) {
+            $draft = '';
+            $footerremarks = 'Run Date:';
+        }
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
-        //data to be printed
-        return response()->json(['myarray' => $myarray, 'areaarray' => $areaarray]);
 
+        $head = (object) [
+            'draft' => $draft,
+            'branch_location' => $brLoc,
+            'date_from' => $from,
+            'date_to' => $to,
+            'footerremarks' => $footerremarks,
+        ];
+
+        // data to be printed
+        // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.CRM.crm-exp',
+            ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream($pdfile);
     }
 
     public function crmChecker(Request $request)
@@ -3339,7 +3497,11 @@ class ContractReceivableMonitoringCtrl extends Controller
                     $TrivEndBal = round(floatval($result->TrivEndBal), 2);
                     $tcrm = round(floatval($EndBal + $TrivEndBal), 2);
                     $BrCode = trim($result->BrCode);
-                    if ($BrCode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $BrCode;}
+                    if ($BrCode == '018') {
+                        $brcode1 = "IARS";
+                    } else {
+                        $brcode1 = "IARS_" . $BrCode;
+                    }
 
                     $query = "SELECT TOP(1) RunBal, RunBalTriv FROM " . $brcode1 . ".dbo.tSlBody WHERE ContractNumber=? AND cast(RefDate as date)<=? ORDER BY UniqueId DESC";
                     $rssl = DB::connection("$brcode1")->select($query, [$contno, $to]);
@@ -3369,7 +3531,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                             $arrsl[] = array("contno" => $contno, "RunBal" => $RunBal, "RunBalTriv" => $RunBalTriv, "EndBal" => $EndBal, "TrivEndBal" => $TrivEndBal, "difflot" => $difflot, "diffplan" => $diffplan);
                         }
                     }
-
                 }
             }
         }
@@ -3391,7 +3552,11 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $tcrm = round(floatval($EndBal + $TrivEndBal), 2);
                 $BrCode = trim($data->BrCode);
 
-                if ($BrCode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $BrCode;}
+                if ($BrCode == '018') {
+                    $brcode1 = "IARS";
+                } else {
+                    $brcode1 = "IARS_" . $BrCode;
+                }
 
                 $rssl = DB::connection($brcode1)
                     ->table('tSlBody')
@@ -3434,9 +3599,10 @@ class ContractReceivableMonitoringCtrl extends Controller
             }
         } else {
             return response()->json(['message' => 'No Record Found!'], 400);
-
         }
-        if (($tdifflot + $tdiffplan) == 0) {$foundrecord = 0;}
+        if (($tdifflot + $tdiffplan) == 0) {
+            $foundrecord = 0;
+        }
         //- COMPARING OF CRM AND CRJ
         $cashTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
             ->where('fin_tbl_crjhead.brcode', $brcode)

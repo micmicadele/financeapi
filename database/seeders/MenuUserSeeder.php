@@ -26,5 +26,19 @@ class MenuUserSeeder extends Seeder
             'EmpId' => 1348,
             'child_code' => '002-01',
         ]);
+
+        MenuUser::create([
+            'EmpId' => 28,
+            'child_code' => '000-01',
+        ]);
+
+        MenuUser::create([
+            'EmpId' => 28,
+            'child_code' => '001-01',
+        ]);
+        MenuUser::create([
+            'EmpId' => 28,
+            'child_code' => '002-01',
+        ]);
     }
 }

@@ -23,5 +23,16 @@ class UserSeeder extends Seeder
             'status' => '1', //active
             'brcode' => '001',
         ]);
+
+        Users::create([
+            'EmpId' => '28',
+            'first_name' => 'Alma',
+            'middle_name' => 'Cubacub ',
+            'last_name' => 'Cipres',
+            'suffix' => '',
+            'role' => 'admin',
+            'status' => '1', //active
+            'brcode' => '001',
+        ]);
     }
 }

@@ -105,7 +105,7 @@ class WorkingPaperCtrl extends Controller
     }
 
 
-    public function print(Request $request)
+    public function printWorkingPaper(Request $request)
     {
         $libraries = new LibrariesCtrl();
         $date_helper = new DateHelperCtrl();
@@ -159,7 +159,10 @@ class WorkingPaperCtrl extends Controller
         }
         // return ['header' => $header, 'body' => $advances];
 
-        $pdf = Pdf::loadView('Finance.PrintingForms.AccountsReceivable.workingpaper', ['header' => $header, 'body' => $advances])->setPaper('legal', 'landscape');
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.AccountsReceivable.workingpaper',
+            ['header' => $header, 'body' => $advances]
+        )->setPaper('legal', 'landscape');
         return $pdf->stream('workingpaper_' . $date_periods->end_period . ".pdf");
     }
 }

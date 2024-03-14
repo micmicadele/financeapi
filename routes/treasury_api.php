@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => 'user'],
     function () {
-        Route::get('menu/{id}', [UsersController::class, 'getUserMenu']);
+        Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
         Route::get('/{id}', [UsersController::class, 'getUserInfo']);
     }
 );

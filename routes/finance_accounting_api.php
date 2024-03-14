@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\ForwardedBalanceCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
@@ -16,7 +18,9 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => 'accounts-receivable/advances-to-oe'],
     function () {
-        Route::post('/working-paper', [WorkingPaperCtrl::class, 'print']);
+        Route::post('/working-paper', [WorkingPaperCtrl::class, 'printWorkingPaper']);
+        Route::post('/forwarded-balance', [ForwardedBalanceCtrl::class, 'draftPrint']);
+        Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'draftPrint']);
     }
 );
 
