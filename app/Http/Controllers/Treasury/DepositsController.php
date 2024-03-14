@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Treasury;
 use App\Http\Controllers\Controller;
 use App\Models\Bank;
 use App\Models\Deposits;
+use App\Models\Finance\DVHead;
 use App\Models\Treasury\DVCheckData;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -103,6 +104,7 @@ class DepositsController extends Controller
 
     public function update(Request $request, $id)
     {
+        set_time_limit(0);
         $validate = Validator::make($request->all(), $this->rules(), $this->message());
 
         if ($validate->fails()) {
@@ -143,38 +145,68 @@ class DepositsController extends Controller
         $currentDate = Carbon::now()->format('Y-m-d');
         $array = [];
 
+        // $brcode = '018';
+        // $dvhead = DVHead::select('dvnumber')
+        //     ->where('particulars', 'like', '%fund transfer%')
+        //     ->where('brcode', $brcode)
+        //     ->get();
+
+        // if (count($dvhead) > 0) {
+        //     foreach ($dvhead as $data) {
+
+        //         $checkData = DVCheckData::select('accountnumber')
+        //             ->where('dvnumber', '=', $data->dvnumber)
+        //             ->where('brcode', $brcode)
+        //             ->where('checkstatus', 6)
+        //             ->first();
+        //         if ($checkData) {
+
+        //             $array[] = [
+        //                 'accountnumber' => $checkData->accountnumber,
+        //             ];
+        //         }
+
+        //          get the bibigy
+        //         $dvBody = DVBody::select('acctcode')
+        //             ->where('dvnumber', '=', $data->dvnumber)
+        //             ->where('debit', '>', 0)
+        //             ->where('brcode', $brcode)
+        //             ->get();
+
+        //         if (count($dvBody) > 0) {
+
+        //             foreach ($dvBody as $body) {
+        //                 $checkBook = CheckBook::select('BankName', 'AcctNum')
+        //                     ->where('BrCode', $brcode)
+        //                     ->where('AcctCode', $body->acctcode)
+        //                     ->first();
+
+        //                 if ($checkBook) {
+        //                     $array[] = [
+        //                         'BankName' => $checkBook->BankName,
+        //                         'AcctNum' => $checkBook->AcctNum,
+        //                     ];
+        //                 }
+
+        //             }
+
+        //         }
+
+        //     }
+
+        // }
+
         //Get all the banks and avoid repeating banks
+
         // $banks = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber')
+        // // ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber')
+        //     ->distinct()
         //     ->orderBy('BankName')
         //     ->get();
 
-        // if (count($banks) > 0) {
-        //     foreach ($banks as $bank) {
-        //         $dv = DVCheckData::select(DB::raw('SUM(tDvChkData.checkamount) as Total'))
-        //             ->where('tDvChkData.checkstatus', '=', 2)
-        //             ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
-        //             ->where('tDvChkData.checkdate', '<=', $currentDate)
-        //             ->first();
-
-        //         $released = DVCheckData::select(DB::raw('SUM(tDvChkData.checkamount) as TotalReleasedCheck'))
-        //             ->where('tDvChkData.checkstatus', '=', 1)
-        //             ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
-        //             ->where('tDvChkData.checkdate', '<=', $currentDate)
-        //             ->first();
-
-        //         array_push($array, [
-        //             'brcode' => $bank->brcode,
-        //             'AcctNum' => $bank->acctnumber,
-        //             'BankName' => $bank->BankName,
-        //             'TotalDV' => $dv->Total,
-        //             'TotalReleasedCheck' => $released->TotalReleasedCheck,
-        //         ]);
-
-        //     }
-        // }
         $banks = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber')
-            ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber')
-            ->orderBy('acctname')
+            ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber') // Group by the alias expression
+            ->orderBy('BankName') // Order by the original column name 'acctname'
             ->get();
 
         $array = [];
@@ -189,6 +221,64 @@ class DepositsController extends Controller
                 ->where('checkdate', '<=', $currentDate)
                 ->sum('checkamount');
 
+            $intransitFunds = DVCheckData::join('tDVHead', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
+            // where('checkstatus', 6)
+                ->where('accountnumber', $bank->acctnumber)
+
+                ->where('tDVHead.particulars', 'like', '%fund transfer%')
+                ->where('tDvChkData.transmitfor', 'like', '%admin%')
+            // ->where('checkdate', '<=', $currentDate)
+                ->sum('checkamount');
+
+            // $intransitFunds = DVCheckData::join('tDVHead', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
+            //     ->where('accountnumber', $bank->acctnumber)
+            //     ->where('tDVHead.particulars', 'like', '%fund transfer%')
+            //     ->where('tDvChkData.transmitfor', 'like', '%admin%')
+            //     ->select('tDVHead.dvnumber', DB::raw('SUM(checkamount) as total'))
+            //     ->groupBy('tDVHead.dvnumber')
+            //     ->first();
+
+            //get the bibigy
+            // $dvBody = DVBody::select('acctcode')
+            //     ->where('dvnumber', '=', $data->dvnumber)
+            //     ->where('debit', '>', 0)
+            //     ->where('brcode', $bank->brcode)
+            //     ->get();
+
+            // if (count($dvBody) > 0) {
+
+            //     foreach ($dvBody as $body) {
+            //         $checkBook = CheckBook::select('BankName', 'AcctNum')
+            //             ->where('BrCode', $bank->brcode)
+            //             ->where('AcctCode', $body->acctcode)
+            //             ->first();
+
+            //         if ($checkBook) {
+            //             $array[] = [
+            //                 'BankName' => $checkBook->BankName,
+            //                 'AcctNum' => $checkBook->AcctNum,
+            //             ];
+            //         }
+
+            //     }
+
+            // }
+
+            // $intransitFundsReceiver = DVCheckData::where('checkstatus', 7)
+            //     ->where('accountnumber', $bank->acctnumber)
+            //     ->sum('checkamount');
+
+            $intransitFundsReceiver = DVHead::join('tDvBody', 'tDvBody.dvnumber', '=', 'tDVHead.dvnumber')
+
+                ->join('tChckBook', 'tChckBook.AcctCode', '=', 'tDvBody.acctcode')
+                ->where('tChckBook.BrCode', '=', $bank->brcode)
+
+                ->where('tDVHead.particulars', 'like', '%fund transfer%')
+            // ->where('tChckBook.transmitfor', 'like', '%admin%')
+                ->where('tChckBook.AcctNum', '=', $bank->acctnumber)
+                ->where('tDvBody.debit', '>', 0)
+                ->sum('tDvBody.debit');
+
             $array[] = [
                 'brcode' => $bank->brcode,
                 'AcctNum' => $bank->acctnumber,
@@ -196,6 +286,8 @@ class DepositsController extends Controller
                 'BankName' => $bank->BankName,
                 'TotalDV' => $dvTotal,
                 'TotalReleasedCheck' => $releasedTotal,
+                'TotalIntransitFunds' => $intransitFunds,
+                'TotalIntransitReceivedFunds' => $intransitFundsReceiver,
             ];
         }
 

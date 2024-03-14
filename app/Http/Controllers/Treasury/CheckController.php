@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
+use App\Models\Finance\DVHead;
 use App\Models\Treasury\DVCheckData;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CheckController extends Controller
@@ -54,6 +56,48 @@ class CheckController extends Controller
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
+    public function getTransferChecks(Request $request)
+    {
+        $array = [];
+        $array = DVHead::select('tDVHead.dvnumber', 'tDvChkData.checkdate', 'tDvChkData.checknumber', 'tDvChkData.checkamount', 'tDvChkData.dvnumber')
+            ->join('tDvChkData', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
+        // ->where('tDvChkData.checkstatus', $request->checkStatus)
+            ->where('tDvChkData.transmitfor', 'like', '%admin%')
+            ->where('tDVHead.particulars', 'like', '%fund transfer%')
+            ->where('tDVHead.brcode', $request->brcode)
+            ->get();
+
+        // $dvhead = DVHead::select('dvnumber')
+        //     ->where('particulars', 'like', '%fund transfer%')
+        //     ->where('brcode', $request->brcode)
+        //     ->get();
+
+        // if (count($dvhead) > 0) {
+        //     foreach ($dvhead as $data) {
+        //         $checkData = DVCheckData::select('checkdate', 'checknumber', 'checkamount', 'dvnumber')
+        //             ->where('accountnumber', $request->accountnumber)
+        //             ->where('dvnumber', '=', $data->dvnumber)
+        //             ->where('brcode', $request->brcode)
+        //             ->where('checkstatus', $request->checkStatus)
+        //             ->first();
+        //         if ($checkData) {
+        //             $array[] = [
+        //                 'checkdate' => $checkData->checkdate,
+        //                 'checknumber' => $checkData->checknumber,
+        //                 'checkamount' => $checkData->checkamount,
+        //                 'dvnumber' => $checkData->dvnumber,
+        //             ];
+        //         }
+        //     }
+        // }
+
+        if (count($array) > 0) {
+            return response()->json($array);
+        }
+        return response()->json(['message' => 'No Record Found'], 400);
+
+    }
+
     public function getDisbursementSum($id)
     {
         $currentDate = Carbon::now()->format('Y-m-d');
@@ -70,9 +114,8 @@ class CheckController extends Controller
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
-    public function updateCheck($id)
+    public function updateCheck($id, $checkStatus)
     {
-        $checkStatus = 2;
 
         $check = DVCheckData::where('checknumber', '=', $id)
             ->first();
@@ -80,7 +123,7 @@ class CheckController extends Controller
         if ($check) {
             $updated = $check->update(['checkstatus' => $checkStatus]);
             if ($updated) {
-                return response()->json(['message' => 'New Check Succesfully Added to Disbursement', 'check' => $check]);
+                return response()->json(['message' => 'Update Success', 'check' => $check]);
             }
             return response()->json(['message' => 'No Record Found'], 400);
 
