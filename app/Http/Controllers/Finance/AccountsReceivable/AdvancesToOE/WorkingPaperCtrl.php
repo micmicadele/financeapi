@@ -105,23 +105,23 @@ class WorkingPaperCtrl extends Controller
     }
 
 
-    public function printWorkingPaper(Request $request)
+    public function printWorkingPaper(string $BrCode, string $acctcode, string $year, $month)
     {
         $libraries = new LibrariesCtrl();
         $date_helper = new DateHelperCtrl();
 
         $advances = array();
-        $branch_details = $libraries->getBranchDetails($request->BrCode);
-        $account_details = $libraries->getAccountDetails($request->acctcode);
+        $branch_details = $libraries->getBranchDetails(trim($BrCode));
+        $account_details = $libraries->getAccountDetails(trim($acctcode));
 
 
-        $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
+        $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $month, 'yr' => $year]);
 
         $header = (object) [
-            'branch_code' => $request->BrCode,
+            'branch_code' => trim($BrCode),
             'branch_location' => $branch_details->BrLoc,
             'branch_address' => $branch_details->BrAddress,
-            'acctcode' => $request->acctcode,
+            'acctcode' => trim($acctcode),
             'account_name' => trim($account_details->acctname),
             'cutoff' => $date_periods->end_period,
         ];
@@ -157,12 +157,12 @@ class WorkingPaperCtrl extends Controller
                 }
             }
         }
-        // return ['header' => $header, 'body' => $advances];
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.AccountsReceivable.workingpaper',
             ['header' => $header, 'body' => $advances]
         )->setPaper('legal', 'landscape');
+        
         return $pdf->stream('workingpaper_' . $date_periods->end_period . ".pdf");
     }
 }

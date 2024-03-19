@@ -11,7 +11,7 @@ Route::group(
     ['prefix' => 'user'],
     function () {
         Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
-        Route::get('/{id}', [UsersController::class, 'getUserInfo']);
+        Route::get('/{id}', [UsersController::class, 'getUserInfo']); 
     }
 );
 

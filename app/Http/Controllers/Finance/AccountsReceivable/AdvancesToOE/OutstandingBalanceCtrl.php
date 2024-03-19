@@ -19,8 +19,6 @@ class OutstandingBalanceCtrl extends Controller
 
         $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
 
-
-
         $head = (object) [
             'branch_location' => 'ETERNAL GARDENS - DAGUPAN',
             'branch_address' => 'A.B. FERNANDEZ AVE., WEST, DAGUPAN CITY',
@@ -31,7 +29,6 @@ class OutstandingBalanceCtrl extends Controller
         $body = [];
 
         // HERE
-
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.AccountsReceivable.outstanding-balance',
             ['header' => $head, 'body' => $body]
