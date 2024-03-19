@@ -50,5 +50,7 @@ Route::group(
         Route::post('/extract', [SalesJournalCtrl::class, 'getAllData']);
         Route::post('/post', [SalesJournalCtrl::class, 'postSJ']);
         Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
+
+        Route::post('/sjprint3', [SalesJournalCtrl::class, 'sjprint3']);
     }
 );
