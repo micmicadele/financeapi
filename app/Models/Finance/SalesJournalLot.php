@@ -34,5 +34,16 @@ class SalesJournalLot extends Model
         "category"
     ];
 
+    // Define the relationship with SalesJournalHead model
+    public function head()
+    {
+        return $this->belongsTo(SalesJournalHead::class, 'headuid', 'uid');
+    }
+
+    public function areagpr()
+    {
+        return $this->belongsTo(areaGPR::class, 'areaid', 'areaid');
+    }
+
     public $timestamps = false;
 }
