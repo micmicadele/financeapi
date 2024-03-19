@@ -71,7 +71,7 @@ class SalesJournalCtrl extends Controller
                 ->first();
 
             if (!$sjheadDate) {
-                // Handle case when no record exists for the branch
+ 
             } else {
                 return response()->json(['message' => "NOTICE: Previous month not yet posted!"], 400);
             }
@@ -134,7 +134,7 @@ class SalesJournalCtrl extends Controller
                 DB::commit();
                 return response()->json(['message' => "Saving has been successful!"]);
             } catch (QueryException $e) {
-                // Something went wrong with the query
+         
                 DB::rollback();
                 return response()->json([
                     'success' => false,
@@ -148,7 +148,7 @@ class SalesJournalCtrl extends Controller
                 ->first();
 
             if ($uniqueId) {
-                // If a record is found, get its unique identifier
+             
                 $headuid = $uniqueId->uid;
 
                 $lotBuyBodies = DB::connection($brcode1)
@@ -201,7 +201,7 @@ class SalesJournalCtrl extends Controller
                         DB::commit();
                         return response()->json(['message' => "Saving has been successful!"]);
                     } catch (QueryException $e) {
-                        // Something went wrong with the query
+                      
                         DB::rollback();
                         return response()->json([
                             'success' => false,
@@ -210,7 +210,6 @@ class SalesJournalCtrl extends Controller
                     }
                 }
 
-                // Retrieve triv plans for the given contract number
                 $trivPlans = DB::connection($brcode1)
                     ->table('tTrivplan')
                     ->where('contractnumber', $contno)->get();
@@ -1138,7 +1137,7 @@ class SalesJournalCtrl extends Controller
 
                 // Check if any records were found
                 if ($rslot->isNotEmpty()) {
-                    // Loop through the records
+
                     foreach ($rslot as $row1) {
                         $headuid = $row1->uid;
                         $contdate = substr($row1->contdate, 0, 10);
@@ -1187,7 +1186,6 @@ class SalesJournalCtrl extends Controller
                             $newdocfee = round(floatval($rsdetail->col3), 2);
                             $newpcf = round(floatval($rsdetail->col4), 2);
 
-                            // Adjust values if $rem is not empty
                             if ($rem !== "") {
                                 $newlots -= $prevlots;
                                 $newcp -= ($prevcp + $apprinc);
@@ -1304,7 +1302,7 @@ class SalesJournalCtrl extends Controller
                         $rem = "";
 
                         if ($buyer == "CANCELLED") {
-                            // Your logic here if buyer is "CANCELLED"
+
                         }
 
                         //--Plan
@@ -1476,7 +1474,7 @@ class SalesJournalCtrl extends Controller
 
                 // Check if any records were found
                 if ($rslot->isNotEmpty()) {
-                    // Loop through the records
+
                     foreach ($rslot as $row1) {
                         $headuid = $row1->uid;
                         $contdate = substr($row1->contdate, 0, 10);
@@ -1525,7 +1523,6 @@ class SalesJournalCtrl extends Controller
                             $newdocfee = round(floatval($rsdetail->col3), 2);
                             $newpcf = round(floatval($rsdetail->col4), 2);
 
-                            // Adjust values if $rem is not empty
                             if ($rem !== "") {
                                 $newlots -= $prevlots;
                                 $newcp -= ($prevcp + $apprinc);
@@ -1642,7 +1639,6 @@ class SalesJournalCtrl extends Controller
                         $rem = "";
 
                         if ($buyer == "CANCELLED") {
-                            // Your logic here if buyer is "CANCELLED"
                         }
 
                         //--Plan
