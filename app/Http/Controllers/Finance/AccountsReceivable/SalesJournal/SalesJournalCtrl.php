@@ -29,6 +29,8 @@ use App\Models\Finance\tSlHead;
 use App\Models\Finance\tSlLots;
 use App\Models\Finance\tTrivplan;
 use App\Models\Libraries\PIS\LBBranch;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +64,7 @@ class SalesJournalCtrl extends Controller
             ->whereBetween('contdate', [date('Y-m-d', strtotime($date1)), date('Y-m-d', strtotime($date2))])
             ->where('posted', 1)
             ->first();
-        return $sjhead;
+        // return $sjhead;
 
         if (!$sjhead) {
 
@@ -956,8 +958,8 @@ class SalesJournalCtrl extends Controller
     //--SJ PRINT 3
     public function sjprint3(Request $request)
     {
-
         set_time_limit(0);
+
         $brcode = $request->brcode;
         $date1 =  $request->date_from;
         $date2 = $request->date_to;
@@ -972,7 +974,6 @@ class SalesJournalCtrl extends Controller
         } else {
             $brcode1 = "IARS_" . $brcode;
         }
-
 
         //-- crypts and entombments
         $cryptlots = DB::connection($brcode1)
@@ -1661,7 +1662,7 @@ class SalesJournalCtrl extends Controller
                         }
 
                         $rsdetail = SalesJournalTrivantage::selectRaw('SUM(planprice) AS col1, SUM(sales) AS col2')
-                            ->where('headuid', $headuid) 
+                            ->where('headuid', $headuid)
                             ->where('saletype', 2)
                             ->first();
 
