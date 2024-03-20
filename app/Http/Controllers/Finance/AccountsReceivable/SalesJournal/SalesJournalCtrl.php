@@ -71,7 +71,6 @@ class SalesJournalCtrl extends Controller
                 ->first();
 
             if (!$sjheadDate) {
- 
             } else {
                 return response()->json(['message' => "NOTICE: Previous month not yet posted!"], 400);
             }
@@ -134,7 +133,7 @@ class SalesJournalCtrl extends Controller
                 DB::commit();
                 return response()->json(['message' => "Saving has been successful!"]);
             } catch (QueryException $e) {
-         
+
                 DB::rollback();
                 return response()->json([
                     'success' => false,
@@ -148,7 +147,7 @@ class SalesJournalCtrl extends Controller
                 ->first();
 
             if ($uniqueId) {
-             
+
                 $headuid = $uniqueId->uid;
 
                 $lotBuyBodies = DB::connection($brcode1)
@@ -201,7 +200,7 @@ class SalesJournalCtrl extends Controller
                         DB::commit();
                         return response()->json(['message' => "Saving has been successful!"]);
                     } catch (QueryException $e) {
-                      
+
                         DB::rollback();
                         return response()->json([
                             'success' => false,
@@ -1302,7 +1301,6 @@ class SalesJournalCtrl extends Controller
                         $rem = "";
 
                         if ($buyer == "CANCELLED") {
-
                         }
 
                         //--Plan
@@ -1663,7 +1661,7 @@ class SalesJournalCtrl extends Controller
                         }
 
                         $rsdetail = SalesJournalTrivantage::selectRaw('SUM(planprice) AS col1, SUM(sales) AS col2')
-                            ->where('headuid', $headuid)
+                            ->where('headuid', $headuid) 
                             ->where('saletype', 2)
                             ->first();
 

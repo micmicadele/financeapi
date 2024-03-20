@@ -32,7 +32,7 @@ class UsersController extends Controller
             ->where('menu_parent.system_name', '=', $system)
             ->get();
 
-            return response()->json($menu);
+        return response()->json($menu);
      
     }
 }

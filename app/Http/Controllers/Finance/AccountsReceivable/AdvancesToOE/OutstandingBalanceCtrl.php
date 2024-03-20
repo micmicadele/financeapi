@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 class OutstandingBalanceCtrl extends Controller
 {
     //
-
     public function draftPrint(Request $request)
     {
         $date_helper = new DateHelperCtrl();
@@ -33,6 +32,7 @@ class OutstandingBalanceCtrl extends Controller
             'Finance.PrintingForms.AccountsReceivable.outstanding-balance',
             ['header' => $head, 'body' => $body]
         )->setPaper('a4', 'portrait');
+        
         return $pdf->stream('outstanding-balance_' . $date_periods->end_period . ".pdf");
     }
 }

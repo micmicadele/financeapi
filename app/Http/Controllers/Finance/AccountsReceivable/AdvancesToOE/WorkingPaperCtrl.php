@@ -105,15 +105,15 @@ class WorkingPaperCtrl extends Controller
     }
 
 
-    public function printWorkingPaper(string $BrCode, string $acctcode, string $year, $month)
+    public function printWorkingPaper($BrCode,  $acctcode,  $year, $month)
     {
         $libraries = new LibrariesCtrl();
         $date_helper = new DateHelperCtrl();
 
         $advances = array();
+
         $branch_details = $libraries->getBranchDetails(trim($BrCode));
         $account_details = $libraries->getAccountDetails(trim($acctcode));
-
 
         $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $month, 'yr' => $year]);
 
@@ -137,8 +137,10 @@ class WorkingPaperCtrl extends Controller
 
                 if (count($advances_details) > 0) {
 
+                    $uid_placeholder = '';
                     //get balances and other values
                     foreach ($advances_details as $value_2) {
+
                         $value_2['cutoff'] = $header->cutoff;
 
                         $data = (array) [
@@ -148,9 +150,15 @@ class WorkingPaperCtrl extends Controller
                             'particulars' => trim($value_2['particulars']),
                         ];
 
-                        $additional_details = $this->getBalanceAndAmounts($value_2);
-                        //merge and push
-                        array_push($ee_advances_details, array_merge($data, $additional_details));
+                        //if not already in array then push
+                        if ($uid_placeholder !==  $value_2['uid']) {
+                            $additional_details = $this->getBalanceAndAmounts($value_2);
+                            //merge and push
+                            array_push($ee_advances_details, array_merge($data, $additional_details));
+                        }
+
+                        //to prevent duplicates
+                        $uid_placeholder = $value_2['uid'];
                     }
                     //return complete data
                     array_push($advances, ['ee_details' => $value, 'merged_details' => $ee_advances_details]);
@@ -162,7 +170,7 @@ class WorkingPaperCtrl extends Controller
             'Finance.PrintingForms.AccountsReceivable.workingpaper',
             ['header' => $header, 'body' => $advances]
         )->setPaper('legal', 'landscape');
-        
+
         return $pdf->stream('workingpaper_' . $date_periods->end_period . ".pdf");
     }
 }
