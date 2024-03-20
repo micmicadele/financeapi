@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => 'accounts-receivable/advances-to-oe'],
     function () {
+        Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'getOutstandingBalance']);
         Route::post('/forwarded-balance', [ForwardedBalanceCtrl::class, 'draftPrint']);
-        Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'draftPrint']);
     }
 );
 

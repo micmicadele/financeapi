@@ -41,41 +41,42 @@
         <!-- Define header and footer blocks before your content -->
         <header>
             <div
-                style='position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'>
+                style='position:absolute; width:15mm; height:9mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'>
             </div>
             <div
-                style='text-align:center;position:absolute; width:181mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;'>
+                style='text-align:left;position:absolute; width:181mm; height:9mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;'>
                 &nbsp;&nbsp;&nbsp;<b>OUTSTANDING ADVANCES REPORT</b></div>
-            <div style='position:absolute; width:80mm; height:12mm; left:2mm; top:4mm;'>
+            <div style='position:absolute; width:100mm; height:12mm; left:2mm; top:6mm;'>
                 <img src="eg_logo.png" width=250 height=70 />
             </div>
             </div>
             <br />
-            <div style='position:absolute; text-align:right; width:100mm; right:0mm; top:11mm; font-size:11px;'>
-                <b>{{ $header->branch_location }}</b>
+            <div style='position:absolute; text-align:left; width:80mm; right:0mm; top:11mm; font-size:10px;'>
+                <b>{{ strtoupper($header->branch_location) }}</b>
             </div>
-            <div style='position:absolute; text-align:right; width:100mm; right:0mm; top:16mm; font-size:10px;'>
-                {{ $header->branch_address }}
+            <div style='position:absolute; text-align:left; width:80mm; right:0mm; top:14mm; font-size:8px;'>
+                {{ strtoupper($header->branch_address) }}
             </div>
 
             <div style='position:absolute; left:5mm; top:26mm; font-size:11px'>
-                <b>{{ $header->acctcode }} - {{ $header->acctname }}</b>
+                <b>{{ $header->acctcode }} - {{ $header->account_name }}</b>
             </div>
             <div style='position:absolute; right:0mm; top:26mm; font-size:11px'>
                 <b>As of {{ $header->cutoff }}</b>
             </div>
 
-            <div style='position:absolute; width:181mm; height:7mm; left:0mm; top:36mm;'>
+            <div style='position:absolute; width:190mm; height:7mm; left:0mm; top:36mm;'>
 
-                <table cellspacing='0' cellpadding='0' border='1' style='font-size:11px;'>
+                <table cellspacing='0' cellpadding='0' border='1'
+                    style='font-size:11px;border-style: solid; border-width: thin; border-color: black;'>
                     <tr>
-                        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                        <th width='10mm' style="text-align:center" bgcolor='#C0C0C0'>
                             No.
                         </th>
-                        <th width='122mm' style="padding-left:2mm; text-align:left" bgcolor='#C0C0C0'>
+                        <th width='140mm' style="padding-left:2mm; text-align:center" bgcolor='#C0C0C0'>
                             Name
                         </th>
-                        <th width='50mm' style="padding-right:2mm; text-align:right" bgcolor='#C0C0C0'>
+                        <th width='40mm' style="padding-right:2mm; text-align:center" bgcolor='#C0C0C0'>
                             Amount
                         </th>
                     </tr>
@@ -95,33 +96,44 @@
         </footer>
 
 
+
         <table cellspacing='0' cellpadding='0'
-            style='font-size:9px;  top:38mm; left:0mm; position:relative; width:100mm; height:7mm; '>
+            style='font-size:11px;  top:27mm; left:0mm; position:relative; width:190mm; height:7mm; '>
+
             @foreach ($body as $value)
                 @php
-                    $total_rows = 0;
-                    $i = 0;
+                    $total_balance = 0;
                 @endphp
                 <tr>
-                    <td width='20mm' align="center">
-                        {{ $i++ }}
+                    <td width='10mm' align="center">
+                        {{ $value['no'] }}.
                     </td>
-                    <td width='122mm' align="left" style="padding-left:2mm;">
-                        {{ $value[''] }}
+                    <td width='140mm' align="left" style="padding-left:2mm;">
+                        {{ trim($value['disname']) }}
                     </td>
-                    <td width='50mm' align="right" style="padding-right:2mm;">
-                        {{ $value[''] }}
+                    <td width='40mm' align="right" style="padding-right:2mm;">
+                        {{ number_format($value['balance'], 2) }}
                     </td>
                 </tr>
-                @php
-                    $total_rows += 1;
-                @endphp
-                @if ($total_rows > 20)
+                @if ($value['no'] > 20)
+                @endif
+            @endforeach
+            @if (count($body) > 0)
+                <tr>
+                    <td width='190mm' colspan="3">
+                        <hr
+                            style=" position: relative;
+                border: none;
+                height: 3px;
+                background: black;" />
+                    </td>
+                </tr>
+                <tr style="page-break-after: never;">
+                    <td width='150mm' colspan="2" align="right"><b>TOTAL:</b></td>
+                    <td align="right"><b>@php echo number_format($header->total_balance,2) @endphp</b></td>
+                </tr>
+            @endif
         </table>
-        @endif
-        @endforeach
-        </table>
-
 
     </page>
 </body>
