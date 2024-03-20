@@ -17,7 +17,13 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => 'printing-forms'],
     function () {
-        Route::get('working-paper', [WorkingPaperCtrl::class, 'print']);
+
+        Route::group(
+            ['prefix' => 'accounts-receivable/advances-to-oe'],
+            function () {
+                Route::get('/working-paper/{BrCode}/{acctcode}/{year}/{month}', [WorkingPaperCtrl::class, 'printWorkingPaper']);
+            }
+        );
     }
 );
 
