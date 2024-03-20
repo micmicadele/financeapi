@@ -959,7 +959,6 @@ class SalesJournalCtrl extends Controller
     public function sjprint3(Request $request)
     {
         set_time_limit(0);
-        $date_today = Carbon::now();
 
         $brcode = $request->brcode;
         $date1 =  $request->date_from;
@@ -970,39 +969,11 @@ class SalesJournalCtrl extends Controller
         $period = $date1 == $date2 ? $date1 : $date1 . " - " . $date2;
         $dis_jvno = date("Y-m", strtotime($date1)) . "-02";
 
-
-        if ($date1 == $begmonth && $date2 == $endmonth) {
-            $period = 'For the month of ' . $monthof;
-        } else {
-            $period = 'Covered Period: ' . $period;
-        }
-
-        $header = (object) [
-            'branch_location' => 'BAESA',
-            'period' => $period,
-        ];
-        $body = (object) [
-            'installment' => [],
-        ];
-
-        // return ['header' => $header, 'body' => $body];
-
-        $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal',
-            ['header' => $header, 'body' => $body]
-        )->setPaper('legal', 'portrait');
-
-        return $pdf->stream('workingpaper_' . $date_today . ".pdf");
-
-
-
-
         if ($brcode == '018') {
             $brcode1 = "IARS";
         } else {
             $brcode1 = "IARS_" . $brcode;
         }
-
 
         //-- crypts and entombments
         $cryptlots = DB::connection($brcode1)
