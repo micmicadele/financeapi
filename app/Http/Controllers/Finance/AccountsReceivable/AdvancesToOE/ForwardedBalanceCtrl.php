@@ -27,6 +27,15 @@ class ForwardedBalanceCtrl extends Controller
         }
     }
 
+    public function getAdvancesLedgerNameList(){
+
+        $data = AdvancesLedgerNameList::select('empid', 'tin', 'disname')
+        ->orderBy('disname')
+        ->get();
+
+        return response()->json($data);
+    }
+
     public function checkIfAdvancesExist(object $data)
     {
 
