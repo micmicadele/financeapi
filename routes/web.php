@@ -25,7 +25,7 @@ Route::group(
                 Route::get('/working-paper/{BrCode}/{acctcode}/{year}/{month}', [WorkingPaperCtrl::class, 'printWorkingPaper']);
                 Route::get('/outstanding-balance/{BrCode}/{acctcode}/{year}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingBalance']);
                 Route::get('/outstanding-balance-detailed/{empid}/{tin}/{BrCode}/{acctcode}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingDetailed']);
-                Route::get('/forwarded-balance', [ForwardedBalanceCtrl::class, 'draftPrint']);
+                Route::get('/forwarded-balance-per-emp/{combined}/{BrCode}/{acctcode}/{cutoff}', [ForwardedBalanceCtrl::class, 'printPerEmployeeForwarded']);
             }
         );
     }

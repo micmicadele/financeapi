@@ -157,7 +157,7 @@ class OutstandingBalanceCtrl extends Controller
 
         // HERE
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.outstanding-balance',
+            'Finance.PrintingForms.AccountsReceivable.outstanding-balance.outstanding-balance',
             ['header' => $header, 'body' => $body]
         )->setPaper('a4', 'portrait');
 
@@ -216,7 +216,7 @@ class OutstandingBalanceCtrl extends Controller
 
         // HERE
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.outstanding-balance-detailed',
+            'Finance.PrintingForms.AccountsReceivable.outstanding-balance.outstanding-balance-detailed',
             ['header' => $header, 'body' => $body]
         )->setPaper('letter', 'Landscape');
 
