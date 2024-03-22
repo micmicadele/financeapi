@@ -31,9 +31,8 @@ class UsersController extends Controller
             ->where('menu_user.EmpId', '=', $id)
             ->where('menu_parent.system_name', '=', $system)
             ->get();
-        if (count($menu) > 0) {
-            return response()->json($menu);
-        }
-        return response()->json(['message' => 'No Record Found']);
+
+        return response()->json($menu);
+     
     }
 }

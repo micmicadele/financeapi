@@ -41,24 +41,24 @@
         <!-- Define header and footer blocks before your content -->
         <header>
             <div
-                style="position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
+                style="position:absolute; width:15mm; height:9mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
             </div>
             <div
-                style="text-align:center;position:absolute; width:328mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
+                style="text-align:center;position:absolute; width:328mm; height:9mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
                 &nbsp;&nbsp;&nbsp;<b>WORKING PAPER</b>
             </div>
-            <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:4mm;">
+            <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:6mm;">
                 <img src="eg_logo.png" width=250 height=70 />
             </div>
             </div>
             <br />
             <div
-                style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:11mm; font-size:12px;">
-                <b>{{ $header->branch_location }}</b>
+                style="position:absolute; width:80mm; height:5mm; text-align:left; right:0mm; top:11mm; font-size:10px;">
+                <b>{{ strtoupper($header->branch_location) }}</b>
             </div>
             <div
-                style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:14mm; font-size:11px;">
-                {{ $header->branch_address }}
+                style="position:absolute; width:80mm; height:5mm; text-align:left; right:0mm; top:14mm; font-size:8px;">
+                {{ strtoupper($header->branch_address) }}
             </div>
 
             <div style="position:absolute; left:5mm; top:26mm; font-size:11px">
@@ -126,6 +126,7 @@
         <table style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:38mm;">
             @php
                 $tempempname = '';
+                $one_page = true;
 
                 $total_beg_bal = 0;
                 $total_debit_dv = 0;
@@ -216,6 +217,7 @@
                 @if ($i >= 16)
                     @php
                         $i = 0;
+                        $one_page = false;
                     @endphp
         </table>
 
@@ -283,45 +285,52 @@
         </table>
 
 
-        <table style="left:0mm; top:0mm; font-size:9px; position:relative; width:340mm; height:7mm;">
+        @if ($one_page == false)
+            <table style="left:0mm; top:0mm; font-size:9px; position:relative; width:340mm; height:7mm;">
+            @else
+                <table style="left:0mm; top:39mm; font-size:9px; position:relative; width:340mm; height:7mm;">
+        @endif
 
-            @if (count($body) > 0)
-                <tr>
-                    <td colspan="13">
-                        <hr />
-                    </td>
-                </tr>
-                <tr style="page-break-after: never;">
-                    <td colspan="4" align="right"><b>TOTAL</b></td>
-                    <td width="15" align="right">
-                        <b>{{ $total_beg_bal != 0 ? number_format($total_beg_bal, 2) : '' }}</b>
-                    </td>
-                    <td width="15" align="right">
-                        <b>{{ $total_debit_dv != 0 ? number_format($total_debit_dv, 2) : '' }}</b>
-                    </td>
-                    <td width="50" align="right">
-                        <b>{{ $total_credit_dv != 0 ? number_format($total_credit_dv, 2) : '' }}</b>
-                    </td>
-                    <td width="50" align="right">
-                        <b>{{ $total_credit_crj != 0 ? number_format($total_credit_crj, 2) : '' }}</b>
-                    </td>
-                    <td width="50" align="right">
-                        <b>{{ $total_debit_jv != 0 ? number_format($total_debit_jv, 2) : '' }}</b>
-                    </td>
-                    <td width="50" align="right">
-                        <b>{{ $total_credit_jv != 0 ? number_format($total_credit_jv, 2) : '' }}</b>
-                    </td>
-                    <td width="50" align="right">
-                        <b>{{ $total_debit_tbalance != 0 ? number_format($total_debit_tbalance, 2) : '' }}</b>
-                    </td>
-                    <td width="50" align="right">
-                        <b>{{ $total_credit_tbalance != 0 ? number_format($total_credit_tbalance, 2) : '' }}</b>
-                    </td>
-                    <td width="50" align="right">
-                        <b>{{ $total_end_bal != 0 ? number_format($total_end_bal, 2) : '' }}</b>
-                    </td>
-                </tr>
-            @endif
+        @if (count($body) > 0)
+            <tr>
+                <td colspan="13">
+                    <hr  style=" position: relative;
+                    border: none;
+                    height: 3px;
+                    background: black;"/>
+                </td>
+            </tr>
+            <tr>
+                <td colspan="4" align="right"><b>TOTAL:</b></td>
+                <td width="50" align="right">
+                    <b>{{ $total_beg_bal != 0 ? number_format($total_beg_bal, 2) : '' }}</b>
+                </td>
+                <td width="50" align="right">
+                    <b>{{ $total_debit_dv != 0 ? number_format($total_debit_dv, 2) : '' }}</b>
+                </td>
+                <td width="50" align="right">
+                    <b>{{ $total_credit_dv != 0 ? number_format($total_credit_dv, 2) : '' }}</b>
+                </td>
+                <td width="50" align="right">
+                    <b>{{ $total_credit_crj != 0 ? number_format($total_credit_crj, 2) : '' }}</b>
+                </td>
+                <td width="50" align="right">
+                    <b>{{ $total_debit_jv != 0 ? number_format($total_debit_jv, 2) : '' }}</b>
+                </td>
+                <td width="50" align="right">
+                    <b>{{ $total_credit_jv != 0 ? number_format($total_credit_jv, 2) : '' }}</b>
+                </td>
+                <td width="50" align="right">
+                    <b>{{ $total_debit_tbalance != 0 ? number_format($total_debit_tbalance, 2) : '' }}</b>
+                </td>
+                <td width="50" align="right">
+                    <b>{{ $total_credit_tbalance != 0 ? number_format($total_credit_tbalance, 2) : '' }}</b>
+                </td>
+                <td width="50" align="right">
+                    <b>{{ $total_end_bal != 0 ? number_format($total_end_bal, 2) : '' }}</b>
+                </td>
+            </tr>
+        @endif
         </table>
 
 

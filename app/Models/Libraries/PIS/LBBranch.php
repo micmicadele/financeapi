@@ -10,8 +10,9 @@ class LBBranch extends Model
     use HasFactory;
 
     protected $table = "lbBranch";
-    // protected $primaryKey = 'BrCode';
-    protected $connection = 'pis';
 
+    protected $connection = 'pis';
+    protected $primaryKey = 'BrCode';
+    
     public $timestamps = false;
 }

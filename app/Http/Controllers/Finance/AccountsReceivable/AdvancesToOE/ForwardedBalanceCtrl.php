@@ -27,6 +27,15 @@ class ForwardedBalanceCtrl extends Controller
         }
     }
 
+    public function getAdvancesLedgerNameList(){
+
+        $data = AdvancesLedgerNameList::select('empid', 'tin', 'disname')
+        ->orderBy('disname')
+        ->get();
+
+        return response()->json($data);
+    }
+
     public function checkIfAdvancesExist(object $data)
     {
 
@@ -312,7 +321,6 @@ class ForwardedBalanceCtrl extends Controller
             }
         }
 
-        //return all data
         return $advances;
     }
 
@@ -323,7 +331,6 @@ class ForwardedBalanceCtrl extends Controller
         $advances = array();
 
         $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
-
 
 
         $head = (object) [

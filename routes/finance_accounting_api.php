@@ -3,6 +3,7 @@
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\ForwardedBalanceCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use Illuminate\Support\Facades\Route;
 
@@ -17,9 +18,8 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => 'accounts-receivable/advances-to-oe'],
     function () {
-        Route::post('/working-paper', [WorkingPaperCtrl::class, 'printWorkingPaper']);
-        Route::post('/forwarded-balance', [ForwardedBalanceCtrl::class, 'draftPrint']);
-        Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'draftPrint']);
+        Route::get('/advances-ledger-names', [OutstandingBalanceCtrl::class, 'getAdvancesLedgerNameList']);
+        Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'getOutstandingBalance']);
     }
 );
 
@@ -41,5 +41,16 @@ Route::group(
         Route::post('/extract', [ContractReceivableMonitoringCtrl::class, 'extractContract']);
 
         Route::post('/checker', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //ongoing pa sa api
+    }
+);
+
+Route::group(
+    ['prefix' => 'sj'],
+    function () {
+        Route::post('/extract', [SalesJournalCtrl::class, 'getAllData']);
+        Route::post('/post', [SalesJournalCtrl::class, 'postSJ']);
+        Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
+
+        Route::post('/sjprint3', [SalesJournalCtrl::class, 'sjprint3']);
     }
 );
