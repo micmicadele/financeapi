@@ -2560,14 +2560,15 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
     }
 
-    public function printCRMLot(Request $request)
+    public function printCRMLot($brcode, $date_from, $date_to)
     {
-        $from = $request->date_from;
-        $to = $request->date_to;
-        $brcode = $request->brcode;
-        $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
-        $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
-        $selectedyear = date("Y", strtotime($to));
+        set_time_limit(0);
+        $from = str_replace('-', '/', $date_from);
+        $to = str_replace('-', '/', $date_to);
+
+        // $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
+        // $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
+        // $selectedyear = date("Y", strtotime($to));
         $pdfile = "CRM_LOT_" . date("MY", strtotime($from)) . ".pdf";
         $areaarray = [];
         $myarray = [];
@@ -2770,14 +2771,11 @@ class ContractReceivableMonitoringCtrl extends Controller
         return $pdf->stream($pdfile);
     }
 
-    public function printCRMSummary(Request $request)
+    public function printCRMSummary($brcode, $date_from, $date_to, $empid)
     {
         set_time_limit(0);
-        $from = $request->date_from;
-        $to = $request->date_to;
-        $brcode = $request->brcode;
-        $empid = $request->empid;
-        $disbody1 = $disbody2 = $disbody3 = "";
+        $from = str_replace('-', '/', $date_from);
+        $to = str_replace('-', '/', $date_to);
 
         if ($brcode == '018') {
             $brcode1 = "IARS";
@@ -3221,12 +3219,12 @@ class ContractReceivableMonitoringCtrl extends Controller
         return $pdf->stream($pdfile);
     }
 
-    public function printCRMExpansion(Request $request)
+    public function printCRMExpansion($brcode, $date_from, $date_to)
     {
         set_time_limit(0);
-        $from = $request->date_from;
-        $to = $request->date_to;
-        $brcode = $request->brcode;
+
+        $from = str_replace('-', '/', $date_from);
+        $to = str_replace('-', '/', $date_to);
 
         if ($brcode == '018') {
             $brcode1 = "IARS";
@@ -3271,6 +3269,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $areaarray[] = array("disarr" => $disarr);
             }
         }
+        $Posted = 0;
         //-- Gather Per Contract
         foreach ($areaarray as $data) {
             $xdisarr = $data['disarr'];
@@ -3612,5 +3611,49 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->selectRaw('SUM(fin_tbl_crjhead.principal) as cash')
             ->first();
         $tcrj = ($cashTotal) ? 0 : round(floatval($cashTotal->cash), 2);
+
+        $fpTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
+            ->where('fin_tbl_crjhead.brcode', $brcode)
+            ->where('fin_tbl_crjhead.paytype', 'fp')
+            ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
+            ->where('fin_tbl_crjhead.orstatus', 'good')
+            ->selectRaw('SUM(fin_tbl_crjhead.principal) as cash')
+            ->first();
+
+        $tcrj += ($fpTotal) ? 0 : round(floatval($fpTotal->cash), 2);
+
+        $dpTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
+            ->where('fin_tbl_crjhead.brcode', $brcode)
+            ->where('fin_tbl_crjhead.paytype', 'dp')
+            ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
+            ->where('fin_tbl_crjhead.orstatus', 'good')
+            ->selectRaw('SUM(fin_tbl_crjhead.principal) as dp')
+            ->first();
+
+        $tcrj += ($dpTotal) ? 0 : round(floatval($dpTotal->dp), 2);
+
+        $installmentTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
+            ->where('fin_tbl_crjhead.brcode', $brcode)
+            ->where('fin_tbl_crjhead.paytype', 'installment')
+            ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
+            ->where('fin_tbl_crjhead.orstatus', 'good')
+            ->selectRaw('SUM(fin_tbl_crjhead.principal) as inst')
+            ->first();
+
+        $tcrj += ($installmentTotal) ? 0 : round(floatval($installmentTotal->inst), 2);
+
+        $totalCrj = CRM::where('BookCode', $brcode)
+            ->where('DateFrom', $from)
+            ->where('DateTo', $to)
+            ->selectRaw('SUM(CrjCs + CrjDp + CrjFp + CrjInst) as totalcrj')
+            ->first();
+        $tcrj1 = ($totalCrj) ? 0 : round(floatval($totalCrj->totalcrj), 2);
+
+        $crjchk = "";
+        $ctr = 0;
+
+        if ($tcrj != $tcrj1) {
+
+        }
     }
 }
