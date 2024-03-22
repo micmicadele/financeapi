@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Treasury;
 use App\Http\Controllers\Controller;
 use App\Models\Bank;
 use App\Models\Deposits;
-use App\Models\Finance\DVHead;
 use App\Models\Treasury\DVCheckData;
+use App\Models\Treasury\FundTransfer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -221,14 +221,17 @@ class DepositsController extends Controller
                 ->where('checkdate', '<=', $currentDate)
                 ->sum('checkamount');
 
-            $intransitFunds = DVCheckData::join('tDVHead', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
-            // where('checkstatus', 6)
-                ->where('accountnumber', $bank->acctnumber)
+            //working 03-19-24
+            // $intransitFunds = DVCheckData::join('tDVHead', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
+            //     ->where('accountnumber', $bank->acctnumber)
+            //     ->where('tDVHead.particulars', 'like', '%fund transfer%')
+            //     ->where('tDvChkData.transmitfor', 'like', '%admin%')
+            // // ->where('checkdate', '<=', $currentDate)
+            //     ->sum('checkamount');
 
-                ->where('tDVHead.particulars', 'like', '%fund transfer%')
-                ->where('tDvChkData.transmitfor', 'like', '%admin%')
-            // ->where('checkdate', '<=', $currentDate)
-                ->sum('checkamount');
+            $intransitFunds = FundTransfer::where('status', '=', 1)
+                ->where('accountnumber_from', $bank->acctnumber)
+                ->sum('check_amount');
 
             // $intransitFunds = DVCheckData::join('tDVHead', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
             //     ->where('accountnumber', $bank->acctnumber)
@@ -268,18 +271,31 @@ class DepositsController extends Controller
             //     ->where('accountnumber', $bank->acctnumber)
             //     ->sum('checkamount');
 
-            $intransitFundsReceiver = DVHead::join('tDvBody', 'tDvBody.dvnumber', '=', 'tDVHead.dvnumber')
+            // $intransitFundsReceiver = DVHead::join('tDvBody', 'tDvBody.dvnumber', '=', 'tDVHead.dvnumber')
 
-                ->join('tChckBook', 'tChckBook.AcctCode', '=', 'tDvBody.acctcode')
-                ->where('tChckBook.BrCode', '=', $bank->brcode)
+            //     ->join('tChckBook', 'tChckBook.AcctCode', '=', 'tDvBody.acctcode')
+            //     ->where('tChckBook.BrCode', '=', $bank->brcode)
 
-                ->where('tDVHead.particulars', 'like', '%fund transfer%')
-            // ->where('tChckBook.transmitfor', 'like', '%admin%')
-                ->where('tChckBook.AcctNum', '=', $bank->acctnumber)
-                ->where('tDvBody.debit', '>', 0)
-                ->sum('tDvBody.debit');
+            //     ->where('tDVHead.particulars', 'like', '%fund transfer%')
+            // // ->where('tChckBook.transmitfor', 'like', '%admin%')
+            //     ->where('tChckBook.AcctCode', '=', $bank->acctcode)
+            //     ->where('tDvBody.debit', '>', 0)
+            //     ->sum('tDvBody.debit');
+
+            //working 03-19-24
+            // $intransitFundsReceiver = DVHead::join('tDvBody', 'tDvBody.dvnumber', '=', 'tDVHead.dvnumber')
+            //     ->join('tChckBook', 'tChckBook.AcctCode', '=', 'tDvBody.acctcode')
+            //     ->where('tChckBook.BrCode', '=', $bank->brcode)
+            //     ->where('tChckBook.AcctCode', '=', $bank->acctcode)
+            //     ->where('tDvBody.debit', '>', 0)
+            //     ->sum('tDvBody.debit');
+
+            $intransitFundsReceiver = FundTransfer::where('status', '=', 2)
+                ->where('accountnumber_to', $bank->acctnumber)
+                ->sum('check_amount');
 
             $array[] = [
+                "AcctCode" => $bank->acctcode,
                 'brcode' => $bank->brcode,
                 'AcctNum' => $bank->acctnumber,
                 'BegBal' => $bank->BegBal,

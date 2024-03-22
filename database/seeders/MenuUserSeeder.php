@@ -13,32 +13,71 @@ class MenuUserSeeder extends Seeder
     public function run(): void
     {
         //
-        MenuUser::create([
-            'EmpId' => 1348,
-            'child_code' => '000-01',
-        ]);
 
-        MenuUser::create([
-            'EmpId' => 1348,
-            'child_code' => '001-01',
-        ]);
-        MenuUser::create([
-            'EmpId' => 1348,
-            'child_code' => '002-01',
-        ]);
+        $data = [
+            [
+                'EmpId' => 28,
+                'child_code' => '002-01',
+            ],
+            [
+                'EmpId' => 28,
+                'child_code' => '001-01',
+            ],
+            [
+                'EmpId' => 28,
+                'child_code' => '000-01',
+            ],
 
-        MenuUser::create([
-            'EmpId' => 28,
-            'child_code' => '000-01',
-        ]);
+            [
+                'EmpId' => 1348,
+                'child_code' => '000-01',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '001-01',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '002-01',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '100-03',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '100-04',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '100-05',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '100-06',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '100-07',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '100-08',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '100-00',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '000-00',
+            ],
+        ];
 
-        MenuUser::create([
-            'EmpId' => 28,
-            'child_code' => '001-01',
-        ]);
-        MenuUser::create([
-            'EmpId' => 28,
-            'child_code' => '002-01',
-        ]);
+        // Insert data into MenuUser table
+        foreach ($data as $row) {
+            MenuUser::create($row);
+        }
+
     }
 }
