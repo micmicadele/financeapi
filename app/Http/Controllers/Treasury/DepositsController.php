@@ -142,6 +142,7 @@ class DepositsController extends Controller
 
     public function getReport()
     {
+        set_time_limit(0);
         $currentDate = Carbon::now()->format('Y-m-d');
         $array = [];
 
