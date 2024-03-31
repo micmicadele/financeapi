@@ -3491,7 +3491,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->first();
 
                 if ($result) {
-                    return $result;
+
                     $EndBal = round(floatval($result->EndBal), 2) + round(floatval($result->EpiEndBal), 2);
                     $TrivEndBal = round(floatval($result->TrivEndBal), 2);
                     $tcrm = round(floatval($EndBal + $TrivEndBal), 2);
@@ -3565,8 +3565,9 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->orderByDesc('UniqueId')
                     ->first();
 
-                $RunBal = round(floatval($rssl->RunBal), 2);
-                $RunBalTriv = round(floatval($rssl->RunBalTriv), 2);
+                $RunBal = $rssl ? round(floatval($rssl->RunBal), 2) : 0;
+
+                $RunBalTriv = $rssl ? round(floatval($rssl->RunBalTriv), 2) : 0;
 
                 $tsl = round(floatval($RunBal + $RunBalTriv), 2);
 
@@ -3577,7 +3578,9 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->whereDate('RefDate', '<=', $to)
                     ->orderByDesc('UniqueId')
                     ->first();
+
                 $tsl = ($cancel) ? $tsl : 0;
+
                 if ($tsl != $tcrm) {
                     $difflot = round(floatval($RunBal - $EndBal), 2);
                     $diffplan = round(floatval($RunBalTriv - $TrivEndBal), 2);
@@ -3605,39 +3608,39 @@ class ContractReceivableMonitoringCtrl extends Controller
         //- COMPARING OF CRM AND CRJ
         $cashTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
             ->where('fin_tbl_crjhead.brcode', $brcode)
-            ->where('fin_tbl_crjhead.paytype', 'cash')
+            ->where('fin_tbl_crjlot.paytype', 'cash')
             ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
             ->where('fin_tbl_crjhead.orstatus', 'good')
-            ->selectRaw('SUM(fin_tbl_crjhead.principal) as cash')
+            ->selectRaw('SUM(fin_tbl_crjlot.principal) as cash')
             ->first();
         $tcrj = ($cashTotal) ? 0 : round(floatval($cashTotal->cash), 2);
 
         $fpTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
             ->where('fin_tbl_crjhead.brcode', $brcode)
-            ->where('fin_tbl_crjhead.paytype', 'fp')
+            ->where('fin_tbl_crjlot.paytype', 'fp')
             ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
             ->where('fin_tbl_crjhead.orstatus', 'good')
-            ->selectRaw('SUM(fin_tbl_crjhead.principal) as cash')
+            ->selectRaw('SUM(fin_tbl_crjlot.principal) as cash')
             ->first();
 
         $tcrj += ($fpTotal) ? 0 : round(floatval($fpTotal->cash), 2);
 
         $dpTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
             ->where('fin_tbl_crjhead.brcode', $brcode)
-            ->where('fin_tbl_crjhead.paytype', 'dp')
+            ->where('fin_tbl_crjlot.paytype', 'dp')
             ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
             ->where('fin_tbl_crjhead.orstatus', 'good')
-            ->selectRaw('SUM(fin_tbl_crjhead.principal) as dp')
+            ->selectRaw('SUM(fin_tbl_crjlot.principal) as dp')
             ->first();
 
         $tcrj += ($dpTotal) ? 0 : round(floatval($dpTotal->dp), 2);
 
         $installmentTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
             ->where('fin_tbl_crjhead.brcode', $brcode)
-            ->where('fin_tbl_crjhead.paytype', 'installment')
+            ->where('fin_tbl_crjlot.paytype', 'installment')
             ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
             ->where('fin_tbl_crjhead.orstatus', 'good')
-            ->selectRaw('SUM(fin_tbl_crjhead.principal) as inst')
+            ->selectRaw('SUM(fin_tbl_crjlot.principal) as inst')
             ->first();
 
         $tcrj += ($installmentTotal) ? 0 : round(floatval($installmentTotal->inst), 2);
@@ -3653,7 +3656,47 @@ class ContractReceivableMonitoringCtrl extends Controller
         $ctr = 0;
 
         if ($tcrj != $tcrj1) {
+            return 'test';
+            $contractNumbers = CRJHead::select('contractnumber')
+                ->where('brcode', '=', $brcode)
+                ->where('contractnumber', '<>', '')
+                ->whereBetween('ordate', [$from, $to])
+                ->where('orstatus', '=', 'good')
+                ->whereNotIn('contractnumber', function ($query) use ($brcode, $from, $to) {
+                    $query->select('ContNumber')
+                        ->from('tcrm')
+                        ->where('brcode', '=', $brcode)
+                        ->whereDate('DateFrom', '>=', $from)
+                        ->whereDate('DateTo', '<=', $to);
+                })
+                ->orderBy('contractnumber')
+                ->distinct()
+                ->get();
+
+            if (count($contractNumbers) > 0) {
+                foreach ($contractNumbers as $contractNumber) {
+                    $arrcrj[] = array("contno" => trim($contractNumber->contractnumber));
+                }
+            }
+
+            if (count($arrcrj) > 0) {
+                foreach ($arrcrj as $row) {
+                    if ($ctr > 0) {$contno .= ", " . $row["contno"];} else { $contno = $row["contno"];}
+                    $ctr++;
+                }
+
+                //show this on prinint @kerbs
+                $crjchk = "<br/><br/><br/><b>NOTICE!</b><br/>You may also review the following contract number(s) that are not included in CRM but have a record from the CRJ source:<br/>" . $contno;
+
+            }
+        }
+
+        if ($foundrecord <= 0) {
+            if ($tcrj == $tcrj1) {
+                return $crjchk;
+            }
 
         }
+
     }
 }
