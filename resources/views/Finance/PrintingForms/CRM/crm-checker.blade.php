@@ -205,14 +205,25 @@
             </tr>
             </tr>
             <tr>
-                <td>
-                    <p>{{ $crjchk }}</p>
+                <td colspan="7" align='center' style='border-top: 4px double #333; margin-top: 9px;'></td>
+            </tr>
+            @php
+                $parts = explode(':', $crjchk);
+            @endphp
+            <tr>
+                <td colspan="7">
+                    <p>{{ $parts[0] }}</p>
+                </td>
+            </tr>
+            <tr>
+                <td colspan="7">
+                    <p>{{ $parts[1] }}</p>
                 </td>
             </tr>
         </table>
 
         <footer>
-            <table style="width:340mm; border-top: solid 1px #000;">
+            <table style="width:343mm; border-top: solid 1px #000;">
                 <tr>
                     <td style="text-align: left; width: 50%; font-size:9px;">
                         <b>Run date:<?php echo date('j-F Y h:i a'); ?></b>
