@@ -11,10 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('menu_parent', function (Blueprint $table) {
+        Schema::connection('sqlsrv')->create('menu_parent', function (Blueprint $table) {
             $table->id();
             $table->string('parent_code', 255);
             $table->string('parent_name', 255);
+            $table->string('system_name', 255);
             $table->timestamps();
         });
     }
@@ -24,6 +25,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('menu_parent');
+        Schema::connection('sqlsrv')->dropIfExists('menu_parent');
     }
 };

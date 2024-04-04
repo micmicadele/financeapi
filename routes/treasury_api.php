@@ -1,16 +1,17 @@
 <?php
 
-use App\Http\Controllers\BankController;
-use App\Http\Controllers\BankLibraryController;
+use App\Http\Controllers\Treasury\CheckController;
 use App\Http\Controllers\Treasury\DepositsController;
+use App\Http\Controllers\Treasury\Libraries\BankController;
+use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
 use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
     ['prefix' => 'user'],
     function () {
-        Route::get('menu/{id}', [UsersController::class, 'getUserMenu']);
-        Route::get('/{id}', [UsersController::class, 'getUserInfo']);
+        Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
+        Route::get('/{id}', [UsersController::class, 'getUserInfo']); 
     }
 );
 
@@ -49,5 +50,23 @@ Route::group(
     ['prefix' => 'dashboard'],
     function () {
         Route::get('report', [DepositsController::class, 'getReport']);
+
+    }
+);
+
+Route::group(
+    ['prefix' => 'check'],
+    function () {
+
+        Route::get('/sum/disbursement/{id}', [CheckController::class, 'getDisbursementSum']);
+        Route::get('/account/{id}', [CheckController::class, 'getChecks']);
+        Route::get('/disbursement/{id}', [CheckController::class, 'getDisbursements']);
+        Route::put('/{id}/{checkStatus}', [CheckController::class, 'updateCheck']);
+        Route::put('/updatefunds', [CheckController::class, 'updateFundCheck']);
+        Route::post('/receipt', [CheckController::class, 'getFundReceipts']);
+        Route::post('/transfer', [CheckController::class, 'getTransferChecks']);
+        Route::post('/storetransfer', [CheckController::class, 'storeFundTransfer']);
+        Route::get('/{id}', [CheckController::class, 'getCheck']);
+
     }
 );
