@@ -38,7 +38,6 @@ Route::group(
         Route::post('/post', [ContractReceivableMonitoringCtrl::class, 'postContract']);
         Route::post('/recall', [ContractReceivableMonitoringCtrl::class, 'recallContract']);
         Route::post('/extract', [ContractReceivableMonitoringCtrl::class, 'extractContract']);
-
     }
 );
 

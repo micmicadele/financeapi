@@ -3441,12 +3441,17 @@ class ContractReceivableMonitoringCtrl extends Controller
 
     public function crmChecker($brcode, $date_from, $date_to)
     {
+        set_time_limit(0);
 
         $disbody = "";
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
 
-        if ($brcode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $brcode;}
+        if ($brcode == '018') {
+            $brcode1 = "IARS";
+        } else {
+            $brcode1 = "IARS_" . $brcode;
+        }
         $disyear = intval(date("Y", strtotime($from)));
         $pdfile = "CRM_CHECKER_" . date("MY", strtotime($from)) . ".pdf";
         $arrsl = array();
@@ -3461,6 +3466,8 @@ class ContractReceivableMonitoringCtrl extends Controller
         $branch = LBBranch::select('BusName')
             ->where('BrCode', $brcode)
             ->first();
+
+
 
         $crj = CRJHead::select('fin_tbl_crjhead.contractnumber as cn')
             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot_detail.headuid')
@@ -3485,7 +3492,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $contno = trim($data->cn);
 
                 $result = CRM::select('EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
-                // ->where('BookCode', $brcode)
+                    // ->where('BookCode', $brcode)
                     ->where('BrCode', $brcode)
 
                     ->where('ContNumber', $contno)
@@ -3543,7 +3550,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $crm = CRM::select('ContNumber as cn', 'EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
             ->distinct()
             ->where('BookCode', $brcode)
-        // ->where('BrCode', $brcode)
+            // ->where('BrCode', $brcode)
             ->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->where('ContStatus', '!=', 'Cancelled')
@@ -3551,6 +3558,8 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->get();
 
         if (count($crm) > 0) {
+            $tEndBal = $tTrivEndBal = $tRunBal = $tRunBalTriv = $tdifflot = $tdiffplan = 0;
+
             foreach ($crm as $data) {
 
                 $contno = trim($data->cn);
@@ -3595,10 +3604,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                     $diffplan = round(floatval($RunBalTriv - $TrivEndBal), 2);
 
                     if ($difflot != 0 || $diffplan != 0) {
-                        $tEndBal += $EndBal;
-                        $tTrivEndBal += $TrivEndBal;
-                        $tRunBal += $RunBal;
-                        $tRunBalTriv += $RunBalTriv;
+                        $tEndBal += $EndBal ? $EndBal : 0;
+                        $tTrivEndBal += $TrivEndBal ? $TrivEndBal : 0;
+                        $tRunBal += $RunBal ? $RunBal : 0;
+                        $tRunBalTriv += $RunBalTriv ? $RunBalTriv : 0;
 
                         $tdifflot += $difflot;
                         $tdiffplan += $diffplan;
@@ -3690,26 +3699,38 @@ class ContractReceivableMonitoringCtrl extends Controller
 
             if (count($arrcrj) > 0) {
                 foreach ($arrcrj as $row) {
-                    if ($ctr > 0) {$contno .= ", " . $row["contno"];} else { $contno = $row["contno"];}
+                    if ($ctr > 0) {
+                        $contno .= ", " . $row["contno"];
+                    } else {
+                        $contno = $row["contno"];
+                    }
                     $ctr++;
                 }
 
                 //show this on prinint @kerbs
-                $crjchk .= "<br/><br/><br/><b>NOTICE!</b><br/>You may also review the following contract number(s) that are not included in CRM but have a record from the CRJ source:<br/>" . $contno;
-
+                $crjchk .= "NOTICE! You may also review the following contract number(s) that are not included in CRM but have a record from the CRJ source:" . $contno;
             }
-
         }
 
         if ($foundrecord <= 0) {
             if ($tcrj == $tcrj1) {
-                return $crjchk;
+                $crjchkExist = true;
             }
-
         } else {
             //show this on prinint @kerbs
-            return $crjchk;
+            $crjchkExist = true;
         }
 
+        $head = (object) [
+            'branch_location' => $branch->BusName,
+            'date_from' => $from,
+            'date_to' => $to,
+        ];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.CRM.crm-checker',
+            ['header' => $head, 'crjchk' => $crjchkExist == true ? $crjchk : '', 'arrsl' => $arrsl]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream($pdfile);
     }
 }
