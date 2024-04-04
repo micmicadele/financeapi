@@ -3439,12 +3439,14 @@ class ContractReceivableMonitoringCtrl extends Controller
         return $pdf->stream($pdfile);
     }
 
-    public function crmChecker(Request $request)
+    public function crmChecker($brcode, $date_from, $date_to)
     {
+
         $disbody = "";
-        $from = $request->date_from;
-        $to = $request->date_to;
-        $brcode = $request->brcode;
+        $from = str_replace('-', '/', $date_from);
+        $to = str_replace('-', '/', $date_to);
+
+        if ($brcode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $brcode;}
         $disyear = intval(date("Y", strtotime($from)));
         $pdfile = "CRM_CHECKER_" . date("MY", strtotime($from)) . ".pdf";
         $arrsl = array();
@@ -3483,7 +3485,9 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $contno = trim($data->cn);
 
                 $result = CRM::select('EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
-                    ->where('BookCode', $brcode)
+                // ->where('BookCode', $brcode)
+                    ->where('BrCode', $brcode)
+
                     ->where('ContNumber', $contno)
                     ->whereDate('DateFrom', '>=', $from)
                     ->whereDate('DateTo', '<=', $to)
@@ -3491,7 +3495,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->first();
 
                 if ($result) {
-
+                    // return $result;
                     $EndBal = round(floatval($result->EndBal), 2) + round(floatval($result->EpiEndBal), 2);
                     $TrivEndBal = round(floatval($result->TrivEndBal), 2);
                     $tcrm = round(floatval($EndBal + $TrivEndBal), 2);
@@ -3503,21 +3507,23 @@ class ContractReceivableMonitoringCtrl extends Controller
                     }
 
                     $query = "SELECT TOP(1) RunBal, RunBalTriv FROM " . $brcode1 . ".dbo.tSlBody WHERE ContractNumber=? AND cast(RefDate as date)<=? ORDER BY UniqueId DESC";
-                    $rssl = DB::connection("$brcode1")->select($query, [$contno, $to]);
+                    $rssl = DB::connection($brcode1)->select($query, [$contno, $to]);
 
                     $RunBal = (empty($rssl)) ? 0 : round(floatval($rssl[0]->RunBal), 2);
                     $RunBalTriv = (empty($rssl)) ? 0 : round(floatval($rssl[0]->RunBalTriv), 2);
                     $tsl = round(floatval($RunBal + $RunBalTriv), 2);
 
                     $query = "SELECT Cancelled FROM " . $brcode1 . ".dbo.tPNPA WHERE contractnumber=? AND Cancelled>0";
-                    $results = DB::connection('your_connection_name')->select($query, [$contno]);
+                    $results = DB::connection($brcode1)->select($query, [$contno]);
                     $tsl = (empty($results)) ? $tsl : 0;
 
                     if ($tsl != $tcrm) {
+
                         $difflot = round(floatval($RunBal - $EndBal), 2);
                         $diffplan = round(floatval($RunBalTriv - $TrivEndBal), 2);
 
                         if ($difflot != 0 || $diffplan != 0) {
+
                             $tEndBal += $EndBal;
                             $tTrivEndBal += $TrivEndBal;
                             $tRunBal += $RunBal;
@@ -3537,6 +3543,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $crm = CRM::select('ContNumber as cn', 'EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
             ->distinct()
             ->where('BookCode', $brcode)
+        // ->where('BrCode', $brcode)
             ->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->where('ContStatus', '!=', 'Cancelled')
@@ -3545,9 +3552,11 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         if (count($crm) > 0) {
             foreach ($crm as $data) {
+
                 $contno = trim($data->cn);
                 $EndBal = round(floatval($data->EndBal), 2) + round(floatval($data->EpiEndBal), 2);
                 $TrivEndBal = round(floatval($data->TrivEndBal), 2);
+
                 $tcrm = round(floatval($EndBal + $TrivEndBal), 2);
                 $BrCode = trim($data->BrCode);
 
@@ -3561,27 +3570,27 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->table('tSlBody')
                     ->select('RunBal', 'RunBalTriv')
                     ->where('ContractNumber', $contno)
-                    ->whereDate(DB::raw('cast(RefDate as date)'), '<=', $to)
-                    ->orderByDesc('UniqueId')
+                    ->whereDate('RefDate', '<=', $to)
+                    ->orderByDesc('UniqueId', 'DESC')
                     ->first();
 
                 $RunBal = $rssl ? round(floatval($rssl->RunBal), 2) : 0;
-
                 $RunBalTriv = $rssl ? round(floatval($rssl->RunBalTriv), 2) : 0;
 
                 $tsl = round(floatval($RunBal + $RunBalTriv), 2);
 
                 $cancel = DB::connection($brcode1)
-                    ->table('tSlBody')
-                    ->select('RunBal', 'RunBalTriv')
+                    ->table('tPNPA')
+                    ->select('Cancelled')
                     ->where('ContractNumber', $contno)
-                    ->whereDate('RefDate', '<=', $to)
+                    ->where('Cancelled', '>', 0)
                     ->orderByDesc('UniqueId')
                     ->first();
 
-                $tsl = ($cancel) ? $tsl : 0;
+                $tsl = ($cancel) ? 0 : $tsl;
 
                 if ($tsl != $tcrm) {
+
                     $difflot = round(floatval($RunBal - $EndBal), 2);
                     $diffplan = round(floatval($RunBalTriv - $TrivEndBal), 2);
 
@@ -3613,7 +3622,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->where('fin_tbl_crjhead.orstatus', 'good')
             ->selectRaw('SUM(fin_tbl_crjlot.principal) as cash')
             ->first();
-        $tcrj = ($cashTotal) ? 0 : round(floatval($cashTotal->cash), 2);
+        $tcrj = ($cashTotal) ? round(floatval($cashTotal->cash), 2) : 0;
 
         $fpTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
             ->where('fin_tbl_crjhead.brcode', $brcode)
@@ -3623,7 +3632,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->selectRaw('SUM(fin_tbl_crjlot.principal) as cash')
             ->first();
 
-        $tcrj += ($fpTotal) ? 0 : round(floatval($fpTotal->cash), 2);
+        $tcrj += ($fpTotal) ? round(floatval($fpTotal->cash), 2) : 0;
 
         $dpTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
             ->where('fin_tbl_crjhead.brcode', $brcode)
@@ -3633,7 +3642,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->selectRaw('SUM(fin_tbl_crjlot.principal) as dp')
             ->first();
 
-        $tcrj += ($dpTotal) ? 0 : round(floatval($dpTotal->dp), 2);
+        $tcrj += ($dpTotal) ? round(floatval($dpTotal->dp), 2) : 0;
 
         $installmentTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
             ->where('fin_tbl_crjhead.brcode', $brcode)
@@ -3643,20 +3652,20 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->selectRaw('SUM(fin_tbl_crjlot.principal) as inst')
             ->first();
 
-        $tcrj += ($installmentTotal) ? 0 : round(floatval($installmentTotal->inst), 2);
+        $tcrj += ($installmentTotal) ? round(floatval($installmentTotal->inst), 2) : 0;
 
         $totalCrj = CRM::where('BookCode', $brcode)
             ->where('DateFrom', $from)
             ->where('DateTo', $to)
             ->selectRaw('SUM(CrjCs + CrjDp + CrjFp + CrjInst) as totalcrj')
             ->first();
-        $tcrj1 = ($totalCrj) ? 0 : round(floatval($totalCrj->totalcrj), 2);
+        $tcrj1 = ($totalCrj) ? round(floatval($totalCrj->totalcrj), 2) : 0;
 
         $crjchk = "";
         $ctr = 0;
 
         if ($tcrj != $tcrj1) {
-            return 'test';
+
             $contractNumbers = CRJHead::select('contractnumber')
                 ->where('brcode', '=', $brcode)
                 ->where('contractnumber', '<>', '')
@@ -3686,9 +3695,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                 }
 
                 //show this on prinint @kerbs
-                $crjchk = "<br/><br/><br/><b>NOTICE!</b><br/>You may also review the following contract number(s) that are not included in CRM but have a record from the CRJ source:<br/>" . $contno;
+                $crjchk .= "<br/><br/><br/><b>NOTICE!</b><br/>You may also review the following contract number(s) that are not included in CRM but have a record from the CRJ source:<br/>" . $contno;
 
             }
+
         }
 
         if ($foundrecord <= 0) {
@@ -3696,6 +3706,9 @@ class ContractReceivableMonitoringCtrl extends Controller
                 return $crjchk;
             }
 
+        } else {
+            //show this on prinint @kerbs
+            return $crjchk;
         }
 
     }
