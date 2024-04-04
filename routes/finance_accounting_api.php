@@ -28,6 +28,7 @@ Route::group(
         Route::get('/summary/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'printCRMSummary']); //crmprint3
         Route::get('/lot/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']); //crmprint1
         Route::get('/exp/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']); //crmprintexpn
+        Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //crmprint4
 
         Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBrach']);
         Route::post('/expansion', [ContractReceivableMonitoringCtrl::class, 'expansionCRM']);
@@ -38,7 +39,6 @@ Route::group(
         Route::post('/recall', [ContractReceivableMonitoringCtrl::class, 'recallContract']);
         Route::post('/extract', [ContractReceivableMonitoringCtrl::class, 'extractContract']);
 
-        Route::post('/checker', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //ongoing pa sa api
     }
 );
 
