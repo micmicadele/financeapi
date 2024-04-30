@@ -3,6 +3,8 @@
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
+use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
+use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransactionsCtrl;
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
@@ -29,7 +31,7 @@ Route::group(
         Route::get('/lot/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']); //crmprint1
         Route::get('/exp/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']); //crmprintexpn
         Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //crmprint4
-
+    
         Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBrach']);
         Route::post('/expansion', [ContractReceivableMonitoringCtrl::class, 'expansionCRM']);
         Route::post('/add', [ContractReceivableMonitoringCtrl::class, 'addContract']);
@@ -49,5 +51,13 @@ Route::group(
         Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
 
         Route::post('/sjprint3', [SalesJournalCtrl::class, 'sjprint3']);
+    }
+);
+
+Route::group(
+    ['prefix' => 'glt'],
+    function () {
+        Route::post('/getChart', [GeneralLedgerTransaction::class, 'getChart']);
+        Route::post('/postMe', [GeneralLedgerTransaction::class, 'postMe']);
     }
 );
