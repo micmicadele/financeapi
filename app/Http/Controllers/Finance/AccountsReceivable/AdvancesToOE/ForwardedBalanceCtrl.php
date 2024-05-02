@@ -27,11 +27,12 @@ class ForwardedBalanceCtrl extends Controller
         }
     }
 
-    public function getAdvancesLedgerNameList(){
+    public function getAdvancesLedgerNameList()
+    {
 
         $data = AdvancesLedgerNameList::select('empid', 'tin', 'disname')
-        ->orderBy('disname')
-        ->get();
+            ->orderBy('disname')
+            ->get();
 
         return response()->json($data);
     }
@@ -71,22 +72,23 @@ class ForwardedBalanceCtrl extends Controller
             'last' => $request->lname,
             'suffix' => $request->suffix,
             'full' => $request?->lname . ", " . implode(' ', $formatted_name),
-            'full_tin' =>   implode(' ', $formatted_name_with_tin) . " [" . $PADDED_TIN . "]",
+            'full_tin' => implode(' ', $formatted_name_with_tin) . " [" . $PADDED_TIN . "]",
         ];
 
         $data_for_advances_ledger_list = (array) [
             'empid' => $request->EmpID,
             'tin' => $PADDED_TIN,
-            'disname', $name->full,
+            'disname',
+            $name->full,
             'division' => trim($branch_details->BrLoc),
         ];
 
         $data_for_tax_payer_list = (array) [
-            "TIN"  => $PADDED_TIN,
-            "TIN1"  => $TIN,
+            "TIN" => $PADDED_TIN,
+            "TIN1" => $TIN,
             "TIN2" => '0000',
             "LastName" => $name->last,
-            "FirstName"  => $name->first,
+            "FirstName" => $name->first,
             "MiddleName" => $name->middle,
             "Suffix" => $name->suffix,
             "RegName" => $name->full_tin,

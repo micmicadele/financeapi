@@ -6,13 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\Finance\ContractRecord;
 use App\Models\Finance\GeneralLedger;
 use App\Models\Libraries\Finance\LBCoa;
-use App\Models\Libraries\Finance\TDGLTrans;
-use App\Models\Libraries\Finance\TFGeneralLedger;
+use App\Models\Libraries\Finance\TFINGLTrans;
+use App\Models\Libraries\Finance\TFINGeneralLedger;
 use App\Models\Libraries\Finance\TFINBudget;
+use App\Models\Libraries\Finance\TFINTemp;
 use Carbon\Carbon;
 use DB;
+use Exception;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ResponseSequence;
 use Illuminate\Http\Request;
+use Psy\Command\WhereamiCommand;
 
 class GeneralLedgerTransaction extends Controller
 {
@@ -28,20 +32,20 @@ class GeneralLedgerTransaction extends Controller
 
 
         foreach ($rsChart as $row) {
-            $count = TFGeneralLedger::where('acctcode', '=', trim($row['acctcode']))
+            $count = TFINGeneralLedger::where('acctcode', '=', trim($row['acctcode']))
                 ->whereDate('cutoffdate', '=', $request->cutoffdate)
                 ->where('brcode', '=', $request->brcode)
                 ->count();
             if ($count == 0) {
                 try {
-                    TFGeneralLedger::create([
+                    TFINGeneralLedger::create([
                         'brcode' => $request->brcode,
                         'acctcode' => $row->acctcode,
                         'particulars' => '',
                         'cutoffdate' => $cutoffdate,
                         'remarks' => $request->remarks,
                     ]);
-                } catch (\Exception $e) {
+                } catch (QueryException $e) {
                     return response()->json(['error' => $e->getMessage()]);
                 }
             }
@@ -59,24 +63,24 @@ class GeneralLedgerTransaction extends Controller
 
         if ($xyear > 2016) {
 
-            $rspos1 = TDGLTrans::where('brcode', '=', $request->brcode)
+            $rspos1 = TFINGLTrans::where('brcode', '=', $request->brcode)
                 ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $previousCutoffDate)
                 ->first();
             $posted = $rspos1 ? '0' : intval($rspos1['posted']);
 
             if ($posted <= 0) {
-                $sql2 = TDGLTrans::select('brcode')->where('brcode', '=', $request->brcode)->get();
+                $sql2 = TFINGLTrans::select('brcode')->where('brcode', '=', $request->brcode)->get();
 
                 if ($sql2->count() <= 0) {
 
                 } else {
-                    echo ('Not Posted');
-
+                    return response()->json(['message' => 'Not Posted']);
                 }
             }
         }
 
-        $rspos2 = TDGLTrans::select('posted')
+        ///Posted
+        $rspos2 = TFINGLTrans::select('posted')
             ->where('brcode', '=', $request->brcode)
             ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
             ->first();
@@ -84,11 +88,270 @@ class GeneralLedgerTransaction extends Controller
             exit();
         }
 
+        ///Sum
         $rspos3 = TFINBudget::selectRaw('SUM(amount) as amt')
             ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
             ->where('brcode', '=', $request->brcode)
             ->sum('amount');
+        if (!$rspos3) {
+            return response()->json(['message' => 'Budget Entry report empty!']);
+        }
+        if (intval($rspos3 <= 0)) {
+            return response()->json(['message' => 'Budget Entry report empty!']);
+        }
 
-        return response()->json($rspos3);
+        ///Delete GL
+        $tFinLedger = TFINGeneralLedger::where('brcode', '=', $request->brcode)
+            ->where('cutoffdate', '=', $nextcutoffdate)
+            ->get();
+
+        if ($tFinLedger) {
+            try {
+                TFINGeneralLedger::where('brcode', '=', $request->brcode)
+                    ->where('cutoffdate', '=', $nextcutoffdate)
+                    ->delete();
+                DB::commit();
+                return response()->json(['message' => 'Delete Ledger successfully!']);
+            } catch (QueryException $e) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Error: ' . $e->getMessage()
+                ]);
+            }
+        }
+
+        $rsGet = TFINTemp::where('brcode', '=', $request->brcode)
+            ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $nextcutoffdate)
+            ->orderBy('uid')
+            ->get();
+
+        if (!$rsGet->isEmpty()) {
+            foreach ($rsGet as $row) {
+                $ibrcode = trim($row->brcode);
+                $iacctcode = trim($row->acctcode);
+                $iparticulars = trim($row->particulars);
+                $idebit = floatval($row->debit);
+                $icredit = floatval($row->credit);
+                $icutoffdate = date("Y-m-d", strtotime($row->cutoffdate));
+                $iremarks = trim($row->remarks);
+
+                try {
+                    TFINGeneralLedger::create([
+                        'brcode' => $ibrcode,
+                        'acctcode' => $iacctcode,
+                        'particulars' => $iparticulars,
+                        'debit' => $idebit,
+                        'credit' => $icredit,
+                        'cutoffdate' => $icutoffdate,
+                        'remarks' => $iremarks,
+                    ]);
+                    DB::commit();
+                    return response()->json(['message' => 'Ledger successfully added!']);
+
+                } catch (QueryException $e) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Error: ' . $e->getMessage()
+                    ]);
+                }
+            }
+        } else {
+            return response()->json(['message' => 'Trial Balance report empty!']);
+        }
+
+        ///Delete
+        $tFinBudget = TFINBudget::where('brcode', '=', $request->brcode)
+            ->where('amount', '=', 0)
+            ->where(DB::raw('CAST( cutoffdate AS date)'), '=', $cutoffdate)
+            ->orderBy('uid')->get();
+
+        if ($tFinBudget->isNotEmpty()) {
+            try {
+                TFINBudget::where('brcode', '=', $request->brcode)
+                    ->where('amount', '=', 0)
+                    ->where(DB::raw('CAST( cutoffdate AS date)'), '=', $cutoffdate)
+                    ->orderBy('uid')
+                    ->delete();
+                DB::commit();
+                return response()->json(['message' => 'Budget Deleted Successfully']);
+            } catch (QueryException $e) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'error' . $e->getMessage()
+                ]);
+            }
+
+        }
+
+        //Delete
+        $tFinGL = TFINGeneralLedger::where('brcode', '=', $request->brcode)
+            ->where('debit', '=', 0)
+            ->where('credit', '=', 0)
+            ->where('cutoffdate', '=', $cutoffdate)
+            ->get();
+
+        if ($tFinGL->isNotEmpty()) {
+            try {
+                TFINGeneralLedger::where('brcode', '=', $request->brcode)
+                    ->where('debit', '=', 0)
+                    ->where('credit', '=', 0)
+                    ->where('cutoffdate', '=', $cutoffdate)
+                    ->delete();
+                DB::commit();
+                return response()->json(['message' => 'General Ledger Deleted successfully!']);
+            } catch (QueryException $e) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'error' . $e->getMessage()
+                ]);
+            }
+        }
+
+        //Update
+        $tFinGLTrans = TFINGLTrans::where('brcode', '=', $request->brcode)
+            ->where('posted', '=', 0)
+            ->where('cutoffdate', '=', $cutoffdate)
+            ->get();
+
+        if ($tFinGLTrans->isNotEmpty()) {
+            try {
+                TFINGLTrans::where('brcode', '=', $request->brcode)
+                    ->where('posted', '=', 0)
+                    ->where('cutoffdate', '=', $cutoffdate)
+                    ->update(['posted' => 1]);
+                DB::commit();
+                return response()->json(['message' => 'Updated Succesfuly']);
+            } catch (QueryException $e) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'error' . $e->getMessage()
+                ]);
+            }
+        }
+
+        //Delete
+        $tFinGLTemp = TFINTemp::where('brcode', '=', $request->brcode)
+            ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
+            ->get();
+
+        if ($tFinGLTemp->isNotEmpty()) {
+            try {
+                TFINTemp::where('brcode', '=', $request->brcode)
+                    ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
+                    ->delete();
+                return response()->json(['message' => 'Tempt Deleted!']);
+            } catch (QueryException $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'error' . $e->getMessage()
+                ]);
+            }
+        }
+        return response()->json($tFinGLTrans);
+
+    }
+
+    public function update(Request $request)
+    {
+        $balance = round(floatval($request->balance), 2);
+
+        if ($request->debit) {
+            try {
+                TFINGeneralLedger::where('uid', '=', $request->uid)
+                    ->where('brcode', '=', $request->brcode)
+                    ->update([
+                        'debit' => $balance,
+                        'remarks' => $request->remarks,
+                    ]);
+                DB::commit();
+                return response()->json(['message' => 'Debit updated successfully']);
+            } catch (QueryException $e) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'error' . $e->getMessage()
+                ]);
+            }
+        }
+        if ($request->credit) {
+            try {
+                TFINGeneralLedger::where('uid', '=', $request->uid)
+                    ->where('brcode', '=', $request->brcode)
+                    ->update([
+                        'credit' => $balance,
+                        'remarks' => $request->remarks,
+                    ]);
+                DB::commit();
+                return response()->json(['message' => 'Credit updated successfully']);
+            } catch (QueryException $e) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'error' . $e->getMessage()
+                ]);
+            }
+        }
+    }
+
+    public function addEntry(Request $request)
+    {
+        $acctcode = $request->acctcode;
+        $particulars = $request->particulars;
+        $debit = round(floatval($request->debit), 2);
+        $credit = round(floatval($request->credit), 2);
+        $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
+
+        try {
+            TFINGeneralLedger::create(
+                [
+                    'brcode' => $request->brcode,
+                    'acctcode' => $acctcode,
+                    'particulars' => $particulars,
+                    'debit' => $debit,
+                    'credit' => $credit,
+                    'cutoffdate' => $cutoffdate,
+                    'remarks' => $request->remarks,
+                ]
+            );
+        } catch (QueryException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'error' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    public function load(Request $request)
+    {
+        $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
+        $brcode = $request->brcode;
+
+        $entries = TFINGeneralLedger::select('uid', 'tfin_gl.acctcode', 'acctname', 'particulars', 'debit', 'credit')
+            ->join('lbCoA', 'tfin_gl.acctcode', '=', 'lbCoA.acctcode')
+            ->where(DB::raw('CAST(cutoffdate AS date)'), $cutoffdate)
+            ->where('tfin_gl.brcode', $brcode)
+            ->orderBy('uid')
+            ->get();
+
+        $info = '';
+
+        foreach ($entries as $entry) {
+            $uid = trim($entry->uid);
+            $acctcode = trim($entry->acctcode);
+            $acctname = trim($entry->acctname);
+            $particulars = trim($entry->particulars);
+            if ($particulars != '') {
+                $acctname .= " - " . $particulars;
+            }
+            $debit = number_format($entry->debit, 2, '.', '');
+            $credit = number_format($entry->credit, 2, '.', '');
+        }
+
+        return response()->json($entries);
     }
 }

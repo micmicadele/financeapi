@@ -5,7 +5,7 @@ namespace App\Models\Libraries\Finance;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class TDGLTrans extends Model
+class TFINGLTrans extends Model
 {
     use HasFactory;
 

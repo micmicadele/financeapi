@@ -55,9 +55,12 @@ Route::group(
 );
 
 Route::group(
-    ['prefix' => 'glt'],
+    ['prefix' => 'fs'],
     function () {
         Route::post('/getChart', [GeneralLedgerTransaction::class, 'getChart']);
         Route::post('/postMe', [GeneralLedgerTransaction::class, 'postMe']);
+        Route::post('/update', [GeneralLedgerTransaction::class, 'update']);
+        Route::post('/addEntry', [GeneralLedgerTransaction::class, 'addEntry']);
+        Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
     }
 );
