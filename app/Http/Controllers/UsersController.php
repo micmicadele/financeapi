@@ -23,17 +23,16 @@ class UsersController extends Controller
         return response()->json(['message' => 'User Not Found'], 400);
     }
 
-    public function getUserMenu($id)
+    public function getUserMenu($id, $system)
     {
         $menu = MenuUser::select('menu_user.EmpId', 'menu_parent.parent_name', 'menu_child.child_name', 'menu_child.child_name', 'menu_user.child_code')
             ->join('menu_child', 'menu_child.child_code', '=', 'menu_user.child_code')
             ->join('menu_parent', 'menu_parent.parent_code', '=', 'menu_child.parent_code')
             ->where('menu_user.EmpId', '=', $id)
-            ->where('menu_parent.system_name', '=', 'finance')
+            ->where('menu_parent.system_name', '=', $system)
             ->get();
-        if (count($menu) > 0) {
-            return response()->json($menu);
-        }
-        return response()->json(['message' => 'No Record Found']);
+
+        return response()->json($menu);
+     
     }
 }

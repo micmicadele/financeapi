@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => 'user'],
     function () {
-        Route::get('menu/{id}', [UsersController::class, 'getUserMenu']);
-        Route::get('/{id}', [UsersController::class, 'getUserInfo']);
+        Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
+        Route::get('/{id}', [UsersController::class, 'getUserInfo']); 
     }
 );
 
@@ -57,9 +57,16 @@ Route::group(
 Route::group(
     ['prefix' => 'check'],
     function () {
-        Route::get('/{id}', [CheckController::class, 'getCheck']);
-        Route::put('/{id}', [CheckController::class, 'updateCheck']);
-        Route::get('/disbursement/{id}', [CheckController::class, 'getDisbursements']);
+
         Route::get('/sum/disbursement/{id}', [CheckController::class, 'getDisbursementSum']);
+        Route::get('/account/{id}', [CheckController::class, 'getChecks']);
+        Route::get('/disbursement/{id}', [CheckController::class, 'getDisbursements']);
+        Route::put('/{id}/{checkStatus}', [CheckController::class, 'updateCheck']);
+        Route::put('/updatefunds', [CheckController::class, 'updateFundCheck']);
+        Route::post('/receipt', [CheckController::class, 'getFundReceipts']);
+        Route::post('/transfer', [CheckController::class, 'getTransferChecks']);
+        Route::post('/storetransfer', [CheckController::class, 'storeFundTransfer']);
+        Route::get('/{id}', [CheckController::class, 'getCheck']);
+
     }
 );

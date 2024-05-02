@@ -9,6 +9,7 @@ use App\Models\Finance\AdvancesLedgerBody;
 use App\Models\Finance\AdvancesLedgerHead;
 use App\Models\Libraries\Finance\AdvancesLedgerNameList;
 use App\Models\Libraries\Finance\TaxPayers;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,15 @@ class ForwardedBalanceCtrl extends Controller
         if (!empty($Advances_Ledger) || !empty($Tax_Payer)) {
             return true;
         }
+    }
+
+    public function getAdvancesLedgerNameList(){
+
+        $data = AdvancesLedgerNameList::select('empid', 'tin', 'disname')
+        ->orderBy('disname')
+        ->get();
+
+        return response()->json($data);
     }
 
     public function checkIfAdvancesExist(object $data)
@@ -277,7 +287,6 @@ class ForwardedBalanceCtrl extends Controller
         $advances = array();
 
         $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
-
         $TIN = $request->TIN;
         $PADDED_TIN = str_pad($TIN, 13, "0", STR_PAD_RIGHT);
 
@@ -312,7 +321,32 @@ class ForwardedBalanceCtrl extends Controller
             }
         }
 
-        //return all data
         return $advances;
+    }
+
+    public function draftPrint(Request $request)
+    {
+        $date_helper = new DateHelperCtrl();
+
+        $advances = array();
+
+        $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
+
+
+        $head = (object) [
+            'branch_location' => 'ETERNAL GARDENS - DAGUPAN',
+            'branch_address' => 'A.B. FERNANDEZ AVE., WEST, DAGUPAN CITY',
+            'account_name' => 'MARCELINO, KERBY LAMAYO',
+            'acctcode' => '100 300',
+            'acctname' => 'ADVANCES TO OFFICERS AND EMPLOYEES'
+        ];
+        $body = [];
+        // HERE
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.AccountsReceivable.forwarded-balance',
+            ['header' => $head, 'body' => $body]
+        )->setPaper('a4', 'portrait');
+        return $pdf->stream('forwarded-balance_' . $date_periods->end_period . ".pdf");
     }
 }
