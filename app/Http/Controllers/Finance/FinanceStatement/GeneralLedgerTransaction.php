@@ -25,11 +25,6 @@ class GeneralLedgerTransaction extends Controller
 
         $rsChart = LBCoa::select('acctcode', 'acctname')->distinct()->orderBy('acctcode')->get()->toArray();
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
-        $previousCutoffDate = Carbon::parse($cutoffdate)->subMonth()->toDateString();
-        $nextcutoffdate = Carbon::parse($cutoffdate)->addMonth()->toDateString();
-        $xyear = Carbon::parse($previousCutoffDate)->format('Y');
-
-
 
         foreach ($rsChart as $row) {
             $count = TFINGeneralLedger::where('acctcode', '=', trim($row['acctcode']))
@@ -45,8 +40,13 @@ class GeneralLedgerTransaction extends Controller
                         'cutoffdate' => $cutoffdate,
                         'remarks' => $request->remarks,
                     ]);
+                    DB::commit();
+                    return response()->json(['message' => 'Ledger creadted successfully']);
                 } catch (QueryException $e) {
-                    return response()->json(['error' => $e->getMessage()]);
+                    return response()->json([
+                        'success' => false,
+                        'error' => $e->getMessage(),
+                    ]);
                 }
             }
             return response()->json($count);
@@ -54,7 +54,7 @@ class GeneralLedgerTransaction extends Controller
         return response()->json(['message' => 'Chart data updated successfully'], 200);
     }
 
-    public function postMe(Request $request)
+    public function post(Request $request)
     {
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
         $previousCutoffDate = Carbon::parse($cutoffdate)->subMonth()->toDateString();
@@ -338,20 +338,31 @@ class GeneralLedgerTransaction extends Controller
             ->orderBy('uid')
             ->get();
 
-        $info = '';
+        $data = [];
 
-        foreach ($entries as $entry) {
-            $uid = trim($entry->uid);
-            $acctcode = trim($entry->acctcode);
-            $acctname = trim($entry->acctname);
-            $particulars = trim($entry->particulars);
-            if ($particulars != '') {
-                $acctname .= " - " . $particulars;
+        if ($entries->isNotEmpty()) {
+            foreach ($entries as $entry) {
+                $uid = trim($entry->uid);
+                $acctcode = trim($entry->acctcode);
+                $acctname = trim($entry->acctname);
+                $particulars = trim($entry->particulars);
+                if ($particulars != '') {
+                    $acctname = $acctname . " - " . $particulars;
+                }
+
+                $debit = number_format($entry->debit, 2, '.', '');
+                $credit = number_format($entry->credit, 2, '.', '');
+
+                $data[] = [
+                    'uid' => $uid,
+                    'brcode' => $brcode,
+                    'acctcode' => $acctcode,
+                    'acctname' => $acctname,
+                    'debit' => $debit,
+                    'credit' => $credit
+                ];
             }
-            $debit = number_format($entry->debit, 2, '.', '');
-            $credit = number_format($entry->credit, 2, '.', '');
         }
-
-        return response()->json($entries);
+        return response()->json($data);
     }
 }
