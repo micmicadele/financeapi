@@ -32,7 +32,10 @@ class UsersController extends Controller
             ->where('menu_parent.system_name', '=', $system)
             ->get();
 
-        return response()->json($menu);
-     
+        if (count($menu) > 0) {
+            return response()->json($menu);
+        }
+        return response()->json(['message' => 'User Not Found'], 400);
+
     }
 }
