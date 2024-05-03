@@ -4,13 +4,14 @@ namespace App\Http\Controllers\Treasury\Libraries;
 
 use App\Http\Controllers\Controller;
 use App\Models\Libraries\PIS\LBBranch;
+use Illuminate\Support\Facades\DB;
 
 class BranchController extends Controller
 {
     //
     public function getBranches()
     {
-        $branches = LBBranch::all();
+        $branches = LBBranch::select('lbBranch.*', DB::raw("LTRIM(RTRIM(BrCode)) AS BrCode"))->get();
 
         if (count($branches) > 0) {
             return response()->json($branches);
