@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Finance\FinanceStatement;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\ContractRecord;
+use App\Models\Finance\DVHead;
 use App\Models\Finance\GeneralLedger;
+use App\Models\Finance\tJvDvBody;
+use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\Finance\TFINGeneralLedger;
@@ -364,5 +367,87 @@ class GeneralLedgerTransaction extends Controller
             }
         }
         return response()->json($data);
+    }
+
+    public function print($brcode, $dateFrom, $dateTo)
+    {
+        ///Chart of Accounts
+        $coaarray = [];
+        $cutoffdate = Carbon::parse($dateFrom)->startOfMonth()->toDateString();
+        $coaarray = lbCoA::select('acctcode', 'acctname')
+            ->orderBy('acctcode')
+            ->distinct()
+            ->get();
+
+        foreach ($coaarray as $item) {
+            $xacctcode = trim($item->acctcode);
+            $subcode = floatval(substr($xacctcode, 0, 4));
+            $xacctname = strtoupper(trim($item->acctname));
+
+            $coaarray[] = [
+                "subcode" => $subcode,
+                "acctcode" => $xacctcode,
+                "acctname" => $xacctname
+            ];
+        }
+
+        if (count($coaarray) <= 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Not Found'
+            ]);
+        }
+
+        foreach ($coaarray as $row) {
+
+            ///BEGINNING BALANCE
+            $balance = TFINGeneralLedger::select('debit', 'credit')
+                ->where('brcode', '=', $brcode)
+                ->where('acctcode', '=', $row['acctcode'])
+                ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
+                ->first();
+            if ($balance) {
+                $xdebit = floatval($balance->debit);
+                $xcredit = floatval($balance->credit);
+
+                if (substr($row['acctcode'], 0, 3) >= '200' && substr($row['acctcode'], 0, 3 <= '400')) {
+                    $balance = floatval($xcredit - $xdebit);
+                } else {
+                    $balance = floatval($xdebit - $xcredit);
+                }
+
+                if ($balance != 0) {
+                    $disarray[] = [
+                        "refno" => "",
+                        "refdate" => "",
+                        "acctcode" => $row['acctcode'],
+                        "acctname" => $row['acctname'],
+                        "particulars" => "BEGINNING BALANCE",
+                        "begbalance" => $balance,
+                        "debit" => "",
+                        "credit" => ""
+                    ];
+                }
+            }
+
+            ///DV Entry
+            // if ($brcode == '011') {
+            //     $disbrcode = "'001', '011'";
+            //     $head = tJvDvHead::select('jvnumber', 'bookdate', 'particulars', 'dvbrcode', )
+            //         ->where('brcode', '=', $disbrcode)
+
+            //     return response()->json($head);
+            // }
+            $dv_query = DVHead::where('brcode', $brcode)
+                ->join('tDvBody', 'tDvHead.dvnumber', '=', 'tDvBody.dvnumber')
+                ->where('acctcode', $row['acctcode'])
+                ->where('cancelled', 0)
+                ->whereDate('dvdate', '>=', $dateFrom)
+                ->whereDate('dvdate', '<=', $dateTo);
+
+            return response()->json($dv_query);
+
+        }
+        return response()->json('$querysssResult');
     }
 }

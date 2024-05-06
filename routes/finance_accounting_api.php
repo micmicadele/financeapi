@@ -57,10 +57,13 @@ Route::group(
 Route::group(
     ['prefix' => 'fs'],
     function () {
+        //GL
         Route::post('/getChart', [GeneralLedgerTransaction::class, 'getChart']);
         Route::post('/post', [GeneralLedgerTransaction::class, 'post']);
         Route::post('/update', [GeneralLedgerTransaction::class, 'update']);
         Route::post('/addEntry', [GeneralLedgerTransaction::class, 'addEntry']);
         Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
+        Route::get('/printGL/{brcode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
+
     }
 );
