@@ -4,15 +4,22 @@ namespace App\Http\Controllers\Finance\FinanceStatement;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\ContractRecord;
+use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\GeneralLedger;
+use App\Models\Finance\tCrjBody;
+use App\Models\Finance\tCrjHead;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvHead;
+use App\Models\Finance\tSjBody;
+use App\Models\Finance\tSjHead;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\Finance\TFINGeneralLedger;
 use App\Models\Libraries\Finance\TFINBudget;
 use App\Models\Libraries\Finance\TFINTemp;
+use App\Models\Treasury\CheckBook;
+use App\Models\Treasury\DVCheckData;
 use Carbon\Carbon;
 use DB;
 use Exception;
@@ -20,11 +27,16 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ResponseSequence;
 use Illuminate\Http\Request;
 use Psy\Command\WhereamiCommand;
+use Symfony\Component\HttpFoundation\Test\Constraint\ResponseCookieValueSame;
 
 class GeneralLedgerTransaction extends Controller
 {
     public function getChart(Request $request)
     {
+        $request->validate([
+            "brcode" => "required",
+            "cutoffdate" => "required"
+        ]);
 
         $rsChart = LBCoa::select('acctcode', 'acctname')->distinct()->orderBy('acctcode')->get()->toArray();
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
@@ -59,6 +71,10 @@ class GeneralLedgerTransaction extends Controller
 
     public function post(Request $request)
     {
+        $request->validate([
+            "brcode" => "required",
+            "cutoffdate" => "required"
+        ]);
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
         $previousCutoffDate = Carbon::parse($cutoffdate)->subMonth()->toDateString();
         $nextcutoffdate = Carbon::parse($cutoffdate)->addMonth()->toDateString();
@@ -303,6 +319,10 @@ class GeneralLedgerTransaction extends Controller
 
     public function addEntry(Request $request)
     {
+        $request->validate([
+            "brcode" => "required",
+            "cutoffdate" => "required"
+        ]);
         $acctcode = $request->acctcode;
         $particulars = $request->particulars;
         $debit = round(floatval($request->debit), 2);
@@ -331,6 +351,11 @@ class GeneralLedgerTransaction extends Controller
 
     public function load(Request $request)
     {
+        $request->validate([
+            "brcode" => "required",
+            "cutoffdate" => "required"
+        ]);
+
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
         $brcode = $request->brcode;
 
@@ -373,22 +398,26 @@ class GeneralLedgerTransaction extends Controller
     {
         ///Chart of Accounts
         $coaarray = [];
+        $disarray = [];
         $cutoffdate = Carbon::parse($dateFrom)->startOfMonth()->toDateString();
+
         $coaarray = lbCoA::select('acctcode', 'acctname')
             ->orderBy('acctcode')
             ->distinct()
             ->get();
 
         foreach ($coaarray as $item) {
+
+            $endval = 'no';
             $xacctcode = trim($item->acctcode);
             $subcode = floatval(substr($xacctcode, 0, 4));
             $xacctname = strtoupper(trim($item->acctname));
-
             $coaarray[] = [
                 "subcode" => $subcode,
                 "acctcode" => $xacctcode,
                 "acctname" => $xacctname
             ];
+
         }
 
         if (count($coaarray) <= 0) {
@@ -400,12 +429,13 @@ class GeneralLedgerTransaction extends Controller
 
         foreach ($coaarray as $row) {
 
-            ///BEGINNING BALANCE
+            //BEGINNING BALANCE
             $balance = TFINGeneralLedger::select('debit', 'credit')
                 ->where('brcode', '=', $brcode)
                 ->where('acctcode', '=', $row['acctcode'])
                 ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
                 ->first();
+
             if ($balance) {
                 $xdebit = floatval($balance->debit);
                 $xcredit = floatval($balance->credit);
@@ -427,27 +457,235 @@ class GeneralLedgerTransaction extends Controller
                         "debit" => "",
                         "credit" => ""
                     ];
+                    $endval = 'yes';
                 }
             }
 
-            ///DV Entry
-            // if ($brcode == '011') {
-            //     $disbrcode = "'001', '011'";
-            //     $head = tJvDvHead::select('jvnumber', 'bookdate', 'particulars', 'dvbrcode', )
-            //         ->where('brcode', '=', $disbrcode)
+            //DV Entry
+            if ($brcode == "011") {
+                $disbrcode = ['001', '011'];
+            } else {
+                $disbrcode = [$brcode];
+            }
 
-            //     return response()->json($head);
-            // }
-            $dv_query = DVHead::where('brcode', $brcode)
-                ->join('tDvBody', 'tDvHead.dvnumber', '=', 'tDvBody.dvnumber')
-                ->where('acctcode', $row['acctcode'])
-                ->where('cancelled', 0)
+            //DVHEAD
+            $dvHead = DVHead::select('dvnumber', 'dvdate', 'particulars')
+                ->whereIn('brcode', $disbrcode)
+                ->where('cancelled', '=', 0)
                 ->whereDate('dvdate', '>=', $dateFrom)
-                ->whereDate('dvdate', '<=', $dateTo);
+                ->whereDate('dvdate', '<=', $dateTo)
+                ->get();
 
-            return response()->json($dv_query);
+            //DVBODY
+            $dvBody = DVBody::select('dvnumber', 'debit', 'credit')
+                ->whereIn('brcode', $disbrcode)
+                ->where('acctcode', '=', $row['acctcode'])
+                ->get();
 
+            foreach ($dvHead as $head) {
+                foreach ($dvBody as $body) {
+                    if ($head->dvnumber === $body->dvnumber) {
+                        $refno = "DV#" . trim($head->dvnumber);
+                        $refdate = date("Y-m-d", strtotime($head->dvdate));
+                        $particulars = trim($head->particulars);
+                        $debit = floatval($body->debit);
+                        $credit = floatval($body->credit);
+
+                        $disarray[] = [
+                            "refno" => $refno,
+                            "refdate" => $refdate,
+                            "acctcode" => $row['acctcode'],
+                            "acctname" => $row['acctname'],
+                            "particulars" => $particulars,
+                            "begbalance" => "",
+                            "debit" => $debit,
+                            "credit" => $credit
+                        ];
+                    }
+                    $endval = 'yes';
+                }
+
+            }
+
+            //JV Entry
+            if ($brcode == "011") {
+                $disbrcode = ['001', '011'];
+            } else {
+                $disbrcode = [$brcode];
+            }
+            //Head
+            $jvHead = tJvDvHead::select('jvnumber', 'bookdate', 'particulars')
+                ->whereIn('brcode', $disbrcode)
+                ->where('cancelled', '=', 0)
+                ->whereDate('jvdate', '>=', $dateFrom)
+                ->whereDate('jvdate', '<=', $dateTo)
+                ->get();
+
+            //Body
+            $jvBody = tJvDvBody::select('jvnumber', 'credit', 'debit')
+                ->whereIn('brcode', $disbrcode)
+                ->where('acctcode', '=', '700 190')
+                ->get();
+            foreach ($jvHead as $head) {
+                foreach ($jvBody as $body) {
+                    if ($head->jvnumber == $body->jvnumber) {
+                        $refno = "JV#" . trim($head->jvnumber);
+                        $refdate = date("Y-m-d", strtotime($head->dvdate));
+                        $particulars = trim($head->particulars);
+                        $debit = floatval($body->debit);
+                        $credit = floatval($body->credit);
+
+                        $disarray[] = [
+                            "refno" => $refno,
+                            "refdate" => $refdate,
+                            "acctcode" => $row['acctcode'],
+                            "acctname" => $row['acctname'],
+                            "particulars" => $particulars,
+                            "begbalance" => "",
+                            "debit" => $debit,
+                            "credit" => $credit
+                        ];
+                    }
+                }
+            }
+
+
+            //CRJ Entry
+
+            ///Head
+            $crjHead = tCrjHead::select('crjnumber', 'datefrom', 'particulars')
+                ->where('brcode', '=', $brcode)
+                ->where('cancelled', '=', 0)
+                ->where('datefrom', '=', $dateFrom)
+                ->where('dateto', '=', $dateTo)
+                ->get();
+
+            ///Body
+            $crjBody = tCrjBody::select('credit', 'debit', 'crjnumber')
+                ->where('brcode', '=', $brcode)
+                ->where('acctcode', '=', $row['acctcode'])
+                ->get();
+            foreach ($crjHead as $head) {
+                foreach ($crjBody as $body) {
+                    if ($head->crjnumber == $body->crjnumber) {
+                        $refno = "CRJ#" . trim($head->crjnumber);
+                        $refdate = date("Y-m-d", strtotime($head->dvdate));
+                        $particulars = trim($head->particulars);
+                        $debit = floatval($body->debit);
+                        $credit = floatval($body->credit);
+
+                        $disarray[] = [
+                            "refno" => $refno,
+                            "refdate" => $refdate,
+                            "acctcode" => $row['acctcode'],
+                            "acctname" => $row['acctname'],
+                            "particulars" => $particulars,
+                            "begbalance" => "",
+                            "debit" => $debit,
+                            "credit" => $credit
+                        ];
+                    }
+                    $endval = 'yes';
+                }
+            }
+
+
+            //SJ Entry
+
+            //Head
+            $sjHead = tSjHead::select('sjnumber', 'datefrom', 'particulars')
+                ->where('brcode', '=', $brcode)
+                ->where('cancelled', '=', 0)
+                ->where('datefrom', '=', $dateFrom)
+                ->where('dateto', '=', $dateTo)
+                ->get();
+            //Body
+            $sjBody = tSjBody::select('credit', 'debit', 'sjnumber')
+                ->where('brcode', '=', $brcode)
+                ->where('acctcode', '=', $row['acctcode'])
+                ->get();
+
+            foreach ($sjHead as $head) {
+                foreach ($sjBody as $body) {
+                    if ($head->sjnumber == $body->sjnumber) {
+                        $refno = "SJ#" . trim($head->sjnumber);
+                        $refdate = date("Y-m-d", strtotime($head->dvdate));
+                        $particulars = trim($head->particulars);
+                        $debit = floatval($body->debit);
+                        $credit = floatval($body->credit);
+
+                        $disarray[] = [
+                            "refno" => $refno,
+                            "refdate" => $refdate,
+                            "acctcode" => $row['acctcode'],
+                            "acctname" => $row['acctname'],
+                            "particulars" => $particulars,
+                            "begbalance" => "",
+                            "debit" => $debit,
+                            "credit" => $credit
+                        ];
+                    }
+                }
+                $endval = 'yes';
+            }
+
+            ///CRB
+
+            if ($brcode == '011') {
+                $disbrcode = ['001', '011'];
+            } else {
+                $disbrcode = $brcode;
+            }
+            ///checkData
+            $checkData = DVCheckData::select('bank', 'checkdate', 'checknumber', 'checkamount', 'accountnumber')
+                ->where('brcode', '=', $disbrcode)
+                ->whereBetween(DB::raw('CAST(checkdate AS DATE)'), [$dateFrom, $dateTo])
+                ->get();
+
+            ///checkBook
+            $checkBook = CheckBook::select('AcctNum', 'AcctCode')
+                ->where('BrCode', '=', $disbrcode)
+                ->get();
+            foreach ($checkData as $data) {
+                foreach ($checkBook as $book) {
+
+                    if ($data->accountnumber == $book->AcctNum) {
+                        $refno = "CHK#" . trim($data->checknumber);
+                        $refdate = date("Y-m-d", strtotime($data->checkdate));
+                        $particulars = trim($data->bank);
+                        $debit = 0;
+                        $credit = floatval($data->checkamount);
+                        // $crbdebit += $credit;
+                        $disarray[] = [
+                            "refno" => $refno,
+                            "refdate" => $refdate,
+                            "acctcode" => $row['acctcode'],
+                            "acctname" => $row['acctname'],
+                            "particulars" => $particulars,
+                            "begbalance" => "",
+                            "debit" => $debit,
+                            "credit" => $credit
+                        ];
+                    }
+                }
+                $endval = 'yes';
+            }
+
+            if ($endval == 'yes') {
+                $disarray[] = [
+                    "refno" => "",
+                    "refdate" => "",
+                    "acctcode" => $row['acctcode'],
+                    "acctname" => $row['acctname'],
+                    "particulars" => "ENDING BALANCE",
+                    "begbalance" => "",
+                    "debit" => "",
+                    "credit" => ""
+                ];
+            }
+            return response()->json($disarray);
         }
-        return response()->json('$querysssResult');
+
+        return response()->json([$disarray, '']);
     }
 }
