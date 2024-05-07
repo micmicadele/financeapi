@@ -3,8 +3,12 @@
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
+<<<<<<< HEAD
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransactionsCtrl;
+=======
+use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
+>>>>>>> fc8ddda3493b71291b374ab5f27ed13c711217b2
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
@@ -28,10 +32,18 @@ Route::group(
     function () {
         //Print Routes
         Route::get('/summary/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'printCRMSummary']); //crmprint3
+        Route::get('/checker/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'crmprint7']); //crmprint7
         Route::get('/lot/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']); //crmprint1
         Route::get('/exp/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']); //crmprintexpn
         Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //crmprint4
+<<<<<<< HEAD
     
+=======
+        Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint2']); //crmprint2
+        Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint5']); //crmprint5
+        Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint6']); //crmprint6
+
+>>>>>>> fc8ddda3493b71291b374ab5f27ed13c711217b2
         Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBrach']);
         Route::post('/expansion', [ContractReceivableMonitoringCtrl::class, 'expansionCRM']);
         Route::post('/add', [ContractReceivableMonitoringCtrl::class, 'addContract']);
@@ -54,6 +66,7 @@ Route::group(
     }
 );
 
+<<<<<<< HEAD
 Route::group(
     ['prefix' => 'fs'],
     function () {
@@ -67,3 +80,9 @@ Route::group(
 
     }
 );
+=======
+Route::group(['prefix' => 'fs'], function () {
+    Route::get('/income_statement', [StatementOfIncome::class, 'getAllData']);
+    Route::get('/income_statement/print', [StatementOfIncome::class, 'printData']);
+});
+>>>>>>> fc8ddda3493b71291b374ab5f27ed13c711217b2
