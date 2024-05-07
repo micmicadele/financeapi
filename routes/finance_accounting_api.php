@@ -5,6 +5,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\OutstandingBala
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
+use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
@@ -51,3 +52,8 @@ Route::group(
         Route::post('/sjprint3', [SalesJournalCtrl::class, 'sjprint3']);
     }
 );
+
+Route::group(['prefix' => 'fs'], function () {
+    Route::get('/income_statement', [StatementOfIncome::class, 'getAllData']);
+    Route::get('/income_statement/print', [StatementOfIncome::class, 'printData']);
+});
