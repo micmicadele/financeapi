@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\ForwardedBalanceCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
@@ -14,13 +16,7 @@ use Illuminate\Support\Facades\Route;
 //     }
 // );
 
-Route::group(
-    ['prefix' => 'accounts-receivable/advances-to-oe'],
-    function () {
-        Route::get('/advances-ledger-names', [OutstandingBalanceCtrl::class, 'getAdvancesLedgerNameList']);
-        Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'getOutstandingBalance']);
-    }
-);
+require __DIR__ . "/denmark_routes.php";
 
 Route::group(
     ['prefix' => 'crm'],
