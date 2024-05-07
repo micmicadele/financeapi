@@ -13,4 +13,6 @@ class LBCoa extends Model
     protected $connection = 'sqlsrv';
 
     public $timestamps = false;
+
+    protected $casts = ['acctcode' => 'string'];
 }
