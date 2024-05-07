@@ -30,12 +30,25 @@ class ForwardedBalanceCtrl extends Controller
     public function getAdvancesLedgerNameList()
     {
 
-        $data = AdvancesLedgerNameList::select('empid', 'tin', 'disname')
+
+        $data = AdvancesLedgerNameList::select('disname', DB::raw("CONCAT(empid, '|', tin) as id"))
+
             ->orderBy('disname')
             ->get();
 
         return response()->json($data);
     }
+
+    public function getLedgerName($tin, $empid)
+    {
+        $data = AdvancesLedgerNameList::select('disname', 'empid', 'tin')
+            ->where('empid', '=', $empid)
+            ->where('tin', '=', $tin)
+            ->first();
+
+        return ($data);
+    }
+
 
     public function checkIfAdvancesExist(object $data)
     {
@@ -177,7 +190,7 @@ class ForwardedBalanceCtrl extends Controller
         }
     }
 
-    public function postBalance(Request $request, string $id)
+    public function postBalance(Request $request, string $uid)
     {
         $data = (array) [
             'posted' => 1,
@@ -186,7 +199,7 @@ class ForwardedBalanceCtrl extends Controller
 
         try {
 
-            AdvancesLedgerHead::where('uid', '=', $id)
+            AdvancesLedgerHead::where('uid', '=', $uid)
                 ->update($data);
 
             DB::commit();
@@ -234,9 +247,27 @@ class ForwardedBalanceCtrl extends Controller
         }
     }
 
+    public function updateAdvances(Request $request, $uid)
+    {   
+        try {
+            AdvancesLedgerHead::where('uid', '=', $uid)
+            ->update([$request->all()]);
+
+            DB::commit();
+            return response()
+                ->json(['message' => "Advances has been successfully updated!"]);
+        } catch (QueryException $e) {
+            // Something went wrong with the query
+            DB::rollback();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ]);
+        }
+    }
+
     public function deleteTransaction(string $uid)
     {
-
         try {
             //delete
             AdvancesLedgerBody::where('uid', '=', $uid)
@@ -326,29 +357,112 @@ class ForwardedBalanceCtrl extends Controller
         return $advances;
     }
 
-    public function draftPrint(Request $request)
+    public function getAdvancesBalance(object $data)
     {
-        $date_helper = new DateHelperCtrl();
+        $balances = AdvancesLedgerHead::select('refdate', 'refno', 'particulars', 'debit', 'credit', 'endbal')
+            ->leftJoin('tAdvLedgerBody', 'tAdvLedgerBody.myuid', '=', 'tAdvLedgerHead.uid')
+            ->where('brcode', '=', $data->branch_code)
+            ->where('tAdvLedgerHead.uid', '=', $data->uid)
+            ->where('tAdvLedgerHead.empid', '=', $data->employee_id)
+            ->where('tAdvLedgerHead.tin', '=', $data->tin_number)
+            ->where('acctcode', '=', $data->acctcode)
+            ->whereDate('refdate', '<=', $data->cutoff)
+            ->whereDate('cutoffdate', '=', $data->cutoff)
+            ->where('posted', '=', 0)
+            ->orderBy('tAdvLedgerHead.uid')
+            ->orderBy('tAdvLedgerBody.uid')
+            ->first();
 
-        $advances = array();
+        return $balances;
+    }
 
-        $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
+    public function getEmployeeBalance(object $data)
+    {
+        $final_array = array();
 
+        $details = AdvancesLedgerHead::select('tAdvLedgerHead.uid')
+            ->leftJoin('tAdvLedgerNameList', function ($join) {
+                $join->on('tAdvLedgerNameList.empid', '=', 'tAdvLedgerHead.empid');
+                $join->on('tAdvLedgerNameList.tin', '=', 'tAdvLedgerHead.tin');
+            })
+            ->where('tAdvLedgerHead.empid', '=', $data->employee_id)
+            ->where('tAdvLedgerHead.tin', '=', $data->tin_number)
+            ->where('acctcode', '=', $data->acctcode)
+            ->where('posted', '=', 0)
+            ->orderBy('disname')
+            ->get();
+
+        foreach ($details as $value) {
+            $params = (object) [
+                'tin_number' => $data->tin_number,
+                'employee_id' => $data->employee_id,
+                'acctcode' => $data->acctcode,
+                'cutoff' => $data->cutoff,
+                'uid' => $value['uid'],
+                'branch_code' => $data->branch_code,
+            ];
+
+            $advances_balance = $this->getAdvancesBalance($params);
+
+            //assign data
+            if (!empty($advances_balance)) {
+                $value['refdate'] = $advances_balance->refdate;
+                $value['refno'] = $advances_balance->refno;
+                $value['particulars'] = $advances_balance->particulars;
+                $value['debit'] = $advances_balance->debit;
+                $value['credit'] = $advances_balance->credit;
+                $value['endbal'] = $advances_balance->endbal;
+
+                array_push($final_array, $value);
+            }
+        }
+
+        return $final_array;
+    }
+
+    public function printPerEmployeeForwarded($combined, $brcode, $acctcode, $cutoff)
+    {
+        $libraries = new LibrariesCtrl();
+
+        $branch_details = $libraries->getBranchDetails(trim($brcode));
+        $account_details = $libraries->getAccountDetails(trim($acctcode));
+
+        $combined_emp_tin = explode('|', $combined);
+        $employee_id = $combined_emp_tin[0];
+        $tin_number = $combined_emp_tin[1];
+
+        $employee_details = $this->getLedgerName($tin_number, $employee_id);
+
+        $period = date('Y-m-d', strtotime($cutoff));
 
         $head = (object) [
-            'branch_location' => 'ETERNAL GARDENS - DAGUPAN',
-            'branch_address' => 'A.B. FERNANDEZ AVE., WEST, DAGUPAN CITY',
-            'account_name' => 'MARCELINO, KERBY LAMAYO',
-            'acctcode' => '100 300',
-            'acctname' => 'ADVANCES TO OFFICERS AND EMPLOYEES'
+            'branch_code' => trim($brcode),
+            'branch_location' => $branch_details->BrLoc,
+            'branch_address' => $branch_details->BrAddress,
+            'employee_name' => $employee_details->disname,
+            'acctcode' => trim($acctcode),
+            'account_name' => trim($account_details->acctname),
+            'tin_number' => $tin_number,
+            'employee_id' => $employee_id,
+            'cutoff' => $period,
         ];
-        $body = [];
-        // HERE
+
+        $body = $this->getEmployeeBalance($head);
+
+        if(count($body) == 0)
+        {
+            return response()->json(['message' => 'No data found...']);
+        }
+
+        $ref = array_column($body, 'refdate');
+
+        array_multisort($ref, SORT_ASC, $body);
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.forwarded-balance',
+            'Finance.PrintingForms.AccountsReceivable.forwarded-balance.per-emp-forwarded-report',
             ['header' => $head, 'body' => $body]
-        )->setPaper('a4', 'portrait');
-        return $pdf->stream('forwarded-balance_' . $date_periods->end_period . ".pdf");
+        )->setPaper('letter', 'portrait');
+
+        return $pdf->stream('forwarded-balance_' . $period . ".pdf");
     }
 }
