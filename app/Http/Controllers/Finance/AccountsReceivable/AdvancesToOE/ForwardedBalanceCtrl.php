@@ -187,7 +187,7 @@ class ForwardedBalanceCtrl extends Controller
         }
     }
 
-    public function postBalance(Request $request, string $id)
+    public function postBalance(Request $request, string $uid)
     {
         $data = (array) [
             'posted' => 1,
@@ -196,7 +196,7 @@ class ForwardedBalanceCtrl extends Controller
 
         try {
 
-            AdvancesLedgerHead::where('uid', '=', $id)
+            AdvancesLedgerHead::where('uid', '=', $uid)
                 ->update($data);
 
             DB::commit();
@@ -244,9 +244,27 @@ class ForwardedBalanceCtrl extends Controller
         }
     }
 
+    public function updateAdvances(Request $request, $uid)
+    {   
+        try {
+            AdvancesLedgerHead::where('uid', '=', $uid)
+            ->update([$request->all()]);
+
+            DB::commit();
+            return response()
+                ->json(['message' => "Advances has been successfully updated!"]);
+        } catch (QueryException $e) {
+            // Something went wrong with the query
+            DB::rollback();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ]);
+        }
+    }
+
     public function deleteTransaction(string $uid)
     {
-
         try {
             //delete
             AdvancesLedgerBody::where('uid', '=', $uid)
@@ -399,11 +417,11 @@ class ForwardedBalanceCtrl extends Controller
         return $final_array;
     }
 
-    public function printPerEmployeeForwarded($combined, $BrCode, $acctcode, $cutoff)
+    public function printPerEmployeeForwarded($combined, $brcode, $acctcode, $cutoff)
     {
         $libraries = new LibrariesCtrl();
 
-        $branch_details = $libraries->getBranchDetails(trim($BrCode));
+        $branch_details = $libraries->getBranchDetails(trim($brcode));
         $account_details = $libraries->getAccountDetails(trim($acctcode));
 
         $combined_emp_tin = explode('|', $combined);
@@ -415,7 +433,7 @@ class ForwardedBalanceCtrl extends Controller
         $period = date('Y-m-d', strtotime($cutoff));
 
         $head = (object) [
-            'branch_code' => trim($BrCode),
+            'branch_code' => trim($brcode),
             'branch_location' => $branch_details->BrLoc,
             'branch_address' => $branch_details->BrAddress,
             'employee_name' => $employee_details->disname,
@@ -427,6 +445,15 @@ class ForwardedBalanceCtrl extends Controller
         ];
 
         $body = $this->getEmployeeBalance($head);
+
+        if(count($body) == 0)
+        {
+            return response()->json(['message' => 'No data found...']);
+        }
+
+        $ref = array_column($body, 'refdate');
+
+        array_multisort($ref, SORT_ASC, $body);
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.AccountsReceivable.forwarded-balance.per-emp-forwarded-report',
