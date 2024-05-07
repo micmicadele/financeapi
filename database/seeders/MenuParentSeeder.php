@@ -39,6 +39,12 @@ class MenuParentSeeder extends Seeder
                 'parent_name' => 'CRJ JS CRM',
                 'system_name' => 'finance',
             ],
+
+            [
+                'parent_code' => '102',
+                'parent_name' => 'Print',
+                'system_name' => 'finance',
+            ],
         ];
 
         foreach ($data as $item) {
