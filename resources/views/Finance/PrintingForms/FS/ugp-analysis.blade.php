@@ -106,7 +106,7 @@
             $rowcounter = 0;
         @endphp
         <tr>
-            <td colspan="7"  style="font-size:11px;"><b><i>{{$RowKeys}}---{{$totalCtr}}</i></b></td>
+            <td colspan="7"  style="font-size:11px;"><b><i>{{$RowKeys}}</i></b></td>
         </tr>
        @foreach ($RowData as $DataKey => $DataValue)
        @php

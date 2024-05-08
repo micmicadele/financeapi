@@ -61,9 +61,9 @@ class UGPController extends Controller
 
         try {
             if ($Posted == 0) {
-                // Fin_Contrec::where('brcode', '=', $$request->BrCode)
-                //     ->where('cutoffdate', '=', $date->start_period)
-                //     ->delete();
+                Fin_Contrec::where('brcode', '=', $$request->BrCode)
+                    ->where('cutoffdate', '=', $date->start_period)
+                    ->delete();
                 $extractme = 'Yes';
             }
 

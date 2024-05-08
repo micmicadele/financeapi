@@ -4,6 +4,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtr
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
+use App\Http\Controllers\Finance\UGP\UGPController;
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
@@ -61,6 +62,9 @@ Route::group(
 Route::group(['prefix' => 'fs'], function () {
     Route::get('/income_statement', [StatementOfIncome::class, 'getAllData']);
     Route::get('/income_statement/print', [StatementOfIncome::class, 'printData']);
+
+//UGP Analysis
+    Route::get('extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
 
     //GL
     Route::post('/getChart', [GeneralLedgerTransaction::class, 'getChart']);
