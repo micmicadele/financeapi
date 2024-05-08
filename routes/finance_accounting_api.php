@@ -3,6 +3,7 @@
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
+use App\Http\Controllers\Finance\UGP\UGPController;
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
@@ -49,5 +50,13 @@ Route::group(
         Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
 
         Route::post('/sjprint3', [SalesJournalCtrl::class, 'sjprint3']);
+    }
+);
+
+Route::group(
+    ['prefix' => 'fs'],
+    function () {
+        Route::get('/extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
+
     }
 );
