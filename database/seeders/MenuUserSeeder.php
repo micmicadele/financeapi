@@ -72,6 +72,28 @@ class MenuUserSeeder extends Seeder
                 'EmpId' => 1348,
                 'child_code' => '000-00',
             ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '102-02',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '102-03',
+            ],
+
+            [
+                'EmpId' => 1348,
+                'child_code' => '102-04',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '102-06',
+            ],
+            [
+                'EmpId' => 1348,
+                'child_code' => '102-08',
+            ],
+            1,
         ];
 
         // Insert data into MenuUser table

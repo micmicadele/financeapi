@@ -9,8 +9,10 @@ class LBCoa extends Model
 {
     use HasFactory;
     protected $table = "lbCoA";
-    protected $primaryKey = 'acctcode';
+    // protected $primaryKey = 'acctcode';
     protected $connection = 'sqlsrv';
 
     public $timestamps = false;
+
+    protected $casts = ['acctcode' => 'string'];
 }
