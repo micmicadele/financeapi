@@ -102,20 +102,20 @@ class OutstandingBalanceCtrl extends Controller
         return $data;
     }
 
-    public function printOutstandingBalance($BrCode,  $acctcode,  $year, $month)
+    public function printOutstandingBalance($brcode,  $acctcode,  $year, $month)
     {
         $date_helper = new DateHelperCtrl();
         $libraries = new LibrariesCtrl();
 
         $body = array();
 
-        $branch_details = $libraries->getBranchDetails(trim($BrCode));
+        $branch_details = $libraries->getBranchDetails(trim($brcode));
         $account_details = $libraries->getAccountDetails(trim($acctcode));
 
         $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $month, 'yr' => $year]);
 
         $header = (object) [
-            'branch_code' => trim($BrCode),
+            'branch_code' => trim($brcode),
             'branch_location' => $branch_details->BrLoc,
             'branch_address' => $branch_details->BrAddress,
             'acctcode' => trim($acctcode),
@@ -135,7 +135,7 @@ class OutstandingBalanceCtrl extends Controller
                 'empid' => $value['empid'],
                 'tin' => trim($value['tin']),
                 'disname' => trim($value['disname']),
-                'branch_code' => trim($BrCode),
+                'branch_code' => trim($brcode),
                 'acctcode' => trim($acctcode),
                 'cutoff' => $date_periods->end_period,
             ];
@@ -157,11 +157,11 @@ class OutstandingBalanceCtrl extends Controller
 
         // HERE
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.outstanding-balance',
+            'Finance.PrintingForms.AccountsReceivable.outstanding-balance.outstanding-balance',
             ['header' => $header, 'body' => $body]
         )->setPaper('a4', 'portrait');
 
-        return $pdf->stream('outstanding-balance_'.$BrCode.'_'.$acctcode.'_'. $date_periods->end_period . ".pdf");
+        return $pdf->stream('outstanding-balance_'.$brcode.'_'.$acctcode.'_'. $date_periods->end_period . ".pdf");
     }
 
     //for detailed
@@ -178,6 +178,7 @@ class OutstandingBalanceCtrl extends Controller
             ->whereDate('cutoffdate', '=', $data->cutoff)
             ->where('tAdvLedgerHead.posted', '<=', 1)
             ->distinct('tAdvLedgerHead.myuid')
+            ->orderBy('refdate','asc')
             ->get();
 
         foreach ($details as $value) {
@@ -187,11 +188,11 @@ class OutstandingBalanceCtrl extends Controller
         return $details;
     }
 
-    public function printOutstandingDetailed($empid,  $tin,  $BrCode, $acctcode, $month)
+    public function printOutstandingDetailed($empid,  $tin,  $brcode, $acctcode, $month)
     {
         $libraries = new LibrariesCtrl();
 
-        $branch_details = $libraries->getBranchDetails(trim($BrCode));
+        $branch_details = $libraries->getBranchDetails(trim($brcode));
         $ledger_data = AdvancesLedgerNameList::select(DB::raw('RTRIM(disname) as disname'))
             ->where('empid', '=', trim($empid))
             ->where('tin', '=', trim($tin))
@@ -203,7 +204,7 @@ class OutstandingBalanceCtrl extends Controller
         $header = (object) [
             'empid' => trim($empid),
             'tin' => trim($tin),
-            'branch_code' => trim($BrCode),
+            'branch_code' => trim($brcode),
             'branch_location' => $branch_details->BrLoc,
             'branch_address' => $branch_details->BrAddress,
             'acctcode' => trim($acctcode),
@@ -214,9 +215,14 @@ class OutstandingBalanceCtrl extends Controller
 
         $body = $this->getAdvancesDetailsForDetailed($header);
 
+        if(count($body) == 0) 
+        {
+            return response()->json(['message' => 'No data to print...']);
+        }
+
         // HERE
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.outstanding-balance-detailed',
+            'Finance.PrintingForms.AccountsReceivable.outstanding-balance.outstanding-balance-detailed',
             ['header' => $header, 'body' => $body]
         )->setPaper('letter', 'Landscape');
 
