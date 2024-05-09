@@ -69,7 +69,6 @@
 
         {{-- myarray1 --}}
         @php
-            // kulang boss marvin
             $empname = '';
             $emppos = '';
 

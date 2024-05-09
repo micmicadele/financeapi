@@ -105,20 +105,20 @@ class WorkingPaperCtrl extends Controller
     }
 
 
-    public function printWorkingPaper($BrCode,  $acctcode,  $year, $month)
+    public function printWorkingPaper($brcode,  $acctcode,  $year, $month)
     {
         $libraries = new LibrariesCtrl();
         $date_helper = new DateHelperCtrl();
 
         $advances = array();
 
-        $branch_details = $libraries->getBranchDetails(trim($BrCode));
+        $branch_details = $libraries->getBranchDetails(trim($brcode));
         $account_details = $libraries->getAccountDetails(trim($acctcode));
 
         $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $month, 'yr' => $year]);
 
         $header = (object) [
-            'branch_code' => trim($BrCode),
+            'branch_code' => trim($brcode),
             'branch_location' => $branch_details->BrLoc,
             'branch_address' => $branch_details->BrAddress,
             'acctcode' => trim($acctcode),
@@ -128,6 +128,10 @@ class WorkingPaperCtrl extends Controller
 
         $Employees = $this->getEmployeeData($header);
 
+        if(count($Employees) == 0) {
+            return response()->json(['message' => 'No data found.'],400);
+        }
+        
         //get advances of employees
         foreach ($Employees as $value) {
             if ($value['empid'] != '') {
