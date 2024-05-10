@@ -8,6 +8,7 @@ use App\Models\Finance\tFin_Gl;
 use App\Models\Finance\tFin_GlTrans;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\LBCoa;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
@@ -597,7 +598,24 @@ class StatementOfIncome extends Controller
         }
         if (count($disarray) != 0) {
             // Data needed for print
-            return response()->json($disarray);
+            // return response()->json($disarray);
+
+            // palagay po ako
+            $head = (object) [
+                'branch_code' => trim($request->brcode),
+                // 'branch_location' => branch location,
+                // 'date_from' => date from,
+                // 'date_to' => date to,
+                // 'previousactual' => previousactual
+                // 'draft' => draft,
+            ];
+
+            $pdf = Pdf::loadView(
+                'Finance.PrintingForms.StatementOfIncome.statement-of-income',
+                ['header' => $head, 'body' => $disarray]
+            )->setPaper('legal', 'landscape');
+
+            return $pdf->stream('statement-of-income_' . $currentMonth . "_" . $currentYear . ".pdf");
         } else {
             // No Data Found
         }

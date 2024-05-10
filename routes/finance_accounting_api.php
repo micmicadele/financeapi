@@ -56,14 +56,14 @@ Route::group(
 Route::group(
     ['prefix' => 'fs'],
     function () {
-
     }
 );
 Route::group(['prefix' => 'fs'], function () {
+    // statement of income
     Route::get('/income_statement', [StatementOfIncome::class, 'getAllData']);
     Route::get('/income_statement/print', [StatementOfIncome::class, 'printData']);
 
-//UGP Analysis
+    //UGP Analysis
     Route::get('extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
 
     //GL
@@ -73,5 +73,4 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/addEntry', [GeneralLedgerTransaction::class, 'addEntry']);
     Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
     Route::get('/printGL/{brcode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
-
 });
