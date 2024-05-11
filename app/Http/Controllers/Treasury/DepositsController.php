@@ -212,14 +212,19 @@ class DepositsController extends Controller
 
         $array = [];
         foreach ($banks as $bank) {
-            $dvTotal = DVCheckData::where('checkstatus', 2)
-                ->where('accountnumber', $bank->acctnumber)
-                ->where('checkdate', '<=', $currentDate)
-                ->sum('checkamount');
+            $dvTotal = DVCheckData::where('tDvChkData.checkstatus', 2)
+                ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                ->where('tDvChkData.accountnumber', $bank->acctnumber)
+            // ->where('tDvChkData.checkdate', '<=', $currentDate)
+                ->where('tDvChkData.brcode', '=', $bank->brcode)
+                ->where('tDVHead.brcode', '=', $bank->brcode)
+                ->whereRaw("tDVHead.particulars NOT LIKE '%fund transfer%'")
+                ->sum('tDvChkData.checkamount');
 
             $releasedTotal = DVCheckData::where('checkstatus', 1)
                 ->where('accountnumber', $bank->acctnumber)
                 ->where('checkdate', '<=', $currentDate)
+                ->where('tDvChkData.brcode', '=', $bank->brcode)
                 ->sum('checkamount');
 
             //working 03-19-24
@@ -230,9 +235,14 @@ class DepositsController extends Controller
             // // ->where('checkdate', '<=', $currentDate)
             //     ->sum('checkamount');
 
-            $intransitFunds = FundTransfer::where('status', '=', 1)
-                ->where('accountnumber_from', $bank->acctnumber)
-                ->sum('check_amount');
+            $intransitFunds = DVCheckData::where('tDvChkData.checkstatus', 2)
+                ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                ->where('tDvChkData.accountnumber', $bank->acctnumber)
+            // ->where('tDvChkData.checkdate', '<=', $currentDate)
+                ->where('tDvChkData.brcode', '=', $bank->brcode)
+                ->where('tDVHead.brcode', '=', $bank->brcode)
+                ->whereRaw("tDVHead.particulars LIKE '%fund transfer%'")
+                ->sum('tDvChkData.checkamount');
 
             // $intransitFunds = DVCheckData::join('tDVHead', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
             //     ->where('accountnumber', $bank->acctnumber)
