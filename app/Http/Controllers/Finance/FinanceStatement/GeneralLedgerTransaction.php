@@ -18,6 +18,7 @@ use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\Finance\TFINGeneralLedger;
 use App\Models\Libraries\Finance\TFINBudget;
 use App\Models\Libraries\Finance\TFINTemp;
+use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
 use Carbon\Carbon;
@@ -394,12 +395,13 @@ class GeneralLedgerTransaction extends Controller
         return response()->json($data);
     }
 
-    public function print($brcode, $dateFrom, $dateTo)
+    public function print($BrCode, $dateFrom, $dateTo)
     {
         ///Chart of Accounts
         $coaarray = [];
         $disarray = [];
         $cutoffdate = Carbon::parse($dateFrom)->startOfMonth()->toDateString();
+        $address = LBBranch::select('BrLoc', 'BrAddress')->where('BrCode', '=', $BrCode)->get();
 
         $coaarray = lbCoA::select('acctcode', 'acctname')
             ->orderBy('acctcode')
@@ -431,7 +433,7 @@ class GeneralLedgerTransaction extends Controller
 
             //BEGINNING BALANCE
             $balance = TFINGeneralLedger::select('debit', 'credit')
-                ->where('brcode', '=', $brcode)
+                ->where('brcode', '=', $BrCode)
                 ->where('acctcode', '=', $row['acctcode'])
                 ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
                 ->first();
@@ -462,10 +464,10 @@ class GeneralLedgerTransaction extends Controller
             }
 
             //DV Entry
-            if ($brcode == "011") {
+            if ($BrCode == "011") {
                 $disbrcode = ['001', '011'];
             } else {
-                $disbrcode = [$brcode];
+                $disbrcode = [$BrCode];
             }
 
             //DVHEAD
@@ -508,10 +510,10 @@ class GeneralLedgerTransaction extends Controller
             }
 
             //JV Entry
-            if ($brcode == "011") {
+            if ($BrCode == "011") {
                 $disbrcode = ['001', '011'];
             } else {
-                $disbrcode = [$brcode];
+                $disbrcode = [$BrCode];
             }
             //Head
             $jvHead = tJvDvHead::select('jvnumber', 'bookdate', 'particulars')
@@ -554,7 +556,7 @@ class GeneralLedgerTransaction extends Controller
 
             ///Head
             $crjHead = tCrjHead::select('crjnumber', 'datefrom', 'particulars')
-                ->where('brcode', '=', $brcode)
+                ->where('brcode', '=', $BrCode)
                 ->where('cancelled', '=', 0)
                 ->where('datefrom', '=', $dateFrom)
                 ->where('dateto', '=', $dateTo)
@@ -562,7 +564,7 @@ class GeneralLedgerTransaction extends Controller
 
             ///Body
             $crjBody = tCrjBody::select('credit', 'debit', 'crjnumber')
-                ->where('brcode', '=', $brcode)
+                ->where('brcode', '=', $BrCode)
                 ->where('acctcode', '=', $row['acctcode'])
                 ->get();
             foreach ($crjHead as $head) {
@@ -594,14 +596,14 @@ class GeneralLedgerTransaction extends Controller
 
             //Head
             $sjHead = tSjHead::select('sjnumber', 'datefrom', 'particulars')
-                ->where('brcode', '=', $brcode)
+                ->where('brcode', '=', $BrCode)
                 ->where('cancelled', '=', 0)
                 ->where('datefrom', '=', $dateFrom)
                 ->where('dateto', '=', $dateTo)
                 ->get();
             //Body
             $sjBody = tSjBody::select('credit', 'debit', 'sjnumber')
-                ->where('brcode', '=', $brcode)
+                ->where('brcode', '=', $BrCode)
                 ->where('acctcode', '=', $row['acctcode'])
                 ->get();
 
@@ -631,10 +633,10 @@ class GeneralLedgerTransaction extends Controller
 
             ///CRB
 
-            if ($brcode == '011') {
+            if ($BrCode == '011') {
                 $disbrcode = ['001', '011'];
             } else {
-                $disbrcode = $brcode;
+                $disbrcode = $BrCode;
             }
             ///checkData
             $checkData = DVCheckData::select('bank', 'checkdate', 'checknumber', 'checkamount', 'accountnumber')
