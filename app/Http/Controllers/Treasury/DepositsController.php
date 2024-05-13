@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Bank;
 use App\Models\Deposits;
 use App\Models\Treasury\DVCheckData;
-use App\Models\Treasury\FundTransfer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -301,9 +300,18 @@ class DepositsController extends Controller
             //     ->where('tDvBody.debit', '>', 0)
             //     ->sum('tDvBody.debit');
 
-            $intransitFundsReceiver = FundTransfer::where('status', '=', 2)
-                ->where('accountnumber_to', $bank->acctnumber)
-                ->sum('check_amount');
+            // $intransitFundsReceiver = FundTransfer::where('status', '=', 2)
+            //     ->where('accountnumber_to', $bank->acctnumber)
+            //     ->sum('check_amount');
+
+            $intransitFundsReceiver = DVCheckData::where('tDvChkData.checkstatus', 5)
+                ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                ->where('tDvChkData.accountnumber', $bank->acctnumber)
+            // ->where('tDvChkData.checkdate', '<=', $currentDate)
+                ->where('tDvChkData.brcode', '=', $bank->brcode)
+                ->where('tDVHead.brcode', '=', $bank->brcode)
+                ->whereRaw("tDVHead.particulars LIKE '%fund transfer%'")
+                ->sum('tDvChkData.checkamount');
 
             $array[] = [
                 "AcctCode" => $bank->acctcode,

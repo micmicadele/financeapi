@@ -207,14 +207,36 @@ class CheckController extends Controller
         //     ->orderBy('tDvHead.dvdate', 'desc')
         //     ->get();
 
-        $intransitFundsReceiver = FundTransfer::select('check_amount as checkamount', 'check_date as checkdate', 'check_number as checknumber', 'particulars', 'accountnumber_to as accountnumber', 'accountnumber_from', 'accountnumber_to', 'bankname_from', 'bankname_to', 'status', 'id')
+        // $intransitFundsReceiver = FundTransfer::select('check_amount as checkamount', 'check_date as checkdate', 'check_number as checknumber', 'particulars', 'accountnumber_to as accountnumber', 'accountnumber_from', 'accountnumber_to', 'bankname_from', 'bankname_to', 'status', 'id')
 
-        // ->where('status', '=', '1')
-            ->where('accountnumber_to', '=', $request->accountnumber)
+        // // ->where('status', '=', '1')
+        //     ->where('accountnumber_to', '=', $request->accountnumber)
+        //     ->get();
+
+        $brcode = $request->brcode;
+        $check = DVCheckData::select(
+            'tDvChkData.accountnumber',
+            'tDvChkData.checkstatus',
+            'tDvChkData.checkdate',
+            'tDvChkData.checkamount',
+            'tDvChkData.dvnumber',
+            'tDvChkData.checknumber',
+            'tDvHead.particulars',
+            'tDvHead.brcode'
+        )
+            ->join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode)
+                    ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+            })
+            ->where('tDvChkData.accountnumber', '=', $request->accountnumber)
+            ->where('tDvChkData.checkstatus', '=', 5)
+            ->where('tDvChkData.brcode', '=', $brcode)
+            ->orderBy('tDvChkData.uid', 'DESC')
             ->get();
 
-        if (count($intransitFundsReceiver) > 0) {
-            return response()->json($intransitFundsReceiver);
+        if (count($check) > 0) {
+            return response()->json($check);
         }
         return response()->json(['message' => 'No Record Found'], 400);
     }
