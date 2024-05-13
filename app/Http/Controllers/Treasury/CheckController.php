@@ -13,6 +13,24 @@ class CheckController extends Controller
 {
     //
 
+    public function transferCheck($id, $brcode)
+    {
+
+        $check = DVCheckData::select('tDvChkData.accountnumber', 'tDvChkData.checkstatus', 'tDvChkData.checkdate', 'tDvChkData.checkamount', 'tDvChkData.dvnumber', 'tDvChkData.checknumber', 'tDVBody.acctcode', 'tDvChkData.brcode', 'tDvChkData.accountnumber', 'tDVHead.particulars')
+            ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
+            ->join('tDVBody', 'tDVBody.dvnumber', '=', 'tDvChkData.dvnumber')
+            ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'tDVBody.acctcode')
+            ->where('tDvChkData.checknumber', '=', $id)
+        // ->where('trea_tbl_banks.brcode', '=', $brcode)
+
+            ->first();
+
+        if ($check) {
+            return response()->json($check);
+        }
+        return response()->json(['message' => 'No Record Found'], 400);
+    }
+
     public function getCheck($id)
     {
         $check = DVCheckData::select('accountnumber', 'checkstatus', 'checkdate', 'checkamount', 'dvnumber')
@@ -25,12 +43,33 @@ class CheckController extends Controller
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
-    public function getChecks($id)
+    public function getChecks($id, $brcode)
     {
-        $check = DVCheckData::select('accountnumber', 'checknumber', 'checkstatus', 'checkdate', 'checkamount', 'dvnumber')
+        // $check = DVCheckData::select('accountnumber', 'checknumber', 'checkstatus', 'checkdate', 'checkamount', 'dvnumber', 'brcode')
 
-            ->where('checkstatus', '=', 1)
-            ->where('accountnumber', '=', $id)
+        //     ->where('checkstatus', '=', 1)
+        //     ->where('accountnumber', '=', $id)
+        //     ->get();
+
+        $check = DVCheckData::select(
+            'tDvChkData.accountnumber',
+            'tDvChkData.checkstatus',
+            'tDvChkData.checkdate',
+            'tDvChkData.checkamount',
+            'tDvChkData.dvnumber',
+            'tDvChkData.checknumber',
+            'tDvHead.particulars',
+            'tDvHead.brcode'
+        )
+            ->join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode);
+
+            })
+            ->where('tDvChkData.accountnumber', '=', $id)
+            ->where('tDvChkData.checkstatus', '=', 1)
+            ->where('tDvChkData.brcode', '=', $brcode)
+            ->orderBy('tDvChkData.uid', 'DESC')
             ->get();
 
         if ($check) {
@@ -39,20 +78,71 @@ class CheckController extends Controller
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
-    public function getDisbursements($id)
+    public function getDisbursements($id, $brcode)
     {
+        set_time_limit(0);
         $currentDate = Carbon::now()->format('Y-m-d');
 
-        $disbursement = DVCheckData::select('accountnumber', 'checkstatus', 'checkdate', 'checkamount', 'dvnumber', 'checknumber')
-            ->where('accountnumber', '=', $id)
-            ->where('checkstatus', '=', 2)
-        // ->where('checkdate', '<=', $currentDate)
-            ->orderBy('uid', 'DESC')
+        /**Working but slow */
+        // $disbursement = DVCheckData::select('tDvChkData.accountnumber', 'tDvChkData.checkstatus', 'tDvChkData.checkdate', 'tDvChkData.checkamount', 'tDvChkData.dvnumber', 'tDvChkData.checknumber')
+        //     ->where('tDvChkData.accountnumber', '=', $id)
+        //     ->where('tDvChkData.checkstatus', '=', 2)
+        //     ->where('tDvChkData.brcode', '=', $brcode)
+        //     ->orderBy('tDvChkData.uid', 'DESC')
+        //     ->get();
+
+        // $array = [];
+
+        // if (count($disbursement) > 0) {
+
+        //     foreach ($disbursement as $data) {
+        //         $head = DVHead::select('tDvHead.particulars', 'tDvHead.dvnumber', 'tDvHead.brcode')
+        //             ->where('tDvHead.brcode', '=', $brcode)
+        //             ->whereRaw("tDvHead.particulars NOT LIKE '%fund transfer%'")
+        //             ->where('tDvHead.dvnumber', '=', $data->dvnumber)
+        //             ->first();
+        //         if ($head) {
+        //             $array[] = [
+        //                 'parcilulars' => $head->particulars,
+        //                 'brcode' => $brcode,
+        //                 'accountnumber' => $data->accountnumber,
+        //                 'checkstatus' => $data->checkstatus,
+        //                 'checkamount' => $data->checkamount,
+        //                 'dvnumber' => $data->dvnumber,
+        //                 'checknumber' => $data->checknumber,
+        //                 'checkdate' => $data->checkdate,
+        //             ];
+
+        //         }
+        //     }
+
+        //     return response()->json($array);
+        // }
+        $disbursement = DVCheckData::select(
+            'tDvChkData.accountnumber',
+            'tDvChkData.checkstatus',
+            'tDvChkData.checkdate',
+            'tDvChkData.checkamount',
+            'tDvChkData.dvnumber',
+            'tDvChkData.checknumber',
+            'tDvHead.particulars',
+            'tDvHead.brcode'
+        )
+            ->join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode)
+                    ->whereRaw("tDvHead.particulars NOT LIKE '%fund transfer%'");
+            })
+            ->where('tDvChkData.accountnumber', '=', $id)
+            ->where('tDvChkData.checkstatus', '=', 2)
+            ->where('tDvChkData.brcode', '=', $brcode)
+            ->orderBy('tDvChkData.uid', 'DESC')
             ->get();
 
         if (count($disbursement) > 0) {
             return response()->json($disbursement);
         }
+
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
@@ -67,10 +157,32 @@ class CheckController extends Controller
         //     ->where('tDVHead.brcode', $request->brcode)
         //     ->get();
 
-        $check = FundTransfer::select('check_amount as checkamount', 'check_date as checkdate', 'check_number as checknumber', 'particulars', 'accountnumber_to as accountnumber', 'accountnumber_from', 'accountnumber_to', 'bankname_from', 'bankname_to', 'status', 'id')
+        // $check = FundTransfer::select('check_amount as checkamount', 'check_date as checkdate', 'check_number as checknumber', 'particulars', 'accountnumber_to as accountnumber', 'accountnumber_from', 'accountnumber_to', 'bankname_from', 'bankname_to', 'status', 'id')
 
-            ->where('status', '=', '1')
-            ->where('accountnumber_from', '=', $request->accountnumber)
+        //     ->where('status', '=', '1')
+        //     ->where('accountnumber_from', '=', $request->accountnumber)
+        //     ->get();
+        // return $request->all();
+        $brcode = $request->brcode;
+        $check = DVCheckData::select(
+            'tDvChkData.accountnumber',
+            'tDvChkData.checkstatus',
+            'tDvChkData.checkdate',
+            'tDvChkData.checkamount',
+            'tDvChkData.dvnumber',
+            'tDvChkData.checknumber',
+            'tDvHead.particulars',
+            'tDvHead.brcode'
+        )
+            ->join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode)
+                    ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+            })
+            ->where('tDvChkData.accountnumber', '=', $request->accountnumber)
+            ->where('tDvChkData.checkstatus', '=', 2)
+            ->where('tDvChkData.brcode', '=', $brcode)
+            ->orderBy('tDvChkData.uid', 'DESC')
             ->get();
 
         if (count($check) > 0) {
@@ -95,14 +207,36 @@ class CheckController extends Controller
         //     ->orderBy('tDvHead.dvdate', 'desc')
         //     ->get();
 
-        $intransitFundsReceiver = FundTransfer::select('check_amount as checkamount', 'check_date as checkdate', 'check_number as checknumber', 'particulars', 'accountnumber_to as accountnumber', 'accountnumber_from', 'accountnumber_to', 'bankname_from', 'bankname_to', 'status', 'id')
+        // $intransitFundsReceiver = FundTransfer::select('check_amount as checkamount', 'check_date as checkdate', 'check_number as checknumber', 'particulars', 'accountnumber_to as accountnumber', 'accountnumber_from', 'accountnumber_to', 'bankname_from', 'bankname_to', 'status', 'id')
 
-        // ->where('status', '=', '1')
-            ->where('accountnumber_to', '=', $request->accountnumber)
+        // // ->where('status', '=', '1')
+        //     ->where('accountnumber_to', '=', $request->accountnumber)
+        //     ->get();
+
+        $brcode = $request->brcode;
+        $check = DVCheckData::select(
+            'tDvChkData.accountnumber',
+            'tDvChkData.checkstatus',
+            'tDvChkData.checkdate',
+            'tDvChkData.checkamount',
+            'tDvChkData.dvnumber',
+            'tDvChkData.checknumber',
+            'tDvHead.particulars',
+            'tDvHead.brcode'
+        )
+            ->join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode)
+                    ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+            })
+            ->where('tDvChkData.accountnumber', '=', $request->accountnumber)
+            ->where('tDvChkData.checkstatus', '=', 5)
+            ->where('tDvChkData.brcode', '=', $brcode)
+            ->orderBy('tDvChkData.uid', 'DESC')
             ->get();
 
-        if (count($intransitFundsReceiver) > 0) {
-            return response()->json($intransitFundsReceiver);
+        if (count($check) > 0) {
+            return response()->json($check);
         }
         return response()->json(['message' => 'No Record Found'], 400);
     }
