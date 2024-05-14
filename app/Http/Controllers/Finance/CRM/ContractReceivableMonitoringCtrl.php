@@ -2537,6 +2537,11 @@ class ContractReceivableMonitoringCtrl extends Controller
             return response()->json(['message' => 'No Record Found!'], 400);
         }
 
+        $branch = LBBranch::select('brcode', 'brloc')
+        // ->where('brcode', $brcode)
+            ->get();
+        return checker($branch);
+
         if ($empid == 168) {
             $branch = LBBranch::select('brcode', 'brloc')
                 ->whereIn('brcode', ['004', '019'])
@@ -3467,8 +3472,6 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->where('BrCode', $brcode)
             ->first();
 
-
-
         $crj = CRJHead::select('fin_tbl_crjhead.contractnumber as cn')
             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot_detail.headuid')
             ->where('fin_tbl_crjhead.brcode', $brcode)
@@ -3492,7 +3495,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $contno = trim($data->cn);
 
                 $result = CRM::select('EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
-                    // ->where('BookCode', $brcode)
+                // ->where('BookCode', $brcode)
                     ->where('BrCode', $brcode)
 
                     ->where('ContNumber', $contno)
@@ -3550,7 +3553,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $crm = CRM::select('ContNumber as cn', 'EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
             ->distinct()
             ->where('BookCode', $brcode)
-            // ->where('BrCode', $brcode)
+        // ->where('BrCode', $brcode)
             ->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->where('ContStatus', '!=', 'Cancelled')
