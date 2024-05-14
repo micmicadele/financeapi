@@ -20,6 +20,7 @@ use App\Models\Libraries\Finance\TFINBudget;
 use App\Models\Libraries\Finance\TFINTemp;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use DB;
 use Exception;
@@ -91,7 +92,6 @@ class GeneralLedgerTransaction extends Controller
                 $sql2 = TFINGLTrans::select('brcode')->where('brcode', '=', $request->brcode)->get();
 
                 if ($sql2->count() <= 0) {
-
                 } else {
                     return response()->json(['message' => 'Not Posted']);
                 }
@@ -167,7 +167,6 @@ class GeneralLedgerTransaction extends Controller
                     ]);
                     DB::commit();
                     return response()->json(['message' => 'Ledger successfully added!']);
-
                 } catch (QueryException $e) {
                     DB::rollBack();
                     return response()->json([
@@ -202,7 +201,6 @@ class GeneralLedgerTransaction extends Controller
                     'message' => 'error' . $e->getMessage()
                 ]);
             }
-
         }
 
         //Delete
@@ -272,7 +270,6 @@ class GeneralLedgerTransaction extends Controller
             }
         }
         return response()->json($tFinGLTrans);
-
     }
 
     public function update(Request $request)
@@ -417,7 +414,6 @@ class GeneralLedgerTransaction extends Controller
                 "acctcode" => $xacctcode,
                 "acctname" => $xacctname
             ];
-
         }
 
         if (count($coaarray) <= 0) {
@@ -504,7 +500,6 @@ class GeneralLedgerTransaction extends Controller
                     }
                     $endval = 'yes';
                 }
-
             }
 
             //JV Entry
@@ -683,7 +678,22 @@ class GeneralLedgerTransaction extends Controller
                     "credit" => ""
                 ];
             }
-            return response()->json($disarray);
+
+            // return response()->json($disarray);
+
+            $header = (object) [
+                'branch_code' => trim($request->brcode),
+                // 'branch_location' => branch location,
+                // 'date_from' => date from,
+                // 'date_to' => date to,
+            ];
+
+            $pdf = Pdf::loadView(
+                'Finance.PrintingForms.GeneralLedgerTransaction.statement-of-income',
+                ['header' => $header, 'body' => $disarray]
+            )->setPaper('legal', 'landscape');
+
+            return $pdf->stream('statement-of-income_' . $cutoffdate . ".pdf");
         }
 
         return response()->json([$disarray, '']);
