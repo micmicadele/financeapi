@@ -18,15 +18,16 @@ use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\Finance\TFINGeneralLedger;
 use App\Models\Libraries\Finance\TFINBudget;
 use App\Models\Libraries\Finance\TFINTemp;
+use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
-use DB;
 use Exception;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ResponseSequence;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Psy\Command\WhereamiCommand;
 use Symfony\Component\HttpFoundation\Test\Constraint\ResponseCookieValueSame;
 
@@ -398,6 +399,7 @@ class GeneralLedgerTransaction extends Controller
         $disarray = [];
         $cutoffdate = Carbon::parse($dateFrom)->startOfMonth()->toDateString();
 
+        $branch = LBBranch::select('BrLoc', 'BrAddress')->where('brcode', $brcode)->first();
         $coaarray = lbCoA::select('acctcode', 'acctname')
             ->orderBy('acctcode')
             ->distinct()
@@ -682,10 +684,10 @@ class GeneralLedgerTransaction extends Controller
             // return response()->json($disarray);
 
             $header = (object) [
-                'branch_code' => trim($request->brcode),
-                // 'branch_location' => branch location,
-                // 'date_from' => date from,
-                // 'date_to' => date to,
+                'branch_location' => trim($branch->BrLoc),
+                'branch_address' => trim($branch->BrAddress),
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
             ];
 
             $pdf = Pdf::loadView(

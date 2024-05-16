@@ -60,8 +60,8 @@ Route::group(
 );
 Route::group(['prefix' => 'fs'], function () {
     // statement of income
-    Route::get('/income_statement', [StatementOfIncome::class, 'getAllData']);
-    Route::get('/income_statement/print', [StatementOfIncome::class, 'printData']);
+    Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
+    Route::get('/income_statement/print/{acctcode}/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
 
     //UGP Analysis
     Route::get('extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
