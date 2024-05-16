@@ -238,16 +238,16 @@ class DepositsController extends Controller
 
             })
 
-                ->join('tDvBody', function ($join) use ($brcode) {
-                    $join->on('tDvBody.dvnumber', '=', 'tDvChkData.dvnumber')
-                        ->where('tDvBody.brcode', '=', $brcode);
+            // ->join('tDvBody', function ($join) use ($brcode) {
+            //     $join->on('tDvBody.dvnumber', '=', 'tDvChkData.dvnumber')
+            //         ->where('tDvBody.brcode', '=', $brcode);
 
-                })
+            // })
 
                 ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
                 ->where('tDvChkData.checkstatus', '=', 1)
                 ->where('tDvChkData.brcode', '=', $brcode)
-                ->where('tDvBody.credit', '>', 0)
+            // ->where('tDvBody.debit', '>', 0)
 
                 ->orderBy('tDvChkData.uid', 'DESC')
                 ->sum('tDvChkData.checkamount');
@@ -400,6 +400,7 @@ class DepositsController extends Controller
                 'TotalReleasedCheck' => $releasedTotal,
                 'TotalIntransitFunds' => $intransitFunds,
                 'TotalIntransitReceivedFunds' => $intransitFundsReceiver,
+                'BankBalance' => ((float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal,
             ];
         }
 
