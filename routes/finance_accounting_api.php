@@ -6,7 +6,6 @@ use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
 use App\Http\Controllers\Finance\UGP\UGPController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
