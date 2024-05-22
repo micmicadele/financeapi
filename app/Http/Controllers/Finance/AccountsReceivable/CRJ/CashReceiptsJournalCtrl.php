@@ -268,7 +268,6 @@ class CashReceiptsJournalCtrl extends Controller
                     $crjheadareaid = trim($rsareaidhead->fields["areaid"]);
                 }
             } else if ($refdoc == 1) {
-                // TODO continue
                 $uidcontnum = $refnum;
 
                 $rsareaidhead = DB::connections($db)
@@ -345,7 +344,6 @@ class CashReceiptsJournalCtrl extends Controller
                 'areaid' => $crjheadareaid
             ];
 
-            // TODO continue
             try {
                 CRJHead::create($data);
             } catch (QueryException $e) {
@@ -385,7 +383,6 @@ class CashReceiptsJournalCtrl extends Controller
                     ->where('refnumber', '=', $ornumber)
                     ->get();
 
-                // TODO continue
                 if ($rs1->count() > 0) {
                     $cib = 0;
                     $insurance = 0;
@@ -504,7 +501,6 @@ class CashReceiptsJournalCtrl extends Controller
                                     'message' => 'Error: ' . $e->getMessage()
                                 ], 400);
                             }
-                            // TODO continue
                             //-- CRJ Lot detail
                             foreach ($rslots as $lot) {
                                 $lotcount++;
@@ -538,7 +534,6 @@ class CashReceiptsJournalCtrl extends Controller
                                     $share2 += $breakdown2;
                                     $breakdown2 = 0;
                                 }
-                                // TODO continue
                                 if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
                                 if (is_nan($share1) == 1) $share1 = 0;
                                 if (is_nan($share2) == 1) $share2 = 0;
@@ -1009,7 +1004,6 @@ class CashReceiptsJournalCtrl extends Controller
                             }
                         }
                     }
-                    // TODO continue
                     //-- EPI - Principal
                     if ($plan1 != 0) {
                         $data = [];
@@ -1238,7 +1232,6 @@ class CashReceiptsJournalCtrl extends Controller
                     }
                 }
                 $rs1 = null;
-                // TODO continue
                 //-- Check if total credit = ledger credit
                 $ledger_cr = round($credit + $insurance + $plan1 + $plan2 + $dp1 + $dp2 + $fp1 + $fp2 + $ins1 + $ins2 + $cash1 + $cash2, 2);
                 $ledger_dr = round($cib + $debit, 2);
