@@ -10,6 +10,7 @@ use App\Models\Finance\CancelContract;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJSundries;
+use App\Models\Finance\JVDvAr;
 use App\Models\Finance\lbBranchLotArea;
 use App\Models\Finance\SJHead;
 use App\Models\Finance\tAtNeed;
@@ -1592,45 +1593,44 @@ class CashReceiptsJournalCtrl extends Controller
     public function postCrj(Request $request)
     {
         $selectedDate = new DateHelperCtrl();
-
         $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
 
-        $curr_year = date("Y", strtotime($date_periods->start_period));
+        $brcode = $request->brcode;
+        $date1 = $date_periods->start_period;
+        $date2 = $date_periods->ende_period;
+        $ordate1 = [$date1, $date2];
+        $postedby = $request->wc_empid . " [" . date("mdYHi") . "]";
+        $jvno1 = date("Y-m", strtotime($date1)) . "-01";
+        $jvno2 = date("Y-m", strtotime($date2)) . "-03";
         $today = date("m/d/Y");
-        $monthof = date("F Y", strtotime($date_periods->start_period));
+        $monthof = date("F Y", strtotime($_POST["date1"]));
+        $encoded = $request->wc_empid . " [" . date("mdYHi") . "]";
 
-        $postedby = $_SESSION['wc_empid'] . " [" . date("mdYHi") . "]";
-        $jvno1 = date("Y-m", strtotime($date_periods->start_period)) . "-01";
-        $jvno2 = date("Y-m", strtotime($date_periods->start_period)) . "-03";
-        $encoded = $_SESSION["wc_empid"] . " [" . date("mdYHi") . "]";
-
-        $rschk = DB::table('tjvdvhead')->where('brcode', $request->brcode)->where('jvnumber', [$jvno1, $jvno2])->select();
+        $rschk = tJvDvHead::where('brcode', $brcode)
+            ->where('jvnumber', [$jvno1, $jvno2])
+            ->get();
         if (!$rschk) {
-            return response()->json(['message' => "ERROR: Either JV # $jvno1 OR $jvno2 exists!"], 200);
+            return response()->json([
+                'message' => "ERROR: Either JV # $jvno1 OR $jvno2 exists!"
+            ], 200);
         }
-
-        $rschk = null;
 
         DB::beginTransaction();
 
+        $data = [
+            'posted' => 1,
+            'postedBy' => $postedby
+        ];
         try {
-            DB::table('fin_tbl_crjhead')
-                ->where('brcode', $request->brcode)
-                ->whereBetween('ordate', [$date_periods->start_period, $date_periods->end_period])
-                ->update([
-                    'posted' => 1,
-                    'postedBy' => $postedby
-                ]);
-
-            DB::commit();
-            return response()->json(['message' => "Saving has been successful!"]);
+            CRJHead::where('brcode', $brcode)
+                ->whereBetween('ordate', $ordate1)
+                ->update($data);
         } catch (QueryException $e) {
             // Something went wrong with the query
             DB::rollback();
             return response()->json([
-                'success' => false,
                 'message' => 'Error: ' . $e->getMessage()
-            ]);
+            ], 200);
         }
 
         //Create JV
@@ -1638,38 +1638,61 @@ class CashReceiptsJournalCtrl extends Controller
         $sign2 = "";
         $sign3 = "";
 
-        $rssign = DB::table('tjvdvhead')
-            ->where('brcode', $request->brcode)
+        $rssign = tJvDvHead::select('preparedby', 'checkedby', 'approvedby')
+            ->where('brcode', $brcode)
             ->orderByDesc('jvdate')
-            ->select(['preparedby', 'checkedby', 'approvedby'])
             ->first();
 
-        if ($rssign !== null) {
+        if ($rssign->count() > 0) {
             $sign1 = trim(strtoupper($rssign->fields["preparedby"]));
             $sign2 = trim(strtoupper($rssign->fields["checkedby"]));
             $sign3 = trim(strtoupper($rssign->fields["approvedby"]));
         }
 
-        //-- JV -> 0
+        //-- JV -> 01
         $finTblCrjJventry = DB::table('fin_tbl_crj_jventry')
-            ->where('bookcode', $request->brcode)
-            ->where('date1', $date_periods->start_period)
-            ->where('date2', $date_periods->end_period)
+            ->where('bookcode', $brcode)
+            ->where('date1', $date1)
+            ->where('date2', $date2)
             ->where('jvno', $jvno1);
 
-        if ($finTblCrjJventry !== null) {
-            tJvDvHead::create([
-                'brcode' => $request->brcode,
+        if ($finTblCrjJventry->count() > 0) {
+            //-- Head
+            $data = [
+                'brcode' => $brcode,
                 'jvnumber' => $jvno1,
-                'bookdate' => $date_periods->end_period,
+                'bookdate' => $date2,
                 'jvdate' => $today,
                 'particulars' => "Realization of gross profit for the month of $monthof",
+                'dvnumber' => '',
+                'dmnumber' => 0,
+                'dvamount' => 0,
+                'cancelled' => 0,
+                'posted' => 0,
+                'bank' => '',
+                'acctno' => '',
+                'checkno' => '',
                 'preparedby' => $sign1,
                 'checkedby' => $sign2,
                 'approvedby' => $sign3,
                 'encoded' => $encoded,
-            ]);
+                'edited' => '',
+                'remarks' => '',
+                'dvbrcode' => '',
+                'transtype' => '',
+                'canceldv' => '',
+            ];
+            try {
+                tJvDvHead::create($data);
+            } catch (QueryException $e) {
+                // Something went wrong with the query
+                DB::rollback();
+                return response()->json([
+                    'message' => 'Error: ' . $e->getMessage()
+                ], 400);
+            }
 
+            //-- Body
             $arr = [];
             foreach ($finTblCrjJventry as $row) {
                 $found = "no";
@@ -1685,7 +1708,12 @@ class CashReceiptsJournalCtrl extends Controller
                     }
                 }
                 if ($found == "no") {
-                    $arr[] = array("acctcode" => $acctcode, "acctname" => $acctname, "debit" => $debit, "credit" => $credit);
+                    $arr[] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
                 }
             }
 
@@ -1695,41 +1723,60 @@ class CashReceiptsJournalCtrl extends Controller
                 $debit = $row["debit"];
                 $credit = $row["credit"];
 
-                tJvDvBody::create([
-                    'brcode' => $request->brcode,
+                $data = [
+                    'brcode' => $brcode,
                     'jvnumber' => $jvno1,
                     'acctcode' => $acctcode,
                     'acctname' => $acctname,
                     'debit' => $debit,
                     'credit' => $credit,
                     'remarks' => $encoded,
-                ]);
+                ];
+                try {
+                    tJvDvBody::create($data);
+                } catch (QueryException $e) {
+                    // Something went wrong with the query
+                    DB::rollback();
+                    return response()->json([
+                        'message' => 'Error: ' . $e->getMessage()
+                    ], 400);
+                }
 
                 //-- BodyAr
-                tJvDvAr::create([
-                    'brcode' => $request->brcode,
+                $data = [
+                    'brcode' => $brcode,
                     'jvnumber' => $jvno1,
                     'acctcode' => $acctcode,
                     'acctname' => $acctname,
                     'debit' => $debit,
                     'credit' => $credit,
-                ]);
+                ];
+                try {
+                    JVDvAr::create($data);
+                } catch (QueryException $e) {
+                    // Something went wrong with the query
+                    DB::rollback();
+                    return response()->json([
+                        'message' => 'Error: ' . $e->getMessage()
+                    ], 400);
+                }
             }
         }
 
         //-- JV -> 03
         $finTblCrjJventry = DB::table('fin_tbl_crj_jventry')
-            ->where('bookcode', $request->brcode)
-            ->where('date1', $date_periods->start_period)
-            ->where('date2', $date_periods->end_period)
-            ->where('jvno', $jvno2);
+            ->where('bookcode', $brcode)
+            ->where('date1', $date1)
+            ->where('date2', $date2)
+            ->where('jvno', $jvno2)
+            ->get();
 
-        if ($finTblCrjJventry !== null) {
+        if ($finTblCrjJventry->count() > 0) {
             //-- Head
-            tJvDvHead::create([
-                'brcode' => $request->brcode,
+            $data = [
+                'brcode' => $brcode,
                 'jvnumber' => $jvno1,
-                'bookdate' => $date_periods->end_period,
+                'bookdate' => $date2,
                 'jvdate' => $today,
                 'particulars' => "Realization of gross profit for the month of $monthof",
                 'dvnumber' => '',
@@ -1749,8 +1796,16 @@ class CashReceiptsJournalCtrl extends Controller
                 'dvbrcode' => '',
                 'transtype' => '',
                 'canceldv' => '',
-            ]);
-
+            ];
+            try {
+                tJvDvHead::create($data);
+            } catch (QueryException $e) {
+                // Something went wrong with the query
+                DB::rollback();
+                return response()->json([
+                    'message' => 'Error: ' . $e->getMessage()
+                ], 400);
+            }
             //-- Body
             $arr = [];
             foreach ($finTblCrjJventry as $row) {
@@ -1767,7 +1822,12 @@ class CashReceiptsJournalCtrl extends Controller
                     }
                 }
                 if ($found == "no") {
-                    $arr[] = array("acctcode" => $acctcode, "acctname" => $acctname, "debit" => $debit, "credit" => $credit);
+                    $arr[] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit,
+                    ];
                 }
             }
             foreach ($arr as $row) {
@@ -1776,52 +1836,79 @@ class CashReceiptsJournalCtrl extends Controller
                 $debit = $row["debit"];
                 $credit = $row["credit"];
 
-                tJvDvBody::create([
-                    'brcode' => $request->brcode,
+                $data = [
+                    'brcode' => $brcode,
                     'jvnumber' => $jvno2,
                     'acctcode' => $acctcode,
                     'acctname' => $acctname,
                     'debit' => $debit,
                     'credit' => $credit,
                     'remarks' => $encoded,
-                ]);
+                ];
+                try {
+                    tJvDvBody::create($data);
+                } catch (QueryException $e) {
+                    // Something went wrong with the query
+                    DB::rollback();
+                    return response()->json([
+                        'message' => 'Error: ' . $e->getMessage()
+                    ], 400);
+                }
 
-                tJvDvAr::create([
-                    'brcode' => $request->brcode,
+                $data = [
+                    'brcode' => $brcode,
                     'jvnumber' => $jvno2,
                     'acctcode' => $acctcode,
                     'acctname' => $acctname,
                     'debit' => $debit,
                     'credit' => $credit,
-                ]);
+                ];
+                try {
+                    JVDvAr::create($data);
+                } catch (QueryException $e) {
+                    // Something went wrong with the query
+                    DB::rollback();
+                    return response()->json([
+                        'message' => 'Error: ' . $e->getMessage()
+                    ], 400);
+                }
             }
         }
 
         //-- Update areaid if empty
-        $rsupdate = DB::table('fin_tbl_crjhead')
-            ->select('fin_tbl_crjhead.contractnumber as cotno', 'fin_tbl_crjhead.brcode', 'fin_tbl_crjhead.contractnumber', 'fin_tbl_crjlot_detail.areaid', 'fin_tbl_crjhead.ornumber')
-            ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.contractnumber', '=', 'fin_tbl_crjlot_detail.contractnumber')
-            ->whereBetween('ordate', [$date_periods->start_period, $date_periods->end_period])
-            ->whereNotNull('fin_tbl_crjhead.contractnumber')
-            ->whereNotNull('fin_tbl_crjlot_detail.areaid')
-            ->orWhereNull('fin_tbl_crjhead.areaid')
-            ->orderBy('fin_tbl_crjhead.contractnumber');
+        $rsupdate = CRJHead::leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.contractnumber', '=', 'fin_tbl_crjlot_detail.contractnumber')
+            ->select(
+                DB::raw('DISTINCT(fin_tbl_crjhead.contractnumber) as contno'),
+                'fin_tbl_crjhead.brcode',
+                'fin_tbl_crjhead.contractnumber',
+                'fin_tbl_crjlot_detail.areaid',
+                'fin_tbl_crjhead.ornumber'
+            )
+            ->whereBetween('ordate', $ordate1)
+            ->where('fin_tbl_crjhead.contractnumber', '<>', '')
+            ->where('fin_tbl_crjlot_detail.areaid', '<>', '')
+            ->where(function ($query) {
+                $query->whereNull('fin_tbl_crjhead.areaid')
+                    ->orWhere('fin_tbl_crjhead.areaid', '=', '');
+            })
+            ->orderBy('fin_tbl_crjhead.contractnumber')
+            ->get();
 
-        if ($rsupdate !== null) {
+        if ($rsupdate->count() > 0) {
             foreach ($rsupdate as $recarea) {
                 $xbrcode = trim($recarea["brcode"]);
                 $xcontno = trim($recarea["contno"]);
                 $xareaid = trim($recarea["areaid"]);
                 $xornumber = trim($recarea["ornumber"]);
 
-                DB::table('fin_tbl_crjhead')
-                    ->where('brcode', $xbrcode)
+                CRJHead::where('brcode', $xbrcode)
                     ->where('contractnumber', $xcontno)
                     ->where('ornumber', $xornumber)
                     ->update(['areaid' => $xareaid]);
             }
         }
 
+        DB::commit();
         return response()->json(['message' => "Please print JV No. $jvno1 and $jvno2"], 400);
     }
 
