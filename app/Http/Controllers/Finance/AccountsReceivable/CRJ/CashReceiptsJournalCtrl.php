@@ -31,7 +31,7 @@ use Illuminate\Mail\Mailables\Content;
 class CashReceiptsJournalCtrl extends Controller
 {
     //-- Check if previous data are posted
-    public function checkIfPosted(Request $request)
+    private function checkIfPosted(Request $request)
     {
         $selectedDate = new DateHelperCtrl();
 
@@ -81,6 +81,7 @@ class CashReceiptsJournalCtrl extends Controller
         $arr = [];
 
         //-- Check if previous data are posted
+        $this->checkIfPosted($request);
 
         //-- Begin
         $db = "IARS";
