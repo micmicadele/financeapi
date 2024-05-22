@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Treasury;
 use App\Http\Controllers\Controller;
 use App\Models\Bank;
 use App\Models\Deposits;
+use App\Models\Finance\DVBody;
 use App\Models\Treasury\DVCheckData;
-use App\Models\Treasury\FundTransfer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -208,19 +208,49 @@ class DepositsController extends Controller
         $banks = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber')
             ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber') // Group by the alias expression
             ->orderBy('BankName') // Order by the original column name 'acctname'
+        // ->where('acctname', '!=', 'tokwa')
+            ->where('acctcode', '!=', 'tokwa')
+            ->where('brcode', '!=', '999')
             ->get();
 
+        // return $banks;
         $array = [];
         foreach ($banks as $bank) {
-            $dvTotal = DVCheckData::where('checkstatus', 2)
-                ->where('accountnumber', $bank->acctnumber)
-                ->where('checkdate', '<=', $currentDate)
-                ->sum('checkamount');
+            $brcode = $bank->brcode;
+            $dvTotal = DVCheckData::where('tDvChkData.checkstatus', 2)
+                ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                ->where('tDvChkData.accountnumber', $bank->acctnumber)
+            // ->where('tDvChkData.checkdate', '<=', $currentDate)
+                ->where('tDvChkData.brcode', '=', $bank->brcode)
+                ->where('tDVHead.brcode', '=', $bank->brcode)
+                ->whereRaw("tDVHead.particulars NOT LIKE '%fund transfer%'")
+                ->sum('tDvChkData.checkamount');
 
-            $releasedTotal = DVCheckData::where('checkstatus', 1)
-                ->where('accountnumber', $bank->acctnumber)
-                ->where('checkdate', '<=', $currentDate)
-                ->sum('checkamount');
+            // $releasedTotal = DVCheckData::where('checkstatus', 1)
+            //     ->where('accountnumber', $bank->acctnumber)
+            // // ->where('checkdate', '<=', $currentDate)
+            //     ->where('tDvChkData.brcode', '=', $bank->brcode)
+            //     ->sum('checkamount');
+
+            $releasedTotal = DVCheckData::join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode);
+
+            })
+
+            // ->join('tDvBody', function ($join) use ($brcode) {
+            //     $join->on('tDvBody.dvnumber', '=', 'tDvChkData.dvnumber')
+            //         ->where('tDvBody.brcode', '=', $brcode);
+
+            // })
+
+                ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
+                ->where('tDvChkData.checkstatus', '=', 1)
+                ->where('tDvChkData.brcode', '=', $brcode)
+            // ->where('tDvBody.debit', '>', 0)
+
+                ->orderBy('tDvChkData.uid', 'DESC')
+                ->sum('tDvChkData.checkamount');
 
             //working 03-19-24
             // $intransitFunds = DVCheckData::join('tDVHead', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
@@ -230,9 +260,48 @@ class DepositsController extends Controller
             // // ->where('checkdate', '<=', $currentDate)
             //     ->sum('checkamount');
 
-            $intransitFunds = FundTransfer::where('status', '=', 1)
-                ->where('accountnumber_from', $bank->acctnumber)
-                ->sum('check_amount');
+            // $intransitFunds = DVCheckData::where('tDvChkData.checkstatus', 2)
+            //     ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
+            //     ->where('tDvChkData.accountnumber', $bank->acctnumber)
+            // // ->where('tDvChkData.checkdate', '<=', $currentDate)
+            //     ->where('tDvChkData.brcode', '=', $bank->brcode)
+            //     ->where('tDVHead.brcode', '=', $bank->brcode)
+            //     ->whereRaw("tDVHead.particulars LIKE '%fund transfer%'")
+            //     ->sum('tDvChkData.checkamount');
+
+            // $intransitFunds = DVBody::join('tDvHead', function ($join) use ($brcode) {
+            //     $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
+            //         ->where('tDvHead.brcode', '=', $brcode)
+            //         ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+            // })
+            //     ->join('tDvChkData', function ($join) use ($brcode) {
+            //         $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
+            //             ->where('tDvChkData.brcode', '=', $brcode);
+
+            //     })
+
+            //     ->where('tDvChkData.checkstatus', '=', 2)
+            //     ->where('tDVBody.acctcode', '=', $bank->acctcode)
+            //     ->where('tDVBody.credit', '>', 0)
+            //     ->where('tDVBody.brcode', '=', $brcode)
+            //     ->get();
+
+            $intransitFunds = DVBody::join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode)
+                    ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+            })
+                ->join('tDvChkData', function ($join) use ($brcode) {
+                    $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
+                        ->where('tDvChkData.brcode', '=', $brcode);
+
+                })
+
+                ->where('tDvChkData.checkstatus', '=', 2)
+                ->where('tDVBody.acctcode', '=', $bank->acctcode)
+                ->where('tDVBody.debit', '>', 0)
+                ->where('tDVBody.brcode', '=', $brcode)
+                ->sum('tDvChkData.checkamount');
 
             // $intransitFunds = DVCheckData::join('tDVHead', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
             //     ->where('accountnumber', $bank->acctnumber)
@@ -291,9 +360,35 @@ class DepositsController extends Controller
             //     ->where('tDvBody.debit', '>', 0)
             //     ->sum('tDvBody.debit');
 
-            $intransitFundsReceiver = FundTransfer::where('status', '=', 2)
-                ->where('accountnumber_to', $bank->acctnumber)
-                ->sum('check_amount');
+            // $intransitFundsReceiver = FundTransfer::where('status', '=', 2)
+            //     ->where('accountnumber_to', $bank->acctnumber)
+            //     ->sum('check_amount');
+
+            // $intransitFundsReceiver = DVCheckData::where('tDvChkData.checkstatus', 5)
+            //     ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
+            //     ->where('tDvChkData.accountnumber', $bank->acctnumber)
+            // // ->where('tDvChkData.checkdate', '<=', $currentDate)
+            //     ->where('tDvChkData.brcode', '=', $bank->brcode)
+            //     ->where('tDVHead.brcode', '=', $bank->brcode)
+            //     ->whereRaw("tDVHead.particulars LIKE '%fund transfer%'")
+            //     ->sum('tDvChkData.checkamount');
+
+            $intransitFundsReceiver = DVBody::join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode)
+                    ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+            })
+                ->join('tDvChkData', function ($join) use ($brcode) {
+                    $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
+                        ->where('tDvChkData.brcode', '=', $brcode);
+
+                })
+
+                ->where('tDvChkData.checkstatus', '=', 5)
+                ->where('tDVBody.acctcode', '=', $bank->acctcode)
+                ->where('tDVBody.debit', '>', 0)
+                ->where('tDVBody.brcode', '=', $brcode)
+                ->sum('tDvChkData.checkamount');
 
             $array[] = [
                 "AcctCode" => $bank->acctcode,
@@ -305,6 +400,7 @@ class DepositsController extends Controller
                 'TotalReleasedCheck' => $releasedTotal,
                 'TotalIntransitFunds' => $intransitFunds,
                 'TotalIntransitReceivedFunds' => $intransitFundsReceiver,
+                'BankBalance' => ((float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal,
             ];
         }
 
