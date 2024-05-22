@@ -345,7 +345,7 @@ class CashReceiptsJournalCtrl extends Controller
 
             // TODO continue
             try {
-                CRJHead::insert($data);
+                CRJHead::create($data);
             } catch (QueryException $e) {
                 // Something went wrong with the query
                 DB::rollback();
@@ -494,7 +494,7 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
 
                             try {
-                                CRJLot::insert($data);
+                                CRJLot::create($data);
                             } catch (QueryException $e) {
                                 // Something went wrong with the query
                                 DB::rollback();
@@ -559,7 +559,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
+                                    DB::table('fin_tbl_crjlot_detail')->create($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
@@ -588,7 +588,7 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
 
                             try {
-                                CRJLot::insert($data);
+                                CRJLot::create($data);
                             } catch (QueryException $e) {
                                 // Something went wrong with the query
                                 DB::rollback();
@@ -651,7 +651,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
+                                    DB::table('fin_tbl_crjlot_detail')->create($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
@@ -680,7 +680,7 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
 
                             try {
-                                DB::table('fin_tbl_crjlot')->insert($data);
+                                DB::table('fin_tbl_crjlot')->create($data);
                             } catch (QueryException $e) {
                                 // Something went wrong with the query
                                 DB::rollback();
@@ -743,7 +743,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
+                                    DB::table('fin_tbl_crjlot_detail')->create($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
@@ -774,7 +774,7 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
 
                             try {
-                                CRJLot::insert($data);
+                                CRJLot::create($data);
                             } catch (QueryException $e) {
                                 // Something went wrong with the query
                                 DB::rollback();
@@ -842,7 +842,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
+                                    DB::table('fin_tbl_crjlot_detail')->create($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
@@ -877,7 +877,7 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
 
                             try {
-                                CRJLot::insert($data);
+                                CRJLot::create($data);
                             } catch (QueryException $e) {
                                 // Something went wrong with the query
                                 DB::rollback();
@@ -934,7 +934,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
+                                    DB::table('fin_tbl_crjlot_detail')->create($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
@@ -969,7 +969,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    CRJSundries::insert($data);
+                                    CRJSundries::create($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
@@ -996,7 +996,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    CRJSundries::insert($data);
+                                    CRJSundries::create($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
@@ -1052,7 +1052,7 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
                         }
                         try {
-                            CRJSundries::insert($data);
+                            CRJSundries::create($data);
                         } catch (QueryException $e) {
                             // Something went wrong with the query
                             DB::rollback();
@@ -1098,7 +1098,7 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
                         }
                         try {
-                            CRJSundries::insert($data);
+                            CRJSundries::create($data);
                         } catch (QueryException $e) {
                             // Something went wrong with the query
                             DB::rollback();
@@ -1132,7 +1132,7 @@ class CashReceiptsJournalCtrl extends Controller
                         ];
 
                         try {
-                            CRJSundries::insert($data);
+                            CRJSundries::create($data);
                         } catch (QueryException $e) {
                             // Something went wrong with the query
                             DB::rollback();
@@ -1178,7 +1178,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    CRJSundries::insert($data);
+                                    CRJSundries::create($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
@@ -1220,7 +1220,7 @@ class CashReceiptsJournalCtrl extends Controller
                                             ];
 
                                             try {
-                                                DB::table('fin_tbl_crjlot_detail')->insert($data);
+                                                DB::table('fin_tbl_crjlot_detail')->create($data);
                                             } catch (QueryException $e) {
                                                 // Something went wrong with the query
                                                 DB::rollback();
@@ -1308,7 +1308,7 @@ class CashReceiptsJournalCtrl extends Controller
                         ];
 
                         try {
-                            CRJLot::insert($data);
+                            CRJLot::create($data);
                         } catch (QueryException $e) {
                             // Something went wrong with the query
                             DB::rollback();
@@ -1390,7 +1390,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
+                                    DB::table('fin_tbl_crjlot_detail')->create($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
@@ -1416,7 +1416,7 @@ class CashReceiptsJournalCtrl extends Controller
                     ];
 
                     try {
-                        CRJSundries::insert($data);
+                        CRJSundries::create($data);
                     } catch (QueryException $e) {
                         // Something went wrong with the query
                         DB::rollback();
@@ -1500,7 +1500,7 @@ class CashReceiptsJournalCtrl extends Controller
                             'triv_bal' => $RunBalTriv,
                         ];
                         try {
-                            CancelContract::insert($data);
+                            CancelContract::create($data);
                         } catch (QueryException $e) {
                             // Something went wrong with the query
                             DB::rollback();
