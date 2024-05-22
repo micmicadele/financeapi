@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Models\Finance\areaGPR;
+use App\Models\Finance\CancelContract;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJSundries;
@@ -61,94 +62,93 @@ class CashReceiptsJournalCtrl extends Controller
         $selectedDate = new DateHelperCtrl();
 
         $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
-        $currentMonth = date("n", strtotime($date_periods->start_period));
-        $currentYear = date("Y", strtotime($date_periods->start_period));
-        $date11 = date("m/d/Y", strtotime($date_periods->start_period)) . " 23:59";
-        $date21 = date("m/d/Y", strtotime($date_periods->end_period)) . " 23:59";
+
+        $date1 = date("m/d/Y H:i", strtotime($date_periods->start_period . " 0:00"));
+        $date2 = date("m/d/Y H:i", strtotime($date_periods->end_period . " 23:59"));
+
+        $date11 = $date_periods->start_period;
+        $date21 = $date_periods->end_period;
+
+        $prevdate1 = date("Y-m-d", strtotime(date("Y", strtotime($date1)) . "-" . date("m", strtotime($date1)) . "-1"));
+        $prevdate1 = date('Y-m-d', strtotime('-1 month', strtotime($prevdate1)));
+
         $brcode = $request->brcode;
 
+        $ordate1 = [$date1, $date2];
+        $ordate2 = [$date11, $date21];
+
+        $arr = [];
 
         //-- Check if previous data are posted
-        $finTblCrjhead = DB::table('fin_tbl_crjhead')
-            ->where('brcode', $request->brcode)
-            ->whereBetween('ordate', [$date_periods->start_period, $date_periods->end_period])
-            ->where('posted', 0)
-            ->select()->first();
-
-        if ($finTblCrjhead !== null) {
-
-            $finTablCrjhead = DB::table('fin_tbl_crjhead')
-                ->where('brcode', $request->brcode)
-                ->select()->first();
-
-            if (!$finTablCrjhead) {
-            } else {
-                return response()
-                    ->json(['message' => "NOTICE: Previous month not yet posted!"], 400);
-            }
-        }
-
-        $finTblCrjhead = DB::table('fin_tbl_crjhead')
-            ->where('brcode', $brcode)
-            ->whereBetween('ordate', [$date_periods->start_period, $date_periods->end_period])
-            ->where('posted', 1)
-            ->select()->first();
-
-        if ($finTblCrjhead !== null) {
-            return response()
-                ->json(['message' => "NOTICE: Previous month not yet posted!"], 400);
-        }
 
         //-- Begin
         $db = "IARS";
         if ($brcode == "001") {
-            echo "errorHead Office?";
-            exit();
+            return response()->json(['message' => "ERROR: Head Office?"], 400);
         }
         if ($brcode != "018") $db = "IARS_" . $brcode;
 
+        DB::beginTransaction();
+
+        // ! Review Delete everything?
         //-- Remove everything
-        $sql = "SELECT * FROM fin_tbl_crjhead WHERE brcode='$brcode' AND ordate BETWEEN '$date11' AND '$date21'";
-        $rsdel = DB::table('fin_tbl_crjhead')
-            ->where('brcode', '=', $brcode)
-            ->whereBetween('ordate', [$date11, $date21])
-            ->select();
+        $rsdel = CRJHead::where('brcode', $brcode)
+            ->whereBetween('ordate', $ordate2)
+            ->get();
 
         foreach ($rsdel as $del) {
             $del_orsrc = $del["orsource"];
             $del_ornum = $del["ornumber"];
             $del_uid = intval($del["uid"]);
 
-            $sql = "DELETE FROM fin_tbl_crjhead WHERE brcode='$brcode' AND uid=$del_uid";
-
-            DB::table('fin_tbl_crjhead')->where('brcode', $request->brcode)->where('uid', $del_uid)->delete();
-            DB::table('fin_tbl_crjlot')->where('brcode', $request->brcode)->where('headuid', $del_uid)->delete();
-            DB::table('fin_tbl_crjlot_detail')->where('brcode', $request->brcode)->where('headuid', $del_uid)->delete();
-            DB::table('fin_tbl_crjsundries')->where('brcode', $request->brcode)->where('headuid', $del_uid)->delete();
+            try {
+                CRJHead::where('brcode', $brcode)->where('uid', $del_uid)->delete();
+                CRJLot::where('brcode', $brcode)->where('headuid', $del_uid)->delete();
+                DB::table('fin_tbl_crjlot_detail')->where('brcode', $brcode)->where('headuid', $del_uid)->delete();
+                CRJSundries::where('brcode', $brcode)->where('headuid', $del_uid)->delete();
+            } catch (QueryException $e) {
+                // Something went wrong with the query
+                DB::rollback();
+                return response()->json([
+                    'message' => 'Error: ' . $e->getMessage()
+                ], 400);
+            }
         }
 
         //-- Cash accounts
-        $rsca = DB::table('tcashaccounts')
-            ->where('brcode', $request->brcode)
-            ->whereRaw("LEFT(acctcode, 7) = '100'")
+        $rsca = DB::connections($db)
+            ->table('tcashaccounts')
+            ->select('acctcode')
+            ->where('brcode', $brcode)
+            ->whereRaw("LEFT(acctcode, 7) = '100 100'")
+            ->orderBy('acctcode')
             ->get();
 
         //$sql = "SELECT * FROM tormast WHERE brcode='$brcode' AND ordate BETWEEN '$date1' AND '$date2' AND posted=0 AND cancelled=0";
-        DB::table('tormast')
+        $rs = DB::connections($db)
+            ->table('tormast')
+            ->connections($db)
             ->leftJoin('tOrDetail', 'tOrMast.UniqueId', '=', 'tOrDetail.headuid')
-            ->where('tOrMast.brcode', $request->brcode)
-            ->whereBetween('tOrMast.ordate', [$date_periods->start_period, $date_periods->end_period])
+            ->where('tOrMast.brcode', $brcode)
+            ->whereBetween('tOrMast.ordate', $ordate1)
             ->where('tOrMast.posted', 0)
             ->where('tOrMast.cancelled', 0)
             ->get();
 
-        $rs = DB::table('tormast')
-            ->select('uniqueid', 'recfromname', 'orsource', 'ornumber', 'ordate', 'refdoc', 'refnumber', 'checknumber', 'bankname', 'amount', 'chkamount', 'cardamount')
-            ->where('brcode', $request->brcode)
-            ->whereBetween('ordate', [$date_periods->start_period, $date_periods->end_period])
-            ->orderBy(['orsource', 'ornumber', 'ordate'])
-            ->get();
+        if ($rs->count() > 0) {
+            return response()->json(['message' => "NOTICE: There are unposted ORs!"], 400);
+        }
 
+        $rs = DB::connections($db)
+            ->table('tormast')
+            ->select('uniqueid', 'recfromname', 'orsource', 'ornumber', 'ordate', 'refdoc', 'refnumber', 'checknumber', 'bankname', 'amount', 'chkamount', 'cardamount')
+            ->selectRaw('IFNULL(cancelled, 0) AS cancelled, vat')
+            ->where('brcode', $brcode)
+            ->whereBetween('ordate', $ordate1)
+            ->orderBy('orsource')
+            ->orderBy('ornumber')
+            ->orderBy('ordate')
+            ->get();
 
         foreach ($rs as $row) {
             $unikid = intval($row["uniqueid"]);
@@ -183,9 +183,10 @@ class CashReceiptsJournalCtrl extends Controller
 
             $arrfoundCashAccount = [];
 
-            $rscash = DB::table('tordetail')
-                ->where('headuid', $unikid)
+            $rscash = DB::connections($db)
+                ->table('tordetail')
                 ->select('glcode', 'glname', 'debit')
+                ->where('headuid', $unikid)
                 ->get();
 
             foreach ($rscash as $cash) {
@@ -207,38 +208,39 @@ class CashReceiptsJournalCtrl extends Controller
                     }
                 }
             }
-            $rscash = null;
 
             //-- Total credit
-            $rstotal = DB::table('tordetail')
+            $rstotal = DB::connections($db)
+                ->table('tordetail')
+                ->selectRaw('SUM(credit) As totalcr')
                 ->where('headuid', $unikid)
-                ->selectRaw('SUM(credit) As totalcr');
+                ->get();
 
             $totalcr = is_null($rstotal["totalcr"]) ? 0 : round(floatval($rstotal["totalcr"]), 2);
             $rstotal = null;
 
-            $sql = "";
+            $comprefnum = "";
             if ($refdoc == 3) {
-                $rs1 = DB::table('tpnpa')
-                    ->leftJoin('ttrivplan', 'tpnpa.contractnumber', '=', 'ttrivplan.contractnumber')
-                    ->where('tpnpa.brcode', $brcode)
-                    ->where('tpnpa.opnumber', $refnum);
+                $comprefnum = 'tpnpa.opnumber';
             }
             if ($refdoc == 4) {
-                $rs1 = DB::table('tpnpa')
+                $comprefnum = 'tpnpa.contractnumber';
+            }
+            if ($comprefnum != "") {
+                $rs1 = DB::connections($db)
+                    ->table('tpnpa')
                     ->leftJoin('ttrivplan', 'tpnpa.contractnumber', '=', 'ttrivplan.contractnumber')
                     ->where('tpnpa.brcode', $brcode)
-                    ->where('tpnpa.contractnumber', $refnum);
-            }
-            if ($rs1 != "") {
-                // $rs1 = $ar->execute($sql);
-                if ($rs1 !== 0) {
+                    ->where($comprefnum, $refnum);
+
+                if ($rs1->count() > 0) {
                     $contnum = strtoupper(trim($rs1["contractnumber"]));
                     $contyear = intval($rs1["contractyear"]);
                     $trivtype = is_null($rs1["trivtype"]) ? "" : strtoupper(trim($rs1["trivtype"]));
                 }
             }
 
+            //---update 01312019
             //---update 01312019
             $crjheadareaid = "";
             $uidcontnum = "";
@@ -247,66 +249,64 @@ class CashReceiptsJournalCtrl extends Controller
                 $uidcontnum = $refnum;
                 //orig code
                 //$sql = "SELECT TOP 1 areaid FROM lbBranchLotArea LEFT JOIN tSlLots ON AreaName=LotArea WHERE ContractNumber='$uidcontnum'";
-
-                $rsareaidhead = DB::table('tLots')
-                    ->where('ContractNumber', $uidcontnum)
+                $rsareaidhead = DB::connections($db)
+                    ->table('tLots')
                     ->select('areaid')
+                    ->where('ContractNumber', $uidcontnum)
                     ->get();
-
                 $crjheadareaid = trim($rsareaidhead->fields["areaid"]);
-                $rsareaidhead = null;
 
                 if ($crjheadareaid == "") {
-                    $rsareaidhead = DB::table('tlots')->where('contractnumber', $uidcontnum);
-                    $crjheadareaid = trim($rsareaidhead["areaid"]);
-                    $rsareaidhead = null;
+                    $rsareaidhead = DB::connections($db)
+                        ->table('tlots')
+                        ->select('areaid')
+                        ->where('contractnumber', $uidcontnum)
+                        ->get();
+                    $crjheadareaid = trim($rsareaidhead->fields["areaid"]);
                 }
             } else if ($refdoc == 1) {
+                // TODO continue
                 $uidcontnum = $refnum;
 
-                $rsareaidhead = DB::table('tlots')
+                $rsareaidhead = DB::connections($db)
+                    ->table('tlots')
+                    ->select('tlots.areaid')
                     ->leftJoin('tlotresbody', 'tlots.lotid', '=', 'tlotresbody.lotid')
                     ->where('tlotresbody.reservecode', $uidcontnum)
-                    ->select('tlots.areaid')
                     ->get();
-
-                $crjheadareaid = trim($rsareaidhead["areaid"]);
+                $crjheadareaid = trim($rsareaidhead->fields["areaid"]);
             } else if ($refdoc == 3) {
                 $uidcontnum = $contnum;
-                $rsareaidhead = DB::table('tLots')
-                    ->where('ContractNumber', $uidcontnum)
+                $rsareaidhead = DB::connections($db)
+                    ->table('tLots')
                     ->select('areaid')
+                    ->where('ContractNumber', $uidcontnum)
                     ->get();
-
                 $crjheadareaid = trim($rsareaidhead->fields["areaid"]);
-                $rsareaidhead = null;
                 if ($crjheadareaid == "") {
-                    $rsareaidhead = DB::table('tlots')
-                        ->where('contractnumber', $uidcontnum)
+                    $rsareaidhead = DB::connections($db)
+                        ->table('tlots')
                         ->select('areaid')
+                        ->where('contractnumber', $uidcontnum)
                         ->get();
-
                     $crjheadareaid = trim($rsareaidhead->fields["areaid"]);
-                    $rsareaidhead = null;
                 }
             } else if ($refdoc == 7 && strlen(trim($refnum)) > 10) {
                 $uidcontnum = $refnum;
-                $rsareaidhead = DB::table('tLots')
-                    ->where('ContractNumber', $uidcontnum)
+                $rsareaidhead = DB::connections($db)
+                    ->table('tLots')
                     ->select('areaid')
-                    ->first()
-                    ->get();
-
+                    ->where('ContractNumber', $uidcontnum)
+                    ->first();
                 $crjheadareaid = trim($rsareaidhead->fields["areaid"]);
                 $rsareaidhead = null;
                 if ($crjheadareaid == "") {
-                    $rsareaidhead = DB::table('areaid')
-                        ->where('contractnumber', $uidcontnum)
+                    $rsareaidhead = DB::connections($db)
+                        ->table('tlots')
                         ->select('areaid')
+                        ->where('contractnumber', $uidcontnum)
                         ->get();
-
                     $crjheadareaid = trim($rsareaidhead->fields["areaid"]);
-                    $rsareaidhead = null;
                 }
             }
 
@@ -342,51 +342,48 @@ class CashReceiptsJournalCtrl extends Controller
                 'areaid' => $crjheadareaid
             ];
 
+            // TODO continue
             try {
-                $fin = DB::table('fin_tbl_crjhead')->insert($data);
-
-                DB::commit();
+                CRJHead::insert($data);
             } catch (QueryException $e) {
                 // Something went wrong with the query
                 DB::rollback();
                 return response()->json([
-                    'success' => false,
                     'message' => 'Error: ' . $e->getMessage()
-                ]);
+                ], 400);
             }
             if ($cancel == 1) continue;
 
             $myuid = 0;
 
-            $oruid = DB::table('fin_tbl_crjhead')
+            $oruid = CRJHead::select('uid')
                 ->where('brcode', $brcode)
                 ->where('orsource', $tmporsource)
                 ->where('ornumber', $ornumber)
-                ->select('uid')
-                ->first()
-                ->get();
+                ->first();
 
-            if ($oruid !== null) $myuid = $oruid->fields["uid"];
-
-            $oruid = null;
+            if ($oruid->count() > 0) $myuid = $oruid->fields["uid"];
 
             if ($contnum != "") { //-- Gather data from ledger
                 //-- Lots under this account
-                $rslots = DB::raw("SELECT DISTINCT tab1.areaid, tab1.areaname, tab1.lotid, tab1.lotprice, tab1.totalprice FROM tsllots LEFT JOIN (SELECT contractnumber, lotid, areaid, areaname, lotprice, totalprice FROM tpnpa LEFT JOIN (SELECT tlotbuybody.buyerscode, tbl2.areaid, tbl2.lotid, tbl2.areaname, lotprice, totalprice FROM tlotbuybody LEFT JOIN (SELECT tlots.*, areaname FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid=lbbranchlotarea.areaid) As tbl2 ON tlotbuybody.lotid=tbl2.lotid) As tbl1 ON tpnpa.buyerscode=tbl1.buyerscode WHERE contractnumber='$contnum') As tab1 ON tsllots.contractnumber=tab1.contractnumber WHERE tsllots.brcode='$brcode' AND tsllots.contractnumber='$contnum'");
+                $rslots = DB::connections($db)->raw("SELECT DISTINCT tab1.areaid, tab1.areaname, tab1.lotid, tab1.lotprice, tab1.totalprice FROM tsllots LEFT JOIN (SELECT contractnumber, lotid, areaid, areaname, lotprice, totalprice FROM tpnpa LEFT JOIN (SELECT tlotbuybody.buyerscode, tbl2.areaid, tbl2.lotid, tbl2.areaname, lotprice, totalprice FROM tlotbuybody LEFT JOIN (SELECT tlots.*, areaname FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid=lbbranchlotarea.areaid) As tbl2 ON tlotbuybody.lotid=tbl2.lotid) As tbl1 ON tpnpa.buyerscode=tbl1.buyerscode WHERE contractnumber='$contnum') As tab1 ON tsllots.contractnumber=tab1.contractnumber WHERE tsllots.brcode='$brcode' AND tsllots.contractnumber='$contnum'");
 
-                if ($rslots["lotprice"] == 0) {
-                    $rslots = DB::raw("SELECT DISTINCT tab1.areaid, tab1.areaname, tab1.lotid, tab1.contractprice as lotprice, tab1.contractprice as totalprice FROM tsllots LEFT JOIN (SELECT contractnumber, lotid, areaid, areaname, lotprice, totalprice, contractprice FROM tpnpa LEFT JOIN (SELECT tlotbuybody.buyerscode, tbl2.areaid, tbl2.lotid, tbl2.areaname, lotprice, totalprice FROM tlotbuybody LEFT JOIN (SELECT tlots.*, areaname FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid=lbbranchlotarea.areaid) As tbl2 ON tlotbuybody.lotid=tbl2.lotid) As tbl1 ON tpnpa.buyerscode=tbl1.buyerscode WHERE contractnumber='$contnum') As tab1 ON tsllots.contractnumber=tab1.contractnumber WHERE tsllots.brcode='$brcode' AND tsllots.contractnumber='$contnum'");
+                if ($rslots->fields["lotprice"] == 0) {
+                    $rslots = DB::connections($db)->raw("SELECT DISTINCT tab1.areaid, tab1.areaname, tab1.lotid, tab1.contractprice as lotprice, tab1.contractprice as totalprice FROM tsllots LEFT JOIN (SELECT contractnumber, lotid, areaid, areaname, lotprice, totalprice, contractprice FROM tpnpa LEFT JOIN (SELECT tlotbuybody.buyerscode, tbl2.areaid, tbl2.lotid, tbl2.areaname, lotprice, totalprice FROM tlotbuybody LEFT JOIN (SELECT tlots.*, areaname FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid=lbbranchlotarea.areaid) As tbl2 ON tlotbuybody.lotid=tbl2.lotid) As tbl1 ON tpnpa.buyerscode=tbl1.buyerscode WHERE contractnumber='$contnum') As tab1 ON tsllots.contractnumber=tab1.contractnumber WHERE tsllots.brcode='$brcode' AND tsllots.contractnumber='$contnum'");
                 }
 
                 //-- Ledger details
-                $rs1 = tSlBody::select('cashinbank', 'mimonth', 'contreclot', 'contrecplan', 'intinclot', 'intincplan', 'acctcode', 'debit', 'credit', 'insuranceprem')
+                $rs1 = DB::connections($db)
+                    ->table('tslbody')
+                    ->select('cashinbank', 'mimonth', 'contreclot', 'contrecplan', 'intinclot', 'intincplan', 'acctcode', 'debit', 'credit', 'insuranceprem')
                     ->where('brcode', '=', $brcode)
                     ->where('contractnumber', '=', $contnum)
                     ->whereIn('refdoc', ['OR', 'SM', 'BC', 'CSBI', 'BOC'])
                     ->where('refnumber', '=', $ornumber)
                     ->get();
 
-                if ($rs1 !== null) {
+                // TODO continue
+                if ($rs1->count() > 0) {
                     $cib = 0;
                     $insurance = 0;
                     $plan1 = 0;
@@ -453,30 +450,35 @@ class CashReceiptsJournalCtrl extends Controller
                             $charfp = "fp";
                             $disopno = "";
                             //-- Cash ?
-                            $rschkme = tPNPA::where('tpnpa.brcode[, ' - '', $brcode)
-                                ->where('contractnumber', '=', $contnum)
-                                ->select(['saleid', 'tpnpa.opnumber'])
+                            $rschkme = DB::connections($db)
+                                ->table('tpnpa')
+                                ->select('saleid', 'tpnpa.opnumber')
+                                ->jeftJoin('torderpayment', 'tpnpa.opnumber', '=', 'torderpayment.opnumber')
+                                ->where('tpnpa.brcode', $brcode)
+                                ->where('tpnpa.contractnumber', $contnum)
                                 ->get();
 
                             if (intval($rschkme->fields["saleid"]) == 1) {
                                 $charfp = "cash";
                                 $disopno = $rschkme->fields["opnumber"];
                             }
-                            $rschkme = null;
+
                             if ($disopno != "") {
-                                $rschkme = tCashSales::where('brcode', '=', $brcode)
-                                    ->where('opnumber', '=', $disopno)
+                                $rschkme = DB::connections($db)
+                                    ->table('tcashsales')
+                                    ->where('brcode', $brcode)
+                                    ->where('opnumber', $disopno)
                                     ->first();
 
-                                if ($rschkme !== null) $charfp = "cash";
-                                $rschkme = null;
+                                if ($rschkme->count() > 0) $charfp = "cash";
 
-                                $rschkme = tAtNeed::where('brcode', '=', $brcode)
-                                    ->where('opnumber', '=', $disopno)
+                                $rschkme = DB::connections($db)
+                                    ->table('tatneed')
+                                    ->where('brcode', $brcode)
+                                    ->where('opnumber', $disopno)
                                     ->first();
 
-                                if ($rschkme !== null) $charfp = "cash";
-                                $rschkme = null;
+                                if ($rschkme->count() > 0) $charfp = "cash";
                             }
                             $vatable += $fp1 + $fp2;
 
@@ -491,18 +493,15 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
 
                             try {
-                                $finTblCrjlot = DB::table('fin_tbl_crjlot')->insert($data);
-                                DB::commit();
-                                return response()->json(['message' => "Saving has been successful!"]);
+                                CRJLot::insert($data);
                             } catch (QueryException $e) {
                                 // Something went wrong with the query
                                 DB::rollback();
                                 return response()->json([
-                                    'success' => false,
                                     'message' => 'Error: ' . $e->getMessage()
-                                ]);
+                                ], 400);
                             }
-
+                            // TODO continue
                             //-- CRJ Lot detail
                             foreach ($rslots as $lot) {
                                 $lotcount++;
@@ -536,7 +535,8 @@ class CashReceiptsJournalCtrl extends Controller
                                     $share2 += $breakdown2;
                                     $breakdown2 = 0;
                                 }
-                                if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr .= "CN " . $contnum . "\n";
+                                // TODO continue
+                                if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
                                 if (is_nan($share1) == 1) $share1 = 0;
                                 if (is_nan($share2) == 1) $share2 = 0;
 
@@ -558,16 +558,13 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    $fin = DB::table('fin_tbl_crjlot_detail')->insert($data);
-                                    DB::commit();
-                                    return response()->json(['message' => "Saving has been successful!"]);
+                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
                                     return response()->json([
-                                        'success' => false,
                                         'message' => 'Error: ' . $e->getMessage()
-                                    ]);
+                                    ], 400);
                                 }
                             }
                         }
@@ -590,16 +587,13 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
 
                             try {
-                                $fin = DB::table('fin_tbl_crjlot')->insert($data);
-                                DB::commit();
-                                return response()->json(['message' => "Saving has been successful!"]);
+                                CRJLot::insert($data);
                             } catch (QueryException $e) {
                                 // Something went wrong with the query
                                 DB::rollback();
                                 return response()->json([
-                                    'success' => false,
                                     'message' => 'Error: ' . $e->getMessage()
-                                ]);
+                                ], 400);
                             }
 
                             //-- CRJ Lot detail
@@ -634,7 +628,7 @@ class CashReceiptsJournalCtrl extends Controller
                                     $share2 += $breakdown2;
                                     $breakdown2 = 0;
                                 }
-                                if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr .= "CN " . $contnum . "\n";
+                                if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
                                 if (is_nan($share1) == 1) $share1 = 0;
                                 if (is_nan($share2) == 1) $share2 = 0;
 
@@ -656,17 +650,13 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    $fin = DB::table('fin_tbl_crjlot_detail')->insert($data);
-
-                                    DB::commit();
-                                    return response()->json(['message' => "Saving has been successful!"]);
+                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
                                     return response()->json([
-                                        'success' => false,
                                         'message' => 'Error: ' . $e->getMessage()
-                                    ]);
+                                    ], 400);
                                 }
                             }
                         }
@@ -678,31 +668,24 @@ class CashReceiptsJournalCtrl extends Controller
                             //-- CRJ Lot
                             $vatable += $cash1 + $cash2;
 
-
-                            // $sql = "INSERT ?INTO fin_tbl_crjlot (brcode, orsource, ornumber, paytype, principal, interest, headuid) VALUES
-                            // ('$brcode', '$tmporsource', '$ornumber', 'cash', $cash1, $cash2, $myuid)";
-
                             $data = (array) [
                                 'brcode' => $brcode,
-                                'brcode' => $tmporsource,
-                                'brcode' => $ornumber,
-                                'brcode' => 'cash',
-                                'brcode' => $cash1,
-                                'brcode' => $cash2,
-                                'brcode' => $myuid,
+                                'orsource' => $tmporsource,
+                                'ornumber' => $ornumber,
+                                'paytype' => 'cash',
+                                'principal' => $cash1,
+                                'interest' => $cash2,
+                                'headuid' => $myuid,
                             ];
 
                             try {
-                                $fin = DB::table('fin_tbl_crjlot')->insert($data);
-                                DB::commit();
-                                return response()->json(['message' => "Saving has been successful!"]);
+                                DB::table('fin_tbl_crjlot')->insert($data);
                             } catch (QueryException $e) {
                                 // Something went wrong with the query
                                 DB::rollback();
                                 return response()->json([
-                                    'success' => false,
                                     'message' => 'Error: ' . $e->getMessage()
-                                ]);
+                                ], 400);
                             }
 
                             //-- CRJ Lot detail
@@ -737,13 +720,9 @@ class CashReceiptsJournalCtrl extends Controller
                                     $share2 += $breakdown2;
                                     $breakdown2 = 0;
                                 }
-                                if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr .= "CN " . $contnum . "\n";
+                                if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
                                 if (is_nan($share1) == 1) $share1 = 0;
                                 if (is_nan($share2) == 1) $share2 = 0;
-
-                                // $sql = "INSERT INTO fin_tbl_crjlot_detail
-                                // (brcode, orsource, ornumber, lotid, areaid, areaname, lotprice, totalprice, paytype, principal, interest, contractnumber, contractyear, headuid) VALUES
-                                // ('$brcode', '$tmporsource', '$ornumber', '$lotid', '$areaid', '$areaname', $lotprice, $totallotprice, 'cash', $share1, $share2, '$contnum', $contyear, $myuid)";
 
                                 $data = (array) [
                                     'brcode' => $brcode,
@@ -763,16 +742,13 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    $fin = DB::table('fin_tbl_crjlot_detail')->insert($data);
-                                    DB::commit();
-                                    return response()->json(['message' => "Saving has been successful!"]);
+                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
                                     return response()->json([
-                                        'success' => false,
                                         'message' => 'Error: ' . $e->getMessage()
-                                    ]);
+                                    ], 400);
                                 }
                             }
                         }
@@ -785,29 +761,25 @@ class CashReceiptsJournalCtrl extends Controller
                             $disvat = $ins2 - round($ins2 / 1.12, 2);
                             //-- CRJ Lot
                             $vatable += $ins1 + $ins2;
-                            // $sql = "INSERT INTO fin_tbl_crjlot (brcode, orsource, ornumber, principal, interest, headuid, vat) VALUES
-                            // ('$brcode', '$tmporsource', '$ornumber', $ins1, $ins2, $myuid, $disvat)";
+
                             $data = (array) [
                                 'brcode' => $brcode,
-                                'brcode' => $tmporsource,
-                                'brcode' => $ornumber,
-                                'brcode' => $ins1,
-                                'brcode' => $ins2,
-                                'brcode' => $myuid,
-                                'brcode' => $disvat
+                                'orsource' => $tmporsource,
+                                'ornumber' => $ornumber,
+                                'principal' => $ins1,
+                                'interest' => $ins2,
+                                'headuid' => $myuid,
+                                'vat' => $disvat
                             ];
 
                             try {
-                                $fin = DB::table('fin_tbl_crjlot')->insert($data);
-                                DB::commit();
-                                return response()->json(['message' => "Saving has been successful!"]);
+                                CRJLot::insert($data);
                             } catch (QueryException $e) {
                                 // Something went wrong with the query
                                 DB::rollback();
                                 return response()->json([
-                                    'success' => false,
                                     'message' => 'Error: ' . $e->getMessage()
-                                ]);
+                                ], 400);
                             }
 
                             //-- CRJ Lot detail
@@ -842,7 +814,7 @@ class CashReceiptsJournalCtrl extends Controller
                                     $share2 += $breakdown2;
                                     $breakdown2 = 0;
                                 }
-                                if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr .= "CN " . $contnum . "\n";
+                                if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
                                 if (is_nan($share1) == 1) $share1 = 0;
                                 if (is_nan($share2) == 1) $share2 = 0;
 
@@ -851,9 +823,6 @@ class CashReceiptsJournalCtrl extends Controller
                                     $share2 = $ins2;
                                 }
 
-                                // $sql = "INSERT INTO fin_tbl_crjlot_detail (
-                                // brcode, orsource, ornumber, lotid, areaid, areaname, lotprice, totalprice, principal, interest, contractnumber, contractyear, headuid, vat) VALUES
-                                // ('$brcode', '$tmporsource', '$ornumber', '$lotid', '$areaid', '$areaname', $lotprice, $totallotprice, $share1, $share2, '$contnum', $contyear, $myuid, $disvat)";
                                 $data = (array) [
                                     'brcode' => $brcode,
                                     'orsource' => $tmporsource,
@@ -872,16 +841,13 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    $fin = DB::table('fin_tbl_crjlot_detail')->insert($data);
-                                    DB::commit();
-                                    return response()->json(['message' => "Saving has been successful!"]);
+                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
                                     return response()->json([
-                                        'success' => false,
                                         'message' => 'Error: ' . $e->getMessage()
-                                    ]);
+                                    ], 400);
                                 }
                             }
                         }
@@ -898,8 +864,6 @@ class CashReceiptsJournalCtrl extends Controller
                             $disvat = $ins2 - round($ins2 / 1.12, 2);
                             //-- CRJ Lot
                             $vatable += $ins1 + $ins2;
-                            // $sql = "INSERT INTO fin_tbl_crjlot
-                            // (brcode, orsource, ornumber, principal, interest, headuid, vat) VALUES ('$brcode', '$tmporsource', '$ornumber', $ins1, $ins2, $myuid, $disvat)";
 
                             $data = (array) [
                                 'brcode' => $brcode,
@@ -912,16 +876,13 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
 
                             try {
-                                $fin = DB::table('fin_tbl_crjlot')->insert($data);
-                                DB::commit();
-                                return response()->json(['message' => "Saving has been successful!"]);
+                                CRJLot::insert($data);
                             } catch (QueryException $e) {
                                 // Something went wrong with the query
                                 DB::rollback();
                                 return response()->json([
-                                    'success' => false,
                                     'message' => 'Error: ' . $e->getMessage()
-                                ]);
+                                ], 400);
                             }
                             //-- CRJ Lot detail
                             foreach ($rslots as $lot) {
@@ -950,13 +911,9 @@ class CashReceiptsJournalCtrl extends Controller
                                     $share2 += $breakdown2;
                                     $breakdown2 = 0;
                                 }
-                                if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr .= "CN " . $contnum . "\n";
+                                if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
                                 if (is_nan($share1) == 1) $share1 = 0;
                                 if (is_nan($share2) == 1) $share2 = 0;
-
-                                // $sql = "INSERT INTO fin_tbl_crjlot_detail
-                                // (brcode, orsource, ornumber, lotid, areaid, areaname, lotprice, totalprice, principal, interest, contractnumber, contractyear, headuid, vat) VALUES
-                                // ('$brcode', '$tmporsource', '$ornumber', '$lotid', '$areaid', '$areaname', $lotprice, $totallotprice, $share1, $share2, '$contnum', $contyear, $myuid, $disvat)";
 
                                 $data = (array) [
                                     'brcode' => $brcode,
@@ -976,16 +933,13 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    $fin = DB::table('fin_tbl_crjlot_detail')->insert($data);
-                                    DB::commit();
-                                    return response()->json(['message' => "Saving has been successful!"]);
+                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
                                     return response()->json([
-                                        'success' => false,
                                         'message' => 'Error: ' . $e->getMessage()
-                                    ]);
+                                    ], 400);
                                 }
                             }
                         }
@@ -993,16 +947,13 @@ class CashReceiptsJournalCtrl extends Controller
                     //-- CRJ Sundries
                     //-- Cash in bank
                     if ($cib != 0) {
+                        $cashcode = '';
 
                         if (count($arrfoundCashAccount) > 0) {
                             foreach ($arrfoundCashAccount as $rec) {
                                 $cashcode = $rec["cashcode"];
                                 $cashname = $rec["cashname"];
                                 $cashamt = $rec["cashamt"];
-
-                                // $sql = "INSERT INTO fin_tbl_crjsundries
-                                // (brcode, orsource, ornumber, acctcode, debit, credit, remarks, contractyear, headuid) VALUES
-                                // ('$brcode', '$tmporsource', '$ornumber', '$cashcode', $cashamt, 0, '', $contyear, $myuid)";
 
                                 $data = (array) [
                                     'brcode' => $brcode,
@@ -1017,26 +968,19 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    $fin = DB::table('fin_tbl_crjsundries')->insert($data);
-                                    DB::commit();
-                                    return response()->json(['message' => "Saving has been successful!"]);
+                                    CRJSundries::insert($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
                                     return response()->json([
-                                        'success' => false,
                                         'message' => 'Error: ' . $e->getMessage()
-                                    ]);
+                                    ], 400);
                                 }
                             }
                         } else {
                             if (substr(trim($cashcode), 0, 3) != "100") {
                                 $cashcode = "100 900-01";
                                 $cashname = "ADVANCES TO EGMPC MAIN";
-
-                                // $sql = "INSERT INTO fin_tbl_crjsundries
-                                // (brcode, orsource, ornumber, acctcode, debit, credit, remarks, contractyear, headuid) VALUES
-                                // ('$brcode', '$tmporsource', '$ornumber', '$cashcode', $cib, 0, '', $contyear, $myuid)";
 
                                 $data = (array) [
                                     'brcode' => $brcode,
@@ -1051,27 +995,22 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    $fin = DB::table('fin_tbl_crjsundries')->insert($data);
-                                    DB::commit();
-                                    return response()->json(['message' => "Saving has been successful!"]);
+                                    CRJSundries::insert($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
                                     return response()->json([
-                                        'success' => false,
                                         'message' => 'Error: ' . $e->getMessage()
-                                    ]);
+                                    ], 400);
                                 }
                             }
                         }
                     }
+                    // TODO continue
                     //-- EPI - Principal
                     if ($plan1 != 0) {
-                        $data = (array)[];
+                        $data = [];
                         if ($trivtype == "TRIVANTAGE GOLD") {
-                            // $sql = "INSERT INTO fin_tbl_crjsundries
-                            // (brcode, orsource, ornumber, acctcode, debit, credit, remarks, contractyear, headuid) VALUES
-                            // ('$brcode', '$tmporsource', '$ornumber', '100 200-06', 0, $plan1, '$trivtype', $contyear, $myuid)";
                             $data = (array) [
                                 'brcode' => $brcode,
                                 'orsource' => $tmporsource,
@@ -1085,7 +1024,6 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
                         } elseif ($trivtype == "TRIVANTAGE PLUS") {
                             if ($vatrate > 0) $vatable += $plan1;
-                            // $sql = "INSERT INTO fin_tbl_crjsundries (brcode, orsource, ornumber, acctcode, debit, credit, remarks, contractyear, headuid) VALUES ('$brcode', '$tmporsource', '$ornumber', '100 200-03', 0, $plan1, '$trivtype', $contyear, $myuid)";
                             $data = (array) [
                                 'brcode' => $brcode,
                                 'orsource' => $tmporsource,
@@ -1113,25 +1051,19 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
                         }
                         try {
-                            $fin = DB::table('fin_tbl_crjsundries')->insert($data);
-                            DB::commit();
-                            return response()->json(['message' => "Saving has been successful!"]);
+                            CRJSundries::insert($data);
                         } catch (QueryException $e) {
                             // Something went wrong with the query
                             DB::rollback();
                             return response()->json([
-                                'success' => false,
                                 'message' => 'Error: ' . $e->getMessage()
-                            ]);
+                            ], 400);
                         }
                     }
                     //-- EPI - Interest
                     if ($plan2 != 0) {
-
-                        $data = (array) [];
+                        $data = [];
                         if ($trivtype == "TRIVANTAGE GOLD") {
-                            // $sql = "INSERT INTO fin_tbl_crjsundries (brcode, orsource, ornumber, acctcode, debit, credit, remarks, contractyear, headuid) VALUES
-                            // ('$brcode', '$tmporsource', '$ornumber', '400 200-05', 0, $plan2, '$trivtype', $contyear, $myuid)";
                             $data = (array) [
                                 'brcode' => $brcode,
                                 'orsource' => $tmporsource,
@@ -1151,8 +1083,6 @@ class CashReceiptsJournalCtrl extends Controller
                                 $disvat = ($plan2 - $newcr);
                             }
                             $vatincome += $disvat;
-                            // $sql = "INSERT INTO fin_tbl_crjsundries (brcode, orsource, ornumber, acctcode, debit, credit, remarks, contractyear, headuid, vat) VALUES
-                            // ('$brcode', '$tmporsource', '$ornumber', '400 200-03', 0, $plan2, '$trivtype', $contyear, $myuid, $disvat)";
                             $data = (array) [
                                 'brcode' => $brcode,
                                 'orsource' => $tmporsource,
@@ -1167,16 +1097,13 @@ class CashReceiptsJournalCtrl extends Controller
                             ];
                         }
                         try {
-                            $fin = DB::table('fin_tbl_crjsundries')->insert($data);
-                            DB::commit();
-                            return response()->json(['message' => "Saving has been successful!"]);
+                            CRJSundries::insert($data);
                         } catch (QueryException $e) {
                             // Something went wrong with the query
                             DB::rollback();
                             return response()->json([
-                                'success' => false,
                                 'message' => 'Error: ' . $e->getMessage()
-                            ]);
+                            ], 400);
                         }
                     }
                     //-- EPI - Insurance
@@ -1190,8 +1117,6 @@ class CashReceiptsJournalCtrl extends Controller
                             $vatincome += $disvat;
                         }
                         $vatincome += $insurance;
-                        // $sql = "INSERT INTO fin_tbl_crjsundries (brcode, orsource, ornumber, acctcode, debit, credit, remarks, contractyear, headuid, vat) VALUES
-                        // ('$brcode', '$tmporsource', '$ornumber', '400 400-27', 0, $insurance, '', $contyear, $myuid, $disvat)";
                         $data = (array) [
                             'brcode' => $brcode,
                             'orsource' => $tmporsource,
@@ -1206,16 +1131,13 @@ class CashReceiptsJournalCtrl extends Controller
                         ];
 
                         try {
-                            $fin = DB::table('fin_tbl_crjsundries')->insert($data);
-                            DB::commit();
-                            return response()->json(['message' => "Saving has been successful!"]);
+                            CRJSundries::insert($data);
                         } catch (QueryException $e) {
                             // Something went wrong with the query
                             DB::rollback();
                             return response()->json([
-                                'success' => false,
                                 'message' => 'Error: ' . $e->getMessage()
-                            ]);
+                            ], 400);
                         }
                     }
                     if (trim($rs1->fields["acctcode"]) != "") {
@@ -1241,8 +1163,6 @@ class CashReceiptsJournalCtrl extends Controller
                                     }
                                     $vatincome += $disvat;
                                 }
-                                // $sql = "INSERT INTO fin_tbl_crjsundries (brcode, orsource, ornumber, acctcode, debit, credit, remarks, contractyear, headuid, vat)
-                                // VALUES ('$brcode', '$tmporsource', '$ornumber', '$acde', $acdr, $accr, '', $contyear, $myuid, $disvat)";
                                 $data = (array) [
                                     'brcode' => $brcode,
                                     'orsource' => $tmporsource,
@@ -1257,16 +1177,13 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
 
                                 try {
-                                    $fin = DB::table('fin_tbl_crjsundries')->insert($data);
-                                    DB::commit();
-                                    return response()->json(['message' => "Saving has been successful!"]);
+                                    CRJSundries::insert($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
                                     return response()->json([
-                                        'success' => false,
                                         'message' => 'Error: ' . $e->getMessage()
-                                    ]);
+                                    ], 400);
                                 }
                                 if ($acde == "502 210") {
                                     // $sql = "SELECT * FROM fin_tbl_crjlot_detail WHERE brcode='$brcode' AND orsource='$tmporsource' AND ornumber='$ornumber'";
@@ -1274,8 +1191,8 @@ class CashReceiptsJournalCtrl extends Controller
                                         ->where('brcode', $brcode)
                                         ->where('orsource', $tmporsource)
                                         ->where('ornumber', $ornumber)
-                                        ->select()->get();
-                                    if ($rschkmenow->isEmpty()) {
+                                        ->get();
+                                    if ($rschkmenow->count() <= 0) {
                                         foreach ($rslots as $lot) {
                                             $lotid = $lot["lotid"];
                                             $areaid = $lot["areaid"];
@@ -1284,37 +1201,31 @@ class CashReceiptsJournalCtrl extends Controller
                                             $lotprice = round(floatval($lot["lotprice"]), 2);
                                             $totallotprice = round(floatval($lot["totalprice"]), 2);
 
-                                            // $sql = "INSERT INTO fin_tbl_crjlot_detail
-                                            // (brcode, orsource, ornumber, lotid, areaid, areaname, lotprice, totalprice, paytype, principal, interest, contractnumber, contractyear, headuid) VALUES
-                                            //  ('$brcode', '$tmporsource', '$ornumber', '$lotid', '$areaid', '$areaname', $lotprice, $totallotprice, 'dp', 0, 0, '$contnum', $contyear, $myuid)";
                                             $data = (array) [
                                                 'brcode' => $brcode,
-                                                'brcode' => $tmporsource,
-                                                'brcode' => $ornumber,
-                                                'brcode' => $lotid,
-                                                'brcode' => $areaid,
-                                                'brcode' => $areaname,
-                                                'brcode' => $lotprice,
-                                                'brcode' => $totallotprice,
-                                                'brcode' => 'dp',
-                                                'brcode' => 0,
-                                                'brcode' => 0,
-                                                'brcode' => $contnum,
-                                                'brcode' => $contyear,
-                                                'brcode' => $myuid,
+                                                'orsource' => $tmporsource,
+                                                'ornumber' => $ornumber,
+                                                'lotid' => $lotid,
+                                                'areaid' => $areaid,
+                                                'areaname' => $areaname,
+                                                'lotprice' => $lotprice,
+                                                'totalprice' => $totallotprice,
+                                                'paytype' => 'dp',
+                                                'principal' => 0,
+                                                'interest' => 0,
+                                                'contractnumber' => $contnum,
+                                                'contractyear' => $contyear,
+                                                'headuid' => $myuid,
                                             ];
 
                                             try {
-                                                $fin = DB::table('fin_tbl_crjlot_detail')->insert($data);
-                                                DB::commit();
-                                                return response()->json(['message' => "Saving has been successful!"]);
+                                                DB::table('fin_tbl_crjlot_detail')->insert($data);
                                             } catch (QueryException $e) {
                                                 // Something went wrong with the query
                                                 DB::rollback();
                                                 return response()->json([
-                                                    'success' => false,
                                                     'message' => 'Error: ' . $e->getMessage()
-                                                ]);
+                                                ], 400);
                                             }
                                         }
                                     }
@@ -1324,36 +1235,42 @@ class CashReceiptsJournalCtrl extends Controller
                     }
                 }
                 $rs1 = null;
-
+                // TODO continue
                 //-- Check if total credit = ledger credit
                 $ledger_cr = round($credit + $insurance + $plan1 + $plan2 + $dp1 + $dp2 + $fp1 + $fp2 + $ins1 + $ins2 + $cash1 + $cash2, 2);
                 $ledger_dr = round($cib + $debit, 2);
 
                 if ($ledger_cr != $ledger_dr) {
                     //-- Remove everything
-                    // $sql = "SELECT * FROM fin_tbl_crjhead WHERE brcode='$brcode' AND ordate BETWEEN '$date1' AND '$date2'";
-                    $rsdel = DB::table('fin_tbl_crjhead')
-                        ->where('brcode', $brcode)
-                        ->whereBetween('ordate', [$date_periods->start_period, $date_periods->end_period])
-                        ->select()->get();
-
+                    $rsdel = CRJHead::where('brcode', $brcode)
+                        ->whereBetween('ordate', $ordate1)
+                        ->get();
                     foreach ($rsdel as $del) {
                         $del_orsrc = $del["orsource"];
                         $del_ornum = $del["ornumber"];
 
-                        DB::table('fin_tbl_crjhead')->where('brcode', '=', $brcode)->where('orsource', '=', $del_orsrc)->where('ornumber', '=', $del_ornum)->delete();
-                        DB::table('fin_tbl_crjlot')->where('brcode', '=', $brcode)->where('orsource', '=', $del_orsrc)->where('ornumber', '=', $del_ornum)->delete();
-                        DB::table('fin_tbl_crjlot_detail')->where('brcode', '=', $brcode)->where('orsource', '=', $del_orsrc)->where('ornumber', '=', $del_ornum)->delete();
-                        DB::table('fin_tbl_crjsundries')->where('brcode', '=', $brcode)->where('orsource', '=', $del_orsrc)->where('ornumber', '=', $del_ornum)->delete();
+                        try {
+                            CRJHead::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
+                            CRJLot::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
+                            DB::table('fin_tbl_crjlot_detail')->where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
+                            CRJSundries::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
+                        } catch (QueryException $e) {
+                            // Something went wrong with the query
+                            DB::rollback();
+                            return response()->json([
+                                'message' => 'Error: ' . $e->getMessage()
+                            ], 400);
+                        }
                     }
                     return response()->json(['message' => "NOTICE: Please check Contract #$contnum -> OR #$ornumber -> dr=$ledger_dr -> cr=$ledger_cr"], 400);
                 }
-                $rslots = null;
             } else {
-                $rsbody = DB::table('tordetail')
+                $rsbody = DB::connections($db)
+                    ->table('tordetail')
+                    ->select('tordetail.glcode', 'tordetail.debit', 'tordetail.credit', 'tormast.vat')
                     ->leftJoin('tormast', 'tordetail.headuid', '=', 'tormast.uniqueid')
-                    ->where('tordetail.headuid', '=', $unikid)
-                    ->select('tordetail.glcode', 'tordetail.debit', 'tordetail.credit', 'tormast.vat');
+                    ->where('tordetail.headuid', $unikid)
+                    ->get();
 
                 foreach ($rsbody as $item) {
                     $acde = trim($item["glcode"]);
@@ -1379,8 +1296,6 @@ class CashReceiptsJournalCtrl extends Controller
 
                     if ($acde == "200 600-25" && $accr > 0) { //-- Customer's deposits
                         //-- CRJ Lot
-                        // $sql = "INSERT INTO fin_tbl_crjlot (brcode, orsource, ornumber, paytype, principal, interest, headuid) VALUES
-                        //  ('$brcode', '$tmporsource', '$ornumber', 'reserve', $accr, $acdr, $myuid)";
                         $data = (array) [
                             'brcode' => $brcode,
                             'orsource' => $tmporsource,
@@ -1392,41 +1307,54 @@ class CashReceiptsJournalCtrl extends Controller
                         ];
 
                         try {
-                            $fin  = DB::table('fin_tbl_crjlot')->insert($data);
-                            DB::commit();
-                            return response()->json(['message' => "Saving has been successful!"]);
+                            CRJLot::insert($data);
                         } catch (QueryException $e) {
                             // Something went wrong with the query
                             DB::rollback();
                             return response()->json([
-                                'success' => false,
                                 'message' => 'Error: ' . $e->getMessage()
-                            ]);
+                            ], 400);
                         }
 
-                        $rsdeplot = DB::raw("SELECT tab1.lotid, tab1.areaid, tab1.areaname, tlotresbody.lotprice, tlotresbody.totalprice FROM tlotresbody LEFT JOIN (SELECT tlots.*, lbbranchlotarea.areaname FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid=lbbranchlotarea.areaid) as tab1 ON (tlotresbody.lotid=tab1.lotid) WHERE tlotresbody.brcode='$brcode' AND tlotresbody.reservecode='$refnum'");
+                        $rsdeplot = DB::connections($db)
+                            ->table('tlotresbody')
+                            ->select('tab1.lotid', 'tab1.areaid', 'tab1.areaname', 'tlotresbody.lotprice', 'tlotresbody.totalprice')
+                            ->leftJoin(
+                                DB::raw('(SELECT tlots.*, lbbranchlotarea.areaname FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid = lbbranchlotarea.areaid) as tab1'),
+                                'tlotresbody.lotid',
+                                '=',
+                                'tab1.lotid'
+                            )
+                            ->where('tlotresbody.brcode', $brcode)
+                            ->where('tlotresbody.reservecode', $refnum)
+                            ->get();
 
-                        if (empty($rsdeplot)) {
-                            $rsdel = DB::table('fin_tbl_crjhead')
-                                ->where('brcode', '=', $brcode)
-                                ->whereBetween('ordate', [$date11, $date21])
-                                ->select();
+                        if ($rsdeplot->count() <= 0) {
+                            $rsdel = CRJHead::where('brcode', $brcode)
+                                ->whereBetween('ordate', $ordate2)
+                                ->get();
 
                             foreach ($rsdel as $del) {
                                 $del_orsrc = $del["orsource"];
                                 $del_ornum = $del["ornumber"];
 
-                                DB::table('fin_tbl_crjhead')->where('brcode', '=', $brcode)->where('orsource', '=', $del_orsrc)->where('ornumber', '=', $del_ornum)->delete();
-                                DB::table('fin_tbl_crjlot')->where('brcode', '=', $brcode)->where('orsource', '=', $del_orsrc)->where('ornumber', '=', $del_ornum)->delete();
-                                DB::table('fin_tbl_crjlot_detail')->where('brcode', '=', $brcode)->where('orsource', '=', $del_orsrc)->where('ornumber', '=', $del_ornum)->delete();
-                                DB::table('fin_tbl_crjsundries')->where('brcode', '=', $brcode)->where('orsource', '=', $del_orsrc)->where('ornumber', '=', $del_ornum)->delete();
+                                try {
+                                    CRJHead::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
+                                    CRJLot::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
+                                    DB::table('fin_tbl_crjlot_detail')->where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
+                                    CRJSundries::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
+                                } catch (QueryException $e) {
+                                    // Something went wrong with the query
+                                    DB::rollback();
+                                    return response()->json([
+                                        'message' => 'Error: ' . $e->getMessage()
+                                    ], 400);
+                                }
                             }
-                            $rsdel = null;
-                            echo "NOTICE: Invalid reference document and number for O.R.#$ornumber -> $refnum";
-                            exit();
+                            return response()->json(['message' => "NOTICE: Invalid reference document and number for O.R.#$ornumber -> $refnum"], 400);
                         }
 
-                        if (!empty($rsdeplot)) {
+                        if ($rsdeplot->count() > 0) {
                             $totaldeplots = 0;
                             $totaldeplotshare = 0;
                             foreach ($rsdeplot as $mydep) {
@@ -1460,24 +1388,18 @@ class CashReceiptsJournalCtrl extends Controller
                                     'headuid' => $myuid,
                                 ];
 
-
                                 try {
-                                    $fin = DB::table('fin_tbl_crjlot_detail')->insert($data);
-                                    DB::commit();
-                                    return response()->json(['message' => "Saving has been successful!"]);
+                                    DB::table('fin_tbl_crjlot_detail')->insert($data);
                                 } catch (QueryException $e) {
                                     // Something went wrong with the query
                                     DB::rollback();
                                     return response()->json([
-                                        'success' => false,
                                         'message' => 'Error: ' . $e->getMessage()
-                                    ]);
+                                    ], 400);
                                 }
                             }
                         }
-                        $rsdeplot = null;
                     }
-                    // $sql = "INSERT INTO fin_tbl_crjsundries (brcode, orsource, ornumber, acctcode, debit, credit, remarks, contractyear, headuid, vat) VALUES
 
                     $data = (array) [
                         'brcode' => $brcode,
@@ -1493,37 +1415,145 @@ class CashReceiptsJournalCtrl extends Controller
                     ];
 
                     try {
-                        $fin = DB::table('fin_tbl_crjsundries')->insert($data);
-                        DB::commit();
-                        return response()->json(['message' => "Saving has been successful!"]);
+                        CRJSundries::insert($data);
                     } catch (QueryException $e) {
                         // Something went wrong with the query
                         DB::rollback();
                         return response()->json([
-                            'success' => false,
                             'message' => 'Error: ' . $e->getMessage()
-                        ]);
+                        ], 400);
                     }
                 }
-                $rsbody = null;
             }
             if ($vatrate > 0 && $vatable > 0) {
                 $vatamt = round($vatable / (1 + $vatrate), 2);
                 $vat = $vatable - $vatamt;
                 //-- CRJ Head
-                // $sql = "UPDATE fin_tbl_crjhead SET netvat=$vatamt, vatrate=$vatrate, vat=$vat, vatincome=$vatincome WHERE brcode='$brcode' AND orsource='$tmporsource' AND ornumber='$ornumber'";
-                $sql = DB::table('fin_tbl_crjhead')
-                    ->where('brcode', '=', $brcode)
-                    ->where('orsource', '=', $tmporsource)
-                    ->where('ornumber', '=', $ornumber)
-                    ->update([
-                        'netvat' => $netvat,
-                        'vatrate' => $vatrate,
-                        'vat' => $vat,
-                        'vatincome' => $vatincome,
-                    ]);
+                try {
+                    CRJHead::where('brcode', $brcode)
+                        ->where('orsource', $tmporsource)
+                        ->where('ornumber', $ornumber)
+                        ->update([
+                            'netvat' => $netvat,
+                            'vatrate' => $vatrate,
+                            'vat' => $vat,
+                            'vatincome' => $vatincome,
+                        ]);
+                } catch (QueryException $e) {
+                    // Something went wrong with the query
+                    DB::rollback();
+                    return response()->json([
+                        'message' => 'Error: ' . $e->getMessage()
+                    ], 400);
+                }
             }
         }
+
+        //Gather cancelled contract
+        if ($brcode == "018") $db1 = "IARS";
+        else $db1 = "IARS_" . $brcode;
+
+        $rs_cancel = DB::connections($db1)
+            ->table('tPNPA')
+            ->select('ContractNumber', 'ContractDate', 'ContractYear', 'CancelDate')
+            ->where('Cancelled', 1)
+            ->whereDate('CancelDate', '<=', $date2)
+            ->whereNotIn('ContractNumber', function ($query) use ($date2) {
+                $query->select('ContractNumber')
+                    ->from('fin_tbl_cancelContract')
+                    ->whereDate('CancelDate', '<=', $date2);
+            })
+            ->orderBy('ContractNumber')
+            ->get();
+
+        if (!$rs_cancel->isEmpty()) {
+            foreach ($rs_cancel as $rowc) {
+                $contno = trim($rowc["ContractNumber"]);
+                $ContractDate = date("Y-m-d", strtotime($rowc['ContractDate']));
+                $ContractYear = intval($rowc['ContractYear']);
+                $CancelDate = date("Y-m-d", strtotime($rowc['CancelDate']));
+
+                $rs_runbal = DB::connections($db1)
+                    ->table('tSlBody')
+                    ->select('RunBal', 'RunBalTriv')
+                    ->where('ContractNumber', $contno)
+                    ->whereDate('RefDate', '<=', $CancelDate)
+                    ->orderByDesc('UniqueId')
+                    ->first();
+                $RunBal = ($rs_runbal->isEmpty()) ? '0' : round(floatval($rs_runbal->fields["RunBal"]), 2);
+                $RunBalTriv = ($rs_runbal->isEmpty()) ? '0' : round(floatval($rs_runbal->fields["RunBalTriv"]), 2);
+
+                if (($RunBal + $RunBalTriv) > 0) {
+                    $rs_chk = CancelContract::select('contractnumber', 'cancelDate')
+                        ->where('contractnumber', $contno)
+                        ->whereDate('cancelDate', $CancelDate)
+                        ->get();
+                    if ($rs_chk->EOF) {
+                        $data = [
+                            'brcode' => $brcode,
+                            'cancelDate' => $CancelDate,
+                            'contractnumber' => $contno,
+                            'ContractDate' => $ContractDate,
+                            'ContractYear' => $ContractYear,
+                            'lot_bal' => $RunBal,
+                            'triv_bal' => $RunBalTriv,
+                        ];
+                        try {
+                            CancelContract::insert($data);
+                        } catch (QueryException $e) {
+                            // Something went wrong with the query
+                            DB::rollback();
+                            return response()->json([
+                                'message' => 'Error: ' . $e->getMessage()
+                            ], 400);
+                        }
+                    }
+                }
+            }
+        }
+
+        //Check if O
+        //$query = "SELECT DISTINCT p.ContractNumber FROM tPNPA AS p LEFT OUTER JOIN fin_tbl_crjhead AS crj ON p.ContractNumber = crj.contractnumber LEFT OUTER JOIN tOrMast AS O ON O.RefNumber = crj.contractnumber
+        // WHERE crj.ordate BETWEEN '$date1' AND '$date2' AND crj.brcode ='$brcode' AND p.Cancelled = 1";
+
+        //-- For binan only
+        if ($brcode == "002") { //-- Replace old acct codes
+            $data = [
+                '100 100-02-14' => '01000',
+                '100 100-02-14' => '100 900-01',
+                '200 600-28' => '02158',
+                '400 300' => '04300',
+                '400 300-01' => '04301',
+                '400 300-02' => '04301-01',
+                '400 300-04' => '04303',
+                '400 400-04' => '04411',
+                '400 400-07' => '04415',
+                '400 400-07' => '04802-03',
+                '400 400-09' => '04803-01',
+                '400 400-10' => '04803-02',
+                '400 400-04' => '04803-03',
+                '400 400-11' => '04803-05',
+                '400 400-21' => '04804-11',
+                '503 380' => '07156',
+                '503 370' => '07164',
+                '503 370' => '503 410',
+                '400 400-13' => '04422',
+                '400 400' => '04800',
+                '400 400-28' => '04804',
+                '400 400-23' => '04804-13',
+                '501 120' => '501210',
+                '400 300-03' => '04302'
+            ];
+
+            foreach ($data as $new => $old) {
+                CRJSundries::where('brcode', $brcode)
+                    ->where('acctcode', $old)
+                    ->update('acctcode', $new);
+            }
+        }
+
+        DB::commit();
+        return response()->json($arr);
     }
 
     public function postedCRJ(Request $request)
