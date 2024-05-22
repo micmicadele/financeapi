@@ -1526,7 +1526,7 @@ class CashReceiptsJournalCtrl extends Controller
         }
     }
 
-    public function posted(Request $request)
+    public function postedCRJ(Request $request)
     {
         $selectedDate = new DateHelperCtrl();
 
@@ -1534,27 +1534,19 @@ class CashReceiptsJournalCtrl extends Controller
 
         $myarr = [];
         $brcode = trim($request->brcode);
-        $date1 = $date_periods->start_period;
-        $date2 = $date_periods->end_period;
-        $posted = trim($_POST["posted"]);
 
-        $period1 = date("m", strtotime($date1));
-        $period2 = date("Y", strtotime($date1));
-
-        $startdate = date("m/d/Y", strtotime(date("m", strtotime($date1)) . "/1/" . date("Y", strtotime($date1))));
-        $enddate = date("m/t/Y", strtotime($date1));
-        $diff = abs(strtotime($enddate) - strtotime($startdate));
-        $days = floor(($diff - $request->years * 365 * 60 * 60 * 24 - $request->months * 30 * 60 * 60 * 24) / (60 * 60 * 24));
+        $startdate = Carbon::parse($date_periods->start_period);
+        $enddate = Carbon::parse($date_periods->end_period);
+        $days = $startdate->diffInDays($enddate);
 
         for ($i = 0; $i <= $days; $i++) {
             $disdate = date('m/d/Y', strtotime($startdate . ' + ' . $i . ' days'));
 
-            $rs = DB::table('fin_tbl_crjhead')
-                ->where('brcode', $brcode)
+            $rs = CRJHead::where('brcode', $brcode)
                 ->where('ordate', $disdate)
-                ->first();
+                ->get();
 
-            if ($rs->isEmpty()) {
+            if ($rs->count() <= 0) {
                 $myarr[] = array("brcode" => $brcode, "ordate" => $disdate . " - no data");
             } else {
                 if (intval($rs->fields["posted"]) != 1) {
@@ -1563,7 +1555,6 @@ class CashReceiptsJournalCtrl extends Controller
                     $myarr[] = array("brcode" => $brcode, "ordate" => $disdate . " - POSTED");
                 }
             }
-            $rs = null;
         }
         return response()->json($myarr, 400);
     }
