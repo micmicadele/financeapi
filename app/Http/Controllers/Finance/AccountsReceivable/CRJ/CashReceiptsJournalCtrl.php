@@ -17,6 +17,7 @@ use App\Models\Finance\tAtNeed;
 use App\Models\Finance\tCashSales;
 use App\Models\Finance\tJvDvAr;
 use App\Models\Finance\tJvDvBody;
+use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Finance\tLots;
 use App\Models\Finance\tPNPA;
@@ -1919,22 +1920,33 @@ class CashReceiptsJournalCtrl extends Controller
 
         $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
 
-        $postedby = $_SESSION['wc_empid'] . " [" . date("mdYHi") . "]";
-        $jvno1 = date("Y-m", strtotime($date_periods->start_period)) . "-01";
-        $jvno2 = date("Y-m", strtotime($date_periods->start_period)) . "-03";
+        $brcode = $request->brcode;
+        $date1 = $date_periods->start_period;
+        $date2 = $date_periods->end_period;
+        $postedby = $request->wc_empid . " [" . date("mdYHi") . "]";
+        $jvno1 = date("Y-m", strtotime($date1)) . "-01";
+        $jvno2 = date("Y-m", strtotime($date1)) . "-03";
 
-        DB::table('tjvdvhead')->where('brcode', $request->brcode)->where('jvnumber', [$jvno1, $jvno2])->delete();
-        DB::table('tjvdvbody')->where('brcode', $request->brcode)->where('jvnumber', [$jvno1, $jvno2])->delete();
-        DB::table('tjvdvbodydetail')->where('brcode', $request->brcode)->where('jvnumber', [$jvno1, $jvno2])->delete();
-        DB::table('tjvdvar')->where('brcode', $request->brcode)->where('jvnumber', [$jvno1, $jvno2])->delete();
-
-        DB::table('fin_tbl_crjhead')->where('brcode', $request->brcode)
-            ->whereBetween('ordate', [$date_periods->start_period, $date_periods->end_period])
-            ->update([
+        DB::transaction();
+        try {
+            tJvDvHead::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
+            tJvDvBody::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
+            tJvDvBodyDetail::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
+            tJvDvAr::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
+            $data = [
                 'posted' => 0,
                 'remarks' => $postedby,
-            ]);
+            ];
+            CRJHead::where('brcode', $brcode)->whereBetween('ordate', [$date1, $date2])->update($data);
+        } catch (QueryException $e) {
+            // Something went wrong with the query
+            DB::rollback();
+            return response()->json([
+                'message' => 'Error: ' . $e->getMessage()
+            ], 400);
+        }
 
+        DB::commit();
         return response()->json(['message' => "CRJ Successfully unposted with JV # $jvno1 and $jvno2"], 400);
     }
 
