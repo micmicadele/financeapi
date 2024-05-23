@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
@@ -74,3 +75,14 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
     Route::get('/printGL/{brcode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
 });
+
+Route::group(
+    ['prefix' => 'crj'],
+    function () {
+        Route::post('/extract', [CashReceiptsJournalCtrl::class, 'getAllData']);
+        Route::post('/post', [CashReceiptsJournalCtrl::class, 'postCRJ']);
+        Route::post('/posted', [CashReceiptsJournalCtrl::class, 'postedCRJ']);
+        Route::post('/unpost', [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
+        Route::post('/crjprint', [CashReceiptsJournalCtrl::class, 'crjprint']);
+    }
+);
