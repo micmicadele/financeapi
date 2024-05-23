@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
+
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
@@ -43,22 +43,6 @@ Route::group(
     }
 );
 
-Route::group(
-    ['prefix' => 'sj'],
-    function () {
-        Route::post('/extract', [SalesJournalCtrl::class, 'getAllData']);
-        Route::post('/post', [SalesJournalCtrl::class, 'postSJ']);
-        Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
-
-        Route::post('/sjprint3', [SalesJournalCtrl::class, 'sjprint3']);
-    }
-);
-
-Route::group(
-    ['prefix' => 'fs'],
-    function () {
-    }
-);
 Route::group(['prefix' => 'fs'], function () {
     // statement of income
     Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
