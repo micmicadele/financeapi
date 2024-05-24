@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Finance\FinanceStatement;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Treasury\Libraries\BranchController;
 use App\Models\Finance\tFin_Budget;
 use App\Models\Finance\tFin_Gl;
 use App\Models\Finance\tFin_GlTrans;
@@ -17,23 +18,22 @@ use Illuminate\Support\Facades\DB;
 
 class StatementOfIncome extends Controller
 {
-    public function getAllData($brcode, $cutoffdate)
+    public function getAllData($brcode, $cutoff)
     {
         set_time_limit(0);
 
-        $cutoffdate = Carbon::parse($cutoffdate)->format('Y-m' . '-01');
-        $currentMonth = Carbon::parse($cutoffdate)->format('F');
-        $currentYear = Carbon::parse($cutoffdate)->format('Y');
-        $nextcutoffdate = Carbon::parse($cutoffdate)->addMonth()->format('Y-m-d');
-        $enddate = Carbon::parse($nextcutoffdate)->subDay()->format('Y-m-d');
-        $previousactual = Carbon::parse($enddate)->subYear()->format('Y-m' . '-01');
-        $previousactual2 = Carbon::parse($cutoffdate)->subYear()->format('Y-m' . '-01');
-        $previousactual3 = Carbon::parse($cutoffdate)->subYear()->format('Y' . '-01-01');
+        $branch = $this->getBranch($brcode);
+        $cutoffdate = Carbon::parse($cutoff)->format('Y-m-01');
+        $currentMonth = Carbon::parse($cutoff)->format('F');
+        $currentYear = Carbon::parse($cutoff)->format('Y');
+        $previousactual = Carbon::parse($cutoff)->subYear()->addMonth()->subDay()->format('Y-m-d');
+        $previousactual2 = Carbon::parse($cutoff)->subYear()->format('Y-m-01');
+        $previousactual3 = Carbon::parse($cutoff)->subYear()->format('Y-01-01');
+
+        $check = tFin_GlTrans::select('posted')->where('brcode', $brcode)->where(DB::raw('CAST(cutoffdate as date)'), $cutoffdate)->first();
+        $draft = $check->posted == "0" ? "(DRAFT ONLY)" : "";
 
         try {
-
-            $branch = LBBranch::select('BrLoc', 'BrAddress')->where('brcode', $brcode)->first();
-
             if ($this->checkIfPosted($brcode, $cutoffdate)) {
                 $coa = LBCoa::selectRaw('acctcode, acctname, SUBSTRING(acctcode, 0, 5) as subcode')
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), '>=', 40)
@@ -272,21 +272,16 @@ class StatementOfIncome extends Controller
                         }
                     }
                 }
-                // return response()->json(["list" => $disarray, "status" => 201]);
 
+                // Ito yung request na data
                 $head = (object) [
-                    'branch_location' => trim($branch->BrLoc),
-                    'branch_address' => trim($branch->BrAddress),
-                    'cutoffdate' => $cutoffdate,
+                    'branch_code' => trim($brcode),
+                    'branch_location' => $branch->BusName,
                     'previousactual' => $previousactual,
+                    'draft' => $draft,
                 ];
 
-                $pdf = Pdf::loadView(
-                    'Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income',
-                    ['header' => $head, 'body' => $disarray]
-                )->setPaper('legal', 'landscape');
-
-                return $pdf->stream('statement-of-income_ ' . $cutoffdate . ".pdf");
+                return response()->json(["list" => $disarray, "status" => 201]);
             } else {
                 // No Error but no data to show
                 return response()->json(["message" => "No posted!", "status" => 205]);
@@ -296,23 +291,25 @@ class StatementOfIncome extends Controller
         }
     }
 
-    public function printData($acctcode, $brcode, $cutoffdate)
+    public function printData($brcode, $acct, $cutoff)
     {
         set_time_limit(0);
 
-        $branch = LBBranch::select('BrLoc', 'BrAddress')->where('brcode', $brcode)->first();
-        $acctcode = intval(substr($acctcode, 0, 4));
-        $cutoffdate = Carbon::parse($cutoffdate)->format('Y-m-01');
-        $currentMonth = Carbon::parse($cutoffdate)->format('F');
-        $xcurrentMonth = Carbon::parse($cutoffdate)->format('m');
-        $currentYear = Carbon::parse($cutoffdate)->format('Y');
-        $previousYear = Carbon::parse($cutoffdate)->subYear()->format('Y');
-        $previousactual = Carbon::parse($cutoffdate)->subYear()->addMonth()->subDay()->format('Y-m-d');
-        $previousactual2 = Carbon::parse($cutoffdate)->subYear()->format('Y-m-01');
-        $previousactual3 = Carbon::parse($cutoffdate)->subYear()->subMonth()->format('Y-m-d');
-        $previousactual4 = Carbon::parse($cutoffdate)->subYear()->format('Y-01-01');
+        $acctcode = intval(substr($acct, 0, 4));
+        $cutoffdate = Carbon::parse($cutoff)->format('Y-m-01');
+        $currentMonth = Carbon::parse($cutoff)->format('F');
+        $xcurrentMonth = Carbon::parse($cutoff)->format('m');
+        $currentYear = Carbon::parse($cutoff)->format('Y');
+        $previousYear = Carbon::parse($cutoff)->subYear()->format('Y');
+        $previousactual = Carbon::parse($cutoff)->subYear()->addMonth()->subDay()->format('Y-m-d');
+        $previousactual2 = Carbon::parse($cutoff)->subYear()->format('Y-m-01');
+        $previousactual3 = Carbon::parse($cutoff)->subYear()->subMonth()->format('Y-m-d');
+        $previousactual4 = Carbon::parse($cutoff)->subYear()->format('Y-01-01');
         $disarray = [];
-        $draft = "( DRAFT ONLY )";
+
+        $check = tFin_GlTrans::select('posted')->where('brcode', $brcode)->where(DB::raw('CAST(cutoffdate as date)'), $cutoffdate)->first();
+        $draft = $check->posted == "0" ? "(DRAFT ONLY)" : "";
+        $branch = $this->getBranch($brcode);
 
         if ($xcurrentMonth == 12) {
             if ($currentYear <= 2017) {
@@ -499,7 +496,7 @@ class StatementOfIncome extends Controller
                 array_push($disarray, (object) ["bg_amount" => $bg_amount->amount, "bg_amount2" => $bg_amount2->amount, "gl_amount" => $gl_amount->total, "gl_amount2" => $gl_amount2->total, "gl_amount3" => $gl_amount3->total, "gl_amount4" => $gl_amount4->total, "variance" => $var->variance, "variance2" => $var->variance2, "percentage" => $var->percentage, "percentage2" => $var->percentage2]);
             }
         }
-        if (($acctcode >= 700 || $acctcode <= 799) && $acctcode != '700 460') {
+        if (($acctcode >= 700 || $acctcode <= 799) && $acct != '700 460') {
             foreach ($coa as $row) {
                 $xacctcode = substr($row->acctcode, 1, 2);
                 $bg_amount = tFin_Budget::selectRaw("COALESCE((select sum(amount)), '0.00') as amount")
@@ -611,15 +608,9 @@ class StatementOfIncome extends Controller
             }
         }
         if (count($disarray) != 0) {
-            // Data needed for print
-            // return response()->json($disarray);
-
             $head = (object) [
-                'branch_location' => trim($branch->BrLoc),
-                'branch_address' => trim($branch->BrAddress),
-                'enddate' => $enddate,
-                'currentmonth' => $currentmonth,
-                'previousyear' => $previousyear,
+                'branch_code' => trim($brcode),
+                'branch_location' => $branch->BusName,
                 'previousactual' => $previousactual,
                 'draft' => $draft,
             ];
@@ -714,5 +705,10 @@ class StatementOfIncome extends Controller
         } else {
             return '0.00';
         }
+    }
+
+    public function getBranch($brcode)
+    {
+        return LBBranch::selectRaw('RTRIM(BrLoc) as BrLoc, RTRIM(BusName) as BusName')->where('brcode', $brcode)->first();
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
+
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
@@ -42,26 +43,10 @@ Route::group(
     }
 );
 
-Route::group(
-    ['prefix' => 'sj'],
-    function () {
-        Route::post('/extract', [SalesJournalCtrl::class, 'getAllData']);
-        Route::post('/post', [SalesJournalCtrl::class, 'postSJ']);
-        Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
-
-        Route::post('/sjprint3', [SalesJournalCtrl::class, 'sjprint3']);
-    }
-);
-
-Route::group(
-    ['prefix' => 'fs'],
-    function () {
-    }
-);
 Route::group(['prefix' => 'fs'], function () {
     // statement of income
     Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
-    Route::get('/income_statement/print/{acctcode}/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
+    Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
 
     //UGP Analysis
     Route::get('extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
@@ -74,3 +59,14 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
     Route::get('/printGL/{brcode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
 });
+
+Route::group(
+    ['prefix' => 'crj'],
+    function () {
+        Route::post('/extract', [CashReceiptsJournalCtrl::class, 'getAllData']);
+        Route::post('/post', [CashReceiptsJournalCtrl::class, 'postCRJ']);
+        Route::post('/posted', [CashReceiptsJournalCtrl::class, 'postedCRJ']);
+        Route::post('/unpost', [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
+        Route::post('/crjprint', [CashReceiptsJournalCtrl::class, 'crjprint']);
+    }
+);
