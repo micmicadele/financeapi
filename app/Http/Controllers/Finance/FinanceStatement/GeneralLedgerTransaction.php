@@ -400,7 +400,7 @@ class GeneralLedgerTransaction extends Controller
         $cutoffdate = Carbon::parse($dateFrom)->startOfMonth()->toDateString();
         $address = LBBranch::select('BrLoc', 'BrAddress')->where('BrCode', '=', $BrCode)->get();
 
-        $branch = LBBranch::select('BrLoc', 'BrAddress')->where('brcode', $brcode)->first();
+        $branch = LBBranch::select('BrLoc', 'BrAddress')->where('brcode', $BrCode)->first();
         $coaarray = lbCoA::select('acctcode', 'acctname')
             ->orderBy('acctcode')
             ->distinct()

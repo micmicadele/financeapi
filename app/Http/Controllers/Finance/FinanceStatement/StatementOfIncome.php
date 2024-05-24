@@ -19,6 +19,7 @@ class StatementOfIncome extends Controller
 {
     public function getAllData($brcode, $cutoffdate)
     {
+        set_time_limit(0);
 
         $cutoffdate = Carbon::parse($cutoffdate)->format('Y-m' . '-01');
         $currentMonth = Carbon::parse($cutoffdate)->format('F');
@@ -28,9 +29,6 @@ class StatementOfIncome extends Controller
         $previousactual = Carbon::parse($enddate)->subYear()->format('Y-m' . '-01');
         $previousactual2 = Carbon::parse($cutoffdate)->subYear()->format('Y-m' . '-01');
         $previousactual3 = Carbon::parse($cutoffdate)->subYear()->format('Y' . '-01-01');
-
-        // jay here
-        $draft = '( DRAFT ONLY )';
 
         try {
 
@@ -281,7 +279,6 @@ class StatementOfIncome extends Controller
                     'branch_address' => trim($branch->BrAddress),
                     'cutoffdate' => $cutoffdate,
                     'previousactual' => $previousactual,
-                    'draft' => $draft,
                 ];
 
                 $pdf = Pdf::loadView(
@@ -620,7 +617,9 @@ class StatementOfIncome extends Controller
             $head = (object) [
                 'branch_location' => trim($branch->BrLoc),
                 'branch_address' => trim($branch->BrAddress),
-                'cutoffdate' => $cutoffdate,
+                'enddate' => $enddate,
+                'currentmonth' => $currentmonth,
+                'previousyear' => $previousyear,
                 'previousactual' => $previousactual,
                 'draft' => $draft,
             ];

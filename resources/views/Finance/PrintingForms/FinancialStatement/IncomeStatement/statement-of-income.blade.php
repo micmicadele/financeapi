@@ -48,7 +48,7 @@
             </div>
             <div
                 style='position:absolute; width:317mm; height:6mm; left:18mm; top:6mm; vertical-align:middle; background:#E3E3E3; font-size:16px; padding-left:30px;'>
-                <b>STATEMENT OF INCOME {{ '-' . $header->draft }}</b>
+                <b>STATEMENT OF INCOME</b>
             </div>
             <div style='position:absolute; width:100mm; height:5mm; right:0mm; top:7mm; font-size:12px;'>
                 For the Period Ended
