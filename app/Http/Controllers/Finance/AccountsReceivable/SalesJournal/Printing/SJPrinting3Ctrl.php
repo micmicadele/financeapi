@@ -12,9 +12,12 @@ use App\Models\Libraries\PIS\LBBranch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class SJPrintingCtrl extends Controller
+class SJPrinting3Ctrl extends Controller
 {
-  
+
+
+
+
     //--SJ PRINT 3
     public function print(Request $request)
     {

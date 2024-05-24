@@ -198,14 +198,12 @@ class SalesJournalCtrl extends Controller
                             'category' => $var10,
                         ]);
                     }
-
-                    //continue loop if met
-                    if ($cancelled == 1 && ($cancel_month == $details['current_month']) && ($cancel_year == $details['current_year'])) {
-                        continue;
-                    }
                 }
-
-                //--OP
+                //continue loop if met
+                if ($cancelled == 1 && ($cancel_month == $details['current_month']) && ($cancel_year == $details['current_year'])) {
+                    continue;
+                }
+                //--OP  
                 $rsop = DB::connections($database)
                     ->table('top_modified')
                     ->select(
