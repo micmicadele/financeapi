@@ -9,7 +9,6 @@ use App\Models\Finance\SalesJournalHead;
 use App\Models\Finance\SalesJournalLot;
 use App\Models\Finance\SalesJournalTrivantage;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SJPrinting1Ctrl extends Controller
@@ -28,7 +27,7 @@ class SJPrinting1Ctrl extends Controller
         $header = (array)
         [
             'branch_details' => $libraries->getBranchDetails($branch_code),
-            'period_covered' => 'Covered Period: ' . ($details->date1 == $details->date2 ? $details->date1 : $details->date1 . " - " . $details->date2),
+            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
         ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
@@ -56,8 +55,13 @@ class SJPrinting1Ctrl extends Controller
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array);
 
         //complete list lots
+        $this->fetchLotsByType($details, $branch_code, 1, $final_array, 'complete');
+        $this->fetchLotsByType($details, $branch_code, 2, $final_array, 'complete');
 
         //complete list triv
+        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, 'complete');
+        $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, 'complete');
+
 
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
@@ -120,9 +124,9 @@ class SJPrinting1Ctrl extends Controller
     {
         $lot_details = SalesJournalLot::select('transtype', 'appraisal')
             ->where('headuid', $head_uid)
-            ->where('areaid', $area_id)
+            ->where(DB::raw('CAST(areaid AS INT)'), '=', $area_id)
             ->first();
-        
+
         return $lot_details;
     }
 
@@ -143,9 +147,9 @@ class SJPrinting1Ctrl extends Controller
         return $lot_data;
     }
 
-    public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array)
+    public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array, $list = '')
     {
-        $array_key = $sale_type == 2 ? 'INSTALLMENT' : "CASH";
+        $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
         $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots');
 
@@ -254,9 +258,9 @@ class SJPrinting1Ctrl extends Controller
         }
     }
 
-    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array)
+    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, $list = '')
     {
-        $array_key = $sale_type == 2 ? 'INSTALLMENT' : 'CASH';
+        $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
         $triv_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'triv');
 
@@ -304,14 +308,16 @@ class SJPrinting1Ctrl extends Controller
                     ->where('saletype', $sale_type)
                     ->first();
 
-                if (!empty($triv_plan_details)) {
+                $plan_price = is_null($triv_plan_details->plan_price) ? 0 : round(floatval($triv_plan_details->plan_price), 2);
+
+                if (($plan_price) > 0) {
                     $plan_price = round(floatval($triv_plan_details->plan_price), 2);
                     $sales = round(floatval($triv_plan_details->sales), 2);
 
-                    $base_array->lot_price = $plan_price;
+                    $base_array->doc_fee = $plan_price;
                     $base_array->sales = $sales;
 
-                    $final_array['TRIVANTAGE'][$array_key]['DETAILS'] = $base_array;
+                    $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
                 }
             }
         }

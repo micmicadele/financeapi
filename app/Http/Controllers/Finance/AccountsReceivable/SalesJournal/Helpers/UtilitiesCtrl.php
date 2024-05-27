@@ -16,6 +16,7 @@ class UtilitiesCtrl extends Controller
             'beg_month' => date("m/d/Y", strtotime(date("m", strtotime($date_from)) . "/1/" . date("Y", strtotime($date_from)))),
             'end_month' => date("m/t/Y", strtotime($date_from)),
             'month' => date("F Y", strtotime($date_from)),
+            'year' => date('Y', strtotime($date_from)),
         ];
 
         return $details;
