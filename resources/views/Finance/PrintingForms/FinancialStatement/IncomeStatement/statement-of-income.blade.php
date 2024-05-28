@@ -51,8 +51,8 @@
                 <b>STATEMENT OF INCOME</b>
             </div>
             <div style='position:absolute; width:100mm; height:5mm; right:0mm; top:7mm; font-size:12px;'>
-                For the Period Ended
-                {{ date('F j, Y', strtotime($header->date_from)) }} To {{ date('F j, Y', strtotime($header->date_to)) }}
+                Cut Off
+                {{ date('F j, Y', strtotime($header->previousactual)) }}
             </div>
 
             <div style='position:absolute; width:100mm; height:5mm; right:0mm; top:7mm; font-size:12px;'>

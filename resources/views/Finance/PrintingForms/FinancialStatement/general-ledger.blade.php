@@ -67,7 +67,6 @@
         </header>
 
         @php
-
             // initialize
             $tempArName = '';
             $tArea_lot_BegBal = $tArea_lot_CaBegBal = $tArea_lot_ReBegBal = $tArea_lot_TrBegBal = $tArea_lot_UpBegBal = $tArea_lot_DwBegBal = $tArea_lot_SJ = $tArea_lot_CrjCs = $tArea_lot_CrjFp = $tArea_lot_CrjDp = $tArea_lot_CrjInst = $tArea_lot_AdjEntry = $tArea_lot_CaBalAmt = $tArea_lot_EndBal = 0;
@@ -86,7 +85,6 @@
                 <th width='100' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>Credit</th>
                 <th width='100' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>Balance</th>
             </tr>
-
 
             <tr>
                 <td colspan='16'>&nbsp;</td>
@@ -202,11 +200,13 @@
                             <td width=98>&nbsp;</td>
                             <td width=98 align=left>{{ $refno }}</td>
                             <td width=99 align=center>{{ $refdate }}</td>";
-                            if($particulars=='BEGINNING BALANCE'){ $disbody .= "<td width=667 align=right>
-                                <b>{{ $particulars }}</b>
-                            </td>"; }
-                            else{ $disbody .= "<td width=667 align=left>{{ $particulars }}</td>"; }
-                            $disbody .= "
+                            @if ($particulars == 'BEGINNING BALANCE')
+                                <td width=667 align=right>
+                                    <b>{{ $particulars }}</b>
+                                </td>
+                            @else
+                                <td width=667 align=left>{{ $particulars }}</td>
+                            @endif
                             <td width=99 align=right>{{ number_format($debit, 2) }}</td>
                             <td width=99 align=right>{{ number_format($credit, 2) }}</td>
                             <td width=99 align=right>{{ number_format($balance, 2) }}</td>

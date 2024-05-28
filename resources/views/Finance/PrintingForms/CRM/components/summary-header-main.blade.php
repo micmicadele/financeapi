@@ -1,71 +1,27 @@
-  <!-- Define header and footer blocks before your content -->
-  <header>
-    <div
-        style="position:absolute; width:15mm; height:8mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
+<!-- Define header and footer blocks before your content -->
+<header>
+    <div style='position:absolute; width:500mm; height:5mm; left:24mm; top:0mm; font-size:18px;'>
+        <b>{{ $header->branch_location }}</b>
     </div>
     <div
-        style="text-align:left; position:absolute; width:250mm; height:8mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:20px;">
-        &nbsp;&nbsp;&nbsp;<b>SALES JOURNAL</b>
+        style='position:absolute; width:300mm; height:6mm; left:0mm; top:6mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'>
     </div>
-    <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:8mm;">
-        <img src="eg_logo.png" width=250 height=70 />
-    </div>
-    </div>
-    <br />
     <div
-        style="position:absolute; width:80mm; height:5mm; text-align:left; right:0mm; top:11mm; font-size:12px;">
-        <b>{{ strtoupper($header['branch_details']->BrLoc) }}</b> <br />
-        <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
+        style='position:absolute; width:317mm; height:6mm; left:18mm; top:6mm; vertical-align:middle; background:#E3E3E3; font-size:16px; padding-left:30px;'>
+        <b>CONTRACT RECEIVABLE MONITORING - SUMMARY</b>
+    </div>
+    <div style='position:absolute; width:100mm; height:5mm; right:0mm; top:7mm; font-size:12px;'>
+        Period From
+        {{ date('F j, Y', strtotime($header->date_from)) }} To {{ date('F j, Y', strtotime($header->date_to)) }}
     </div>
 
-    <div style='position:absolute; width:100mm; height:5mm; left:0mm; top:24mm; font-size:12px;'>
-        <b>{{ $mother_key }}</b>
+    <div style='position:absolute; width:20mm; height:6mm; left:4mm; top:0mm;'>
+        <img src="eg_icon.png" width=70 height=70 />
     </div>
 
     <div
-        style="position:absolute; width:80mm; height:5mm; text-align:left; right:0mm; top:21mm; font-size:12px;">
-        <b>{{ $header['period_covered'] }}</b>
+        style='position:absolute; width:50mm; height:7mm; right:0mm; top:12mm; font-size:16px; color:red; text-align:right;'>
+        {{ $header->draft }}
     </div>
 
-    <div style="position:absolute; width:255mm; left:0mm; top:30mm; height:7mm; font-size:11px;">
-
-        <table width="100%" cellspacing='0' border='1' bordercolor='#333333'
-            style='border-top-style:none'>
-            <tr>
-                <th width="20mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                    Date
-                </th>
-                <th width="30mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                    Contract No.
-                </th>
-                <th width="65mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                    Buyer's Name
-                </th>
-                <th width="15mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                    # of <br />Lots
-                </th>
-                <th colspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                    Contract Receivable
-                </th>
-                <th width="25mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                    PCF
-                </th>
-                <th width="25mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                    Sales
-                </th>
-                <th width="30mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                    Remarks
-                </th>
-            </tr>
-
-            <tr>
-                <th width="25mm" height="15" style="text-align:center" bgcolor="#C0C0C0">
-                    Lot Price
-                </th>
-                <th width="25mm" height="15" style="text-align:center" bgcolor="#C0C0C0">
-                    Doc Fee
-                </th>
-            </tr>
-        </table>
-    </div>
 </header>
