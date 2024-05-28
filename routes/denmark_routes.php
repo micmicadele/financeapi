@@ -3,6 +3,7 @@
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\ForwardedBalanceCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting1Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 
 use Illuminate\Support\Facades\Route;
@@ -42,11 +43,20 @@ Route::group(
         Route::group(
             ['prefix' => '/sales-journal'],
             function () {
+
+                //printing
+                Route::group(
+                    ['prefix' => '/print'],
+                    function () {
+
+                        Route::get('/first/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting1Ctrl::class, 'SJPrint']);
+                    }
+                );
+
+                //extraction and posting
                 Route::post('/extract', [SalesJournalCtrl::class, 'getAllData']);
                 Route::post('/post', [SalesJournalCtrl::class, 'postSJ']);
                 Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
-
-                Route::post('/sjprint3', [SalesJournalCtrl::class, 'sjprint3']);
             }
         );
     }

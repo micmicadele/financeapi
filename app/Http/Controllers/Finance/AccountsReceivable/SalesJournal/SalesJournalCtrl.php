@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Finance\AccountsReceivable\SalesJournal;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
-use App\Models\Finance\areaGPR;
 use App\Models\Finance\SalesJournalEntry;
 use App\Models\Finance\SalesJournalHead;
 use App\Models\Finance\SalesJournalJv;
@@ -14,9 +13,6 @@ use App\Models\Finance\tJvDvAr;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
-use App\Models\Libraries\PIS\LBBranch;
-use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,19 +24,16 @@ class SalesJournalCtrl extends Controller
     public function getAllData(Request $request)
     {
         $helper = new DateHelperCtrl();
-        $current_month = $helper->dateRangeHandler((object) ['yr' => $request->year, 'mnth' => $request->month]);
-        $previous_month = $helper->dateRangeHandler((object) ['yr' => $request->year, 'mnth' => $request->month - 1]);
         $database = 'IARS';
 
         $details = (array) [
             'branch_code' => $request->brcode,
-            'date1' => $current_month->start_period,
-            'date2' => $current_month->end_period,
-            'date21' => date("Y-m-d", strtotime($current_month->end_period)) . " 23:59",
-            'prev_date1' => $previous_month->start_period,
-            'prev_date2' => $previous_month->end_period,
-            'current_month' => $request->month,
-            'current_year' => $request->year,
+            'date1' => date("Y-m-d", strtotime($request->start_period)),
+            'date2' => date("Y-m-d", strtotime($request->end_period)),
+            'prev_date1' => date("Y-m-d", strtotime('-1 month', date("Y", strtotime($request->start_period)) . "-" . date("m", strtotime($request->start_period)) . "-1")),
+            'prev_date2' => date("Y-m-t", strtotime('-1 month', date("Y", strtotime($request->start_period)) . "-" . date("m", strtotime($request->start_period)) . "-1")),
+            'current_month' => date("F", strtotime($request->start_period)),
+            'current_year' => date("Y", strtotime($request->start_period)),
             'remarks' => 'e-' . trim($request->UserID) . " [" . date("mdYHi") . "]",
         ];
 
@@ -68,7 +61,7 @@ class SalesJournalCtrl extends Controller
 
         try {
             //--All contracts
-            $PNPAS = DB::connection($database)
+            $CONTRACTS = DB::connection($database)
                 ->table('tPNPA')
                 ->select(
                     'contractnumber',
@@ -80,10 +73,10 @@ class SalesJournalCtrl extends Controller
                     'cancelled',
                     'canceldate'
                 )
-                ->whereBetween(DB::raw('CAST(contractdate as date)'), [$details['date1'], $details['date21']])
+                ->whereBetween(DB::raw('CAST(contractdate as date)'), [$details['date1'], $details['date2']])
                 ->get();
 
-            foreach ($PNPAS as $pnpa) {
+            foreach ($CONTRACTS as $pnpa) {
                 $contract_number = trim($pnpa->contractnumber);
                 $contract_date = substr($pnpa->contractdate, 0, 10);
                 $contract_year = $pnpa->contractyear;
@@ -91,8 +84,8 @@ class SalesJournalCtrl extends Controller
                 $op_number = trim($pnpa->opnumber);
                 $client = $pnpa->client_name;
 
-                $cancelled = $pnpa->cancelled ?? 0;
-                $cancel_date = $pnpa->canceldate ?? date("Y-m-d", strtotime("3000-01-01"));
+                $cancelled = is_null($pnpa->cancelled) ? 0 : intval($pnpa->cancelled);
+                $cancel_date = is_null($pnpa->canceldate) ? date("Y-m-d", strtotime("3000/1/1")) : date("Y-m-d", strtotime($pnpa->canceldate));
                 $cancel_month = date("n", strtotime($cancel_date));
                 $cancel_year = date("Y", strtotime($cancel_date));
 
@@ -105,7 +98,7 @@ class SalesJournalCtrl extends Controller
                 $addtolot = 0;
 
                 //create journal head
-                SalesJournalHead::create((array) [
+                $UniqueID = SalesJournalHead::create((array) [
                     'brcode' => $details['branch_code'],
                     'contno' => $contract_number,
                     'contdate' => $contract_date,
@@ -114,20 +107,22 @@ class SalesJournalCtrl extends Controller
                     'remarks' => $details['remarks'],
                 ]);
 
-
-                //--UniqueId
-                $UniqueID = SalesJournalHead::select('uid')
-                    ->where('brcode', $details['branch_code'])
-                    ->where('contno', $contract_number)
-                    ->first();
-
                 if (!empty($UniqueID)) {
 
                     $head_uid = $UniqueID->uid;
 
                     $lotBuyBodies = DB::connection($database)
                         ->table('tlotbuybody')
-                        ->select('tlotbuybody.lotid', 'tlotbuybody.lotprice', 'tab1.areaname', 'tab1.areaid', DB::raw('(tab1.lotend - tab1.lotstart + 1) as nolots'), 'tab1.lotstart', 'tab1.lotend', 'tab1.crypt_class')
+                        ->select(
+                            'tlotbuybody.lotid',
+                            'tlotbuybody.lotprice',
+                            'tab1.areaname',
+                            'tab1.areaid',
+                            DB::raw('(tab1.lotend - tab1.lotstart + 1) as nolots'),
+                            'tab1.lotstart',
+                            'tab1.lotend',
+                            'tab1.crypt_class'
+                        )
                         ->leftJoin(DB::raw('(SELECT lotid, areaname, tlots.areaid, lotstart, lotend, crypt_class FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid=lbbranchlotarea.areaid) As tab1'), 'tlotbuybody.lotid', '=', 'tab1.lotid')
                         ->where('buyerscode', '=', $buyers_code)
                         ->get();
@@ -198,14 +193,12 @@ class SalesJournalCtrl extends Controller
                             'category' => $var10,
                         ]);
                     }
-
-                    //continue loop if met
-                    if ($cancelled == 1 && ($cancel_month == $details['current_month']) && ($cancel_year == $details['current_year'])) {
-                        continue;
-                    }
                 }
-
-                //--OP
+                //continue loop if met
+                if ($cancelled == 1 && ($cancel_month == $details['current_month']) && ($cancel_year == $details['current_year'])) {
+                    continue;
+                }
+                //--OP  
                 $rsop = DB::connections($database)
                     ->table('top_modified')
                     ->select(
@@ -329,11 +322,20 @@ class SalesJournalCtrl extends Controller
                             }
 
                             //--Appraisal increase
-                            $previousLots = DB::connections($database)
-                                ->table('tPNPA')
-                                ->where('contractnumber', $prevcn)->first();
+                            $prev_lot_from_buy_body = DB::connections($database)
+                                ->table('tlotbuybody')
+                                ->select('buyerscode')
+                                ->where('contractnumber', $prevcn)
+                                ->get()
+                                ->toArray();
 
-                            if ($previousLots) {
+                            $previousLots = DB::connections($database)
+                                ->table('tlotbuybody')
+                                ->select('lotid', 'totalprice')
+                                ->whereIn('buyerscode', $prev_lot_from_buy_body)
+                                ->get();
+
+                            if (($previousLots)) {
                                 foreach ($previousLots->lots as $plot) {
                                     $dis_lotid = $plot->lotid;
                                     $dis_tprice = $plot->totalprice;
@@ -341,7 +343,7 @@ class SalesJournalCtrl extends Controller
 
                                     $lot = DB::connections($database)
                                         ->table('tLots')
-                                        ->selectRaw('(lotend - lotstart + 1) as nolots')
+                                        ->selectRaw('(lotend - lotstart + 1) as nolots', 'blk', 'areaid', 'sectid', 'lotclass')
                                         ->where('lotid', $dis_lotid)
                                         ->first();
 
@@ -933,7 +935,8 @@ class SalesJournalCtrl extends Controller
     public function deleteData(array $details)
     {
         //--Remove data
-        $sjheads = SalesJournalHead::where('brcode', $details['branch_code'])
+        $sjheads = SalesJournalHead::select('uid')
+            ->where('brcode', $details['branch_code'])
             ->whereBetween('contdate', [$details['date1'], $details['date2']])
             ->get();
 
