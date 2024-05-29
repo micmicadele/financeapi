@@ -1,55 +1,57 @@
 <!-- Define header and footer blocks before your content -->
 <header>
-    <div style='position:absolute; width:500mm; height:5mm; left:24mm; top:0mm; font-size:18px;'>
-        <b>{{ $header->branch_location }}</b>
-    </div>
     <div
-        style='position:absolute; width:300mm; height:6mm; left:0mm; top:6mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'>
+        style="position:absolute; width:15mm; height:8mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; ">
     </div>
+
     <div
-        style='position:absolute; width:320mm; height:6mm; left:15mm; top:6mm; vertical-align:middle; background:#E3E3E3; font-size:16px; padding-left:33px;'>
+        style="left:4mm; text-align:left; position:absolute; width:250mm; height:8mm; left:16mm; top:0mm; border:solid 0px
+        #E3E3E3; background:#E3E3E3; font-size:20px;">
         <b>CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER</b>
     </div>
-    <div style='position:absolute; width:100mm; height:5mm; right:0mm; top:7mm; font-size:12px;'>
+
+    <div style='position:absolute; width:80mm; height:12mm; left:2mm; top:8mm;'>
+        <img src="eg_logo.png" width=250 height=70 />
+    </div>
+
+    <div align="right" style='position:absolute; width:100mm; height:5mm; right:0mm; top:18mm; font-size:12px;'>
         Period From
         {{ date('F j, Y', strtotime($header->date_from)) }} To {{ date('F j, Y', strtotime($header->date_to)) }}
     </div>
 
-    <div style='position:absolute; width:20mm; height:6mm; left:4mm; top:0mm;'>
-        <img src="eg_icon.png" width=70 height=70 />
-    </div>
+    <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:24mm;">
 
-    <div style="position:absolute; width:328mm; height:7mm; left:0mm; top:24mm;">
-
-        <table style='font-size:12px;'>
+        <table border='1' style='font-size:12px; border-top-style:none'>
             <tr>
-                <th rowspan='2' width='85mm' height='20' style='text-align:center;' bgcolor='#C0C0C0'>
+                <th rowspan='2' width='80mm' height='20' style='text-align:center;' bgcolor='#C0C0C0'>
                     CONTRACT NUMBER
                 </th>
-                <th colspan='2' width='85mm' height='20' style='text-align:center;' bgcolor='#C0C0C0'>SL
+                <th colspan='2' height='20' style='text-align:center;' bgcolor='#C0C0C0'>
+                    SL
                 </th>
-                <th colspan='2' width='85mm' height='20' style='text-align:center;' bgcolor='#C0C0C0'>
-                    CRM</th>
-                <th colspan='2' width='85mm' height='20' style='text-align:center;' bgcolor='#C0C0C0'>
+                <th colspan='2' height='20' style='text-align:center;' bgcolor='#C0C0C0'>
+                    CRM
+                </th>
+                <th colspan='2' height='20' style='text-align:center;' bgcolor='#C0C0C0'>
                     DIFFERENCE
                 </th>
             </tr>
             <tr>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
+                <th width='30mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
                     LOT / EPI
                 </th>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
+                <th width='30mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
                     PLAN
                 </th>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
+                <th width='30mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
                     LOT / EPI
                 </th>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
+                <th width='30mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
                     PLAN</th>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
+                <th width='30mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
                     LOT / EPI
                 </th>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
+                <th width='30mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
                     PLAN
                 </th>
             </tr>

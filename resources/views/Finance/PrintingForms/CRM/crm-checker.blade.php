@@ -2,6 +2,7 @@
 
 <html lang="en">
 <meta charset="UTF-8">
+{{-- crmprint4 --}}
 <title>CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER</title>
 
 <head>
@@ -38,15 +39,19 @@
 <body>
     @php
         // initialize
-        $rowcounter = 0;
+        $rowcounter = 1;
         sort($arrsl);
 
         $tRunBal = $tRunBalTriv = $tEndBal = $tTrivEndBal = $tdifflot = $tdiffplan = 0;
     @endphp
 
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
+        @include('Finance.PrintingForms.CRM.components.checker-header-main', [
+            'header' => $header,
+        ])
 
-        <table style="font-size:11px; position:relative; width:340mm; height:7mm; left:0mm; top:25mm;">
+        <table style="font-size:12px; position:relative; width:260mm; height:7mm; left:0mm; top:25mm;">
+
             @foreach ($arrsl as $row)
                 @php
                     $contno = $row['contno'];
@@ -58,99 +63,60 @@
                     $diffplan = $row['diffplan'];
 
                     $rowcounter++;
-                    $modulo = $rowcounter % 2;
                 @endphp
 
-                @if ($modulo == 0)
-                    <tr style='background-color:#EAEDED;'>
-                    @else
-                    <tr style='background-color:#F8F9F9;'>
-                @endif
-
-                <td width="85mm" align='left'>{{ $contno }}</td>
-                <td width="42.5mm" align='right'>{{ number_format($RunBal, 2) }}</td>
-                <td width="42.5mm" align='right'>{{ number_format($RunBalTriv, 2) }}</td>
-                <td width="42.5mm" align='right'>{{ number_format($EndBal, 2) }}</td>
-                <td width="42.5mm" align='right'>{{ number_format($TrivEndBal, 2) }}</td>
-                <td width="42.5mm" align='right'><b>{{ number_format($difflot, 2) }}</b></td>
-                <td width="42.5mm" align='right'><b>{{ number_format($diffplan, 2) }}</b></td>
+                <tr>
+                    <td width="80mm" align='left'>{{ $contno }}</td>
+                    <td width="30mm" align='right'>{{ number_format($RunBal, 2) }}</td>
+                    <td width="30mm" align='right'>{{ number_format($RunBalTriv, 2) }}</td>
+                    <td width="30mm" align='right'>{{ number_format($EndBal, 2) }}</td>
+                    <td width="30mm" align='right'>{{ number_format($TrivEndBal, 2) }}</td>
+                    <td width="30mm" align='right'>{{ number_format($difflot, 2) }}</td>
+                    <td width="30mm" align='right'>{{ number_format($diffplan, 2) }}</td>
                 </tr>
 
+                @if ($rowcounter == 30)
+                    @include('Finance.PrintingForms.CRM.components.checker-header-page-cut', [
+                        'header' => $header,
+                    ])
+                    @php $rowcounter = 1 @endphp
+                @endif
 
-                @if ($rowcounter % 30 == 0)
-        </table>
-
-        <div style="page-break-after: always; "></div>
-
-        <table style="font-size:11px; position:relative; width:340mm; height:7mm; left:0mm; top:0mm;">
-
-            <tr>
-                <th rowspan='2' width='85mm' height='20' style='text-align:center;' bgcolor='#C0C0C0'>
-                    CONTRACT NUMBER
-                </th>
-                <th colspan='2' width='85mm' height='20' style='text-align:center;' bgcolor='#C0C0C0'>SL
-                </th>
-                <th colspan='2' width='85mm' height='20' style='text-align:center;' bgcolor='#C0C0C0'>
-                    CRM</th>
-                <th colspan='2' width='85mm' height='20' style='text-align:center;' bgcolor='#C0C0C0'>
-                    DIFFERENCE
-                </th>
-            </tr>
-            <tr>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
-                    LOT / EPI
-                </th>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
-                    PLAN
-                </th>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
-                    LOT / EPI
-                </th>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
-                    PLAN</th>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
-                    LOT / EPI
-                </th>
-                <th width='42.5mm' height='16' style='text-align:center;' bgcolor='#C0C0C0'>
-                    PLAN
-                </th>
-            </tr>
-            @endif
-            @php
-                $tRunBal += $RunBal;
-                $tRunBalTriv += $RunBalTriv;
-                $tEndBal += $EndBal;
-                $tTrivEndBal += $TrivEndBal;
-                $tdifflot += $difflot;
-                $tdiffplan += $diffplan;
-            @endphp
+                @php
+                    $tRunBal += $RunBal;
+                    $tRunBalTriv += $RunBalTriv;
+                    $tEndBal += $EndBal;
+                    $tTrivEndBal += $TrivEndBal;
+                    $tdifflot += $difflot;
+                    $tdiffplan += $diffplan;
+                @endphp
             @endforeach
 
             <tr>
-                <td>&nbsp;</td>
-                <td align='center' style='border-top: 4px double #333;'></td>
-                <td align='center' style='border-top: 4px double #333;'></td>
-                <td align='center' style='border-top: 4px double #333;'></td>
-                <td align='center' style='border-top: 4px double #333;'></td>
-                <td align='center' style='border-top: 4px double #333;'></td>
-                <td align='center' style='border-top: 4px double #333;'></td>
+                <td colspan="2">&nbsp;</td>
+                <td colspan="6">
+                    <hr />
+                </td>
             </tr>
             <tr>
-                <td width="85mm" align='right'><b>TOTAL</b></td>
-                <td width="42.5mm" align='right'><b>{{ number_format($tRunBal, 2) }}</b></td>
-                <td width="42.5mm" align='right'><b>{{ number_format($tRunBalTriv, 2) }}</b></td>
-                <td width="42.5mm" align='right'><b>{{ number_format($tEndBal, 2) }}</b></td>
-                <td width="42.5mm" align='right'><b>{{ number_format($tTrivEndBal, 2) }}</b></td>
-                <td width="42.5mm" align='right'><b>{{ number_format($tdifflot, 2) }}</b></td>
-                <td width="42.5mm" align='right'><b>{{ number_format($tdiffplan, 2) }}</b></td>
+                <td width="80mm" align='right'><b>TOTAL</b></td>
+                <td width="30mm" align='right'><b>{{ number_format($tRunBal, 2) }}</b></td>
+                <td width="30mm" align='right'><b>{{ number_format($tRunBalTriv, 2) }}</b></td>
+                <td width="30mm" align='right'><b>{{ number_format($tEndBal, 2) }}</b></td>
+                <td width="30mm" align='right'><b>{{ number_format($tTrivEndBal, 2) }}</b></td>
+                <td width="30mm" align='right'><b>{{ number_format($tdifflot, 2) }}</b></td>
+                <td width="30mm" align='right'><b>{{ number_format($tdiffplan, 2) }}</b></td>
             </tr>
-            </tr>
-            <tr>
-                <td colspan="7" align='center' style='border-top: 4px double #333; margin-top: 9px;'></td>
-            </tr>
+
             @php
                 $parts = explode(':', $crjchk);
             @endphp
+
+            <tr>
+                <td>
+                    <hr />
+                </td>
+            </tr>
             <tr>
                 <td colspan="7">
                     <p>{{ $parts[0] }}</p>
@@ -163,20 +129,9 @@
             </tr>
         </table>
 
-        <footer>
-            <table style="width:343mm; border-top: solid 1px #000;">
-                <tr>
-                    <td style="text-align: left; width: 50%; font-size:9px;">
-                        <b>Run date:<?php echo date('j-F Y h:i a'); ?></b>
-                    </td>
-                    <td style="text-align: right; width: 50%; font-size:9px;">
-                        {{-- <strong class="page-number"></strong> --}}
-                    </td>
-                </tr>
-                </tr>
-            </table>
-        </footer>
-
+        @include('Finance.components.page-footer', [
+            'footer_width' => 265,
+        ])
 
     </page>
 </body>
