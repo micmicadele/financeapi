@@ -2538,7 +2538,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $branch = LBBranch::select('brcode', 'brloc')
-        // ->where('brcode', $brcode)
+            // ->where('brcode', $brcode)
             ->get();
         return checker($branch);
 
@@ -3495,7 +3495,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $contno = trim($data->cn);
 
                 $result = CRM::select('EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
-                // ->where('BookCode', $brcode)
+                    // ->where('BookCode', $brcode)
                     ->where('BrCode', $brcode)
 
                     ->where('ContNumber', $contno)
@@ -3553,7 +3553,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $crm = CRM::select('ContNumber as cn', 'EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
             ->distinct()
             ->where('BookCode', $brcode)
-        // ->where('BrCode', $brcode)
+            // ->where('BrCode', $brcode)
             ->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->where('ContStatus', '!=', 'Cancelled')
@@ -3733,7 +3733,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.crm-checker',
             ['header' => $head, 'crjchk' => $crjchkExist == true ? $crjchk : '', 'arrsl' => $arrsl]
-        )->setPaper('legal', 'landscape');
+        )->setPaper('letter', 'landscape');
         return $pdf->stream($pdfile);
     }
 
@@ -3743,7 +3743,11 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
-        if ($brcode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $brcode;}
+        if ($brcode == '018') {
+            $brcode1 = "IARS";
+        } else {
+            $brcode1 = "IARS_" . $brcode;
+        }
         $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
         $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
         $selectedyear = date("Y", strtotime($to));
@@ -3775,7 +3779,6 @@ class ContractReceivableMonitoringCtrl extends Controller
             foreach ($areas as $area) {
                 $disarr = trim(utf8_encode(str_replace("Ñ", "N", $area->AreaName))) . '^' . intval($area->Others) . '^' . floatval($area->DevCost);
                 $areaarray[] = array("disarr" => $disarr);
-
             }
 
             //-- Gather Per Contract
@@ -3800,19 +3803,52 @@ class ContractReceivableMonitoringCtrl extends Controller
                     foreach ($crm as $data1) {
                         $ContNumber = trim($data1->ContNumber['ContNumber']->value);
                         $ContDate = date("Y-m-d", strtotime($data1->ContDate['ContDate']->value));
-                        $TrivBegBal = (float) $data1->TrivBegBal['TrivBegBal']->value;if ($TrivBegBal == 0) {$TrivBegBal = '';}
-                        $TrivCaBegBal = (float) $data1->TrivCaBegBal['TrivCaBegBal']->value;if ($TrivCaBegBal == 0) {$TrivCaBegBal = '';}
-                        $TrivSJ = (float) $data1->TrivSJ;if ($TrivSJ == 0) {$TrivSJ = '';}
-                        $TrivCs = (float) $data1->TrivCs;if ($TrivCs == 0) {$TrivCs = '';}
-                        $TrivFp = (float) $data1->TrivFp;if ($TrivFp == 0) {$TrivFp = '';}
-                        $TrivDp = (float) $data1->TrivDp;if ($TrivDp <= 0) {$TrivDp = '';}
-                        $TrivInst = (float) $data1->TrivInst;if ($TrivInst == 0) {$TrivInst = '';}
-                        $TrivAdj = (float) $data1->TrivAdj;if ($TrivAdj == 0) {$TrivAdj = '';}
-                        $TrivCaBalAmt = (float) $data1->TrivCaBalAmt;if ($TrivCaBalAmt == 0) {$TrivCaBalAmt = '';}
-                        $TrivEndBal = (float) $data1->TrivEndBal;if ($TrivEndBal == 0) {$TrivEndBal = '';}
+                        $TrivBegBal = (float) $data1->TrivBegBal['TrivBegBal']->value;
+                        if ($TrivBegBal == 0) {
+                            $TrivBegBal = '';
+                        }
+                        $TrivCaBegBal = (float) $data1->TrivCaBegBal['TrivCaBegBal']->value;
+                        if ($TrivCaBegBal == 0) {
+                            $TrivCaBegBal = '';
+                        }
+                        $TrivSJ = (float) $data1->TrivSJ;
+                        if ($TrivSJ == 0) {
+                            $TrivSJ = '';
+                        }
+                        $TrivCs = (float) $data1->TrivCs;
+                        if ($TrivCs == 0) {
+                            $TrivCs = '';
+                        }
+                        $TrivFp = (float) $data1->TrivFp;
+                        if ($TrivFp == 0) {
+                            $TrivFp = '';
+                        }
+                        $TrivDp = (float) $data1->TrivDp;
+                        if ($TrivDp <= 0) {
+                            $TrivDp = '';
+                        }
+                        $TrivInst = (float) $data1->TrivInst;
+                        if ($TrivInst == 0) {
+                            $TrivInst = '';
+                        }
+                        $TrivAdj = (float) $data1->TrivAdj;
+                        if ($TrivAdj == 0) {
+                            $TrivAdj = '';
+                        }
+                        $TrivCaBalAmt = (float) $data1->TrivCaBalAmt;
+                        if ($TrivCaBalAmt == 0) {
+                            $TrivCaBalAmt = '';
+                        }
+                        $TrivEndBal = (float) $data1->TrivEndBal;
+                        if ($TrivEndBal == 0) {
+                            $TrivEndBal = '';
+                        }
                         $ContStatus = trim($data1->ContStatus);
                         $Posted = intval($data1->Posted);
-                        $DevCost = (float) $data1->DevCost;if ($DevCost == 0) {$DevCost = '';}
+                        $DevCost = (float) $data1->DevCost;
+                        if ($DevCost == 0) {
+                            $DevCost = '';
+                        }
 
                         //-- Add Contract Group Per Area
                         if ($TrivBegBal != 0 || $TrivCaBegBal != 0 || $TrivSJ != 0 || $TrivCs != 0 || $TrivFp != 0 || $TrivDp != 0 || $TrivInst != 0 || $TrivAdj != 0 || $TrivCaBalAmt != 0 || $TrivEndBal != 0) {
@@ -3840,11 +3876,12 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     break;
                                 }
                             }
-
                         }
                     }
-                    if ($Posted > 0) {$draft = '';
-                        $footerremarks = 'Run Date:';}
+                    if ($Posted > 0) {
+                        $draft = '';
+                        $footerremarks = 'Run Date:';
+                    }
                 }
             }
             if ($foundrecord <= 0) {
@@ -3862,7 +3899,11 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
-        if ($brcode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $brcode;}
+        if ($brcode == '018') {
+            $brcode1 = "IARS";
+        } else {
+            $brcode1 = "IARS_" . $brcode;
+        }
         $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
         $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
         $selectedyear = date("Y", strtotime($to));
@@ -3920,20 +3961,62 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                     $ContNumber = trim($data1->ContNumber);
                     $ContDate = date("Y-m-d", strtotime($data1->ContDate));
-                    $BegBal = (float) $data1->BegBal;if ($BegBal == 0) {$BegBal = '';}
-                    $CaBegBal = (float) $data1->CaBegBal;if ($CaBegBal == 0) {$CaBegBal = '';}
-                    $ReBegBal = (float) $data1->ReBegBal;if ($ReBegBal == 0) {$ReBegBal = '';}
-                    $TrBegBal = (float) $data1->TrBegBal;if ($TrBegBal == 0) {$TrBegBal = '';}
-                    $UpBegBal = (float) $data1->UpBegBal;if ($UpBegBal == 0) {$UpBegBal = '';}
-                    $DwBegBal = (float) $data1->DwBegBal;if ($DwBegBal == 0) {$DwBegBal = '';}
-                    $SJ = (float) $data1->SJ;if ($SJ == 0) {$SJ = '';}
-                    $CrjCs = (float) $data1->CrjCs;if ($CrjCs == 0) {$CrjCs = '';}
-                    $CrjFp = (float) $data1->CrjFp;if ($CrjFp == 0) {$CrjFp = '';}
-                    $CrjDp = (float) $data1->CrjDp;if ($CrjDp <= 0) {$CrjDp = '';}
-                    $CrjInst = (float) $data1->CrjInst;if ($CrjInst == 0) {$CrjInst = '';}
-                    $AdjEntry = (float) $data1->AdjEntry;if ($AdjEntry == 0) {$AdjEntry = '';}
-                    $CaBalAmt = (float) $data1->CaBalAmt;if ($CaBalAmt == 0) {$CaBalAmt = '';}
-                    $EndBal = (float) $data1->EndBal;if ($EndBal == 0) {$EndBal = '';}
+                    $BegBal = (float) $data1->BegBal;
+                    if ($BegBal == 0) {
+                        $BegBal = '';
+                    }
+                    $CaBegBal = (float) $data1->CaBegBal;
+                    if ($CaBegBal == 0) {
+                        $CaBegBal = '';
+                    }
+                    $ReBegBal = (float) $data1->ReBegBal;
+                    if ($ReBegBal == 0) {
+                        $ReBegBal = '';
+                    }
+                    $TrBegBal = (float) $data1->TrBegBal;
+                    if ($TrBegBal == 0) {
+                        $TrBegBal = '';
+                    }
+                    $UpBegBal = (float) $data1->UpBegBal;
+                    if ($UpBegBal == 0) {
+                        $UpBegBal = '';
+                    }
+                    $DwBegBal = (float) $data1->DwBegBal;
+                    if ($DwBegBal == 0) {
+                        $DwBegBal = '';
+                    }
+                    $SJ = (float) $data1->SJ;
+                    if ($SJ == 0) {
+                        $SJ = '';
+                    }
+                    $CrjCs = (float) $data1->CrjCs;
+                    if ($CrjCs == 0) {
+                        $CrjCs = '';
+                    }
+                    $CrjFp = (float) $data1->CrjFp;
+                    if ($CrjFp == 0) {
+                        $CrjFp = '';
+                    }
+                    $CrjDp = (float) $data1->CrjDp;
+                    if ($CrjDp <= 0) {
+                        $CrjDp = '';
+                    }
+                    $CrjInst = (float) $data1->CrjInst;
+                    if ($CrjInst == 0) {
+                        $CrjInst = '';
+                    }
+                    $AdjEntry = (float) $data1->AdjEntry;
+                    if ($AdjEntry == 0) {
+                        $AdjEntry = '';
+                    }
+                    $CaBalAmt = (float) $data1->CaBalAmt;
+                    if ($CaBalAmt == 0) {
+                        $CaBalAmt = '';
+                    }
+                    $EndBal = (float) $data1->EndBal;
+                    if ($EndBal == 0) {
+                        $EndBal = '';
+                    }
                     $ContStatus = trim($data1->ContStatus);
                     $cContStatus = substr($ContStatus, 0, 11);
                     $Posted = intval($data1->Posted);
@@ -3996,10 +4079,11 @@ class ContractReceivableMonitoringCtrl extends Controller
                             }
                         }
                     }
-
                 }
-                if ($Posted > 0) {$draft = '';
-                    $footerremarks = 'Run Date:';}
+                if ($Posted > 0) {
+                    $draft = '';
+                    $footerremarks = 'Run Date:';
+                }
             }
         }
         if ($foundrecord <= 0) {
@@ -4021,7 +4105,11 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
-        if ($brcode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $brcode;}
+        if ($brcode == '018') {
+            $brcode1 = "IARS";
+        } else {
+            $brcode1 = "IARS_" . $brcode;
+        }
         $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
         $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
         $selectedyear = date("Y", strtotime($to));
@@ -4078,19 +4166,52 @@ class ContractReceivableMonitoringCtrl extends Controller
                 foreach ($crm as $data1) {
                     $ContNumber = trim($data1->ContNumber);
                     $ContDate = date("Y-m-d", strtotime($data1->ContDate));
-                    $TrivBegBal = (float) $data1->TrivBegBal;if ($TrivBegBal == 0) {$TrivBegBal = '';}
-                    $TrivCaBegBal = (float) $data1->TrivCaBegBal;if ($TrivCaBegBal == 0) {$TrivCaBegBal = '';}
-                    $TrivSJ = (float) $data1->TrivSJ;if ($TrivSJ == 0) {$TrivSJ = '';}
-                    $TrivCs = (float) $data1->TrivCs;if ($TrivCs == 0) {$TrivCs = '';}
-                    $TrivFp = (float) $data1->TrivFp;if ($TrivFp == 0) {$TrivFp = '';}
-                    $TrivDp = (float) $data1->TrivDp;if ($TrivDp <= 0) {$TrivDp = '';}
-                    $TrivInst = (float) $data1->TrivInst;if ($TrivInst == 0) {$TrivInst = '';}
-                    $TrivAdj = (float) $data1->TrivAdj;if ($TrivAdj == 0) {$TrivAdj = '';}
-                    $TrivCaBalAmt = (float) $data1->TrivCaBalAmt;if ($TrivCaBalAmt == 0) {$TrivCaBalAmt = '';}
-                    $TrivEndBal = (float) $data1->TrivEndBal;if ($TrivEndBal == 0) {$TrivEndBal = '';}
+                    $TrivBegBal = (float) $data1->TrivBegBal;
+                    if ($TrivBegBal == 0) {
+                        $TrivBegBal = '';
+                    }
+                    $TrivCaBegBal = (float) $data1->TrivCaBegBal;
+                    if ($TrivCaBegBal == 0) {
+                        $TrivCaBegBal = '';
+                    }
+                    $TrivSJ = (float) $data1->TrivSJ;
+                    if ($TrivSJ == 0) {
+                        $TrivSJ = '';
+                    }
+                    $TrivCs = (float) $data1->TrivCs;
+                    if ($TrivCs == 0) {
+                        $TrivCs = '';
+                    }
+                    $TrivFp = (float) $data1->TrivFp;
+                    if ($TrivFp == 0) {
+                        $TrivFp = '';
+                    }
+                    $TrivDp = (float) $data1->TrivDp;
+                    if ($TrivDp <= 0) {
+                        $TrivDp = '';
+                    }
+                    $TrivInst = (float) $data1->TrivInst;
+                    if ($TrivInst == 0) {
+                        $TrivInst = '';
+                    }
+                    $TrivAdj = (float) $data1->TrivAdj;
+                    if ($TrivAdj == 0) {
+                        $TrivAdj = '';
+                    }
+                    $TrivCaBalAmt = (float) $data1->TrivCaBalAmt;
+                    if ($TrivCaBalAmt == 0) {
+                        $TrivCaBalAmt = '';
+                    }
+                    $TrivEndBal = (float) $data1->TrivEndBal;
+                    if ($TrivEndBal == 0) {
+                        $TrivEndBal = '';
+                    }
                     $ContStatus = trim($data1->ContStatus);
                     $Posted = intval($data1->Posted);
-                    $DevCost = (float) $data1->DevCost;if ($DevCost == 0) {$DevCost = '';}
+                    $DevCost = (float) $data1->DevCost;
+                    if ($DevCost == 0) {
+                        $DevCost = '';
+                    }
                     //-- Add Contract Group Per Area
                     if ($TrivBegBal != 0 || $TrivCaBegBal != 0 || $TrivSJ != 0 || $TrivCs != 0 || $TrivFp != 0 || $TrivDp != 0 || $TrivInst != 0 || $TrivAdj != 0 || $TrivCaBalAmt != 0 || $TrivEndBal != 0) {
                         $foundrecord++;
@@ -4118,8 +4239,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                         }
                     }
                 }
-                if ($Posted > 0) {$draft = '';
-                    $footerremarks = 'Run Date:';}
+                if ($Posted > 0) {
+                    $draft = '';
+                    $footerremarks = 'Run Date:';
+                }
             }
         }
         if ($foundrecord <= 0) {
@@ -4139,7 +4262,11 @@ class ContractReceivableMonitoringCtrl extends Controller
         $disbody1 = $disbody2 = $disbody3 = "";
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
-        if ($brcode == '018') {$brcode1 = "IARS";} else { $brcode1 = "IARS_" . $brcode;}
+        if ($brcode == '018') {
+            $brcode1 = "IARS";
+        } else {
+            $brcode1 = "IARS_" . $brcode;
+        }
         $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
         $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
         $selectedyear = date("Y", strtotime($to));
@@ -4187,8 +4314,10 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                 $yeararray[] = array("contYear" => $contYear);
             }
-            if ($Posted > 0) {$draft = '';
-                $footerremarks = 'Run Date:';}
+            if ($Posted > 0) {
+                $draft = '';
+                $footerremarks = 'Run Date:';
+            }
         }
 
         //-- Get Per Year and Area
@@ -4322,7 +4451,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 }
             }
         }
-//-- Gather Per Year
+        //-- Gather Per Year
         foreach ($yeararray as $getrec) {
             $contYear = $getrec['contYear'];
             $addme = 0;
@@ -4357,7 +4486,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $TrBegBal = (float) $result->trbegbal;
                 $UpBegBal = (float) $result->upbegbal;
                 $DwBegBal = (float) $result->dwbegbal;
-                $SJ = (float) $result->sj;if ($SJ == 0) {$SJ = '';}
+                $SJ = (float) $result->sj;
+                if ($SJ == 0) {
+                    $SJ = '';
+                }
                 $CrjCs = (float) $result->crjcs;
                 $CrjFp = (float) $result->crjfp;
                 $CrjDp = (float) $result->crjdp;
@@ -4486,7 +4618,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                     );
                 }
             }
-
         }
 
         //-- Gather Per AreaName And Year
