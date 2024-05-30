@@ -5,7 +5,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
-use App\Http\Controllers\Finance\UGP\UGPController;
+use App\Http\Controllers\Finance\FinanceStatement\UGPController;
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
@@ -28,9 +28,9 @@ Route::group(
         Route::get('/exp/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']); //crmprintexpn
         Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //crmprint4
 
-        Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint2']); //crmprint2
-        Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint5']); //crmprint5
-        Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint6']); //crmprint6
+        // Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint2']); //crmprint2
+        // Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint5']); //crmprint5
+        // Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint6']); //crmprint6
 
         Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBrach']);
         Route::post('/expansion', [ContractReceivableMonitoringCtrl::class, 'expansionCRM']);
@@ -57,7 +57,7 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/update', [GeneralLedgerTransaction::class, 'update']);
     Route::post('/addEntry', [GeneralLedgerTransaction::class, 'addEntry']);
     Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
-    Route::get('/printGL/{brcode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
+    Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
 });
 
 Route::group(

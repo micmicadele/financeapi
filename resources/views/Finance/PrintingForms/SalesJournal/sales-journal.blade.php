@@ -24,7 +24,7 @@
 
         hr {
             style=" border: none;
-               height: 2px; 
+               height: 2px;
                background-color: black;"
         }
 
@@ -254,9 +254,7 @@
     </table>
 
     {{-- Footer --}}
-    @include('Finance.components.page-footer', [
-        'footer_width' => 265,
-    ])
+    @include('Finance.components.page-footer')
     </page>
     @php
         $total_rows += 1;
@@ -264,9 +262,9 @@
     @endphp
     {{-- end transaction type loop --}}
     @endforeach
-        @php
+    @php
         $total_rows = 0;
-        @endphp
+    @endphp
     {{-- end all transaction loops --}}
     @endforeach
 </body>

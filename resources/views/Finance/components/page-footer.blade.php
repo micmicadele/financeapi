@@ -1,7 +1,5 @@
-
 <footer>
-
-    <table style="width:{{$footer_width}}mm; border-top: solid 1px #000;">
+    <table style="width:100%; border-top: solid 1px #000;">
         <tr>
             <td style="text-align: left; width: 50%; font-size:9px;">
                 <b>Run date:<?php echo date('j-F Y h:i a'); ?></b>

@@ -117,9 +117,7 @@
             </tr>
         </table>
 
-        @include('Finance.components.page-footer', [
-            'footer_width' => 317,
-        ])
+        @include('Finance.components.page-footer')
 
     </page>
 </body>

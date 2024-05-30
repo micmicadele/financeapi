@@ -1,8 +1,6 @@
 </table>
 
-@include('Finance.components.page-footer', [
-    'footer_width' => 265,
-])
+@include('Finance.components.page-footer')
 
 <div style="page-break-after: always; "></div>
 
