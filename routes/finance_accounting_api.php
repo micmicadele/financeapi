@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
