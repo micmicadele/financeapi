@@ -3,10 +3,8 @@
 namespace App\Http\Controllers\Finance\FinanceStatement;
 
 use App\Http\Controllers\Controller;
-use App\Models\Finance\ContractRecord;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
-use App\Models\Finance\GeneralLedger;
 use App\Models\Finance\tCrjBody;
 use App\Models\Finance\tCrjHead;
 use App\Models\Finance\tJvDvBody;
@@ -14,22 +12,18 @@ use App\Models\Finance\tJvDvHead;
 use App\Models\Finance\tSjBody;
 use App\Models\Finance\tSjHead;
 use App\Models\Libraries\Finance\LBCoa;
-use App\Models\Libraries\Finance\TFINGLTrans;
-use App\Models\Libraries\Finance\TFINGeneralLedger;
 use App\Models\Libraries\Finance\TFINBudget;
+use App\Models\Libraries\Finance\TFINGeneralLedger;
+use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\Finance\TFINTemp;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
-use DB;
-use Exception;
 use Illuminate\Database\QueryException;
-use Illuminate\Http\Client\ResponseSequence;
 use Illuminate\Http\Request;
-use Psy\Command\WhereamiCommand;
-use Symfony\Component\HttpFoundation\Test\Constraint\ResponseCookieValueSame;
+use Illuminate\Support\Facades\DB;
 
 class GeneralLedgerTransaction extends Controller
 {
@@ -37,7 +31,7 @@ class GeneralLedgerTransaction extends Controller
     {
         $request->validate([
             "brcode" => "required",
-            "cutoffdate" => "required"
+            "cutoffdate" => "required",
         ]);
 
         $rsChart = LBCoa::select('acctcode', 'acctname')->distinct()->orderBy('acctcode')->get()->toArray();
@@ -75,7 +69,7 @@ class GeneralLedgerTransaction extends Controller
     {
         $request->validate([
             "brcode" => "required",
-            "cutoffdate" => "required"
+            "cutoffdate" => "required",
         ]);
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
         $previousCutoffDate = Carbon::parse($cutoffdate)->subMonth()->toDateString();
@@ -136,7 +130,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'Error: ' . $e->getMessage()
+                    'message' => 'Error: ' . $e->getMessage(),
                 ]);
             }
         }
@@ -172,7 +166,7 @@ class GeneralLedgerTransaction extends Controller
                     DB::rollBack();
                     return response()->json([
                         'success' => false,
-                        'message' => 'Error: ' . $e->getMessage()
+                        'message' => 'Error: ' . $e->getMessage(),
                     ]);
                 }
             }
@@ -199,7 +193,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -224,7 +218,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -247,7 +241,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -266,7 +260,7 @@ class GeneralLedgerTransaction extends Controller
             } catch (QueryException $e) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -291,7 +285,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -309,7 +303,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -319,7 +313,7 @@ class GeneralLedgerTransaction extends Controller
     {
         $request->validate([
             "brcode" => "required",
-            "cutoffdate" => "required"
+            "cutoffdate" => "required",
         ]);
         $acctcode = $request->acctcode;
         $particulars = $request->particulars;
@@ -351,7 +345,7 @@ class GeneralLedgerTransaction extends Controller
     {
         $request->validate([
             "brcode" => "required",
-            "cutoffdate" => "required"
+            "cutoffdate" => "required",
         ]);
 
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
@@ -385,7 +379,7 @@ class GeneralLedgerTransaction extends Controller
                     'acctcode' => $acctcode,
                     'acctname' => $acctname,
                     'debit' => $debit,
-                    'credit' => $credit
+                    'credit' => $credit,
                 ];
             }
         }
@@ -414,14 +408,14 @@ class GeneralLedgerTransaction extends Controller
             $coaarray[] = [
                 "subcode" => $subcode,
                 "acctcode" => $xacctcode,
-                "acctname" => $xacctname
+                "acctname" => $xacctname,
             ];
         }
 
         if (count($coaarray) <= 0) {
             return response()->json([
                 'success' => false,
-                'message' => 'Not Found'
+                'message' => 'Not Found',
             ]);
         }
 
@@ -453,7 +447,7 @@ class GeneralLedgerTransaction extends Controller
                         "particulars" => "BEGINNING BALANCE",
                         "begbalance" => $balance,
                         "debit" => "",
-                        "credit" => ""
+                        "credit" => "",
                     ];
                     $endval = 'yes';
                 }
@@ -497,7 +491,7 @@ class GeneralLedgerTransaction extends Controller
                             "particulars" => $particulars,
                             "begbalance" => "",
                             "debit" => $debit,
-                            "credit" => $credit
+                            "credit" => $credit,
                         ];
                     }
                     $endval = 'yes';
@@ -540,12 +534,11 @@ class GeneralLedgerTransaction extends Controller
                             "particulars" => $particulars,
                             "begbalance" => "",
                             "debit" => $debit,
-                            "credit" => $credit
+                            "credit" => $credit,
                         ];
                     }
                 }
             }
-
 
             //CRJ Entry
 
@@ -579,13 +572,12 @@ class GeneralLedgerTransaction extends Controller
                             "particulars" => $particulars,
                             "begbalance" => "",
                             "debit" => $debit,
-                            "credit" => $credit
+                            "credit" => $credit,
                         ];
                     }
                     $endval = 'yes';
                 }
             }
-
 
             //SJ Entry
 
@@ -619,7 +611,7 @@ class GeneralLedgerTransaction extends Controller
                             "particulars" => $particulars,
                             "begbalance" => "",
                             "debit" => $debit,
-                            "credit" => $credit
+                            "credit" => $credit,
                         ];
                     }
                 }
@@ -661,7 +653,7 @@ class GeneralLedgerTransaction extends Controller
                             "particulars" => $particulars,
                             "begbalance" => "",
                             "debit" => $debit,
-                            "credit" => $credit
+                            "credit" => $credit,
                         ];
                     }
                 }
@@ -677,7 +669,7 @@ class GeneralLedgerTransaction extends Controller
                     "particulars" => "ENDING BALANCE",
                     "begbalance" => "",
                     "debit" => "",
-                    "credit" => ""
+                    "credit" => "",
                 ];
             }
 

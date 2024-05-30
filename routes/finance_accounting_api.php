@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
-
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
@@ -40,6 +40,17 @@ Route::group(
         Route::post('/post', [ContractReceivableMonitoringCtrl::class, 'postContract']);
         Route::post('/recall', [ContractReceivableMonitoringCtrl::class, 'recallContract']);
         Route::post('/extract', [ContractReceivableMonitoringCtrl::class, 'extractContract']);
+    }
+);
+
+Route::group(
+    ['prefix' => 'sj'],
+    function () {
+        Route::post('/extract', [SalesJournalCtrl::class, 'getAllData']);
+        Route::post('/post', [SalesJournalCtrl::class, 'postSJ']);
+        Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
+
+        Route::post('/sjprint3', [SalesJournalCtrl::class, 'sjprint3']);
     }
 );
 
