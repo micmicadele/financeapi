@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\UGP;
+namespace App\Http\Controllers\Finance\FinanceStatement;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
@@ -865,7 +865,10 @@ class UGPController extends Controller
                 'date_to' => $date->end_period,
             ];
             $pdfile = "UGP_ANALYSIS" . date("MY", strtotime($date->start_period)) . ".pdf";
-            $pdf = Pdf::loadView('Finance.PrintingForms.FS.ugp-analysis', ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals])->setPaper('legal', 'landscape');
+            $pdf = Pdf::loadView(
+                'Finance.PrintingForms.FinancialStatement.UGP.ugp-analysis',
+                ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals]
+            )->setPaper('Folio', 'landscape');
 
             return $pdf->stream($pdfile);
         } catch (QueryException $e) {
