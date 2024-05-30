@@ -47,7 +47,7 @@
             $totalCtr = 0;
         @endphp
 
-        <table border=1 style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:24mm;">
+        <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:24mm; color:#222;">
             @foreach ($Rows as $RowKeys => $RowData)
                 @php
                     $totalRows = count($RowData);
@@ -55,7 +55,9 @@
                 @endphp
 
                 <tr>
-                    <td colspan="7" style="font-size:12px;"><b><i>{{ $RowKeys }}</i></b></td>
+                    <td colspan="7" style="font-size:12px; border-bottom:1px dashed #222;">
+                        <b><i>{{ $RowKeys }}</i></b>
+                    </td>
                 </tr>
 
                 @foreach ($RowData as $DataKey => $DataValue)
