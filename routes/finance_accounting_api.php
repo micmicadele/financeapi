@@ -54,11 +54,6 @@ Route::group(
     }
 );
 
-Route::group(
-    ['prefix' => 'fs'],
-    function () {
-    }
-);
 Route::group(['prefix' => 'fs'], function () {
     // statement of income
     Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);

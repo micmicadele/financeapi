@@ -30,6 +30,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
     public function extractContract(Request $request)
     {
+
         set_time_limit(0);
         $from = $request->date_from;
         $to = $request->date_to;
@@ -885,7 +886,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                                                 }
                                             } else if ($BegBal <= 0 && $recordFound == 'no') {
                                                 //- INSERT CRJ ZERO ENDING BALANCE FROM PREVIOUS LOT
-                                                $crjhead = CRJHead::join('fin_tbl_areagpr', 'fin_tbl_crjhead.areaid', '=', 'fin_tbl_areagpr.areaid')
+                                                $crjhead = CRJHead::join('fin_tbl_areagpr', 'fin_tbl_areagpr.areaid', '=', 'fin_tbl_crjhead.areaid')
                                                     ->where('contractnumber', $discontno)
                                                     ->where('bookcode', $brcode)
                                                     ->whereBetween('ordate', [$from, $to])
