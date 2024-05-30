@@ -394,6 +394,7 @@ class GeneralLedgerTransaction extends Controller
 
     public function print($BrCode, $dateFrom, $dateTo)
     {
+        set_time_limit(0);
         ///Chart of Accounts
         $coaarray = [];
         $disarray = [];
@@ -681,24 +682,22 @@ class GeneralLedgerTransaction extends Controller
                     "credit" => ""
                 ];
             }
-
-            // return response()->json($disarray);
-
-            $header = (object) [
-                'branch_location' => trim($branch->BrLoc),
-                'branch_address' => trim($branch->BrAddress),
-                'date_from' => $dateFrom,
-                'date_to' => $dateTo,
-            ];
-
-            $pdf = Pdf::loadView(
-                'Finance.PrintingForms.GeneralLedgerTransaction.statement-of-income',
-                ['header' => $header, 'body' => $disarray]
-            )->setPaper('legal', 'landscape');
-
-            return $pdf->stream('statement-of-income_' . $cutoffdate . ".pdf");
         }
 
-        return response()->json([$disarray, '']);
+        // return response()->json([$disarray, '']);
+
+        $head = (object) [
+            'branch_code' => trim($BrCode),
+            'branch_location' => $branch->BusName,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo
+        ];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.FinancialStatement.general-ledger',
+            ['header' => $head, 'body' => []]
+        )->setPaper('Folio', 'landscape');
+
+        return $pdf->stream('general-ledger_' . $cutoffdate . ".pdf");
     }
 }

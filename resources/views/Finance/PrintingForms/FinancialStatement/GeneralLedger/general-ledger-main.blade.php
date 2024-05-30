@@ -38,34 +38,6 @@
 <body>
     <page backtop="50mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        <!-- Define header and footer blocks before your content -->
-        <header>
-            <div style='position:absolute; width:500mm; height:5mm; left:24mm; top:0mm; font-size:18px;'>
-                <b>{{ $header->branch_location }}</b>
-            </div>
-            <div
-                style='position:absolute; width:300mm; height:6mm; left:0mm; top:6mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'>
-            </div>
-            <div
-                style='position:absolute; width:317mm; height:6mm; left:18mm; top:6mm; vertical-align:middle; background:#E3E3E3; font-size:16px; padding-left:30px;'>
-                <b>GENERAL LEDGER TRANSACTIONS </b>
-            </div>
-            <div style='position:absolute; width:100mm; height:5mm; right:0mm; top:7mm; font-size:12px;'>
-                For the Period Ended
-                {{ date('F j, Y', strtotime($header->date_from)) }} To {{ date('F j, Y', strtotime($header->date_to)) }}
-            </div>
-
-            <div style='position:absolute; width:20mm; height:6mm; left:4mm; top:0mm;'>
-                <img src="eg_icon.png" width=70 height=70 />
-            </div>
-
-            <div
-                style='position:absolute; width:50mm; height:7mm; right:0mm; top:12mm; font-size:16px; color:red; text-align:right;'>
-                {{ $header->draft }}
-            </div>
-
-        </header>
-
         @php
             // initialize
             $tempArName = '';
@@ -76,22 +48,12 @@
         @endphp
 
         <table style="font-size:10px; position:relative; width:328mm; height:7mm; left:0mm; top:10mm;">
-            <tr>
-                <th width='100' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>Account Entry</th>
-                <th width='100' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>Reference#</th>
-                <th width='100' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>Ref. Date</th>
-                <th width='668' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>Particulars</th>
-                <th width='100' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>Debit</th>
-                <th width='100' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>Credit</th>
-                <th width='100' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>Balance</th>
-            </tr>
 
-            <tr>
-                <td colspan='16'>&nbsp;</td>
-            </tr>
             @php
                 $tempcode = '';
+                $tbalance = 0;
             @endphp
+
             @if (count($disarray) > 0)
                 @foreach ($disarray as $row2)
                     @php
@@ -117,21 +79,7 @@
                         }
                         $xbegbalance = $balance;
 
-                        // WHAT IS THIS??
-                        // if ($posted <= 0 && $particulars != 'BEGINNING BALANCE' && $particulars != 'ENDING BALANCE') {
-                        //     $query = "INSERT INTO tfin_gltrans (brcode, acctcode, refno, refdate, particulars, debit, credit, balance, cutoffdate, remarks) VALUES ('$BrCode', '$acctcode', '$refno', '$refdate', '$particulars', $debit, $credit, $balance, '$cutoffdate', '$rem')";
-                        //     try {
-                        //         if (!$fin->execute($query)) {
-                        //             echo 'error~0x01AEF01110x01 - Unknown error!';
-                        //             $fin->RollbackTrans();
-                        //             exit();
-                        //         }
-                        //     } catch (Exception $e) {
-                        //         echo 'error~' . $e->getCode() . '-' . $e->getMessage();
-                        //         $fin->RollbackTrans();
-                        //         exit();
-                        //     }
-                        // }
+                        // insert upon printing, check legacy
 
                     @endphp
 
@@ -219,6 +167,7 @@
                     @endphp
                 @endforeach
             @endif
+
             <tr>
                 <td>&nbsp;</td>
             </tr>
