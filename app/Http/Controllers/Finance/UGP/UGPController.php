@@ -31,6 +31,7 @@ class UGPController extends Controller
         $disarray = [];
         $lotarray = [];
         $planarray = [];
+        $addrow = [];
         $planplusarray = array();
         $plangoldarray = array();
 
@@ -61,7 +62,7 @@ class UGPController extends Controller
 
         try {
             if ($Posted == 0) {
-                Fin_Contrec::where('brcode', '=', $$request->BrCode)
+                Fin_Contrec::where('brcode', '=', $BrCode)
                     ->where('cutoffdate', '=', $date->start_period)
                     ->delete();
                 $extractme = 'Yes';
@@ -691,6 +692,7 @@ class UGPController extends Controller
                 }
                 $subTotals["GrandTotal"] = array("gTotal" => number_format($gTotal, 2), "gtugp" => number_format($gtugp, 2));
             }
+
             //return $subTotals;
             $head = (object) [
                 // 'draft' => $draft,
@@ -699,7 +701,7 @@ class UGPController extends Controller
                 'date_to' => $date->end_period,
             ];
             $pdfile = "UGP_ANALYSIS" . date("MY", strtotime($date->start_period)) . ".pdf";
-            $pdf = Pdf::loadView('Finance.PrintingForms.FS.ugp-analysis', ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals])->setPaper('legal', 'landscape');
+            $pdf = Pdf::loadView('Finance.PrintingForms.FinancialStatement.ugp-analysis', ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals])->setPaper('legal', 'landscape');
             return $pdf->stream($pdfile);
 
             DB::commit();
@@ -709,7 +711,7 @@ class UGPController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error: ' . $e->getMessage(),
-            ]);
+            ], 400);
         }
 
     }

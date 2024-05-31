@@ -3,10 +3,8 @@
 namespace App\Http\Controllers\Finance\FinanceStatement;
 
 use App\Http\Controllers\Controller;
-use App\Models\Finance\ContractRecord;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
-use App\Models\Finance\GeneralLedger;
 use App\Models\Finance\tCrjBody;
 use App\Models\Finance\tCrjHead;
 use App\Models\Finance\tJvDvBody;
@@ -14,22 +12,18 @@ use App\Models\Finance\tJvDvHead;
 use App\Models\Finance\tSjBody;
 use App\Models\Finance\tSjHead;
 use App\Models\Libraries\Finance\LBCoa;
-use App\Models\Libraries\Finance\TFINGLTrans;
-use App\Models\Libraries\Finance\TFINGeneralLedger;
 use App\Models\Libraries\Finance\TFINBudget;
+use App\Models\Libraries\Finance\TFINGeneralLedger;
+use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\Finance\TFINTemp;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
-use DB;
-use Exception;
 use Illuminate\Database\QueryException;
-use Illuminate\Http\Client\ResponseSequence;
 use Illuminate\Http\Request;
-use Psy\Command\WhereamiCommand;
-use Symfony\Component\HttpFoundation\Test\Constraint\ResponseCookieValueSame;
+use Illuminate\Support\Facades\DB;
 
 class GeneralLedgerTransaction extends Controller
 {
@@ -37,7 +31,7 @@ class GeneralLedgerTransaction extends Controller
     {
         $request->validate([
             "brcode" => "required",
-            "cutoffdate" => "required"
+            "cutoffdate" => "required",
         ]);
 
         $rsChart = LBCoa::select('acctcode', 'acctname')->distinct()->orderBy('acctcode')->get()->toArray();
@@ -75,7 +69,7 @@ class GeneralLedgerTransaction extends Controller
     {
         $request->validate([
             "brcode" => "required",
-            "cutoffdate" => "required"
+            "cutoffdate" => "required",
         ]);
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
         $previousCutoffDate = Carbon::parse($cutoffdate)->subMonth()->toDateString();
@@ -136,7 +130,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'Error: ' . $e->getMessage()
+                    'message' => 'Error: ' . $e->getMessage(),
                 ]);
             }
         }
@@ -172,7 +166,7 @@ class GeneralLedgerTransaction extends Controller
                     DB::rollBack();
                     return response()->json([
                         'success' => false,
-                        'message' => 'Error: ' . $e->getMessage()
+                        'message' => 'Error: ' . $e->getMessage(),
                     ]);
                 }
             }
@@ -199,7 +193,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -224,7 +218,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -247,7 +241,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -266,7 +260,7 @@ class GeneralLedgerTransaction extends Controller
             } catch (QueryException $e) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -291,7 +285,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -309,7 +303,7 @@ class GeneralLedgerTransaction extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'error' . $e->getMessage()
+                    'message' => 'error' . $e->getMessage(),
                 ]);
             }
         }
@@ -319,7 +313,7 @@ class GeneralLedgerTransaction extends Controller
     {
         $request->validate([
             "brcode" => "required",
-            "cutoffdate" => "required"
+            "cutoffdate" => "required",
         ]);
         $acctcode = $request->acctcode;
         $particulars = $request->particulars;
@@ -351,7 +345,7 @@ class GeneralLedgerTransaction extends Controller
     {
         $request->validate([
             "brcode" => "required",
-            "cutoffdate" => "required"
+            "cutoffdate" => "required",
         ]);
 
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
@@ -385,7 +379,7 @@ class GeneralLedgerTransaction extends Controller
                     'acctcode' => $acctcode,
                     'acctname' => $acctname,
                     'debit' => $debit,
-                    'credit' => $credit
+                    'credit' => $credit,
                 ];
             }
         }
@@ -415,9 +409,93 @@ class GeneralLedgerTransaction extends Controller
         if (empty($coaarray)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Not Found'
+                'message' => 'Not Found',
             ]);
         }
+
+        // Extract account codes from coaarray
+        $accountCodes = array_column($coaarray, 'acctcode');
+
+        $cutoffdate = Carbon::parse($dateFrom)->startOfMonth()->toDateString();
+        $disarray = [];
+        $branchCode = $BrCode == "011" ? ['001', '011'] : [$BrCode];
+
+        // Fetch all necessary data in fewer queries
+        $balances = TFINGeneralLedger::select('acctcode', 'debit', 'credit')
+            ->whereIn('brcode', $branchCode)
+            ->whereDate('cutoffdate', $cutoffdate)
+            ->whereIn('acctcode', $accountCodes)
+            ->get()
+            ->keyBy('acctcode')
+            ->toArray();
+
+        $dvEntries = DVHead::join('tDVBody', function ($join) {
+            $join->on('tDVHead.brcode', '=', 'tDVBody.brcode')
+                ->whereColumn('tDVHead.dvnumber', '=', 'tDVBody.dvnumber');
+        })
+            ->whereIn('tDVHead.brcode', $branchCode)
+            ->where('tDVHead.cancelled', 0)
+            ->whereBetween('tDVHead.dvdate', [$dateFrom, $dateTo])
+            ->whereIn('tDVBody.acctcode', $accountCodes)
+            ->select('tDVBody.acctcode', 'tDVHead.dvnumber', 'tDVHead.dvdate', 'tDVHead.particulars', 'tDVBody.debit', 'tDVBody.credit')
+            ->get()
+            ->groupBy('acctcode')
+            ->toArray();
+
+        $jvEntries = tJvDvHead::join('tjvdvbody', function ($join) {
+            $join->on('tjvdvhead.brcode', '=', 'tjvdvbody.brcode')
+                ->whereColumn('tjvdvhead.jvnumber', '=', 'tjvdvbody.jvnumber');
+        })
+            ->whereIn('tjvdvhead.brcode', $branchCode)
+            ->where('tjvdvhead.cancelled', 0)
+            ->whereBetween('tjvdvhead.bookdate', [$dateFrom, $dateTo])
+            ->whereIn('tjvdvbody.acctcode', $accountCodes)
+            ->select('tjvdvbody.acctcode', 'tjvdvhead.jvnumber', 'tjvdvhead.bookdate', 'tjvdvhead.particulars', 'tjvdvbody.debit', 'tjvdvbody.credit')
+            ->get()
+            ->groupBy('acctcode')
+            ->toArray();
+
+        $crjEntries = tCrjHead::join('tcrjbody', function ($join) {
+            $join->on('tcrjhead.brcode', '=', 'tcrjbody.brcode')
+                ->whereColumn('tcrjhead.crjnumber', '=', 'tcrjbody.crjnumber');
+        })
+            ->whereIn('tcrjhead.brcode', $branchCode)
+            ->where('tcrjhead.cancelled', 0)
+            ->whereBetween('tcrjhead.datefrom', [$dateFrom, $dateTo])
+            ->whereIn('tcrjbody.acctcode', $accountCodes)
+            ->select('tcrjbody.acctcode', 'tcrjhead.crjnumber', 'tcrjhead.datefrom', 'tcrjhead.particulars', 'tcrjbody.debit', 'tcrjbody.credit')
+            ->get()
+            ->groupBy('acctcode')
+            ->toArray();
+
+        $sjEntries = tSjHead::join('tsjbody', function ($join) {
+            $join->on('tsjhead.brcode', '=', 'tsjbody.brcode')
+                ->whereColumn('tsjhead.sjnumber', '=', 'tsjbody.sjnumber');
+        })
+            ->whereIn('tsjhead.brcode', $branchCode)
+            ->where('tsjhead.cancelled', 0)
+            ->whereBetween('tsjhead.datefrom', [$dateFrom, $dateTo])
+            ->whereIn('tsjbody.acctcode', $accountCodes)
+            ->select('tsjbody.acctcode', 'tsjhead.sjnumber', 'tsjhead.datefrom', 'tsjhead.particulars', 'tsjbody.debit', 'tsjbody.credit')
+            ->get()
+            ->groupBy('acctcode')
+            ->toArray();
+
+        $crbEntries = DVCheckData::join('tChckBook', function ($join) {
+            $join->on('tDvChkData.accountnumber', '=', 'tChckBook.AcctNum')
+                ->whereColumn('tDvChkData.brcode', '=', 'tChckBook.brcode');
+        })
+            ->whereIn('tDvChkData.brcode', $branchCode)
+            ->whereBetween(DB::raw('CAST(tDvChkData.checkdate AS date)'), [$dateFrom, $dateTo])
+            ->whereIn('tChckBook.AcctCode', $accountCodes)
+            ->where(function ($query) {
+                $query->where('tDvChkData.checkstatus', '<', 3)
+                    ->orWhere('tDvChkData.cancelledfrom', '!=', '');
+            })
+            ->select('tChckBook.AcctCode', 'tDvChkData.bank', 'tDvChkData.checkdate', 'tDvChkData.checknumber', 'tDvChkData.checkamount')
+            ->get()
+            ->groupBy('AcctCode')
+            ->toArray();
 
         // Extract account codes from coaarray
         $accountCodes = array_column($coaarray, 'acctcode');
@@ -618,7 +696,19 @@ class GeneralLedgerTransaction extends Controller
                 "credit" => "-"
             ];
         }
+        // $header = (object) [
+        //     'branch_code' => trim($BrCode),
+        //     // 'branch_location' => branch location,
+        //     // 'date_from' => date from,
+        //     // 'date_to' => date to,
+        // ];
 
+        // $pdf = Pdf::loadView(
+        //     'Finance.PrintingForms.GeneralLedgerTransaction.statement-of-income',
+        //     ['header' => $header, 'body' => $disarray]
+        // )->setPaper('legal', 'landscape');
+
+        //return $pdf->stream('statement-of-income_' . $cutoffdate . ".pdf");
         return response()->json($disarray);
     }
 }
