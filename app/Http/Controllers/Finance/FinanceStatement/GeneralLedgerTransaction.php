@@ -404,7 +404,7 @@ class GeneralLedgerTransaction extends Controller
             ->orderBy('acctcode')
             ->distinct()
             ->get();
-
+        $newCoaArray = [];
         foreach ($coaarray as $item) {
 
             $endval = 'no';
