@@ -57,9 +57,18 @@ Route::group(
 Route::group(
     ['prefix' => 'check'],
     function () {
-        Route::get('/{id}', [CheckController::class, 'getCheck']);
-        Route::put('/{id}', [CheckController::class, 'updateCheck']);
-        Route::get('/disbursement/{id}', [CheckController::class, 'getDisbursements']);
+        Route::get('/transfered/{id}/{brcode}', [CheckController::class, 'transferCheck']);
+        Route::get('/disbursement/{id}/{brcode}', [CheckController::class, 'getDisbursements']);
+        Route::get('/account/{id}/{brcode}', [CheckController::class, 'getChecks']);
         Route::get('/sum/disbursement/{id}', [CheckController::class, 'getDisbursementSum']);
+
+        Route::put('/{id}/{checkStatus}', [CheckController::class, 'updateCheck']);
+        Route::put('/updatefunds', [CheckController::class, 'updateFundCheck']);
+        Route::post('/receipt', [CheckController::class, 'getFundReceipts']);
+        Route::post('/receiver', [CheckController::class, 'getCheckReceiver']);
+        Route::post('/transfer', [CheckController::class, 'getTransferChecks']);
+        Route::post('/storetransfer', [CheckController::class, 'storeFundTransfer']);
+        Route::get('/{id}', [CheckController::class, 'getCheck']);
+
     }
 );

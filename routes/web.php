@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
+
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,12 +14,6 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::group(
-    ['prefix' => 'printing-forms'],
-    function () {
-        Route::get('working-paper', [WorkingPaperCtrl::class, 'print']);
-    }
-);
 
 Route::get('/', function () {
     return view('welcome');

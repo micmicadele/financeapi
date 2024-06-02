@@ -24,5 +24,10 @@ class SalesJournalTrivantage extends Model
         "category"
     ];
 
+    public function sjlot()
+    {
+        return $this->belongsTo(SalesJournalLot::class, 'headuid');
+    }
+    
     public $timestamps = false;
 }

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class tPNPA extends Model
 {
     use HasFactory;
+    
     protected $table = 'tPNPA';
     protected $connection = 'sqlsrv';
 
