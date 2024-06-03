@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Finance\CRM;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\CancelContract;
 use App\Models\Finance\ContractRecord;
 use App\Models\Finance\CRJHead;
@@ -2772,455 +2774,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.crm-lot',
             ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
-        )->setPaper('legal', 'landscape');
-        return $pdf->stream($pdfile);
-    }
-
-    public function printCRMSummary($brcode, $date_from, $date_to, $empid)
-    {
-        set_time_limit(0);
-        $from = str_replace('-', '/', $date_from);
-        $to = str_replace('-', '/', $date_to);
-
-        if ($brcode == '018') {
-            $brcode1 = "IARS";
-        } else {
-            $brcode1 = "IARS_" . $brcode;
-        }
-        $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
-        $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
-        $selectedyear = date("Y", strtotime($to));
-        $pdfile = "CRM_SUMMARY_" . ".pdf";
-        $areaarray = [];
-        $yeararray = [];
-        $combinearray = [];
-        $myarray1 = array();
-        $myarray2 = array();
-        $myarray3 = array();
-        $discontyear = $tempContNumber = $tempAreaid = "";
-        $foundrecord = $contyearcnt = $sjcnt = 0;
-        $empname = $emppos = "";
-
-        $draft = 'DRAFT ONLY';
-        $footerremarks = 'Draft Date:';
-
-        //-- Branch Location
-        $branch = LBBranch::select('BusName')
-            ->where('BrCode', $brcode)
-            ->first();
-
-        $brLoc = strtoupper(trim($branch->BusName));
-
-        //-- Prepared by
-        $employee = Employee::selectRaw("RTRIM(FName) + ' ' + SUBSTRING(Mname, 1, 1) + '. ' + RTRIM(LName) + ' ' + RTRIM(Suffix) AS cName, Positn")
-            ->where('empid', $empid)
-            ->first();
-        if ($employee) {
-            $empname = strtoupper($employee->cName);
-            $emppos = strtoupper($employee->Positn);
-        }
-
-        //-- Get Per AreaName
-        $areas = CRM::select('AreaName as arname')
-            ->where('BookCode', $brcode)
-            ->whereDate('DateFrom', '>=', $from)
-            ->whereDate('DateTo', '<=', $to)
-            ->groupBy('AreaName')
-            ->orderBy('AreaName')
-            ->distinct()
-            ->get();
-
-        if (count($areas) > 0) {
-            foreach ($areas as $area) {
-                $contYear = intval($area->contYear);
-                $Posted = intval($area->Posted);
-                $yeararray[] = array("contYear" => $contYear);
-            }
-            if ($Posted > 0) {
-                $draft = '';
-                $footerremarks = 'Run Date:';
-            }
-        }
-
-        //-- Get Per Year and Area
-        $contyear = CRM::select('Others', 'AreaName')
-            ->where('BookCode', $brcode)
-            ->whereDate('DateFrom', '>=', $from)
-            ->whereDate('DateTo', '<=', $to)
-            ->groupBy('AreaName', 'Others')
-            ->orderBy('Others', 'asc')
-            ->orderBy('AreaName', 'asc')
-            ->get();
-
-        if (count($contyear) > 0) {
-            foreach ($contyear as $data) {
-                $disarr = intval($data->Others) . '^' . trim(utf8_encode(str_replace("Ñ", "N", ($data->AreaName))));
-                $combinearray[] = array("disarr" => $disarr);
-            }
-        }
-
-        //-- Gather Per AreaName
-        foreach ($areaarray as $data1) {
-            $AreaName = $data1['AreaName'];
-            $addme = 0;
-
-            $total = CRM::selectRaw('SUM(BegBal) as begbal')
-                ->selectRaw('SUM(CaBegBal) as cabegbal')
-                ->selectRaw('SUM(ReBegBal) as rebegbal')
-                ->selectRaw('SUM(TrBegBal) as trbegbal')
-                ->selectRaw('SUM(UpBegBal) as upbegbal')
-                ->selectRaw('SUM(DwBegBal) as dwbegbal')
-                ->selectRaw('SUM(SJ) as sj')
-                ->selectRaw('SUM(CrjCs) as crjcs')
-                ->selectRaw('SUM(CrjFp) as crjfp')
-                ->selectRaw('SUM(CrjDp) as crjdp')
-                ->selectRaw('SUM(CrjInst) as crjinst')
-                ->selectRaw('SUM(AdjEntry) as adjentry')
-                ->selectRaw('SUM(CaBalAmt) as cabalamt')
-                ->selectRaw('SUM(EndBal) as endbal')
-                ->where('BookCode', $brcode)
-                ->whereDate('DateFrom', '>=', $from)
-                ->whereDate('DateTo', '<=', $to)
-                ->where('AreaName', $AreaName)
-                ->first();
-
-            if ($total) {
-                $foundrecord++;
-                $BegBal = (float) $total->begbal;
-                $CaBegBal = (float) $total->cabegbal;
-                $ReBegBal = (float) $total->rebegbal;
-                $TrBegBal = (float) $total->trbegbal;
-                $UpBegBal = (float) $total->upbegbal;
-                $DwBegBal = (float) $total->dwbegbal;
-                $SJ = (float) $total->sj;
-                if ($SJ == 0) {
-                    $SJ = '';
-                }
-                $CrjCs = (float) $total->crjcs;
-                $CrjFp = (float) $total->crjfp;
-                $CrjDp = (float) $total->crjdp;
-                $CrjInst = (float) $total->crjinst;
-                $AdjEntry = (float) $total->adjentry;
-                $CaBalAmt = (float) $total->cabalamt;
-                $EndBal = (float) $total->endbal;
-
-                $myarray1[$AreaName][] = array(
-                    "Type" => "LOT",
-                    "BegBal" => $BegBal,
-                    "CaBegBal" => $CaBegBal,
-                    "ReBegBal" => $ReBegBal,
-                    "TrBegBal" => $TrBegBal,
-                    "UpBegBal" => $UpBegBal,
-                    "DwBegBal" => $DwBegBal,
-                    "SJ" => $SJ,
-                    "CrjCs" => $CrjCs,
-                    "CrjFp" => $CrjFp,
-                    "CrjDp" => $CrjDp,
-                    "CrjInst" => $CrjInst,
-                    "AdjEntry" => $AdjEntry,
-                    "CaBalAmt" => $CaBalAmt,
-                    "EndBal" => $EndBal,
-                );
-            }
-
-            $sum = CRM::selectRaw('SUM(TrivBegBal) as trivbegbal')
-                ->selectRaw('SUM(TrivCaBegBal) as trivcabegbal')
-                ->selectRaw('SUM(TrivSJ) as trivsj')
-                ->selectRaw('SUM(TrivCs) as trivcs')
-                ->selectRaw('SUM(TrivFp) as trivfp')
-                ->selectRaw('SUM(TrivDp) as trivdp')
-                ->selectRaw('SUM(TrivInst) as trivinst')
-                ->selectRaw('SUM(TrivAdj) as trivadj')
-                ->selectRaw('SUM(TrivCaBalAmt) as trivcabalamt')
-                ->selectRaw('SUM(TrivEndBal) as trivendbal')
-                ->where('BookCode', $brcode)
-                ->whereDate('DateFrom', '>=', $from)
-                ->whereDate('DateTo', '<=', $to)
-                ->where('AreaName', $AreaName)
-                ->first();
-
-            if ($sum) {
-                $foundrecord++;
-                $addme += $TrivBegBal = (float) $sum->trivbegbal;
-                $addme += $TrivCaBegBal = (float) $sum->trivcabegbal;
-                $addme += $TrivSJ = (float) $sum->trivsj;
-                $addme += $TrivCs = (float) $sum->trivcs;
-                $addme += $TrivFp = (float) $sum->trivfp;
-                $addme += $TrivDp = (float) $sum->trivdp;
-                $addme += $TrivInst = (float) $sum->trivinst;
-                $addme += $TrivAdj = (float) $sum->trivadj;
-                $addme += $TrivCaBalAmt = (float) $sum->trivcabalamt;
-                $addme += $TrivEndBal = (float) $sum->trivendbal;
-
-                if ($addme > 0) {
-                    $myarray1[$AreaName][] = array(
-                        "Type" => "PLAN",
-                        "BegBal" => $TrivBegBal,
-                        "CaBegBal" => $TrivCaBegBal,
-                        "ReBegBal" => '',
-                        "TrBegBal" => '',
-                        "UpBegBal" => '',
-                        "DwBegBal" => '',
-                        "SJ" => $TrivSJ,
-                        "CrjCs" => $TrivCs,
-                        "CrjFp" => $TrivFp,
-                        "CrjDp" => $TrivDp,
-                        "CrjInst" => $TrivInst,
-                        "AdjEntry" => $TrivAdj,
-                        "CaBalAmt" => $TrivCaBalAmt,
-                        "EndBal" => $TrivEndBal,
-                    );
-                }
-            }
-
-            $result = CRM::selectRaw('SUM(EpiBegBal) as epibegbal')
-                ->selectRaw('SUM(EpiCaBegBal) as epicabegbal')
-                ->selectRaw('SUM(EpiSJ) as episj')
-                ->selectRaw('SUM(EpiCs) as epics')
-                ->selectRaw('SUM(EpiFp) as epifp')
-                ->selectRaw('SUM(EpiDp) as epidp')
-                ->selectRaw('SUM(EpiInst) as epiinst')
-                ->selectRaw('SUM(EpiAdj) as epiadj')
-                ->selectRaw('SUM(EpiCaBalAmt) as epicabalamt')
-                ->selectRaw('SUM(EpiEndBal) as epiendbal')
-                ->where('BookCode', $brcode)
-                ->whereDate('DateFrom', '>=', $from)
-                ->whereDate('DateTo', '<=', $to)
-                ->where('Others', $contYear)
-                ->first();
-
-            if ($result) {
-                $foundrecord++;
-                $addme += $EpiBegBal = (float) $result->epibegbal;
-                $addme += $EpiCaBegBal = (float) $result->epicabegbal;
-                $addme += $EpiSJ = (float) $result->episj;
-                $addme += $EpiCs = (float) $result->epics;
-                $addme += $EpiFp = (float) $result->epifp;
-                $addme += $EpiDp = (float) $result->epidp;
-                $addme += $EpiInst = (float) $result->epiinst;
-                $addme += $EpiAdj = (float) $result->epiadj;
-                $addme += $EpiCaBalAmt = (float) $result->epicabalamt;
-                $addme += $EpiEndBal = (float) $result->epiendbal;
-
-                if ($addme > 0) {
-                    $myarray2[$contYear][] = array(
-                        "Type" => "EPI",
-                        "BegBal" => $EpiBegBal,
-                        "CaBegBal" => $EpiCaBegBal,
-                        "ReBegBal" => '',
-                        "TrBegBal" => '',
-                        "UpBegBal" => '',
-                        "DwBegBal" => '',
-                        "SJ" => $EpiSJ,
-                        "CrjCs" => $EpiCs,
-                        "CrjFp" => $EpiFp,
-                        "CrjDp" => $EpiDp,
-                        "CrjInst" => $EpiInst,
-                        "AdjEntry" => $EpiAdj,
-                        "CaBalAmt" => $EpiCaBalAmt,
-                        "EndBal" => $EpiEndBal,
-                    );
-                }
-            }
-        }
-
-        //-- Gather Per AreaName And Year
-        foreach ($combinearray as $year) {
-            $xdisarr = $year['disarr'];
-
-            $arr = explode("^", $xdisarr);
-            $disContractYear = $arr[0];
-            $disAreaName = $arr[1];
-            $addme = 0;
-
-            $result1 = CRM::selectRaw('SUM(BegBal) as begbal')
-                ->selectRaw('SUM(CaBegBal) as cabegbal')
-                ->selectRaw('SUM(ReBegBal) as rebegbal')
-                ->selectRaw('SUM(TrBegBal) as trbegbal')
-                ->selectRaw('SUM(UpBegBal) as upbegbal')
-                ->selectRaw('SUM(DwBegBal) as dwbegbal')
-                ->selectRaw('SUM(SJ) as sj')
-                ->selectRaw('SUM(CrjCs) as crjcs')
-                ->selectRaw('SUM(CrjFp) as crjfp')
-                ->selectRaw('SUM(CrjDp) as crjdp')
-                ->selectRaw('SUM(CrjInst) as crjinst')
-                ->selectRaw('SUM(AdjEntry) as adjentry')
-                ->selectRaw('SUM(CaBalAmt) as cabalamt')
-                ->selectRaw('SUM(EndBal) as endbal')
-                ->where('BookCode', $brcode)
-                ->whereDate('DateFrom', '>=', $from)
-                ->whereDate('DateTo', '<=', $to)
-                ->where('Others', $disContractYear)
-                ->where('AreaName', $disAreaName)
-                ->first();
-
-            if ($result1) {
-                $foundrecord++;
-                $BegBal = (float) $result1->begbal;
-                $CaBegBal = (float) $result1->cabegbal;
-                $ReBegBal = (float) $result1->rebegbal;
-                $TrBegBal = (float) $result1->trbegbal;
-                $UpBegBal = (float) $result1->upbegbal;
-                $DwBegBal = (float) $result1->dwbegbal;
-                $SJ = (float) $result1->sj;
-                if ($SJ == 0) {
-                    $SJ = '';
-                }
-                $CrjCs = (float) $result1->crjcs;
-                $CrjFp = (float) $result1->crjfp;
-                $CrjDp = (float) $result1->crjdp;
-                $CrjInst = (float) $result1->crjinst;
-                $AdjEntry = (float) $result1->adjentry;
-                $CaBalAmt = (float) $result1->cabalamt;
-                $EndBal = (float) $result1->endbal;
-
-                $myarray3[$xdisarr][] = array(
-                    "Type" => "LOT",
-                    "BegBal" => $BegBal,
-                    "CaBegBal" => $CaBegBal,
-                    "ReBegBal" => $ReBegBal,
-                    "TrBegBal" => $TrBegBal,
-                    "UpBegBal" => $UpBegBal,
-                    "DwBegBal" => $DwBegBal,
-                    "SJ" => $SJ,
-                    "CrjCs" => $CrjCs,
-                    "CrjFp" => $CrjFp,
-                    "CrjDp" => $CrjDp,
-                    "CrjInst" => $CrjInst,
-                    "AdjEntry" => $AdjEntry,
-                    "CaBalAmt" => $CaBalAmt,
-                    "EndBal" => $EndBal,
-                );
-            }
-
-            $result2 = CRM::selectRaw('SUM(TrivBegBal) as trivbegbal')
-                ->selectRaw('SUM(TrivCaBegBal) as trivcabegbal')
-                ->selectRaw('SUM(TrivSJ) as trivsj')
-                ->selectRaw('SUM(TrivCs) as trivcs')
-                ->selectRaw('SUM(TrivFp) as trivfp')
-                ->selectRaw('SUM(TrivDp) as trivdp')
-                ->selectRaw('SUM(TrivInst) as trivinst')
-                ->selectRaw('SUM(TrivAdj) as trivadj')
-                ->selectRaw('SUM(TrivCaBalAmt) as trivcabalamt')
-                ->selectRaw('SUM(TrivEndBal) as trivendbal')
-                ->where('BookCode', $brcode)
-                ->whereDate('DateFrom', '>=', $from)
-                ->whereDate('DateTo', '<=', $to)
-                ->where('Others', $disContractYear)
-                ->where('AreaName', $disAreaName)
-                ->first();
-
-            if ($result2) {
-                $foundrecord++;
-                $addme += $TrivBegBal = (float) $result2->trivbegbal;
-                $addme += $TrivCaBegBal = (float) $result2->trivcabegbal;
-                $addme += $TrivSJ = (float) $result2->trivsj;
-                $addme += $TrivCs = (float) $result2->trivcs;
-                $addme += $TrivFp = (float) $result2->trivfp;
-                $addme += $TrivDp = (float) $result2->trivdp;
-                $addme += $TrivInst = (float) $result2->trivinst;
-                $addme += $TrivAdj = (float) $result2->trivadj;
-                $addme += $TrivCaBalAmt = (float) $result2->trivcabalamt;
-                $addme += $TrivEndBal = (float) $result2->trivendbal;
-
-                if ($addme > 0) {
-                    $myarray3[$xdisarr][] = array(
-                        "Type" => "PLAN",
-                        "BegBal" => $TrivBegBal,
-                        "CaBegBal" => $TrivCaBegBal,
-                        "ReBegBal" => '',
-                        "TrBegBal" => '',
-                        "UpBegBal" => '',
-                        "DwBegBal" => '',
-                        "SJ" => $TrivSJ,
-                        "CrjCs" => $TrivCs,
-                        "CrjFp" => $TrivFp,
-                        "CrjDp" => $TrivDp,
-                        "CrjInst" => $TrivInst,
-                        "AdjEntry" => $TrivAdj,
-                        "CaBalAmt" => $TrivCaBalAmt,
-                        "EndBal" => $TrivEndBal,
-                    );
-                }
-            }
-
-            $result3 = CRM::selectRaw('SUM(EpiBegBal) as epibegbal')
-                ->selectRaw('SUM(EpiCaBegBal) as epicabegbal')
-                ->selectRaw('SUM(EpiSJ) as episj')
-                ->selectRaw('SUM(EpiCs) as epics')
-                ->selectRaw('SUM(EpiFp) as epifp')
-                ->selectRaw('SUM(EpiDp) as epidp')
-                ->selectRaw('SUM(EpiInst) as epiinst')
-                ->selectRaw('SUM(EpiAdj) as epiadj')
-                ->selectRaw('SUM(EpiCaBalAmt) as epicabalamt')
-                ->selectRaw('SUM(EpiEndBal) as epiendbal')
-                ->where('BookCode', $brcode)
-                ->whereDate('DateFrom', '>=', $from)
-                ->whereDate('DateTo', '<=', $to)
-                ->where('Others', $disContractYear)
-                ->where('AreaName', $disAreaName)
-                ->first();
-
-            if ($result3) {
-                $foundrecord++;
-                $addme += $EpiBegBal = (float) $result3->epibegbal;
-                $addme += $EpiCaBegBal = (float) $result3->epicabegbal;
-                $addme += $EpiSJ = (float) $result3->episj;
-                $addme += $EpiCs = (float) $result3->epics;
-                $addme += $EpiFp = (float) $result3->epifp;
-                $addme += $EpiDp = (float) $result3->epidp;
-                $addme += $EpiInst = (float) $result3->epiinst;
-                $addme += $EpiAdj = (float) $result3->epiadj;
-                $addme += $EpiCaBalAmt = (float) $result3->epicabalamt;
-                $addme += $EpiEndBal = (float) $result3->epiendbal;
-
-                if ($addme > 0) {
-                    $myarray3[$xdisarr][] = array(
-                        "Type" => "EPI",
-                        "BegBal" => $EpiBegBal,
-                        "CaBegBal" => $EpiCaBegBal,
-                        "ReBegBal" => '',
-                        "TrBegBal" => '',
-                        "UpBegBal" => '',
-                        "DwBegBal" => '',
-                        "SJ" => $EpiSJ,
-                        "CrjCs" => $EpiCs,
-                        "CrjFp" => $EpiFp,
-                        "CrjDp" => $EpiDp,
-                        "CrjInst" => $EpiInst,
-                        "AdjEntry" => $EpiAdj,
-                        "CaBalAmt" => $EpiCaBalAmt,
-                        "EndBal" => $EpiEndBal,
-                    );
-                }
-            }
-        }
-
-        if ($foundrecord <= 0) {
-            return response()->json(['message' => 'No record found!'], 400);
-        }
-        // summary pdf
-
-        $head = (object) [
-            'draft' => $draft,
-            'footerremarks' => $footerremarks,
-            'branch_location' => $brLoc,
-            'date_from' => $from,
-            'date_to' => $to,
-        ];
-
-        // data to be printed
-        // return ['header' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray, 'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3];
-        // return ['myarray3' => $myarray3];
-
-        $pdf = Pdf::loadView(
-            'Finance.PrintingForms.CRM.crm-summary',
-            [
-                'header' => $head, 'areaarray' => $areaarray, 'yeararray' => $yeararray,
-                'combinearray' => $combinearray, 'myarray1' => $myarray1,
-                'myarray2' => $myarray2, 'myarray3' => $myarray3,
-            ]
-        )->setPaper('legal', 'landscape');
+        )->setPaper('folio', 'landscape');
         return $pdf->stream($pdfile);
     }
 
@@ -3344,15 +2898,15 @@ class ContractReceivableMonitoringCtrl extends Controller
                     }
                     $AdjEntry = (float) $data1->AdjEntry;
                     if ($AdjEntry == 0) {
-                        $AdjEntry = '';
+                        $AdjEntry = '-';
                     }
                     $CaBalAmt = (float) $data1->CaBalAmt;
                     if ($CaBalAmt == 0) {
-                        $CaBalAmt = '';
+                        $CaBalAmt = '-';
                     }
                     $EndBal = (float) $data1->EndBal;
                     if ($EndBal == 0) {
-                        $EndBal = '';
+                        $EndBal = '-';
                     }
                     $ContStatus = trim($data1->ContStatus);
                     $cContStatus = substr($ContStatus, 0, 11);
@@ -3440,7 +2994,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.crm-exp',
             ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
-        )->setPaper('legal', 'landscape');
+        )->setPaper('folio', 'landscape');
         return $pdf->stream($pdfile);
     }
 
@@ -4457,21 +4011,21 @@ class ContractReceivableMonitoringCtrl extends Controller
             $addme = 0;
 
             $result = CRM::selectRaw('
-    SUM(BegBal) as begbal,
-    SUM(CaBegBal) as cabegbal,
-    SUM(ReBegBal) as rebegbal,
-    SUM(TrBegBal) as trbegbal,
-    SUM(UpBegBal) as upbegbal,
-    SUM(DwBegBal) as dwbegbal,
-    SUM(SJ) as sj,
-    SUM(CrjCs) as crjcs,
-    SUM(CrjFp) as crjfp,
-    SUM(CrjDp) as crjdp,
-    SUM(CrjInst) as crjinst,
-    SUM(AdjEntry) as adjentry,
-    SUM(CaBalAmt) as cabalamt,
-    SUM(EndBal) as endbal
-')
+                SUM(BegBal) as begbal,
+                SUM(CaBegBal) as cabegbal,
+                SUM(ReBegBal) as rebegbal,
+                SUM(TrBegBal) as trbegbal,
+                SUM(UpBegBal) as upbegbal,
+                SUM(DwBegBal) as dwbegbal,
+                SUM(SJ) as sj,
+                SUM(CrjCs) as crjcs,
+                SUM(CrjFp) as crjfp,
+                SUM(CrjDp) as crjdp,
+                SUM(CrjInst) as crjinst,
+                SUM(AdjEntry) as adjentry,
+                SUM(CaBalAmt) as cabalamt,
+                SUM(EndBal) as endbal
+            ')
                 ->where('BookCode', $brcode)
                 ->whereDate('DateFrom', '>=', $from)
                 ->whereDate('DateTo', '<=', $to)
@@ -4516,18 +4070,19 @@ class ContractReceivableMonitoringCtrl extends Controller
                     "EndBal" => $EndBal,
                 );
             }
+
             $result1 = CRM::selectRaw('
-            SUM(TrivBegBal) as trivbegbal,
-            SUM(TrivCaBegBal) as trivcabegbal,
-            SUM(TrivSJ) as trivsj,
-            SUM(TrivCs) as trivcs,
-            SUM(TrivFp) as trivfp,
-            SUM(TrivDp) as trivdp,
-            SUM(TrivInst) as trivinst,
-            SUM(TrivAdj) as trivadj,
-            SUM(TrivCaBalAmt) as trivcabalamt,
-            SUM(TrivEndBal) as trivendbal
-        ')
+                    SUM(TrivBegBal) as trivbegbal,
+                    SUM(TrivCaBegBal) as trivcabegbal,
+                    SUM(TrivSJ) as trivsj,
+                    SUM(TrivCs) as trivcs,
+                    SUM(TrivFp) as trivfp,
+                    SUM(TrivDp) as trivdp,
+                    SUM(TrivInst) as trivinst,
+                    SUM(TrivAdj) as trivadj,
+                    SUM(TrivCaBalAmt) as trivcabalamt,
+                    SUM(TrivEndBal) as trivendbal
+                ')
                 ->where('BookCode', $brcode)
                 ->whereDate('DateFrom', '>=', $from)
                 ->whereDate('DateTo', '<=', $to)
@@ -4569,22 +4124,23 @@ class ContractReceivableMonitoringCtrl extends Controller
             }
 
             $result2 = CRM::selectRaw('
-    SUM(EpiBegBal) as epibegbal,
-    SUM(EpiCaBegBal) as epicabegbal,
-    SUM(EpiSJ) as episj,
-    SUM(EpiCs) as epics,
-    SUM(EpiFp) as epifp,
-    SUM(EpiDp) as epidp,
-    SUM(EpiInst) as epiinst,
-    SUM(EpiAdj) as epiadj,
-    SUM(EpiCaBalAmt) as epicabalamt,
-    SUM(EpiEndBal) as epiendbal
-')
+                    SUM(EpiBegBal) as epibegbal,
+                    SUM(EpiCaBegBal) as epicabegbal,
+                    SUM(EpiSJ) as episj,
+                    SUM(EpiCs) as epics,
+                    SUM(EpiFp) as epifp,
+                    SUM(EpiDp) as epidp,
+                    SUM(EpiInst) as epiinst,
+                    SUM(EpiAdj) as epiadj,
+                    SUM(EpiCaBalAmt) as epicabalamt,
+                    SUM(EpiEndBal) as epiendbal
+                ')
                 ->where('BookCode', $brcode)
                 ->whereDate('DateFrom', '>=', $from)
                 ->whereDate('DateTo', '<=', $to)
                 ->where('Others', $contYear)
                 ->first();
+
             if ($result2) {
                 $foundrecord++;
                 $addme += $EpiBegBal = (float) $result2->epibegbal;
