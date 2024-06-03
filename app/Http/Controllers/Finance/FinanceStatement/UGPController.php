@@ -31,6 +31,7 @@ class UGPController extends Controller
         $disarray = [];
         $lotarray = [];
         $planarray = [];
+        $addrow = [];
         $planplusarray = array();
         $plangoldarray = array();
 
@@ -857,6 +858,7 @@ class UGPController extends Controller
                 }
                 $subTotals["GrandTotal"] = array("gTotal" => number_format($gTotal, 2), "gtugp" => number_format($gtugp, 2));
             }
+
             //return $subTotals;
             $head = (object) [
                 // 'draft' => $draft,
@@ -877,7 +879,7 @@ class UGPController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error: ' . $e->getMessage(),
-            ]);
+            ], 400);
         }
     }
 }
