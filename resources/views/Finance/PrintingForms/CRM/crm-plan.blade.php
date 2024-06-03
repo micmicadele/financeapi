@@ -180,28 +180,22 @@
                             $g_TrivEndBal += $xTrivEndBal;
 
                             $rowcounter++;
-
-                            $modulo = $rowcounter % 2;
                         @endphp
-                        @if ($modulo == 0)
-                            <tr style='background-color:#EAEDED;'>
-                            @else
-                            <tr style='background-color:#F8F9F9;'>
-                        @endif
 
-                        <td width=70 align='center'>{{ $xContNumber }}</td>
-                        <td width=70 align='center'>{{ $xContDate }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivBegBal, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivCaBegBal, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivSJ, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivCs, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivFp, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivDp, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivInst, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivAdj, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivCaBalAmt, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivEndBal, 2) }}</td>
-                        <td width=145 align='left'>{{ $xContStatus }}</td>
+                        <tr>
+                            <td width=70 align='center'>{{ $xContNumber }}</td>
+                            <td width=70 align='center'>{{ $xContDate }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivBegBal, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivCaBegBal, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivSJ, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivCs, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivFp, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivDp, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivInst, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivAdj, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivCaBalAmt, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivEndBal, 2) }}</td>
+                            <td width=145 align='left'>{{ $xContStatus }}</td>
                         </tr>
 
                         @if ($ctr % 35 == 0)

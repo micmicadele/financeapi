@@ -104,54 +104,49 @@
                     $contnumprint = $row['contnum'];
                 }
 
-                $modulo = $rowcounter % 2;
             @endphp
 
-            @if ($modulo == 0)
-                <tr style='background-color:#ddd;'>
-                @else
-                <tr style='background-color:#fff;'>
-            @endif
 
-            @php
-                $arr_intvat = explode('<br>', $row['intvat']);
-                $arr_sunvat = explode('<br>', $row['sunvat']);
-            @endphp
-
-            @foreach ($arr_intvat as $x1)
+            <tr>
                 @php
-                    $dis_evat += round(floatval(str_replace(',', '', $x1)), 2);
-                    $grandevat += round(floatval(str_replace(',', '', $x1)), 2);
+                    $arr_intvat = explode('<br>', $row['intvat']);
+                    $arr_sunvat = explode('<br>', $row['sunvat']);
                 @endphp
-            @endforeach
 
-            @foreach ($arr_sunvat as $x1)
+                @foreach ($arr_intvat as $x1)
+                    @php
+                        $dis_evat += round(floatval(str_replace(',', '', $x1)), 2);
+                        $grandevat += round(floatval(str_replace(',', '', $x1)), 2);
+                    @endphp
+                @endforeach
+
+                @foreach ($arr_sunvat as $x1)
+                    @php
+                        $dis_evat += round(floatval(str_replace(',', '', $x1)), 2);
+                        $grandevat += round(floatval(str_replace(',', '', $x1)), 2);
+                    @endphp
+                @endforeach
+
                 @php
-                    $dis_evat += round(floatval(str_replace(',', '', $x1)), 2);
-                    $grandevat += round(floatval(str_replace(',', '', $x1)), 2);
+                    if ($dis_evat == 0) {
+                        $myevat = '-';
+                    } else {
+                        $myevat = number_format($dis_evat, 2);
+                    }
                 @endphp
-            @endforeach
-
-            @php
-                if ($dis_evat == 0) {
-                    $myevat = '-';
-                } else {
-                    $myevat = number_format($dis_evat, 2);
-                }
-            @endphp
 
 
-            <td width=60 valign='top' align='center'>{{ $row['ordate'] }}</td>
-            <td width=60 valign='top' align='center'>{{ $row['ornum'] }}</td>
-            <td width=80 valign='top' align='center'>{{ $contnumprint }}</td>
-            <td width=60 valign='top'>{{ $row['paytype'] }}</td>
-            <td width=80 valign='top' align='right'>{{ $row['principal'] }}</td>
-            <td width=80 valign='top' align='right'>{{ $row['interest'] }}</td>
-            <td width=10>&nbsp;</td>
-            <td width=90 valign='top'>{{ $row['acctcode'] }}</td>
-            <td width=80 valign='top' align='right'>{{ $row['debit'] }}</td>
-            <td width=80 valign='top' align='right'>{{ $row['credit'] }}</td>
-            <td width=60 valign='top' align='right'>{{ $myevat }}</td>
+                <td width=60 valign='top' align='center'>{{ $row['ordate'] }}</td>
+                <td width=60 valign='top' align='center'>{{ $row['ornum'] }}</td>
+                <td width=80 valign='top' align='center'>{{ $contnumprint }}</td>
+                <td width=60 valign='top'>{{ $row['paytype'] }}</td>
+                <td width=80 valign='top' align='right'>{{ $row['principal'] }}</td>
+                <td width=80 valign='top' align='right'>{{ $row['interest'] }}</td>
+                <td width=10>&nbsp;</td>
+                <td width=90 valign='top'>{{ $row['acctcode'] }}</td>
+                <td width=80 valign='top' align='right'>{{ $row['debit'] }}</td>
+                <td width=80 valign='top' align='right'>{{ $row['credit'] }}</td>
+                <td width=60 valign='top' align='right'>{{ $myevat }}</td>
             </tr>
             <tr>
                 <td colspan=11>&nbsp;</td>
