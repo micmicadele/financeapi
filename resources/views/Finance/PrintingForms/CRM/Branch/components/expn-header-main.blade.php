@@ -20,11 +20,11 @@
            <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
        </div>
 
-       <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:21mm; font-size:12px;">
+       <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:20mm; font-size:12px;">
            <b>{{ $header['period_covered'] }}</b>
        </div>
 
-       <div style="position:absolute; width:100%; height:7mm; left:0mm; top:24mm;">
+       <div style="position:absolute; width:100%; height:7mm; left:0mm; top:26mm;">
 
            <table border='1' style='font-size:12px; color:#222;'>
                <tr>

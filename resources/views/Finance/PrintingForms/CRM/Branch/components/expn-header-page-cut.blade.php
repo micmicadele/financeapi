@@ -1,6 +1,6 @@
 </table>
 
-@include('Finance.components.page-footer', ['footer_remarks' => ''])
+@include('Finance.components.page-footer', ['footer_remarks' => $header['footer_remarks']])
 
 <div style="page-break-after: always; "></div>
 
@@ -50,4 +50,4 @@
 
 </div>
 
-<table border=1 style="font-size:9px; position:relative; width:300mm; height:7mm; left:0mm; top:15mm;">
+<table style="font-size:9px; position:relative; width:300mm; height:7mm; left:0mm; top:15mm;">
