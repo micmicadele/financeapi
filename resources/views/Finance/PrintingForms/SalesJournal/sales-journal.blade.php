@@ -254,7 +254,7 @@
     </table>
 
     {{-- Footer --}}
-    @include('Finance.components.page-footer')
+    @include('Finance.components.page-footer', ['footer_remarks' => ''])
     </page>
     @php
         $total_rows += 1;

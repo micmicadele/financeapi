@@ -19,7 +19,7 @@
          {{ date('F j, Y', strtotime($header->date_from)) }} To {{ date('F j, Y', strtotime($header->date_to)) }}
      </div>
 
-     <table border=1 style="font-size:12px; position:relative; width:260mm; height:7mm; left:0mm; top:0mm;">
+     <table border=1 style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:0mm;">
          <tr>
              <th width='100' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>DATE</th>
              <th width='100' height='25' valign='middle' align='center' bgcolor='#C0C0C0'>REF. NO.</th>

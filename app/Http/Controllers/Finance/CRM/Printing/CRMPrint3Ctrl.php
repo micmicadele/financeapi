@@ -7,9 +7,9 @@ use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\CRM;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class CRMSummaryPrintCtrl extends Controller
+class CRMPrint3Ctrl extends Controller
 {
-    public function printCRMSummary($brcode, $date_from, $date_to, $empid)
+    public function crmPrint3($brcode, $date_from, $date_to, $empid)
     {
         set_time_limit(0);
         $header = array();

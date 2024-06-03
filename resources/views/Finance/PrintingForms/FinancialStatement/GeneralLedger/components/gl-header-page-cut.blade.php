@@ -1,6 +1,6 @@
 </table>
 
-@include('Finance.components.page-footer')
+@include('Finance.components.page-footer', ['footer_remarks' => ''])
 
 <div style="page-break-after: always; "></div>
 

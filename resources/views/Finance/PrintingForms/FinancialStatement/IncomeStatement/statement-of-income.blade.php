@@ -40,7 +40,7 @@
 
         <!-- Define header and footer blocks before your content -->
         <header>
-            <div style='position:absolute; width:500mm; height:5mm; left:24mm; top:0mm; font-size:18px;'>
+            <div style='position:absolute; width:100%; height:5mm; left:24mm; top:0mm; font-size:18px;'>
                 <b>{{ $header->branch_location }}</b>
             </div>
             <div

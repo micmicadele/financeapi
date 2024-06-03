@@ -3,6 +3,7 @@
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
+use App\Http\Controllers\Finance\CRM\Printing\CRMPrint3Ctrl;
 use App\Http\Controllers\Finance\CRM\Printing\CRMSummaryPrintCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
@@ -22,12 +23,31 @@ require __DIR__ . "/denmark_routes.php";
 Route::group(
     ['prefix' => 'crm'],
     function () {
-        //Print Routes
-        Route::get('/summary/{brcode}/{date_from}/{date_to}/{empid}', [CRMSummaryPrintCtrl::class, 'printCRMSummary']); //crmprint3
-        Route::get('/checker/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'crmprint7']); //crmprint7
-        Route::get('/lot/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']); //crmprint1
-        Route::get('/exp/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']); //crmprintexpn
-        Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //crmprint4
+        // Branch Accountants
+        Route::group(
+            ['prefix' => 'branch'],
+            function () {
+                Route::get('/crm-expn/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']); //crmprint3
+                Route::get('/crm-epi/{brcode}/{date_from}/{date_to}/{empid}', [CRMPrint3Ctrl::class, 'crmEPI']); //crmEPI... wala pa nito.
+                Route::get('/crm-print-1/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']); //crmprint1
+                Route::get('/crm-print-2/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'crmprint2']); //crmprint2
+                Route::get('/crm-print-3/{brcode}/{date_from}/{date_to}/{empid}', [CRMPrint3Ctrl::class, 'crmPrint3']); //crmprint3
+                Route::get('/crm-print-4/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //crmprint4
+            }
+        );
+
+        // Head Office Accountants
+        Route::group(
+            ['prefix' => 'head-office'],
+            function () {
+                Route::get('/checker/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'crmprint7']); //crmprint7
+                Route::get('/crm-print-3/{brcode}/{date_from}/{date_to}/{empid}', [CRMPrint3Ctrl::class, 'crmPrint3']); //crmprint3
+                Route::get('/checker/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'crmprint7']); //crmprint7
+                Route::get('/lot/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']); //crmprint1
+                Route::get('/exp/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']); //crmprintexpn
+                Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //crmprint4
+            }
+        );
 
         // Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint2']); //crmprint2
         // Route::get('/checker/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint5']); //crmprint5

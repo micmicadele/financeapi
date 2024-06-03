@@ -2782,6 +2782,8 @@ class ContractReceivableMonitoringCtrl extends Controller
     {
         set_time_limit(0);
 
+        $library = new LibrariesCtrl();
+
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
 
@@ -2805,11 +2807,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $footerremarks = 'Draft Date:';
 
         //-- Branch Location
-        $branch = LBBranch::select('BusName')
-            ->where('BrCode', $brcode)
-            ->first();
-
-        $brLoc = strtoupper(trim($branch->BusName));
+        $branch = $library->getBranchDetails($brcode);
 
         //-- Gather Per AreaName
         $areas = CRM::select('AreaName', 'Others', 'DevCost')
@@ -2898,15 +2896,15 @@ class ContractReceivableMonitoringCtrl extends Controller
                     }
                     $AdjEntry = (float) $data1->AdjEntry;
                     if ($AdjEntry == 0) {
-                        $AdjEntry = '-';
+                        $AdjEntry = '';
                     }
                     $CaBalAmt = (float) $data1->CaBalAmt;
                     if ($CaBalAmt == 0) {
-                        $CaBalAmt = '-';
+                        $CaBalAmt = '';
                     }
                     $EndBal = (float) $data1->EndBal;
                     if ($EndBal == 0) {
-                        $EndBal = '-';
+                        $EndBal = '';
                     }
                     $ContStatus = trim($data1->ContStatus);
                     $cContStatus = substr($ContStatus, 0, 11);
@@ -2976,24 +2974,23 @@ class ContractReceivableMonitoringCtrl extends Controller
             $draft = '';
             $footerremarks = 'Run Date:';
         }
+
+        $header['draft'] = $draft;
+        $header['footer_remarks'] = $footerremarks;
+        $header['branch_details'] = $branch;
+        $header['period_covered'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
+        $header['pdf_name'] = $pdfile;
+
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
 
-        $head = (object) [
-            'draft' => $draft,
-            'branch_location' => $brLoc,
-            'date_from' => $from,
-            'date_to' => $to,
-            'footerremarks' => $footerremarks,
-        ];
-
         // data to be printed
-        // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
+        // return ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.CRM.crm-exp',
-            ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
+            'Finance.PrintingForms.CRM.Branch.CRMExpn.crm-expn',
+            ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
         )->setPaper('folio', 'landscape');
         return $pdf->stream($pdfile);
     }

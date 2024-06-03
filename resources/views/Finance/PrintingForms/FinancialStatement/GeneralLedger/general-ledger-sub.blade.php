@@ -38,33 +38,6 @@
 <body>
     <page backtop="50mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        <!-- Define header and footer blocks before your content -->
-        <header>
-            <div style='position:absolute; width:500mm; height:5mm; left:24mm; top:0mm; font-size:18px;'>
-                <b>{{ $header->branch_location }}</b>
-            </div>
-            <div
-                style='position:absolute; width:300mm; height:6mm; left:0mm; top:6mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'>
-            </div>
-            <div
-                style='position:absolute; width:317mm; height:6mm; left:18mm; top:6mm; vertical-align:middle; background:#E3E3E3; font-size:16px; padding-left:30px;'>
-                <b>GENERAL LEDGER TRANSACTIONS </b>
-            </div>
-            <div style='position:absolute; width:100mm; height:5mm; right:0mm; top:7mm; font-size:12px;'>
-                For the Period Ended
-                {{ date('F j, Y', strtotime($header->date_from)) }} To {{ date('F j, Y', strtotime($header->date_to)) }}
-            </div>
-
-            <div style='position:absolute; width:20mm; height:6mm; left:4mm; top:0mm;'>
-                <img src="eg_icon.png" width=70 height=70 />
-            </div>
-
-            <div
-                style='position:absolute; width:50mm; height:7mm; right:0mm; top:12mm; font-size:16px; color:red; text-align:right;'>
-                {{ $header->draft }}
-            </div>
-        </header>
-
         @php
             // initialize
             $tempArName = '';
@@ -74,7 +47,7 @@
             $gArea_BegBal = $gArea_CaBegBal = $gArea_ReBegBal = $gArea_TrBegBal = $gArea_UpBegBal = $gArea_DwBegBal = $gArea_SJ = $gArea_CrjCs = $gArea_CrjFp = $gArea_CrjDp = $gArea_CrjInst = $gArea_AdjEntry = $gArea_CaBalAmt = $gArea_EndBal = 0;
         @endphp
 
-        <table style="font-size:10px; position:relative; width:328mm; height:7mm; left:0mm; top:10mm;">
+        <table style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:10mm;">
             @php
                 $tempcode = '';
                 $tbalance = 0;
@@ -144,15 +117,6 @@
                         @endif
                         <tr>
                             <td colspan=4>&nbsp;</td>
-                            <td>
-                                <hr>
-                            </td>
-                            <td>
-                                <hr>
-                            </td>
-                            <td>
-                                <hr>
-                            </td>
                         </tr>
                         <tr>
                             <td width=98>&nbsp;</td>
@@ -207,21 +171,7 @@
             </tr>
         </table>
 
-        <br />
-        <div style="page-break-after: always; "></div>
-
-        <footer>
-            <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
-                <tr>
-                    <td style='text-align: left; width: 50%; font-size:9px;'>
-                        <b>{{ date('j-F Y h:i a') }}</b>
-                    </td>
-                    <td style="text-align: right; width: 50%; font-size:9px;">
-                        {{-- <strong class="page-number"></strong> --}}
-                    </td>
-                </tr>
-            </table>
-        </footer>
+        @include('Finance.components.page-footer', ['footer_remarks' => ''])
 
     </page>
 </body>
