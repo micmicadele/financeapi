@@ -11,4 +11,5 @@ class DVHead extends Model
 
     protected $table = 'tDVHead';
     protected $connection = 'sqlsrv';
+    public $timestamps = false;
 }
