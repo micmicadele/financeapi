@@ -571,7 +571,7 @@ class CRMSummaryPrintCtrl extends Controller
         // ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.CRM.Summary.crm-summary',
+            'Finance.PrintingForms.CRM.Branch.CRMPrint3.crm-print-3',
             [
                 'header' => $header, 'areaarray' => $areaarray, 'yeararray' => $yeararray,
                 'combinearray' => $combinearray, 'myarray1' => $myarray1,
