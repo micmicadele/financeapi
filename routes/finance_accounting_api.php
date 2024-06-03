@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
@@ -79,5 +80,7 @@ Route::group(
         Route::post('/posted', [CashReceiptsJournalCtrl::class, 'postedCRJ']);
         Route::post('/unpost', [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
         Route::post('/crjprint', [CashReceiptsJournalCtrl::class, 'crjprint']);
+
+        Route::get('/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1']); //crmprint2
     }
 );
