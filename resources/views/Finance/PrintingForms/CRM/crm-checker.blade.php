@@ -3,7 +3,7 @@
 <html lang="en">
 <meta charset="UTF-8">
 {{-- crmprint4 --}}
-<title>CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER</title>
+<title>{{ $header['pdf_name'] }}</title>
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -50,7 +50,7 @@
             'header' => $header,
         ])
 
-        <table style="font-size:12px; position:relative; width:260mm; height:7mm; left:0mm; top:25mm;">
+        <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:25mm; color:#222;">
 
             @foreach ($arrsl as $row)
                 @php
@@ -129,9 +129,7 @@
             </tr>
         </table>
 
-        @include('Finance.components.page-footer', [
-            'footer_width' => 265,
-        ])
+        @include('Finance.components.page-footer', ['footer_remarks' => ''])
 
     </page>
 </body>

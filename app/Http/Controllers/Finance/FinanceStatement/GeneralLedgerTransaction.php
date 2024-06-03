@@ -696,7 +696,7 @@ class GeneralLedgerTransaction extends Controller
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.general-ledger',
             ['header' => $head, 'body' => []]
-        )->setPaper('Folio', 'landscape');
+        )->setPaper('folio', 'portrait');
 
         return $pdf->stream('general-ledger_' . $cutoffdate . ".pdf");
     }

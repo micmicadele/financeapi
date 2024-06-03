@@ -2,7 +2,8 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>CONTRACT RECEIVABLE MONITORING - PLAN</title>
+<title>{{ $header['pdf_name'] }}</title>
+{{-- crmprint2 --}}
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">

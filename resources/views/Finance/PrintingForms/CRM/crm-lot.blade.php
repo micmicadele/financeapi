@@ -2,7 +2,8 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>CONTRACT RECEIVABLE MONITORING - LOT</title>
+<title>{{ $header['pdf_name'] }}</title>
+{{-- crmprint1 --}}
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -192,21 +193,21 @@
                         $ctr++;
                         $xContNumber = trim(substr($rowcontract['ContNumber'], 4, 8));
                         $xContDate = $rowcontract['ContDate'];
-                        $xBegBal = $rowcontract['BegBal'] || 0;
-                        $xCaBegBal = $rowcontract['CaBegBal'] || 0;
-                        $xReBegBal = $rowcontract['ReBegBal'] || 0;
-                        $xTrBegBal = $rowcontract['TrBegBal'] || 0;
-                        $xUpBegBal = $rowcontract['UpBegBal'] || 0;
-                        $xDwBegBal = $rowcontract['DwBegBal'] || 0;
-                        $xSJ = $rowcontract['SJ'] || 0;
-                        $xCrjCs = $rowcontract['CrjCs'] || 0;
-                        $xCrjFp = $rowcontract['CrjFp'] || 0;
-                        $xCrjDp = $rowcontract['CrjDp'] || 0;
-                        $xCrjInst = $rowcontract['CrjInst'] || 0;
-                        $xAdjEntry = $rowcontract['AdjEntry'] || 0;
-                        $xCaBalAmt = $rowcontract['CaBalAmt'] || 0;
-                        $xEndBal = $rowcontract['EndBal'] || 0;
-                        $xContStatus = $rowcontract['ContStatus'] || 0;
+                        $xBegBal = $rowcontract['BegBal'] ?? 0;
+                        $xCaBegBal = $rowcontract['CaBegBal'] ?? 0;
+                        $xReBegBal = $rowcontract['ReBegBal'] ?? 0;
+                        $xTrBegBal = $rowcontract['TrBegBal'] ?? 0;
+                        $xUpBegBal = $rowcontract['UpBegBal'] ?? 0;
+                        $xDwBegBal = $rowcontract['DwBegBal'] ?? 0;
+                        $xSJ = $rowcontract['SJ'] ?? 0;
+                        $xCrjCs = $rowcontract['CrjCs'] ?? 0;
+                        $xCrjFp = $rowcontract['CrjFp'] ?? 0;
+                        $xCrjDp = $rowcontract['CrjDp'] ?? 0;
+                        $xCrjInst = $rowcontract['CrjInst'] ?? 0;
+                        $xAdjEntry = $rowcontract['AdjEntry'] ?? 0;
+                        $xCaBalAmt = $rowcontract['CaBalAmt'] ?? 0;
+                        $xEndBal = $rowcontract['EndBal'] ?? 0;
+                        $xContStatus = $rowcontract['ContStatus'] ?? 0;
 
                         $sub_BegBal += +$xBegBal;
                         $sub_CaBegBal += +$xCaBegBal;
@@ -254,32 +255,26 @@
                         $g_EndBal += +$xEndBal;
 
                         $rowcounter++;
-
-                        $modulo = $rowcounter % 2;
                     @endphp
-                    @if ($modulo == 0)
-                        <tr style='background-color:#EAEDED;'>
-                        @else
-                        <tr style='background-color:#F8F9F9;'>
-                    @endif
 
-                    <td width=24mm align='center'>{{ $xContNumber }}</td>
-                    <td width=24mm align='center'>{{ $xContDate }}</td>
-                    <td width=17mm align='right'>{{ number_format($xBegBal, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xCaBegBal, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xReBegBal, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xTrBegBal, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xUpBegBal, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xDwBegBal, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xSJ, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xCrjCs, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xCrjFp, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xCrjDp, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xCrjInst, 2) }}</td>
-                    <td width=17mm align='right'>{{ number_format($xAdjEntry, 2) }}</td>
-                    <td width=24mm align='right'>{{ number_format($xCaBalAmt, 2) }}</td>
-                    <td width=24mm align='right'>{{ number_format($xEndBal, 2) }}</td>
-                    <td width=24mm align='center'>{{ $xContStatus }}</td>
+                    <tr>
+                        <td width=24mm align='center'>{{ $xContNumber }}</td>
+                        <td width=24mm align='center'>{{ $xContDate }}</td>
+                        <td width=17mm align='right'>{{ number_format($xBegBal, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xCaBegBal, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xReBegBal, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xTrBegBal, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xUpBegBal, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xDwBegBal, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xSJ, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xCrjCs, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xCrjFp, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xCrjDp, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xCrjInst, 2) }}</td>
+                        <td width=17mm align='right'>{{ number_format($xAdjEntry, 2) }}</td>
+                        <td width=24mm align='right'>{{ number_format($xCaBalAmt, 2) }}</td>
+                        <td width=24mm align='right'>{{ number_format($xEndBal, 2) }}</td>
+                        <td width=24mm align='center'>{{ $xContStatus }}</td>
                     </tr>
 
                     @if ($ctr % 35 == 0)

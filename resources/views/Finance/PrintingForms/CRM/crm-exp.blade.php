@@ -2,7 +2,7 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>CONTRACT RECEIVABLE MONITORING - EXPANSION </title>
+<title>{{ $header['pdf_name'] }} </title>
 {{-- crmprint1 --}}
 
 <head>
@@ -53,8 +53,7 @@
             $totalCtr = 0;
         @endphp
 
-
-        <table style="font-size:9px; position:relative; width:300mm; height:7mm; left:0mm; top:25mm;">
+        <table style="font-size:9px; position:relative; width:300mm; height:7mm; left:0mm; top:24mm; color:#222;">
             @foreach ($areaarray as $rowarea)
                 @php
                     $xdisarr = $rowarea['disarr'];
@@ -80,8 +79,7 @@
                         <td colspan='17'><b>{{ $tempArName }}</b></td>
                     </tr>
                     <tr>
-                        <td width="22mm"><b>GROUP AREA TOTAL</b></td>
-                        <td width="22mm"></td>
+                        <td colspan="2"><b>GROUP AREA TOTAL</b></td>
                         <td width="16mm" align='right'>{{ number_format($t_BegBal, 2) }}</td>
                         <td width="16mm" align='right'>{{ number_format($t_CaBegBal, 2) }}</td>
                         <td width="16mm" align='right'>{{ number_format($t_ReBegBal, 2) }}</td>
@@ -93,10 +91,10 @@
                         <td width="16mm" align='right'>{{ number_format($t_CrjFp, 2) }}</td>
                         <td width="16mm" align='right'>{{ number_format($t_CrjDp, 2) }}</td>
                         <td width="16mm" align='right'>{{ number_format($t_CrjInst, 2) }}</td>
-                        <td width="16mm" align='right'>{{ number_format($t_AdjEntry, 2) }}</td>
-                        <td width="22mm" align='right'>{{ number_format($t_CaBalAmt, 2) }}</td>
-                        <td width="22mm" align='right'>{{ number_format($t_EndBal, 2) }}</td>
-                        <td width="22mm" align='left'>&nbsp;</td>
+                        <td width="21mm" align='right'>{{ number_format($t_AdjEntry, 2) }}</td>
+                        <td width="21mm" align='right'>{{ number_format($t_CaBalAmt, 2) }}</td>
+                        <td width="21mm" align='right'>{{ number_format($t_EndBal, 2) }}</td>
+                        <td width="21mm" align='left'>&nbsp;</td>
                     </tr>
                     <tr>
                         <td colspan='2'></td>
@@ -116,7 +114,7 @@
                 @endif
 
                 @if ($tempArName != $xArName)
-                    @if ($rowcounter == 1)
+                    @if ($rowcounter == 0)
                         @php
                             $tempArName = $xArName;
                         @endphp
@@ -126,16 +124,16 @@
                     @endif
                 @endif
 
-                {{-- if for disctr --}}
+                {{-- break page per contract --}}
                 @if ($disctr > 0)
                     <tr>
-                        <td colspan='17' width=300 align='left'>
+                        <td colspan="17">
                             <b>CONTRACT YEAR: {{ $xcontYear }} | DEVELOPMENT COST:
-                                {{ number_format($xDevCost, 2) }}</b>
+                                {{ number_format($xDevCost, 2) }}
+                            </b>
                         </td>
                     </tr>
                 @endif
-                {{-- endif for disctr --}}
 
                 @if (!empty($myarray[$xdisarr]))
                     @foreach ($myarray[$xdisarr] as $rowcontract)
@@ -208,8 +206,8 @@
                         @endphp
 
                         <tr>
-                            <td width=22mm align='center'>{{ $xContNumber }}</td>
-                            <td width=22mm align='center'>{{ $xContDate }}</td>
+                            <td width=21mm align='center'>{{ $xContNumber }}</td>
+                            <td width=21mm align='center'>{{ $xContDate }}</td>
                             <td width=16mm align='right'>{{ number_format($xBegBal, 2) }}</td>
                             <td width=16mm align='right'>{{ number_format($xCaBegBal, 2) }}</td>
                             <td width=16mm align='right'>{{ number_format($xReBegBal, 2) }}</td>
@@ -221,17 +219,18 @@
                             <td width=16mm align='right'>{{ number_format($xCrjFp, 2) }}</td>
                             <td width=16mm align='right'>{{ number_format($xCrjDp, 2) }}</td>
                             <td width=16mm align='right'>{{ number_format($xCrjInst, 2) }}</td>
-                            <td width=16mm align='right'>{{ number_format($xAdjEntry, 2) }}</td>
-                            <td width=22mm align='right'>{{ number_format($xCaBalAmt, 2) }}</td>
-                            <td width=22mm align='right'>{{ number_format($xEndBal, 2) }}</td>
-                            <td width=22mm align='left'>{{ $xContStatus }}</td>
+                            <td width=21mm align='right'>{{ number_format($xAdjEntry, 2) }}</td>
+                            <td width=21mm align='right'>{{ number_format($xCaBalAmt, 2) }}</td>
+                            <td width=21mm align='right'>{{ number_format($xEndBal, 2) }}</td>
+                            <td width=21mm align='left'>{{ $xContStatus }}</td>
                         </tr>
 
-                        @if ($ctr == 24)
-                            @include('Finance.PrintingForms.CRM.components.checker-header-page-cut', [
+                        @if ($ctr > 24)
+                            @include('Finance.PrintingForms.CRM.components.exp-header-page-cut', [
                                 'header' => $header,
                             ])
-                            @php $rowcounter = 1 @endphp
+
+                            @php $rowcounter = 0 @endphp
                         @endif
 
                         @if ($ctr >= $disctr)
@@ -242,10 +241,9 @@
                                 </td>
                             </tr>
                             <tr>
-                                <td width="22mm">
+                                <td colspan="2">
                                     <b> SUB TOTAL({{ $xcontYear }})</b>
                                 </td>
-                                <td width="22mm" align='right'></td>
                                 <td width="16mm" align='right'>{{ number_format($sub_BegBal, 2) }}</td>
                                 <td width="16mm" align='right'>{{ number_format($sub_CaBegBal, 2) }}</td>
                                 <td width="16mm" align='right'>{{ number_format($sub_ReBegBal, 2) }}</td>
@@ -257,17 +255,12 @@
                                 <td width="16mm" align='right'>{{ number_format($sub_CrjFp, 2) }}</td>
                                 <td width="16mm" align='right'>{{ number_format($sub_CrjDp, 2) }}</td>
                                 <td width="16mm" align='right'>{{ number_format($sub_CrjInst, 2) }}</td>
-                                <td width="22mm" align='right'>{{ number_format($sub_AdjEntry, 2) }}</td>
-                                <td width="22mm" align='right'>{{ number_format($sub_CaBalAmt, 2) }}</td>
-                                <td width="22mm" align='right'>{{ number_format($sub_EndBal, 2) }}</td>
-                                <td width="22mm" align='left'>&nbsp;</td>
+                                <td width="21mm" align='right'>{{ number_format($sub_AdjEntry, 2) }}</td>
+                                <td width="21mm" align='right'>{{ number_format($sub_CaBalAmt, 2) }}</td>
+                                <td width="21mm" align='right'>{{ number_format($sub_EndBal, 2) }}</td>
+                                <td width="21mm" align='left'>&nbsp;</td>
                             </tr>
-                            <tr>
-                                <td colspan='17'>&nbsp;</td>
-                            </tr>
-                            <tr>
-                                <td colspan='17'>&nbsp;</td>
-                            </tr>
+
                             @php
                                 $sub_BegBal = $sub_CaBegBal = $sub_ReBegBal = $sub_TrBegBal = $sub_UpBegBal = $sub_DwBegBal = $sub_SJ = $sub_CrjCs = $sub_CrjFp = $sub_CrjDp = $sub_CrjInst = $sub_AdjEntry = $sub_CaBalAmt = $sub_EndBal = 0;
                             @endphp
@@ -291,12 +284,12 @@
                     <hr />
                 </td>
             </tr>
+
             <tr>
                 <td colspan='17'><b>{{ $tempArName }}</b></td>
             </tr>
             <tr>
-                <td width="22mm"><b>GROUP AREA TOTAL</b></td>
-                <td width="22mm"><b></b></td>
+                <td colspan="2"><b>GROUP AREA TOTAL</b></td>
                 <td width="16mm" align='right'>{{ number_format($t_BegBal, 2) }}</td>
                 <td width="16mm" align='right'>{{ number_format($t_CaBegBal, 2) }}</td>
                 <td width="16mm" align='right'>{{ number_format($t_ReBegBal, 2) }}</td>
@@ -308,11 +301,12 @@
                 <td width="16mm" align='right'>{{ number_format($t_CrjFp, 2) }}</td>
                 <td width="16mm" align='right'>{{ number_format($t_CrjDp, 2) }}</td>
                 <td width="16mm" align='right'>{{ number_format($t_CrjInst, 2) }}</td>
-                <td width="16mm" align='right'>{{ number_format($t_AdjEntry, 2) }}</td>
-                <td width="22mm" align='right'>{{ number_format($t_CaBalAmt, 2) }}</td>
-                <td width="22mm" align='right'>{{ number_format($t_EndBal, 2) }}</td>
-                <td width="22mm" align='left'>&nbsp;</td>
+                <td width="21mm" align='right'>{{ number_format($t_AdjEntry, 2) }}</td>
+                <td width="21mm" align='right'>{{ number_format($t_CaBalAmt, 2) }}</td>
+                <td width="21mm" align='right'>{{ number_format($t_EndBal, 2) }}</td>
+                <td width="21mm" align='left'>&nbsp;</td>
             </tr>
+
             <tr>
                 <td colspan='2'></td>
                 <td colspan='15'>
@@ -327,8 +321,8 @@
             </tr>
 
             <tr>
-                <td width="22mm"><b>GRAND TOTAL</b></td>
-                <td width="22mm"><b></b></td>
+                <td width="21mm"><b>GRAND TOTAL</b></td>
+                <td width="21mm"><b></b></td>
                 <td width="16mm" align='right'>{{ number_format($g_BegBal, 2) }}</td>
                 <td width="16mm" align='right'>{{ number_format($g_CaBegBal, 2) }}</td>
                 <td width="16mm" align='right'>{{ number_format($g_ReBegBal, 2) }}</td>
@@ -340,35 +334,20 @@
                 <td width="16mm" align='right'>{{ number_format($g_CrjFp, 2) }}</td>
                 <td width="16mm" align='right'>{{ number_format($g_CrjDp, 2) }}</td>
                 <td width="16mm" align='right'>{{ number_format($g_CrjInst, 2) }}</td>
-                <td width="16mm" align='right'>{{ number_format($g_AdjEntry, 2) }}</td>
-                <td width="22mm" align='right'>{{ number_format($g_CaBalAmt, 2) }}</td>
-                <td width="22mm" align='right'>{{ number_format($g_EndBal, 2) }}</td>
-                <td width="22mm" align='left'>&nbsp;</td>
-                <td width="22mm" align='left'>&nbsp;</td>
+                <td width="21mm" align='right'>{{ number_format($g_AdjEntry, 2) }}</td>
+                <td width="21mm" align='right'>{{ number_format($g_CaBalAmt, 2) }}</td>
+                <td width="21mm" align='right'>{{ number_format($g_EndBal, 2) }}</td>
+                <td width="21mm" align='left'>&nbsp;</td>
             </tr>
             <tr>
-                <td width="22mm">&nbsp;</td>
-                <td width="22mm">&nbsp;</td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="16mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="22mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="22mm" align='center' style='border-top: 4px double #333;'></td>
-                <td width="22mm" align='center' style='border-top: 4px double #333;'></td>
+                <td colspan="2"></td>
+                <td colspan="14">
+                    <hr />
+                </td>
             </tr>
         </table>
 
-        @include('Finance.components.page-footer', [
-            'footer_width' => 300,
-        ])
+        @include('Finance.components.page-footer', ['footer_remarks' => ''])
     </page>
 </body>
 
