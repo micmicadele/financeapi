@@ -3399,7 +3399,6 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->groupBy('AreaName', 'Others', 'DevCost')
             ->orderBy('AreaName')
             ->orderBy('Others')
-            ->limit(2)
             ->get();
 
         if (count($areas) > 0) {
@@ -4941,8 +4940,10 @@ class ContractReceivableMonitoringCtrl extends Controller
 
     public function crmprintepi($brcode, $date_from, $date_to)
     {
-        $disbody = "";
+        set_time_limit(0);
+        $library = new LibrariesCtrl();
 
+        $disbody = "";
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
         if ($brcode == '018') {
@@ -4963,10 +4964,10 @@ class ContractReceivableMonitoringCtrl extends Controller
         $footerremarks = 'Draft Date:';
 
         //-- Branch Location
-        $branch = LBBranch::select('BusName')
-            ->where('BrCode', $brcode)
-            ->first();
-        $brloc = strtoupper(trim($branch->BusName));
+        $branch = $library->getBranchDetails($brcode);
+        $header['pdf_name'] = $pdfile;
+        $header['branch_details'] = $branch;
+        $header['period_covered'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
 
         //-- Gather Per AreaName
         $areas = CRM::select('AreaName', 'Others', 'DevCost')
@@ -4976,6 +4977,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->groupBy('AreaName', 'Others', 'DevCost')
             ->orderBy('AreaName', 'asc') // Specify 'asc' for the direction of 'AreaName'
             ->orderBy('Others', 'asc') // Specify 'asc' for the direction of 'Others'
+            // ->limit(4)
             ->get();
 
         if (count($areas) > 0) {
@@ -5085,11 +5087,21 @@ class ContractReceivableMonitoringCtrl extends Controller
             }
         }
 
+        $header['draft'] = $draft;
+        $header['footer_remarks'] = $footerremarks;
+
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
+
         //-- To be printed
-        return $myarray;
+        // return ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.CRM.Branch.CRMEPI.crm-epi',
+            ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
+        )->setPaper('folio', 'landscape');
+        return $pdf->stream($pdfile);
     }
 
     public function crmprint8($brcode, $date_from, $date_to)

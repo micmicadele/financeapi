@@ -367,7 +367,13 @@
             <td>&nbsp;</td>
         </tr>
         <tr>
-            <td style="height:10px;" align="center"><b>PREPARED BY</b></td>
+            <td align="center"><b>PREPARED BY</b></td>
+        </tr>
+        <tr>
+            <td>&nbsp;</td>
+        </tr>
+        <tr>
+            <td>&nbsp;</td>
         </tr>
         <tr>
             <td align="center"><b><u>{{ $header['employee_details']->cName }}</u></b></td>

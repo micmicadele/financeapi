@@ -1,83 +1,53 @@
- {{-- add footer --}}
- <div style="position: fixed; bottom: 0px; left: 0px; top:185mm; right: 0px;">
-    <table style='width: 100%;'>
-        <tr style="border-top: solid 1px #A7A7A7;">
-            <td style='text-align: left; width: 50%; font-size:9px;'><b>Run date:<?php echo date('j-F Y h:i a'); ?></b>
-            </td>
-            <td style='text-align: right; width: 50%; font-size:9px;'><strong
-                    class="page-number"></strong>
-            </td>
-        </tr>
-    </table>
-</div>
+</table>
+
+@include('Finance.components.page-footer', ['footer_remarks' => $header['footer_remarks']])
+
 <div style="page-break-after: always; "></div>
-<div
-    style="position:absolute; width:15mm; height:8mm; left:0mm; top:-15mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
-</div>
-<div
-    style="text-align:left; position:absolute; width:250mm; height:8mm; left:16mm; top:-15mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:20px;">
-    &nbsp;&nbsp;&nbsp;<b>SALES JOURNAL</b>
-</div>
-<div style="position:absolute; width:80mm; height:12mm; left:2mm; top:-8mm;">
-    <img src="eg_logo.png" width=250 height=70 />
-</div>
-</div>
-<br />
-<div
-    style="position:absolute; width:80mm; height:5mm; text-align:left; right:0mm; top:-5mm; font-size:12px;">
-    <b>{{ strtoupper($header['branch_details']->BrLoc) }}</b> <br />
-    <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
-</div>
 
-<div style='position:absolute; width:100mm; height:5mm; left:0mm; top: 8mm; font-size:12px;'>
-    <b>{{ $mother_key }}</b>
-</div>
+<div style=" position:relative; width:100%; left:0mm; top:1mm; height:7mm; font-size:11px;">
 
-<div
-    style="position:absolute; width:80mm; height:5mm; text-align:left; right:0mm; top:5mm; font-size:12px;">
-    <b>{{ $header['period_covered'] }}</b>
-</div>
-
-<div style=" position:relative; width:255mm; left:0mm; top:8mm; height:7mm; font-size:11px;">
-
-    <table width="100%" cellspacing='0' border='1' bordercolor='#333333'
-        style='border-top-style:none'>
+    <table border='1' style='font-size:12px; color:#222;'>
         <tr>
-            <th width="20mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                Date
+            <th rowspan='2' width='21mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                Contract<br />Number
             </th>
-            <th width="30mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                Contract No.
+            <th rowspan='2' width='21mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                Contract<br />Date
             </th>
-            <th width="65mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                Buyer's Name
+            <th colspan='7' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                Beginning Balance
             </th>
-            <th width="15mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                # of <br />Lots
+            <th colspan='4' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                Cash Receipt Journal
             </th>
-            <th colspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                Contract Receivable
+            <th rowspan='2' width='21mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                Adjustment Entry
             </th>
-            <th width="25mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                PCF
+            <th rowspan='2' width='21mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                Cancelled Amount
             </th>
-            <th width="25mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                Sales
+            <th rowspan='2' width='21mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                Ending Balance
             </th>
-            <th width="30mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+            <th rowspan='2' width='21mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
                 Remarks
             </th>
         </tr>
-
         <tr>
-            <th width="25mm" height="15" style="text-align:center" bgcolor="#C0C0C0">
-                Lot Price
-            </th>
-            <th width="25mm" height="15" style="text-align:center" bgcolor="#C0C0C0">
-                Doc Fee
-            </th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Forward</th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Recall</th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Restruc</th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Transfer</th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Upgrd</th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Downgrd</th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>SJ</th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Cash</th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>FP</th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>DP</th>
+            <th width='16mm' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Inst </th>
         </tr>
     </table>
+
 </div>
-<table
-    style="font-size:9px; position:relative; width:255mm; height:7mm; left:0mm; top:15mm; font-size:12px;">
+
+<table style="font-size:9px; position:relative; width:255mm; height:7mm; left:0mm; top:2mm;">

@@ -6,23 +6,27 @@
 
        <div
            style='text-align:left; position:absolute; width:300mm; height:8mm; left:16mm; top:0mm; background:#E3E3E3; font-size:20px; '>
-           <b>CONTRACT RECEIVABLE MONITORING - EXPANSION</b>
+           <b>CONTRACT RECEIVABLE MONITORING - EPI</b>
        </div>
 
        <div style='position:absolute; width:80mm; height:12mm; left:4mm; top:8mm;'>
            <img src="eg_logo.png" width=250 height=70 />
        </div>
 
-       <div align="right" style='position:absolute; width:100mm; height:5mm; right:2mm; top:19mm; font-size:12px;'>
-           Period From
-           {{ date('F j, Y', strtotime($header->date_from)) }} To {{ date('F j, Y', strtotime($header->date_to)) }}
+       <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:11mm; font-size:12px;">
+           <b>{{ strtoupper($header['branch_details']->BrLoc) }}</b> <br />
+           <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
+       </div>
+
+       <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:20mm; font-size:12px;">
+           <b>{{ $header['period_covered'] }}</b>
        </div>
 
        <div style='position:absolute; width:100mm; height:5mm; left:313mm; top:16mm; font-size:16px; color:red;'>
-           {{ $header->draft }}
+           {{ $header['draft'] }}
        </div>
 
-       <div style="position:absolute; width:100%; height:7mm; left:0mm; top:24mm;">
+       <div style="position:absolute; width:100%; height:7mm; left:0mm; top:28mm;">
 
            <table border='1' style='font-size:12px; color:#222;'>
                <tr>
