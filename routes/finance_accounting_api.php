@@ -5,6 +5,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtr
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
+use App\Http\Controllers\Finance\TrialBalance\TrialBalanceCtrl;
 use App\Http\Controllers\Finance\UGP\UGPController;
 use Illuminate\Support\Facades\Route;
 
@@ -63,6 +64,26 @@ Route::group(
         Route::post('/sjprint3', [SalesJournalCtrl::class, 'sjprint3']);
     }
 );
+
+Route::group(['prefix' => 'tb'], function () {
+    Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
+    Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
+    Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
+    Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
+    Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
+    Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
+
+});
+
+Route::group(['prefix' => 'tb'], function () {
+    Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
+    Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
+    Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
+    Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
+    Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
+    Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
+
+});
 
 Route::group(['prefix' => 'fs'], function () {
     // statement of income
