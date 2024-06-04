@@ -51,7 +51,8 @@
             $g_EpiEndBal = $g_EpiCaBalAmt = $g_EpiAdj = $g_EpiInst = $g_EpiDp = $g_EpiFp = $g_EpiCs = $g_EpiSJ = $g_EpiCaBegBal = $g_EpiBegBal = 0;
         @endphp
 
-        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
+        <table
+            style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
             @foreach ($areaarray as $rowarea)
                 @php
                     $xdisarr = $rowarea['disarr'];
@@ -70,6 +71,7 @@
                         <td colspan='10'>
                             <hr />
                         </td>
+                        <td></td>
                     </tr>
                     <tr>
                         <td colspan='13'><b>{{ $tempArName }}</b></td>
@@ -93,6 +95,7 @@
                         <td colspan='10'>
                             <hr />
                         </td>
+                        <td></td>
                     </tr>
 
                     @php
@@ -103,7 +106,7 @@
 
                 @if ($tempArName != $xArName)
                     <tr>
-                        <td colspan='17' width=300 align='left'><u><b>{{ $xArName }}</b></u></td>
+                        <td colspan='13' width=300 align='left'><u><b>{{ $xArName }}</b></u></td>
                     </tr>
 
                     @php
@@ -113,7 +116,7 @@
 
                 @if ($disctr > 0)
                     <tr>
-                        <td colspan='17' width=300 align='left'>
+                        <td colspan='13' width=300 align='left'>
                             <b>CONTRACT YEAR: {{ $xcontYear }} | DEVELOPMENT COST:
                                 {{ $xDevCost ? number_format($xDevCost, 2) : '-' }}</b>
                         </td>
@@ -178,20 +181,22 @@
                     @endphp
 
                     <tr>
-                        <td width=70 align='center'>{{ $xContNumber }}</td>
-                        <td width=70 align='center'>{{ $xContDate }}</td>
-                        <td width=68 align='right'>
+                        <td width='31mm' align='center'>{{ $xContNumber }}</td>
+                        <td width='31mm' align='center'>{{ $xContDate }}</td>
+                        <td width='21mm' align='right'>
                             {{ $xEpiBegBal ? ($xEpiBegBal ? number_format($xEpiBegBal, 2) : '-') : '-' }}</td>
-                        <td width=68 align='right'>{{ $xEpiCaBegBal ? number_format($xEpiCaBegBal, 2) : '-' }}</td>
-                        <td width=68 align='right'>{{ $xEpiSJ ? number_format($xEpiSJ, 2) : '-' }}</td>
-                        <td width=68 align='right'>{{ $xEpiCs ? number_format($xEpiCs, 2) : '-' }}</td>
-                        <td width=68 align='right'>{{ $xEpiFp ? number_format($xEpiFp, 2) : '-' }}</td>
-                        <td width=68 align='right'>{{ $xEpiDp ? number_format($xEpiDp, 2) : '-' }}</td>
-                        <td width=68 align='right'>{{ $xEpiInst ? number_format($xEpiInst, 2) : '-' }}</td>
-                        <td width=68 align='right'>{{ $xEpiAdj ? number_format($xEpiAdj, 2) : '-' }}</td>
-                        <td width=68 align='right'>{{ $xEpiCaBalAmt ? number_format($xEpiCaBalAmt, 2) : '-' }}</td>
-                        <td width=68 align='right'>{{ $xEpiEndBal ? number_format($xEpiEndBal, 2) : '-' }}</td>
-                        <td width=145 align='left'>{{ $xContStatus . $ctr }}</td>
+                        <td width='21mm' align='right'>{{ $xEpiCaBegBal ? number_format($xEpiCaBegBal, 2) : '-' }}
+                        </td>
+                        <td width='21mm' align='right'>{{ $xEpiSJ ? number_format($xEpiSJ, 2) : '-' }}</td>
+                        <td width='21mm' align='right'>{{ $xEpiCs ? number_format($xEpiCs, 2) : '-' }}</td>
+                        <td width='21mm' align='right'>{{ $xEpiFp ? number_format($xEpiFp, 2) : '-' }}</td>
+                        <td width='21mm' align='right'>{{ $xEpiDp ? number_format($xEpiDp, 2) : '-' }}</td>
+                        <td width='21mm' align='right'>{{ $xEpiInst ? number_format($xEpiInst, 2) : '-' }}</td>
+                        <td width='21mm' align='right'>{{ $xEpiAdj ? number_format($xEpiAdj, 2) : '-' }}</td>
+                        <td width='21mm' align='right'>{{ $xEpiCaBalAmt ? number_format($xEpiCaBalAmt, 2) : '-' }}
+                        </td>
+                        <td width='21mm' align='right'>{{ $xEpiEndBal ? number_format($xEpiEndBal, 2) : '-' }}</td>
+                        <td width='31mm' align='left'>{{ $xContStatus }}</td>
                     </tr>
 
                     @if ($ctr > 24)
@@ -208,6 +213,7 @@
                             <td colspan='10'>
                                 <hr />
                             </td>
+                            <td></td>
                         </tr>
                         <tr>
                             <td colspan='2'><b>SUB TOTAL</b></td>
@@ -246,6 +252,7 @@
                 <td colspan='10'>
                     <hr />
                 </td>
+                <td></td>
             </tr>
             <tr>
                 <td colspan='13'><b>{{ $tempArName }}</b></td>
@@ -266,6 +273,13 @@
             </tr>
 
             <tr>
+                <td colspan='2'>&nbsp;</td>
+                <td colspan="10">
+                    <hr />
+                </td>
+                <td></td>
+            </tr>
+            <tr>
                 <td colspan='2'><b>GRAND TOTAL</b></td>
                 <td align='right'>{{ $g_EpiBegBal ? number_format($g_EpiBegBal, 2) : '-' }}</td>
                 <td align='right'>{{ $g_EpiCaBegBal ? number_format($g_EpiCaBegBal, 2) : '-' }}</td>
@@ -284,6 +298,7 @@
                 <td colspan="10">
                     <hr />
                 </td>
+                <td></td>
             </tr>
         </table>
 

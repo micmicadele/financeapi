@@ -4977,7 +4977,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->groupBy('AreaName', 'Others', 'DevCost')
             ->orderBy('AreaName', 'asc') // Specify 'asc' for the direction of 'AreaName'
             ->orderBy('Others', 'asc') // Specify 'asc' for the direction of 'Others'
-            // ->limit(4)
+            ->limit(4)
             ->get();
 
         if (count($areas) > 0) {
