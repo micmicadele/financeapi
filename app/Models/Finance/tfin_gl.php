@@ -5,11 +5,22 @@ namespace App\Models\Finance;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class tfin_gl extends Model
+class tFin_Gl extends Model
 {
     use HasFactory;
-    protected $table = 'tfin_gl';
-    protected $connection = 'sqlsrv';
 
+    protected $connection = 'sqlsrv';
+    protected $table = 'tfin_gl';
+    protected $fillable = [
+        "brcode",
+        "acctcode",
+        "particulars",
+        "debit",
+        "credit",
+        "balance",
+        "cutoffdate",
+        "remarks",
+    ];
+    protected $primaryKey = 'uid';
     public $timestamps = false;
 }

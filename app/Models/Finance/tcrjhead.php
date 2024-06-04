@@ -5,10 +5,12 @@ namespace App\Models\Finance;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class tcrjhead extends Model
+class tCrjHead extends Model
 {
     use HasFactory;
+
     protected $table = 'tcrjhead';
+
     protected $connection = 'sqlsrv';
 
     public $timestamps = false;
