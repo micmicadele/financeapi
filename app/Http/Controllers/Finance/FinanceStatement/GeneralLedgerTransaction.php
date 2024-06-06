@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Finance\FinanceStatement;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\tCrjBody;
@@ -389,6 +390,8 @@ class GeneralLedgerTransaction extends Controller
     {
         set_time_limit(0);
 
+
+
         // Get Chart of Accounts
         $coaarray = lbCoA::select('acctcode', 'acctname')
             ->orderBy('acctcode')
@@ -696,19 +699,22 @@ class GeneralLedgerTransaction extends Controller
                 "credit" => "-"
             ];
         }
-        // $header = (object) [
-        //     'branch_code' => trim($BrCode),
-        //     // 'branch_location' => branch location,
-        //     // 'date_from' => date from,
-        //     // 'date_to' => date to,
-        // ];
 
-        // $pdf = Pdf::loadView(
-        //     'Finance.PrintingForms.GeneralLedgerTransaction.statement-of-income',
-        //     ['header' => $header, 'body' => $disarray]
-        // )->setPaper('legal', 'landscape');
+        // return response()->json($disarray);
 
+        $header = (object) [
+            'branch_code' => trim($BrCode),
+            // 'branch_location' => branch location,
+            // 'date_from' => date from,
+            // 'date_to' => date to,
+        ];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.FinancialStatement.general-ledger',
+            ['header' => $header, 'body' => []]
+        )->setPaper('folio', 'portrait');
+
+        return $pdf->stream('general-ledger_' . $cutoffdate . ".pdf");
         //return $pdf->stream('statement-of-income_' . $cutoffdate . ".pdf");
-        return response()->json($disarray);
     }
 }
