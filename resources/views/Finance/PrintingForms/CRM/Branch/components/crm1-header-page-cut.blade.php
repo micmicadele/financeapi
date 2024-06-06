@@ -4,45 +4,64 @@
 
 <div style="page-break-after: always; "></div>
 
-<div style=" position:relative; width:255mm; left:0mm; top:8mm; height:7mm; font-size:11px;">
+<div style=" position:relative; width:100%; left:0mm; top:8mm; height:7mm; font-size:11px;">
 
-    <table width="100%" cellspacing='0' border='1' bordercolor='#333333' style='border-top-style:none'>
+    <table border='1' style='font-size:10px; color:#222;'>
         <tr>
-            <th width="20mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                Date
+            <th rowspan='2' width='23mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Contract<br />Numbers
             </th>
-            <th width="30mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                Contract No.
+            <th rowspan='2' width='23mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Contract<br />Date
             </th>
-            <th width="65mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                Buyer's Name
+            <th colspan='7' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Beginning Balance
             </th>
-            <th width="15mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                # of <br />Lots
+            <th colspan='4' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Cash Receipt bJournal
             </th>
-            <th colspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                Contract Receivable
+            <th rowspan='2' width='23mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Adjustment Entry
             </th>
-            <th width="25mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                PCF
+            <th rowspan='2' width='23mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Cancelled Amount
             </th>
-            <th width="25mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                Sales
+            <th rowspan='2' width='23mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Ending Balance
             </th>
-            <th width="30mm" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+            <th rowspan='2' width='23mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                 Remarks
             </th>
         </tr>
-
         <tr>
-            <th width="25mm" height="15" style="text-align:center" bgcolor="#C0C0C0">
-                Lot Price
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Forward
             </th>
-            <th width="25mm" height="15" style="text-align:center" bgcolor="#C0C0C0">
-                Doc Fee
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Recall
             </th>
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Restruc
+            </th>
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Transfer
+            </th>
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Upgrd
+            </th>
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                Downgrd
+            </th>
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                SJ
+            </th>
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>Cash</th>
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>FP</th>
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>DP</th>
+            <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>Inst</th>
         </tr>
     </table>
+
 </div>
 
-<table style="font-size:9px; position:relative; width:255mm; height:7mm; left:0mm; top:15mm; font-size:12px;">
+<table style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:15mm; ">

@@ -5,7 +5,7 @@
        </div>
 
        <div
-           style='text-align:left; position:absolute; width:300mm; height:8mm; left:16mm; top:0mm; background:#E3E3E3; font-size:20px; '>
+           style='text-align:left; position:absolute; width:330mm; height:8mm; left:16mm; top:0mm; background:#E3E3E3; font-size:20px; '>
            <b>CONTRACT RECEIVABLE MONITORING - LOT</b>
        </div>
 
@@ -28,44 +28,44 @@
 
            <table style='font-size:11px;'>
                <tr>
-                   <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                   <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
                        Contract<br />Number
                    </th>
-                   <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                   <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
                        Contract<br />Date
                    </th>
-                   <th colspan='3' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Beginning Balance
+                   <th colspan='3' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Beginning Balance
                    </th>
-                   <th colspan='4' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash Receipt
+                   <th colspan='4' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Cash Receipt
                        Journal
                    </th>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
                        Adjustment Entry
                    </th>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
                        Cancelled Amount
                    </th>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
                        Ending Balance
                    </th>
-                   <th rowspan='2' width='145' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                   <th rowspan='2' width='145' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
                        Remarks
                    </th>
                </tr>
                <tr>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
                        Forward
                    </th>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
                        Recall
                    </th>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
                        SJ
                    </th>
-                   <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
-                   <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
-                   <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
-                   <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst</th>
+                   <th width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Cash</th>
+                   <th width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>FP</th>
+                   <th width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>DP</th>
+                   <th width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Inst</th>
                </tr>
            </table>
        </div>

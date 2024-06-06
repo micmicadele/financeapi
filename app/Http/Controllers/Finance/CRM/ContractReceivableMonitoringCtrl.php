@@ -2588,7 +2588,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $footerremarks = 'Draft Date:';
 
         $header['pdf_name'] = "CRM_LOT_" . date("MY", strtotime($from)) . ".pdf";
-        $header['period_covered'] = 'As of : ' . $date_from . ' — ' . $date_to;
+        $header['period_covered'] = 'As of : ' . date('F d, Y', strtotime($date_from)) . ' — ' . date('F d, Y', strtotime($date_to));
 
         //-- Branch Location
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
@@ -2771,9 +2771,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.CRM.crm-lot',
+            'Finance.PrintingForms.CRM.Branch.CRMPrint1.crm-print-1',
             ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
-        )->setPaper('legal', 'landscape');
+        )->setPaper('folio', 'landscape');
         return $pdf->stream($pdfile);
     }
 
