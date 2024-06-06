@@ -15,6 +15,7 @@ class SJPrinting1Ctrl extends Controller
 {
     public function SJPrint($date_from, $date_to, $branch_code, $UserID)
     {
+        set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
 
@@ -23,7 +24,7 @@ class SJPrinting1Ctrl extends Controller
 
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
-        //report header 
+        //report header
         $header = (array)
         [
             'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -42,13 +43,13 @@ class SJPrinting1Ctrl extends Controller
             return $no_data;
         }
 
-        //installment lots  
+        //installment lots
         $this->fetchLotsByType($details, $branch_code, 2, $final_array);
 
-        //Trivantage        
+        //Trivantage
         $this->fetchTrivantageByType($details, $branch_code, 2, $final_array);
 
-        //cash lots   
+        //cash lots
         $this->fetchLotsByType($details, $branch_code, 1, $final_array);
 
         //cash triv

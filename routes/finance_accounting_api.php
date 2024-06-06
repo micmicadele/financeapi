@@ -3,9 +3,12 @@
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
+use App\Http\Controllers\Finance\CRM\Printing\CRMPrint3Ctrl;
+use App\Http\Controllers\Finance\CRM\Printing\CRMSummaryPrintCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
-use App\Http\Controllers\Finance\UGP\UGPController;
+use App\Http\Controllers\Finance\FinanceStatement\UGPController;
+use App\Http\Controllers\Finance\TrialBalance\TrialBalanceCtrl;
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
@@ -21,6 +24,32 @@ require __DIR__ . "/denmark_routes.php";
 Route::group(
     ['prefix' => 'crm'],
     function () {
+
+
+        // Branch Accountants
+        Route::group(
+            ['prefix' => 'branch'],
+            function () {
+                Route::get('/crm-expn/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMExpansion']); //crmprint3
+                Route::get('/crm-epi/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'crmprintepi']); //crmEPI... wala pa nito.
+                Route::get('/crm-print-1/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']); //crmprint1
+                Route::get('/crm-print-2/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'crmprint2']); //crmprint2
+                Route::get('/crm-print-3/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'printCRMSummary']); //crmprint3
+                Route::get('/crm-print-4/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmChecker']); //crmprint4
+            }
+        );
+
+        // Head Office Accountants
+        Route::group(
+            ['prefix' => 'head-office'],
+            function () {
+                Route::get('/crm-print-5/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint5']); //crmprint5
+                Route::get('/crm-print-6/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint6']); //crmprint6
+                Route::get('/crm-print-7/{brcode}/{date_from}/{date_to}/{empid}', [ContractReceivableMonitoringCtrl::class, 'crmprint7']); //crmprint7
+                Route::get('/crm-print-8/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint8']); //crmprint4
+            }
+        );
+
         //Print Routes
         Route::get('/lot/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'printCRMLot']); //crmprint1 working
 
@@ -64,6 +93,24 @@ Route::group(
     }
 );
 
+Route::group(['prefix' => 'tb'], function () {
+    Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
+    Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
+    Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
+    Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
+    Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
+    Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
+});
+
+Route::group(['prefix' => 'tb'], function () {
+    Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
+    Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
+    Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
+    Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
+    Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
+    Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
+});
+
 Route::group(['prefix' => 'fs'], function () {
     // statement of income
     Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
@@ -78,7 +125,7 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/update', [GeneralLedgerTransaction::class, 'update']);
     Route::post('/addEntry', [GeneralLedgerTransaction::class, 'addEntry']);
     Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
-    Route::get('/printGL/{brcode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
+    Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
 });
 
 Route::group(

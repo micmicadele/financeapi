@@ -2,7 +2,8 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>CONTRACT RECEIVABLE MONITORING - PLAN</title>
+<title>{{ $header['pdf_name'] }}</title>
+{{-- crmprint2 --}}
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -38,82 +39,7 @@
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        <!-- Define header and footer blocks before your content -->
-        <div
-            style="position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
-        </div>
-        <div
-            style="text-align:center;position:absolute; width:328mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
-            &nbsp;&nbsp;&nbsp;<b>CONTRACT RECEIVABLE MONITORING - PLAN</b>
-        </div>
-        <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:4mm;">
-            <img src="eg_icon.png" width=70 height=70 />
-        </div>
-        </div>
-        <br />
-        <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:11mm; font-size:12px;">
-            <b>{{ $header->branch_location }}</b>
-        </div>
-        {{-- <div
-                style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:14mm; font-size:11px;">
-                {{ $header->branch_address }}
-            </div> --}}
 
-        <div style="position:absolute; left:5mm; top:26mm; font-size:11px">
-            <b>As of {{ date('Y-m-d', strtotime($header->date_from)) }} -
-                {{ date('Y-m-d', strtotime($header->date_to)) }}</b>
-        </div>
-        {{-- <div style="position:absolute; left:5mm; top:30mm; font-size:11px">
-                <b>As of {{ $header->cutoff }}</b>
-            </div> --}}
-
-        <div style="position:absolute; width:328mm; height:7mm; left:0mm; top:36mm;">
-            <table style='font-size:11px;'>
-                <tr>
-                    <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Contract<br />Number
-                    </th>
-                    <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Contract<br />Date
-                    </th>
-                    <th colspan='3' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Beginning Balance
-                    </th>
-                    <th colspan='4' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash Receipt
-                        Journal
-                    </th>
-                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Adjustment Entry
-                    </th>
-                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Cancelled Amount
-                    </th>
-                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Ending Balance
-                    </th>
-                    <th rowspan='2' width='145' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Remarks
-                    </th>
-                </tr>
-                <tr>
-                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Forward
-                    </th>
-                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Recall
-                    </th>
-                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        SJ
-                    </th>
-                    <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
-                    <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
-                    <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
-                    <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst</th>
-                </tr>
-            </table>
-
-
-
-        </div>
 
         @php
             // initialize
@@ -254,28 +180,22 @@
                             $g_TrivEndBal += $xTrivEndBal;
 
                             $rowcounter++;
-
-                            $modulo = $rowcounter % 2;
                         @endphp
-                        @if ($modulo == 0)
-                            <tr style='background-color:#EAEDED;'>
-                            @else
-                            <tr style='background-color:#F8F9F9;'>
-                        @endif
 
-                        <td width=70 align='center'>{{ $xContNumber }}</td>
-                        <td width=70 align='center'>{{ $xContDate }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivBegBal, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivCaBegBal, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivSJ, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivCs, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivFp, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivDp, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivInst, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivAdj, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivCaBalAmt, 2) }}</td>
-                        <td width=68 align='right'>{{ number_format($xTrivEndBal, 2) }}</td>
-                        <td width=145 align='left'>{{ $xContStatus }}</td>
+                        <tr>
+                            <td width=70 align='center'>{{ $xContNumber }}</td>
+                            <td width=70 align='center'>{{ $xContDate }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivBegBal, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivCaBegBal, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivSJ, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivCs, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivFp, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivDp, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivInst, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivAdj, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivCaBalAmt, 2) }}</td>
+                            <td width=68 align='right'>{{ number_format($xTrivEndBal, 2) }}</td>
+                            <td width=145 align='left'>{{ $xContStatus }}</td>
                         </tr>
 
                         @if ($ctr % 35 == 0)

@@ -2,7 +2,7 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>GENERAL LEDGER</title>
+<title>STATEMENT OF INCOME</title>
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -40,7 +40,7 @@
 
         <!-- Define header and footer blocks before your content -->
         <header>
-            <div style='position:absolute; width:500mm; height:5mm; left:24mm; top:0mm; font-size:18px;'>
+            <div style='position:absolute; width:100%; height:5mm; left:24mm; top:0mm; font-size:18px;'>
                 <b>{{ $header->branch_location }}</b>
             </div>
             <div
@@ -48,11 +48,11 @@
             </div>
             <div
                 style='position:absolute; width:317mm; height:6mm; left:18mm; top:6mm; vertical-align:middle; background:#E3E3E3; font-size:16px; padding-left:30px;'>
-                <b>GENERAL LEDGER {{ '-' . $draft }}</b>
+                <b>STATEMENT OF INCOME</b>
             </div>
             <div style='position:absolute; width:100mm; height:5mm; right:0mm; top:7mm; font-size:12px;'>
-                For the Period Ended
-                {{ date('F j, Y', strtotime($header->date_from)) }} To {{ date('F j, Y', strtotime($header->date_to)) }}
+                Cut Off
+                {{ date('F j, Y', strtotime($header->previousactual)) }}
             </div>
 
             <div style='position:absolute; width:100mm; height:5mm; right:0mm; top:7mm; font-size:12px;'>
@@ -62,12 +62,6 @@
             <div style='position:absolute; width:20mm; height:6mm; left:4mm; top:0mm;'>
                 <img src="eg_icon.png" width=70 height=70 />
             </div>
-
-            <div
-                style='position:absolute; width:50mm; height:7mm; right:0mm; top:12mm; font-size:16px; color:red; text-align:right;'>
-                {{ $header->draft }}
-            </div>
-
         </header>
 
         @php

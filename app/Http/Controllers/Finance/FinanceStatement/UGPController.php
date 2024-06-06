@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\UGP;
+namespace App\Http\Controllers\Finance\FinanceStatement;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
@@ -62,7 +62,7 @@ class UGPController extends Controller
 
         try {
             if ($Posted == 0) {
-                Fin_Contrec::where('brcode', '=', $BrCode)
+                Fin_Contrec::where('brcode', '=', $brcode)
                     ->where('cutoffdate', '=', $date->start_period)
                     ->delete();
                 $extractme = 'Yes';
@@ -103,9 +103,7 @@ class UGPController extends Controller
                             ->where('AreaId', '=', $Data->AreaId)
                             ->where('Others', '=', $Data->Others)
                             ->first();
-
                     }
-
                 }
             }
 
@@ -208,9 +206,7 @@ class UGPController extends Controller
                                     ->orderby('UniqueId')
                                     ->first();
                                 $total_epi += !$getTotalEpi || is_null($getTotalEpi->total_epi) ? 0 : $getTotalEpi->total_epi;
-
                             }
-
                         }
                         $getTotalLot = CRM::select(DB::raw('SUM(EndBal) as total_lot'), 'Others')
                             ->where('BookCode', '=', $BrCode)
@@ -232,7 +228,6 @@ class UGPController extends Controller
                         if ($mtotal !== 0 || $mtotal1 !== 0 || $mtotal2 !== 0 || $total_epi = 0) {
                             $disarray[] = array("areaid" => $exData->AI, "areaname" => $exData->AN, "contyr" => $exData->Yr, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2, "total3" => $total_plan, "total4" => $total_plan_plus, "total5" => $total_plan_gold, "total6" => $total_epi);
                         }
-
                     }
                 }
                 if (count($disarray) > 0) {
@@ -316,7 +311,6 @@ class UGPController extends Controller
                             $xlotugp = round(floatval($Data->pcflot * $xlotgpr) / 100, 2);
                         }
                         $lotarray[] = ["contyr" => $xcontyr, "areaname" => $xareaname, "tlot" => $xtlot, "pcflot" => $xpcflot, "netofpcflot" => $xnetofpcflot, "gpr" => $xlotgpr, "ugp" => $xlotugp];
-
                     }
 
                     if ($xtplan != 0) {
@@ -330,7 +324,6 @@ class UGPController extends Controller
                         $xplangpr = (!$getAvg) ? '-' : floatval($getAvg->avggpr);
                         $xplanugp = round(floatval($xnetofpcfplan * $xplangpr) / 100, 2);
                         $planarray[] = array("contyr" => $xcontyr, "areaname" => $xareaname, "tplan" => $xtplan, "pcfplan" => $xpcfplan, "netofpcfplan" => $xnetofpcfplan, "xgpr" => $xplangpr, "ugp" => $xplanugp);
-
                     }
                     if ($xtplan_plus != 0) {
                         $getAvg = Fin_Tbl_Areagpr::select(DB::raw('(gpr*100) as avggpr'))
@@ -343,7 +336,6 @@ class UGPController extends Controller
                         $xplan_plus_gpr = (!$getAvg) ? '-' : floatval($getAvg->avggpr);
                         $xplan_plus_ugp = round(floatval($xnetofpcfplan_plus * $xplan_plus_gpr) / 100, 2);
                         $planplusarray[] = array("contyr" => $xcontyr, "areaname" => $xareaname, "tplan_plus" => $xtplan_plus, "pcfplan_plus" => $xpcfplan_plus, "netofpcfplan_plus" => $xnetofpcfplan_plus, "gpr" => $xplan_plus_gpr, "ugp" => $xplan_plus_ugp);
-
                     }
 
                     if ($Data->tplan_gold != 0) {
@@ -358,10 +350,8 @@ class UGPController extends Controller
                         if ($BrCode == '012') {
                             $xplan_gold_gpr = '-';
                             $plan_gold_ugp = '-';
-
                         }
                         $plangoldarray[] = array("contyr" => $xcontyr, "areaname" => $xareaname, "tplan_gold" => $xtplan_gold, "pcfplan_gold" => $xpcfplan_gold, "netofpcfplan_gold" => $xnetofpcfplan_gold, "gpr" => $xplan_gold_gpr, "ugp" => $plan_gold_ugp);
-
                     }
 
                     if ($Data->tepi != 0) {
@@ -370,7 +360,6 @@ class UGPController extends Controller
                             $xepi_ugp = 0;
                         }
                         $epiarray[] = array("contyr" => $xcontyr, "areaname" => $xareaname, "tepi" => $xtepi, "pcfepi" => $xpcfepi, "netofpcfepi" => $xnetofepi, "gpr" => $xepi_gpr, "ugp" => $xepi_ugp);
-
                     }
 
                     Fin_Contrec::where('brcode', '=', $BrCode)
@@ -471,11 +460,31 @@ class UGPController extends Controller
 
                     $gTotal += $tlot;
                     $gtugp += $ugp;
-                    if ($tlot == 0) {$tlot = '-';} else { $tlot = number_format($tlot, 2);}
-                    if ($pcflot == 0) {$pcflot = '-';} else { $pcflot = number_format($pcflot, 2);}
-                    if ($netofpcflot == 0) {$netofpcflot = '-';} else { $netofpcflot = number_format($netofpcflot, 2);}
-                    if ($gpr == 0) {$gpr = '-';} else { $gpr = number_format($gpr, 2);}
-                    if ($ugp == 0) {$ugp = '-';} else { $ugp = number_format($ugp, 2);}
+                    if ($tlot == 0) {
+                        $tlot = '-';
+                    } else {
+                        $tlot = number_format($tlot, 2);
+                    }
+                    if ($pcflot == 0) {
+                        $pcflot = '-';
+                    } else {
+                        $pcflot = number_format($pcflot, 2);
+                    }
+                    if ($netofpcflot == 0) {
+                        $netofpcflot = '-';
+                    } else {
+                        $netofpcflot = number_format($netofpcflot, 2);
+                    }
+                    if ($gpr == 0) {
+                        $gpr = '-';
+                    } else {
+                        $gpr = number_format($gpr, 2);
+                    }
+                    if ($ugp == 0) {
+                        $ugp = '-';
+                    } else {
+                        $ugp = number_format($ugp, 2);
+                    }
 
                     if ($tlot != 0) {
                         /////
@@ -492,10 +501,26 @@ class UGPController extends Controller
                         /////
                     }
                 }
-                if ($ttlot == 0) {$ttlot = '-';} else { $ttlot = number_format($ttlot, 2);}
-                if ($tpcflot == 0) {$tpcflot = '-';} else { $tpcflot = number_format($tpcflot, 2);}
-                if ($tnetofpcflot == 0) {$tnetofpcflot = '-';} else { $tnetofpcflot = number_format($tnetofpcflot, 2);}
-                if ($tugp_lot == 0) {$tugp_lot = '-';} else { $tugp_lot = number_format($tugp_lot, 2);}
+                if ($ttlot == 0) {
+                    $ttlot = '-';
+                } else {
+                    $ttlot = number_format($ttlot, 2);
+                }
+                if ($tpcflot == 0) {
+                    $tpcflot = '-';
+                } else {
+                    $tpcflot = number_format($tpcflot, 2);
+                }
+                if ($tnetofpcflot == 0) {
+                    $tnetofpcflot = '-';
+                } else {
+                    $tnetofpcflot = number_format($tnetofpcflot, 2);
+                }
+                if ($tugp_lot == 0) {
+                    $tugp_lot = '-';
+                } else {
+                    $tugp_lot = number_format($tugp_lot, 2);
+                }
 
                 $subTotals["LOT"] = array("CRM" => $ttlot, "PCF" => $tpcflot, "NETOFPCF" => $tnetofpcflot, "UGP" => $tugp_lot);
             }
@@ -527,23 +552,58 @@ class UGPController extends Controller
 
                     $gTotal += $tplan;
                     $gtugp += $ugp;
-                    if ($tplan == 0) {$tplan = '-';} else { $tplan = number_format($tplan, 2);}
-                    if ($pcfplan == 0) {$pcfplan = '-';} else { $pcfplan = number_format($pcfplan, 2);}
-                    if ($netofpcfplan == 0) {$netofpcfplan = '-';} else { $netofpcfplan = number_format($netofpcfplan, 2);}
-                    if ($gpr == 0) {$gpr = '-';} else { $gpr = number_format($gpr, 2);}
-                    if ($ugp == 0) {$ugp = '-';} else { $ugp = number_format($ugp, 2);}
+                    if ($tplan == 0) {
+                        $tplan = '-';
+                    } else {
+                        $tplan = number_format($tplan, 2);
+                    }
+                    if ($pcfplan == 0) {
+                        $pcfplan = '-';
+                    } else {
+                        $pcfplan = number_format($pcfplan, 2);
+                    }
+                    if ($netofpcfplan == 0) {
+                        $netofpcfplan = '-';
+                    } else {
+                        $netofpcfplan = number_format($netofpcfplan, 2);
+                    }
+                    if ($gpr == 0) {
+                        $gpr = '-';
+                    } else {
+                        $gpr = number_format($gpr, 2);
+                    }
+                    if ($ugp == 0) {
+                        $ugp = '-';
+                    } else {
+                        $ugp = number_format($ugp, 2);
+                    }
                     if ($tplan != 0) {
                         $addrow["TRIVANTAGE"][] = array("AREA" => $areaname, "YEAR" => $contyr, "CRM" => $tplan, "PCF" => $pcfplan, "NETOFPCF" => $netofpcfplan, "GPR" => $gpr . "%", "UGP" => $ugp);
                     }
                 }
 
-                if ($ttplan == 0) {$ttplan = '-';} else { $ttplan = number_format($ttplan, 2);}
-                if ($tpcfplan == 0) {$tpcfplan = '-';} else { $tpcfplan = number_format($tpcfplan, 2);}
-                if ($tnetofpcfplan == 0) {$tnetofpcfplan = '-';} else { $tnetofpcfplan = number_format($tnetofpcfplan, 2);}
-                if ($tugp_plan == 0) {$tugp_plan = '-';} else { $tugp_plan = number_format($tugp_plan, 2);}
+                if ($ttplan == 0) {
+                    $ttplan = '-';
+                } else {
+                    $ttplan = number_format($ttplan, 2);
+                }
+                if ($tpcfplan == 0) {
+                    $tpcfplan = '-';
+                } else {
+                    $tpcfplan = number_format($tpcfplan, 2);
+                }
+                if ($tnetofpcfplan == 0) {
+                    $tnetofpcfplan = '-';
+                } else {
+                    $tnetofpcfplan = number_format($tnetofpcfplan, 2);
+                }
+                if ($tugp_plan == 0) {
+                    $tugp_plan = '-';
+                } else {
+                    $tugp_plan = number_format($tugp_plan, 2);
+                }
 
                 $subTotals["TRIVANTAGE"] = array("CRM" => $ttplan, "PCF" => $tpcfplan, "NETOFPCF" => $tnetofpcfplan, "UGP" => $tugp_plan);
-
             }
 
             if (count($planplusarray) > 0) {
@@ -575,20 +635,56 @@ class UGPController extends Controller
                     $gTotal += $tplan_plus;
                     $gtugp += $ugp;
 
-                    if ($tplan_plus == 0) {$tplan_plus = '-';} else { $tplan_plus = number_format($tplan_plus, 2);}
-                    if ($pcfplan_plus == 0) {$pcfplan_plus = '-';} else { $pcfplan_plus = number_format($pcfplan_plus, 2);}
-                    if ($netofpcfplan_plus == 0) {$netofpcfplan_plus = '-';} else { $netofpcfplan_plus = number_format($netofpcfplan_plus, 2);}
-                    if ($gpr == 0) {$gpr = '-';} else { $gpr = number_format($gpr, 2);}
-                    if ($ugp == 0) {$ugp = '-';} else { $ugp = number_format($ugp, 2);}
+                    if ($tplan_plus == 0) {
+                        $tplan_plus = '-';
+                    } else {
+                        $tplan_plus = number_format($tplan_plus, 2);
+                    }
+                    if ($pcfplan_plus == 0) {
+                        $pcfplan_plus = '-';
+                    } else {
+                        $pcfplan_plus = number_format($pcfplan_plus, 2);
+                    }
+                    if ($netofpcfplan_plus == 0) {
+                        $netofpcfplan_plus = '-';
+                    } else {
+                        $netofpcfplan_plus = number_format($netofpcfplan_plus, 2);
+                    }
+                    if ($gpr == 0) {
+                        $gpr = '-';
+                    } else {
+                        $gpr = number_format($gpr, 2);
+                    }
+                    if ($ugp == 0) {
+                        $ugp = '-';
+                    } else {
+                        $ugp = number_format($ugp, 2);
+                    }
 
                     if ($tlot != 0) {
                         $addrow["TRIVANTAGE PLUS"][] = array("AREA" => $areaname, "YEAR" => $contyr, "CRM" => $tplan_plus, "PCF" => $pcfplan_plus, "NETOFPCF" => $netofpcfplan, "GPR" => $gpr . "%", "UGP" => $ugp);
                     }
                 }
-                if ($ttplan_plus == 0) {$ttplan_plus = '-';} else { $ttplan_plus = number_format($ttplan_plus, 2);}
-                if ($tpcfplan_plus == 0) {$tpcfplan_plus = '-';} else { $tpcfplan_plus = number_format($tpcfplan_plus, 2);}
-                if ($tnetofpcfplan_plus == 0) {$tnetofpcfplan_plus = '-';} else { $tnetofpcfplan_plus = number_format($tnetofpcfplan_plus, 2);}
-                if ($tugp_plus == 0) {$tugp_plus = '-';} else { $tugp_plus = number_format($tugp_plus, 2);}
+                if ($ttplan_plus == 0) {
+                    $ttplan_plus = '-';
+                } else {
+                    $ttplan_plus = number_format($ttplan_plus, 2);
+                }
+                if ($tpcfplan_plus == 0) {
+                    $tpcfplan_plus = '-';
+                } else {
+                    $tpcfplan_plus = number_format($tpcfplan_plus, 2);
+                }
+                if ($tnetofpcfplan_plus == 0) {
+                    $tnetofpcfplan_plus = '-';
+                } else {
+                    $tnetofpcfplan_plus = number_format($tnetofpcfplan_plus, 2);
+                }
+                if ($tugp_plus == 0) {
+                    $tugp_plus = '-';
+                } else {
+                    $tugp_plus = number_format($tugp_plus, 2);
+                }
 
                 $subTotals["TRIVANTAGE PLUS"] = array("CRM" => $ttplan_plus, "PCF" => $tpcfplan_plus, "NETOFPCF" => $tnetofpcfplan_plus, "UGP" => $tugp_plus);
             }
@@ -612,7 +708,6 @@ class UGPController extends Controller
                         } else {
                             $ugp = (($netofpcfplan_gold * $gpr));
                         }
-
                     }
                     $ttplan_gold = $tplan_gold;
                     $tpcfplan_gold = $pcfplan_gold;
@@ -622,20 +717,56 @@ class UGPController extends Controller
                     $gTotal += $tplan_gold;
                     $gtugp += $ugp;
 
-                    if ($tplan_gold == 0) {$tplan_gold = '-';} else { $tplan_gold = number_format($tplan_gold, 2);}
-                    if ($pcfplan_gold == 0) {$pcfplan_gold = '-';} else { $pcfplan_gold = number_format($pcfplan_gold, 2);}
-                    if ($netofpcfplan_gold == 0) {$netofpcfplan_gold = '-';} else { $netofpcfplan_gold = number_format($netofpcfplan_gold, 2);}
-                    if ($gpr == 0) {$gpr = '-';} else { $gpr = number_format($gpr, 2);}
-                    if ($ugp == 0) {$ugp = '-';} else { $ugp = number_format($ugp, 2);}
+                    if ($tplan_gold == 0) {
+                        $tplan_gold = '-';
+                    } else {
+                        $tplan_gold = number_format($tplan_gold, 2);
+                    }
+                    if ($pcfplan_gold == 0) {
+                        $pcfplan_gold = '-';
+                    } else {
+                        $pcfplan_gold = number_format($pcfplan_gold, 2);
+                    }
+                    if ($netofpcfplan_gold == 0) {
+                        $netofpcfplan_gold = '-';
+                    } else {
+                        $netofpcfplan_gold = number_format($netofpcfplan_gold, 2);
+                    }
+                    if ($gpr == 0) {
+                        $gpr = '-';
+                    } else {
+                        $gpr = number_format($gpr, 2);
+                    }
+                    if ($ugp == 0) {
+                        $ugp = '-';
+                    } else {
+                        $ugp = number_format($ugp, 2);
+                    }
 
                     if ($tplan_gold != 0) {
                         $addrow["TRIVANTAGE GOLD"] = array("AREA" => $areaname, "YEAR" => $contyr, "CRM" => $tplan_gold, "PCF" => $pcfplan_gold, "NETOFPCF" => $netofpcfplan_gold, "GPR" => $gpr, "UGP" => $ugp);
                     }
                 }
-                if ($ttplan_gold == 0) {$ttplan_gold = '-';} else { $ttplan_gold = number_format($ttplan_gold, 2);}
-                if ($tpcfplan_gold == 0) {$tpcfplan_gold = '-';} else { $tpcfplan_gold = number_format($tpcfplan_gold, 2);}
-                if ($tnetofpcfplan_gold == 0) {$tnetofpcfplan_gold = '-';} else { $tnetofpcfplan_gold = number_format($tnetofpcfplan_gold, 2);}
-                if ($tugp_gold == 0) {$tugp_gold = '-';} else { $tugp_gold = number_format($tugp_gold, 2);}
+                if ($ttplan_gold == 0) {
+                    $ttplan_gold = '-';
+                } else {
+                    $ttplan_gold = number_format($ttplan_gold, 2);
+                }
+                if ($tpcfplan_gold == 0) {
+                    $tpcfplan_gold = '-';
+                } else {
+                    $tpcfplan_gold = number_format($tpcfplan_gold, 2);
+                }
+                if ($tnetofpcfplan_gold == 0) {
+                    $tnetofpcfplan_gold = '-';
+                } else {
+                    $tnetofpcfplan_gold = number_format($tnetofpcfplan_gold, 2);
+                }
+                if ($tugp_gold == 0) {
+                    $tugp_gold = '-';
+                } else {
+                    $tugp_gold = number_format($tugp_gold, 2);
+                }
 
                 $subTotals["TRIVANTAGE GOLD"] = array("CRM" => $ttplan_gold, "PCF" => $tpcfplan_gold, "NETOFPCF" => $tnetofpcfplan_gold, "UGP" => $tugp_gold);
             }
@@ -659,7 +790,6 @@ class UGPController extends Controller
                         } else {
                             $ugp = (($netofpcfepi * $gpr));
                         }
-
                     }
                     $ttepi += $tepi;
                     $tpcfepi += $pcfepi;
@@ -668,20 +798,56 @@ class UGPController extends Controller
 
                     $gTotal += $tepi;
                     $gtugp += $ugp;
-                    if ($tepi == 0) {$tepi = '-';} else { $tepi = number_format($tepi, 2);}
-                    if ($pcfepi == 0) {$pcfepi = '-';} else { $pcfepi = number_format($pcfepi, 2);}
-                    if ($netofpcfepi == 0) {$netofpcfepi = '-';} else { $netofpcfepi = number_format($netofpcfepi, 2);}
-                    if ($gpr == 0) {$gpr = '-';} else { $gpr = number_format($gpr, 2);}
-                    if ($ugp == 0) {$ugp = '-';} else { $ugp = number_format($ugp, 2);}
+                    if ($tepi == 0) {
+                        $tepi = '-';
+                    } else {
+                        $tepi = number_format($tepi, 2);
+                    }
+                    if ($pcfepi == 0) {
+                        $pcfepi = '-';
+                    } else {
+                        $pcfepi = number_format($pcfepi, 2);
+                    }
+                    if ($netofpcfepi == 0) {
+                        $netofpcfepi = '-';
+                    } else {
+                        $netofpcfepi = number_format($netofpcfepi, 2);
+                    }
+                    if ($gpr == 0) {
+                        $gpr = '-';
+                    } else {
+                        $gpr = number_format($gpr, 2);
+                    }
+                    if ($ugp == 0) {
+                        $ugp = '-';
+                    } else {
+                        $ugp = number_format($ugp, 2);
+                    }
 
                     if ($tepi != 0) {
                         $addrow["EPI"][] = array("AREA" => $areaname, "YEAR" => $contyr, "CRM" => $tepi, "PCF" => $pcfepi, "NETOFPCF" => $netofpcfepi, "GPR" => $gpr, "UGP" => $ugp);
                     }
                 }
-                if ($ttepi == 0) {$ttepi = '-';} else { $ttepi = number_format($ttepi, 2);}
-                if ($tpcfepi == 0) {$tpcfepi = '-';} else { $tpcfepi = number_format($tpcfepi, 2);}
-                if ($tnetofpcfepi == 0) {$tnetofpcfepi = '-';} else { $tnetofpcfepi = number_format($tnetofpcfepi, 2);}
-                if ($tugp_epi == 0) {$tugp_epi = '-';} else { $tugp_epi = number_format($tugp_epi, 2);}
+                if ($ttepi == 0) {
+                    $ttepi = '-';
+                } else {
+                    $ttepi = number_format($ttepi, 2);
+                }
+                if ($tpcfepi == 0) {
+                    $tpcfepi = '-';
+                } else {
+                    $tpcfepi = number_format($tpcfepi, 2);
+                }
+                if ($tnetofpcfepi == 0) {
+                    $tnetofpcfepi = '-';
+                } else {
+                    $tnetofpcfepi = number_format($tnetofpcfepi, 2);
+                }
+                if ($tugp_epi == 0) {
+                    $tugp_epi = '-';
+                } else {
+                    $tugp_epi = number_format($tugp_epi, 2);
+                }
 
                 $subTotals["EPI"] = array("CRM" => $ttepi, "PCF" => $tpcfepi, "NETOFPCF" => $tnetofpcfepi, "UGP" => $tugp_epi);
             }
@@ -701,10 +867,12 @@ class UGPController extends Controller
                 'date_to' => $date->end_period,
             ];
             $pdfile = "UGP_ANALYSIS" . date("MY", strtotime($date->start_period)) . ".pdf";
-            $pdf = Pdf::loadView('Finance.PrintingForms.FinancialStatement.ugp-analysis', ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals])->setPaper('legal', 'landscape');
-            return $pdf->stream($pdfile);
+            $pdf = Pdf::loadView(
+                'Finance.PrintingForms.FinancialStatement.UGP.ugp-analysis',
+                ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals]
+            )->setPaper('Folio', 'landscape');
 
-            DB::commit();
+            return $pdf->stream($pdfile);
         } catch (QueryException $e) {
 
             DB::rollback();
@@ -713,6 +881,5 @@ class UGPController extends Controller
                 'message' => 'Error: ' . $e->getMessage(),
             ], 400);
         }
-
     }
 }
