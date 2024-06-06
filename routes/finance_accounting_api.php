@@ -7,8 +7,8 @@ use App\Http\Controllers\Finance\CRM\Printing\CRMPrint3Ctrl;
 use App\Http\Controllers\Finance\CRM\Printing\CRMSummaryPrintCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
+use App\Http\Controllers\Finance\FinanceStatement\UGPController;
 use App\Http\Controllers\Finance\TrialBalance\TrialBalanceCtrl;
-use App\Http\Controllers\Finance\UGP\UGPController;
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
