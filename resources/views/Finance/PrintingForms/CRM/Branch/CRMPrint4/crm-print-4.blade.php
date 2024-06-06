@@ -104,7 +104,7 @@
                 </td>
             </tr>
             <tr>
-                <td colspan="7">
+                <td colspan="7" style="text-align: justify">
                     <p>{{ $parts[1] }}</p>
                 </td>
             </tr>
