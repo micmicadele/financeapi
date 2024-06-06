@@ -138,8 +138,6 @@
                     $sub_BegBal = $sub_CaBegBal = $sub_ReBegBal = $sub_TrBegBal = $sub_UpBegBal = $sub_DwBegBal = $sub_SJ = $sub_CrjCs = $sub_CrjFp = $sub_CrjDp = $sub_CrjInst = $sub_AdjEntry = $sub_CaBalAmt = $sub_EndBal = 0;
                 @endphp
 
-                {{-- <pre>{{ print_r($disctr) }}</pre> --}}
-
                 @if ($tempArName != $xArName && $totalCtr > 0)
                     <tr>
                         <td colspan='2'></td>

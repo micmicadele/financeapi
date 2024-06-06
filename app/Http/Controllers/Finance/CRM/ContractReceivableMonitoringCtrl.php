@@ -3872,6 +3872,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
     public function crmprint2($brcode, $date_from, $date_to)
     {
+        set_time_limit(0);
         $disbody = "";
 
         $from = str_replace('-', '/', $date_from);
