@@ -3,7 +3,7 @@
 <html lang="en">
 <meta charset="UTF-8">
 {{-- crmprint4 --}}
-<title>{{ $header['pdf_name'] }}</title>
+<title>CRM CHECKER</title>
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -46,26 +46,73 @@
     @endphp
 
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
-        @include('Finance.PrintingForms.CRM.components.checker-header-main', [
-            'header' => $header,
-        ])
+
+        <header>
+            <div
+                style="position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
+            </div>
+
+            <div
+                style="text-align:center;position:absolute; width:300mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
+                &nbsp;&nbsp;&nbsp;<b>CONTRACT RECEIVABLE MONITORING - CHECKER</b>
+            </div>
+
+            <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:6mm;">
+                <img src="eg_logo.png" width=250 height=60 />
+            </div>
+
+            <br />
+
+            <div
+                style="position:absolute; width:150mm; height:5mm; text-align:right; right:0mm; top:8mm; font-size:12px;">
+                <b>{{ $header->branch_location }}</b>
+            </div>
+
+            <div style="position:absolute; text-align:right; right:5mm; top:20mm; font-size:11px">
+                <b>As of {{ date('Y-m-d', strtotime($header->date_from)) }} -
+                    {{ date('Y-m-d', strtotime($header->date_to)) }}</b>
+            </div>
+
+            <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:20mm;">
+
+                <tr>
+                    <th rowspan='2' width='180' height='20' style='text-align: center; ' bgcolor='#C0C0C0'>
+                        CONTRACT NUMBER</th>
+                    <th colspan='2' width='180' height='20' style='text-align: center; ' bgcolor='#C0C0C0'>SL
+                    </th>
+                    <th colspan='2' width='180' height='20' style='text-align: center; ' bgcolor='#C0C0C0'>
+                        CRM</th>
+                    <th colspan='2' width='180' height='20' style='text-align: center; ' bgcolor='#C0C0C0'>
+                        DIFFERENCE</th>
+                </tr>
+                <tr>
+                    <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>LOT / EPI</th>
+                    <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>PLAN</th>
+                    <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>LOT / EPI</th>
+                    <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>PLAN</th>
+                    <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>LOT / EPI</th>
+                    <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>PLAN</th>
+                </tr>
+
+            </table>
+        </header>
 
         <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:25mm; color:#222;">
 
             @foreach ($arrsl as $row)
                 @php
                     $contno = $row['contno'];
-                    $RunBal = $row['RunBal'];
-                    $RunBalTriv = $row['RunBalTriv'];
-                    $EndBal = $row['EndBal'];
-                    $TrivEndBal = $row['TrivEndBal'];
-                    $difflot = $row['difflot'];
-                    $diffplan = $row['diffplan'];
+                    $RunBal = floatval($row['RunBal']) ?? 0;
+                    $RunBalTriv = floatval($row['RunBalTriv']) ?? 0;
+                    $EndBal = floatval($row['EndBal']) ?? 0;
+                    $TrivEndBal = floatval($row['TrivEndBal']) ?? 0;
+                    $difflot = floatval($row['difflot']) ?? 0;
+                    $diffplan = floatval($row['diffplan']) ?? 0;
 
                     $rowcounter++;
                 @endphp
 
-                <tr>
+                {{-- <tr>
                     <td width="80mm" align='left'>{{ $contno }}</td>
                     <td width="30mm" align='right'>{{ number_format($RunBal, 2) }}</td>
                     <td width="30mm" align='right'>{{ number_format($RunBalTriv, 2) }}</td>
@@ -73,14 +120,35 @@
                     <td width="30mm" align='right'>{{ number_format($TrivEndBal, 2) }}</td>
                     <td width="30mm" align='right'>{{ number_format($difflot, 2) }}</td>
                     <td width="30mm" align='right'>{{ number_format($diffplan, 2) }}</td>
-                </tr>
+                </tr> --}}
 
-                @if ($rowcounter == 30)
-                    @include('Finance.PrintingForms.CRM.components.checker-header-page-cut', [
-                        'header' => $header,
-                    ])
-                    @php $rowcounter = 1 @endphp
-                @endif
+                {{-- @if ($rowcounter == 30)
+        </table>
+
+        <div style="page-break-after: always; "></div>
+
+        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:1mm;">
+            <tr>
+                <th rowspan='2' width='180' height='20' style='text-align: center; ' bgcolor='#C0C0C0'>
+                    CONTRACT NUMBER</th>
+                <th colspan='2' width='180' height='20' style='text-align: center; ' bgcolor='#C0C0C0'>SL
+                </th>
+                <th colspan='2' width='180' height='20' style='text-align: center; ' bgcolor='#C0C0C0'>
+                    CRM</th>
+                <th colspan='2' width='180' height='20' style='text-align: center; ' bgcolor='#C0C0C0'>
+                    DIFFERENCE</th>
+            </tr>
+            <tr>
+                <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>LOT / EPI</th>
+                <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>PLAN</th>
+                <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>LOT / EPI</th>
+                <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>PLAN</th>
+                <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>LOT / EPI</th>
+                <th width='68' height='16' style='text-align: center; ' bgcolor='#C0C0C0'>PLAN</th>
+            </tr>
+
+            @php $rowcounter = 1 @endphp
+            @endif --}}
 
                 @php
                     $tRunBal += $RunBal;
@@ -113,7 +181,7 @@
             @endphp
 
             <tr>
-                <td>
+                <td colspan="7">
                     <hr />
                 </td>
             </tr>

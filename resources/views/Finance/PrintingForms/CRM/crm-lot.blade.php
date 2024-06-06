@@ -2,7 +2,7 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>{{ $header['pdf_name'] }}</title>
+<title>CRM LOT</title>
 {{-- crmprint1 --}}
 
 <head>
@@ -39,6 +39,80 @@
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
+        <!-- Define header and footer blocks before your content -->
+        <header>
+            <div
+                style="position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
+            </div>
+
+            <div
+                style="text-align:center;position:absolute; width:330mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
+                &nbsp;&nbsp;&nbsp;<b>CONTRACT RECEIVABLE MONITORING - LOT</b>
+            </div>
+
+            <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:6mm;">
+                <img src="eg_logo.png" width=250 height=60 />
+            </div>
+
+            <br />
+
+            <div
+                style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:8mm; font-size:12px;">
+                <b>{{ $header->branch_location }}</b>
+            </div>
+
+            <div style="position:absolute; text-align:right; right:5mm; top:20mm; font-size:11px">
+                <b>As of {{ date('Y-m-d', strtotime($header->date_from)) }} -
+                    {{ date('Y-m-d', strtotime($header->date_to)) }}</b>
+            </div>
+
+            <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:20mm;">
+                <tr>
+                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Contract<br />Number
+                    </th>
+                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Contract<br />Date
+                    </th>
+                    <th colspan='7' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Beginning
+                        Balance
+                    </th>
+                    <th colspan='4' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash Receipt
+                        Journal
+                    </th>
+                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Adjustment
+                        Entry
+                    </th>
+                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Cancelled
+                        Amount
+                    </th>
+                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Ending Balance
+
+                    </th>
+                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Remarks
+                    </th>
+                </tr>
+                <tr>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Forward</th>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Recall</th>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Restruc</th>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Transfer</th>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Upgrd</th>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Downgrd</th>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>SJ</th>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
+                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst
+                    </th>
+                </tr>
+            </table>
+        </header>
+
         @php
             // initialize
 
@@ -50,7 +124,7 @@
             $totalCtr = 0;
         @endphp
 
-        <table style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:25mm;">
+        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:25mm;">
             @foreach ($areaarray as $rowarea)
                 @php
                     $xdisarr = $rowarea['disarr'];
@@ -90,7 +164,7 @@
                         <td width="17mm" align='right'>{{ number_format($t_CrjFp, 2) }}</td>
                         <td width="17mm" align='right'>{{ number_format($t_CrjDp, 2) }}</td>
                         <td width="17mm" align='right'>{{ number_format($t_CrjInst, 2) }}</td>
-                        <td width="17mm" align='right'>{{ number_format($t_AdjEntry, 2) }}</td>
+                        <td width="24mm" align='right'>{{ number_format($t_AdjEntry, 2) }}</td>
                         <td width="24mm" align='right'>{{ number_format($t_CaBalAmt, 2) }}</td>
                         <td width="24mm" align='right'>{{ number_format($t_EndBal, 2) }}</td>
                         <td width="24mm" align='left'></td>
@@ -117,7 +191,7 @@
 
         <div style="page-break-after: always; "></div>
 
-        <table style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:0mm;">
+        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:0mm;">
             <tr>
                 <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
                     Contract<br />Number
@@ -193,21 +267,21 @@
                         $ctr++;
                         $xContNumber = trim(substr($rowcontract['ContNumber'], 4, 8));
                         $xContDate = $rowcontract['ContDate'];
-                        $xBegBal = $rowcontract['BegBal'] ?? 0;
-                        $xCaBegBal = $rowcontract['CaBegBal'] ?? 0;
-                        $xReBegBal = $rowcontract['ReBegBal'] ?? 0;
-                        $xTrBegBal = $rowcontract['TrBegBal'] ?? 0;
-                        $xUpBegBal = $rowcontract['UpBegBal'] ?? 0;
-                        $xDwBegBal = $rowcontract['DwBegBal'] ?? 0;
-                        $xSJ = $rowcontract['SJ'] ?? 0;
-                        $xCrjCs = $rowcontract['CrjCs'] ?? 0;
-                        $xCrjFp = $rowcontract['CrjFp'] ?? 0;
-                        $xCrjDp = $rowcontract['CrjDp'] ?? 0;
-                        $xCrjInst = $rowcontract['CrjInst'] ?? 0;
-                        $xAdjEntry = $rowcontract['AdjEntry'] ?? 0;
-                        $xCaBalAmt = $rowcontract['CaBalAmt'] ?? 0;
-                        $xEndBal = $rowcontract['EndBal'] ?? 0;
-                        $xContStatus = $rowcontract['ContStatus'] ?? 0;
+                        $xBegBal = floatval($rowcontract['BegBal']) ?? 0;
+                        $xCaBegBal = floatval($rowcontract['CaBegBal']) ?? 0;
+                        $xReBegBal = floatval($rowcontract['ReBegBal']) ?? 0;
+                        $xTrBegBal = floatval($rowcontract['TrBegBal']) ?? 0;
+                        $xUpBegBal = floatval($rowcontract['UpBegBal']) ?? 0;
+                        $xDwBegBal = floatval($rowcontract['DwBegBal']) ?? 0;
+                        $xSJ = floatval($rowcontract['SJ']) ?? 0;
+                        $xCrjCs = floatval($rowcontract['CrjCs']) ?? 0;
+                        $xCrjFp = floatval($rowcontract['CrjFp']) ?? 0;
+                        $xCrjDp = floatval($rowcontract['CrjDp']) ?? 0;
+                        $xCrjInst = floatval($rowcontract['CrjInst']) ?? 0;
+                        $xAdjEntry = floatval($rowcontract['AdjEntry']) ?? 0;
+                        $xCaBalAmt = floatval($rowcontract['CaBalAmt']) ?? 0;
+                        $xEndBal = floatval($rowcontract['EndBal']) ?? 0;
+                        $xContStatus = floatval($rowcontract['ContStatus']) ?? '';
 
                         $sub_BegBal += +$xBegBal;
                         $sub_CaBegBal += +$xCaBegBal;
@@ -282,7 +356,7 @@
 
         <div style="page-break-after: always; "></div>
 
-        <table style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:0mm;">
+        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:0mm;">
             <tr>
                 <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
                     Contract<br />Number

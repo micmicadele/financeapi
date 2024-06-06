@@ -2,8 +2,7 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>{{ $header['pdf_name'] }}</title>
-{{-- crmprint2 --}}
+<title> CRM PLAN</title>
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -38,16 +37,88 @@
 
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
+        <!-- Define header and footer blocks before your content -->
+        <header>
+            <div
+                style="position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
+            </div>
 
+            <div
+                style="text-align:center;position:absolute; width:330mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
+                &nbsp;&nbsp;&nbsp;<b>CONTRACT RECEIVABLE MONITORING - LOT</b>
+            </div>
 
+            <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:6mm;">
+                <img src="eg_logo.png" width=70 height=70 />
+            </div>
+
+            <br />
+
+            <div
+                style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:8mm; font-size:12px;">
+                <b>{{ $header->branch_location }}</b>
+            </div>
+
+            <div style="position:absolute; text-align:right; right:5mm; top:20mm; font-size:11px">
+                <b>As of {{ date('Y-m-d', strtotime($header->date_from)) }} -
+                    {{ date('Y-m-d', strtotime($header->date_to)) }}</b>
+            </div>
+
+            <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:20mm;">
+
+                <tr>
+                    <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Contract<br />Number
+                    </th>
+                    <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Contract<br />Date
+                    </th>
+                    <th colspan='3' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Beginning Balance
+                    </th>
+                    <th colspan='4' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash Receipt
+                        Journal
+                    </th>
+                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Adjustment Entry
+                    </th>
+                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Cancelled Amount
+                    </th>
+                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Ending Balance
+                    </th>
+                    <th rowspan='2' width='145' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Remarks
+                    </th>
+                </tr>
+                <tr>
+                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Forward
+                    </th>
+                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        Recall
+                    </th>
+                    <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
+                        SJ
+                    </th>
+                    <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
+                    <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
+                    <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
+                    <th width='68' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst</th>
+                </tr>
+            </table>
+        </header>
 
         @php
             // initialize
             $tempArName = '';
             $tempcontYear = '';
-            $t_TrivBegBal = $t_TrivCaBegBal = $t_TrivSJ = $t_TrivCs = $t_TrivFp = $t_TrivDp = $t_TrivInst = $t_TrivAdj = $t_TrivCaBalAmt = $t_TrivEndBal = 0;
+
             $totalCtr = 0;
             $rowcounter = 0;
+
+            $t_TrivBegBal = $t_TrivCaBegBal = $t_TrivSJ = $t_TrivCs = $t_TrivFp = $t_TrivDp = $t_TrivInst = $t_TrivAdj = $t_TrivCaBalAmt = $t_TrivEndBal = 0;
+            $g_TrivBegBal = $g_TrivCaBegBal = $g_TrivSJ = $g_TrivCs = $g_TrivFp = $g_TrivDp = $g_TrivInst = $g_TrivAdj = $g_TrivCaBalAmt = $g_TrivEndBal = 0;
         @endphp
 
         <table style="font-size:10px; position:relative; width:328mm; height:7mm; left:0mm; top:38mm;">
@@ -129,22 +200,22 @@
                     @foreach ($myarray[$xdisarr] as $rowcontract)
                         @php
                             $ctr++;
-                            $xcontYear = $rowcontract['others'];
+                            $xcontYear = 'asd';
                             $xAreaName = $rowcontract['AreaName'];
                             $xContNumber = trim(substr($rowcontract['ContNumber'], 4, 8));
-                            $xContDate = $rowcontract['ContDate'];
-                            $xTrivBegBal = $rowcontract['TrivBegBal'];
-                            $xTrivCaBegBal = $rowcontract['TrivCaBegBal'];
-                            $xTrivSJ = $rowcontract['TrivSJ'];
-                            $xTrivCs = $rowcontract['TrivCs'];
-                            $xTrivFp = $rowcontract['TrivFp'];
-                            $xTrivDp = $rowcontract['TrivDp'];
-                            $xTrivInst = $rowcontract['TrivInst'];
-                            $xTrivAdj = $rowcontract['TrivAdj'];
-                            $xTrivCaBalAmt = $rowcontract['TrivCaBalAmt'];
-                            $xTrivEndBal = $rowcontract['TrivEndBal'];
-                            $xContStatus = $rowcontract['ContStatus'];
-                            $xDevCost = $rowcontract['DevCost'];
+                            $xContDate = floatval($rowcontract['ContDate']) ?? 0;
+                            $xTrivBegBal = floatval($rowcontract['TrivBegBal']) ?? 0;
+                            $xTrivCaBegBal = floatval($rowcontract['TrivCaBegBal']) ?? 0;
+                            $xTrivSJ = floatval($rowcontract['TrivSJ']) ?? 0;
+                            $xTrivCs = floatval($rowcontract['TrivCs']) ?? 0;
+                            $xTrivFp = floatval($rowcontract['TrivFp']) ?? 0;
+                            $xTrivDp = floatval($rowcontract['TrivDp']) ?? 0;
+                            $xTrivInst = floatval($rowcontract['TrivInst']) ?? 0;
+                            $xTrivAdj = floatval($rowcontract['TrivAdj']) ?? 0;
+                            $xTrivCaBalAmt = floatval($rowcontract['TrivCaBalAmt']) ?? 0;
+                            $xTrivEndBal = floatval($rowcontract['TrivEndBal']) ?? 0;
+                            $xContStatus = floatval($rowcontract['ContStatus']) ?? 0;
+                            $xDevCost = floatval($rowcontract['DevCost']) ?? 0;
 
                             $sub_TrivBegBal += $xTrivBegBal;
                             $sub_TrivCaBegBal += $xTrivCaBegBal;

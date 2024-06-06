@@ -2586,6 +2586,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         $draft = 'DRAFT ONLY';
         $footerremarks = 'Draft Date:';
 
+        $pdfile = "CRM_LOT_" . date("MY", strtotime($from)) . ".pdf";
+
+
         //-- Branch Location
         $branch = LBBranch::select('BusName')
             ->where('BrCode', $brcode)
@@ -2773,12 +2776,12 @@ class ContractReceivableMonitoringCtrl extends Controller
         ];
 
         // data to be printed
-        return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
+        // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.crm-lot',
             ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
-        )->setPaper('folio', 'landscape');
+        )->setPaper('legal', 'landscape');
         return $pdf->stream($pdfile);
     }
 
@@ -3374,7 +3377,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
 
         $selectedyear = date("Y", strtotime($to));
-        $pdfile = "CRM_LOT_" . date("MY", strtotime($from)) . ".pdf";
+        $pdfile = "CRM_EXPANSION_" . date("MY", strtotime($from)) . ".pdf";
         $areaarray = [];
         $myarray = array();
         $discontyear = $tempContNumber = $tempAreaid = "";
@@ -4020,10 +4023,22 @@ class ContractReceivableMonitoringCtrl extends Controller
                 return response()->json(['message' => 'No record found!'], 400);
             }
 
-            return $myarray;
+            // return ['areaarray' => $areaarray, 'myarray' => $myarray];
 
             //-- To be printed
             //check mo nlng sa reference docs yung ipiprint na data
+
+            $head = (object) [
+                'branch_location' => $branch->BusName,
+                'date_from' => $from,
+                'date_to' => $to,
+            ];
+
+            $pdf = Pdf::loadView(
+                'Finance.PrintingForms.CRM.crm-plan',
+                ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
+            )->setPaper('legal', 'landscape');
+            return $pdf->stream($pdfile);
         }
     }
 
@@ -4954,7 +4969,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
         $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
         $selectedyear = date("Y", strtotime($to));
-        $pdfile = "CRM_PLAN_" . date("MY", strtotime($from)) . ".pdf";
+        $pdfile = "CRM_EPI_" . date("MY", strtotime($from)) . ".pdf";
         $areaarray = [];
         $myarray = [];
         $discontyear = $tempContNumber = $tempAreaid = "";
