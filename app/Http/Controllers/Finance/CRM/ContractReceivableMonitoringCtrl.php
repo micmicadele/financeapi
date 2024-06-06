@@ -3572,6 +3572,7 @@ class ContractReceivableMonitoringCtrl extends Controller
     public function crmChecker($brcode, $date_from, $date_to)
     {
         set_time_limit(0);
+        $library = new LibrariesCtrl();
 
         $disbody = "";
         $from = str_replace('-', '/', $date_from);
@@ -3593,9 +3594,11 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         //-- Branch Location
-        $branch = LBBranch::select('BusName')
-            ->where('BrCode', $brcode)
-            ->first();
+        $branch = $library->getBranchDetails($brcode);
+
+        $header['branch_details'] = $branch;
+        $header['pdf_name'] = 'CRM_BALANCE_CHECKER_' . date("MY", strtotime($from));
+        $header['period_covered'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
 
         $crj = CRJHead::select('fin_tbl_crjhead.contractnumber as cn')
             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot_detail.headuid')
@@ -3849,15 +3852,9 @@ class ContractReceivableMonitoringCtrl extends Controller
             $crjchkExist = true;
         }
 
-        $head = (object) [
-            'branch_location' => $branch->BusName,
-            'date_from' => $from,
-            'date_to' => $to,
-        ];
-
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.CRM.crm-checker',
-            ['header' => $head, 'crjchk' => $crjchkExist == true ? $crjchk : '', 'arrsl' => $arrsl]
+            'Finance.PrintingForms.CRM.Branch.CRMPrint4.crm-print-4',
+            ['header' => $header, 'crjchk' => $crjchkExist == true ? $crjchk : '', 'arrsl' => $arrsl]
         )->setPaper('letter', 'landscape');
         return $pdf->stream($pdfile);
     }
