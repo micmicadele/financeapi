@@ -2,7 +2,7 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>CRM LOT</title>
+<title>{{ $header['pdf_name'] }}</title>
 {{-- crmprint1 --}}
 
 <head>
@@ -39,79 +39,9 @@
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        <!-- Define header and footer blocks before your content -->
-        <header>
-            <div
-                style="position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
-            </div>
-
-            <div
-                style="text-align:center;position:absolute; width:330mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
-                &nbsp;&nbsp;&nbsp;<b>CONTRACT RECEIVABLE MONITORING - LOT</b>
-            </div>
-
-            <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:6mm;">
-                <img src="eg_logo.png" width=250 height=60 />
-            </div>
-
-            <br />
-
-            <div
-                style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:8mm; font-size:12px;">
-                <b>{{ $header->branch_location }}</b>
-            </div>
-
-            <div style="position:absolute; text-align:right; right:5mm; top:20mm; font-size:11px">
-                <b>As of {{ date('Y-m-d', strtotime($header->date_from)) }} -
-                    {{ date('Y-m-d', strtotime($header->date_to)) }}</b>
-            </div>
-
-            <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:20mm;">
-                <tr>
-                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Contract<br />Number
-                    </th>
-                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Contract<br />Date
-                    </th>
-                    <th colspan='7' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Beginning
-                        Balance
-                    </th>
-                    <th colspan='4' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash Receipt
-                        Journal
-                    </th>
-                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Adjustment
-                        Entry
-                    </th>
-                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Cancelled
-                        Amount
-                    </th>
-                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Ending Balance
-
-                    </th>
-                    <th rowspan='2' width='24mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>
-                        Remarks
-                    </th>
-                </tr>
-                <tr>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Forward</th>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Recall</th>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Restruc</th>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Transfer</th>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Upgrd</th>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Downgrd</th>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>SJ</th>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Cash</th>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>FP</th>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>DP</th>
-                    <th width='17.6mm' height='16' style='text-align:center; ' bgcolor='#C0C0C0'>Inst
-                    </th>
-                </tr>
-            </table>
-        </header>
+        @include('Finance.PrintingForms.CRM.Branch.components.crm1-header-main', [
+            'header' => $header,
+        ])
 
         @php
             // initialize
@@ -185,7 +115,6 @@
 
                     {{-- PAGE BREAK --}}
         </table>
-
 
         <div style="page-break-after: always; "></div>
 
@@ -531,20 +460,7 @@
             </tr>
         </table>
 
-        <footer>
-            <table style="width:340mm; border-top: solid 1px #000;">
-                <tr>
-                    <td style="text-align: left; width: 50%; font-size:9px;">
-                        <b>{{ $header->footerremarks }} : {{ date('j-F Y h:i a') }}</b>
-                    </td>
-                    <td style="text-align: right; width: 50%; font-size:9px;">
-                        <strong class="page-number"></strong>
-                    </td>
-                </tr>
-                </tr>
-            </table>
-        </footer>
-
+        @include('Finance.components.page-footer', ['footer_remarks' => ''])
 
     </page>
 </body>

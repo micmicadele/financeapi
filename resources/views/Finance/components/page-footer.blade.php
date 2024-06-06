@@ -4,7 +4,7 @@
     if ($footer_remarks) {
         $footer_remarks = $footer_remarks . date('j-F Y h:i a');
     } else {
-        'Run Date: ' . date('j-F Y h:i a');
+        $footer_remarks = 'Run Date: ' . date('j-F Y h:i a');
     }
 @endphp
 <footer>
@@ -12,13 +12,12 @@
         <tr>
             <td style="text-align: left; width: 50%; font-size:9px;">
                 <b>
-                    @php echo $footer_remarks; @endphp
+                    Finance v2 | @php echo $footer_remarks; @endphp
                 </b>
             </td>
             <td style="text-align: right; width: 50%; font-size:9px;">
                 <strong class="page-number"></strong>
             </td>
-        </tr>
         </tr>
     </table>
 </footer>

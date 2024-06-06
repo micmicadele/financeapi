@@ -2571,6 +2571,7 @@ class ContractReceivableMonitoringCtrl extends Controller
     public function printCRMLot($brcode, $date_from, $date_to)
     {
         set_time_limit(0);
+        $libraries = new LibrariesCtrl();
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
 
@@ -2586,15 +2587,11 @@ class ContractReceivableMonitoringCtrl extends Controller
         $draft = 'DRAFT ONLY';
         $footerremarks = 'Draft Date:';
 
-        $pdfile = "CRM_LOT_" . date("MY", strtotime($from)) . ".pdf";
-
+        $header['pdf_name'] = "CRM_LOT_" . date("MY", strtotime($from)) . ".pdf";
+        $header['period_covered'] = 'As of : ' . $date_from . ' — ' . $date_to;
 
         //-- Branch Location
-        $branch = LBBranch::select('BusName')
-            ->where('BrCode', $brcode)
-            ->first();
-
-        $brLoc = strtoupper(trim($branch->BusName));
+        $header['branch_details'] = $libraries->getBranchDetails($brcode);
 
         //-- Gather Per AreaName
         $areas = CRM::select('AreaName', 'Others', 'DevCost')
@@ -2767,20 +2764,15 @@ class ContractReceivableMonitoringCtrl extends Controller
             return response()->json(['message' => 'No record found!'], 400);
         }
 
-        $head = (object) [
-            'draft' => $draft,
-            'footerremarks' => $footerremarks,
-            'branch_location' => $brLoc,
-            'date_from' => $from,
-            'date_to' => $to,
-        ];
+        $header['draft'] = $draft;
+        $header['footer_remarks'] = $footerremarks;
 
         // data to be printed
         // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.crm-lot',
-            ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
+            ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
         )->setPaper('legal', 'landscape');
         return $pdf->stream($pdfile);
     }
