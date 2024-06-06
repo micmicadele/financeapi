@@ -3865,7 +3865,7 @@ class ContractReceivableMonitoringCtrl extends Controller
     public function crmprint2($brcode, $date_from, $date_to)
     {
         set_time_limit(0);
-        $disbody = "";
+        $library = new LibrariesCtrl();
 
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
@@ -3886,10 +3886,11 @@ class ContractReceivableMonitoringCtrl extends Controller
         $footerremarks = 'Draft Date:';
 
         //-- Branch Location
-        $branch = LBBranch::select('BusName')
-            ->where('BrCode', $brcode)
-            ->first();
-        $brloc = strtoupper(trim($branch->BusName));
+        $branch = $library->getBranchDetails($brcode);
+
+        $header['branch_details'] = $branch;
+        $header['period_covered'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
+        $header['pdf_name'] = $pdfile;
 
         //-- Gather Per AreaName
         $areas = CRM::select('AreaName', 'Others', 'DevCost')
@@ -4021,16 +4022,13 @@ class ContractReceivableMonitoringCtrl extends Controller
             //-- To be printed
             //check mo nlng sa reference docs yung ipiprint na data
 
-            $head = (object) [
-                'branch_location' => $branch->BusName,
-                'date_from' => $from,
-                'date_to' => $to,
-            ];
+            $header['draft'] = $draft;
+            $header['footer_remarks'] = $footerremarks;
 
             $pdf = Pdf::loadView(
-                'Finance.PrintingForms.CRM.crm-plan',
-                ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
-            )->setPaper('legal', 'landscape');
+                'Finance.PrintingForms.CRM.Branch.CRMPrint2.crm-print-2',
+                ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
+            )->setPaper('folio', 'landscape');
             return $pdf->stream($pdfile);
         }
     }

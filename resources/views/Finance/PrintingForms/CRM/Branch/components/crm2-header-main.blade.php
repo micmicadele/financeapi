@@ -5,8 +5,8 @@
        </div>
 
        <div
-           style='text-align:left; position:absolute; width:330mm; height:8mm; left:16mm; top:0mm; background:#E3E3E3; font-size:20px; '>
-           <b>CONTRACT RECEIVABLE MONITORING - LOT</b>
+           style='text-align:left; position:absolute; width:300mm; height:8mm; left:16mm; top:0mm; background:#E3E3E3; font-size:20px; '>
+           <b>CONTRACT RECEIVABLE MONITORING - PLAN</b>
        </div>
 
        <div style='position:absolute; width:80mm; height:12mm; left:4mm; top:8mm;'>
@@ -20,52 +20,49 @@
            <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
        </div>
 
-       <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:20mm; font-size:12px;">
+       <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:22mm; font-size:12px;">
            <b>{{ $header['period_covered'] }}</b>
        </div>
 
-       <div style="position:absolute; width:100%; height:7mm; left:0mm; top:26mm;">
+       <div style="position:absolute; width:100%; height:7mm; left:0mm; top:28mm;">
 
-           <table style='font-size:11px;'>
+           <table border=1 style='font-size:11px;'>
                <tr>
-                   <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                   <th rowspan='2' width='25mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                        Contract<br />Number
                    </th>
-                   <th rowspan='2' width='70' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                   <th rowspan='2' width='25mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                        Contract<br />Date
                    </th>
-                   <th colspan='3' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Beginning Balance
+                   <th colspan='3' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                       Beginning Balance
                    </th>
-                   <th colspan='4' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Cash Receipt
-                       Journal
+                   <th colspan='4' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                       Cash Receipt Journal
                    </th>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
-                       Adjustment Entry
+                   <th rowspan='2' width='25mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                       Adjustment <br /> Entry
                    </th>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                   <th rowspan='2' width='25mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                        Cancelled Amount
                    </th>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
-                       Ending Balance
+                   <th rowspan='2' width='25mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                       Ending <br /> Balance
                    </th>
-                   <th rowspan='2' width='145' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
+                   <th rowspan='2' width='25mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                        Remarks
                    </th>
                </tr>
                <tr>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
-                       Forward
+                   <th width='22mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>Forward
                    </th>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
-                       Recall
+                   <th width='22mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>Recall
                    </th>
-                   <th rowspan='2' width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>
-                       SJ
-                   </th>
-                   <th width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Cash</th>
-                   <th width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>FP</th>
-                   <th width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>DP</th>
-                   <th width='68' height='16' style='text-align:center; ' bgcolor='#f2f2f2'>Inst</th>
+                   <th width='22mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>SJ</th>
+                   <th width='22mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>Cash</th>
+                   <th width='22mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>FP</th>
+                   <th width='22mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>DP</th>
+                   <th width='22mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>Inst</th>
                </tr>
            </table>
        </div>

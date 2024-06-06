@@ -3,7 +3,6 @@
 <html lang="en">
 <meta charset="UTF-8">
 <title>{{ $header['pdf_name'] }}</title>
-{{-- crmprint1 --}}
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
