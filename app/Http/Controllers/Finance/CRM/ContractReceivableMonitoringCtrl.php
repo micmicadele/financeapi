@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Finance\CRM;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\CancelContract;
 use App\Models\Finance\ContractRecord;
@@ -2541,7 +2540,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $branch = LBBranch::select('brcode', 'brloc')
-            // ->where('brcode', $brcode)
+        // ->where('brcode', $brcode)
             ->get();
         return checker($branch);
 
@@ -3335,7 +3334,6 @@ class ContractReceivableMonitoringCtrl extends Controller
             return response()->json(['message' => 'No record found!'], 400);
         }
 
-
         // data to be printed
         // return [
         //     'header' => $header,
@@ -3559,7 +3557,6 @@ class ContractReceivableMonitoringCtrl extends Controller
         $header['draft'] = $draft;
         $header['footer_remarks'] = $footerremarks;
 
-
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
@@ -3625,7 +3622,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $contno = trim($data->cn);
 
                 $result = CRM::select('EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
-                    // ->where('BookCode', $brcode)
+                // ->where('BookCode', $brcode)
                     ->where('BrCode', $brcode)
 
                     ->where('ContNumber', $contno)
@@ -3683,7 +3680,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $crm = CRM::select('ContNumber as cn', 'EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
             ->distinct()
             ->where('BookCode', $brcode)
-            // ->where('BrCode', $brcode)
+        // ->where('BrCode', $brcode)
             ->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->where('ContStatus', '!=', 'Cancelled')
@@ -5146,7 +5143,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $contno = trim($data->cn);
 
                 $result = CRM::select('EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
-                    // ->where('BookCode', $brcode)
+                // ->where('BookCode', $brcode)
                     ->where('BrCode', $brcode)
 
                     ->where('ContNumber', $contno)
@@ -5202,7 +5199,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $crm = CRM::select('ContNumber as cn', 'EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
             ->distinct()
             ->where('BookCode', $brcode)
-            // ->where('BrCode', $brcode)
+        // ->where('BrCode', $brcode)
             ->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->where('ContStatus', '!=', 'Cancelled')
