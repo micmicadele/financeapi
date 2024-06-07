@@ -52,7 +52,7 @@
             $ctr = 0;
         @endphp
 
-        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
+        <table style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
             @foreach ($areaarray as $rowarea)
                 @php
                     $xdisarr = $rowarea['disarr'];
@@ -102,7 +102,7 @@
 
                     @php
                         $t_BegBal = $t_CaBegBal = $t_ReBegBal = $t_TrBegBal = $t_UpBegBal = $t_DwBegBal = $t_SJ = $t_CrjCs = $t_CrjFp = $t_CrjDp = $t_CrjInst = $t_AdjEntry = $t_CaBalAmt = $t_EndBal = 0;
-                        $ctr += 4; // add 4
+                        $ctr += 6; // add 4
                     @endphp
                 @endif
 
@@ -110,7 +110,7 @@
                     @if ($ctr == 0)
                         @php
                             $tempArName = $xArName;
-                            $ctr += 1; // add 1
+                            $ctr = 1;
                         @endphp
                         <tr>
                             <td colspan='17' align='left'><u><b>{{ $xArName }}</b></u></td>
@@ -118,7 +118,6 @@
                     @endif
                 @endif
 
-                {{-- break page per contract --}}
                 @if ($disctr > 0)
                     <tr>
                         <td colspan="17">
@@ -128,7 +127,7 @@
                         </td>
                     </tr>
                     @php
-                        $ctr += 1; // add 1
+                        $ctr += 1;
                     @endphp
                 @endif
 
@@ -217,14 +216,12 @@
                             <td width=21mm align='right'>{{ $xAdjEntry ? number_format($xAdjEntry, 2) : '-' }}</td>
                             <td width=21mm align='right'>{{ $xCaBalAmt ? number_format($xCaBalAmt, 2) : '-' }}</td>
                             <td width=21mm align='right'>{{ $xEndBal ? number_format($xEndBal, 2) : '-' }}</td>
-                            <td width=21mm align='left'>{{ $xContStatus }}</td>
+                            <td width=21mm align='left'>{{ $xContStatus . $ctr }}</td>
                         </tr>
-
-                        @if ($ctr > 24)
+                        @if ($ctr >= 28)
                             @include('Finance.PrintingForms.CRM.components.expn-header-page-cut', [
                                 'header' => $header,
                             ])
-
                             @php $ctr = 0 @endphp
                         @endif
 
@@ -270,7 +267,7 @@
                                     {{ $sub_AdjEntry ? number_format($sub_AdjEntry, 2) : '-' }}</td>
                                 <td width="21mm" align='right'>
                                     {{ $sub_CaBalAmt ? number_format($sub_CaBalAmt, 2) : '-' }}</td>
-                                <td width="21mm" align='rigWht'>
+                                <td width="21mm" align='right'>
                                     {{ $sub_EndBal ? number_format($sub_EndBal, 2) : '-' }}
                                 </td>
                                 <td width="21mm" align='left'>&nbsp;</td>
