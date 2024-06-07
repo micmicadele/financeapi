@@ -25,20 +25,20 @@
             @foreach ($myarray1[$xAreaName] as $rowcontract)
                 @php
                     $xType = $rowcontract['Type'];
-                    $xBegBal = $rowcontract['BegBal'] ?? 0;
-                    $xCaBegBal = $rowcontract['CaBegBal'] ?? 0;
-                    $xReBegBal = $rowcontract['ReBegBal'] ?? 0;
-                    $xTrBegBal = $rowcontract['TrBegBal'] ?? 0;
-                    $xUpBegBal = $rowcontract['UpBegBal'] ?? 0;
-                    $xDwBegBal = $rowcontract['DwBegBal'] ?? 0;
-                    $xSJ = $rowcontract['SJ'] ?? 0;
-                    $xCrjCs = $rowcontract['CrjCs'] ?? 0;
-                    $xCrjFp = $rowcontract['CrjFp'] ?? 0;
-                    $xCrjDp = $rowcontract['CrjDp'] ?? 0;
-                    $xCrjInst = $rowcontract['CrjInst'] ?? 0;
-                    $xAdjEntry = $rowcontract['AdjEntry'] ?? 0;
-                    $xCaBalAmt = $rowcontract['CaBalAmt'] ?? 0;
-                    $xEndBal = $rowcontract['EndBal'] ?? 0;
+                    $xBegBal = floatval($rowcontract['BegBal']) ?? 0;
+                    $xCaBegBal = floatval($rowcontract['CaBegBal']) ?? 0;
+                    $xReBegBal = floatval($rowcontract['ReBegBal']) ?? 0;
+                    $xTrBegBal = floatval($rowcontract['TrBegBal']) ?? 0;
+                    $xUpBegBal = floatval($rowcontract['UpBegBal']) ?? 0;
+                    $xDwBegBal = floatval($rowcontract['DwBegBal']) ?? 0;
+                    $xSJ = floatval($rowcontract['SJ']) ?? 0;
+                    $xCrjCs = floatval($rowcontract['CrjCs']) ?? 0;
+                    $xCrjFp = floatval($rowcontract['CrjFp']) ?? 0;
+                    $xCrjDp = floatval($rowcontract['CrjDp']) ?? 0;
+                    $xCrjInst = floatval($rowcontract['CrjInst']) ?? 0;
+                    $xAdjEntry = floatval($rowcontract['AdjEntry']) ?? 0;
+                    $xCaBalAmt = floatval($rowcontract['CaBalAmt']) ?? 0;
+                    $xEndBal = floatval($rowcontract['EndBal']) ?? 0;
 
                     $gArea_BegBal += $xBegBal;
                     $gArea_CaBegBal += $xCaBegBal;
@@ -117,20 +117,20 @@
                     @endif
 
                     <td width="20mm" align='left'>{{ $xType }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xBegBal, 2) }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xCaBegBal, 2) }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xReBegBal, 2) }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xTrBegBal, 2) }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xUpBegBal, 2) }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xDwBegBal, 2) }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xSJ, 2) }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xCrjCs, 2) }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xCrjFp, 2) }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xCrjDp, 2) }}</td>
-                    <td width="15mm" align='right'>{{ number_format($xCrjInst, 2) }}</td>
-                    <td width="20mm" align='right'>{{ number_format($xAdjEntry, 2) }}</td>
-                    <td width="20mm" align='right'>{{ number_format($xCaBalAmt, 2) }}</td>
-                    <td width="20mm" align='right'>{{ number_format($xEndBal, 2) }}</td>
+                    <td width="15mm" align='right'>{{ $xBegBal ? number_format($xBegBal, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xCaBegBal ? number_format($xCaBegBal, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xReBegBal ? number_format($xReBegBal, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xTrBegBal ? number_format($xTrBegBal, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xUpBegBal ? number_format($xUpBegBal, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xDwBegBal ? number_format($xDwBegBal, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xSJ ? number_format($xSJ, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xCrjCs ? number_format($xCrjCs, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xCrjFp ? number_format($xCrjFp, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xCrjDp ? number_format($xCrjDp, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xCrjInst ? number_format($xCrjInst, 2) : '-' }}</td>
+                    <td width="20mm" align='right'>{{ $xAdjEntry ? number_format($xAdjEntry, 2) : '-' }}</td>
+                    <td width="20mm" align='right'>{{ $xCaBalAmt ? number_format($xCaBalAmt, 2) : '-' }}</td>
+                    <td width="20mm" align='right'>{{ $xEndBal ? number_format($xEndBal, 2) : '-' }}</td>
 
                     @php
                         $tempArName = $xAreaName;
@@ -139,76 +139,139 @@
         @endforeach
 
         <tr>
-            <td width="50mm">&nbsp;</td>
-            <td width="20mm">&nbsp;</td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="15mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="20mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="20mm" align='center' style='border-top: 4px double #333;'></td>
-            <td width="20mm" align='center' style='border-top: 4px double #333;'></td>
+            <td colspan="2">&nbsp;</td>
+            <td colspan="14">
+                <hr />
+            </td>
         </tr>
         <tr>
-            <td width="50mm"><b>TOTAL LOT</b></td>
-            <td width="20mm"><b>&nbsp;</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_BegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_CaBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_ReBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_TrBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_UpBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_DwBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_SJ, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_CrjCs, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_CrjFp, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_CrjDp, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_lot_CrjInst, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($tArea_lot_AdjEntry, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($tArea_lot_CaBalAmt, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($tArea_lot_EndBal, 2) }}</b></td>
+            <td colspan="2"><b>TOTAL LOT</b></td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_BegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_CaBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_ReBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_TrBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_UpBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_DwBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'><b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_SJ, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'><b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_CrjCs, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'><b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_CrjFp, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'><b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_CrjDp, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_CrjInst, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_AdjEntry, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_CaBalAmt, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $tArea_lot_BegBal ? number_format($tArea_lot_EndBal, 2) : '-' }}</b>
+            </td>
         </tr>
         <tr>
-            <td width="50mm"><b>TOTAL PLAN</b></td>
-            <td width="20mm"><b>&nbsp;</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_BegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_CaBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_ReBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_TrBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_UpBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_DwBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_SJ, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_CrjCs, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_CrjFp, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_CrjDp, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_plan_CrjInst, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($tArea_plan_AdjEntry, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($tArea_plan_CaBalAmt, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($tArea_plan_EndBal, 2) }}</b></td>
+            <td colspan="2"><b>TOTAL PLAN</b></td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_plan_BegBal ? number_format($tArea_plan_BegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_plan_CaBegBal ? number_format($tArea_plan_CaBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_plan_ReBegBal ? number_format($tArea_plan_ReBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_plan_TrBegBal ? number_format($tArea_plan_TrBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_plan_UpBegBal ? number_format($tArea_plan_UpBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_plan_DwBegBal ? number_format($tArea_plan_DwBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'><b>{{ $tArea_plan_SJ ? number_format($tArea_plan_SJ, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_plan_CrjCs ? number_format($tArea_plan_CrjCs, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_plan_CrjFp ? number_format($tArea_plan_CrjFp, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_plan_CrjDp ? number_format($tArea_plan_CrjDp, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_plan_CrjInst ? number_format($tArea_plan_CrjInst, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $tArea_plan_AdjEntry ? number_format($tArea_plan_AdjEntry, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $tArea_plan_CaBalAmt ? number_format($tArea_plan_CaBalAmt, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $tArea_plan_EndBal ? number_format($tArea_plan_EndBal, 2) : '-' }}</b>
+            </td>
         </tr>
         <tr>
-            <td width="50mm"><b>TOTAL EPI</b></td>
-            <td width="20mm"><b>&nbsp;</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_BegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_CaBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_ReBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_TrBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_UpBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_DwBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_SJ, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_CrjCs, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_CrjFp, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_CrjDp, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($tArea_epi_CrjInst, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($tArea_epi_AdjEntry, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($tArea_epi_CaBalAmt, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($tArea_epi_EndBal, 2) }}</b></td>
+            <td colspan="2"><b>TOTAL EPI</b></td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_epi_BegBal ? number_format($tArea_epi_BegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_epi_CaBegBal ? number_format($tArea_epi_CaBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_epi_ReBegBal ? number_format($tArea_epi_ReBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_epi_TrBegBal ? number_format($tArea_epi_TrBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_epi_UpBegBal ? number_format($tArea_epi_UpBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_epi_DwBegBal ? number_format($tArea_epi_DwBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'><b>{{ $tArea_epi_SJ ? number_format($tArea_epi_SJ, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_epi_CrjCs ? number_format($tArea_epi_CrjCs, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_epi_CrjFp ? number_format($tArea_epi_CrjFp, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_epi_CrjDp ? number_format($tArea_epi_CrjDp, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tArea_epi_CrjInst ? number_format($tArea_epi_CrjInst, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $tArea_epi_AdjEntry ? number_format($tArea_epi_AdjEntry, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $tArea_epi_CaBalAmt ? number_format($tArea_epi_CaBalAmt, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $tArea_epi_EndBal ? number_format($tArea_epi_EndBal, 2) : '-' }}</b>
+            </td>
         </tr>
         <tr>
             <td colspan='2'></td>
@@ -220,22 +283,41 @@
             <td colspan='16'>&nbsp;</td>
         </tr>
         <tr>
-            <td width="50mm"><b>GRAND TOTAL</b></td>
-            <td width="20mm"><b>&nbsp;</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_BegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_CaBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_ReBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_TrBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_UpBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_DwBegBal, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_SJ, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_CrjCs, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_CrjFp, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_CrjDp, 2) }}</b></td>
-            <td width="15mm" align='right'><b>{{ number_format($gArea_CrjInst, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($gArea_AdjEntry, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($gArea_CaBalAmt, 2) }}</b></td>
-            <td width="20mm" align='right'><b>{{ number_format($gArea_EndBal, 2) }}</b></td>
+            <td colspan="2"><b>GRAND TOTAL</b></td>
+            <td width="15mm" align='right'><b>{{ $gArea_BegBal ? number_format($gArea_BegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $gArea_CaBegBal ? number_format($gArea_CaBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $gArea_ReBegBal ? number_format($gArea_ReBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $gArea_TrBegBal ? number_format($gArea_TrBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $gArea_UpBegBal ? number_format($gArea_UpBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $gArea_DwBegBal ? number_format($gArea_DwBegBal, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'><b>{{ $gArea_SJ ? number_format($gArea_SJ, 2) : '-' }}</b></td>
+            <td width="15mm" align='right'><b>{{ $gArea_CrjCs ? number_format($gArea_CrjCs, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'><b>{{ $gArea_CrjFp ? number_format($gArea_CrjFp, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'><b>{{ $gArea_CrjDp ? number_format($gArea_CrjDp, 2) : '-' }}</b>
+            </td>
+            <td width="15mm" align='right'><b>{{ $gArea_CrjInst ? number_format($gArea_CrjInst, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $gArea_AdjEntry ? number_format($gArea_AdjEntry, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'>
+                <b>{{ $gArea_CaBalAmt ? number_format($gArea_CaBalAmt, 2) : '-' }}</b>
+            </td>
+            <td width="20mm" align='right'><b>{{ $gArea_EndBal ? number_format($gArea_EndBal, 2) : '-' }}</b>
+            </td>
         </tr>
     </table>
 

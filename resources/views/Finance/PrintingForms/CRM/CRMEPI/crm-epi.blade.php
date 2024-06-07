@@ -51,7 +51,7 @@
             $g_EpiEndBal = $g_EpiCaBalAmt = $g_EpiAdj = $g_EpiInst = $g_EpiDp = $g_EpiFp = $g_EpiCs = $g_EpiSJ = $g_EpiCaBegBal = $g_EpiBegBal = 0;
         @endphp
 
-        <table style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
+        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
             @foreach ($areaarray as $rowarea)
                 @php
                     $xdisarr = $rowarea['disarr'];
@@ -114,15 +114,17 @@
                 @endif
 
                 @if ($disctr > 0)
+                    @include('Finance.PrintingForms.CRM.components.expn-header-page-cut', [
+                        'header' => $header,
+                    ])
                     <tr>
                         <td colspan='13' width=300 align='left'>
                             <b>CONTRACT YEAR: {{ $xcontYear }} | DEVELOPMENT COST:
                                 {{ $xDevCost ? number_format($xDevCost, 2) : '-' }}</b>
                         </td>
                     </tr>
-
                     @php
-                        $ctr += 1;
+                        $ctr = 0;
                     @endphp
                 @endif
 

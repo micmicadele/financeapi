@@ -125,6 +125,9 @@
                 @endif
 
                 @if ($disctr > 0)
+                    @include('Finance.PrintingForms.CRM.components.crm2-header-page-cut', [
+                        'header' => $header,
+                    ])
                     <tr>
                         <td colspan='13' align='left'>
                             <b>CONTRACT YEAR: {{ $xcontYear }} | DEVELOPMENT COST:
@@ -132,7 +135,7 @@
                         </td>
                     </tr>
                     @php
-                        $ctr += 1;
+                        $ctr = 1;
                     @endphp
                 @endif
 
