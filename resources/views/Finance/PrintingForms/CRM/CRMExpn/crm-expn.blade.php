@@ -1,5 +1,4 @@
 <!doctype html>
-
 <html lang="en">
 <meta charset="UTF-8">
 <title>{{ $header['pdf_name'] }} </title>
@@ -46,10 +45,10 @@
             // initialize
             $tempArName = '';
             $tempcontYear = '';
+            $totalCtr = 0;
+            $rowcounter = 0;
             $t_BegBal = $t_CaBegBal = $t_ReBegBal = $t_TrBegBal = $t_UpBegBal = $t_DwBegBal = $t_SJ = $t_CrjCs = $t_CrjFp = $t_CrjDp = $t_CrjInst = $t_AdjEntry = $t_CaBalAmt = $t_EndBal = 0;
             $g_BegBal = $g_CaBegBal = $g_ReBegBal = $g_TrBegBal = $g_UpBegBal = $g_DwBegBal = $g_SJ = $g_CrjCs = $g_CrjFp = $g_CrjDp = $g_CrjInst = $g_AdjEntry = $g_CaBalAmt = $g_EndBal = 0;
-            $totalCtr = 0;
-            $ctr = 0;
         @endphp
 
         <table style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
@@ -60,12 +59,19 @@
                     $xArName = $xarr[0];
                     $xcontYear = $xarr[1];
                     $xDevCost = $xarr[2];
+                    $ctr = 0;
                     $disctr = count($myarray[$xdisarr]);
 
                     $sub_BegBal = $sub_CaBegBal = $sub_ReBegBal = $sub_TrBegBal = $sub_UpBegBal = $sub_DwBegBal = $sub_SJ = $sub_CrjCs = $sub_CrjFp = $sub_CrjDp = $sub_CrjInst = $sub_AdjEntry = $sub_CaBalAmt = $sub_EndBal = 0;
                 @endphp
 
                 @if ($tempArName != $xArName && $totalCtr > 0)
+                    @if ($rowcounter >= 28 && $rowcounter != 0)
+                        @include('Finance.PrintingForms.CRM.components.expn-header-page-cut', [
+                            'header' => $header,
+                        ])
+                        @php $rowcounter = 0 @endphp
+                    @endif
                     <tr>
                         <td colspan='2'></td>
                         <td colspan='15'>
@@ -102,23 +108,27 @@
 
                     @php
                         $t_BegBal = $t_CaBegBal = $t_ReBegBal = $t_TrBegBal = $t_UpBegBal = $t_DwBegBal = $t_SJ = $t_CrjCs = $t_CrjFp = $t_CrjDp = $t_CrjInst = $t_AdjEntry = $t_CaBalAmt = $t_EndBal = 0;
-                        $ctr += 6; // add 4
+                        $rowcounter += 6;
                     @endphp
                 @endif
 
                 @if ($tempArName != $xArName)
-                    @if ($ctr == 0)
-                        @php
-                            $tempArName = $xArName;
-                            $ctr = 1;
-                        @endphp
-                        <tr>
-                            <td colspan='17' align='left'><u><b>{{ $xArName }}</b></u></td>
-                        </tr>
+                    @if ($rowcounter == 0)
+                        @php $tempArName = $xArName; @endphp
                     @endif
+                    <tr>
+                        <td colspan='17' align='left'><u><b>{{ $xArName }}</b></u></td>
+                    </tr>
                 @endif
 
                 @if ($disctr > 0)
+                    @if ($tempcontYear != $xcontYear && $tempcontYear != '' && $rowcounter != 0)
+                        @include('Finance.PrintingForms.CRM.components.expn-header-page-cut', [
+                            'header' => $header,
+                        ])
+                        @php $rowcounter = 0 @endphp
+                    @endif
+
                     <tr>
                         <td colspan="17">
                             <b>CONTRACT YEAR: {{ $xcontYear }} | DEVELOPMENT COST:
@@ -126,9 +136,6 @@
                             </b>
                         </td>
                     </tr>
-                    @php
-                        $ctr += 1;
-                    @endphp
                 @endif
 
                 @if (!empty($myarray[$xdisarr]))
@@ -152,6 +159,7 @@
                             $xCaBalAmt = $rowcontract['CaBalAmt'] ? $rowcontract['CaBalAmt'] : 0;
                             $xEndBal = $rowcontract['EndBal'] ? $rowcontract['EndBal'] : 0;
                             $xContStatus = $rowcontract['ContStatus'];
+                            $rowcounter += $xContStatus ? 2 : 1;
 
                             $sub_BegBal += +$xBegBal;
                             $sub_CaBegBal += +$xCaBegBal;
@@ -216,14 +224,8 @@
                             <td width=21mm align='right'>{{ $xAdjEntry ? number_format($xAdjEntry, 2) : '-' }}</td>
                             <td width=21mm align='right'>{{ $xCaBalAmt ? number_format($xCaBalAmt, 2) : '-' }}</td>
                             <td width=21mm align='right'>{{ $xEndBal ? number_format($xEndBal, 2) : '-' }}</td>
-                            <td width=21mm align='left'>{{ $xContStatus . $ctr }}</td>
+                            <td width=21mm align='left'>{{ $xContStatus }}</td>
                         </tr>
-                        @if ($ctr >= 28)
-                            @include('Finance.PrintingForms.CRM.components.expn-header-page-cut', [
-                                'header' => $header,
-                            ])
-                            @php $ctr = 0 @endphp
-                        @endif
 
                         @if ($ctr >= $disctr)
                             <tr>
@@ -275,8 +277,15 @@
 
                             @php
                                 $sub_BegBal = $sub_CaBegBal = $sub_ReBegBal = $sub_TrBegBal = $sub_UpBegBal = $sub_DwBegBal = $sub_SJ = $sub_CrjCs = $sub_CrjFp = $sub_CrjDp = $sub_CrjInst = $sub_AdjEntry = $sub_CaBalAmt = $sub_EndBal = 0;
-                                $ctr += 2;
+                                $rowcounter += 3;
                             @endphp
+                        @endif
+
+                        @if ($rowcounter >= 28 && $rowcounter != 0)
+                            @include('Finance.PrintingForms.CRM.components.expn-header-page-cut', [
+                                'header' => $header,
+                            ])
+                            @php $rowcounter = 0 @endphp
                         @endif
 
                         @php
@@ -290,6 +299,13 @@
                     $tempArName = $xArName;
                 @endphp
             @endforeach
+
+            @if ($rowcounter >= 24 && $rowcounter != 0)
+                @include('Finance.PrintingForms.CRM.components.expn-header-page-cut', [
+                    'header' => $header,
+                ])
+                @php $rowcounter = 0 @endphp
+            @endif
 
             <tr>
                 <td colspan='2'></td>
