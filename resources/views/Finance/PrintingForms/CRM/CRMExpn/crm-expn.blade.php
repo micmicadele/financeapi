@@ -38,7 +38,7 @@
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        @include('Finance.PrintingForms.CRM.Branch.components.expn-header-main', [
+        @include('Finance.PrintingForms.CRM.components.expn-header-main', [
             'header' => $header,
         ])
 
@@ -221,7 +221,7 @@
                         </tr>
 
                         @if ($ctr > 24)
-                            @include('Finance.PrintingForms.CRM.Branch.components.expn-header-page-cut', [
+                            @include('Finance.PrintingForms.CRM.components.expn-header-page-cut', [
                                 'header' => $header,
                             ])
 

@@ -2771,7 +2771,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.CRM.Branch.CRMPrint1.crm-print-1',
+            'Finance.PrintingForms.CRM.CRMPrint1.crm-print-1',
             ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
         )->setPaper('folio', 'landscape');
         return $pdf->stream($pdfile);
@@ -3339,7 +3339,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         // ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.CRM.Branch.CRMPrint3.crm-print-3',
+            'Finance.PrintingForms.CRM.CRMPrint3.crm-print-3',
             [
                 'header' => $header, 'areaarray' => $areaarray, 'yeararray' => $yeararray,
                 'combinearray' => $combinearray, 'myarray1' => $myarray1,
@@ -3563,7 +3563,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         // return ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.CRM.Branch.CRMExpn.crm-expn',
+            'Finance.PrintingForms.CRM.CRMExpn.crm-expn',
             ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
         )->setPaper('folio', 'landscape');
         return $pdf->stream($pdfile);
@@ -3853,7 +3853,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.CRM.Branch.CRMPrint4.crm-print-4',
+            'Finance.PrintingForms.CRM.CRMPrint4.crm-print-4',
             ['header' => $header, 'crjchk' => $crjchkExist == true ? $crjchk : '', 'arrsl' => $arrsl]
         )->setPaper('letter', 'landscape');
         return $pdf->stream($pdfile);
@@ -4023,7 +4023,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             $header['footer_remarks'] = $footerremarks;
 
             $pdf = Pdf::loadView(
-                'Finance.PrintingForms.CRM.Branch.CRMPrint2.crm-print-2',
+                'Finance.PrintingForms.CRM.CRMPrint2.crm-print-2',
                 ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
             )->setPaper('folio', 'landscape');
             return $pdf->stream($pdfile);
@@ -5101,7 +5101,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         // return ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.CRM.Branch.CRMEPI.crm-epi',
+            'Finance.PrintingForms.CRM.CRMEPI.crm-epi',
             ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
         )->setPaper('folio', 'landscape');
         return $pdf->stream($pdfile);

@@ -38,11 +38,11 @@
 <body>
     <page backtop="50mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        @include('Finance.PrintingForms.CRM.Branch.CRMPrint3.body.area-summary')
+        @include('Finance.PrintingForms.CRM.CRMPrint3.body.area-summary')
 
-        @include('Finance.PrintingForms.CRM.Branch.CRMPrint3.body.year-summary')
+        @include('Finance.PrintingForms.CRM.CRMPrint3.body.year-summary')
 
-        @include('Finance.PrintingForms.CRM.Branch.CRMPrint3.body.combine-summary')
+        @include('Finance.PrintingForms.CRM.CRMPrint3.body.combine-summary')
 
         @include('Finance.components.page-footer', ['footer_remarks' => $header['footer_remarks']])
 

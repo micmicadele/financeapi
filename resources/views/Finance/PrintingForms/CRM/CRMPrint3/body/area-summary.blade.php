@@ -1,6 +1,6 @@
 {{-- myarray1 --}}
 @if (count($areaarray) > 0 && count($myarray1) > 0)
-    @include('Finance.PrintingForms.CRM.Branch.components.crm3-header-main', [
+    @include('Finance.PrintingForms.CRM.components.crm3-header-main', [
         'header' => $header,
     ])
 

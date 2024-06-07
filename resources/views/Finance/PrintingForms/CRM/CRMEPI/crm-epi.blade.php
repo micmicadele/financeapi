@@ -38,7 +38,7 @@
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        @include('Finance.PrintingForms.CRM.Branch.components.epi-header-main', [
+        @include('Finance.PrintingForms.CRM.components.epi-header-main', [
             'header' => $header,
         ])
 
@@ -51,8 +51,7 @@
             $g_EpiEndBal = $g_EpiCaBalAmt = $g_EpiAdj = $g_EpiInst = $g_EpiDp = $g_EpiFp = $g_EpiCs = $g_EpiSJ = $g_EpiCaBegBal = $g_EpiBegBal = 0;
         @endphp
 
-        <table
-            style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
+        <table style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
             @foreach ($areaarray as $rowarea)
                 @php
                     $xdisarr = $rowarea['disarr'];
@@ -200,7 +199,7 @@
                     </tr>
 
                     @if ($ctr > 24)
-                        @include('Finance.PrintingForms.CRM.Branch.components.epi-header-page-cut', [
+                        @include('Finance.PrintingForms.CRM.components.epi-header-page-cut', [
                             'header' => $header,
                         ])
 

@@ -19,7 +19,7 @@
         $tCombine_epi_BegBal = $tCombine_epi_CaBegBal = $tCombine_epi_ReBegBal = $tCombine_epi_TrBegBal = $tCombine_epi_UpBegBal = $tCombine_epi_DwBegBal = $tCombine_epi_SJ = $tCombine_epi_CrjCs = $tCombine_epi_CrjFp = $tCombine_epi_CrjDp = $tCombine_epi_CrjInst = $tCombine_epi_AdjEntry = $tCombine_epi_CaBalAmt = $tCombine_epi_EndBal = 0;
     @endphp
 
-    @include('Finance.PrintingForms.CRM.Branch.components.crm3-header-main', [
+    @include('Finance.PrintingForms.CRM.components.crm3-header-main', [
         'header' => $header,
     ])
 

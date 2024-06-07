@@ -38,7 +38,7 @@
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        @include('Finance.PrintingForms.CRM.Branch.components.crm2-header-main', [
+        @include('Finance.PrintingForms.CRM.components.crm2-header-main', [
             'header' => $header,
         ])
 
@@ -108,7 +108,7 @@
                         $ctr += 7;
                     @endphp
 
-                    @include('Finance.PrintingForms.CRM.Branch.components.crm2-header-page-cut', [
+                    @include('Finance.PrintingForms.CRM.components.crm2-header-page-cut', [
                         'header' => $header,
                     ])
                     @php $ctr = 0 @endphp
@@ -214,7 +214,7 @@
                         </tr>
 
                         @if ($ctr > 26)
-                            @include('Finance.PrintingForms.CRM.Branch.components.crm2-header-page-cut', [
+                            @include('Finance.PrintingForms.CRM.components.crm2-header-page-cut', [
                                 'header' => $header,
                             ])
                             @php $ctr = 0 @endphp
