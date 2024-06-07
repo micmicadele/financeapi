@@ -50,4 +50,4 @@
 
 </div>
 
-<table style="font-size:9px; position:relative; width:300mm; height:7mm; left:0mm; top:15mm;">
+<table style="font-size:10px; position:relative; width:300mm; height:7mm; left:0mm; top:15mm;">
