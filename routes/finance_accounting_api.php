@@ -81,7 +81,7 @@ Route::group(
         Route::post('/unpost', [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
         Route::post('/crjprint', [CashReceiptsJournalCtrl::class, 'crjprint']);
 
-        Route::get('/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1']); //crmprint2
-        Route::get('/print/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_print']); //crmprint2
+        Route::get('/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_data']); //crjprint1
+        Route::get('/print/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_pdf']); //crjprint1
     }
 );
