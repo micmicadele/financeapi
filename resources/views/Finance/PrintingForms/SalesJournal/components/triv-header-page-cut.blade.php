@@ -9,14 +9,18 @@
          </tr>
      </table>
  </div>
+
  <div style="page-break-after: always; "></div>
+
  <div
      style="position:absolute; width:15mm; height:8mm; left:0mm; top:-15mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
  </div>
+
  <div
      style="text-align:left; position:absolute; width:250mm; height:8mm; left:16mm; top:-15mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:20px;">
      &nbsp;&nbsp;&nbsp;<b>SALES JOURNAL</b>
  </div>
+
  <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:-8mm;">
      <img src="eg_logo.png" width=250 height=70 />
  </div>
