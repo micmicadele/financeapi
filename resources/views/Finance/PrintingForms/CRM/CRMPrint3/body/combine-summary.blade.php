@@ -19,7 +19,7 @@
         $tCombine_epi_BegBal = $tCombine_epi_CaBegBal = $tCombine_epi_ReBegBal = $tCombine_epi_TrBegBal = $tCombine_epi_UpBegBal = $tCombine_epi_DwBegBal = $tCombine_epi_SJ = $tCombine_epi_CrjCs = $tCombine_epi_CrjFp = $tCombine_epi_CrjDp = $tCombine_epi_CrjInst = $tCombine_epi_AdjEntry = $tCombine_epi_CaBalAmt = $tCombine_epi_EndBal = 0;
     @endphp
 
-    @include('Finance.PrintingForms.CRM.Branch.components.crm3-header-main', [
+    @include('Finance.PrintingForms.CRM.components.crm3-header-main', [
         'header' => $header,
     ])
 
@@ -53,21 +53,21 @@
                     $CrjCs += $xCrjCs;
                     $tCombine_lot_CrjFp += $xCrjFp;
                     $tCombine_lot_CrjDp += $xCrjDp;
-                    $tCombine_lot_xType = $rowcontract['Type'] ?? '';
-                    $xBegBal = $rowcontract['BegBal'] ?? 0;
-                    $xCaBegBal = $rowcontract['CaBegBal'] ?? 0;
-                    $xReBegBal = $rowcontract['ReBegBal'] ?? 0;
-                    $xTrBegBal = $rowcontract['TrBegBal'] ?? 0;
-                    $xUpBegBal = $rowcontract['UpBegBal'] ?? 0;
-                    $xDwBegBal = $rowcontract['DwBegBal'] ?? 0;
-                    $xSJ = $rowcontract['SJ'] ?? 0;
-                    $xCrjCs = $rowcontract['CrjCs'] ?? 0;
-                    $xCrjFp = $rowcontract['CrjFp'] ?? 0;
-                    $xCrjDp = $rowcontract['CrjDp'] ?? 0;
-                    $xCrjInst = $rowcontract['CrjInst'] ?? 0;
-                    $xAdjEntry = $rowcontract['AdjEntry'] ?? 0;
-                    $xCaBalAmt = $rowcontract['CaBalAmt'] ?? 0;
-                    $xEndBal = $rowcontract['EndBal'] ?? 0;
+                    $tCombine_lot_xType = floatval($rowcontract['Type']) ?? '';
+                    $xBegBal = floatval($rowcontract['BegBal']) ?? 0;
+                    $xCaBegBal = floatval($rowcontract['CaBegBal']) ?? 0;
+                    $xReBegBal = floatval($rowcontract['ReBegBal']) ?? 0;
+                    $xTrBegBal = floatval($rowcontract['TrBegBal']) ?? 0;
+                    $xUpBegBal = floatval($rowcontract['UpBegBal']) ?? 0;
+                    $xDwBegBal = floatval($rowcontract['DwBegBal']) ?? 0;
+                    $xSJ = floatval($rowcontract['SJ']) ?? 0;
+                    $xCrjCs = floatval($rowcontract['CrjCs']) ?? 0;
+                    $xCrjFp = floatval($rowcontract['CrjFp']) ?? 0;
+                    $xCrjDp = floatval($rowcontract['CrjDp']) ?? 0;
+                    $xCrjInst = floatval($rowcontract['CrjInst']) ?? 0;
+                    $xAdjEntry = floatval($rowcontract['AdjEntry']) ?? 0;
+                    $xCaBalAmt = floatval($rowcontract['CaBalAmt']) ?? 0;
+                    $xEndBal = floatval($rowcontract['EndBal']) ?? 0;
 
                     $gCombine_BegBal += $xBegBal;
                     $gCombine_CaBegBal += $xCaBegBal;

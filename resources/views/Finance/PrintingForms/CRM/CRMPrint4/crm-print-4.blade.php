@@ -2,7 +2,6 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-{{-- crmprint4 --}}
 <title>{{ $header['pdf_name'] }}</title>
 
 <head>
@@ -46,7 +45,8 @@
     @endphp
 
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
-        @include('Finance.PrintingForms.CRM.components.checker-header-main', [
+
+        @include('Finance.PrintingForms.CRM.components.crm4-header-main', [
             'header' => $header,
         ])
 
@@ -61,26 +61,7 @@
                     $TrivEndBal = $row['TrivEndBal'];
                     $difflot = $row['difflot'];
                     $diffplan = $row['diffplan'];
-
-                    $rowcounter++;
                 @endphp
-
-                <tr>
-                    <td width="80mm" align='left'>{{ $contno }}</td>
-                    <td width="30mm" align='right'>{{ number_format($RunBal, 2) }}</td>
-                    <td width="30mm" align='right'>{{ number_format($RunBalTriv, 2) }}</td>
-                    <td width="30mm" align='right'>{{ number_format($EndBal, 2) }}</td>
-                    <td width="30mm" align='right'>{{ number_format($TrivEndBal, 2) }}</td>
-                    <td width="30mm" align='right'>{{ number_format($difflot, 2) }}</td>
-                    <td width="30mm" align='right'>{{ number_format($diffplan, 2) }}</td>
-                </tr>
-
-                @if ($rowcounter == 30)
-                    @include('Finance.PrintingForms.CRM.components.checker-header-page-cut', [
-                        'header' => $header,
-                    ])
-                    @php $rowcounter = 1 @endphp
-                @endif
 
                 @php
                     $tRunBal += $RunBal;
@@ -100,12 +81,12 @@
             </tr>
             <tr>
                 <td width="80mm" align='right'><b>TOTAL</b></td>
-                <td width="30mm" align='right'><b>{{ number_format($tRunBal, 2) }}</b></td>
-                <td width="30mm" align='right'><b>{{ number_format($tRunBalTriv, 2) }}</b></td>
-                <td width="30mm" align='right'><b>{{ number_format($tEndBal, 2) }}</b></td>
-                <td width="30mm" align='right'><b>{{ number_format($tTrivEndBal, 2) }}</b></td>
-                <td width="30mm" align='right'><b>{{ number_format($tdifflot, 2) }}</b></td>
-                <td width="30mm" align='right'><b>{{ number_format($tdiffplan, 2) }}</b></td>
+                <td width="30mm" align='right'><b>{{ $tRunBal ? number_format($tRunBal, 2) : '-' }}</b></td>
+                <td width="30mm" align='right'><b>{{ $tRunBalTriv ? number_format($tRunBalTriv, 2) : '-' }}</b></td>
+                <td width="30mm" align='right'><b>{{ $tEndBal ? number_format($tEndBal, 2) : '-' }}</b></td>
+                <td width="30mm" align='right'><b>{{ $tTrivEndBal ? number_format($tTrivEndBal, 2) : '-' }}</b></td>
+                <td width="30mm" align='right'><b>{{ $tdifflot ? number_format($tdifflot, 2) : '-' }}</b></td>
+                <td width="30mm" align='right'><b>{{ $tdiffplan ? number_format($tdiffplan, 2) : '-' }}</b></td>
             </tr>
 
             @php
@@ -113,7 +94,7 @@
             @endphp
 
             <tr>
-                <td>
+                <td colspan="7">
                     <hr />
                 </td>
             </tr>
@@ -123,7 +104,7 @@
                 </td>
             </tr>
             <tr>
-                <td colspan="7">
+                <td colspan="7" style="text-align: justify">
                     <p>{{ $parts[1] }}</p>
                 </td>
             </tr>

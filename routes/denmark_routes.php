@@ -5,6 +5,8 @@ use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\OutstandingBala
 use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting1Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting2Ctrl;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting3Ctrl;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 
 use Illuminate\Support\Facades\Route;
@@ -49,10 +51,12 @@ Route::group(
             Route::group(
                 ['prefix' => '/print'],
                 function () {
-
+                Route::get('/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrintingCtrl::class, 'SJPrint']);
                 Route::get('/first/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting1Ctrl::class, 'SJPrint']);
                 Route::get('/triv/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'Trivantage']);
                 Route::get('/lotList/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'LotList']);
+                Route::get('/second/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'SJPrint']);
+                Route::get('/third/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting3Ctrl::class, 'SJPrint']);
             }
             );
 

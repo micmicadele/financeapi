@@ -20,8 +20,9 @@
  <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:-8mm;">
      <img src="eg_logo.png" width=250 height=70 />
  </div>
- </div>
+
  <br />
+
  <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:-5mm; font-size:12px;">
      <b>{{ strtoupper($header['branch_details']->BrLoc) }}</b> <br />
      <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
