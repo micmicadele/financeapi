@@ -28,16 +28,16 @@ class SJPrinting2Ctrl extends Controller
         $details->jv_number = date("Y-m", strtotime($date_to)) . "-02";
 
         //report header 
-        $header = (array)
-        [
-            'branch_details' => $libraries->getBranchDetails($branch_code),
-            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-        ];
+        $header = (array) 
+            [
+                'branch_details' => $libraries->getBranchDetails($branch_code),
+                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+            ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
         if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-            $header['period_covered'] = 'For the month of ' .  $details->month;
+            $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
         $no_data = $this->checkSJHead($details, $branch_code);
@@ -245,7 +245,7 @@ class SJPrinting2Ctrl extends Controller
                     $lot_details = $this->getLotDetails($area_id, $unique_id, $sale_type);
 
                     if (!empty($lot_details)) {
-                  
+
                         $no_of_lots = intval($lot_details->no_of_lots);
                         $contract_price = round(floatval($lot_details->total_amount));
                         $document_fee = round(floatval($lot_details->document_fee));
@@ -279,14 +279,90 @@ class SJPrinting2Ctrl extends Controller
             }
         }
     }
-
-    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, $list = '')
+    public function checkDataPerType($dateFrom, $dateTo, $branch_code, $sale_type, $type, $array_key)
     {
-        $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
+        ///Cash
+        if ($array_key == 'CASH') {
+            $sj_head = SalesJournalHead::select('uid')
+                ->where('brcode', $branch_code)
+                ->whereBetween('contdate', [$dateFrom, $dateTo])
+                ->where('epi', 0)
+                ->get()
+                ->toArray();
+            $area_gp = areaGPR::where('brcode', $branch_code)
+                ->where('bookcode', $branch_code)
+                ->where('expansion', 1)
+                ->distinct()
+                ->pluck('areaid')
+                ->toArray();
 
-        $triv_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'triv');
+            $lots = SalesJournalLot::whereIn('headuid', $sj_head)
+                ->where('areaid', $area_gp)
+                ->where('saletype', 1)
+                ->pluck('headuid')
+                ->toArray();
 
-        if (!empty($triv_installment) > 0) {
+
+            $sj_triv = SalesJournalTrivantage::select('headuid')
+                ->whereIn('headuid', $lots)
+                ->where('saletype', 1)
+                ->first();
+
+            return $lots;
+        }
+
+        //INSTALLMENT
+        if ($sale_type == 'INSTALLMENT') {
+            $sj_head = SalesJournalHead::select('uid')
+                ->where('brcode', $branch_code)
+                ->whereBetween('contdate', [$dateFrom, $dateTo])
+                ->get()
+                ->toArray();
+
+            $lots = SalesJournalLot::select('headuid')
+                ->whereIn('headuid', $sj_head)
+                ->where('saletype', $sale_type)
+                ->first();
+
+            $triv = SalesJournalTrivantage::select('headuid')
+                ->whereIn('headuid', $sj_head)
+                ->where('saletype', $sale_type)
+                ->first();
+        }
+
+        ///COMPLETE
+        if ($sale_type == 'COMPLETE') {
+            $sj_head = SalesJournalHead::select('uid')
+                ->where('brcode', $branch_code)
+                ->whereBetween('contdate', [$dateFrom, $dateTo])
+                ->get()
+                ->toArray();
+
+            $lots = SalesJournalLot::select('headuid')
+                ->whereIn('headuid', $sj_head)
+                ->where('saletype', $sale_type)
+                ->first();
+
+            $triv = SalesJournalTrivantage::select('headuid')
+                ->whereIn('headuid', $sj_head)
+                ->where('saletype', $sale_type)
+                ->first();
+        }
+        if ((!empty($lots) && $type == 'lots') || (!empty($triv) && $type == 'triv')) {
+            return $sj_head;
+        } else {
+            return [];
+        }
+    }
+    public function fetchTrivantageByType($dateFrom, $dateTo, $branch_code, $sale_type, $final_array, $list)
+    {
+        $array_key = $list != '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
+
+        $triv_installment = $this->checkDataPerType($dateFrom, $dateTo, $branch_code, $sale_type, 'triv', $array_key);
+
+        return response()->json($triv_installment);
+        ///CASH TYPE
+        if (!empty($triv_installment->original) > 0 && $array_key == 'CASH') {
             $triv_data = SalesJournalHead::select(
                 'uid as id',
                 'buyer',
@@ -340,6 +416,156 @@ class SJPrinting2Ctrl extends Controller
                     $base_array->sales = $sales;
 
                     $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
+                }
+            }
+        }
+    }
+
+    ///TO BE REFACTOR
+    public function Trivantage($date_from, $date_to, $branch_code, $user_id)
+    {
+
+        $sj_head = SalesJournalHead::where('brcode', $branch_code)
+            ->whereBetween('contdate', [$date_from, $date_to])
+            ->where('epi', 0)
+            ->pluck('uid')
+            ->toArray();
+
+        $area_gp = areaGPR::where('brcode', $branch_code)
+            ->where('bookcode', $branch_code)
+            ->distinct()
+            ->pluck('areaid')
+            ->toArray();
+
+        $lots = SalesJournalLot::whereIn('headuid', $sj_head)
+            ->whereIn('areaid', $area_gp)
+            ->pluck('headuid')
+            ->toArray();
+
+
+        $sj_triv = SalesJournalTrivantage::whereIn('headuid', $lots)
+            ->first();
+
+        if (!empty($sj_triv) > 0) {
+            $rstriv = SalesJournalHead::where('brcode', $branch_code)
+                ->whereBetween('contdate', [$date_from, $date_to])
+                ->where('ep1', 0)
+                ->where('uid', $lots)
+                ->orderBy('contno')
+                ->get();
+
+            if (count($rstriv) > 0) {
+                foreach ($rstriv as $row) {
+                    $head_uid = $row->uid;
+                    $buyer = $row->buyer;
+                    $contract_date = $row->contract_date;
+                    $contract_number = $row->contract_number;
+                    $remarks = '';
+
+
+                    $base_array = (object) [
+                        'contract_date' => $contract_date,
+                        'contract_number' => $contract_number,
+                        'buyer' => $buyer,
+                        'sales' => '',
+                        'remarks' => $remarks,
+                    ];
+
+                    if ($buyer == 'CANCELLED') {
+                        continue;
+                    }
+
+                    $rsdetail = SalesJournalTrivantage::select(
+                        DB::raw('SUM(planprice) as plan_price'),
+                        DB::raw('SUM(sales) as sales')
+                    )
+                        ->where('headuid', $head_uid)
+                        ->first();
+                    $plan_price = is_null($rsdetail->plan_price) ? 0 : round(floatval($rsdetail->plan_price), 2);
+                    $sales = round(floatval($rsdetail->sales), 2);
+
+                    if (($plan_price) > 0) {
+                        $plan_price = round(floatval($rsdetail->plan_price), 2);
+                        $sales = round(floatval($rsdetail->sales), 2);
+
+                        $base_array->doc_fee = $plan_price;
+                        $base_array->sales = $sales;
+                    }
+                }
+            }
+        }
+    }
+
+    public function LotList($date_from, $date_to, &$final_array, $branch_code, $user_id, $list = '', $sale_type)
+    {
+        $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
+
+        $sj_head = SalesJournalHead::where('brcode', $branch_code)
+            ->whereBetween('contdate', [$date_from, $date_to])
+            ->where('epi', 0)
+            ->pluck('uid')
+            ->toArray();
+        $area_gpr = areaGPR::where('brcode', $branch_code)
+            ->where('bookcode', '<>', $branch_code)
+            ->distinct()
+            ->pluck('areaid')
+            ->toArray();
+
+        $rschk = SalesJournalLot::whereIn('headuid', $sj_head)
+            ->whereIn('areaid', $area_gpr)
+            ->first();
+
+        if (count($rschk) > 0) {
+            $rsarea = SalesJournalLot::select('areaid', 'areaname')
+                ->where('headuid', $sj_head)
+                ->where('areaid', $area_gpr)
+                ->orderBy('areaname')
+                ->get();
+
+            foreach ($rsarea as $row) {
+                $area_id = $row->areaid;
+                $area_name = $row->areaname;
+                $area_lot = 0;
+                $area_contrec = 0;
+                $area_docfee = 0;
+                $area_pcf = 0;
+                $area_sales = 0;
+                $brname = "";
+
+
+                $rslot = SalesJournalLot::select('areaid', 'areaname')
+                    ->where('headuid', $sj_head)
+                    ->where('areaid', $area_id)
+                    ->orderBy('contno')
+                    ->get();
+
+                if (count($rslot) > 0) {
+                    foreach ($rslot as $row1) {
+                        $unique_id = $row1->uid;
+                        $contract_date = substr($row1->contdate, 0, 10);
+                        $contract_number = $row1->contno;
+                        $buyer = trim($row1->buyer);
+                        $previous_contract_number = $row1->prevcn;
+                        $previous_lots = $row1->prevlots == 0 ? '' : $row1->prevlots;
+                        $previous_contract_price = $row1->prevcp == 0 ? '' : $row1->prevcp;
+                        $remarks = '';
+
+                        $base_array = (object) [
+                            'contract_date' => $contract_date,
+                            'contract_number' => $contract_number,
+                            'buyer' => $buyer,
+                            'no_of_lots' => '',
+                            'lot_price' => '',
+                            'doc_fee' => '',
+                            'pcf' => '',
+                            'sales' => '',
+                            'remarks' => $remarks,
+                        ];
+                        if ($buyer == 'CANCELLED') {
+                            $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                            continue;
+                        }
+                    }
                 }
             }
         }
