@@ -128,6 +128,7 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
     Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
     Route::get('/first/{dateFrom}/{dateTo}/{branch_code}/{sale_type}/{final_array}/{list}', [SJPrinting2Ctrl::class, 'fetchTrivantageByType']);
+    Route::get('/second/{dateFrom}/{dateTo}/{year}/{branch_code}/{sale_type}/{final_array}/{list}/{arr_jv}', [SJPrinting2Ctrl::class, 'fetchLotsByType']);
     Route::get('/lotList/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'LotList']);
 });
 
