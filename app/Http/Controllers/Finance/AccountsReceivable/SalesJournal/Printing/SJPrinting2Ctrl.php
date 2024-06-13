@@ -7,8 +7,10 @@ use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Helpers\Utiliti
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\SalesJournalHead;
+use App\Models\Finance\SalesJournalJv;
 use App\Models\Finance\SalesJournalLot;
 use App\Models\Finance\SalesJournalTrivantage;
+use App\Models\Finance\SalesJournalEntry;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,8 +78,8 @@ class SJPrinting2Ctrl extends Controller
     }
 
     public function checkDataLots(
-        $dateFrom,
-        $dateTo,
+        $date1,
+        $date2,
         $branch_code,
         $expansion,
         $epi,
@@ -87,7 +89,7 @@ class SJPrinting2Ctrl extends Controller
     ) {
 
         $sj_head = SalesJournalHead::where('brcode', $branch_code)
-            ->whereBetween('contdate', [$dateFrom, $dateTo])
+            ->whereBetween('contdate', [$date1, $date2])
             ->where('epi', $epi)
             ->pluck('uid')
             ->toArray();
@@ -116,7 +118,7 @@ class SJPrinting2Ctrl extends Controller
         }
     }
 
-    public function getLots($dateFrom, $dateTo, $branch_code, $area_id, $sale_type, $epi, $array_key)
+    public function getLots($date1, $date2, $branch_code, $area_id, $sale_type, $epi, $array_key)
     {
 
         $sj_lot = SalesJournalLot::select('headuid')
@@ -126,7 +128,7 @@ class SJPrinting2Ctrl extends Controller
             ->toArray();
 
         $lot_data = SalesJournalHead::where('brcode', $branch_code)
-            ->whereBetween('contdate', [$dateFrom, $dateTo])
+            ->whereBetween('contdate', [$date1, $date2])
             ->where('epi', $epi)
             ->whereIn('uid', $sj_lot)
             ->orderBy('contno')
@@ -145,7 +147,7 @@ class SJPrinting2Ctrl extends Controller
         //         ->toArray();
 
         // $lot_data = SalesJournalHead::where('brcode', $branch_code)
-        //     ->whereBetween('contdate', [$dateFrom, $dateTo])
+        //     ->whereBetween('contdate', [$date1, $date2])
         //     ->where('epi', $epi)
         //     ->whereIn('uid', $sj_lot)
         //     ->orderBy('contno')
@@ -165,9 +167,9 @@ class SJPrinting2Ctrl extends Controller
         return $lot_details;
     }
 
-    public function getLotDetails($area_id, $head_uid, $sale_type)
+    public function getLotDetails($area_id, $head_uid, $sale_type, $array_key)
     {
-        $lot_data = SalesJournalLot::select(
+        $lot_data = $array_key != 'COMPLETE' ? SalesJournalLot::select(
             DB::raw('SUM(nolots) as no_of_lots'),
             DB::raw('SUM(amount) as total_amount'),
             DB::raw('SUM(docfee) as document_fee'),
@@ -177,16 +179,27 @@ class SJPrinting2Ctrl extends Controller
             ->where('headuid', $head_uid)
             ->where(DB::raw('cast(areaid as int)'), '=', $area_id)
             ->where('saletype', $sale_type)
-            ->first();
+            ->first()
+            :
+            SalesJournalLot::select(
+                DB::raw('SUM(nolots) as no_of_lots'),
+                DB::raw('SUM(amount) as total_amount'),
+                DB::raw('SUM(docfee) as document_fee'),
+                DB::raw('SUM(pcf) as perpetual_care_fee'),
+                DB::raw('SUM((amount - pcf) - docfee) as net_amount'),
+            )
+                ->where('headuid', $head_uid)
+                ->where(DB::raw('cast(areaid as int)'), '=', $area_id)
+                ->first();
 
         return $lot_data;
     }
 
-    public function fetchLotsByType($dateFrom, $dateTo, $year, $branch_code, $sale_type, $final_array, $list = '', $arr_jv)
+    public function fetchLotsByType($date1, $date2, $year, $branch_code, $sale_type, $final_array, $list, $arr_jv)
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
-
-        $lots_installment = $this->checkDataLots($dateFrom, $dateTo, $branch_code, 1, 0, 'lots', $array_key, $sale_type)->getData();
+        // return response()->json($array_key);
+        $lots_installment = $this->checkDataLots($date1, $date2, $branch_code, 1, 0, 'lots', $array_key, $sale_type)->getData();
 
         if (!empty($lots_installment) > 0) {
             $final_array = [];
@@ -208,7 +221,7 @@ class SJPrinting2Ctrl extends Controller
                     $dev_cost = 3000;
                     $total_lots = 0;
 
-                    $inst_lots = $this->getLots($dateFrom, $dateTo, $branch_code, $area_id, $sale_type, 0, $array_key);
+                    $inst_lots = $this->getLots($date1, $date2, $branch_code, $area_id, $sale_type, 0, $array_key);
 
                     $dev_cost_set = areaGPR::select('devcost')
                         ->where('brcode', $branch_code)
@@ -280,7 +293,7 @@ class SJPrinting2Ctrl extends Controller
                         }
 
                         //Lots
-                        $lot_details = $this->getLotDetails($area_id, $unique_id, $sale_type);
+                        $lot_details = $this->getLotDetails($area_id, $unique_id, $sale_type, $array_key);
 
                         if (!empty($lot_details)) {
 
@@ -306,15 +319,19 @@ class SJPrinting2Ctrl extends Controller
 
                             $final_array['LOT'][$array_key][$area_name][] = $base_array;
                         }
-                    }
+                        $arr_jv[] = [
+                            'area_id' => $area_id,
+                            'no_of_lots' => $total_lots,
+                            'type' => $array_key,
+                            'dev_cost' => $dev_cost,
 
-                    $arr_jv = [
-                        'area_id' => $area_id,
-                        'no_of_lots' => $total_lots,
-                        'type' => $array_key,
-                        'dev_cost' => $dev_cost,
-                    ];
+                        ];
+                        if (!empty($arr_jv)) {
+                            $final_array['arrentry'] = $arr_jv;
+                        }
+                    }
                 }
+                return $final_array;
             }
             if ($array_key == 'COMPLETE') {
                 foreach ($lot_areas as $area) {
@@ -322,7 +339,7 @@ class SJPrinting2Ctrl extends Controller
                     $area_name = trim($area->name);
                     $total_lots = 0;
 
-                    $inst_lots = $this->getLots($dateFrom, $dateTo, $branch_code, $area_id, $sale_type, 0, $array_key);
+                    $inst_lots = $this->getLots($date1, $date2, $branch_code, $area_id, $sale_type, 0, $array_key);
 
                     foreach ($inst_lots as $data) {
                         $unique_id = $data->uid;
@@ -394,7 +411,7 @@ class SJPrinting2Ctrl extends Controller
                         }
 
                         //Lots
-                        $lot_details = $this->getLotDetails($area_id, $unique_id, $sale_type);
+                        $lot_details = $this->getLotDetails($area_id, $unique_id, $sale_type, $array_key);
 
                         if (!empty($lot_details)) {
 
@@ -422,23 +439,25 @@ class SJPrinting2Ctrl extends Controller
                         }
                     }
 
-                    $arr_jv = [
+                    $arr_jv[] = [
                         'area_id' => $area_id,
                         'no_of_lots' => $total_lots,
                         'type' => $array_key,
-
                     ];
+                    if (!empty($arr_jv)) {
+                        $final_array['arrentry'] = $arr_jv;
+                    }
                 }
+                return $final_array;
             }
-            return response()->json($final_array);
         }
     }
-    public function checkDataPerType($dateFrom, $dateTo, $branch_code, $sale_type, $type, $array_key)
+    public function checkDataPerType($date1, $date2, $branch_code, $sale_type, $type, $array_key)
     {
         ///Cash
         if ($array_key == 'CASH') {
             $sj_head = SalesJournalHead::where('brcode', $branch_code)
-                ->whereBetween('contdate', [$dateFrom, $dateTo])
+                ->whereBetween('contdate', [$date1, $date2])
                 ->where('epi', 0)
                 ->pluck('uid')
                 ->toArray();
@@ -467,7 +486,7 @@ class SJPrinting2Ctrl extends Controller
         //INSTALLMENT
         if ($array_key == 'INSTALLMENT') {
             $sj_head = SalesJournalHead::where('brcode', $branch_code)
-                ->whereBetween('contdate', [$dateFrom, $dateTo])
+                ->whereBetween('contdate', [$date1, $date2])
                 ->where('epi', 0)
                 ->pluck('uid')
                 ->toArray();
@@ -498,7 +517,7 @@ class SJPrinting2Ctrl extends Controller
 
             $sj_head = SalesJournalHead::select('uid')
                 ->where('brcode', $branch_code)
-                ->whereBetween('contdate', [$dateFrom, $dateTo])
+                ->whereBetween('contdate', [$date1, $date2])
                 ->where('epi', 0)
                 ->pluck('uid')
                 ->toArray();
@@ -529,14 +548,12 @@ class SJPrinting2Ctrl extends Controller
         //     return [];
         // }
     }
-    public function fetchTrivantageByType($dateFrom, $dateTo, $branch_code, $sale_type = 1, $final_array, $list = '')
+    public function fetchTrivantageByType($date1, $date2, $branch_code, $sale_type, $final_array, $list)
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : 'CASH') : 'COMPLETE';
-
-        $triv_installment = $this->checkDataPerType($dateFrom, $dateTo, $branch_code, $sale_type, 'triv', $array_key);
+        $triv_installment = $this->checkDataPerType($date1, $date2, $branch_code, $sale_type, 'triv', $array_key);
         $inst_total_contrec = 0;
         $inst_total_sales = 0;
-        $trivtypes = "";
         ///CASH TYPE or INSTALLMENT TYPE
         if (!empty($triv_installment) > 0 && ($array_key == 'CASH' || $array_key == 'INSTALLMENT')) {
             $final_array = [];
@@ -548,11 +565,11 @@ class SJPrinting2Ctrl extends Controller
 
             )
                 ->where('brcode', $branch_code)
-                ->whereBetween('contdate', [$dateFrom, $dateTo])
+                ->whereBetween('contdate', [$date1, $date2])
                 ->orderBy('contno')
                 ->get();
             if (count($triv_data) > 0) {
-
+                $trivtypes = '';
                 foreach ($triv_data as $triv) {
                     $head_uid = $triv->id;
                     $contract_date = $triv->contract_date;
@@ -578,7 +595,8 @@ class SJPrinting2Ctrl extends Controller
 
                     $triv_plan_details = SalesJournalTrivantage::select(
                         DB::raw('SUM(planprice) as plan_price'),
-                        DB::raw('SUM(sales) as sales')
+                        DB::raw('SUM(sales) as sales'),
+                        DB::raw('MAX(trivtype) as trivtype')
                     )
                         ->where('headuid', $head_uid)
                         ->where('saletype', $sale_type)
@@ -589,6 +607,7 @@ class SJPrinting2Ctrl extends Controller
                     $sales = is_null($triv_plan_details->sales) ? 0 : round(floatval($triv_plan_details->sales), 2);
 
                     if ($plan_price > 0) {
+                        $trivtypes = $triv_plan_details->trivtype;
                         $base_array = (object) [
                             'contract_date' => $contract_date,
                             'contract_number' => $contract_number,
@@ -599,12 +618,12 @@ class SJPrinting2Ctrl extends Controller
                             'pcf' => '',
                             'sales' => $sales,
                             'remarks' => $remarks,
+                            'triv' => $trivtypes,
                         ];
 
                         $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
                     }
                 }
-
                 $arrentry[] = [
                     "contrec" => $inst_total_contrec,
                     "docfee" => 0,
@@ -619,7 +638,7 @@ class SJPrinting2Ctrl extends Controller
                     $final_array['arrentry'] = $arrentry;
                 }
 
-                return response()->json($final_array);
+                return $final_array;
             }
         }
 
@@ -633,7 +652,7 @@ class SJPrinting2Ctrl extends Controller
 
             )
                 ->where('brcode', $branch_code)
-                ->whereBetween('contdate', [$dateFrom, $dateTo])
+                ->whereBetween('contdate', [$date1, $date2])
                 ->orderBy('contno')
                 ->get();
             if (count($triv_data) > 0) {
@@ -685,10 +704,9 @@ class SJPrinting2Ctrl extends Controller
                 $final_array['TRIVANTAGE']['COMPLETE']['total_contrec'] = $inst_total_contrec;
                 $final_array['TRIVANTAGE']['COMPLETE']['total_sales'] = $inst_total_sales;
 
-                return response()->json($final_array);
+                return $final_array;
             }
         }
-
     }
 
     public function LotList($date_from, $date_to, &$final_array, $branch_code, $user_id, $list = '', $sale_type)
@@ -763,6 +781,280 @@ class SJPrinting2Ctrl extends Controller
                     }
                 }
             }
+        }
+    }
+    //SJ ENTRIES
+
+    //JUANS LIFE
+    public function sjEntry($date1, $date2, $branch_code, $sale_type, $final_array, $list)
+    {
+        $sjentry = "";
+        $juanslife = 0;
+        $juancount = 0;
+        $juanremit = 0;
+        $juanincome = 0;
+
+        $area_gpr = areaGPR::where('brcode', $branch_code)
+            ->where('bookcode', $branch_code)
+            ->distinct()
+            ->pluck('areaid')
+            ->toArray();
+        $sj_lot =
+            SalesJournalLot::where('areaid', $area_gpr)
+                ->pluck('headuid')
+                ->toArray();
+
+        $jl = SalesJournalHead::
+            where('brcode', $branch_code)
+            ->select('juanslife')
+            ->whereBetween('contdate', [$date1, $date2])
+            ->where('epi', 0)
+            ->whereIn('uid', $sj_lot)
+            ->sum(DB::raw('juanslife * 12'));
+
+        $jlc = SalesJournalHead::where('juanslife', '>', 0)
+            ->where('brcode', $branch_code)
+            ->whereBetween('contdate', [$date1, $date2])
+            ->where('epi', 0)
+            ->whereIn('uid', $sj_lot)
+            ->count('juanslife');
+
+        $juanslife = is_null($jl) ? 0 : round(floatval($jl), 2);
+        $juancount = is_null($jlc) ? 0 : intval($jlc);
+        $juanincome = round(90 * $juancount, 2);
+        $juanremit = $juanslife - $juanincome;
+
+        $arrsj = [
+            ["acctcode" => "100 200-01", "acctname" => "CONTRACTS RECEIVABLE LOT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 200-02", "acctname" => "CONTRACTS RECEIVABLE PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 200-03", "acctname" => "CONTRACTS RECEIVABLE PLUS", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 200-04", "acctname" => "CONTRACTS RECEIVABLE CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 200-05", "acctname" => "CONTRACTS RECEIVABLE ENTOMBMENT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 500-10", "acctname" => "PREPAID INSURANCE - JUAN`S LIFE", "debit" => $juanslife, "credit" => 0],
+            ["acctcode" => "200 1400", "acctname" => "RESERVE FOR PERPETUAL CARE FUND", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 600-32", "acctname" => "DUE TO ETERNAL PLANS INC JUAN`S LIFE", "debit" => 0, "credit" => $juanremit],
+            ["acctcode" => "400 100-01", "acctname" => "INSTALLMENT SALES - LOT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-02", "acctname" => "INSTALLMENT SALES - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-03", "acctname" => "INSTALLMENT SALES - PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-04", "acctname" => "INSTALLMENT SALES - ENTOMBMENT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-05", "acctname" => "CASH SALES - LOT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-06", "acctname" => "CASH SALES - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-07", "acctname" => "CASH SALES - PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 400-30", "acctname" => "MISCELLANEOUS INCOME - JUAN`S LIFE", "debit" => 0, "credit" => $juanincome]
+        ];
+        ///NOT FINAL 
+        ///TODO: ADD LOT ENTRY
+        $lotEntry = $this->fetchTrivantageByType($date1, $date2, $branch_code, $sale_type, $final_array, $list = '');
+        $arrentry = $lotEntry['arrentry'];
+        $payType = $lotEntry['arrentry'][0]['payfor'];
+        $trivtypes = $lotEntry['arrentry'][0]['triv'];
+        $totaldebit = 0;
+        $totalcredit = 0;
+
+        // foreach ($arrentry as $row) {
+        //     if ($row['payfor'] == 'lot') {
+        //         foreach ($arrsj as $myrow) {
+        //             if ($myrow['acctcode'] == "100 200-01") {
+        //                 $myrow['debit'] = round(floatval($myrow['debit']), 2) + round(floatval($row['contrec']), 2) + round(floatval($row['docfee']), 2);
+        //                 return $myrow["debit"];
+        //             }
+        //             if (trim($myrow["acctcode"]) == "200 1400") {
+        //                 $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["pcf"]), 2);
+        //                 return $myrow["credit"];
+        //             }
+        //         }
+        //         if (trim($row["type"]) == "installment") {
+        //             foreach ($arrsj as &$myrow) {
+        //                 if (trim($myrow["acctcode"]) == "400 100-01") {
+        //                     $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
+        //                 }
+        //             }
+        //             return $myrow["credit"];
+        //         }
+        //         if (trim($row["type"]) == "CASH") {
+        //             foreach ($arrsj as &$myrow) {
+        //                 if (trim($myrow["acctcode"]) == "400 100-05") {
+        //                     $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
+        //                 }
+        //             }
+        //         }
+        //         return [$myrow["credit"], $myrow["debit"]];
+        //     }
+        //     if ($row['payfor'] == 'plan') {
+        //         foreach ($arrsj as $myrow) {
+        //             if ($trivtypes == "TRIVANTAGE GOLD") {
+        //                 if ($myrow['acctcode'] == "100 200-06") {
+        //                     $myrow['debit'] = round(floatval($myrow['debit']), 2) + round(floatval($row['contrec']), 2) + round(floatval($row['docfee']), 2);
+        //                 }
+        //             } else {
+        //                 if ($myrow['acctcode'] == "100 200-02") {
+        //                     $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
+        //                 }
+        //             }
+        //             if (trim($myrow['acctcode']) == "200 1400") {
+        //                 $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["pcf"]), 2);
+        //             }
+        //         }
+        //         if (trim($row['type']) == 'INSTALLMENT') {
+        //             foreach ($arrsj as $myrow) {
+        //                 if (trim($myrow['acctcode']) == '400 100-03') {
+        //                     $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
+        //                 }
+        //             }
+        //         }
+        //         if (trim($row['type']) == 'CASH') {
+        //             foreach ($arrsj as $myrow) {
+        //                 if (trim($myrow['acctcode']) == '400 100-07') {
+        //                     $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
+        //                 }
+        //             }
+        //         }
+        //         return [$myrow["credit"], $myrow["debit"]];
+        //     }
+        // }
+
+        foreach ($arrsj as $row) {
+            $acctcode = $row['acctcode'];
+            $acctname = trim($row['acctname']);
+            $debit = round(floatval($row['debit']), 2);
+            $credit = round(floatval($row['credit']), 2);
+
+            $totaldebit += $debit;
+            $totalcredit += $credit;
+
+            if ($debit == 0) {
+                $cdebit = '';
+            } else {
+                $cdebit = number_format($debit, 2);
+                if ($credit == 0)
+                    $ccredit = "";
+                else {
+                    $ccredit = number_format($credit, 2);
+                }
+                return response()
+                    ->json([$debit, $credit]);
+                if ($debit != 0 || $credit != 0) {
+                    if ($branch_code == '') {
+                        $bc = $branch_code;
+                    } else {
+                        $bc = $branch_code;
+                    }
+                    // SalesJournalEntry::insert([
+                    //     'brcode' => $branch_code,
+                    //     'bookcode' => $bc,
+                    //     'acctcode' => $acctcode,
+                    //     'acctname' => $acctname,
+                    //     'debit' => $debit,
+                    //     'credit' => $credit,
+                    //     'date1' => $date1,
+                    //     'date2' => $date2,
+                    //     'posted' => 1,
+                    // ]);
+                    // DB::commit();
+                    return response()
+                        ->json(['message' => "You have successfully added new details!"]);
+                }
+            }
+        }
+    }
+
+    //SJ ENTRIES
+
+    //JUANS LIFE
+    public function jvEntry($date1, $date2, $branch_code, $year, $sale_type, $final_array, $list)
+    {
+        $sjentry = "";
+        $juanslife = 0;
+        $juancount = 0;
+        $juanremit = 0;
+        $juanincome = 0;
+        $totaldevcost = 0;
+        $arr_jv = [
+            ["acctcode" => "400 100-01", "acctname" => "INSTALLMENT SALES - LOT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-02", "acctname" => "INSTALLMENT SALES - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-03", "acctname" => "INSTALLMENT SALES - PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-04", "acctname" => "INSTALLMENT SALES - ENTOMBMENT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-05", "acctname" => "CASH SALES - LOT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-06", "acctname" => "CASH SALES - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-07", "acctname" => "CASH SALES - PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 600-03", "acctname" => "DEVELOPMENT COST - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 600-04", "acctname" => "DEVELOPMENT COST - ENTOMBMENT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-02", "acctname" => "UNREALIZED GROSS PROFIT PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-03", "acctname" => "UNREALIZED GROSS PROFIT PLUS", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-04", "acctname" => "UNREALIZED GROSS PROFIT CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-05", "acctname" => "UNREALIZED GROSS PROFIT ENTOMBMENT", "debit" => 0, "credit" => 0]
+        ];
+        $jv_arr = [];
+        $lotEntry = $this->fetchLotsByType($date1, $date2, $year, $branch_code, $sale_type, $final_array, $list = '', $jv_arr);
+        // return response()->json($lotEntry['arrentry']);
+        foreach ($lotEntry['arrentry'] as $row) {
+            $totaldevcost += floatval($row['no_of_lots']) * round(floatval($row['dev_cost']), 2);
+        }
+
+        $arr_jv[] = array("acctcode" => "100 600-02", "acctname" => "DEVELOPMENT COST - LOTS", "debit" => 0, "credit" => $totaldevcost);
+        $totalsales1 = 0;
+        $totalsales2 = 0;
+        ///NOT FINAL 
+        ///TODO: ADD LOT ENTRY
+        $lotEntry = $this->fetchTrivantageByType($date1, $date2, $branch_code, $sale_type, $final_array, $list = '');
+        $arrentry = $lotEntry['arrentry'];
+        // return response()->json($lotEntry['arrentry']);
+
+        foreach ($arrentry as $row) {
+            ///LOT
+            ///TODO: CHECK LOY payfor
+            if (trim($row['payfor']) == 'lot') {
+                if (trim($row["type"]) == "INSTALLMENT") {
+                    foreach ($arr_jv as $myrow) {
+                        if (trim($myrow['acctcode']) == "400 100-01") {
+                            $myrow['debit'] = round(floatval($myrow['debit']), 2) + round(floatval($row['sales']), 2);
+                            $totalsales1 += round(floatval($row['sales']), 2);
+                        }
+                    }
+                }
+                if (trim($row['type']) == 'CASH') {
+                    foreach ($arr_jv as $myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-05") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales1 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+            }
+            ///PLAN
+            if (trim($row['payfor']) == 'plan') {
+                if (trim($row["type"]) == "INSTALLMENT") {
+                    foreach ($arr_jv as $myrow) {
+                        if (trim($myrow['acctcode']) == "400 100-03") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales2 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+                if (trim($row['type']) == 'CASH') {
+                    foreach ($arr_jv as $myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-07") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales2 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+            }
+        }
+        $unrealized_gp = $totalsales1 - $totaldevcost;
+        return response()->json($totalsales1);
+    }
+    //Remove
+    public function Remove($brcode, $date1, $date2, $begmonth, $endmonth, $bookcode)
+    {
+        if ($date1 == $begmonth && $date2 == $endmonth) {
+            $rschecking = SalesJournalEntry::where('brcode', $brcode)
+                ->where('bookcode', $bookcode)
+                ->where('date1', $date1)
+                ->where('date2', $date2)
+                ->where('posted', 1)
+                ->first();
+            return response()->json($rschecking);
         }
     }
 }
