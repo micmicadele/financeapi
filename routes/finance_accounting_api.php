@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting2Ctrl;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting4Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\CRM\Printing\CRMPrint3Ctrl;
@@ -132,6 +133,7 @@ Route::group(['prefix' => 'fs'], function () {
     Route::get('/sjEntry/{dateFrom}/{dateTo}/{branch_code}/{sale_type}/{final_array}/{list}', [SJPrinting2Ctrl::class, 'sjEntry']);
     Route::get('/jvEntry/{dateFrom}/{dateTo}/{branch_code}/{year}/{sale_type}/{final_array}/{list}', [SJPrinting2Ctrl::class, 'jvEntry']);
     Route::get('/lotList/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'LotList']);
+    Route::get('/printSJ/{dateFrom}/{dateTo}/{branch_code}', [SJPrinting4Ctrl::class, 'print']);
 });
 Route::group(
     ['prefix' => 'crj'],
