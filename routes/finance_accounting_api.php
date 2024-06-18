@@ -47,6 +47,8 @@ Route::group(
                 Route::get('/crm-print-8/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint8']);  //crmprint8
             }
         );
+        // other contract
+        Route::get('/crm-other-contract/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'otherContract']);  //crmprint4 working
 
         Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBrach']);
         Route::post('/expansion', [ContractReceivableMonitoringCtrl::class, 'expansionCRM']);
