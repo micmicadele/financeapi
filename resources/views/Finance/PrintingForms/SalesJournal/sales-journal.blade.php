@@ -45,7 +45,7 @@
 <body>
 
     @php
-        $total_rows = 0;
+        $row_count = 0;
 
         $previous_key = '';
     @endphp
@@ -68,7 +68,7 @@
             <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
                 @if ($current_key !== $previous_key && $previous_key !== '')
                     @php
-                        $total_rows = 1;
+                        $row_count = 1;
                     @endphp
                     <div style="page-break-after:always;"></div>
                 @endif
@@ -103,6 +103,8 @@
                             $total_doc_fee = 0;
                             $total_pcf = 0;
                             $total_sales = 0;
+
+                            $total_rows = count($lots);
                         @endphp
 
                         @foreach ($lots as $lot)
@@ -140,7 +142,9 @@
                                 <td align='right' width="25mm">
                                     {{ $lot->sales > 0 ? number_format($lot->sales, 2) : '-' }}
                                 </td>
-                                <td align='left' width="30mm">{{ $lot->remarks }}</td>
+                                <td align='left' width="30mm">
+                                    {{ $lot->remarks }}
+                                </td>
                             </tr>
                             @php
 
@@ -151,12 +155,12 @@
                                 $total_sales += $lot->sales > 0 ? $lot->sales : 0;
 
                                 // total rows
-                                $total_rows += 1;
+                                $row_count += 1;
                             @endphp
 
-                            @if ($total_rows >= 26)
+                            @if ($row_count > 24 && $total_rows != 24)
                                 @php
-                                    $total_rows = 1;
+                                    $row_count = 1;
                                 @endphp
 
                                 {{-- end table --}}
@@ -208,7 +212,7 @@
         $total_group_pcf += $total_pcf;
         $total_group_sales += $total_sales;
 
-        $total_rows += 3;
+        $row_count += 3;
     @endphp
     {{-- end area loop --}}
     @endforeach
@@ -257,13 +261,13 @@
     @include('Finance.components.page-footer', ['footer_remarks' => ''])
     </page>
     @php
-        $total_rows += 1;
+        $row_count += 1;
         $previous_key = $current_key;
     @endphp
     {{-- end transaction type loop --}}
     @endforeach
     @php
-        $total_rows = 0;
+        $row_count = 0;
     @endphp
     {{-- end all transaction loops --}}
     @endforeach
