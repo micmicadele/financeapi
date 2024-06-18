@@ -24,7 +24,7 @@ class SJPrinting3Ctrl extends Controller
         set_time_limit(0);
 
         $brcode = $request->brcode;
-        $date1 =  $request->date_from;
+        $date1 = $request->date_from;
         $date2 = $request->date_to;
         $begmonth = date("m/d/Y", strtotime(date("m", strtotime($date1)) . "/1/" . date("Y", strtotime($date1))));
         $endmonth = date("m/t/Y", strtotime($date1));
@@ -47,8 +47,10 @@ class SJPrinting3Ctrl extends Controller
             ->get();
 
 
-        if ($date1 == $begmonth && $date2 == $endmonth) $thisperiod = "For the month of " . $monthof;
-        else $thisperiod = "Covered Period: " . $period;
+        if ($date1 == $begmonth && $date2 == $endmonth)
+            $thisperiod = "For the month of " . $monthof;
+        else
+            $thisperiod = "Covered Period: " . $period;
 
         $arrentry = [];
         $arrjvent = [];
