@@ -2,7 +2,8 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>{{ strtoupper($header['branch_details']->BrLoc) }} | SALES JOURNAL - {{ strtoupper($header['period_covered']) }}
+<title>{{ strtoupper($header['branch_details']->BrLoc) }} |
+    {{ $header['title'] . ' - ' . strtoupper($header['period_covered']) }}
 </title>
 
 <head>

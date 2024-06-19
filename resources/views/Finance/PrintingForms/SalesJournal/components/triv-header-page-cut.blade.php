@@ -1,14 +1,5 @@
  {{-- add footer --}}
- <div style="position: fixed; bottom: 0px; left: 0px; top:185mm; right: 0px;">
-     <table style='width: 100%;'>
-         <tr style="border-top: solid 1px #A7A7A7;">
-             <td style='text-align: left; width: 50%; font-size:9px;'><b>Run date:<?php echo date('j-F Y h:i a'); ?></b>
-             </td>
-             <td style='text-align: right; width: 50%; font-size:9px;'><strong class="page-number"></strong>
-             </td>
-         </tr>
-     </table>
- </div>
+ @include('Finance.components.page-footer', ['footer_remarks' => ''])
 
  <div style="page-break-after: always; "></div>
 
@@ -18,7 +9,7 @@
 
  <div
      style="text-align:left; position:absolute; width:250mm; height:8mm; left:16mm; top:-15mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:20px;">
-     &nbsp;&nbsp;&nbsp;<b>SALES JOURNAL</b>
+     &nbsp;&nbsp;&nbsp;<b>{{ $header['title'] }}</b>
  </div>
 
  <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:-8mm;">

@@ -5,7 +5,7 @@
       </div>
       <div
           style="text-align:left; position:absolute; width:250mm; height:8mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:20px;">
-          &nbsp;&nbsp;&nbsp;<b>SALES JOURNAL</b>
+          &nbsp;&nbsp;&nbsp;<b>{{ $header['title'] }}</b>
       </div>
       <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:8mm;">
           <img src="eg_logo.png" width=250 height=70 />
