@@ -19,13 +19,13 @@ class SJPrinting3Ctrl extends Controller
 
 
     //--SJ PRINT 3
-    public function print(Request $request)
+    public function SJPrint($date_from, $date_to, $branch_code, $UserID)
     {
         set_time_limit(0);
 
-        $brcode = $request->brcode;
-        $date1 = $request->date_from;
-        $date2 = $request->date_to;
+        $brcode = $branch_code;
+        $date1 = $date_from;
+        $date2 = $date_to;
         $begmonth = date("m/d/Y", strtotime(date("m", strtotime($date1)) . "/1/" . date("Y", strtotime($date1))));
         $endmonth = date("m/t/Y", strtotime($date1));
         $monthof = date("F Y", strtotime($date1));

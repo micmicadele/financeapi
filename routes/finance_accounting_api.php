@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting2Ctrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting4Ctrl;
+
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingChildCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\CRM\Printing\CRMPrint3Ctrl;
@@ -128,12 +130,15 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/addEntry', [GeneralLedgerTransaction::class, 'addEntry']);
     Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
     Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
+
+    //SJ
     Route::get('/first/{dateFrom}/{dateTo}/{branch_code}/{sale_type}/{final_array}/{list}', [SJPrinting2Ctrl::class, 'fetchTrivantageByType']);
     Route::get('/second/{dateFrom}/{dateTo}/{year}/{branch_code}/{sale_type}/{final_array}/{list}/{arr_jv}', [SJPrinting2Ctrl::class, 'fetchLotsByType']);
     Route::get('/sjEntry/{dateFrom}/{dateTo}/{branch_code}/{sale_type}/{final_array}/{list}', [SJPrinting2Ctrl::class, 'sjEntry']);
     Route::get('/jvEntry/{dateFrom}/{dateTo}/{branch_code}/{year}/{sale_type}/{final_array}/{list}', [SJPrinting2Ctrl::class, 'jvEntry']);
     Route::get('/lotList/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'LotList']);
-    Route::get('/printSJ/{dateFrom}/{dateTo}/{branch_code}', [SJPrinting4Ctrl::class, 'print']);
+    Route::get('/printSJMother/{dateFrom}/{dateTo}/{branch_code}', [SJPrintingMotherCtrl::class, 'print']);
+    Route::get('/printSJChild/{dateFrom}/{dateTo}/{branch_code}', [SJPrintingChildCtrl::class, 'print']);
 });
 Route::group(
     ['prefix' => 'crj'],

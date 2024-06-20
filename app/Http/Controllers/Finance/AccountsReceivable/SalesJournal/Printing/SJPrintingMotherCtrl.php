@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\SalesJournalHead;
+use App\Models\Finance\SalesJournalJv;
 use App\Models\Finance\SalesJournalLot;
 use App\Models\Finance\SalesJournalTrivantage;
 use App\Models\Libraries\PIS\LBBranch;
@@ -14,17 +15,17 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\MockObject\Stub\ReturnReference;
 
 
-final class SJPrinting4Ctrl extends Controller
+final class SJPrintingMotherCtrl extends Controller
 {
     // --SJ PRINT 4
-    public function print($date_from, $date_to, $brcode)
+    public function SJPrint($date_from, $date_to, $brcode)
     {
         set_time_limit(0);
 
-        $date1 = $date_from;
-        $date2 = $date_to;
-        $begmonth = date("m/d/Y", strtotime(date("m", strtotime($date1)) . "/1/" . date("Y", strtotime($date1))));
-        $endmonth = date("m/t/Y", strtotime($date1));
+        $date1 = date("m/d/Y", strtotime($date_from));
+        $date2 = date("m/d/Y", strtotime($date_to));
+        $begmonth = date("m/d/Y", strtotime(date("m", strtotime($date_from)) . "/1/" . date("Y", strtotime($date_from))));
+        $endmonth = date("m/t/Y", strtotime($date_to));
         $monthof = date("F Y", strtotime($date1));
         $period = $date1 == $date2 ? $date1 : $date1 . " - " . $date2;
         $dis_jvno = date("Y-m", strtotime($date1)) . "-02";
@@ -183,29 +184,27 @@ final class SJPrinting4Ctrl extends Controller
                             $inst_total_pcf += $newpcf;
                             $inst_total_sales += $newsales;
 
-                            $arrjvent[] = [
-                                "contrec" => $newcp,
-                                "docfee" => $newdocfee,
-                                "pcf" => $newpcf,
-                                "sales" => $newsales,
-                                "type" => "installment",
-                                "payfor" => $payfor1,
-                                "triv" => ""
-                            ];
+                            // $arrjvent[] = [
+                            //     "contrec" => $newcp,
+                            //     "docfee" => $newdocfee,
+                            //     "pcf" => $newpcf,
+                            //     "sales" => $newsales,
+                            //     "type" => "installment",
+                            //     "payfor" => $payfor1,
+                            //     "triv" => ""
+                            // ];
                         }
                     }
                     $arrnolots[] = [
-                        "contrec" => $inst_total_contrec,
-                        "docfee" => $inst_total_docfee,
-                        "pcf" => $inst_total_pcf,
-                        "sales" => $inst_total_sales,
+                        "areaid" => $areaid,
+                        "nolots" => $inst_area_lot,
                         "type" => "installment",
-                        "payfor" => "lot",
-                        "triv" => ""
+                        "devcost" => $devcost
                     ];
                 }
                 $arrentry[] = [
                     "contrec" => $inst_total_contrec,
+                    "nolots" => $inst_area_lot,
                     "docfee" => $inst_total_docfee,
                     "pcf" => $inst_total_pcf,
                     "sales" => $inst_total_sales,
@@ -228,7 +227,6 @@ final class SJPrinting4Ctrl extends Controller
                 $inst_total_contrec = 0;
                 $inst_total_sales = 0;
                 $trivtypes = "";
-
                 $rstriv = SalesJournalHead::where('brcode', $brcode)
                     ->whereBetween('contdate', [$date1, $date2])
                     ->where('epi', 0)
@@ -273,7 +271,7 @@ final class SJPrinting4Ctrl extends Controller
                         $arrtrivplan = [];
 
                         foreach ($rs11 as $row11) {
-                            if ($trivtypes == "") {
+                            if (empty($trivtypes)) {
                                 $trivtypes = trim(strtoupper($row11->trivtype));
                             }
 
@@ -302,16 +300,6 @@ final class SJPrinting4Ctrl extends Controller
                     }
                 }
                 $arrentry[] = [
-                    "contrec" => $inst_total_contrec,
-                    "docfee" => 0,
-                    "pcf" => 0,
-                    "sales" => $inst_total_sales,
-                    "type" => "installment",
-                    "payfor" => "plan",
-                    "triv" => $trivtypes
-                ];
-
-                $arrjvent[] = [
                     "contrec" => $inst_total_contrec,
                     "docfee" => 0,
                     "pcf" => 0,
@@ -521,7 +509,6 @@ final class SJPrinting4Ctrl extends Controller
                             if ($trivtypes == "") {
                                 $trivtypes = trim(strtoupper($row11->trivtype));
                             }
-
                             $arrtrivplan[] = [
                                 "trivtype" => $row11->trivtype,
                                 "planprice" => $row11->planprice,
@@ -737,9 +724,9 @@ final class SJPrinting4Ctrl extends Controller
         $juancount = 0;
         $juanremit = 0;
         $juanincome = 0;
-
+        $halfcount = 0;
         //-- Juan's life
-        $juanslife = SalesJournalHead::where('brcode', $brcode)
+        $rs = SalesJournalHead::where('brcode', $brcode)
             ->whereBetween('contdate', [$date1, $date2])
             ->where('epi', 0)
             ->whereIn('uid', function ($query) use ($brcode) {
@@ -759,38 +746,26 @@ final class SJPrinting4Ctrl extends Controller
                             ->where('expansion', 1);
                     });
             })
-            ->sum(DB::raw('juanslife * 12'));
+            ->get(['juanslife', 'term']);
 
-        $juanslife = is_null($juanslife) ? 0 : round($juanslife, 2);
+        foreach ($rs as $jls) {
+            $jl = is_null($jls->juanslife) ? 0 : round(floatval($jls->juanslife), 2);
+            $term = is_null($jls->term) ? 0 : intval($jls->term);
 
-        // Calculate juanslife count
-        $juancount = SalesJournalHead::where('brcode', $brcode)
-            ->whereBetween('contdate', [$date1, $date2])
-            ->where('epi', 0)
-            ->where('juanslife', '>', 0)
-            ->whereIn('uid', function ($query) use ($brcode) {
-                $query->select('headuid')
-                    ->from('fin_tbl_sjlot')
-                    ->whereNotIn('areaid', function ($innerQuery) use ($brcode) {
-                        $innerQuery->select('areaid')
-                            ->from('fin_tbl_areagpr')
-                            ->where('brcode', $brcode)
-                            ->where('bookcode', '<>', $brcode);
-                    })
-                    ->whereNotIn('areaid', function ($innerQuery) use ($brcode) {
-                        $innerQuery->select('areaid')
-                            ->from('fin_tbl_areagpr')
-                            ->where('brcode', $brcode)
-                            ->where('bookcode', $brcode)
-                            ->where('expansion', 1);
-                    });
-            })
-            ->count();
-
+            if ($jl > 0) {
+                $juancount += 1;
+                if ($term < 12) { // Update for terms less than 12
+                    $halfcount += .5;
+                    $juanslife += ($jl * $term);
+                } else {
+                    $juanslife += ($jl * 12);
+                }
+            }
+        }
+        $rs = null;
         $juancount = is_null($juancount) ? 0 : intval($juancount);
         $juanincome = round(90 * $juancount, 2);
         $juanremit = $juanslife - $juanincome;
-
         $arrsj = [
             ["acctcode" => "100 200-01", "acctname" => "CONTRACTS RECEIVABLE LOT", "debit" => 0, "credit" => 0],
             ["acctcode" => "100 200-02", "acctname" => "CONTRACTS RECEIVABLE PLAN", "debit" => 0, "credit" => 0],
@@ -810,10 +785,9 @@ final class SJPrinting4Ctrl extends Controller
             ["acctcode" => "400 100-07", "acctname" => "CASH SALES - PLAN", "debit" => 0, "credit" => 0],
             ["acctcode" => "400 400-30", "acctname" => "MISCELLANEOUS INCOME - JUAN`S LIFE", "debit" => 0, "credit" => $juanincome]
         ];
-        return response()->json($arrjvent);
-        foreach ($arrjvent as $row) {
-            $trivtypes = trim($row->triv);
-            if (trim($row->payfor == 'lot')) {
+        foreach ($arrentry as $row) {
+            $trivtypes = trim($row['triv']);
+            if (trim($row['payfor'] == 'lot')) {
                 foreach ($arrsj as &$myrow) {
                     if (trim($myrow["acctcode"]) == "100 200-01") {
                         $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
@@ -838,68 +812,198 @@ final class SJPrinting4Ctrl extends Controller
                         }
                     }
                 }
-                if (trim($row["payfor"]) == "crypt") {
-                    foreach ($arrsj as &$myrow) {
-                        if (trim($myrow["acctcode"]) == "100 200-04") {
+            }
+            if (trim($row["payfor"]) == "plan") {
+                foreach ($arrsj as &$myrow) {
+                    if ($trivtypes == "TRIVANTAGE GOLD") {
+                        if (trim($myrow["acctcode"]) == "100 200-06") {
                             $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
                         }
-                        if (trim($myrow["acctcode"]) == "200 1400") {
-                            $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["pcf"]), 2);
+                    } else {
+                        if (trim($myrow["acctcode"]) == "100 200-02") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
                         }
                     }
-                    if (trim($row["type"]) == "installment") {
-                        foreach ($arrsj as &$myrow) {
-                            if (trim($myrow["acctcode"]) == "400 100-02") {
-                                $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
-                                break;
-                            }
-                        }
+                    if (trim($myrow["acctcode"]) == "200 1400") {
+                        $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["pcf"]), 2);
                     }
-                    if (trim($row["type"]) == "cash") {
-                        foreach ($arrsj as &$myrow) {
-                            if (trim($myrow["acctcode"]) == "400 100-06") {
-                                $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
-                                break;
-                            }
+                }
+                if (trim($row["type"]) == "installment") {
+                    foreach ($arrsj as &$myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-03") {
+                            $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
+                            break;
                         }
                     }
                 }
-                if (trim($row["payfor"]) == "plan") {
+                if (trim($row["type"]) == "cash") {
                     foreach ($arrsj as &$myrow) {
-                        if ($trivtypes == "TRIVANTAGE GOLD") {
-                            if (trim($myrow["acctcode"]) == "100 200-06") {
-                                $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
-                                ;
-                            }
-                        } else {
-                            if (trim($myrow["acctcode"]) == "100 200-02") {
-                                $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
-                                ;
-                            }
-                        }
-                        if (trim($myrow["acctcode"]) == "200 1400") {
-                            $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["pcf"]), 2);
-                        }
-                    }
-                    if (trim($row["type"]) == "installment") {
-                        foreach ($arrsj as &$myrow) {
-                            if (trim($myrow["acctcode"]) == "400 100-03") {
-                                $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
-                                break;
-                            }
-                        }
-                    }
-                    if (trim($row["type"]) == "cash") {
-                        foreach ($arrsj as &$myrow) {
-                            if (trim($myrow["acctcode"]) == "400 100-07") {
-                                $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
-                                break;
-                            }
+                        if (trim($myrow["acctcode"]) == "400 100-07") {
+                            $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
+                            break;
                         }
                     }
                 }
             }
         }
+        //-- End SJ Entries
+
+        //-- JV Entries
+        $arr_jv = [
+            ["acctcode" => "400 100-01", "acctname" => "INSTALLMENT SALES - LOT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-02", "acctname" => "INSTALLMENT SALES - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-03", "acctname" => "INSTALLMENT SALES - PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-04", "acctname" => "INSTALLMENT SALES - ENTOMBMENT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-05", "acctname" => "CASH SALES - LOT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-06", "acctname" => "CASH SALES - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-07", "acctname" => "CASH SALES - PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 600-03", "acctname" => "DEVELOPMENT COST - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 600-04", "acctname" => "DEVELOPMENT COST - ENTOMBMENT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-02", "acctname" => "UNREALIZED GROSS PROFIT PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-03", "acctname" => "UNREALIZED GROSS PROFIT PLUS", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-04", "acctname" => "UNREALIZED GROSS PROFIT CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-05", "acctname" => "UNREALIZED GROSS PROFIT ENTOMBMENT", "debit" => 0, "credit" => 0]
+        ];
+
+        $totaldevcost = 0;
+        foreach ($arrnolots as $row) {
+            $totaldevcost += round(floatval($row["nolots"]), 0) * round(floatval($row["devcost"]), 2);
+        }
+        $arr_jv[] = ["acctcode" => "100 600-02", "acctname" => "DEVELOPMENT COST - LOTS", "debit" => 0, "credit" => $totaldevcost];
+        $totalsales1 = 0;
+        $totalsales2 = 0;
+
+        foreach ($arrentry as $row) {
+            if (trim($row["payfor"]) == "lot") {
+                if (trim($row["type"]) == "installment") {
+                    foreach ($arr_jv as &$myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-01") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales1 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+                if (trim($row["type"]) == "cash") {
+                    foreach ($arr_jv as &$myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-05") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales1 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+            }
+            if (trim($row["payfor"]) == "plan") {
+                if (trim($row["type"]) == "installment") {
+                    foreach ($arr_jv as &$myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-03") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales2 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+                if (trim($row["type"]) == "cash") {
+                    foreach ($arr_jv as &$myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-07") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales2 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+            }
+        }
+        $unrealized_gp = $totalsales1 - $totaldevcost;
+        $arr_jv[] = ["acctcode" => "200 400-01", "acctname" => "UNREALIZED GROSS PROFIT LOT", "debit" => 0, "credit" => $unrealized_gp];
+        $dis_trivgold = 0;
+        foreach ($arrtrivplan as $row) {
+            if ($trim(strtoupper($row['trivtype'])) == "TRIVANTAGE GOLD") {
+                $dis_trivgold += round(floatval($row['sales']), 2);
+            }
+            if ($dis_trivgold > 0) {
+                $arr_jv[] = ["acctcode" => "200 600-31", "acctname" => "DUE TO ETERNAL PLANS INC - TRIVANTAGE GOLD", "debit" => 0, "credit" => $dis_trivgold];
+            }
+        }
+        $dis_trivplan = $totalsales2 - $dis_trivgold;
+
+        if ($dis_trivplan > 0) {
+
+            $duetoepi = 0;
+            $ugp_plan = $dis_trivplan;
+            $rstrivgpr = areaGPR::where('brcode', $brcode)
+                ->where('areaname', 'TRIVANTAGE')
+                ->orderBy('nyear')
+                ->first('gpr');
+
+            if ($rstrivgpr->gpr > 0) {
+                $ugp_plan = round($dis_trivplan * $rstrivgpr->gpr, 2);
+            }
+            $rstrivgpr = null;
+            $arr_jv[] = ["acctcode" => "200 400-02", "acctname" => "UNREALIZED GROSS PROFIT PLAN", "debit" => 0, "credit" => $ugp_plan];
+            if ($ugp_plan < $dis_trivplan) {
+                $duetoepi = $dis_trivplan - $ugp_plan;
+                $arr_jv[] = ["acctcode" => "200 300", "acctname" => "DUE TO ETERNAL PLANS INC. - TRIVANTAGE", "debit" => 0, "credit" => $duetoepi];
+            }
+        }
+        $pedeinsert = "yes";
+        if ($date1 == $begmonth && $date2 == $endmonth) {
+            $rschecklang = SalesJournalJv::where('brcode', $brcode)
+                ->where('brcode', $brcode)
+                ->where('expansion', 0)
+                ->where('date1', $date1)
+                ->where('date2', $date2)
+                ->where('posted', 1)
+                ->first();
+            $delete = SalesJournalJv::where('brcode', $brcode)
+                ->where('brcode', $brcode)
+                ->where('expansion', 0)
+                ->where('date1', $date1)
+                ->where('date2', $date2);
+
+            ///Detele
+            // $delete->delete();
+        }
+
+        //CLOSING ENTRY
+
+        $totaldebit = 0;
+        $totalcredit = 0;
+        $credit;
+        foreach ($arr_jv as $row) {
+            $acctcode = $row['acctcode'];
+            $acctname = str_replace("Ñ", "N", utf8_encode($row['acctname']));
+            $debit = round(floatval($row['debit']), 2);
+            $credit = round(floatval($row['credit']), 2);
+            $totaldebit += $debit;
+            $totalcredit += $credit;
+
+            $cdebit = $debit == 0 ? '' : number_format($debit, 2);
+            $ccredit = $credit == 0 ? '' : number_format($credit, 2);
+
+
+            if ($debit != 0 || $credit != 0) {
+                if ($pedeinsert == 'yes') {
+                    if ($date1 == $begmonth && $date2 == $endmonth) {
+
+                        // TODO: insert fucntion 
+                        // SalesJournalJv::insert([
+                        //     'jvnumber' => $dis_jvno,
+                        //     'brcode' => $brcode,
+                        //     'bookcode' => $brcode,
+                        //     'acctcode' => $acctcode,
+                        //     'acctname' => $acctname,
+                        //     'debit' => $debit,
+                        //     'credit' => $credit,
+                        //     'date1' => $date1,
+                        //     'date2' => $date2,
+                        //     'posted' => 1
+                        // ]);
+                        DB::commit();
+                    }
+
+                }
+            }
+        }
+        // return response()->json($ccredit);
+
     }
     public function getCompleteRsTriv($brcode, $date1, $date2)
     {

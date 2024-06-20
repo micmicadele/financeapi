@@ -390,8 +390,6 @@ class GeneralLedgerTransaction extends Controller
     {
         set_time_limit(0);
 
-
-
         // Get Chart of Accounts
         $coaarray = lbCoA::select('acctcode', 'acctname')
             ->orderBy('acctcode')
