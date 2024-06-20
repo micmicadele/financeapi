@@ -395,6 +395,7 @@ class GeneralLedgerTransaction extends Controller
         $coaarray = lbCoA::select('acctcode', 'acctname')
             ->orderBy('acctcode')
             ->distinct()
+            // ->limit(400)
             ->get()
             ->map(function ($item) {
                 $xacctcode = trim($item->acctcode);

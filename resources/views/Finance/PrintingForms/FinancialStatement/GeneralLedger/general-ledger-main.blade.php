@@ -168,7 +168,7 @@
                         </tr>
                     @endif
 
-                    @if ($row_count > 46 && $total_count != 46)
+                    @if ($row_count > 48 && $total_count != 48)
                         @include(
                             'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-page-cut',
                             ['header' => $header]
