@@ -25,16 +25,16 @@ class SJPrinting1Ctrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array)
-        [
-            'branch_details' => $libraries->getBranchDetails($branch_code),
-            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-        ];
+        $header = (array) 
+            [
+                'branch_details' => $libraries->getBranchDetails($branch_code),
+                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+            ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
         if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-            $header['period_covered'] = 'For the month of ' .  $details->month;
+            $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
         $no_data = $helper->checkSJHead($details, $branch_code);
@@ -111,14 +111,20 @@ class SJPrinting1Ctrl extends Controller
             ->where('saletype', '=', $sale_type)
             ->get()
             ->toArray();
+        $chunkSize = 2000;
+        $chunks = array_chunk($sj_lot, $chunkSize);
+        $results = collect();
 
-        $lot_data = SalesJournalHead::where('brcode', $branch_code)
-            ->whereBetween('contdate', [$details->date1, $details->date2])
-            ->whereIn('uid', $sj_lot)
-            ->orderBy('contno')
-            ->get();
+        foreach ($chunks as $chunk) {
+            $lot_data = SalesJournalHead::where('brcode', $branch_code)
+                ->whereBetween('contdate', [$details->date1, $details->date2])
+                ->whereIn('uid', $chunk)
+                ->orderBy('contno')
+                ->get();
 
-        return $lot_data;
+            $results = $results->merge($lot_data);
+        }
+        return $results;
     }
 
     public function getTransactionType($area_id, $head_uid)

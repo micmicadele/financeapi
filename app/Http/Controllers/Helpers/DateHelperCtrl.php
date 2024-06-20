@@ -15,8 +15,8 @@ class DateHelperCtrl extends Controller
         $month = $data->mnth;
 
         //date range (start and end) on chosen month
-        $start_period =  date('Y-m-01', strtotime($year . '-' . $month . '-' . '01'));
-        $end_period =  date('Y-m-t', strtotime($start_period));
+        $start_period = date('Y-m-01', strtotime($year . '-' . $month . '-' . '01'));
+        $end_period = date('Y-m-t', strtotime($start_period));
 
         //return object
         return (object) ['start_period' => $start_period, 'end_period' => $end_period];

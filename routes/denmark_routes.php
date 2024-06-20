@@ -74,6 +74,8 @@ Route::group(
                 Route::get('/lotList/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'LotList']);
                 Route::get('/printSJMother/{dateFrom}/{dateTo}/{branch_code}', [SJPrintingMotherCtrl::class, 'print']);
                 Route::get('/printSJChild/{dateFrom}/{dateTo}/{branch_code}', [SJPrintingChildCtrl::class, 'print']);
+                Route::get('/2/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting3Ctrl::class, 'SJPrintings']);
+
             }
             );
 

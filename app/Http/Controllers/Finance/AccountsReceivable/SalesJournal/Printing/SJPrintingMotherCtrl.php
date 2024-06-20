@@ -184,15 +184,6 @@ final class SJPrintingMotherCtrl extends Controller
                             $inst_total_pcf += $newpcf;
                             $inst_total_sales += $newsales;
 
-                            // $arrjvent[] = [
-                            //     "contrec" => $newcp,
-                            //     "docfee" => $newdocfee,
-                            //     "pcf" => $newpcf,
-                            //     "sales" => $newsales,
-                            //     "type" => "installment",
-                            //     "payfor" => $payfor1,
-                            //     "triv" => ""
-                            // ];
                         }
                     }
                     $arrnolots[] = [
