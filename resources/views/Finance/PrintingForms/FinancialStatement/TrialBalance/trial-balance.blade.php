@@ -38,116 +38,167 @@
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        @include('Finance.PrintingForms.FinancialStatement.TrialBalance.components.print1-header-main', [
-            'header' => $header,
-        ])
+        @include(
+            'Finance.PrintingForms.FinancialStatement.TrialBalance.components.trial-balance-header-main',
+            ['header' => $header]
+        )
 
         @php
             // initialize
             $rowcounter = 0;
-
-            $tRunBal = $tRunBalTriv = $tEndBal = $tTrivEndBal = $tdifflot = $tdiffplan = 0;
+            $tbbdr = $tbbcr = $tebdr = $tebcr = $tcrjdr = $tcrjcr = $tcrbdr = $tcrbcr = $tsjdr = $tsjcr = $tvrbdr = $tvrbcr = $tjvdr = $tjvcr = $total_ebdr_inside = $total_ebcr_inside = 0;
+            $total_data = count($disarray);
         @endphp
 
         <table cellspacing='0' cellpadding='0' style='font-size:9px;'>
             @foreach ($disarray as $row)
+                @php
+                    $c_bbdr = $row['bbdr'] == 0 ? '-' : number_format($row['bbdr']);
+                    $c_bbcr = $row['bbcr'] == 0 ? '-' : number_format($row['bbcr']);
+                    $c_crjdr = $row['crjdr'] == 0 ? '-' : number_format($row['crjdr']);
+                    $c_crjcr = $row['crjcr'] == 0 ? '-' : number_format($row['crjcr']);
+                    $c_crbdr = $row['crbdr'] == 0 ? '-' : number_format($row['crbdr']);
+                    $c_crbcr = $row['crbcr'] == 0 ? '-' : number_format($row['crbcr']);
+                    $c_sjdr = $row['sjdr'] == 0 ? '-' : number_format($row['sjdr']);
+                    $c_sjcr = $row['sjcr'] == 0 ? '-' : number_format($row['sjcr']);
+                    $c_vrbdr = $row['vrbdr'] == 0 ? '-' : number_format($row['vrbdr']);
+                    $c_vrbcr = $row['vrbcr'] == 0 ? '-' : number_format($row['vrbcr']);
+                    $c_jvdr = $row['jvdr'] == 0 ? '-' : number_format($row['jvdr']);
+                    $c_jvcr = $row['jvcr'] == 0 ? '-' : number_format($row['jvcr']);
+                    $c_ebdr = $row['ebdr'] == 0 ? '-' : number_format($row['ebdr']);
+                    $c_ebcr = $row['ebcr'] == 0 ? '-' : number_format($row['ebcr']);
+                @endphp
                 <tr>
-                    <td width='66' align='left'>{{ $row['acctcode'] }}</td>
-                    <td width='172' align='left'>{{ $row['acctname'] }}</td>
-                    <td width='62' align='right'>{{ number_format($row['gl_debit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['gl_credit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['sj_debit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['sj_credit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['crj_debit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['crj_credit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['dv_debit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['dv_credit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['chk_debit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['chk_credit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['jv_debit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['jv_credit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['tdebit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['tcredit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['tbdebit'], 2) }}</td>
-                    <td width='62' align='right'>{{ number_format($row['tbcredit'], 2) }}</td>
+                    <td style="border-bottom:1px solid #eee;">
+                        {{ $row['acctcode'] }} <br /> {{ $row['acctname'] }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_bbdr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_bbcr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_crjdr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_crjcr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_crbdr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_crbcr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_sjdr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_sjcr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_vrbdr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_vrbcr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_jvdr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_jvcr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_ebdr }}
+                    </td>
+                    <td style="border-bottom:1px solid #eee;" width="100" align="right">
+                        {{ $c_ebcr }}
+                    </td>
                 </tr>
-            @endforeach
 
-            @php
-                if ($tgl_debit == 0) {
-                    $tgl_debit = '-';
-                }
-                if ($tgl_credit == 0) {
-                    $tgl_credit = '-';
-                }
-                if ($tsj_debit == 0) {
-                    $tsj_debit = '-';
-                }
-                if ($tsj_credit == 0) {
-                    $tsj_credit = '-';
-                }
-                if ($tcrj_debit == 0) {
-                    $tcrj_debit = '-';
-                }
-                if ($tcrj_credit == 0) {
-                    $tcrj_credit = '-';
-                }
-                if ($tdv_debit == 0) {
-                    $tdv_debit = '-';
-                }
-                if ($tdv_credit == 0) {
-                    $tdv_credit = '-';
-                }
-                if ($tchk_debit == 0) {
-                    $tchk_debit = '-';
-                }
-                if ($tchk_credit == 0) {
-                    $tchk_credit = '-';
-                }
-                if ($tjv_debit == 0) {
-                    $tjv_debit = '-';
-                }
-                if ($tjv_credit == 0) {
-                    $tjv_credit = '-';
-                }
-                if ($ttdebit == 0) {
-                    $ttdebit = '-';
-                }
-                if ($ttcredit == 0) {
-                    $ttcredit = '-';
-                }
-                if ($ttbdebit == 0) {
-                    $ttbdebit = '-';
-                }
-                if ($ttbcredit == 0) {
-                    $ttbcredit = '-';
-                }
-            @endphp
+                @php
+                    $tcrjdr += $row['crjdr'];
+                    $tcrjcr += $row['crjcr'];
+                    $tcrbdr += $row['crbdr'];
+                    $tcrbcr += $row['crbcr'];
+                    $tsjdr += $row['sjdr'];
+                    $tsjcr += $row['sjcr'];
+                    $tvrbdr += $row['vrbdr'];
+                    $tvrbcr += $row['vrbcr'];
+                    $tjvdr += $row['jvdr'];
+                    $tjvcr += $row['jvcr'];
 
-            <tr>
-                <td colspan='18'>
-                    <hr />
-                </td>
-            </tr>
-            <tr>
-                <td colspan=2><b>TOTAL:</b></td>
-                <td width='62' align='right'><b>{{ number_format($tgl_debit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tgl_credit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tsj_debit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tsj_credit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tcrj_debit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tcrj_credit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tdv_debit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tdv_credit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tchk_debit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tchk_credit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tjv_debit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($tjv_credit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($ttdebit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($ttcredit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($ttbdebit, 2) }}</b></td>
-                <td width='62' align='right'><b>{{ number_format($ttbcredit, 2) }}</b></td>
-            </tr>
+                    $tbbdr += $row['bbdr'];
+                    $tbbcr += $row['bbcr'];
+                    $tebdr += $row['ebdr'];
+                    $tebcr += $row['ebcr'];
+
+                    $rowcounter++;
+                @endphp
+
+                @if ($rowcounter > 26 && $total_data != 26)
+                    <tr>
+                        <td colspan=15>
+                            <hr />
+                        </td>
+                    </tr>
+                    <tr style="font-size:10px; font-weight:800;">
+                        <td width="250">SUB-TOTAL</td>
+                        <td width="100" align="right"> {{ number_format($tbbdr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tbbcr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tcrjdr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tcrjcr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tcrbdr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tcrbcr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tsjdr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tsjcr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tvrbdr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tvrbcr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tjvdr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tjvcr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tebdr, 2) }} </td>
+                        <td width="100" align="right"> {{ number_format($tebcr, 2) }} </td>
+                    </tr>
+        </table>
+
+        @include(
+            'Finance.PrintingForms.FinancialStatement.TrialBalance.components.trial-balance-header-main',
+            ['header' => $header]
+        )
+        @php
+            $rowcounter = 0;
+            $tbbdr = $tbbcr = $tebdr = $tebcr = $tcrjdr = $tcrjcr = $tcrbdr = $tcrbcr = $tsjdr = $tsjcr = $tvrbdr = $tvrbcr = $tjvdr = $tjvcr = $total_ebdr_inside = $total_ebcr_inside = 0;
+        @endphp
+        @endif
+        @endforeach
+
+        @php
+            $total_ebdr_inside = $total_bbdr + $total_crjdr + $total_crbdr + $total_sjdr + $total_vrbdr + $total_jvdr;
+            $total_ebcr_inside = $total_bbcr + $total_crjcr + $total_crbcr + $total_sjcr + $total_vrbcr + $total_jvcr;
+        @endphp
+
+        <tr>
+            <td colspan=15>
+                <hr />
+            </td>
+        </tr>
+        <tr style="font-size:10px; font-weight:800;">
+            <td width="250">TOTAL</td>
+            <td width="100" align="right">{{ number_format($total_bbdr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_bbcr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_crjdr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_crjcr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_crbdr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_crbcr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_sjdr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_sjcr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_vrbdr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_vrbcr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_jvdr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_jvcr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_ebdr, 2) }}</td>
+            <td width="100" align="right">{{ number_format($total_ebcr, 2) }}</td>
+        </tr>
         </table>
 
         @include('Finance.components.page-footer', ['footer_remarks' => ''])

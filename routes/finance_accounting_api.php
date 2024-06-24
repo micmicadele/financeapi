@@ -108,6 +108,7 @@ Route::group(
                 Route::get('/crem/extract/{brcode}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'CremTrialBalance']);
                 Route::get('/mortuary/extract/{brcode}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
                 Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
+                Route::get('/print/{brcode}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'print']);
             }
         );
 

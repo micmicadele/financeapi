@@ -19,6 +19,7 @@ use App\Models\Finance\tJvDvHead;
 use App\Models\Finance\tsjhead;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Treasury\DVCheckData;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
@@ -930,7 +931,8 @@ class TrialBalanceCtrl extends Controller
                 }
             }
         }
-        echo json_encode($array_details);
+
+        return $array_details;
     }
 
     public function EgmpcTrialBalance2(Request $request)
@@ -2992,5 +2994,20 @@ class TrialBalanceCtrl extends Controller
                 }
             }
         }
+    }
+
+    public function print()
+    {
+        $head = array();
+        $body = array();
+
+        $period = 'Sample';
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.AccountsReceivable.forwarded-balance.per-emp-forwarded-report',
+            ['header' => $head, 'body' => $body]
+        )->setPaper('letter', 'portrait');
+
+        return $pdf->stream('forwarded-balance_' . $period . ".pdf");
     }
 }

@@ -27,24 +27,25 @@
           <table width="100%" cellspacing='0' border='1' bordercolor='#333333' style='border-top-style:none'>
               <tr>
                   <th width='238' height='8' rowspan='2' style='text-center' bgcolor='#C0C0C0'>
-                      Accounting
-                      Title</th>
-                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>Beginning
-                      Balance</th>
-                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>Sales Journal
+                      Accounting Title
                   </th>
-                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>Cash
-                      Receipts<br />Journal</th>
-                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>Voucher
-                      Register<br />Book</th>
-                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>Check
-                      Register<br />Book</th>
-                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>Journal
-                      Voucher</th>
-                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>Total Balance
+                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>
+                      Beginning Balance
                   </th>
-                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>Ending
-                      Balance</th>
+                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>
+                      CRJ
+                  </th>
+                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>
+                      CRB
+                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>
+                      SJ
+                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>
+                      VRB
+                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>
+                      JV
+                  <th height='8' colspan='2' style='text-center' bgcolor='#C0C0C0'>
+                      ENDING<br />BALANCE
+                  </th>
               </tr>
               <tr>
                   <th width='62' height='8' style='text-center' bgcolor='#C0C0C0'>Debit</th>
@@ -54,10 +55,6 @@
                   <th width='62' height='8' style='text-center' bgcolor='#C0C0C0'>Debit</th>
                   <th width='62' height='8' style='text-center' bgcolor='#C0C0C0'>Credit</th>
                   <th width='62' height='8' style='text-center' bgcolor='#C0C0C0'>Debit</th>
-                  <th width='62' height='8' style='text-center' bgcolor='#C0C0C0'>Credit
-                  </th>
-                  <th width='62' height='8' style='text-center' bgcolor='#C0C0C0'>Debit
-                  </th>
                   <th width='62' height='8' style='text-center' bgcolor='#C0C0C0'>Credit
                   </th>
                   <th width='62' height='8' style='text-center' bgcolor='#C0C0C0'>Debit
