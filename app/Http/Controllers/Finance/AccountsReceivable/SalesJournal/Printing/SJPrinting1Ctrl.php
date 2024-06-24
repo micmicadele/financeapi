@@ -69,6 +69,8 @@ class SJPrinting1Ctrl extends Controller
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
 
+        // return ['header' => $header, 'body' => $final_array];
+
         // Print
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.SalesJournal.sales-journal1',

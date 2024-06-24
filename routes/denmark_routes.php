@@ -52,9 +52,9 @@ Route::group(
                     ['prefix' => '/print'],
                     function () {
                         Route::get('/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrintingCtrl::class, 'SJPrint']);
-                        Route::get('/first/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrintingCtrl::class, 'SJPrint']);
-                        Route::get('/second/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrintingCtrl::class, 'SJPrint']);
-                        Route::get('/third/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrintingCtrl::class, 'SJPrint']);
+                        Route::get('/first/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting1Ctrl::class, 'SJPrint']);
+                        Route::get('/second/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'SJPrint']);
+                        Route::get('/third/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting3Ctrl::class, 'SJPrint']);
                     }
                 );
 

@@ -72,7 +72,7 @@ class SJPrintingCtrl extends Controller
 
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal3',
+            'Finance.PrintingForms.SalesJournal.sales-journal',
             ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'landscape');
 

@@ -12,10 +12,6 @@
      &nbsp;&nbsp;&nbsp;<b> {{ $header['title'] }}</b>
  </div>
 
- <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:-8mm;">
-     <img src="eg_logo.png" width=250 height=70 />
- </div>
-
  <br />
 
  <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:-5mm; font-size:12px;">
