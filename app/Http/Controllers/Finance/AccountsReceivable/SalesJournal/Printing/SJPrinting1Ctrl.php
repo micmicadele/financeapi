@@ -40,7 +40,7 @@ class SJPrinting1Ctrl extends Controller
         $no_data = $helper->checkSJHead($details, $branch_code);
 
         if ($no_data) {
-            return $no_data;
+
         }
 
         //installment lots
@@ -111,6 +111,7 @@ class SJPrinting1Ctrl extends Controller
             ->where('saletype', '=', $sale_type)
             ->get()
             ->toArray();
+
         $chunkSize = 2000;
         $chunks = array_chunk($sj_lot, $chunkSize);
         $results = collect();
@@ -271,7 +272,7 @@ class SJPrinting1Ctrl extends Controller
 
         $triv_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'triv');
 
-        if (!empty($triv_installment) > 0) {
+        if (!empty($triv_installment)) {
             $triv_data = SalesJournalHead::select(
                 'uid as id',
                 'buyer',

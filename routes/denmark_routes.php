@@ -62,9 +62,9 @@ Route::group(
                 Route::get('/third/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting3Ctrl::class, 'SJPrint']);
 
                 // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/fourthM/2023-01-01/2023-12-31/009
-                Route::get('/fourthM/{dateFrom}/{dateTo}/{branch_code}', [SJPrintingMotherCtrl::class, 'SJPrint']);
+                Route::get('/fourthM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingMotherCtrl::class, 'SJPrint']);
                 // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/printSJChild/2023-01-01/2023-12-31/009
-                Route::get('/fourthC/{dateFrom}/{dateTo}/{branch_code}', [SJPrintingChildCtrl::class, 'SJPrint']);
+                Route::get('/fourthC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingChildCtrl::class, 'SJPrints']);
 
 
                 Route::get('/first/{dateFrom}/{dateTo}/{branch_code}/{sale_type}/{final_array}/{list}', [SJPrinting2Ctrl::class, 'fetchTrivantageByType']);

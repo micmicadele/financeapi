@@ -2,7 +2,9 @@
 namespace App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\SalesJournalHead;
 use App\Models\Finance\SalesJournalJv;
@@ -17,6 +19,36 @@ use PHPUnit\Framework\MockObject\Stub\ReturnReference;
 final class SJPrintingChildCtrl extends Controller
 {
 
+    public function SJPrints($date_from, $date_to, $branch_code, $UserID)
+    {
+        set_time_limit(0);
+        $helper = new UtilitiesCtrl();
+        $libraries = new LibrariesCtrl();
+
+        //declare arrays
+        $final_array = array();
+
+        //details
+        $details = $helper->fetchDateDetails($date_from, $date_to);
+        //report header
+        $header = (array) 
+            [
+                'branch_details' => $libraries->getBranchDetails($branch_code),
+                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+            ];
+
+        $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
+
+        if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
+            $header['period_covered'] = 'For the month of ' . $details->month;
+        }
+
+        $no_data = $helper->checkSJHead($details, $branch_code);
+
+        if ($no_data) {
+            return $no_data;
+        }
+    }
     public function SJPrint($date_from, $date_to, $brcode)
     {
         set_time_limit(0);
