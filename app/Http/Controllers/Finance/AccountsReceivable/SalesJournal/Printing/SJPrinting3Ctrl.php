@@ -164,7 +164,7 @@ class SJPrinting3Ctrl extends Controller
 
         $nyear = date("Y", strtotime($details->date1));
 
-        if ($lots_installment != null) {
+        if (!empty($lots_installment)) {
             $inst_total_lot = 0;
             $inst_total_contrec = 0;
             $inst_total_docfee = 0;

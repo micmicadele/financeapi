@@ -40,7 +40,7 @@ class SJPrinting1Ctrl extends Controller
         $no_data = $helper->checkSJHead($details, $branch_code);
 
         if ($no_data) {
-
+            return $no_data;
         }
 
         //installment lots
@@ -161,7 +161,7 @@ class SJPrinting1Ctrl extends Controller
 
         $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots');
 
-        if (count($lots_installment) > 0) {
+        if (!empty($lots_installment)) {
             $lot_areas = SalesJournalLot::select(
                 'areaid as id',
                 'areaname as name',

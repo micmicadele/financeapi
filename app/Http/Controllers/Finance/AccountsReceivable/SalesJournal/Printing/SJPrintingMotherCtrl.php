@@ -395,7 +395,7 @@ final class SJPrintingMotherCtrl extends Controller
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
-
+        return $array_key;
         $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots');
 
         if (!empty($lots_installment)) {
