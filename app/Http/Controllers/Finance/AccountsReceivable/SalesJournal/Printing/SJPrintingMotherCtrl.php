@@ -395,7 +395,7 @@ final class SJPrintingMotherCtrl extends Controller
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
-        return $array_key;
+
         $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots');
 
         if (!empty($lots_installment)) {
@@ -579,6 +579,78 @@ final class SJPrintingMotherCtrl extends Controller
             ->first();
 
         return $lot_data;
+    }
+    public function fetchCompleteTrivantage($details, $branch_code, $sale_type, &$final_array, $list = '', $arrtrivplan)
+    {
+        $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
+
+        $triv_installment = $this->fetchTrivantageData($details, $branch_code, $sale_type, $final_array, $list = '', $array_key);
+
+        if (!empty($triv_installment)) {
+            $triv_data = SalesJournalHead::select(
+                'uid as id',
+                'buyer',
+                'contdate as contract_date',
+                'contno as contract_number',
+
+            )
+                ->where('brcode', $branch_code)
+                ->whereBetween('contdate', [$details->date1, $details->date2])
+                ->orderBy('contno')
+                ->get();
+
+            foreach ($triv_data as $triv) {
+                $head_uid = $triv->id;
+                $buyer = $triv->buyer;
+                $contract_date = $triv->contract_date;
+                $contract_number = $triv->contract_number;
+                $remarks = '';
+
+                $base_array = (object) [
+                    'contract_date' => $contract_date,
+                    'contract_number' => $contract_number,
+                    'buyer' => $buyer,
+                    'no_of_lots' => '',
+                    'lot_price' => '',
+                    'doc_fee' => '',
+                    'pcf' => '',
+                    'sales' => '',
+                    'remarks' => $remarks,
+                ];
+
+                if ($buyer == 'CANCELLED') {
+                    continue;
+                }
+
+                $triv_plan_details = SalesJournalTrivantage::select(
+                    DB::raw('SUM(planprice) as plan_price'),
+                    DB::raw('SUM(sales) as sales')
+                )
+                    ->where('headuid', $head_uid)
+                    ->where('saletype', $sale_type)
+                    ->first();
+
+                $rs11 = SalesJournalTrivantage::where('headuid', $head_uid)
+                    ->where('saletype', $sale_type)
+                    ->get();
+
+                $plan_price = is_null($triv_plan_details->plan_price) ? 0 : round(floatval($triv_plan_details->plan_price), 2);
+                if (!$rs11->isEmpty()) {
+                    foreach ($rs11 as $row11) {
+                        $arrtrivplan[] = ["trivtype" => $row11->trivtype, "planprice" => $row11->planprice, "vat" => $row11->vat, "sales" => $row11->sales, "saletype" => $row11->saletype];
+                    }
+                }
+
+                if (!empty($plan_price)) {
+                    $plan_price = round(floatval($triv_plan_details->plan_price), 2);
+                    $sales = round(floatval($triv_plan_details->sales), 2);
+
+                    $base_array->doc_fee = $plan_price;
+                    $base_array->sales = $sales;
+                    $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
+                }
+            }
+        }
     }
     public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, $list = '', $arrtrivplan)
     {

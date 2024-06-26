@@ -29,6 +29,8 @@ final class SJPrintingChildCtrl extends Controller
         $final_array = array();
         $arrjvent = array();
         $arrentry = array();
+        $arr_sj = array();
+        $arrtrivplan = array();
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
@@ -56,7 +58,7 @@ final class SJPrintingChildCtrl extends Controller
 
         //-- Installment
         //-- Trivantage
-        $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, $arrentry, $arrjvent);
+        return $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, $arrentry, $arrjvent, $arrtrivplan);
 
         //-- CASH
         //-- Lot
@@ -64,7 +66,7 @@ final class SJPrintingChildCtrl extends Controller
 
         //-- CASH
         //-- Trivantage
-        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrjven);
+        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrjven, $arrtrivplan);
 
         //-- COMPLETE
         //-- Lot
@@ -76,9 +78,110 @@ final class SJPrintingChildCtrl extends Controller
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete');
         $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete');
 
+
+        $this->JVEntry($branch_code, 2, $arr_sj, $arrnolots, $arrentry, $arrtrivplan);
         return $final_array;
     }
-    public function fetchCompleteTrivantage($details, $branch_code, $sale_type, &$final_array, $list = '')
+    public function JVEntry($branch_code, $sale_type, $arr_jv, $arrnolots, $arrentry, $arrtrivplan)
+    {
+        //-- JV Entries
+        $arr_jv = [
+            ["acctcode" => "400 100-01", "acctname" => "INSTALLMENT SALES - LOT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-02", "acctname" => "INSTALLMENT SALES - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-03", "acctname" => "INSTALLMENT SALES - PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-04", "acctname" => "INSTALLMENT SALES - ENTOMBMENT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-05", "acctname" => "CASH SALES - LOT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-06", "acctname" => "CASH SALES - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 100-07", "acctname" => "CASH SALES - PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 600-03", "acctname" => "DEVELOPMENT COST - CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "100 600-04", "acctname" => "DEVELOPMENT COST - ENTOMBMENT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-02", "acctname" => "UNREALIZED GROSS PROFIT PLAN", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-03", "acctname" => "UNREALIZED GROSS PROFIT PLUS", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-04", "acctname" => "UNREALIZED GROSS PROFIT CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 400-05", "acctname" => "UNREALIZED GROSS PROFIT ENTOMBMENT", "debit" => 0, "credit" => 0]
+        ];
+
+        $totaldevcost = 0;
+        foreach ($arrnolots as $row) {
+            $totaldevcost += round(floatval($row["nolots"]), 0) * round(floatval($row["devcost"]), 2);
+        }
+        $arr_jv[] = ["acctcode" => "100 600-02", "acctname" => "DEVELOPMENT COST - LOTS", "debit" => 0, "credit" => $totaldevcost];
+        $totalsales1 = 0;
+        $totalsales2 = 0;
+
+        foreach ($arrentry as $row) {
+            if (trim($row["payfor"]) == "lot") {
+                if (trim($row["type"]) == "installment") {
+                    foreach ($arr_jv as &$myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-01") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales1 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+                if (trim($row["type"]) == "cash") {
+                    foreach ($arr_jv as &$myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-05") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales1 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+            }
+            if (trim($row["payfor"]) == "plan") {
+                if (trim($row["type"]) == "installment") {
+                    foreach ($arr_jv as &$myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-03") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales2 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+                if (trim($row["type"]) == "cash") {
+                    foreach ($arr_jv as &$myrow) {
+                        if (trim($myrow["acctcode"]) == "400 100-07") {
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                            $totalsales2 += round(floatval($row["sales"]), 2);
+                        }
+                    }
+                }
+            }
+        }
+        $unrealized_gp = $totalsales1 - $totaldevcost;
+        $arr_jv[] = ["acctcode" => "200 400-01", "acctname" => "UNREALIZED GROSS PROFIT LOT", "debit" => 0, "credit" => $unrealized_gp];
+        $dis_trivgold = 0;
+        foreach ($arrtrivplan as $row) {
+            if (trim(strtoupper($row['trivtype'])) == "TRIVANTAGE GOLD") {
+                $dis_trivgold += round(floatval($row['sales']), 2);
+            }
+            if ($dis_trivgold > 0) {
+                $arr_jv[] = ["acctcode" => "200 600-31", "acctname" => "DUE TO ETERNAL PLANS INC - TRIVANTAGE GOLD", "debit" => 0, "credit" => $dis_trivgold];
+            }
+        }
+        $dis_trivplan = $totalsales2 - $dis_trivgold;
+
+        if ($dis_trivplan > 0) {
+
+            $duetoepi = 0;
+            $ugp_plan = $dis_trivplan;
+            $rstrivgpr = areaGPR::where('brcode', $branch_code)
+                ->where('areaname', 'TRIVANTAGE')
+                ->orderBy('nyear')
+                ->first('gpr');
+
+            if ($rstrivgpr->gpr > 0) {
+                $ugp_plan = round($dis_trivplan * $rstrivgpr->gpr, 2);
+            }
+            $rstrivgpr = null;
+            $arr_jv[] = ["acctcode" => "200 400-02", "acctname" => "UNREALIZED GROSS PROFIT PLAN", "debit" => 0, "credit" => $ugp_plan];
+            if ($ugp_plan < $dis_trivplan) {
+                $duetoepi = $dis_trivplan - $ugp_plan;
+                $arr_jv[] = ["acctcode" => "200 300", "acctname" => "DUE TO ETERNAL PLANS INC. - TRIVANTAGE", "debit" => 0, "credit" => $duetoepi];
+            }
+        }
+        return $arr_jv;
+    }
+    public function fetchCompleteTrivantage($details, $branch_code, $sale_type, &$final_array, $list)
     {
 
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
@@ -178,7 +281,7 @@ final class SJPrintingChildCtrl extends Controller
             return [];
         }
     }
-    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, &$arrentry, &$arrjvent, $list = '', )
+    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, &$arrentry, &$arrjvent, $arrtrivplan, $list = '')
     {
 
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
@@ -234,6 +337,15 @@ final class SJPrintingChildCtrl extends Controller
                 //-- Plan
                 $plan_price = is_null($triv_plan_details->plan_price) ? 0 : round(floatval($triv_plan_details->plan_price), 2);
 
+                if ($triv_plan_details->plan_price != null || $triv_plan_details->sales != null) {
+
+                    foreach ($triv_plan_details as $row11) {
+                        if (empty($trivtypes)) {
+                            $trivtypes = trim(strtoupper($row11->trivtype));
+                            $arrtrivplan[] = ['trivtype' => $row11->trivtype, "planprice" => $row11->plan_price, "vat" => $row11->vat, "sales" => $row11->sales, "saletype" => $row11->sale_type];
+                        }
+                    }
+                }
                 if (($plan_price) > 0) {
                     $plan_price = round(floatval($triv_plan_details->plan_price), 2);
                     $sales = round(floatval($triv_plan_details->sales), 2);
