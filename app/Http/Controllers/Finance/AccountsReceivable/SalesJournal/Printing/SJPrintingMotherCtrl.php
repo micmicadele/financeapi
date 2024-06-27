@@ -74,8 +74,8 @@ final class SJPrintingMotherCtrl extends Controller
 
 
         //complete list lots
-        $this->fetchLotsByType($details, $branch_code, 1, $final_array, 'complete', $arrnolots, $arrentry);
-        $this->fetchLotsByType($details, $branch_code, 2, $final_array, 'complete', $arrnolots, $arrentry);
+        $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
+        $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete');
 
         //complete list triv
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete', $arrtrivplan);
@@ -391,7 +391,7 @@ final class SJPrintingMotherCtrl extends Controller
         }
         return $arr_jv;
     }
-    public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array, $list = '', &$arrnolots, &$arrentry)
+    public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array, &$arrnolots, &$arrentry, $list = '')
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
@@ -652,7 +652,7 @@ final class SJPrintingMotherCtrl extends Controller
             }
         }
     }
-    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, $list = '', $arrtrivplan)
+    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, $arrtrivplan, $list = '', )
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 

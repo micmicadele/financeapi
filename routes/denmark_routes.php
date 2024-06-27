@@ -8,6 +8,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrin
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting3Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingChildCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiMotherCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 
@@ -61,11 +62,12 @@ Route::group(
                 Route::get('/second/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'SJPrint']);
                 Route::get('/third/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting3Ctrl::class, 'SJPrint']);
 
-                // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/fourthM/2023-01-01/2023-12-31/009
+                // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/fourthM/2023-01-01/2023-12-31/009/1428
                 Route::get('/fourthM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingMotherCtrl::class, 'SJPrint']);
-                // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/printSJChild/2023-01-01/2023-12-31/009
-                Route::get('/fourthC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingChildCtrl::class, 'SJPrints']);
-
+                // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/fourthC/2023-01-01/2023-12-31/009/1428
+                Route::get('/fourthC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingChildCtrl::class, 'SJPrint']);
+                // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epi/2023-01-01/2023-12-31/009/1428
+                Route::get('/epi/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiMotherCtrl::class, 'SJPrint']);
 
                 Route::get('/first/{dateFrom}/{dateTo}/{branch_code}/{sale_type}/{final_array}/{list}', [SJPrinting2Ctrl::class, 'fetchTrivantageByType']);
                 Route::get('/second/{dateFrom}/{dateTo}/{year}/{branch_code}/{sale_type}/{final_array}/{list}/{arr_jv}', [SJPrinting2Ctrl::class, 'fetchLotsByType']);
