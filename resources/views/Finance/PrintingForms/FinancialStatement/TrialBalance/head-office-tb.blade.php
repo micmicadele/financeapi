@@ -39,7 +39,7 @@
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
         @include(
-            'Finance.PrintingForms.FinancialStatement.TrialBalance.components.trial-balance-header-main',
+            'Finance.PrintingForms.FinancialStatement.TrialBalance.components.head-office-header-main',
             ['header' => $header]
         )
 
@@ -169,10 +169,9 @@
                     </tr>
         </table>
 
-        @include(
-            'Finance.PrintingForms.FinancialStatement.TrialBalance.components.trial-balance-header-page-cut',
-            ['header' => $header]
-        )
+        @include('Finance.PrintingForms.FinancialStatement.TrialBalance.components.head-office-page-cut', [
+            'header' => $header,
+        ])
 
         @php
             $rowcounter = 0;

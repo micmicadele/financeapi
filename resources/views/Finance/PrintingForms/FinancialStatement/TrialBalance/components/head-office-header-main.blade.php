@@ -26,7 +26,7 @@
 
       <div style="position:absolute; width:100%; height:7mm; left:0mm; top:27mm;">
 
-          <table border=1 style='font-size:9px; color:#222;'>
+          <table border=1 style='font-size:9px; color:#222; '>
               <tr>
                   <th width='40mm' height='8' rowspan='2' style='text-align:center' bgcolor='#f2f2f2'>
                       Accounting Title
@@ -46,7 +46,7 @@
                   <th height='8' colspan='2' style='text-align:center' bgcolor='#f2f2f2'>
                       JV
                   <th height='8' colspan='2' style='text-align:center' bgcolor='#f2f2f2'>
-                      ENDING<br />BALANCE
+                      ENDING BALANCE
                   </th>
               </tr>
               <tr>

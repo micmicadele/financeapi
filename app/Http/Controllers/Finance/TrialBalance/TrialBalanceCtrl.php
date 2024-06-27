@@ -25,7 +25,6 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use DateTime;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 
@@ -1989,6 +1988,7 @@ class TrialBalanceCtrl extends Controller
         $getbr = DB::connection('crematory')
             ->table('lbCremUsers')
             ->select('brloc')->where('brcode', '=', $brcode)->first();
+
         $brname = strtoupper(trim($getbr->brloc));
 
         //-- Must not be empty
@@ -3030,7 +3030,6 @@ class TrialBalanceCtrl extends Controller
     public function print($brcode, $eoy, $datefrom, $dateto)
     {
         try {
-
             // Passed data
             $brcode = trim($brcode);
             $eoy = trim($eoy);
@@ -3944,6 +3943,8 @@ class TrialBalanceCtrl extends Controller
     public function print2(Request $request)
     {
         set_time_limit(0);
+        ini_set('memory_limit', '1024M');
+
         $libraries = new LibrariesCtrl();
 
         $date_from = new DateTime($request->date_from);
@@ -3952,13 +3953,27 @@ class TrialBalanceCtrl extends Controller
         $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
         $header['period_covered'] = 'Covered Period: ' . $date_from->format('F d, Y') . '-' . $date_to->format('F d, Y');
 
-        $data = $this->fetchCoa($request->json, $request->date_from);
 
         // return ['header' => $header, 'body' => $data[0], 'total' => array_values($data[1])];
 
+        if ($request->company == "CREMATORY") {
+            $chunks = array_chunk($request->alldata, 200);
+            $print_form = 'crematory-tb';
+            $data_to_print = ['header' => $header, 'body' => $chunks[0]];
+        } else if ($request->company == "MORTUARY") {
+            $chunks = array_chunk($request->alldata, 200);
+            $print_form = 'mortuary-tb';
+            $data_to_print = ['header' => $header, 'body' => $chunks[0]];
+        } else {
+            $print_form = 'head-office-tb';
+
+            $data = $this->fetchCoa($request->json, $request->date_from);
+            $data_to_print = ['header' => $header, 'body' => $data[0], 'total' => array_values($data[1])];
+        }
+
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.TrialBalance.trial-balance',
-            ['header' => $header, 'body' => $data[0], 'total' => array_values($data[1])]
+            "Finance.PrintingForms.FinancialStatement.TrialBalance." . $print_form,
+            $data_to_print,
         )->setPaper('folio', 'landscape');
 
         return $pdf->stream('trial-balance_' . $header['period_covered'] . ".pdf");
