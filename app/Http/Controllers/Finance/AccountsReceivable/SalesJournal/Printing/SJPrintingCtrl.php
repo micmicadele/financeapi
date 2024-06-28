@@ -15,6 +15,7 @@ class SJPrintingCtrl extends Controller
 {
     public function SJPrint($date_from, $date_to, $branch_code, $UserID)
     {
+        set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
 
@@ -23,9 +24,10 @@ class SJPrintingCtrl extends Controller
 
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
-        //report header 
+        //report header
         $header = (array)
         [
+            'title' => 'SALES JOURNAL',
             'branch_details' => $libraries->getBranchDetails($branch_code),
             'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
         ];
@@ -42,13 +44,13 @@ class SJPrintingCtrl extends Controller
             return $no_data;
         }
 
-        //installment lots  
+        //installment lots
         $this->fetchLotsByType($details, $branch_code, 2, $final_array);
 
-        //Trivantage        
+        //Trivantage
         $this->fetchTrivantageByType($details, $branch_code, 2, $final_array);
 
-        //cash lots   
+        //cash lots
         $this->fetchLotsByType($details, $branch_code, 1, $final_array);
 
         //cash triv
@@ -66,6 +68,7 @@ class SJPrintingCtrl extends Controller
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
+
 
         // Print
         $pdf = Pdf::loadView(

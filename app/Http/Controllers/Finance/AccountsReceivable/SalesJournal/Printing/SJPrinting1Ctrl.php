@@ -27,6 +27,7 @@ class SJPrinting1Ctrl extends Controller
         //report header
         $header = (array)
         [
+            'title' => 'SALES JOURNAL - DIFFERENT BOOK CODE',
             'branch_details' => $libraries->getBranchDetails($branch_code),
             'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
         ];
@@ -68,9 +69,11 @@ class SJPrinting1Ctrl extends Controller
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
 
+        // return ['header' => $header, 'body' => $final_array];
+
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal',
+            'Finance.PrintingForms.SalesJournal.sales-journal1',
             ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'landscape');
 
