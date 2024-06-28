@@ -103,11 +103,12 @@ Route::group(
         Route::group(
             ['prefix' => 'trial-balance'],
             function () {
-                Route::get('/egmpc/extract1/{brcode}/{eoy}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
-                Route::get('/egmpc/extract2/{brcode}/{eoy}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
-                Route::get('/crem/extract/{brcode}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'CremTrialBalance']);
-                Route::get('/mortuary/extract/{brcode}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
+                Route::post('/egmpc/extract1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
+                Route::post('/egmpc/extract2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
+                Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
+                Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
                 Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
+                Route::post('/print', [TrialBalanceCtrl::class, 'print2']);
             }
         );
 
