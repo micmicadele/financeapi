@@ -13,6 +13,6 @@ class LBBranch extends Model
 
     protected $connection = 'pis';
     protected $primaryKey = 'BrCode';
-    
+
     public $timestamps = false;
 }

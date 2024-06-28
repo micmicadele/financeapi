@@ -9,8 +9,6 @@ class HoAcct extends Model
 {
     use HasFactory;
 
-    use HasFactory;
-
     protected $table = "tHoAcct";
     // protected $primaryKey = 'BrCode';
     protected $connection = 'sqlsrv';

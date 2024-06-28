@@ -2771,9 +2771,6 @@ class ContractReceivableMonitoringCtrl extends Controller
             'date_to' => $to,
         ];
 
-        // data to be printed
-        return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
-
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.crm-lot',
             ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray]
