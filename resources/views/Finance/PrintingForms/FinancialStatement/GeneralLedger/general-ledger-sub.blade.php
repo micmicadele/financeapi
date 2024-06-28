@@ -2,7 +2,9 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>GENERAL LEDGER TRANSACTIONS</title>
+<title> {{ strtoupper($header['branch_details']->BrLoc) }} |
+    {{ 'GENERAL LEDGER TRANSACTIONS' . strtoupper($header['period_covered']) }}
+</title>
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -53,8 +55,8 @@
                 $tbalance = 0;
             @endphp
 
-            @if (count($disarray) > 0)
-                @foreach ($disarray as $row2)
+            @if (count($body) > 0)
+                @foreach ($body as $row2)
                     @php
                         $refno = $row2['refno'];
                         $refdate = $row2['refdate'];

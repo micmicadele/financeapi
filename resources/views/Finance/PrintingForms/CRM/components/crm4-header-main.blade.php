@@ -16,7 +16,7 @@
 
     <br />
 
-    <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:11mm; font-size:12px;">
+    <div style="position:absolute; width:150mm; height:5mm; text-align:right; right:5mm; top:11mm; font-size:12px;">
         <b>{{ strtoupper($header['branch_details']->BrLoc) }}</b> <br />
         <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
     </div>

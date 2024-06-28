@@ -299,7 +299,7 @@ class TrialBalanceCtrl extends Controller
                             ])->first();
 
                         $data_to_insert = (array)
-                            [
+                        [
                             'brcode' => $brcode,
                             'jvnumber' => $jv->jvnumber,
                             'taxpayer' => " ",
@@ -452,7 +452,7 @@ class TrialBalanceCtrl extends Controller
 
         //-- 2
         $arr = [];
-        $jvdv2 = tJvDvHead::select('tJvDvHead.brcode', 'tJvDvHead.jvnumber', 'tJvDvHead.bookdate', 'tJvDvHead.cancelled', 'tJvDvBodyDetail.acctcode', 'tJvDvBodyDetail.acctname','tJvDvBodyDetail.debit', 'tJvDvBodyDetail.credit')
+        $jvdv2 = tJvDvHead::select('tJvDvHead.brcode', 'tJvDvHead.jvnumber', 'tJvDvHead.bookdate', 'tJvDvHead.cancelled', 'tJvDvBodyDetail.acctcode', 'tJvDvBodyDetail.acctname', 'tJvDvBodyDetail.debit', 'tJvDvBodyDetail.credit')
             ->leftJoin('tJvDvBodyDetail', function ($join) {
                 $join->on('tJvDvHead.brcode', '=', 'tJvDvBodyDetail.brcode')
                     ->on('tJvDvHead.jvnumber', '=', 'tJvDvBodyDetail.jvnumber');
@@ -909,7 +909,6 @@ class TrialBalanceCtrl extends Controller
                                         $rowcoa["debit"] = number_format(round(floatval($rowcoa["debit"]), 2) + $debit, 2, '.', '');
                                         $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $credit, 2, '.', '');
                                     }
-
                                 }
                             }
                         }
@@ -1200,7 +1199,7 @@ class TrialBalanceCtrl extends Controller
 
                 if (round($sum_of_jv->debit, 2) != round($sum_of_jv->credit, 2)) {
                     $data_to_insert = (array)
-                        [
+                    [
                         'brcode' => $brcode,
                         'jvnumber' => $jv->jvnumber,
                         'taxpayer' => " ",
@@ -1209,7 +1208,7 @@ class TrialBalanceCtrl extends Controller
                     ];
 
                     if ($sum_of_jv->debit == 0) {
-                        $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit', )
+                        $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit')
                             ->where('debit', '=', 0)
                             ->where('brcode', '=', $brcode)
                             ->where('jvnumber', '=', $jv->jvnumber)
@@ -1223,7 +1222,7 @@ class TrialBalanceCtrl extends Controller
                     }
 
                     if ($sum_of_jv->credit == 0) {
-                        $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit', )
+                        $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit',)
                             ->where('credit', '=', 0)
                             ->where('brcode', '=', $brcode)
                             ->where('jvnumber', '=', $jv->jvnumber)
@@ -1241,7 +1240,6 @@ class TrialBalanceCtrl extends Controller
                         }
                     }
                 }
-
             }
         }
 
@@ -1447,7 +1445,6 @@ class TrialBalanceCtrl extends Controller
                 array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
             }
             array_push($array_details, ["type" => "sj", "data" => $arr]);
-
         } else if ($brcode == "002" && (($month == 1 && $year == 2018) || ($month == 2 && $year == 2018) || ($month == 3 && $year == 2018))) {
             //-- CRJ
             $crj_data = $this->getCRJData($data);
@@ -1504,7 +1501,6 @@ class TrialBalanceCtrl extends Controller
                                 $found = "yes";
                                 break;
                             }
-
                         }
                         if ($found == "no") {
                             array_push($newcoa, ["acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0]);
@@ -1539,7 +1535,6 @@ class TrialBalanceCtrl extends Controller
                         $found = "yes";
                         break;
                     }
-
                 }
                 if ($found == "no") {
                     array_push($newcoa, ["acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0]);
@@ -1775,11 +1770,11 @@ class TrialBalanceCtrl extends Controller
                 //-- trivantage gold 100 200-06
                 $totalvat = 0;
                 //-- CHECK GATHERED OR NUMBERS
-// foreach ($arror as $rowor) {
-//     if (trim($rowor["ornumber"]) == $ornumber) {
-//         $rowor["credit"] = floatval($rowor["credit"] + $totalcredit);
-//     }
-// }
+                // foreach ($arror as $rowor) {
+                //     if (trim($rowor["ornumber"]) == $ornumber) {
+                //         $rowor["credit"] = floatval($rowor["credit"] + $totalcredit);
+                //     }
+                // }
 
                 $query = CRJSundries::select('acctcode', 'debit', DB::raw('credit - vat as ncredit'), 'vat')
                     ->where('uid', '=', $uid)
@@ -1901,7 +1896,6 @@ class TrialBalanceCtrl extends Controller
                                     $rowcoa["debit"] = number_format(round(floatval($rowcoa["debit"]), 2) + $debit, 2, '.', '');
                                     $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $credit, 2, '.', '');
                                 }
-
                             }
                         }
                     }
@@ -1927,7 +1921,6 @@ class TrialBalanceCtrl extends Controller
                 array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
             }
             array_push($array_details, ["type" => "sj", "data" => $arr]);
-
         }
         echo json_encode($array_details);
     }
@@ -1985,7 +1978,8 @@ class TrialBalanceCtrl extends Controller
             ->first();
 
         if (empty($chk2)) {
-            if ($brcode == "902" && $prevmonth <= "2020-02-01") {} else {
+            if ($brcode == "902" && $prevmonth <= "2020-02-01") {
+            } else {
                 return response()->json("No posted data from previous month!");
             }
         }
@@ -2153,7 +2147,6 @@ class TrialBalanceCtrl extends Controller
                     $begbaldr = 0;
                     $begbalcr = 0;
                 }
-
             }
 
             if ($normal == "debit") {
@@ -2280,7 +2273,9 @@ class TrialBalanceCtrl extends Controller
             $acctname = "";
 
             //-- Normal balance
-            if ($left3 >= 200 && $left3 <= 400) {$normal = "credit";}
+            if ($left3 >= 200 && $left3 <= 400) {
+                $normal = "credit";
+            }
 
             array_push($arrtb, ["acctcode" => $acctcode, "acctname" => "", "bbdr" => '-', "bbcr" => '-', "crjdr" => '-', "crjcr" => '-', "dvdr" => '-', "dvcr" => '-', "jvdr" => '-', "jvcr" => '-', "crbdr" => '-', "crbcr" => '-', "ebdr" => '-', "ebcr" => '-']);
 
@@ -2997,6 +2992,5 @@ class TrialBalanceCtrl extends Controller
                 }
             }
         }
-
     }
 }

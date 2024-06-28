@@ -389,13 +389,13 @@ class GeneralLedgerTransaction extends Controller
     public function print($BrCode, $dateFrom, $dateTo)
     {
         set_time_limit(0);
-
-
+        $libraries = new LibrariesCtrl();
 
         // Get Chart of Accounts
         $coaarray = lbCoA::select('acctcode', 'acctname')
             ->orderBy('acctcode')
             ->distinct()
+            // ->limit(400)
             ->get()
             ->map(function ($item) {
                 $xacctcode = trim($item->acctcode);
@@ -700,21 +700,16 @@ class GeneralLedgerTransaction extends Controller
             ];
         }
 
-        // return response()->json($disarray);
+        $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
+        $header['branch_details'] = $libraries->getBranchDetails($BrCode);
 
-        $header = (object) [
-            'branch_code' => trim($BrCode),
-            // 'branch_location' => branch location,
-            // 'date_from' => date from,
-            // 'date_to' => date to,
-        ];
+        // return ['header' => $header, 'body' => $disarray];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.general-ledger',
-            ['header' => $header, 'body' => []]
+            'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-main',
+            ['header' => $header, 'body' => $disarray]
         )->setPaper('folio', 'portrait');
 
         return $pdf->stream('general-ledger_' . $cutoffdate . ".pdf");
-        //return $pdf->stream('statement-of-income_' . $cutoffdate . ".pdf");
     }
 }

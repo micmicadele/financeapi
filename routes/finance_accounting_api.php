@@ -24,8 +24,6 @@ require __DIR__ . "/denmark_routes.php";
 Route::group(
     ['prefix' => 'crm'],
     function () {
-
-
         // Branch Accountants
         Route::group(
             ['prefix' => 'branch'],
@@ -49,6 +47,8 @@ Route::group(
                 Route::get('/crm-print-8/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint8']);  //crmprint8
             }
         );
+        // other contract
+        Route::get('/crm-other-contract/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'otherContract']);  //crmprint4 working
 
         Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBrach']);
         Route::post('/expansion', [ContractReceivableMonitoringCtrl::class, 'expansionCRM']);
@@ -72,40 +72,54 @@ Route::group(
     }
 );
 
-Route::group(['prefix' => 'tb'], function () {
-    Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
-    Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
-    Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
-    Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
-    Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
-    Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
-});
 
-Route::group(['prefix' => 'tb'], function () {
-    Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
-    Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
-    Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
-    Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
-    Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
-    Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
-});
 
-Route::group(['prefix' => 'fs'], function () {
-    // statement of income
-    Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
-    Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
+Route::group(
+    ['prefix' => 'fs'],
+    function () {
+        // Statement of Income
+        Route::group(
+            ['prefix' => 'statement-of-income'],
+            function () {
+                Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
+                Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
+            }
+        );
 
-    //UGP Analysis
-    Route::get('extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
+        // General Ledger
+        Route::group(
+            ['prefix' => 'general-ledger'],
+            function () {
+                Route::post('/getChart', [GeneralLedgerTransaction::class, 'getChart']);
+                Route::post('/post', [GeneralLedgerTransaction::class, 'post']);
+                Route::post('/update', [GeneralLedgerTransaction::class, 'update']);
+                Route::post('/addEntry', [GeneralLedgerTransaction::class, 'addEntry']);
+                Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
+                Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
+            }
+        );
 
-    //GL
-    Route::post('/getChart', [GeneralLedgerTransaction::class, 'getChart']);
-    Route::post('/post', [GeneralLedgerTransaction::class, 'post']);
-    Route::post('/update', [GeneralLedgerTransaction::class, 'update']);
-    Route::post('/addEntry', [GeneralLedgerTransaction::class, 'addEntry']);
-    Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
-    Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
-});
+        // Trial Balance
+        Route::group(
+            ['prefix' => 'trial-balance'],
+            function () {
+                Route::get('/egmpc/extract1/{brcode}/{eoy}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
+                Route::get('/egmpc/extract2/{brcode}/{eoy}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
+                Route::get('/crem/extract/{brcode}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'CremTrialBalance']);
+                Route::get('/mortuary/extract/{brcode}/{datefrom}/{dateto}', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
+                Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
+            }
+        );
+
+        // UGP Analysis
+        Route::group(
+            ['prefix' => 'ugp-analysis'],
+            function () {
+                Route::get('extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
+            }
+        );
+    }
+);
 
 Route::group(
     ['prefix' => 'crj'],
