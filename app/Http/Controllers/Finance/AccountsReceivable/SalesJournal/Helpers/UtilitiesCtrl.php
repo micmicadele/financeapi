@@ -50,7 +50,6 @@ class UtilitiesCtrl extends Controller
             ->first();
 
         if (empty($sjhead)) {
-
             return response()->json(['message' => "NOTICE: No data found!"], 400);
         }
     }
