@@ -5273,4 +5273,29 @@ class ContractReceivableMonitoringCtrl extends Controller
         )->setPaper('letter', 'landscape');
         return $pdf->stream($pdfile);
     }
+
+    public function otherContract($brcode, $date_from, $date_to)
+    {
+        $myarray = array();
+        set_time_limit(0);
+        $libraries = new LibrariesCtrl();
+
+        $disbody = "";
+        $from = str_replace('-', '/', $date_from);
+        $to = str_replace('-', '/', $date_to);
+        $pdfile = "CRM_OTHER_CONTRACT_" . date("MY", strtotime($from)) . ".pdf";
+
+        // GET BRANCH
+        $branch = $libraries->getBranchDetails($brcode);
+
+        $header['branch_details'] = $branch;
+        $header['pdf_name'] = 'CRM_BALANCE_CHECKER_' . date("MY", strtotime($from));
+        $header['period_covered'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.CRM.CRMOtherContract.crm-other-contract',
+            ['header' => $header, 'myarray' => $myarray]
+        )->setPaper('a4', 'portrait');
+        return $pdf->stream($pdfile);
+    }
 }

@@ -615,6 +615,8 @@ class StatementOfIncome extends Controller
                 'draft' => $draft,
             ];
 
+            // return ['header' => $head, 'body' => $disarray];
+
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income',
                 ['header' => $head, 'body' => $disarray]

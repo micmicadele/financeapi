@@ -19,6 +19,8 @@ class SJPrinting2Ctrl extends Controller
 {
     public function SJPrint($date_from, $date_to, $branch_code, $UserID)
     {
+        set_time_limit(0);
+
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
 
@@ -29,9 +31,10 @@ class SJPrinting2Ctrl extends Controller
         $details = $helper->fetchDateDetails($date_from, $date_to);
         $details->jv_number = date("Y-m", strtotime($date_to)) . "-02";
 
-        //report header 
+        //report header
         $header = (array) 
             [
+                'title' => 'SALES JOURNAL - EXPANSION',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
