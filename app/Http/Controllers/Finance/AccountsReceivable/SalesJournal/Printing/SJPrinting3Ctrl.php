@@ -34,6 +34,7 @@ class SJPrinting3Ctrl extends Controller
         //report header 
         $header = (array) 
             [
+                'title' => 'SALES JOURNAL',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];

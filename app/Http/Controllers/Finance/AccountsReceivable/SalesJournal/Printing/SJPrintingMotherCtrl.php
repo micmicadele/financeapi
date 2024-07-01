@@ -40,6 +40,7 @@ final class SJPrintingMotherCtrl extends Controller
         //report header
         $header = (array) 
             [
+                'title' => 'Sales Journal',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
@@ -292,7 +293,7 @@ final class SJPrintingMotherCtrl extends Controller
         return $arrsj;
         //-- End SJ Entries
     }
-    public function JVEntry($branch_code, $sale_type, $arr_jv, $arrnolots, $arrentry, $arrtrivplan)
+    public function JVEntry($branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrentry, &$arrtrivplan)
     {
         //-- JV Entries
         $arr_jv = [
@@ -652,7 +653,7 @@ final class SJPrintingMotherCtrl extends Controller
             }
         }
     }
-    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, $arrtrivplan, $list = '', )
+    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, &$arrtrivplan, $list = '', )
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
@@ -724,7 +725,7 @@ final class SJPrintingMotherCtrl extends Controller
             }
         }
     }
-    public function fetchTrivantageData($details, $branch_code, $sale_type, $final_array, $list = '', $array_key)
+    public function fetchTrivantageData($details, $branch_code, $sale_type, &$final_array, $list = '', $array_key)
     {
 
         $sj_head = SalesJournalHead::where('brcode', $branch_code)

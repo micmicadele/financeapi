@@ -37,8 +37,10 @@ final class SJPrintingChildCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
+
         $header = (array) 
             [
+                'title' => 'SALES JOURNAL',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
@@ -85,14 +87,13 @@ final class SJPrintingChildCtrl extends Controller
         $this->SJEntry($branch_code, 2, $arr_sj, $arrnolots, $arrentry, $arrtrivplan, $details, $arrjvent, $trivtypes);
         $this->JVEntry($branch_code, 2, $arr_sj, $arrnolots, $arrjvent, $arrtrivplan);
 
-        return $final_array;
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
 
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal',
+            'Finance.PrintingForms.SalesJournal.sales-journal3',
             ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'landscape');
 
@@ -244,19 +245,23 @@ final class SJPrintingChildCtrl extends Controller
             else
                 $ccredit = number_format($credit, 2);
             if ($debit != 0 || $credit != 0) {
-                //TODO: insert fucntion 
-                // SalesJournalEntry::insert([
-                //     'brcode' => $branch_code,
-                //     'bookcode' => $branch_code,
-                //     'acctcode' => $acctcode,
-                //     'acctname' => $acctname,
-                //     'debit' => $debit,
-                //     'credit' => $credit,
-                //     'date1' => $details->date1,
-                //     'date2' => $details->date2,
-                //     'posted' => 1
-                // ]);
-                // DB::commit();
+
+
+                if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
+                    //TODO: insert fucntion 
+                    // SalesJournalEntry::insert([
+                    //     'brcode' => $branch_code,
+                    //     'bookcode' => $branch_code,
+                    //     'acctcode' => $acctcode,
+                    //     'acctname' => $acctname,
+                    //     'debit' => $debit,
+                    //     'credit' => $credit,
+                    //     'date1' => $details->date1,
+                    //     'date2' => $details->date2,
+                    //     'posted' => 1
+                    // ]);
+                    // DB::commit();
+                }
             }
         }
     }
@@ -529,7 +534,7 @@ final class SJPrintingChildCtrl extends Controller
                     $inst_total_contrec += $plan_price;
                     $inst_total_sales += $sales;
 
-                    return $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
+                    $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
                 }
             }
         }
@@ -569,7 +574,7 @@ final class SJPrintingChildCtrl extends Controller
             return [];
         }
     }
-    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, &$arrentry, &$arrjvent, $arrtrivplan, $list = '')
+    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, &$arrentry, &$arrjvent, &$arrtrivplan, $list = '')
     {
 
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
