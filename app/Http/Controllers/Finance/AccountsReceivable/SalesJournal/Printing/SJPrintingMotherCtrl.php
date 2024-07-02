@@ -7,6 +7,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Helpers\Utiliti
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\areaGPR;
+use App\Models\Finance\SalesJournalEntry;
 use App\Models\Finance\SalesJournalHead;
 use App\Models\Finance\SalesJournalJv;
 use App\Models\Finance\SalesJournalLot;
@@ -83,9 +84,9 @@ final class SJPrintingMotherCtrl extends Controller
         $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete', $arrtrivplan);
 
 
-
-        $this->JVEntry($branch_code, 2, $arr_jv, $arrnolots, $arrentry, $arrtrivplan);
         $this->SJEntry($details, $branch_code, 2, $arrsj);
+        $this->JVEntry($branch_code, 2, $arr_jv, $arrnolots, $arrentry, $arrtrivplan, $details);
+
 
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
@@ -98,24 +99,6 @@ final class SJPrintingMotherCtrl extends Controller
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_4_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
-
-        // if ($details->date1 == $begmonth && $details->date2 == $endmonth) {
-        //     $rschecklang = SalesJournalJv::where('brcode', $branch_code)
-        //         ->where('brcode', $branch_code)
-        //         ->where('expansion', 0)
-        //         ->where('date1', $details->date1)
-        //         ->where('date2', $details->date2)
-        //         ->where('posted', 1)
-        //         ->first();
-        //     $delete = SalesJournalJv::where('brcode', $branch_code)
-        //         ->where('brcode', $branch_code)
-        //         ->where('expansion', 0)
-        //         ->where('date1', $details->date1)
-        //         ->where('date2', $details->date2);
-
-        //     ///Detele
-        //     // $delete->delete();
-        // }
 
         //CLOSING ENTRY
 
@@ -290,10 +273,73 @@ final class SJPrintingMotherCtrl extends Controller
                 }
             }
         }
-        return $arrsj;
+        if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
+            $rschecklang = SalesJournalJv::where('brcode', $branch_code)
+                ->where('brcode', $branch_code)
+                ->where('expansion', 0)
+                ->where('date1', $details->date1)
+                ->where('date2', $details->date2)
+                ->where('posted', 1)
+                ->first();
+            $delete = SalesJournalJv::where('brcode', $branch_code)
+                ->where('brcode', $branch_code)
+                ->where('expansion', 0)
+                ->where('date1', $details->date1)
+                ->where('date2', $details->date2);
+
+            //Detele
+            $delete->delete();
+        }
+
+        $totaldebit = 0;
+        $totalcredit = 0;
+
+        foreach ($arrsj as $row) {
+            $acctcode = $row['acctcode'];
+            $acctname = str_replace("Ñ", "N", utf8_encode($row['acctname']));
+            $debit = round(floatval($row['debit']), 2);
+            $credit = round(floatval($row['credit']), 2);
+            $totaldebit += $debit;
+            $totalcredit += $credit;
+
+            $cdebit = $debit == 0 ? '' : number_format($debit, 2);
+            $ccredit = $credit == 0 ? '' : number_format($credit, 2);
+
+            if ($debit == 0)
+                $cdebit = "";
+            else
+                $cdebit = number_format($debit, 2);
+
+            if ($credit == 0)
+                $ccredit = "";
+            else
+                $ccredit = number_format($credit, 2);
+
+            if ($debit != 0 || $credit != 0) {
+                if ($pedeinsert == 'yes') {
+                    if ($details->date1 == $details->beg_month && $details->date2 == $details->endmonth) {
+
+                        // insert function 
+                        SalesJournalEntry::insert([
+                            'brcode' => $branch_code,
+                            'bookcode' => $branch_code,
+                            'acctcode' => $acctcode,
+                            'acctname' => $acctname,
+                            'debit' => $debit,
+                            'credit' => $credit,
+                            'date1' => $date1,
+                            'date2' => $date2,
+                            'posted' => 1
+                        ]);
+                        DB::commit();
+                    }
+
+                }
+            }
+        }
         //-- End SJ Entries
     }
-    public function JVEntry($branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrentry, &$arrtrivplan)
+    public function JVEntry($branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, $details)
     {
         //-- JV Entries
         $arr_jv = [
@@ -317,10 +363,12 @@ final class SJPrintingMotherCtrl extends Controller
             $totaldevcost += round(floatval($row["nolots"]), 0) * round(floatval($row["devcost"]), 2);
         }
         $arr_jv[] = ["acctcode" => "100 600-02", "acctname" => "DEVELOPMENT COST - LOTS", "debit" => 0, "credit" => $totaldevcost];
+        $arr_jv[] = ["acctcode" => "100 600-03", "acctname" => "DEVELOPMENT COST - CRYPT", "debit" => 0, "credit" => $totaldevcost];
         $totalsales1 = 0;
         $totalsales2 = 0;
+        $totalsales3 = 0;
 
-        foreach ($arrentry as $row) {
+        foreach ($arrjvent as $row) {
             if (trim($row["payfor"]) == "lot") {
                 if (trim($row["type"]) == "installment") {
                     foreach ($arr_jv as &$myrow) {
@@ -360,6 +408,8 @@ final class SJPrintingMotherCtrl extends Controller
         }
         $unrealized_gp = $totalsales1 - $totaldevcost;
         $arr_jv[] = ["acctcode" => "200 400-01", "acctname" => "UNREALIZED GROSS PROFIT LOT", "debit" => 0, "credit" => $unrealized_gp];
+        $unrealized_gp = $totalsales3 - $totaldevcost;
+        $arr_jv[] = ["acctcode" => "200 400-04", "acctname" => "UNREALIZED GROSS PROFIT CRYPT", "debit" => 0, "credit" => $unrealized_gp];
         $dis_trivgold = 0;
         foreach ($arrtrivplan as $row) {
             if (trim(strtoupper($row['trivtype'])) == "TRIVANTAGE GOLD") {
@@ -377,7 +427,7 @@ final class SJPrintingMotherCtrl extends Controller
             $ugp_plan = $dis_trivplan;
             $rstrivgpr = areaGPR::where('brcode', $branch_code)
                 ->where('areaname', 'TRIVANTAGE')
-                ->orderBy('nyear')
+                ->orderByDesc('nyear')
                 ->first('gpr');
 
             if ($rstrivgpr->gpr > 0) {
@@ -390,7 +440,72 @@ final class SJPrintingMotherCtrl extends Controller
                 $arr_jv[] = ["acctcode" => "200 300", "acctname" => "DUE TO ETERNAL PLANS INC. - TRIVANTAGE", "debit" => 0, "credit" => $duetoepi];
             }
         }
-        return $arr_jv;
+
+        if ($details->date1 == $details->begmonth && $details->date2 == $details->endmonth) {
+            $rschecklang = SalesJournalJv::where('brcode', $branch_code)
+                ->where('bookcode', $branch_code)
+                ->where('expansion', 0)
+                ->where('date1', $details->date1)
+                ->where('date2', $details->date2)
+                ->where('posted', 1)
+                ->first();
+
+            // if ($rschecklang->RecordCount()>0) $pedeinsert = "no";
+            $rschecklang = null;
+            $delte = SalesJournalJv::where('brcode', $branch_code)
+                ->where('bookcode', $branch_code)
+                ->where('expansion', 0)
+                ->where('date1', $details->date1)
+                ->where('date2', $details->date2)
+                ->first();
+
+            $delte->delete();
+        }
+        $totaldebit = 0;
+        $totalcredit = 0;
+        foreach ($arr_jv as $row) {
+            $acctcode = $row['acctcode'];
+            $acctname = str_replace("Ñ", "N", utf8_encode($row['acctname']));
+            $debit = round(floatval($row['debit']), 2);
+            $credit = round(floatval($row['credit']), 2);
+            $totaldebit += $debit;
+            $totalcredit += $credit;
+            if ($debit == 0) {
+                $cdebit = "";
+            } else {
+                $cdebit = number_format($debit, 2);
+            }
+
+            if ($credit == 0) {
+                $ccredit = "";
+            } else {
+                $ccredit = number_format($credit, 2);
+            }
+
+            if ($debit != 0 || $credit != 0) {
+                if ($pedeinsert == 'yes') {
+                    if ($details->date1 == $details->beg_month && $details->date2 == $details->endmonth) {
+                        $dis_jvno = date("Y-m", strtotime($details->date1)) . "-02";
+
+                        // insert function 
+                        SalesJournalJv::insert([
+                            'jvnumber' => $dis_jvno,
+                            'brcode' => $branch_code,
+                            'bookcode' => $branch_code,
+                            'acctcode' => $acctcode,
+                            'acctname' => $acctname,
+                            'debit' => $debit,
+                            'credit' => $credit,
+                            'date1' => $details->date1,
+                            'date2' => $details->date2,
+                            'posted' => 1
+                        ]);
+                        DB::commit();
+                    }
+
+                }
+            }
+        }
     }
     public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array, &$arrnolots, &$arrentry, $list = '')
     {
@@ -549,7 +664,7 @@ final class SJPrintingMotherCtrl extends Controller
                 $arrnolots[] = [
                     "areaid" => $area_id,
                     "nolots" => $inst_area_lot,
-                    "type" => "installment",
+                    "type" => strtolower($array_key),
                     "devcost" => $devcost
                 ];
             }
@@ -559,7 +674,7 @@ final class SJPrintingMotherCtrl extends Controller
                 "docfee" => $inst_total_docfee,
                 "pcf" => $inst_total_pcf,
                 "sales" => $inst_total_sales,
-                "type" => "installment",
+                "type" => strtolower($array_key),
                 "payfor" => "lot",
                 "triv" => ""
             ];

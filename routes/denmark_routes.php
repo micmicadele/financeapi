@@ -8,6 +8,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrin
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting3Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingChildCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiChildCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiMotherCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
@@ -67,7 +68,9 @@ Route::group(
                 // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/fourthC/2023-01-01/2023-12-31/009/1428
                 Route::get('/fourthC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingChildCtrl::class, 'SJPrint']);
                 // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epi/2023-01-01/2023-12-31/009/1428
-                Route::get('/epi/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiMotherCtrl::class, 'SJPrint']);
+                Route::get('/epiM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiMotherCtrl::class, 'SJPrint']);
+                // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epi/2023-01-01/2023-12-31/009/1428
+                Route::get('/epiC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiChildCtrl::class, 'SJPrint']);
 
                 Route::get('/first/{dateFrom}/{dateTo}/{branch_code}/{sale_type}/{final_array}/{list}', [SJPrinting2Ctrl::class, 'fetchTrivantageByType']);
                 Route::get('/second/{dateFrom}/{dateTo}/{year}/{branch_code}/{sale_type}/{final_array}/{list}/{arr_jv}', [SJPrinting2Ctrl::class, 'fetchLotsByType']);

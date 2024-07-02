@@ -85,20 +85,20 @@ final class SJPrintingEpiMotherCtrl extends Controller
 
         $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry);
 
-        return $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrtrivplan, $arrentry);
+        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrtrivplan, $arrentry);
 
 
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-
+        $final_array;
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal-epi',
+            'Finance.PrintingForms.SalesJournal.sales-journal',
             ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'landscape');
 
-        return $pdf->stream('SALES-JOURNAL_4_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
+        return $pdf->stream('SALES-JOURNAL_EPI_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
     public function JVEntry($details, $branch_code, $sale_type, $arr_jv, $arrnolots, $arrtrivplan, $arrentry)
     {
@@ -109,9 +109,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
         $arr_jv[] = ["acctcode" => "400 400-33", "acctname" => "MISCELLANEOUS INCOME - CRYPT SALE", "debit" => 0, "credit" => 0];
         $arr_jv[] = ["acctcode" => "200 600-35", "acctname" => "DUE TO ETERNAL PLANS, INC. - CRYPT", "debit" => 0, "credit" => 0];
 
-        $totaldevcost = 0;
         $totalsales1 = 0;
-        $totalsales2 = 0;
         foreach ($arrentry as $row) {
             if (trim($row["payfor"]) == "crypt") {
                 if (trim($row["type"]) == "installment") {
@@ -222,7 +220,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
                 ->where('posted', 1)
                 ->first();
             if (empty($rs)) {
-                return $rs = SalesJournalEntry::where('brcode', $branch_code)
+                $rs = SalesJournalEntry::where('brcode', $branch_code)
                     ->where('bookcode', $branch_code)
                     ->where('epi', 1)
                     ->where('date1', $details->beg_month)
@@ -244,16 +242,16 @@ final class SJPrintingEpiMotherCtrl extends Controller
             $totaldebit += $debit;
             $totalcredit += $credit;
 
-            if ($debit == 0)
+            if ($debit == 0) {
                 $cdebit = "";
-            else
+            } else
                 $cdebit = number_format($debit, 2);
 
-            if ($credit == 0)
+            if ($credit == 0) {
                 $ccredit = "";
-            else
+            } else {
                 $ccredit = number_format($credit, 2);
-
+            }
             if ($debit != 0 || $credit != 0) {
                 if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
                     SalesJournalEntry::insert(
@@ -368,7 +366,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
                 }
             }
             if ($array_key != 'COMPLETE') {
-                return $arrentry[] = [
+                $arrentry[] = [
                     "contrec" => $inst_total_contrec,
                     "docfee" => 0,
                     "pcf" => 0,
@@ -451,15 +449,12 @@ final class SJPrintingEpiMotherCtrl extends Controller
                             $final_array['LOT'][$array_key][$area_name][] = $base_array;
                             continue;
                         }
-                        $apprinc = 0;
-                        $fromupg = "no";
 
                         //-- Transtype
                         $lot_transaction_type = $this->getTransactionType($area_id, $unique_id);
                         if (!empty($rsupg)) {
                             $transaction_type = strtoupper(trim($lot_transaction_type->transtype));
                             if ($transaction_type == "UPGRADE" || $transaction_type == "UPGRADED") {
-                                $fromupg = "yes";
                                 //set appraisal
                                 $appraisal += round(floatval($lot_transaction_type->appraisal), 2);
                                 //change remarks
@@ -490,7 +485,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
                         foreach ($rsCategory as $rowinst) {
                             $newcategory = trim($rowinst['category']);
 
-                            $rsdetails = $this->getLotDetails($area_id, $unique_id, $sale_type, $array_key);
+                            $rsdetails = $this->getLotDetails($area_id, $unique_id, $sale_type, $array_key, $newcategory);
 
                             $no_of_lots = intval($rsdetails->no_of_lots);
                             $contract_price = round(floatval($rsdetails->total_amount));
@@ -615,7 +610,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
             }
         }
     }
-    public function getLotDetails($area_id, $head_uid, $sale_type, $array_key)
+    public function getLotDetails($area_id, $head_uid, $sale_type, $array_key, $newcategory)
     {
         $lot_data = [];
         if ($array_key != 'COMPLETE') {
@@ -624,11 +619,12 @@ final class SJPrintingEpiMotherCtrl extends Controller
                 DB::raw('SUM(amount) as total_amount'),
                 DB::raw('SUM(docfee) as document_fee'),
                 DB::raw('SUM(pcf) as perpetual_care_fee'),
-                DB::raw('SUM((amount - pcf) - docfee) as net_amount'),
+                DB::raw('SUM((amount - pcf) + docfee) as net_amount'),
             )
                 ->where('headuid', $head_uid)
                 ->where(DB::raw('cast(areaid as numeric)'), '=', $area_id)
                 ->where('saletype', $sale_type)
+                ->where('category', $newcategory)
                 ->first();
         } else {
             $lot_data = SalesJournalLot::select(

@@ -45,7 +45,6 @@ class UtilitiesCtrl extends Controller
             ->where('c.bookcode', $branch_code)
             ->whereBetween('fin_tbl_sjhead.contdate', [$details->date1, $details->date2])
             ->where('fin_tbl_sjhead.epi', 1)
-            ->select('fin_tbl_sjhead.*', 'b.*', 'c.*')
             ->take(1)
             ->first();
 
@@ -53,5 +52,4 @@ class UtilitiesCtrl extends Controller
             return response()->json(['message' => "NOTICE: No data found!"], 400);
         }
     }
-
 }
