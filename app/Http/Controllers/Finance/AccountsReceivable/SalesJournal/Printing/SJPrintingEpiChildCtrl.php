@@ -552,7 +552,7 @@ final class SJPrintingEpiChildCtrl extends Controller
                         }
 
                         if ($remarks != "") {
-                            $newlots -= $previous_lots;
+                            $no_of_lots -= $previous_lots;
                             $contract_price -= $previous_contract_price;
                             $contract_price -= $apprinc;
                             $perpetual_care_fee = round($contract_price * 0.1, 2);
@@ -564,10 +564,12 @@ final class SJPrintingEpiChildCtrl extends Controller
                         $base_array->no_of_lots = $no_of_lots;
                         $base_array->lot_price = $contract_price;
                         $base_array->doc_fee = $document_fee;
+                        $base_array->buyer = $buyer;
                         $base_array->category = $newcategory;
                         $base_array->pcf = $perpetual_care_fee;
                         $base_array->sales = $new_sales;
                         $base_array->inst_area_misc = $new_miscincome;
+                        $base_array->remarks = $remarks;
 
                         $inst_total_lot += $no_of_lots;
                         $inst_total_contrec += $contract_price;

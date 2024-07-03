@@ -68,7 +68,7 @@ final class SJPrintingExpsnCtrl extends Controller
         //Trivantage
         //-- Installment
         return $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, $arrentry, $arrtrivplan);
-
+        return $final_array;
         //-- CASH
         //-- Lot
         //$this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrjvent);
@@ -84,13 +84,133 @@ final class SJPrintingExpsnCtrl extends Controller
         if ($array_key != 'COMPLETE') {
 
             ///INSTALLMENT & CASH
-            return $triv_installment = $this->checkTrivInstallment($details, $branch_code, $sale_type, $array_key, 'triv');
+            $triv_installment = $this->checkTrivInstallment($details, $branch_code, $sale_type, $array_key);
         } else {
             ///Complete
-            $triv_installment = $this->checkTrivInstallment($details, $branch_code, $sale_type, $array_key, 'triv');
+            $triv_installment = $this->checkTrivInstallment($details, $branch_code, $sale_type, $array_key);
+        }
+
+        if (!empty($triv_installment)) {
+            $inst_total_contrec = 0;
+            $inst_total_sales = 0;
+            $trivtypes = "";
+
+            $triv_data = $this->getLotsTriv($details, $branch_code, $sale_type);
+            foreach ($triv_data as $triv) {
+                $head_uid = $triv->uid;
+                $contract_date = $triv->contdate;
+                $contract_number = $triv->contno;
+                $buyer = $triv->buyer;
+                $remarks = '';
+
+                $base_array = (object) [
+                    'contract_date' => $contract_date,
+                    'contract_number' => $contract_number,
+                    'buyer' => $buyer,
+                    'no_of_lots' => '',
+                    'lot_price' => '',
+                    'doc_fee' => '',
+                    'pcf' => '',
+                    'sales' => '',
+                    'remarks' => $remarks,
+                ];
+                if ($buyer == 'CANCELLED') {
+                    continue;
+                }
+
+                //-- Plan  
+                if ($array_key != 'COMPLETE') {
+                    $plan_price = 0;
+
+                    $triv_plan_details = SalesJournalTrivantage::
+                        where('headuid', $head_uid)
+                        ->where('saletype', $sale_type)
+                        ->get();
+
+                    foreach ($triv_plan_details as $row11) {
+                        if (empty($trivtypes)) {
+                            $trivtypes = trim(strtoupper($row11->trivtype));
+                            $arrtrivplan[] = ["trivtype" => $row11["trivtype"], "planprice" => $row11["planprice"], "vat" => $row11["vat"], "sales" => $row11["sales"], "saletype" => $row11["saletype"]];
+                        }
+                    }
+                }
+                if ($array_key != 'COMPLETE') {
+                    //-- Plan
+                    $rs_details = SalesJournalTrivantage::select(
+                        DB::raw('SUM(planprice) as plan_price'),
+                        DB::raw('SUM(sales) as sales')
+                    )
+                        // ->where('headuid', $head_uid)
+                        ->where('saletype', $sale_type)
+                        ->first();
+                } else {
+                    //-- Plan
+                    $rs_details = SalesJournalTrivantage::select(
+                        DB::raw('SUM(planprice) as plan_price'),
+                        DB::raw('SUM(sales) as sales')
+                    )
+                        ->where('headuid', $head_uid)
+                        ->first();
+                }
+                $plan_price = is_null($rs_details->plan_price) ? 0 : round(floatval($rs_details->plan_price), 2);
+                if (($plan_price) > 0) {
+                    $plan_price = round(floatval($rs_details->plan_price), 2);
+                    $sales = round(floatval($rs_details->sales), 2);
+
+                    $base_array->doc_fee = $plan_price;
+                    $base_array->sales = $sales;
+
+                    $inst_total_contrec += $plan_price;
+                    $inst_total_sales += $sales;
+
+                    $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
+                }
+            }
+            if ($array_key != 'COMPLETE') {
+                $arrentry[] = [
+                    "contrec" => $inst_total_contrec,
+                    "docfee" => 0,
+                    "pcf" => 0,
+                    "sales" => $inst_total_sales,
+                    "type" => strtolower($array_key),
+                    "payfor" => "plan",
+                    "triv" => $trivtypes,
+                ];
+            }
         }
     }
-    public function checkTrivInstallment($details, $branch_code, $sale_type)
+    public function getLotsTriv($details, $branch_code, $sale_type)
+    {
+        $areaGpr = areaGPR::where('brcode', '<>', $branch_code)
+            // ->where('bookcode', $branch_code)
+            ->pluck('areaid')
+            ->toArray();
+
+        $sj_lot = SalesJournalLot::where('areaid', $areaGpr)
+            ->pluck('headuid')
+            ->toArray();
+
+
+        $chunkSize = 2000;
+        $chunks = array_chunk($sj_lot, $chunkSize);
+
+        $results = collect();
+
+        //Chunk data more than 2000
+        foreach ($chunks as $chunk) {
+            $lot_data = SalesJournalHead::where('brcode', '<>', $branch_code)
+                ->whereBetween('contdate', [$details->date1, $details->date2])
+                ->where('epi', 0)
+                //TODO:remove ->whereIn('uid', $chunk)
+                ->limit(3)
+                ->orderBy('contno')
+                ->get();
+
+            $results = $results->merge($lot_data);
+        }
+        return $results;
+    }
+    public function checkTrivInstallment($details, $branch_code, $sale_type, $array_key)
     {
 
         $sj_head_uids = SalesJournalHead::where('brcode', '<>', $branch_code)
@@ -109,13 +229,14 @@ final class SJPrintingExpsnCtrl extends Controller
         $chunkSize = 2000;
 
 
+
         if (!empty($sj_head_uids)) {
             $sj_head_chunks = array_chunk($sj_head_uids, $chunkSize);
 
-            foreach ($sj_head_chunks as $sj_head_chunk) {
+            foreach ($sj_head_chunks as $chunk) {
 
-                $sj_lot_headuids = SalesJournalLot::whereIn('headuid', $sj_head_chunk)
-                    ->whereIn('areaid', $areaGpr)
+                $sj_lot_headuids = SalesJournalLot::whereIn('headuid', $chunk)
+                    // ->whereIn('areaid', $areaGpr)
                     ->pluck('headuid')
                     ->toArray();
 
@@ -123,13 +244,17 @@ final class SJPrintingExpsnCtrl extends Controller
                     $sj_lot_chunks = array_chunk($sj_lot_headuids, $chunkSize);
 
                     foreach ($sj_lot_chunks as $sj_lot_chunk) {
-
-                        $sj_triv = SalesJournalTrivantage::whereIn('headuid', $sj_lot_chunk)
-                            ->where('saletype', $sale_type)
-                            ->take(1)
-                            ->get();
-
-                        if ($sj_triv->isNotEmpty()) {
+                        if ($array_key !== 'COMPLETE') {
+                            $sj_triv = SalesJournalTrivantage::whereIn('headuid', $sj_lot_chunk)
+                                ->where('saletype', $sale_type)
+                                ->take(1)
+                                ->first();
+                        } else {
+                            $sj_triv = SalesJournalTrivantage::whereIn('headuid', $sj_lot_chunk)
+                                ->take(1)
+                                ->first();
+                        }
+                        if (!empty($sj_triv)) {
                             $results = $results->merge($sj_triv);
 
                         }
@@ -139,6 +264,7 @@ final class SJPrintingExpsnCtrl extends Controller
         } else {
             return response()->json(['message' => "NOTICE: No data found!"], 400);
         }
+        return $results;
     }
 
     public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array, &$arrnolots, &$arrentry, $list = '')
@@ -161,6 +287,7 @@ final class SJPrintingExpsnCtrl extends Controller
                 $area_id = trim($area->areaid);
                 $area_name = trim($area->areaname);
                 $nyear = date("Y", strtotime($details->date1));
+
                 $inst_area_lot = 0;
                 $inst_area_contrec = 0;
                 $inst_area_docfee = 0;
