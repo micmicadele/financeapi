@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Helpers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Finance\areaGPR;
 use App\Models\Finance\SalesJournalHead;
+use App\Models\Finance\SalesJournalLot;
+use App\Models\Finance\SJLot;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class UtilitiesCtrl extends Controller
 {
@@ -33,6 +37,58 @@ class UtilitiesCtrl extends Controller
 
             return response()->json(['message' => "NOTICE: No data found!"], 400);
         }
+    }
+    public function checkSJHeadEpi(object $details, $branch_code)
+    {
+
+        $sjhead = SalesJournalHead::join('fin_tbl_sjlot as b', 'fin_tbl_sjhead.uid', '=', 'b.headuid')
+            ->join('fin_tbl_areagpr as c', 'c.areaid', '=', 'b.areaid')
+            ->where('c.bookcode', $branch_code)
+            ->whereBetween('fin_tbl_sjhead.contdate', [$details->date1, $details->date2])
+            ->where('fin_tbl_sjhead.epi', 1)
+            ->take(1)
+            ->first();
+
+        if (empty($sjhead)) {
+            return response()->json(['message' => "NOTICE: No data found!"], 400);
+        }
+    }
+
+    public function checkSJLot(object $details, $branch_code)
+    {
+
+        $sjhead = SalesJournalHead::where('brcode', '<>', $branch_code)
+            ->whereBetween('contdate', [$details->date1, $details->date2])
+            ->where('epi', 0)
+            ->pluck('uid')
+            ->toArray();
+
+
+        $areagpr = areaGPR::where('brcode', '<>', $branch_code)
+            ->where('bookcode', $branch_code)
+            ->distinct()
+            ->pluck('areaid')
+            ->toArray();
+
+        $chunkSize = 2000;
+        $chunks = array_chunk($sjhead, $chunkSize);
+        $results = collect();
+
+        foreach ($chunks as $chunk) {
+
+            $sjLot = SalesJournalLot::whereIn('headuid', $chunk)
+                ->whereIn('areaid', $areagpr)
+                ->get();
+
+            $results = $results->merge($sjLot);
+
+            if ($sjLot) {
+
+                return response()->json($sjLot);
+            }
+        }
+
+        return response()->json(['message' => "NOTICE: No data found!"], 400);
     }
 
 }
