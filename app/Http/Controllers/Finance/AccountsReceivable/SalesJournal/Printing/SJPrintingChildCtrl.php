@@ -905,7 +905,7 @@ final class SJPrintingChildCtrl extends Controller
 
                 if ($rsdc != null) {
                     foreach ($rsdc as $row) {
-                        return $devcost = round(floatval($row), 2);
+                        $devcost = round(floatval($row), 2);
                     }
                 }
 

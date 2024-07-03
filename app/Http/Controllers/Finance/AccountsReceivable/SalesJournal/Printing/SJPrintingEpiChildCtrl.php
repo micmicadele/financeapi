@@ -83,7 +83,7 @@ final class SJPrintingEpiChildCtrl extends Controller
 
         //-- SJ Entry
         $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry);
-
+        //-- JV Entry
         $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrtrivplan, $arrentry);
 
         if (count($final_array) == 0) {
