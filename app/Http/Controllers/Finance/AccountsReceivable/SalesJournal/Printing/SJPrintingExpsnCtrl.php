@@ -89,19 +89,19 @@ final class SJPrintingExpsnCtrl extends Controller
         //-- SJ Entry
         $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry);
         //-- JV Entry
-        return $this->JVEntry($branch_code, 2, $arrsj, $arrnolots, $arrjvent, $arrtrivplan, $arrentry);
+        $this->JVEntry($branch_code, 2, $arrsj, $arrnolots, $arrjvent, $arrtrivplan, $arrentry);
 
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-        return $final_array;
-        // Print
-        // $pdf = Pdf::loadView(
-        //     'Finance.PrintingForms.SalesJournal.sales-journal-exp',
-        //     ['header' => $header, 'body' => $final_array]
-        // )->setPaper('letter', 'landscape');
 
-        // return $pdf->stream('SALES-JOURNAL_EPI_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
+        // Print
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.SalesJournal.sales-journal-exp',
+            ['header' => $header, 'body' => $final_array]
+        )->setPaper('letter', 'landscape');
+
+        return $pdf->stream('SALES-JOURNAL_EPI_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
 
     }
     public function JVEntry($branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry)
