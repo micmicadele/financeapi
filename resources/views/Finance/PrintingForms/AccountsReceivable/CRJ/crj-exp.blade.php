@@ -7,6 +7,7 @@ $total_col3 = 0;
 $total_col4 = 0;
 $total_col5 = 0;
 $cntr = 0;
+$lines = 0;
 
 $exp = $data['EXPANSION'][0]['BODY'];
 $exp_header = $data['EXPANSION'][0]['HEAD'];
@@ -28,7 +29,7 @@ function my_number_format($num)
     if ($num == 0) {
         return '-';
     } else {
-        return number_format($num);
+        return number_format($num, 2);
     }
 }
 ?>
@@ -89,7 +90,7 @@ function my_number_format($num)
             {{ strtoupper($header->branch_address) }}
         </div>
         <div style='position:absolute; top:20mm; font-size:11px; right:0mm; text-align:left; width:80mm;'>
-            For the period<?php echo $header->date_from; ?> to <?php echo $header->date_to; ?>
+            For the period <?php echo $header->date_from; ?> to <?php echo $header->date_to; ?>
         </div>
 
 
@@ -110,8 +111,8 @@ function my_number_format($num)
 
     <page backtop='35mm' backbottom='5mm' backleft='1mm' backright='1mm'>
         {{-- subheader --}}
-        <div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:80mm;'>
-            AREA: <?php echo $exp_header['area_name']; ?>
+        <div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
+            AREA: <?php echo $exp_header['area_name']; ?> [EXPANSION]
         </div>
 
         <div style='position:absolute; top:12mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
@@ -163,9 +164,9 @@ function my_number_format($num)
 
         <table cellspacing='0' cellpadding='0.75'
             style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '>
-            @foreach ($exp as $value)
+            @for ($i = 0; $i < count($exp);  $i++)
                 @php
-
+                    $value = $exp[$i];
                     $ordate = $value->ordate;
                     $ornum = $value->ornum;
                     $contnumprint = $value->contnumprint;
@@ -185,8 +186,9 @@ function my_number_format($num)
                     $total_evat += $evat;
 
                     foreach ($acctcode as $ac) {
-                        $cntr += 1;
+                        $lines += 1;
                     }
+                    $cntr += 1;
                 @endphp
                 @if ($cntr % 2 == 1)
                     <tr style='background-color:#EAEDED;'>
@@ -227,16 +229,16 @@ function my_number_format($num)
                 </td>
                 <td width='20mm' align="center" style="vertical-align: top;">
                     @foreach ($debit as $ac)
-                        {{ number_format($ac) }} </br>
+                        {{ my_number_format($ac) }} </br>
                     @endforeach
                 </td>
                 <td width='20mm' align="center" style="vertical-align: top;">
                     @foreach ($credit as $ac)
-                        {{ number_format($ac) }} </br>
+                        {{ my_number_format($ac) }} </br>
                     @endforeach
                 </td>
                 <td width='20mm' align="center" style="vertical-align: top;">
-                    {{ number_format($evat) }}
+                    {{ my_number_format($evat) }}
                 </td>
                 </tr>
 
@@ -261,14 +263,15 @@ function my_number_format($num)
                     </tr>
                 @endif
 
-                @if ($cntr % 20 == 0)
+                {{-- ! fix this fix pagination cut --}}
+                @if ($lines % 20 + count($exp[$i + ($i >= count($exp))?(0):(1)]->acctcode) > 20)
         </table>
 
         <div style="page-break-after: always; "></div>
 
         {{-- subheader --}}
-        <div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:80mm;'>
-            AREA: <?php echo $exp_header['area_name']; ?>
+        <div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
+            AREA: <?php echo $exp_header['area_name']; ?> [EXPANSION]
         </div>
 
         <div style='position:absolute; top:12mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
@@ -321,7 +324,7 @@ function my_number_format($num)
         <table cellspacing='0' cellpadding='0.75'
             style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '>
             @endif
-            @endforeach
+            @endfor
         </table>
 
         <div style="page-break-after: always; "></div>
@@ -331,8 +334,11 @@ function my_number_format($num)
         {{-- BOOK ENTRIES --}}
 
         {{-- subheader --}}
+        <div style='position:absolute; top:8mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
+            AREA: <?php echo $exp_header['area_name']; ?> [EXPANSION]
+        </div>
         <div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:80mm;'>
-            AREA: <?php echo $exp_header['area_name']; ?>
+            <b>BOOK ENTRIES</b>
         </div>
 
         <div style='position:absolute; top:12mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
@@ -420,8 +426,8 @@ function my_number_format($num)
         <div style="page-break-after: always; "></div>
 
         {{-- subheader --}}
-        <div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:80mm;'>
-            AREA: <?php echo $exp_header['area_name']; ?>
+        <div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
+            AREA: <?php echo $exp_header['area_name']; ?> [EXPANSION]
         </div>
 
         <div style='position:absolute; top:12mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
@@ -456,18 +462,17 @@ function my_number_format($num)
             @endforeach
         </table>
 
-        {{-- BOOK ENTRIES --}}
+        {{-- END BOOK ENTRIES --}}
 
         {{-- gross profit computation - lot --}}
 
-
         <div style="page-break-after: always; "></div>
-        <table cellspacing='0' cellpadding='0.75'
-            style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '>
-            <tr>
-                <td colspan=13><br />$orsrc - $areaname</td>
-            </tr>
-        </table>
+
+        {{-- JV number --}}
+
+        @include('Finance.PrintingForms.AccountsReceivable.CRJ.JV.crj-exp-jv')
+
+        {{-- JV number --}}
 
     </page>
 </body>
