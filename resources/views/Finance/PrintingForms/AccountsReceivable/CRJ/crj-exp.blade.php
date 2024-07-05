@@ -18,11 +18,11 @@ $total_debit = 0;
 $total_credit = 0;
 $total_evat = 0;
 
-$discntr = 0;
+$discntr = count($exp);
 
-foreach ($exp as $e) {
-    $discntr += count($e->acctcode);
-}
+// foreach ($exp as $e) {
+//     $discntr += count($e->acctcode);
+// }
 
 function my_number_format($num)
 {
@@ -185,10 +185,11 @@ function my_number_format($num)
                     $total_credit += array_sum($credit);
                     $total_evat += $evat;
 
-                    foreach ($acctcode as $ac) {
-                        $lines += 1;
-                    }
+                    $lines += count($acctcode);
                     $cntr += 1;
+
+                    // Obtain next account code for comparing before break page
+                    $nextac = ($i < count($exp) - 1) ? $exp[$i + 1]->acctcode : [];
                 @endphp
                 @if ($cntr % 2 == 1)
                     <tr style='background-color:#EAEDED;'>
@@ -242,7 +243,7 @@ function my_number_format($num)
                 </td>
                 </tr>
 
-                @if ($cntr >= $discntr)
+                @if ($i >= $discntr - 1)
                     <tr>
                         <td width='140mm' colspan="11">
                             <hr
@@ -254,17 +255,20 @@ function my_number_format($num)
                     </tr>
                     <tr style="page-break-after: never;">
                         <td width='125mm' colspan="5" align="right"><b>TOTAL:</b></td>
-                        <td width='20mm' align="center"><b>@php echo $total_principal > 0 ? trim($total_principal) : '' @endphp</b></td>
-                        <td width='20mm' align="center"><b>@php echo $total_interest > 0 ? trim($total_interest) : '' @endphp</b></td>
+                        <td width='20mm' align="center"><b>@php echo $total_principal > 0 ? number_format($total_principal) : '-' @endphp</b></td>
+                        <td width='20mm' align="center"><b>@php echo $total_interest > 0 ? number_format($total_interest) : '-' @endphp</b></td>
                         <td width='25mm' align="right"></td>
-                        <td width='20mm' align="center"><b>@php echo $total_debit > 0 ? trim($total_debit) : '' @endphp</b></td>
-                        <td width='20mm' align="center"><b>@php echo $total_credit > 0 ? trim($total_credit) : '' @endphp</b></td>
-                        <td width='20mm' align="center"><b>@php echo $total_evat > 0 ? trim($total_evat) : '' @endphp</b></td>
+                        <td width='20mm' align="center"><b>@php echo $total_debit > 0 ? number_format($total_debit) : '-' @endphp</b></td>
+                        <td width='20mm' align="center"><b>@php echo $total_credit > 0 ? number_format($total_credit) : '-' @endphp</b></td>
+                        <td width='20mm' align="center"><b>@php echo $total_evat > 0 ? number_format($total_evat) : '-' @endphp</b></td>
                     </tr>
                 @endif
 
                 {{-- ! fix this fix pagination cut --}}
-                @if ($lines % 20 + count($exp[$i + ($i >= count($exp))?(0):(1)]->acctcode) > 20)
+                @if ($lines + count($nextac) >= 35)
+                @php
+                    $lines = 0;
+                @endphp
         </table>
 
         <div style="page-break-after: always; "></div>
@@ -329,151 +333,18 @@ function my_number_format($num)
 
         <div style="page-break-after: always; "></div>
 
-        {{-- <div>{{ $book_entries }}</div> --}}
-
-        {{-- BOOK ENTRIES --}}
-
-        {{-- subheader --}}
-        <div style='position:absolute; top:8mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
-            AREA: <?php echo $exp_header['area_name']; ?> [EXPANSION]
-        </div>
-        <div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:80mm;'>
-            <b>BOOK ENTRIES</b>
-        </div>
-
-        <div style='position:absolute; top:12mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
-            <b>OR SOURCE: <?php echo $exp_header['source_name']; ?></b>
-        </div>
-        {{-- subheader --}}
-
-        <table cellspacing='0' cellpadding='0' border='1'
-            style='font-size:11px; border-style: solid; border-width: thin; border-color: black; top:18mm; position: relative; width:100%; height:8mm;'>
-            <tr>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
-                    ACCOUNT CODE
-                </th>
-                <th width='120mm' style="text-align:center" bgcolor='#C0C0C0'>
-                    ACCOUNT TITLE
-                </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
-                    DEBIT
-                </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
-                    CREDIT
-                </th>
-            </tr>
-
-
-        </table>
-        {{-- </div> --}}
-
-        <table cellspacing='0' cellpadding='0.75'
-            style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '>
-
-            @php
-                $cntr = 0;
-                $total_debit = 0;
-                $total_credit = 0;
-                $discntr = count($book_entries);
-            @endphp
-            @foreach ($book_entries as $value)
-                @php
-                    $acctcode = $value->acctcode;
-                    $acctname = $value->acctname;
-                    $debit = $value->debit;
-                    $credit = $value->credit;
-
-                    $total_debit += $debit;
-                    $total_credit += $credit;
-
-                    $cntr += 1;
-                @endphp
-                <tr>
-                    <td width='20mm' align="left" style="vertical-align: top;">
-                        {{ $acctcode }}
-                    </td>
-                    <td width='120mm' align="left" style="vertical-align: top;">
-                        {{ $acctname }}
-                    </td>
-                    <td width='20mm' align="right" style="vertical-align: top;">
-                        {{ my_number_format($debit) }}
-                    </td>
-                    <td width='20mm' align="right" style="vertical-align: top;">
-                        {{ my_number_format($credit) }}
-                    </td>
-                </tr>
-
-                @if ($cntr >= $discntr)
-                    <tr>
-                        <td width='100%' colspan="4">
-                            <hr
-                                style=" position: relative;
-        border: none;
-        height: 3px;
-        background: black;" />
-                        </td>
-                    </tr>
-                    <tr style="page-break-after: never;">
-                        <td width='140mm' colspan="2" align="right"><b>TOTAL:</b></td>
-                        <td width='20mm' align="right"><b>@php echo $total_debit > 0 ? trim($total_debit) : '' @endphp</b></td>
-                        <td width='20mm' align="right"><b>@php echo $total_credit > 0 ? trim($total_credit) : '' @endphp</b></td>
-                    </tr>
-                @endif
-
-                @if ($cntr % 20 == 0)
-        </table>
+        {{-- Book Entries --}}
+        {{-- @include('Finance.PrintingForms.AccountsReceivable.CRJ.crj-exp-books') --}}
 
         <div style="page-break-after: always; "></div>
-
-        {{-- subheader --}}
-        <div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
-            AREA: <?php echo $exp_header['area_name']; ?> [EXPANSION]
-        </div>
-
-        <div style='position:absolute; top:12mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
-            <b>OR SOURCE: <?php echo $exp_header['source_name']; ?></b>
-        </div>
-        {{-- subheader --}}
-
-        <table cellspacing='0' cellpadding='0' border='1'
-            style='font-size:11px; border-style: solid; border-width: thin; border-color: black; top:18mm; position: relative; width:100%; height:8mm;'>
-            <tr>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
-                    ACCOUNT CODE
-                </th>
-                <th width='120mm' style="text-align:center" bgcolor='#C0C0C0'>
-                    ACCOUNT TITLE
-                </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
-                    DEBIT
-                </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
-                    CREDIT
-                </th>
-            </tr>
-
-
-        </table>
-        {{-- </div> --}}
-
-        <table cellspacing='0' cellpadding='0.75'
-            style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '>
-            @endif
-            @endforeach
-        </table>
-
-        {{-- END BOOK ENTRIES --}}
 
         {{-- gross profit computation - lot --}}
+        @include('Finance.PrintingForms.AccountsReceivable.CRJ.crj-exp-gpc')
 
         <div style="page-break-after: always; "></div>
 
         {{-- JV number --}}
-
-        @include('Finance.PrintingForms.AccountsReceivable.CRJ.JV.crj-exp-jv')
-
-        {{-- JV number --}}
-
+        {{-- @include('Finance.PrintingForms.AccountsReceivable.CRJ.crj-exp-jv') --}}
     </page>
 </body>
 
