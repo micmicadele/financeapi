@@ -590,7 +590,7 @@ class CRJprinting1Ctrl extends Controller
 
                 // TODO continue
                 if ($mybr != "xxx") {
-                    // return $this->fetchGrossComputationLot($details, $brcode, $areaid, $area_cntr, $dis_source, $myarray, $totalgprlot, $totaloutput);
+                    $this->fetchGrossComputationLot($details, $brcode, $areaid, $area_cntr, $dis_source, $myarray, $totalgprlot, $totaloutput);
                     // $this->fetchTrivantage($details, $brcode, $areaid, $area_cntr, $dis_source, $myarray, 'TRIVANTAGE', $totalgprplan, $totaloutput, $total_vat_plan, $contyear);
                     // TODO fix then trivantage plus
                     // $this->fetchTrivantage($details, $brcode, $areaid, $area_cntr, $dis_source, $myarray, 'TRIVANTAGE PLUS', $totalgprplan, $totaloutput, $total_vat_plan, $contyear);
@@ -859,29 +859,36 @@ class CRJprinting1Ctrl extends Controller
         //     ->get();
         // return $details;
         $rs = CRJLotDetail::select(
-                'fin_tbl_crjlot_detail.orsource',
-                'fin_tbl_crjlot_detail.areaid',
-                'fin_tbl_crjlot_detail.areaname',
-                'fin_tbl_crjlot_detail.contractyear',
+                DB::raw('max(fin_tbl_crjlot_detail.orsource) as orsource'),
+                DB::raw('max(fin_tbl_crjlot_detail.areaid) as areaid'),
+                DB::raw('max(fin_tbl_crjlot_detail.areaname) as areaname'),
+                DB::raw('max(fin_tbl_crjlot_detail.contractyear) as contractyear'),
+                DB::raw('max(fin_tbl_crjhead.ordate) as ordate'),
+                // 'fin_tbl_crjlot_detail.areaid',
+                // 'fin_tbl_crjlot_detail.areaname',
+                // 'fin_tbl_crjlot_detail.contractyear',
                 // 'fin_tbl_crjhead.ordate'
             )
             ->distinct()
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->where('fin_tbl_crjlot_detail.brcode', $brcode)
             ->where('fin_tbl_crjlot_detail.areaid', $areaid)
-            // ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+            ->where('fin_tbl_crjlot_detail.orsource', $dis_source)
+            ->where('fin_tbl_crjlot_detail.contractyear', '!=', 0)
+            ->whereBetween('ordate', [$date1, $date2])
+            ->groupBy('fin_tbl_crjlot_detail.areaname')
             // ->orderBy('fin_tbl_crjlot_detail.orsource')
             // ->orderBy('fin_tbl_crjlot_detail.areaname')
             // ->orderBy('fin_tbl_crjlot_detail.contractyear')
             ->get();
 
-        return $rs;
+        // return $rs;
 
         $rs1 = CRJLotDetail::where('fin_tbl_crjlot_detail.areaid', $areaid)
             ->where('brcode', $brcode)
             ->get();
 
-        return $rs1;
+        // return $rs1;
         // return $rs->count();
 
         $header = 0;
@@ -898,18 +905,22 @@ class CRJprinting1Ctrl extends Controller
 
         $repyear = date("Y", strtotime($date2));
 
-
         $temp_cntr = 0;
-        $gareagpr = areaGPR::select('gpr', 'devcost')
+        $gareagpr = areaGPR::select('gpr', 'devcost', 'brcode', 'areaid', 'nyear')
             // ->where('brcode', $brcode)
             // ->where('areaid', $areaid)
             // ->where('nyear', $comp_year)
+            // ->where('orsource', $dis_source)
             ->get();
 
         // return $gareagpr;
         foreach ($rs as $row) {
             $temp_cntr += 1;
             $orsrc = trim($row->orsource);
+
+            // return $orsrc;
+            // return $dis_source;
+
             if ($orsrc == $dis_source) {
                 $areaid = trim($row->areaid);
                 $areaname = trim($row->areaname);
@@ -926,22 +937,26 @@ class CRJprinting1Ctrl extends Controller
                 //-- GPR and DevCost
                 $rsgpr = null;
                 $comp_year = $contyear;
+                // return $comp_year;
 
                 if ($repyear >= 2017 && $contyear == $repyear) {
-                    $comp_year -= 1;
+                    // $comp_year -= 1;
                 }
 
+                // return $comp_year;
                 // $rsgpr = areaGPR::select('gpr', 'devcost')
                 //     ->where('brcode', $brcode)
                 //     ->where('areaid', $areaid)
                 //     ->where('nyear', $comp_year)
                 //     ->first();
-
+                // return 'ok';
                 $rsgpr = $gareagpr
                     ->where('brcode', $brcode)
-                    ->where('areaid', $areaid)
+                    ->where('areaid', trim($areaid))
                     ->where('nyear', $comp_year)
                     ->first();
+
+                // return $rsgpr;
 
                 if ($rsgpr !== null) {
                     $gpr = round(floatval($rsgpr["gpr"]), 4);
@@ -974,12 +989,12 @@ class CRJprinting1Ctrl extends Controller
 
                 // return $temp;
 
-                if ($temp->count() > 0) {
-                    return $temp_cntr;
-                    return $temp->count();
-                } else {
-                    // continue;
-                }
+                // if ($temp->count() > 0) {
+                //     return $temp_cntr;
+                //     return $temp->count();
+                // } else {
+                //     // continue;
+                // }
 
                 // foreach ($chunkedArrays as $chunk) {
                 //     $partialResults = $temp->whereIn('headuid', $chunk);
@@ -995,7 +1010,7 @@ class CRJprinting1Ctrl extends Controller
                 if ($rscount->count() > 0)
                     $cash = $rscount->sum('principal');
 
-
+                // return $cash;
                 foreach ($rscount as $rslote) {
                     $dis_lotid = explode("-", $rslote["lotid"]);
                     if (count($dis_lotid) > 3) {
@@ -1054,8 +1069,11 @@ class CRJprinting1Ctrl extends Controller
                     // ->whereIn('headuid', $chunk)
                     ->get();
 
+                // return $temp;
+
                 if ($temp->count() > 0) {
                     $cashlot1 = $temp->sum('addlot');
+
                     $cashlot2 = $temp->sum('dedlot');
                     $cashlot3 = $temp->sum('newpcf');
                 } else {
@@ -1082,7 +1100,8 @@ class CRJprinting1Ctrl extends Controller
                 //     ->whereBetween('ordate', [$details->date1,  $details->date2])
                 //     ->get();
 
-                $temp = CRJLotDetail::where('fin_tbl_crjlot_detail.brcode', $brcode)
+                // get fp, dp and installment
+                $crj_lot_details = CRJLotDetail::where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->join('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
                     ->where('fin_tbl_crjlot_detail.orsource', $orsrc)
                     ->where('fin_tbl_crjlot_detail.areaid', $areaid)
@@ -1093,11 +1112,11 @@ class CRJprinting1Ctrl extends Controller
                     ->get();
 
                 //-- FP
-                $fp = round(floatval($temp->where('paytype', 'fp')->sum('principal')), 2);
+                $fp = round(floatval($crj_lot_details->where('paytype', 'fp')->sum('principal')), 2);
                 //-- DP
-                $dp = round(floatval($temp->where('paytype', 'dp')->sum('principal')), 2);
+                $dp = round(floatval($crj_lot_details->where('paytype', 'dp')->sum('principal')), 2);
                 //-- Installment
-                $inst = round(floatval($temp->where('paytype', 'installment')->sum('principal')), 2);
+                $inst = round(floatval($crj_lot_details->where('paytype', 'installment')->sum('principal')), 2);
 
                 $inst_pcf = round(($dp + $fp + $inst - $disc) * 0.1, 2);
                 $inst_vat = ($dp + $fp + $inst - $disc) - round(($dp + $fp + $inst - $disc) / 1.12, 2);
@@ -1116,10 +1135,13 @@ class CRJprinting1Ctrl extends Controller
                 $col9 = $gpr;
                 $col10 = $inst_grossprofit;
 
+                // return $fp;
                 //-- Realization
                 $totalgprlot += $cash_grossprofit + $inst_grossprofit;
                 //-- Output Tax
                 $totaloutput += $cash_vat + $inst_vat;
+                // return $totalgprlot;
+
 
                 if ($contyear >= 1976) {
 
@@ -1142,9 +1164,12 @@ class CRJprinting1Ctrl extends Controller
                     //add data
                     $myarray['EXPANSION'][$area_cntr]['GPC_LOT']['BODY'][] = $data;
                 }
+
                 $header++;
             }
         }
+        // return $myarray;
+
     }
 
     private function fetchTrivantage($details, $brcode, $areaid, $area_cntr, $dis_source, &$myarray, $areaname, &$totalgprplan, &$totaloutput, &$total_vat_plan, $contyear)
