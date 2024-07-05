@@ -40,7 +40,6 @@ final class SJPrintingExpsnCtrl extends Controller
         $sjentry = array();
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
-        // return $branch_details = $libraries->getBranchDetails($branch_code);
         //report header
 
         $header = (array) 
@@ -644,12 +643,6 @@ final class SJPrintingExpsnCtrl extends Controller
                 $area_name = trim($area->areaname);
                 $nyear = date("Y", strtotime($details->date1));
 
-                $inst_area_lot = 0;
-                $inst_area_contrec = 0;
-                $inst_area_docfee = 0;
-                $inst_area_pcf = 0;
-                $inst_area_misc = 0;
-                $inst_area_sales = 0;
 
                 if ($array_key != 'COMPLETE') {
                     $devcost = 0;
@@ -763,7 +756,7 @@ final class SJPrintingExpsnCtrl extends Controller
                 if ($base_array->remarks != '' && $array_key != 'COMPLETE') {
                     $arrnolots[] = [
                         "areaid" => $area_id,
-                        "nolots" => $inst_area_lot,
+                        "nolots" => $no_of_lots,
                         "type" => strtolower($array_key),
                         "devcost" => $devcost,
                     ];
@@ -793,9 +786,9 @@ final class SJPrintingExpsnCtrl extends Controller
                 DB::raw('SUM(pcf) as perpetual_care_fee'),
                 DB::raw('SUM((amount - pcf) + docfee) as net_amount'),
             )
-                //TODO:remove ->where('headuid', $head_uid)
-                // ->where(DB::raw('cast(areaid as numeric)'), '=', $area_id)
-                // ->where('saletype', $sale_type)
+                ->where('headuid', $head_uid)
+                ->where(DB::raw('cast(areaid as numeric)'), '=', $area_id)
+                ->where('saletype', $sale_type)
                 ->first();
         } else {
             $lot_data = SalesJournalLot::select(
@@ -805,8 +798,8 @@ final class SJPrintingExpsnCtrl extends Controller
                 DB::raw('SUM(pcf) as perpetual_care_fee'),
                 DB::raw('SUM((amount - pcf) + docfee) as net_amount'),
             )
-                //TODO:remove ->where('headuid', $head_uid)
-                // ->where(DB::raw('cast(areaid as numeric)'), '=', $area_id)
+                ->where('headuid', $head_uid)
+                ->where(DB::raw('cast(areaid as numeric)'), '=', $area_id)
                 ->first();
         }
         return $lot_data;
@@ -814,9 +807,8 @@ final class SJPrintingExpsnCtrl extends Controller
     public function getTransactionType($area_id, $head_uid)
     {
         $lot_details = SalesJournalLot::select('transtype', 'appraisal')
-            //TODO:REmove 
-            // ->where('headuid', $head_uid)
-            // ->where(DB::raw('CAST(areaid AS INT)'), '=', $area_id)
+            ->where('headuid', $head_uid)
+            ->where(DB::raw('CAST(areaid AS INT)'), '=', $area_id)
             ->first();
 
         return $lot_details;
@@ -837,7 +829,7 @@ final class SJPrintingExpsnCtrl extends Controller
                 $lot_data = SalesJournalHead::where('brcode', '<>', $branch_code)
                     ->whereBetween('contdate', [$details->date1, $details->date2])
                     ->where('epi', 0)
-                    //TODO:REmove lateer ->whereIn('uid', $chunk)
+                    ->whereIn('uid', $chunk)
                     ->limit(1)
                     ->orderBy('contno')
                     ->get();
@@ -857,7 +849,7 @@ final class SJPrintingExpsnCtrl extends Controller
                 $lot_data = SalesJournalHead::where('brcode', '<>', $branch_code)
                     ->whereBetween('contdate', [$details->date1, $details->date2])
                     ->where('epi', 0)
-                    //TODO:REmove lateer ->whereIn('uid', $chunk)
+                    ->whereIn('uid', $chunk)
                     ->limit(1)
                     ->orderBy('contno')
                     ->get();
@@ -877,15 +869,13 @@ final class SJPrintingExpsnCtrl extends Controller
             ->toArray();
 
         $areagpr = areaGPR::where('brcode', '<>', $branch_code)
-            //TODO: REmove later
-            // ->where('bookcode', $branch_code)
+            ->where('bookcode', $branch_code)
             ->distinct()
             ->pluck('areaid')
             ->toArray();
 
         $sj_lot = SalesJournalLot::whereIn('headuid', $sj_head)
-            //TODO: REmove later
-            // ->whereIn('areaid', $areagpr)
+            ->whereIn('areaid', $areagpr)
             ->distinct()
             ->select('areaid', 'areaname')
             ->orderBy('areaname')
@@ -931,8 +921,6 @@ final class SJPrintingExpsnCtrl extends Controller
             ///Complete
             $sjhead = SalesJournalHead::where('brcode', '<>', $branch_code)
                 ->whereBetween('contdate', [$details->date1, $details->date2])
-                //TODO:remove
-                ->limit(100)
                 ->where('epi', 0)
                 ->pluck('uid')
 
@@ -940,7 +928,7 @@ final class SJPrintingExpsnCtrl extends Controller
 
 
             $areagpr = areaGPR::where('brcode', '<>', $branch_code)
-                //TODO:remove ->where('bookcode', $branch_code)
+                ->where('bookcode', $branch_code)
                 ->distinct()
                 ->pluck('areaid')
                 ->toArray();
@@ -959,6 +947,5 @@ final class SJPrintingExpsnCtrl extends Controller
 
             return $results;
         }
-        return $sj_head;
     }
 }
