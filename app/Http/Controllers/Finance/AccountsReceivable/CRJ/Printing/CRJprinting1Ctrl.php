@@ -51,7 +51,7 @@ class CRJprinting1Ctrl extends Controller
             ['header' => $header, 'data' => $data]
         )->setPaper('letter', 'landscape');
 
-        return $pdf->stream('workingpaper_' . $date_to . ".pdf");
+        return $pdf->stream('crj_' . $date_to . ".pdf");
     }
 
     public function crjprint1_data($brcode, $date_from, $date_to)
@@ -891,6 +891,8 @@ class CRJprinting1Ctrl extends Controller
         // return $rs1;
         // return $rs->count();
 
+        $prevorsrc = "";
+        $prevareaid = "";
         $header = 0;
         $col1 = 0;
         $col2 = 0;
@@ -933,6 +935,15 @@ class CRJprinting1Ctrl extends Controller
                 $fp = 0;
                 $dp = 0;
                 $inst = 0;
+
+                // if ($prevareaid != $areaid) {
+                //     $prevareaid = $areaid;
+                //     if ($prevorsrc != $orsrc) $prevorsrc = $orsrc;
+                //     $myarray['EXPANSION'][$area_cntr]['GPC_LOT']['BODY']['AREA'] = [
+                //         'orsrc'=>$orsrc,
+                //         'areaname'=>$areaname,
+                //     ];
+                // }
 
                 //-- GPR and DevCost
                 $rsgpr = null;
