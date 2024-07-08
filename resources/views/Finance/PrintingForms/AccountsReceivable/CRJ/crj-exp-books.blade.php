@@ -82,8 +82,8 @@ background: black;" />
             </tr>
             <tr style="page-break-after: never;">
                 <td width='140mm' colspan="2" align="right"><b>TOTAL:</b></td>
-                <td width='20mm' align="right"><b>@php echo $total_debit > 0 ? trim($total_debit) : '' @endphp</b></td>
-                <td width='20mm' align="right"><b>@php echo $total_credit > 0 ? trim($total_credit) : '' @endphp</b></td>
+                <td width='20mm' align="right"><b>@php echo $total_debit > 0 ? trim(number_format($total_debit, 2)) : '' @endphp</b></td>
+                <td width='20mm' align="right"><b>@php echo $total_credit > 0 ? trim(number_format($total_credit, 2)) : '' @endphp</b></td>
             </tr>
         @endif
 
