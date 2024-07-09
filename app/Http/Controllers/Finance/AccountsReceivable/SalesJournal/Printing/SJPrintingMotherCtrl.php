@@ -441,7 +441,7 @@ final class SJPrintingMotherCtrl extends Controller
             }
         }
 
-        if ($details->date1 == $details->begmonth && $details->date2 == $details->endmonth) {
+        if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
             $rschecklang = SalesJournalJv::where('brcode', $branch_code)
                 ->where('bookcode', $branch_code)
                 ->where('expansion', 0)
