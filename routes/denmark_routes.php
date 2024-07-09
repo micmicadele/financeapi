@@ -12,6 +12,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrin
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiMotherCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingExpsnCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 
 use Illuminate\Support\Facades\Route;
@@ -74,6 +75,9 @@ Route::group(
                 Route::get('/epiC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiChildCtrl::class, 'SJPrint']);
                 // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/expansion/2023-01-01/2023-12-31/009/1428
                 Route::get('/expansion/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingExpsnCtrl::class, 'SJPrint']);
+
+                //Unpost
+                Route::get('/unpost/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJUnpostCtrl::class, 'Unpost']);
 
                 Route::get('/first/{dateFrom}/{dateTo}/{branch_code}/{sale_type}/{final_array}/{list}', [SJPrinting2Ctrl::class, 'fetchTrivantageByType']);
                 Route::get('/second/{dateFrom}/{dateTo}/{year}/{branch_code}/{sale_type}/{final_array}/{list}/{arr_jv}', [SJPrinting2Ctrl::class, 'fetchLotsByType']);

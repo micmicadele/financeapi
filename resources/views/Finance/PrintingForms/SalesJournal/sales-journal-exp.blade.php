@@ -3,7 +3,8 @@
 <html lang="en">
 <meta charset="UTF-8">
 <title>{{ strtoupper($header['branch_details']->BrLoc) }} |
-    {{ $header['title'] . strtoupper($header['period_covered']) }}</title>
+    {{ $header['title'] . strtoupper($header['period_covered']) }}
+</title>
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -55,18 +56,18 @@
             <br />
             <div
                 style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:11mm; font-size:12px;">
-                <b>{{ $header->branch_location }}</b>
+                <b>{{ $header['branch_details']['BrLoc'] }}</b>
             </div>
             <div
                 style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:14mm; font-size:11px;">
-                {{ $header->branch_address }}
+                {{ $header['branch_details']['BrAddress'] }}
             </div>
 
             <div style="position:absolute; left:5mm; top:26mm; font-size:11px">
-                <b>{{ $header->acctcode }} - {{ $header->account_name }}</b>
+                <b>{{ '$header->acctcode' }} - {{ '$header->account_name' }}</b>
             </div>
             <div style="position:absolute; left:5mm; top:30mm; font-size:11px">
-                <b>As of {{ $header->cutoff }}</b>
+                <b>As of {{ '$header->cutoff' }}</b>
             </div>
 
             <div style="position:absolute; width:328mm; height:7mm; left:0mm; top:36mm;">
