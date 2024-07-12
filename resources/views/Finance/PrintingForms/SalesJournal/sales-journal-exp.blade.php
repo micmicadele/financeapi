@@ -2,7 +2,9 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>SALES JOURNAL - EXPANSION</title>
+<title>{{ strtoupper($header['branch_details']->BrLoc) }} |
+    {{ $header['title'] . strtoupper($header['period_covered']) }}
+</title>
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -45,7 +47,7 @@
             </div>
             <div
                 style="text-align:center;position:absolute; width:328mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
-                &nbsp;&nbsp;&nbsp;<b>SALES JOURNAL - EXPANSION</b>
+                &nbsp;&nbsp;&nbsp;<b>{{ $header['title'] }}</b>
             </div>
             <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:4mm;">
                 <img src="eg_logo.png" width=250 height=70 />
@@ -54,18 +56,18 @@
             <br />
             <div
                 style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:11mm; font-size:12px;">
-                <b>{{ $header->branch_location }}</b>
+                <b>{{ $header['branch_details']['BrLoc'] }}</b>
             </div>
             <div
                 style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:14mm; font-size:11px;">
-                {{ $header->branch_address }}
+                {{ $header['branch_details']['BrAddress'] }}
             </div>
 
             <div style="position:absolute; left:5mm; top:26mm; font-size:11px">
-                <b>{{ $header->acctcode }} - {{ $header->account_name }}</b>
+                <b>{{ '$header->acctcode' }} - {{ '$header->account_name' }}</b>
             </div>
             <div style="position:absolute; left:5mm; top:30mm; font-size:11px">
-                <b>As of {{ $header->cutoff }}</b>
+                <b>As of {{ '$header->cutoff' }}</b>
             </div>
 
             <div style="position:absolute; width:328mm; height:7mm; left:0mm; top:36mm;">
@@ -116,20 +118,7 @@
             </tr>
         </table>
 
-
-        <footer>
-            <table style="width:340mm; border-top: solid 1px #000;">
-                <tr>
-                    <td style="text-align: left; width: 50%; font-size:9px;">
-                        <b>Run date:<?php echo date('j-F Y h:i a'); ?></b>
-                    </td>
-                    <td style="text-align: right; width: 50%; font-size:9px;">
-                        <strong class="page-number"></strong>
-                    </td>
-                </tr>
-                </tr>
-            </table>
-        </footer>
+        @include('Finance.components.page-footer', ['footer_remarks' => ''])
 
     </page>
 </body>

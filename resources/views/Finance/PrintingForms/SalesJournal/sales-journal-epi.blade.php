@@ -2,7 +2,9 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>SALES JOURNAL - EPI</title>
+<title>{{ strtoupper($header['branch_details']->BrLoc) }} |
+    {{ $header['title'] . strtoupper($header['period_covered']) }}
+</title>
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -21,6 +23,12 @@
             height: 50px;
         }
 
+        hr {
+            style=" border: none;
+               height: 2px;
+               background-color: black;"
+        }
+
         footer {
             position: fixed;
             bottom: -60px;
@@ -36,204 +44,257 @@
 </head>
 
 <body>
-    <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
+    @php
+        $row_count = 0;
 
-        <!-- Define header and footer blocks before your content -->
-        <header>
-            <div
-                style="position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
-            </div>
-            <div
-                style="text-align:left; position:absolute; width:188mm; height:7mm; left:15mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
-                &nbsp;&nbsp;&nbsp;<b>SALES JOURNAL - EPI</b>
-            </div>
-            <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:7mm;">
-                <img src="eg_logo.png" width=250 height=70 />
-            </div>
-            </div>
-            <br />
-            <div
-                style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:11mm; font-size:12px;">
-                <b>{{ $header->branch_location }}</b>
-            </div>
+        $previous_key = '';
+    @endphp
+    @foreach ($body as $mother_key => $mother_array)
+        {{-- TOTAL LOTS (FOR PAGE BREAK) --}}
 
-            <div
-                style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:15mm; font-size:12px;">
-                <b>{{ $header->period }}</b>
-            </div>
+        {{-- transaction type loop --}}
+        @foreach ($mother_array as $child_key => $child_array)
+            {{-- TOTAL LOTS (FOR PAGE BREAK) --}}
+            @php
+                $current_key = $child_key;
 
-            <div style="position:absolute; width:188mm; height:7mm; left:0mm; top:30mm;">
+                $total_group_lots = 0;
+                $total_group_lot_price = 0;
+                $total_group_doc_fee_price = 0;
+                $total_group_pcf = 0;
+                $total_group_sales = 0;
+            @endphp
 
-                {{-- headder1 --}}
-                <table border="1" style="font-size:11px;">
+            <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
+                @if ($current_key !== $previous_key && $previous_key !== '')
+                    @php
+                        $row_count = 1;
+                    @endphp
+                    <div style="page-break-after:always;"></div>
+                @endif
+
+                @if ($mother_key == 'LOT')
+                    @include('Finance.PrintingForms.SalesJournal.components.lot-header-main', [
+                        'header' => $header,
+                    ])
+                @else
+                    @include('Finance.PrintingForms.SalesJournal.components.triv-header-main', [
+                        'header' => $header,
+                    ])
+                @endif
+                <table
+                    style="font-size:9px; position:relative; width:255mm; height:7mm; left:0mm; top:27mm; font-size:12px;">
                     <tr>
-                        <th width="40" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                            Date
-                        </th>
-                        <th width="60" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                            Contract No.
-                        </th>
-                        <th width="120" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                            Buyer's Name
-                        </th>
-                        <th width="33" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                            # of <br />Lots
-                        </th>
-                        <th colspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                            Contract Receivable
-                        </th>
-                        <th width="60" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                            PCF
-                        </th>
-                        <th width="60" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                            Sales
-                        </th>
-                        <th width="60" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
-                            Remarks
-                        </th>
+                        <td colspan="9" align='center' style="font-size: 13px; letter-spacing: 3px;">
+                            <b><u>{{ strtoupper($child_key) }}</u></b>
+                        </td>
                     </tr>
 
-                    <tr>
-                        <th width="60" height="15" style="text-align:center" bgcolor="#C0C0C0">
-                            Lot Price
-                        </th>
-                        <th width="60" height="15" style="text-align:center" bgcolor="#C0C0C0">
-                            Doc Fee
-                        </th>
-                    </tr>
+                    @foreach ($child_array as $area_key => $lots)
+                        <tr>
+                            <td align='left' style="font-size: 13px;" colspan="9">
+                                <b>{{ $mother_key == 'LOT' ? 'AREA: ' . strtoupper($area_key) : '' }}</b>
+                            </td>
+                        </tr>
+                        {{-- lot loop --}}
+                        @php
+                            $total_lots = 0;
+                            $total_lot_price = 0;
+                            $total_doc_fee = 0;
+                            $total_pcf = 0;
+                            $total_sales = 0;
+
+                            $total_rows = count($lots);
+                        @endphp
+
+                        @foreach ($lots as $lot)
+                            <tr>
+                                <td align='center' width="20mm">{{ $lot->contract_date }}</td>
+                                <td align='center' width="30mm">{{ $lot->contract_number }}</td>
+                                <td align='left' width="65mm">{{ $lot->buyer }}</td>
+                                <td align='center' width="15mm">
+                                    @if ($mother_key == 'LOT')
+                                        {{ $lot->no_of_lots > 0 ? $lot->no_of_lots : '-' }}
+                                    @else
+                                        &nbsp;
+                                    @endif
+
+                                </td>
+                                <td align='right' width="25mm">
+                                    @if ($mother_key == 'LOT')
+                                        {{ $lot->lot_price > 0 ? number_format($lot->lot_price, 2) : '-' }}
+                                    @else
+                                        &nbsp;
+                                    @endif
+
+                                </td>
+                                <td align='right' width="25mm">
+                                    {{ $lot->doc_fee > 0 ? number_format($lot->doc_fee, 2) : '-' }}
+                                </td>
+                                <td align='right' width="25mm">
+                                    @if ($mother_key == 'LOT')
+                                        {{ $lot->pcf > 0 ? number_format($lot->pcf, 2) : '-' }}
+                                    @else
+                                        &nbsp;
+                                    @endif
+
+                                </td>
+                                <td align='right' width="25mm">
+                                    {{ $lot->sales > 0 ? number_format($lot->sales, 2) : '-' }}
+                                </td>
+                                <td align='left' width="30mm">
+                                    {{ $lot->remarks }}
+                                </td>
+                            </tr>
+                            @php
+
+                                $total_lots += $lot->no_of_lots > 0 ? $lot->no_of_lots : 0;
+                                $total_lot_price += $lot->lot_price > 0 ? $lot->lot_price : 0;
+                                $total_doc_fee += $lot->doc_fee > 0 ? $lot->doc_fee : 0;
+                                $total_pcf += $lot->pcf > 0 ? $lot->pcf : 0;
+                                $total_sales += $lot->sales > 0 ? $lot->sales : 0;
+
+                                // total rows
+                                $row_count += 1;
+                            @endphp
+
+                            @if ($row_count > 24 && $total_rows != 24)
+                                @php
+                                    $row_count = 1;
+                                @endphp
+
+                                {{-- end table --}}
                 </table>
-            </div>
-        </header>
-
-
-        @php
-            // initialize
-            $i = 0;
-            $arrentry = [];
-            $arrnolots = [];
-            $arrtrivplan = [];
-
-            $with_data = false;
-            $with_data = count($body->installment) > 0 ? true : false;
-        @endphp
-
-        @if ($with_data == true)
-            @php
-                $inst_total_lot = 0;
-                $inst_total_contrec = 0;
-                $inst_total_docfee = 0;
-                $inst_total_pcf = 0;
-                $inst_total_sales = 0;
-            @endphp
+                @if ($mother_key == 'LOT')
+                    {{-- Footer --}}
+                    @include('Finance.PrintingForms.SalesJournal.components.lot-header-page-cut', [
+                        'header' => $header,
+                        'mother_key' => $mother_key,
+                    ])
+                @else
+                    {{-- Footer --}}
+                    @include('Finance.PrintingForms.SalesJournal.components.triv-header-page-cut', [
+                        'header' => $header,
+                        'mother_key' => $mother_key,
+                    ])
+                @endif
         @endif
 
-        {{-- Installment | Lot // $withdata = yes --}}
-        <table style="font-size:9px; position:relative; width:188mm; height:7mm; left:0mm; top:27mm;">
-            <tr>
-                <td colspan="9" align='center'><b><u>I N S T A L L M E N T</u></b></td>
-            </tr>
-        </table>
+        {{-- end lot loop --}}
+    @endforeach
+    @if ($mother_key == 'LOT')
+        <tr>
+            <td colspan="3">&nbsp;</td>
+            <td colspan="5">
+                <hr />
+            </td>
+            <td>&nbsp; </td>
+        </tr>
+        <tr>
+            <td align='right' colspan="3"><b>SUB-TOTAL</b></td>
+            <td align='center'>{{ $total_lots }}</td>
+            <td align='right'>
+                {{ $total_lot_price > 0 ? number_format($total_lot_price, 2) : '0.0' }}
+            </td>
+            <td align='right'>{{ $total_doc_fee > 0 ? number_format($total_doc_fee, 2) : '0.0' }}</td>
+            <td align='right'>
+                {{ $total_pcf > 0 ? number_format($total_pcf, 2) : '0.0' }}</td>
+            <td align='right'>{{ $total_sales > 0 ? number_format($total_sales, 2) : '0.0' }}</td>
+            <td>&nbsp; </td>
+        </tr>
+    @endif
+    @php
+        // total rows
 
-        {{-- Trivantage // $withdata = no --}}
-        <table style="font-size:9px; position:relative; width:188mm; height:7mm; left:0mm; top:27mm;">
-            <tr>
-                <td colspan=6 align='center'><b><u>I N S T A L L M E N T</u></b><br>&nbsp;</td>
-            </tr>
-        </table>
+        $total_group_lots += $total_lots;
+        $total_group_lot_price += $total_lot_price;
+        $total_group_doc_fee_price += $total_doc_fee;
+        $total_group_pcf += $total_pcf;
+        $total_group_sales += $total_sales;
 
-        {{-- Cash | Lot // $withdata yes --}}
-        <table style="font-size:9px; position:relative; width:188mm; height:7mm; left:0mm; top:27mm;">
-            <tr>
-                <td colspan=11 align='center'><b><u>C A S H</u></b></td>
-            </tr>"
-        </table>
+        $row_count += 3;
+    @endphp
+    {{-- end area loop --}}
+    @endforeach
 
+    <tr>
+        <td colspan="3">&nbsp;</td>
+        <td colspan="5">
+            <hr />
+        </td>
+        <td>&nbsp; </td>
+    </tr>
+    <tr>
+        <td align='right' colspan="3"><b>TOTAL</b></td>
+        <td align='center'>
+            @if ($mother_key == 'LOT')
+                {{ $total_group_lots }}
+            @else
+                &nbsp;
+            @endif
+        </td>
+        <td align='right'>
+            @if ($mother_key == 'LOT')
+                {{ $total_group_lot_price > 0 ? number_format($total_group_lot_price, 2) : '0.0' }}
+            @else
+                &nbsp;
+            @endif
 
-        {{-- Trivantage // $withdata = yes --}}
-        <table style="font-size:9px; position:relative; width:188mm; height:7mm; left:0mm; top:27mm;">
-            <tr>
-                <td colspan=6 align='center'><b><u>C A S H</u></b><br>&nbsp;</td>
-            </tr>
-        </table>
+        </td>
+        <td align='right'>
+            {{ $total_group_doc_fee_price > 0 ? number_format($total_group_doc_fee_price, 2) : '0.0' }}
+        </td>
+        <td align='right'>
+            @if ($mother_key == 'LOT')
+                {{ $total_group_pcf > 0 ? number_format($total_group_pcf, 2) : '0.0' }}
+            @else
+                &nbsp;
+            @endif
+        </td>
+        <td align='right'>{{ $total_group_sales > 0 ? number_format($total_group_sales, 2) : '0.0' }}</td>
+        <td>&nbsp; </td>
+    </tr>
 
-        {{-- Trivantage | Cash // $withdata = yes --}}
-        <table style="font-size:9px; position:relative; width:188mm; height:7mm; left:0mm; top:27mm;">
-            <tr>
-                <td colspan=6 align='center'><b><u>C A S H</u></b><br>&nbsp;</td>
-            </tr>
-        </table>
+    </table>
 
-        {{-- header2 --}}
-        <table border='1' bordercolor='#333333' style='border-top-style:none'>
-            <tr>
-                <th width='70' rowspan=2 align='center' bgcolor='#C0C0C0'>Date</th>
-                <th width='90' rowspan=2 align='center' bgcolor='#C0C0C0'>Contract No.</th>
-                <th width='230' rowspan=2 align='center' bgcolor='#C0C0C0'>Buyer's Name</th>
-                <th width='50' rowspan=2 align='center' bgcolor='#C0C0C0'>Category</th>
-                <th width='50' rowspan=2 align='center' bgcolor='#C0C0C0'># of<br>Lots</th>
-                <th width='150' colspan=2 align='center' bgcolor='#C0C0C0'>Contract Receivable</th>
-                <th width='70' rowspan=2 align='center' bgcolor='#C0C0C0'>PCF</th>
-                <th width='70' rowspan=2 align='center' bgcolor='#C0C0C0'>Misc<br>Income</th>
-                <th width='70' rowspan=2 align='center' bgcolor='#C0C0C0'>Due to EPI</th>
-                <th width='90' rowspan=2 align='center' bgcolor='#C0C0C0'>Remarks</th>
-            </tr>
-            <tr>
-                <th width='90' align='center' bgcolor='#C0C0C0'>Lot Price</th>
-                <th width='80' align='center' bgcolor='#C0C0C0'>Doc Fee</th>
-            </tr>
-        </table>
-
-        {{-- COMPLETE LIST | lot // $withdata = yes --}}
-        <table style="font-size:9px; position:relative; width:188mm; height:7mm; left:0mm; top:27mm;">
-            <tr>
-                <td colspan=11 align='center'><b><u>COMPLETE LIST</u></b></td>
-            </tr>
-        </table>
-
-        {{-- COMPLETE LIST // $withdata = yes --}}
-        <table>
-            <tr>
-                <td colspan=6 align='center'><b><u>COMPLETE LIST</u></b><br>&nbsp;</td>
-            </tr>
-        </table>
-
-
-        {{-- header3 --}}
-        <table cellspacing='0' border='1' bordercolor='#333333' style='border-top-style:none'>
-            <tr>
-                <th width='100' align='center' bgcolor='#C0C0C0'>Account<br>Code</th>
-                <th width='500' align='center' bgcolor='#C0C0C0'>Account Name</th>
-                <th width='150' align='center' bgcolor='#C0C0C0'>Debit</th>
-                <th width='150' align='center' bgcolor='#C0C0C0'>Credit</th>
-            </tr>
-        </table>
-
-
-
-        @if ($i >= 16)
-            @php
-                $i = 0;
-                $one_page = false;
-            @endphp
-        @endif
-        </table>
-
-        <footer>
-            <table style="width:340mm; border-top: solid 1px #000;">
-                <tr>
-                    <td style="text-align: left; width: 50%; font-size:9px;">
-                        <b>Run date:<?php echo date('j-F Y h:i a'); ?></b>
-                    </td>
-                    <td style="text-align: right; width: 50%; font-size:9px;">
-                        <strong class="page-number"></strong>
-                    </td>
-                </tr>
-                </tr>
-            </table>
-        </footer>
+    {{-- Footer --}}
+    @include('Finance.components.page-footer', ['footer_remarks' => ''])
 
     </page>
+    @php
+        $row_count += 1;
+        $previous_key = $current_key;
+    @endphp
+    {{-- end transaction type loop --}}
+    @endforeach
+    @php
+        $row_count = 0;
+    @endphp
+    {{-- end all transaction loops --}}
+    @endforeach
+
+    {{-- account --}}
+    @include('Finance.PrintingForms.SalesJournal.components.account-header-main', [
+        'header' => $header,
+    ])
+
+    <table>
+        @foreach ($accounts as $acct_key => $acct)
+            <tr>
+                <td colspan="4" align='center' width="20mm">{{ $acct->title }}</td>
+            </tr>
+            @foreach ($acct as $data)
+                <tr>
+                    <td align='center' width="20mm">{{ $data->acctcode }}</td>
+                    <td align='center' width="30mm">{{ $data->acctname }}</td>
+                    <td align='left' width="65mm">{{ $data->debit }}</td>
+                    <td align='center' width="15mm"> {{ $data->credit }}</td>
+                </tr>
+            @endforeach
+        @endforeach
+    </table>
+
 </body>
 
 </html>

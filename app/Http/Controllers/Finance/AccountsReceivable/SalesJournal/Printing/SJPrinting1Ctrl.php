@@ -15,6 +15,7 @@ class SJPrinting1Ctrl extends Controller
 {
     public function SJPrint($date_from, $date_to, $branch_code, $UserID)
     {
+        set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
 
@@ -23,17 +24,18 @@ class SJPrinting1Ctrl extends Controller
 
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
-        //report header 
-        $header = (array)
-        [
-            'branch_details' => $libraries->getBranchDetails($branch_code),
-            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-        ];
+        //report header
+        $header = (array) 
+            [
+                'title' => 'SALES JOURNAL - DIFFERENT BOOK CODE',
+                'branch_details' => $libraries->getBranchDetails($branch_code),
+                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+            ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
         if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-            $header['period_covered'] = 'For the month of ' .  $details->month;
+            $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
         $no_data = $helper->checkSJHead($details, $branch_code);
@@ -42,13 +44,13 @@ class SJPrinting1Ctrl extends Controller
             return $no_data;
         }
 
-        //installment lots  
+        //installment lots
         $this->fetchLotsByType($details, $branch_code, 2, $final_array);
 
-        //Trivantage        
+        //Trivantage
         $this->fetchTrivantageByType($details, $branch_code, 2, $final_array);
 
-        //cash lots   
+        //cash lots
         $this->fetchLotsByType($details, $branch_code, 1, $final_array);
 
         //cash triv
@@ -67,9 +69,11 @@ class SJPrinting1Ctrl extends Controller
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
 
+        // return ['header' => $header, 'body' => $final_array];
+
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal',
+            'Finance.PrintingForms.SalesJournal.sales-journal1',
             ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'landscape');
 
@@ -111,13 +115,20 @@ class SJPrinting1Ctrl extends Controller
             ->get()
             ->toArray();
 
-        $lot_data = SalesJournalHead::where('brcode', $branch_code)
-            ->whereBetween('contdate', [$details->date1, $details->date2])
-            ->whereIn('uid', $sj_lot)
-            ->orderBy('contno')
-            ->get();
+        $chunkSize = 2000;
+        $chunks = array_chunk($sj_lot, $chunkSize);
+        $results = collect();
 
-        return $lot_data;
+        foreach ($chunks as $chunk) {
+            $lot_data = SalesJournalHead::where('brcode', $branch_code)
+                ->whereBetween('contdate', [$details->date1, $details->date2])
+                ->whereIn('uid', $chunk)
+                ->orderBy('contno')
+                ->get();
+
+            $results = $results->merge($lot_data);
+        }
+        return $results;
     }
 
     public function getTransactionType($area_id, $head_uid)
@@ -153,7 +164,7 @@ class SJPrinting1Ctrl extends Controller
 
         $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots');
 
-        if (count($lots_installment) > 0) {
+        if (!empty($lots_installment)) {
             $lot_areas = SalesJournalLot::select(
                 'areaid as id',
                 'areaname as name',
@@ -264,7 +275,7 @@ class SJPrinting1Ctrl extends Controller
 
         $triv_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'triv');
 
-        if (!empty($triv_installment) > 0) {
+        if (!empty($triv_installment)) {
             $triv_data = SalesJournalHead::select(
                 'uid as id',
                 'buyer',
