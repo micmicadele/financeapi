@@ -71,9 +71,10 @@ class BankController extends Controller
 
         $banks = Bank::join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
             ->leftJoin('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
-
             ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc', 'lbBranch.BusName')
             ->orderBy('uid', 'desc')
+        // ->where('trea_tbl_banks.acctcode', '!=', 'tokwa')
+            ->whereRaw("trea_tbl_banks.acctcode NOT LIKE '%tokwa%'")
             ->get();
 
         // $banks = Bank::join('pis.dbo.lbBranch AS lbBranch1', 'lbBranch1.BrCode', '=', 'trea_tbl_banks.brcode')
