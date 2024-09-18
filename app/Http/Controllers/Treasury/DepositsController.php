@@ -391,13 +391,15 @@ class DepositsController extends Controller
                 ->where('tDVBody.brcode', '=', $brcode)
                 ->sum('tDvChkData.checkamount');
 
-            $deposits = Deposits::whereDate('collectiondate', $currentDate)
-                ->where('acctcode', trim($bank->acctcode))
-            // ->where('brcode', $bank->brcode)
-                ->sum('amount');
-
+            $deposits = Deposits::where('acctcode', trim($bank->acctcode))
+                ->selectRaw('
+                    SUM(CASE WHEN CAST(collectiondate AS DATE) = ? THEN amount ELSE 0 END) as sum_with_date,
+                    SUM(amount) as total_sum
+                ', [$currentDate])
+                ->first();
             $array[] = [
-                "Daily" => $deposits,
+                "Daily" => $deposits->sum_with_date,
+                // "BankBalance" => $deposits->total_sum,
                 "AcctCode" => $bank->acctcode,
                 'brcode' => $bank->brcode,
                 'AcctNum' => $bank->acctnumber,
@@ -407,7 +409,7 @@ class DepositsController extends Controller
                 'TotalReleasedCheck' => $releasedTotal,
                 'TotalIntransitFunds' => $intransitFunds,
                 'TotalIntransitReceivedFunds' => $intransitFundsReceiver,
-                'BankBalance' => ((float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal,
+                'BankBalance' => ((float) $deposits->total_sum + (float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal,
             ];
         }
 
