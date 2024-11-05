@@ -18,6 +18,7 @@ Route::group(
 Route::group(
     ['prefix' => 'bank'],
     function () {
+        Route::put('status/{id}', [BankController::class, 'updateBankStatus']);
         Route::post('/', [BankController::class, 'store']);
         Route::get('/', [BankController::class, 'getBanks']);
         Route::get('/{id}', [BankController::class, 'getBank']);
