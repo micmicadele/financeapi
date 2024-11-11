@@ -59,11 +59,11 @@ class DepositsController extends Controller
     public function getDeposits()
     {
         // $deposits = Deposits::all();
-        $deposits = Deposits::select('trea_tbl_deposits.*', 'trea_tbl_banks.bankbranch', 'trea_lib_banks.bankname')
+        $deposits = Deposits::select('trea_tbl_deposits.*', 'trea_tbl_banks.bankbranch', 'trea_tbl_banks.acctname as bankname')
             ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
-            ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+        // ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+            ->whereRaw("trea_tbl_deposits.acctcode NOT LIKE '%tokwa%'")
         // ->join('tDvBody', 'tDvBody.acctname', '=', 'trea_tbl_deposits.acctcode')
-
             ->get();
 
         return $this->resultChecker($deposits);
@@ -209,7 +209,8 @@ class DepositsController extends Controller
             ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber') // Group by the alias expression
             ->orderBy('BankName') // Order by the original column name 'acctname'
         // ->where('acctname', '!=', 'tokwa')
-            ->where('acctcode', '!=', 'tokwa')
+        // ->where('acctcode', '!=', 'tokwa')
+            ->whereRaw("acctcode NOT LIKE '%tokwa%'")
             ->where('brcode', '!=', '999')
             ->get();
 
@@ -390,7 +391,15 @@ class DepositsController extends Controller
                 ->where('tDVBody.brcode', '=', $brcode)
                 ->sum('tDvChkData.checkamount');
 
+            $deposits = Deposits::where('acctcode', trim($bank->acctcode))
+                ->selectRaw('
+                    SUM(CASE WHEN CAST(collectiondate AS DATE) = ? THEN amount ELSE 0 END) as sum_with_date,
+                    SUM(amount) as total_sum
+                ', [$currentDate])
+                ->first();
             $array[] = [
+                "Daily" => $deposits->sum_with_date,
+                // "BankBalance" => $deposits->total_sum,
                 "AcctCode" => $bank->acctcode,
                 'brcode' => $bank->brcode,
                 'AcctNum' => $bank->acctnumber,
@@ -400,7 +409,7 @@ class DepositsController extends Controller
                 'TotalReleasedCheck' => $releasedTotal,
                 'TotalIntransitFunds' => $intransitFunds,
                 'TotalIntransitReceivedFunds' => $intransitFundsReceiver,
-                'BankBalance' => ((float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal,
+                'BankBalance' => ((float) $deposits->total_sum + (float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal,
             ];
         }
 

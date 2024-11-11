@@ -24,5 +24,6 @@ class Bank extends Model
         'accttype',
         'bankbranch',
         'begbalsetupdate',
+        'status',
     ];
 }

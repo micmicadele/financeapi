@@ -71,9 +71,25 @@ class BankController extends Controller
 
         $banks = Bank::join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
             ->leftJoin('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
-
-            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc', 'lbBranch.BusName')
+            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc', 'lbBranch.BusName', 'trea_tbl_banks.status', )
             ->orderBy('uid', 'desc')
+        // ->where('trea_tbl_banks.acctcode', '!=', 'tokwa')
+            ->whereRaw("trea_tbl_banks.acctcode NOT LIKE '%tokwa%'")
+        // ->where('trea_tbl_banks.status')
+        // ->where('trea_tbl_banks.status', '!=', 1)
+            ->where(function ($query) {
+                $query->whereNull('trea_tbl_banks.status')
+                    ->orWhere('trea_tbl_banks.status', '=', '0')
+                    ->orWhere('trea_tbl_banks.status', '=', '');
+            })
+            ->get();
+
+        $inactive = Bank::join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
+            ->leftJoin('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc', 'lbBranch.BusName', 'trea_tbl_banks.status', )
+            ->orderBy('uid', 'desc')
+            ->whereRaw("trea_tbl_banks.acctcode NOT LIKE '%tokwa%'")
+            ->where('trea_tbl_banks.status', '=', 1)
             ->get();
 
         // $banks = Bank::join('pis.dbo.lbBranch AS lbBranch1', 'lbBranch1.BrCode', '=', 'trea_tbl_banks.brcode')
@@ -82,7 +98,9 @@ class BankController extends Controller
         // ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch1.BrLoc')
         // ->get();
 
-        return $this->resultChecker($banks);
+        return response()->json(['banks' => $banks, 'inactive' => $inactive]);
+
+        // return $this->resultChecker($banks);
     }
 
     public function getBank($id)
@@ -141,6 +159,7 @@ class BankController extends Controller
                 'accttype' => $request->accttype,
                 'bankbranch' => $request->bankbranch,
                 'begbalsetupdate' => date('Y-m-d'),
+                // 'status' =>
             ]);
 
             if ($updated) {
@@ -150,5 +169,21 @@ class BankController extends Controller
         }
         return response()->json(['message' => 'Record Not Found'], 400);
 
+    }
+
+    public function updateBankStatus(Request $request, $id)
+    {
+        $bank = Bank::where('uid', $id)->first();
+        if ($bank) {
+            $updated = $bank->update([
+                'status' => $request->status,
+            ]);
+
+            if ($updated) {
+                return response()->json(['message' => 'Bank Status Updated Succesfully', 'bank' => $bank]);
+            }
+            return response()->json(['message' => 'Error Updating'], 400);
+        }
+        return response()->json(['message' => 'Record Not Found'], 400);
     }
 }

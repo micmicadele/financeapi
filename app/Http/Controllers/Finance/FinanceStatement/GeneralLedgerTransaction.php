@@ -390,6 +390,9 @@ class GeneralLedgerTransaction extends Controller
     {
         set_time_limit(0);
         $libraries = new LibrariesCtrl();
+        $coaarray = [];
+        $disarray = [];
+        $disbody = "";
 
         // Get Chart of Accounts
         $coaarray = lbCoA::select('acctcode', 'acctname')
