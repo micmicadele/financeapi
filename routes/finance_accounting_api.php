@@ -6,7 +6,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtr
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\CRM\Printing\CRMPrint3Ctrl;
 use App\Http\Controllers\Finance\CRM\Printing\CRMSummaryPrintCtrl;
-use App\Http\Controllers\Finance\FinanceStatement\GeneralLedgerTransaction;
+use App\Http\Controllers\Finance\FinanceStatement\GeneralLedger;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
 use App\Http\Controllers\Finance\FinanceStatement\UGPController;
 use App\Http\Controllers\Finance\TrialBalance\TrialBalanceCtrl;
@@ -93,6 +93,8 @@ Route::group(['prefix' => 'tb'], function () {
 
 Route::group(['prefix' => 'fs'], function () {
     // statement of income
+    // Route::post('/getChart', action: [GeneralLedger::class, 'getChart']);
+    // Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'print']);
     Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
     Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
 
@@ -100,12 +102,13 @@ Route::group(['prefix' => 'fs'], function () {
     Route::get('extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
 
     //GL
-    Route::post('/getChart', [GeneralLedgerTransaction::class, 'getChart']);
-    Route::post('/post', [GeneralLedgerTransaction::class, 'post']);
-    Route::post('/update', [GeneralLedgerTransaction::class, 'update']);
-    Route::post('/addEntry', [GeneralLedgerTransaction::class, 'addEntry']);
-    Route::post('/load', [GeneralLedgerTransaction::class, 'load']);
-    Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedgerTransaction::class, 'print']);
+    Route::post('/getChart', [GeneralLedger::class, 'getChart']);
+    Route::post('/post', [GeneralLedger::class, 'post']);
+    Route::post('/update', [GeneralLedger::class, 'update']);
+    Route::post('/addEntry', [GeneralLedger::class, 'addEntry']);
+    Route::post('/load', [GeneralLedger::class, 'load']);
+    Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'print']);
+    Route::get('/printBal/{BrCode}/{fromDate}', [GeneralLedger::class, 'printBal']);
 });
 
 Route::group(

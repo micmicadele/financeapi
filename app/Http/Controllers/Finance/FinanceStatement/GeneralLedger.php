@@ -26,7 +26,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class GeneralLedgerTransaction extends Controller
+class GeneralLedger extends Controller
 {
     public function getChart(Request $request)
     {
@@ -35,25 +35,28 @@ class GeneralLedgerTransaction extends Controller
             "cutoffdate" => "required",
         ]);
 
-        $rsChart = LBCoa::select('acctcode', 'acctname')->distinct()->orderBy('acctcode')->get()->toArray();
+        $today = now()->format("m/d/Y");
+        $rem = $request->userId . ' | ' . $today;
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
-
+        $rsChart = LBCoa::select('acctcode', 'acctname')
+            ->distinct()
+            ->orderBy('acctcode')
+            ->get()
+            ->toArray();
         foreach ($rsChart as $row) {
             $count = TFINGeneralLedger::where('acctcode', '=', trim($row['acctcode']))
-                ->whereDate('cutoffdate', '=', $request->cutoffdate)
+                ->whereDate('cutoffdate', '=', $cutoffdate)
                 ->where('brcode', '=', $request->brcode)
                 ->count();
             if ($count == 0) {
                 try {
                     TFINGeneralLedger::create([
                         'brcode' => $request->brcode,
-                        'acctcode' => $row->acctcode,
+                        'acctcode' => $row['acctcode'],
                         'particulars' => '',
                         'cutoffdate' => $cutoffdate,
-                        'remarks' => $request->remarks,
+                        'remarks' => $rem,
                     ]);
-                    DB::commit();
-                    return response()->json(['message' => 'Ledger creadted successfully']);
                 } catch (QueryException $e) {
                     return response()->json([
                         'success' => false,
@@ -61,7 +64,6 @@ class GeneralLedgerTransaction extends Controller
                     ]);
                 }
             }
-            return response()->json($count);
         }
         return response()->json(['message' => 'Chart data updated successfully'], 200);
     }
@@ -703,6 +705,78 @@ class GeneralLedgerTransaction extends Controller
             ];
         }
 
+        ///Posted
+
+        $posted = TFINGLTrans::where('brcode', $BrCode)
+            ->where('cutoffdate', $cutoffdate)
+            ->value('posted');
+        if ($posted <= 0) {
+            try {
+                TFINGLTrans::where('brcode', $BrCode)
+                    ->where('cutoffdate', $cutoffdate)
+                    ->delete();
+            } catch (QueryException $e) {
+                DB::rollback();
+            }
+        }
+
+        $sample = [];
+        foreach ($disarray as $row) {
+
+            $refno = $row['refno'];
+            $refdate = $row['refdate'];
+            $acctcode = $row['acctcode'];
+            $acctname = $row['acctname'];
+            $particulars = $row['particulars'];
+            $begbalance = floatval($row['begbalance']);
+            $debit = floatval($row['debit']);
+            $credit = floatval($row['credit']);
+            $tempcode = "";
+            $rem = '';
+
+            if (($begbalance == 0) && ($debit == 0)) {
+                $balance = $credit;
+            }
+            if ($tempcode != $acctcode) {
+                $xbegbalance = $begbalance;
+            }
+            if (substr($acctcode, 0, 3) >= '200' && substr($acctcode, 0, 3) <= '400') {
+                $balance = floatval(($xbegbalance + $credit) - $debit);
+            } else {
+                $balance = floatval(($debit + $xbegbalance) - $credit);
+            }
+
+            if ($posted <= 0 && $particulars != 'BEGINNING BALANCE' && $particulars != 'ENDING BALANCE') {
+                // try {
+                //     TFINGLTrans::create([
+                //         'brcode' => $BrCode,
+                //         'acctcode' => $acctcode,
+                //         'refno' => $refno,
+                //         'refdate' => $refdate,
+                //         'particulars' => $particulars,
+                //         'debit' => $debit,
+                //         'credit' => $credit,
+                //         'balance' => $balance,
+                //         'cutoffdate' => $cutoffdate,
+                //         'remarks' => $rem,
+                //     ]);
+                // }catch(){
+
+                // }
+            }
+            $xbegbalance = $balance;
+            $sample[] = $disarray[] = [
+                "refno" => $refno,
+                "refdate" => $refdate,
+                "acctcode" => $acctcode,
+                "acctname" => $acctname,
+                "particulars" => $particulars,
+                "begbalance" => $begbalance,
+                "debit" => $debit,
+                "credit" => $credit,
+            ];
+        }
+        return $sample;
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
         $header['branch_details'] = $libraries->getBranchDetails($BrCode);
 
@@ -715,4 +789,40 @@ class GeneralLedgerTransaction extends Controller
 
         return $pdf->stream('general-ledger_' . $cutoffdate . ".pdf");
     }
+
+    public function printBal($brcode, $fromDate)
+    {
+        $cutoffdate = date('Y-m-d', strtotime($fromDate));
+        $cutoffdate2 = Carbon::parse($fromDate)->startOfMonth()->toDateString();
+        $disarray = [];
+
+        // Fetch branch details
+        $details = LBBranch::select('BrLoc', 'BrAddress')
+            ->where('brcode', $brcode)
+            ->first();
+
+        $brloc = $details->BrLoc;
+        $address = $details->BrAddress;
+
+        // Fetch general ledger entries
+        // $rs = TFINGeneralLedger::join('lbCoA', 'TFINGeneralLedger.acctcode', '=', 'lbCoA.acctcode')
+        //     ->select(
+        //         'TFINGeneralLedger.acctcode',
+        //         'lbCoA.acctname',
+        //         'TFINGeneralLedger.particulars',
+        //         'TFINGeneralLedger.debit',
+        //         'TFINGeneralLedger.credit'
+        //     )
+        //     ->where('TFINGeneralLedger.brcode', $brcode)
+        //     ->where(function ($query) {
+        //         $query->where('TFINGeneralLedger.debit', '!=', 0)
+        //             ->orWhere('TFINGeneralLedger.credit', '!=', 0);
+        //     })
+        //     ->whereDate('TFINGeneralLedger.cutoffdate', $cutoffdate2)
+        //     ->orderBy('TFINGeneralLedger.uid')
+        //     ->get();
+
+        return $rs;
+    }
+
 }
