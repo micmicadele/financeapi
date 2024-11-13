@@ -776,7 +776,7 @@ class GeneralLedger extends Controller
                 "credit" => $credit,
             ];
         }
-        return $sample;
+        // return $sample;
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
         $header['branch_details'] = $libraries->getBranchDetails($BrCode);
 
@@ -792,6 +792,7 @@ class GeneralLedger extends Controller
 
     public function printBal($brcode, $fromDate)
     {
+        $libraries = new LibrariesCtrl();
         $cutoffdate = date('Y-m-d', strtotime($fromDate));
         $cutoffdate2 = Carbon::parse($fromDate)->startOfMonth()->toDateString();
         $disarray = [];
@@ -805,24 +806,67 @@ class GeneralLedger extends Controller
         $address = $details->BrAddress;
 
         // Fetch general ledger entries
-        // $rs = TFINGeneralLedger::join('lbCoA', 'TFINGeneralLedger.acctcode', '=', 'lbCoA.acctcode')
-        //     ->select(
-        //         'TFINGeneralLedger.acctcode',
-        //         'lbCoA.acctname',
-        //         'TFINGeneralLedger.particulars',
-        //         'TFINGeneralLedger.debit',
-        //         'TFINGeneralLedger.credit'
-        //     )
-        //     ->where('TFINGeneralLedger.brcode', $brcode)
-        //     ->where(function ($query) {
-        //         $query->where('TFINGeneralLedger.debit', '!=', 0)
-        //             ->orWhere('TFINGeneralLedger.credit', '!=', 0);
-        //     })
-        //     ->whereDate('TFINGeneralLedger.cutoffdate', $cutoffdate2)
-        //     ->orderBy('TFINGeneralLedger.uid')
-        //     ->get();
+        $entries = TFINGeneralLedger::select('tfin_gl.acctcode', 'tfin_gl.particulars', 'tfin_gl.debit', 'tfin_gl.credit', 'lbCoA.acctname')
+            ->join('lbCoA', 'tfin_gl.acctcode', '=', 'lbCoA.acctcode')
+            ->where('tfin_gl.brcode', $brcode)
+            ->where('tfin_gl.cutoffdate', $cutoffdate2)
+            ->orderBy('tfin_gl.uid')
+            ->get();
 
-        return $rs;
+        foreach ($entries as $entry) {
+            $acctcode = trim($entry['acctcode']);
+            $subcode = floatval(substr($acctcode, 0, 4));
+            $acctname = trim($entry['acctname']);
+            $particulars = trim($entry['particulars']);
+
+            if ($particulars != '') {
+                $acctname = $acctname . ' - ' . $particulars;
+            }
+            $debit = floatval($entry['debit']);
+            $credit = floatval($entry['credit']);
+            // $disarray[] = [
+            //     'acctcode' => $acctcode,
+            //     'subcode' => $subcode,
+            //     'acctname' => $acctcode,
+            //     'particulars' => $particulars,
+            //     'debit' => $debit,
+            //     'credit' => $credit,
+            // ];
+            if ($subcode >= 100 && $subcode < 200) {
+                $disarray[1][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
+            } else if ($subcode >= 200 && $subcode < 300) {
+                $disarray[2][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
+            } else if ($subcode >= 300 && $subcode < 400) {
+                $disarray[3][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
+            } else if ($subcode >= 400 && $subcode < 500) {
+                $disarray[4][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
+            } else if ($subcode >= 500 && $subcode < 600) {
+                $disarray[5][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
+            } else if ($subcode >= 600 && $subcode < 700) {
+                $disarray[6][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
+            } else if ($subcode >= 700 && $subcode < 800) {
+                $disarray[7][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
+            } else if ($subcode >= 800 && $subcode < 900) {
+                $disarray[8][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
+            } else if ($subcode >= 900 && $subcode < 1000) {
+                $disarray[9][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
+            } else if ($subcode >= 1000) {
+                $disarray[10][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
+            }
+
+        }
+        $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
+        $header['branch_details'] = $libraries->getBranchDetails($brcode);
+
+        // return $disarray;
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-balance',
+            ['header' => $header, 'body' => $disarray]
+        )->setPaper('folio', 'portrait');
+
+        return $pdf->stream('general-ledger_' . $cutoffdate . ".pdf");
+
     }
 
 }
