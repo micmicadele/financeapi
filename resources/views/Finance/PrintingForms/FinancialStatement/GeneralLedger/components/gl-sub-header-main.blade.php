@@ -4,8 +4,7 @@
         style="position:absolute; width:15mm; height:8mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; ">
     </div>
 
-    <div
-        style="left:4mm; text-align:left; position:absolute; width:250mm; height:8mm; left:16mm; top:0mm; border:solid 0px
+    <div style="left:4mm; text-align:left; position:absolute; width:250mm; height:8mm; left:16mm; top:0mm; border:solid 0px
         #E3E3E3; background:#E3E3E3; font-size:20px;">
         <b>GENERAL LEDGER</b>
     </div>

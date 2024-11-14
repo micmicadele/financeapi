@@ -765,16 +765,6 @@ class GeneralLedger extends Controller
                 // }
             }
             $xbegbalance = $balance;
-            $sample[] = $disarray[] = [
-                "refno" => $refno,
-                "refdate" => $refdate,
-                "acctcode" => $acctcode,
-                "acctname" => $acctname,
-                "particulars" => $particulars,
-                "begbalance" => $begbalance,
-                "debit" => $debit,
-                "credit" => $credit,
-            ];
         }
         // return $sample;
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
@@ -867,6 +857,11 @@ class GeneralLedger extends Controller
 
         return $pdf->stream('general-ledger_' . $cutoffdate . ".pdf");
 
+    }
+
+    public function viewAnnual(Request $request)
+    {
+        return $request;
     }
 
 }

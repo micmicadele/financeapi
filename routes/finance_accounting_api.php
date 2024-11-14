@@ -109,6 +109,7 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/load', [GeneralLedger::class, 'load']);
     Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'print']);
     Route::get('/printBal/{BrCode}/{fromDate}', [GeneralLedger::class, 'printBal']);
+    Route::get('/viewAnnual/{BrCode}${yearFrom}', [GeneralLedger::class, 'viewAnnual']);
 });
 
 Route::group(
