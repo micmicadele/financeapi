@@ -20,6 +20,7 @@ class SJPrinting3Ctrl extends Controller
     //--SJ PRINT 3
     public function SJPrint($date_from, $date_to, $branch_code, $UserID)
     {
+
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
@@ -31,7 +32,7 @@ class SJPrinting3Ctrl extends Controller
         $details = $helper->fetchDateDetails($date_from, $date_to);
         $dis_jvno = $details->jv_number = date("Y-m", strtotime($date_to)) . "-02";
 
-        //report header 
+        //report header
         $header = (array) 
             [
                 'title' => 'SALES JOURNAL',
@@ -45,15 +46,15 @@ class SJPrinting3Ctrl extends Controller
             $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
-        $no_data = $this->checkSJHead($details, $branch_code);
+        // $no_data = $this->checkSJHead($details, $branch_code);
 
-        // return response()->json('$no_data');
-        if ($no_data) {
-            return $no_data;
-        }
+        // // return response()->json('$no_data');
+        // if ($no_data) {
+        //     return $no_data;
+        // }
 
         //-- Installment
-        //-- Lot        
+        //-- Lot
         $this->fetchLotsByType($details, $branch_code, 2, $final_array);
 
         //-- Installment
