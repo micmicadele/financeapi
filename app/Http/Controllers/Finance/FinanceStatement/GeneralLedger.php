@@ -35,7 +35,7 @@ class GeneralLedger extends Controller
             "cutoffdate" => "required",
         ]);
 
-        $today = now()->format("m/d/Y");
+        $today = Carbon::today()->format("m/d/Y");
         $rem = $request->userId . ' | ' . $today;
         $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
         $rsChart = LBCoa::select('acctcode', 'acctname')
@@ -787,14 +787,6 @@ class GeneralLedger extends Controller
         $cutoffdate2 = Carbon::parse($fromDate)->startOfMonth()->toDateString();
         $disarray = [];
 
-        // Fetch branch details
-        $details = LBBranch::select('BrLoc', 'BrAddress')
-            ->where('brcode', $brcode)
-            ->first();
-
-        $brloc = $details->BrLoc;
-        $address = $details->BrAddress;
-
         // Fetch general ledger entries
         $entries = TFINGeneralLedger::select('tfin_gl.acctcode', 'tfin_gl.particulars', 'tfin_gl.debit', 'tfin_gl.credit', 'lbCoA.acctname')
             ->join('lbCoA', 'tfin_gl.acctcode', '=', 'lbCoA.acctcode')
@@ -861,7 +853,134 @@ class GeneralLedger extends Controller
 
     public function viewAnnual(Request $request)
     {
-        return $request;
+        $libraries = new LibrariesCtrl();
+        $brcode = $request->brcode;
+        $year = $request->yearFrom;
+        $dateFrom = date('Y-m-d', strtotime($year . '-01-01'));
+        $dateTo = date('Y-m-d', strtotime($year . '-12-31'));
+        $disarray = [];
+        $unposted = '';
+        for ($i = 0; $i < 12; $i++) {
+            $disDate = date('Y-m-d', strtotime("+$i month", strtotime($dateFrom)));
+            $rschk = TFINGLTrans::select('posted')
+                ->where('brcode', $brcode)
+                ->whereDate('cutoffdate', $disDate)
+                ->where('posted', 1)
+                ->first();
+            if ($rschk) {
+                $unposted .= ' > ' . date("F", strtotime($disDate)) . ' ';
+            }
+        }
+        if ($unposted) {
+            $unposted = 'Unposted Month(s)' . $unposted;
+        }
+
+        $rsfin = TFINGeneralLedger::join('lbCoA', 'tfin_gl.acctcode', 'lbCoA.acctcode')
+            ->select('tfin_gl.acctcode', 'lbCoA.acctname', DB::raw('SUM(debit) as dr'), DB::raw('SUM (credit) as cr'))
+            ->where('tfin_gl.brcode', $brcode)
+            ->where('debit', '!=', 0)
+            ->orWhere('credit', '!=', 0)
+            ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$dateFrom, $dateTo])
+            ->where(function ($query) {
+                $query->where('tfin_gl.remarks', '<>', '')
+                    ->orWhere('tfin_gl.remarks', '=', 'POSTED');
+            })
+            ->groupBy('tfin_gl.acctcode', 'lbCoA.acctname')
+            ->get();
+
+        if ($rsfin) {
+            foreach ($rsfin as $row) {
+                $acctcode = trim($row->acctcode);
+                $subcode = floatval(substr($acctcode, 0, 4));
+                $acctname = trim($row->acctname);
+                $debit = floatval($row->dr);
+                $credit = floatval($row->cr);
+
+                if ($subcode >= 100 && $subcode < 200) {
+                    $disarray[1][] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
+                } elseif ($subcode >= 200 && $subcode < 300) {
+                    $disarray[2][] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
+                } elseif ($subcode >= 300 && $subcode < 400) {
+                    $disarray[3][] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
+                } elseif ($subcode >= 400 && $subcode < 500) {
+                    $disarray[4][] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
+                } elseif ($subcode >= 500 && $subcode < 600) {
+                    $disarray[5][] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
+                } elseif ($subcode >= 600 && $subcode < 700) {
+                    $disarray[6][] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
+                } elseif ($subcode >= 700 && $subcode < 800) {
+                    $disarray[7][] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
+                } elseif ($subcode >= 800 && $subcode < 900) {
+                    $disarray[8][] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
+                } elseif ($subcode >= 900 && $subcode < 1000) {
+                    $disarray[9][] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
+                } elseif ($subcode >= 1000) {
+                    $disarray[10][] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "debit" => $debit,
+                        "credit" => $credit
+                    ];
+                }
+            }
+        }
+
+        $header['dateFrom'] = 'Date From: ' . $dateFrom;
+        $header['dateTo'] = 'Date To: ' . $dateTo;
+        $header['unposted'] = $unposted;
+        $header['branch_details'] = $libraries->getBranchDetails($brcode);
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.FinancialStatement.GeneralLedger.annual-general-ledger',
+            ['header' => $header, 'body' => $disarray]
+        )->setPaper('folio', 'portrait');
+
+        return $pdf->stream('annual-general-ledger-year_' . $request->yearFrom . ".pdf");
     }
 
 }
