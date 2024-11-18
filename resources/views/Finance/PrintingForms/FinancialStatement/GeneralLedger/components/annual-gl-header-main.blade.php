@@ -21,7 +21,7 @@
     </div>
 
     <div style="position:absolute; width:100mm; height:5mm; text-align:right; right:5mm; top:20mm; font-size:12px;">
-        <b>{{ $header['dateFrom'] . $header['dateTo']}}</b>
+        <b>{{ $header['dateFrom'] . ' ' . $header['dateTo']}}</b>
     </div>
     <div style="position:absolute; width:100mm; height:5mm; text-align:right; right:5mm; top:25mm; font-size:12px;">
         <b>{{ $header['unposted']}}</b>
