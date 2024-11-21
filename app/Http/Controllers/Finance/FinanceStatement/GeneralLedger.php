@@ -8,7 +8,7 @@ use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\tCrjBody;
 use App\Models\Finance\tCrjHead;
-use App\Models\Finance\tFin_GlTrans;
+use App\Models\Finance\tfin_gltrans;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Finance\tSjBody;
@@ -392,28 +392,67 @@ class GeneralLedger extends Controller
     public function printGLTrans(Request $request)
     {
 
-        $acde = $request->account_code;
+        $acctcode = $request->account_code;
+        $arr = [];
         $arr1 = [];
 
         //-- Chart of Accounts
-        $results = tFin_GlTrans::where('brcode', $request->brcode)
+        $ledgerData = tFin_GlTrans::where('brcode', $request->brcode)
             ->whereBetween('cutoffdate', [$request->date_from, $request->date_to])
-            ->when($acde, function ($query) use ($acde) {
-                $query->where('acctcode', $acde);
+            ->when($acctcode, function ($query) use ($acctcode) {
+                $query->where('acctcode', $acctcode);
             })
-            ->orderBy($acde ? 'uid' : 'acctcode')
+            ->orderBy($acctcode ? 'uid' : 'acctcode')
             ->get();
 
 
-        $acctnames = LBCoa::whereIn('acctcode', $results->pluck('acctcode')->unique())
-            ->pluck('acctname', 'acctcode');
 
-
-        foreach ($results as $row) {
+        foreach ($ledgerData as $row) {
             $acctcode = trim($row['acctcode']);
             $acctname = $acctnames[$acctcode] ?? '';
+            $prevgl = "";
+            $divisible = 1.5;
+            $loopme = 1;
+            $total = [];
+            $final_array = [];
+            $cnter = 1;
+            $balance = 0;
+            $totaldr = 0;
+            $totalcr = 0;
+            $debit = $row['debit'];
+            $credit = $row['credit'];
+            $rscoa = LBCoa::where('acctcode', $acctcode)
+                ->select('acctname', 'acctcode')
+                ->first();
 
-            $arr1[] = [
+
+            if ($rscoa) {
+                $acctname = trim($rscoa['acctname']);
+            }
+
+            if ($acctcode != $prevgl && $prevgl != "") {
+                $divisible = $loopme % 15;
+                if ($divisible == 0) {
+
+                }
+                $total['TOTAL'] = [
+                    'totaldr' => number_format($totaldr, 2, '.', ','),
+                    'totalcr' => number_format($totalcr, 2, '.', ',')
+                ];
+                $loopme++;
+            }
+
+            if ($acctcode != $prevgl) {
+                $totaldr += $debit;
+                $totalcr += $credit;
+            }
+            if ((int) $acctcode[0] >= 100 && (int) $acctcode[0] <= 199 || (int) $acctcode[0] >= 500) {
+                $balance += $debit - $credit;
+            } else {
+                $balance += $credit - $debit;
+            }
+
+            $final_array["FINAL"] = [
                 'acctcode' => $acctcode,
                 'acctname' => $acctname,
                 'refno' => trim($row['refno']),
@@ -425,15 +464,18 @@ class GeneralLedger extends Controller
                 'bbcr' => $row['bbcr'],
                 'ebdr' => $row['ebdr'],
                 'ebcr' => $row['ebcr'],
+                'arracde' => explode(" ", $acctcode),
+                'divisible' => $divisible,
             ];
-        }
 
-        $arr[] = [
+        }
+        $arr['ARR'] = [
             'type' => 'gltrans',
-            'data' => $arr1,
+            'data' => $final_array,
         ];
 
-        return $arr;
+
+        return [$final_array, $total];
     }
 
     public function extractGLTrans($BrCode, $dateFrom, $dateTo)
