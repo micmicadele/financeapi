@@ -87,18 +87,18 @@
                         @php $myevat = number_format($dis_evat, 2);  @endphp
                     @endif
 
-                    <td width=60 valign='top' align='center'>{{ $row['ordate'] }}</td>
-                    <td width=60 valign='top' align='center'>{{ $row['ornum'] }}</td>
-                    <td width=85 valign='top' align='center'>$contnumprint</td>
-                    <td width=165 valign='top' align='center'>{{ $row['payee'] }}</td>
-                    <td width=90 valign='top'>{{ $row['paytype'] }}</td>
-                    <td width=80 valign='top' align='right'>{{ $row['principal'] }}</td>
-                    <td width=80 valign='top' align='right'>{{ $row['interest'] }}</td>
+                    <td width=60 align='center'>{{ $row['ordate'] }}</td>
+                    <td width=60 align='center'>{{ $row['ornum'] }}</td>
+                    <td width=85 align='center'>$contnumprint</td>
+                    <td width=165 align='center'>{{ $row['payee'] }}</td>
+                    <td width=90>{{ $row['paytype'] }}</td>
+                    <td width=80 align='right'>{{ $row['principal'] }}</td>
+                    <td width=80 align='right'>{{ $row['interest'] }}</td>
                     <td width=10>&nbsp;</td>
-                    <td width=90 valign='top'>{{ $row['acctcode'] }}</td>
-                    <td width=80 valign='top' align='right'>{{ $row['debit'] }}</td>
-                    <td width=80 valign='top' align='right'>{{ $row['credit'] }}</td>
-                    <td width=60 valign='top' align='right'>{{ $myevat }}</td>
+                    <td width=90>{{ $row['acctcode'] }}</td>
+                    <td width=80 align='right'>{{ $row['debit'] }}</td>
+                    <td width=80 align='right'>{{ $row['credit'] }}</td>
+                    <td width=60 align='right'>{{ $myevat }}</td>
                     </tr>
                     <tr>
                         <td colspan=11>&nbsp;</td>

@@ -124,12 +124,12 @@ Route::group(
 
         Route::get('/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_data']); //crjprint1
         Route::get('/print/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_pdf']); //crjprint1
-    }
-);
 
-Route::group(
-    ['prefix' => 'test'],
-    function () {
-        Route::get('crj-lots/{wc_empid}/{wc_brcode}/{brcode}/{date1}/{date2}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+        Route::group(
+            ['prefix' => 'prints'],
+            function () {
+                Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{date1}/{date2}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+            }
+        );
     }
 );
