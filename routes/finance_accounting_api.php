@@ -107,7 +107,7 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/update', [GeneralLedger::class, 'update']);
     Route::post('/addEntry', [GeneralLedger::class, 'addEntry']);
     Route::post('/load', [GeneralLedger::class, 'load']);
-    Route::post('/printGLTrans', [GeneralLedger::class, 'printGLTrans']);
+    Route::get('/printGLTrans', [GeneralLedger::class, 'printGLTrans']);
     Route::get('/printBal/{BrCode}/{fromDate}', [GeneralLedger::class, 'printBal']);
     Route::get('/viewAnnual', [GeneralLedger::class, 'viewAnnual']);
 });

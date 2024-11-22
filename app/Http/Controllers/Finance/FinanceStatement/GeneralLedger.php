@@ -394,8 +394,11 @@ class GeneralLedger extends Controller
 
         $acctcode = $request->account_code;
         $arr = [];
-        $arr1 = [];
-
+        $final_array = [];
+        $total = [];
+        $libraries = new LibrariesCtrl();
+        $cutoffdate = date('Y-m-d', strtotime($request->date_from));
+        $cutoffdate2 = Carbon::parse($request->date_to)->startOfMonth()->toDateString();
         //-- Chart of Accounts
         $ledgerData = tFin_GlTrans::where('brcode', $request->brcode)
             ->whereBetween('cutoffdate', [$request->date_from, $request->date_to])
@@ -406,15 +409,13 @@ class GeneralLedger extends Controller
             ->get();
 
 
-
+        // return $ledgerData;
         foreach ($ledgerData as $row) {
             $acctcode = trim($row['acctcode']);
             $acctname = $acctnames[$acctcode] ?? '';
             $prevgl = "";
             $divisible = 1.5;
             $loopme = 1;
-            $total = [];
-            $final_array = [];
             $cnter = 1;
             $balance = 0;
             $totaldr = 0;
@@ -452,7 +453,7 @@ class GeneralLedger extends Controller
                 $balance += $credit - $debit;
             }
 
-            $final_array["FINAL"] = [
+            $final_array[] = [
                 'acctcode' => $acctcode,
                 'acctname' => $acctname,
                 'refno' => trim($row['refno']),
@@ -467,15 +468,23 @@ class GeneralLedger extends Controller
                 'arracde' => explode(" ", $acctcode),
                 'divisible' => $divisible,
             ];
-
+            $arr['ARR'] = [
+                'type' => 'gltrans',
+                'data' => $final_array,
+            ];
         }
-        $arr['ARR'] = [
-            'type' => 'gltrans',
-            'data' => $final_array,
-        ];
 
 
-        return [$final_array, $total];
+        // return $final_array;
+        $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate . ' - ' . $cutoffdate2;
+        $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
+
+        // return ['header' => $header, 'body' => $final_array];
+
+        return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
+            'header' => $header,
+            'body' => $final_array,
+        ])->render();
     }
 
     public function extractGLTrans($BrCode, $dateFrom, $dateTo)
