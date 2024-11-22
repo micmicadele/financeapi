@@ -21,149 +21,129 @@
     <div style='position:absolute; width:100mm; height:5mm; left:200mm; top:23mm; font-size:12px;'>
         For the period
         {{ date('m/d/Y', strtotime($date1)) }} to {{ date('m/d/Y', strtotime($date2)) }}</div>
+
+    <table border=0 style='font-size:12px; font-weight:600;'>
+        <tr>
+            <td colspan=4>
+                <font style='font-size:10px;'><b>ORIGINAL LOTS</b></font>
+            </td>
+        </tr>
+        <tr>
+            <td colspan=2>
+                <font style='font-size:15px;'><b>BOOK ENTRIES</b></font>
+            </td>
+            <td colspan=2 align='right'>
+                <font style='font-size:10px;'><b>OR SOURCE: $dis_srcname [ $dis_source ]</b></font>
+            </td>
+        </tr>
+        <tr style='background-color:#00f; color:#fff; font-size:15px; font-weight:800; text-align:center;'>
+            <td width=90>ACCOUNT CODE</td>
+            <td width=430>ACCOUNT TITLE</td>
+            <td width=100>DEBIT</td>
+            <td width=100>CREDIT</td>
+        </tr>
+        <tr>
+            <td colspan=4>&nbsp;</td>
+        </tr>
+    </table>
 </header>
 
-<table border=0 cellspacing=0 cellpadding=0 style='font-size:12px; font-weight:600;'>
-    <tr>
-        <td colspan=4>
-            <font style='font-size:10px;'><b>ORIGINAL LOTS</b></font>
-        </td>
-    </tr>
-    <tr>
-        <td colspan=2>
-            <font style='font-size:15px;'><b>BOOK ENTRIES</b></font>
-        </td>
-        <td colspan=2 align='right'>
-            <font style='font-size:10px;'><b>OR SOURCE: $dis_srcname [ $dis_source ]</b></font>
-        </td>
-    </tr>
-    <tr style='background-color:#00f; color:#fff; font-size:15px; font-weight:800; text-align:center;'>
-        <td width=90>ACCOUNT CODE</td>
-        <td width=430>ACCOUNT TITLE</td>
-        <td width=100>DEBIT</td>
-        <td width=100>CREDIT</td>
-    </tr>
-    <tr>
-        <td colspan=4>&nbsp;</td>
-    </tr>
-
-    @foreach ($newcoa as &$discoa)
+<table>
+    @if (trim($suma['orsrc']) == $dis_source)
         @php
-            $discoa['debit'] = 0;
-            $discoa['credit'] = 0;
+            $dis_ltype = trim($suma['ltype']); //09192018
+            $disprin = explode('<br>', $suma['principal']);
+            $disinte = explode('<br>', $suma['interest']);
+            $disac1 = explode('<br>', $suma['acctcode']);
+            $disdr1 = explode('<br>', $suma['debit']);
+            $discr1 = explode('<br>', $suma['credit']);
+
+            $disintvat = explode('<br>', $suma['intvat']);
+            $dissunvat = explode('<br>', $suma['sunvat']);
+        @endphp
+    @endif
+
+    @foreach ($disprin as $x1)
+        @php
+            if ($dis_ltype == 'lot') {
+                $sumtotalprin += round(floatval(str_replace(',', '', $x1)), 2);
+            } //09192018
+            if ($dis_ltype == 'crypt') {
+                $sumtotal_crypt += round(floatval(str_replace(',', '', $x1)), 2);
+            }
+            if ($dis_ltype == 'epi') {
+                $sumtotal_epi_crypt += round(floatval(str_replace(',', '', $x1)), 2);
+            }
+            if ($dis_ltype == 'entombment') {
+                $sumtotalprin += round(floatval(str_replace(',', '', $x1)), 2);
+            }
+            $sumtotalcr += round(floatval(str_replace(',', '', $x1)), 2);
         @endphp
     @endforeach
 
-    @php
-        $sumtotal_crypt = 0;
-        $sumtotal_epi_crypt = 0;
-        $sumtotal_entomb = 0;
-        $sumtotal_icrypt = 0;
-        $sumtotal_epi_icrypt = 0;
-        $sumtotal_ientomb = 0;
-        $sumtotalprin = 0;
-        $sumtotalinte = 0;
-        $sumtotalvat = 0;
-        $sumtotaldr = 0;
-        $sumtotalcr = 0;
-    @endphp
+    @foreach ($disinte as $x1)
+        @php
+            if ($dis_ltype == 'lot') {
+                $sumtotalinte += round(floatval(str_replace(',', '', $x1)), 2);
+            } //09192018
+            if ($dis_ltype == 'crypt') {
+                $sumtotal_icrypt += round(floatval(str_replace(',', '', $x1)), 2);
+            }
+            if ($dis_ltype == 'epi') {
+                $sumtotal_epi_icrypt += round(floatval(str_replace(',', '', $x1)), 2);
+            }
+            if ($dis_ltype == 'entombment') {
+                $sumtotalinte += round(floatval(str_replace(',', '', $x1)), 2);
+            }
+            $sumtotalcr += round(floatval(str_replace(',', '', $x1)), 2);
+        @endphp
+    @endforeach
 
-    @foreach ($crjdata as $suma)
-        @if (trim($suma['orsrc']) == $dis_source)
-            @php
-                $dis_ltype = trim($suma['ltype']); //09192018
-                $disprin = explode('<br>', $suma['principal']);
-                $disinte = explode('<br>', $suma['interest']);
-                $disac1 = explode('<br>', $suma['acctcode']);
-                $disdr1 = explode('<br>', $suma['debit']);
-                $discr1 = explode('<br>', $suma['credit']);
+    @foreach ($disintvat as $x1)
+        @php
+            if ($dis_ltype == 'lot') {
+                $sumtotalinte -= round(floatval(str_replace(',', '', $x1)), 2);
+            } //09192018
+            if ($dis_ltype == 'crypt') {
+                $sumtotal_icrypt -= round(floatval(str_replace(',', '', $x1)), 2);
+            }
+            if ($dis_ltype == 'epi') {
+                $sumtotal_epi_icrypt -= round(floatval(str_replace(',', '', $x1)), 2);
+            }
+            if ($dis_ltype == 'entombment') {
+                $sumtotalinte -= round(floatval(str_replace(',', '', $x1)), 2);
+            }
+            $sumtotalvat += round(floatval(str_replace(',', '', $x1)), 2);
+        @endphp
+    @endforeach
 
-                $disintvat = explode('<br>', $suma['intvat']);
-                $dissunvat = explode('<br>', $suma['sunvat']);
-            @endphp
-        @endif
+    @for ($h = 0; $h < count($disac1); $h++)
+        @php
+            $suma_acde = trim($disac1[$h]);
+            $suma_dr = round(floatval(str_replace(',', '', $disdr1[$h])), 2);
+            $suma_cr = round(floatval(str_replace(',', '', $discr1[$h])), 2);
+            $suma_vat = round(floatval(str_replace(',', '', $dissunvat[$h])), 2);
+            $sumtotalcr += $suma_cr;
+            $sumtotaldr += $suma_dr;
 
-        @foreach ($disprin as $x1)
-            @php
-                if ($dis_ltype == 'lot') {
-                    $sumtotalprin += round(floatval(str_replace(',', '', $x1)), 2);
-                } //09192018
-                if ($dis_ltype == 'crypt') {
-                    $sumtotal_crypt += round(floatval(str_replace(',', '', $x1)), 2);
-                }
-                if ($dis_ltype == 'epi') {
-                    $sumtotal_epi_crypt += round(floatval(str_replace(',', '', $x1)), 2);
-                }
-                if ($dis_ltype == 'entombment') {
-                    $sumtotalprin += round(floatval(str_replace(',', '', $x1)), 2);
-                }
-                $sumtotalcr += round(floatval(str_replace(',', '', $x1)), 2);
-            @endphp
+            $suma_cr -= $suma_vat;
+            $sumtotalvat += $suma_vat;
+        @endphp
+
+        @foreach ($newcoa as &$nc)
+            @php $comp_acde = trim($nc['acctcode']); @endphp
+
+            @if ($comp_acde == $suma_acde)
+                @php
+                    $newdr = round(floatval(str_replace(',', '', $nc['debit'])), 2) + $suma_dr;
+                    $newcr = round(floatval(str_replace(',', '', $nc['credit'])), 2) + $suma_cr;
+                    $nc['debit'] = $newdr;
+                    $nc['credit'] = $newcr;
+                    break;
+                @endphp
+            @endif
         @endforeach
-
-        @foreach ($disinte as $x1)
-            @php
-                if ($dis_ltype == 'lot') {
-                    $sumtotalinte += round(floatval(str_replace(',', '', $x1)), 2);
-                } //09192018
-                if ($dis_ltype == 'crypt') {
-                    $sumtotal_icrypt += round(floatval(str_replace(',', '', $x1)), 2);
-                }
-                if ($dis_ltype == 'epi') {
-                    $sumtotal_epi_icrypt += round(floatval(str_replace(',', '', $x1)), 2);
-                }
-                if ($dis_ltype == 'entombment') {
-                    $sumtotalinte += round(floatval(str_replace(',', '', $x1)), 2);
-                }
-                $sumtotalcr += round(floatval(str_replace(',', '', $x1)), 2);
-            @endphp
-        @endforeach
-
-        @foreach ($disintvat as $x1)
-            @php
-                if ($dis_ltype == 'lot') {
-                    $sumtotalinte -= round(floatval(str_replace(',', '', $x1)), 2);
-                } //09192018
-                if ($dis_ltype == 'crypt') {
-                    $sumtotal_icrypt -= round(floatval(str_replace(',', '', $x1)), 2);
-                }
-                if ($dis_ltype == 'epi') {
-                    $sumtotal_epi_icrypt -= round(floatval(str_replace(',', '', $x1)), 2);
-                }
-                if ($dis_ltype == 'entombment') {
-                    $sumtotalinte -= round(floatval(str_replace(',', '', $x1)), 2);
-                }
-                $sumtotalvat += round(floatval(str_replace(',', '', $x1)), 2);
-            @endphp
-        @endforeach
-
-        @for ($h = 0; $h < count($disac1); $h++)
-            @php
-                $suma_acde = trim($disac1[$h]);
-                $suma_dr = round(floatval(str_replace(',', '', $disdr1[$h])), 2);
-                $suma_cr = round(floatval(str_replace(',', '', $discr1[$h])), 2);
-                $suma_vat = round(floatval(str_replace(',', '', $dissunvat[$h])), 2);
-                $sumtotalcr += $suma_cr;
-                $sumtotaldr += $suma_dr;
-
-                $suma_cr -= $suma_vat;
-                $sumtotalvat += $suma_vat;
-            @endphp
-
-            @foreach ($newcoa as &$nc)
-                @php $comp_acde = trim($nc['acctcode']); @endphp
-
-                @if ($comp_acde == $suma_acde)
-                    @php
-                        $newdr = round(floatval(str_replace(',', '', $nc['debit'])), 2) + $suma_dr;
-                        $newcr = round(floatval(str_replace(',', '', $nc['credit'])), 2) + $suma_cr;
-                        $nc['debit'] = $newdr;
-                        $nc['credit'] = $newcr;
-                        break;
-                    @endphp
-                @endif
-            @endforeach
-        @endfor
+    @endfor
     @endforeach
 
     @foreach ($newcoa as &$nc)

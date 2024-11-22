@@ -12,14 +12,14 @@
             <td width=60 align="center">OR No.</td>
             <td width=70 align="center">Contract No.</td>
             <td width=160 align="center">Payee</td>
-            <td width=80 align="center">Pay For</td>
-            <td width=80 align="center">Principal</td>
-            <td width=80 align="center">Interest</td>
+            <td width=70 align="center">Pay For</td>
+            <td width=70 align="center">Principal</td>
+            <td width=70 align="center">Interest</td>
             <td width=10 align="center">&nbsp;</td>
-            <td width=90 align="center">Acct Code</td>
-            <td width=60 align="center">Debit</td>
-            <td width=60 align="center">Credit</td>
-            <td width=60 align="center">EVAT</td>
+            <td width=80 align="center">Acct Code</td>
+            <td width=70 align="center">Debit</td>
+            <td width=70 align="center">Credit</td>
+            <td width=70 align="center">EVAT</td>
         </tr>
     </table>
 

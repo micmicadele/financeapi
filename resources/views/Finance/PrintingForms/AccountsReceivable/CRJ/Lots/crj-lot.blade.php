@@ -36,130 +36,131 @@
 </head>
 
 <body>
-    <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
+    @foreach ($body as $parent => $child)
+        <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        <table border=0 cellspacing=0 cellpadding=0 style='font-size:12px; font-weight:600;'>
+            @include('Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.gpc-header-main', [
+                'header' => $header,
+                'branch' => $parent,
+            ])
 
-            @foreach ($crjdata as $row)
-                @if (trim($row['orsrc']) == $dis_source)
-                    @php
-                        $rowcounter++;
-                        $dis_acde = trim($row['acctcode']);
-                        $dis_evat = 0;
-                    @endphp
+            @foreach ($child as $child_key => $child_val)
+                @php
+                    $rowcounter = 0;
+                    $total_or = 0;
+                    $main_count = 0;
+                @endphp
 
-                    @if (trim($row['orstatus']) == 'CANCELLED')
-                        @php $contnumprint = $row['orstatus'];  @endphp
-                    @else
-                        @php $contnumprint = $row["contnum"]; @endphp
-                    @endif
+                @if ($child_key == 'orsource')
+                    <table border=1
+                        style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
+                        @foreach ($child_val['data'] as $row => $val)
+                            @php
+                                $modulo = $rowcounter % 2;
+                            @endphp
 
-                    @php $modulo = $rowcounter % 2; @endphp
+                            @if ($main_count > 32)
+                                @include(
+                                    'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.gpc-header-page-cut',
+                                    ['header' => $header, 'branch' => $parent]
+                                )
 
-                    @if ($modulo == 0)
-                        <tr style='background-color:#ddd;'>
-                        @else
-                        <tr style='background-color:#fff;'>
-                    @endif
+                                @php $main_count = 0;  @endphp
+                            @endif
 
-                    @php
-                        $arr_intvat = explode('<br>', $row['intvat']);
-                        $arr_sunvat = explode('<br>', $row['sunvat']);
-                    @endphp
+                            @php $main_count += count($val['acctcode']); @endphp
 
-                    @foreach ($arr_intvat as $x1)
-                        @php
-                            $dis_evat += round(floatval(str_replace(',', '', $x1)), 2);
-                            $grandevat += round(floatval(str_replace(',', '', $x1)), 2);
-                        @endphp
-                    @endforeach
+                            @if ($modulo == 0)
+                                <tr style='background-color:#f0f0f0;'>
+                                @else
+                                <tr style='background-color:#fff;'>
+                            @endif
 
-                    @foreach ($arr_sunvat as $x1)
-                        @php
-                            $dis_evat += round(floatval(str_replace(',', '', $x1)), 2);
-                            $grandevat += round(floatval(str_replace(',', '', $x1)), 2);
-                        @endphp
-                    @endforeach
+                            <td width=60 align='center'>{{ $val['ordate'] }}</td>
+                            <td width=60 align='center'>{{ $val['ornum'] }}</td>
+                            <td width=70 align='center'>{{ $val['contnum'] }}</td>
+                            <td width=160 align='center'>{{ $val['payee'] }}</td>
+                            <td width=70>
+                                @foreach ($val['paytype'] as $paytype)
+                                    {{ $paytype }} <br />
+                                @endforeach
+                            </td>
+                            <td width=70 align='right'>
+                                @foreach ($val['principal'] as $principal)
+                                    {{ $principal }} <br />
+                                @endforeach
+                            </td>
+                            <td width=70 align='right'>
+                                @foreach ($val['interest'] as $interest)
+                                    {{ $interest }} <br />
+                                @endforeach
+                            </td>
+                            <td width=10>&nbsp;</td>
+                            <td width=80>
+                                @foreach ($val['acctcode'] as $acctcode)
+                                    {{ $acctcode }} <br />
+                                @endforeach
+                            </td>
+                            <td width=70 align='right'>
+                                @foreach ($val['debit'] as $debit)
+                                    {{ $debit }}<br />
+                                @endforeach
+                            </td>
+                            <td width=70 align='right'>
+                                @foreach ($val['credit'] as $credit)
+                                    {{ $credit }}<br />
+                                @endforeach
+                            </td>
+                            <td width=70 align='right'>{{ $val['evat'] }} {{ $main_count }}</td>
+                            </tr>
 
-                    @if ($dis_evat == 0)
-                        @php $myevat = '-'; @endphp
-                    @else
-                        @php $myevat = number_format($dis_evat, 2);  @endphp
-                    @endif
+                            @if ($main_count > 32)
+                                @include(
+                                    'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.gpc-header-page-cut',
+                                    ['header' => $header, 'branch' => $parent]
+                                )
 
-                    <td width=60 align='center'>{{ $row['ordate'] }}</td>
-                    <td width=60 align='center'>{{ $row['ornum'] }}</td>
-                    <td width=85 align='center'>$contnumprint</td>
-                    <td width=165 align='center'>{{ $row['payee'] }}</td>
-                    <td width=90>{{ $row['paytype'] }}</td>
-                    <td width=80 align='right'>{{ $row['principal'] }}</td>
-                    <td width=80 align='right'>{{ $row['interest'] }}</td>
-                    <td width=10>&nbsp;</td>
-                    <td width=90>{{ $row['acctcode'] }}</td>
-                    <td width=80 align='right'>{{ $row['debit'] }}</td>
-                    <td width=80 align='right'>{{ $row['credit'] }}</td>
-                    <td width=60 align='right'>{{ $myevat }}</td>
-                    </tr>
-                    <tr>
-                        <td colspan=11>&nbsp;</td>
-                    </tr>
+                                @php $main_count = 0;  @endphp
+                            @endif
+                            @php $rowcounter++; @endphp
+                        @endforeach
 
-                    @php
-                        $disprin = explode('<br>', $row['principal']);
-                        $disinte = explode('<br>', $row['interest']);
-                        $disdr1 = explode('<br>', $row['debit']);
-                        $discr1 = explode('<br>', $row['credit']);
-                    @endphp
-
-                    @foreach ($disprin as $x1)
-                        @php
-                            $totalprincipal += round(floatval(str_replace(',', '', $x1)), 2);
-                            $detailpri += round(floatval(str_replace(',', '', $x1)), 2);
-                            $grandcr += round(floatval(str_replace(',', '', $x1)), 2);
-                        @endphp
-                    @endforeach
-
-                    @foreach ($disinte as $x1)
-                        @php
-                            $totalinterest += round(floatval(str_replace(',', '', $x1)), 2);
-                            $detailint += round(floatval(str_replace(',', '', $x1)), 2);
-                            $grandcr += round(floatval(str_replace(',', '', $x1)), 2);
-                        @endphp
-                    @endforeach
-
-                    @foreach ($disdr1 as $x1)
-                        @php
-                            $detaildr += round(floatval(str_replace(',', '', $x1)), 2);
-                            $granddr += round(floatval(str_replace(',', '', $x1)), 2);
-                        @endphp
-                    @endforeach
-
-                    @foreach ($discr1 as $x1)
-                        @php
-                            $detailcr += round(floatval(str_replace(',', '', $x1)), 2);
-                            $grandcr += round(floatval(str_replace(',', '', $x1)), 2);
-                        @endphp
-                    @endforeach
+                        <tr>
+                            <td colspan=11>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td colspan=5>&nbsp;</td>
+                            <td colspan=7>
+                                <hr />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan=5 align='right'><b>TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
+                            <td align='right'>
+                                <b>{{ number_format($child_val['summary']['sum_or_principal'], 2) }}</b>
+                            </td>
+                            <td align='right'>
+                                <b>{{ number_format($child_val['summary']['sum_or_interest'], 2) }}</b>
+                            </td>
+                            <td colspan=2>&nbsp;</td>
+                            <td align='right'>
+                                <b>{{ number_format($child_val['summary']['sum_or_debit'], 2) }}</b>
+                            </td>
+                            <td align='right'>
+                                <b>{{ number_format($child_val['summary']['sum_or_credit'], 2) }}</b>
+                            </td>
+                            <td align='right'>
+                                <b>{{ number_format($child_val['summary']['sum_or_evat'], 2) }}</b>
+                            </td>
+                        </tr>
+                    </table>
                 @endif
             @endforeach
 
-            <tr>
-                <td colspan=5>&nbsp;</td>
-                <td colspan=8>
-                    <hr />
-                </td>
-            </tr>
-            <tr>
-                <td colspan=5 align='right'><b>TOTAL</b></td>
-                <td align='right'><b>{{ number_format($detailpri, 2) }}</b></td>
-                <td align='right'><b>{{ number_format($detailint, 2) }}</b></td>
-                <td colspan=2>&nbsp;</td>
-                <td align='right'><b>{{ number_format($detaildr, 2) }}</b></td>
-                <td align='right'><b>{{ number_format($detailcr, 2) }}</b></td>
-                <td align='right'><b>{{ number_format($grandevat, 2) }}</b></td>
-            </tr>
+            <div style="page-break-after: always; "></div>
 
-        </table>
+        </page>
+    @endforeach
 
     </page>
 </body>

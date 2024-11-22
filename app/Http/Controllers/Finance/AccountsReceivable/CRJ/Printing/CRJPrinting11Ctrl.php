@@ -21,26 +21,9 @@ use Illuminate\Support\Facades\DB;
 
 class CRJPrinting11Ctrl extends Controller
 {
-    public function CRJPrinting11($wc_empid, $wc_brcode, $brcode, $date1, $date2)
+
+    public function getLotTypes($brcode)
     {
-        set_time_limit(0);
-
-        $brcode = trim($brcode);
-        $myid = trim($wc_empid);
-        $mybr = trim($wc_brcode);
-        $branch_name = "";
-        $branch_address = "";
-        $crj_data = array();
-        $newcoa = array();
-        $jv1_details = array();
-        $jv3_details = array();
-        $grand_debit = 0;
-        $grand_credit = 0;
-        $total_vat_disc = 0;
-        $total_vat_disc1 = 0;
-        $total_vat_disc2 = 0;
-        $total_vat_plan = 0;
-
         $database = "tFinance";
         $database1 = "IARS";
 
@@ -57,24 +40,24 @@ class CRJPrinting11Ctrl extends Controller
             ->distinct()
             ->get();
 
-        $jvno = date("Y-m", strtotime($date1));
-        $year = date("Y", strtotime($date2));
+        return $lot_types;
+    }
 
-        $total_gpr_lot = 0;
-        $total_gpr_plan = 0;
-        $total_output = 0;
-        $total_discount = 0;
-        $total_gpr_crypt = 0;
-        $total_gpr_entombment = 0; // 09192018
-        $total_discount_crypt = 0;
-        $total_discount_entombment = 0; // 09192018
-        $total_evat_crypt = 0;
-        $total_evat_entombment = 0; // 09192018
-        $total_evat_plan = 0; // 09192018
+    // CRJ DATA
+    public function getCRJDetails($brcode, $start_period, $end_period)
+    {
+        $detail_interest = 0;
+        $detail_principal = 0;
+        $detail_credit = 0;
+        $detail_debit = 0;
 
-        $remarks = trim($wc_empid) . " [" . date("mdYHi") . "]";
+        $grand_credit = 0;
+        $grand_debit = 0;
 
-        // CRJ DATA
+        $lot_types = $this->getLotTypes($brcode);
+
+        $newcoa = $this->getCoa($brcode, $start_period, $end_period);
+
         $crj_details = CRJHead::where('brcode', $brcode)
             ->whereNotIn('uid', function ($query) use ($brcode) {
                 $query->select('fin_tbl_crjhead_1.uid')
@@ -87,49 +70,15 @@ class CRJPrinting11Ctrl extends Controller
                     })
                     ->distinct();
             })
-            ->whereBetween('ordate', [$date1, $date2])
+            ->whereBetween('ordate', [$start_period, $end_period])
             ->orderBy('fin_tbl_crjhead.orsource')
             ->orderBy('fin_tbl_crjhead.ornumber')
             ->limit(100)
             ->get();
 
-        if (count($crj_details) <= 0) return;
-
-        // ACCOUNT CODES
-        $coa = CRJSundries::select('acctcode')
-            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->where('fin_tbl_crjhead.brcode', $brcode)
-            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
-            ->where('acctcode', '!=', '100 200-01')
-            ->orderBy('acctcode')
-            ->distinct()
-            ->get();
-
-        foreach ($coa as $row) {
-            $acctcode = $row['acctcode'];
-            $acctname = "";
-            $lbcoa = LBCoa::select('acctname')->where('acctcode', $acctcode)->first();
-            $acctname = is_null($lbcoa->acctname) ? "" :
-                trim(str_replace("Ñ", "N", $lbcoa->acctname));
-            $acctname = str_replace("'", "`", $acctname);
-            $acctname = str_replace("/", "|", $acctname);
-
-            $newcoa[] = array("acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0);
+        if (count($crj_details) <= 0) {
+            return response()->json(['message' => ''], 400);
         }
-
-        $newcoa[] = array("acctcode" => "100 200-01", "acctname" => "CONTRACTS RECEIVABLE LOT", "debit" => 0, "credit" => 0);
-        $newcoa[] = array("acctcode" => "100 200-04", "acctname" => "CONTRACTS RECEIVABLE CRYPT", "debit" => 0, "credit" => 0);
-        // $newcoa[] = array("acctcode"=>"100 200-05", "acctname"=>"CONTRACTS RECEIVABLE ENTOMBMENT", "debit"=>0, "credit"=>0);  // 09192018
-        $newcoa[] = array("acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE EPI CRYPT", "debit" => 0, "credit" => 0);
-        $newcoa[] = array("acctcode" => "400 200-01", "acctname" => "INTEREST INCOME - LOT", "debit" => 0, "credit" => 0);
-        $newcoa[] = array("acctcode" => "400 200-02", "acctname" => "INTEREST INCOME - CRYPT", "debit" => 0, "credit" => 0);
-        // $newcoa[] = array("acctcode"=>"400 200-04", "acctname"=>"INTEREST INCOME - ENTOMBMENT", "debit"=>0, "credit"=>0);  // 09192018
-        $newcoa[] = array("acctcode" => "200 500-01", "acctname" => "EVAT - OUTPUT TAX", "debit" => 0, "credit" => 0);
-
-        $detail_principal = 0;
-        $detail_interest = 0;
-        $detail_debit = 0;
-        $detail_credit = 0;
 
         // LOOP THROUGH CRJ DATA
         foreach ($crj_details as $row) {
@@ -188,7 +137,6 @@ class CRJPrinting11Ctrl extends Controller
                     ->where('ornumber', $ornumber)
                     ->where('headuid', $uid)
                     ->where('paytype', '<>', 'reserve')
-                    ->limit(50) // TODO:
                     ->get();
 
                 if (count($result_2) > 0) {
@@ -277,12 +225,200 @@ class CRJPrinting11Ctrl extends Controller
             array_push($crj_data, $data);
         }
 
+        return $crj_data;
+    }
+
+    // ACCOUNT CODES
+    public function getCoa($brcode, $start_period, $end_period)
+    {
+        $coa = CRJSundries::select('acctcode')
+            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+            ->where('fin_tbl_crjhead.brcode', $brcode)
+            ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->where('acctcode', '!=', '100 200-01')
+            ->orderBy('acctcode')
+            ->distinct()
+            ->get();
+
+        foreach ($coa as $row) {
+            $acctcode = $row['acctcode'];
+            $acctname = "";
+            $lbcoa = LBCoa::select('acctname')->where('acctcode', $acctcode)->first();
+            $acctname = is_null($lbcoa->acctname) ? "" :
+                trim(str_replace("Ñ", "N", $lbcoa->acctname));
+            $acctname = str_replace("'", "`", $acctname);
+            $acctname = str_replace("/", "|", $acctname);
+
+            $newcoa[] = array("acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0);
+        }
+
+        $newcoa[] = array("acctcode" => "100 200-01", "acctname" => "CONTRACTS RECEIVABLE LOT", "debit" => 0, "credit" => 0);
+        $newcoa[] = array("acctcode" => "100 200-04", "acctname" => "CONTRACTS RECEIVABLE CRYPT", "debit" => 0, "credit" => 0);
+        // $newcoa[] = array("acctcode"=>"100 200-05", "acctname"=>"CONTRACTS RECEIVABLE ENTOMBMENT", "debit"=>0, "credit"=>0);  // 09192018
+        $newcoa[] = array("acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE EPI CRYPT", "debit" => 0, "credit" => 0);
+        $newcoa[] = array("acctcode" => "400 200-01", "acctname" => "INTEREST INCOME - LOT", "debit" => 0, "credit" => 0);
+        $newcoa[] = array("acctcode" => "400 200-02", "acctname" => "INTEREST INCOME - CRYPT", "debit" => 0, "credit" => 0);
+        // $newcoa[] = array("acctcode"=>"400 200-04", "acctname"=>"INTEREST INCOME - ENTOMBMENT", "debit"=>0, "credit"=>0);  // 09192018
+        $newcoa[] = array("acctcode" => "200 500-01", "acctname" => "EVAT - OUTPUT TAX", "debit" => 0, "credit" => 0);
+
+        return $newcoa;
+    }
+
+    public function getBranch($brcode)
+    {
         // BRANCH
         $branch_details = LBBranch::select('brloc', 'braddress')->where('brcode', $brcode)->first();
 
-        $orsource_data = array();
         $branch_name = str_replace("Ñ", "N", $branch_details->brloc);
         $branch_address = str_replace("Ñ", "N", $branch_details->braddress);
+
+        return [$branch_name, $branch_address];
+    }
+
+    // OR SOURCES
+    public function printLotDetails($brcode, $start_period, $end_period)
+    {
+        $crj_data = $this->getCRJDetails($brcode, $start_period, $end_period);
+
+        $or_sources = CRJHead::select('orsource')
+            ->where('brcode', $brcode)
+            ->whereBetween('ordate', [$start_period, $end_period])
+            ->orderBy('orsource')
+            ->distinct()
+            ->get();
+
+        foreach ($or_sources as $val) {
+            $or_code = trim($val->orsource);
+            $or_name = "";
+
+            $get_source_name = ORSource::select('sourcename')
+                ->where('sourcecode', $or_code)
+                ->first();
+
+            if (!empty($get_source_name)) {
+                $or_name = is_null($get_source_name->sourcename) ? ""
+                    : strtoupper(trim($get_source_name->sourcename));
+            }
+
+            // DETAILS
+            $detail_principal = $detail_interest = $detail_debit = $detail_credit = 0;
+            $grand_debit = $grand_credit = $grand_evat = 0;
+            $total_principal = 0;
+            $total_interest = 0;
+            $summary_orsource = array();
+
+            // ORIGINAL LOTS STARTS
+            foreach ($crj_data as $row) {
+
+                if (trim($row['orsource']) == $or_code) {
+                    $dis_acde = $row['acctcode'];
+                    $dis_evat = 0;
+
+                    if (trim($row['orstatus']) == "CANCELLED") $contnumprint = $row['orstatus'];
+                    else $contnumprint = $row['contnum'];
+                }
+
+                foreach ($row['intvat'] as $x1) {
+                    $dis_evat += round(floatval(str_replace(",", "", $x1)), 2);
+                    $grand_evat += round(floatval(str_replace(",", "", $x1)), 2);
+                }
+                foreach ($row['sunvat'] as $x1) {
+                    $dis_evat += round(floatval(str_replace(",", "", $x1)), 2);
+                    $grand_evat += round(floatval(str_replace(",", "", $x1)), 2);
+                }
+
+                if ($dis_evat == 0) $myevat = 0;
+                else $myevat = number_format($dis_evat, 2);
+
+                $data = [
+                    'ordate' => $row['ordate'],
+                    'ornum' => $row['ornum'],
+                    'contnum' => $contnumprint,
+                    'payee' => $row['payee'],
+                    'paytype' => $row['paytype'],
+                    'principal' => $row['principal'],
+                    'interest' => $row['interest'],
+                    'acctcode' => $row['acctcode'],
+                    'debit' => $row['debit'],
+                    'credit' => $row['credit'],
+                    'evat' => $myevat,
+                ];
+
+                array_push($orsource_data, $data);
+
+                foreach ($row['principal'] as $x1) {
+                    $total_principal += round(floatval(str_replace(",", "", $x1)), 2);
+                    $detail_principal += round(floatval(str_replace(",", "", $x1)), 2);
+                    $grand_credit += round(floatval(str_replace(",", "", $x1)), 2);
+                }
+                foreach ($row['interest'] as $x1) {
+                    $total_interest += round(floatval(str_replace(",", "", $x1)), 2);
+                    $detail_interest += round(floatval(str_replace(",", "", $x1)), 2);
+                    $grand_credit += round(floatval(str_replace(",", "", $x1)), 2);
+                }
+                foreach ($row['debit'] as $x1) {
+                    $detail_debit += round(floatval(str_replace(",", "", $x1)), 2);
+                    $grand_debit += round(floatval(str_replace(",", "", $x1)), 2);
+                }
+                foreach ($row['credit'] as $x1) {
+                    $detail_credit += round(floatval(str_replace(",", "", $x1)), 2);
+                    $grand_credit += round(floatval(str_replace(",", "", $x1)), 2);
+                }
+            }
+
+            $summary_orsource = [
+                'sum_or_principal' => round($detail_principal, 2),
+                'sum_or_interest' => round($detail_interest, 2),
+                'sum_or_debit' => round($detail_debit, 2),
+                'sum_or_credit' => round($detail_credit, 2),
+                'sum_or_evat' => round($grand_evat, 2)
+            ];
+
+            $grand_credit += $total_principal + $total_interest;
+        }
+    }
+
+    public function CRJPrinting11($wc_empid, $wc_brcode, $brcode, $date1, $date2)
+    {
+        set_time_limit(0);
+
+        $brcode = trim($brcode);
+        $myid = trim($wc_empid);
+        $mybr = trim($wc_brcode);
+        $branch_name = "";
+        $branch_address = "";
+        $crj_data = array();
+        $newcoa = array();
+        $jv1_details = array();
+        $jv3_details = array();
+        $grand_debit = 0;
+        $grand_credit = 0;
+        $total_vat_disc = 0;
+        $total_vat_disc1 = 0;
+        $total_vat_disc2 = 0;
+        $total_vat_plan = 0;
+
+
+
+        $jvno = date("Y-m", strtotime($date1));
+        $year = date("Y", strtotime($date2));
+
+        $total_gpr_lot = 0;
+        $total_gpr_plan = 0;
+        $total_output = 0;
+        $total_discount = 0;
+        $total_gpr_crypt = 0;
+        $total_gpr_entombment = 0; // 09192018
+        $total_discount_crypt = 0;
+        $total_discount_entombment = 0; // 09192018
+        $total_evat_crypt = 0;
+        $total_evat_entombment = 0; // 09192018
+        $total_evat_plan = 0; // 09192018
+
+        $remarks = trim($wc_empid) . " [" . date("mdYHi") . "]";
+
+
+        $orsource_data = array();
 
         // OR SOURCES
         $or_sources = CRJHead::select('orsource')
@@ -616,8 +752,6 @@ class CRJPrinting11Ctrl extends Controller
 
         // FOR TESTING - JV DATA LAYOUT AND CREATION
         if ($total_gpr_lot > 0 || $total_gpr_plan > 0 || $total_gpr_crypt > 0 || $total_gpr_entombment > 0 || $total_output > 0 || $total_discount > 0) {
-
-            // return "oops";
 
             $grp_details = (object) [
                 'crypt' => $total_gpr_crypt,
@@ -1397,21 +1531,32 @@ class CRJPrinting11Ctrl extends Controller
                 if ($contyear >= 1976) {
 
                     if (count($jv1_details) == 0) {
-                        array_push($jv1_details, ['contyear' => $contyear, 'onlot' => $cash_gross_profit + $installment_gross_profit, 'onplan' => 0]);
+                        $jv_data = [
+                            'contyear' => $contyear,
+                            'onlot' => $cash_gross_profit + $installment_gross_profit,
+                            'onplan' => 0
+                        ];
+
+                        array_push($jv1_details,);
                     } else {
                         $jv_exist = "no";
 
                         foreach ($jv1_details as &$chk) {
 
                             if (trim($chk['contyear']) == $contyear) {
-                                $jv1gpr = $chk['onlot'] + ($cash_gross_profit + $installment_gross_profit);
-                                $chk['onlot'] = $jv1gpr;
+                                $chk['onlot'] += ($cash_gross_profit + $installment_gross_profit);
                                 $jv_exist = "yes";
                             }
                         }
 
                         if ($jv_exist == "no") {
-                            array_push($jv1_details, ['contyear' => $contyear, 'onlot' => $cash_gross_profit + $installment_gross_profit, 'onplan' => 0]);
+                            $jv_data = [
+                                'contyear' => $contyear,
+                                'onlot' => $cash_gross_profit + $installment_gross_profit,
+                                'onplan' => 0
+                            ];
+
+                            array_push($jv1_details, $jv_data);
                         }
                     }
 
@@ -1584,20 +1729,29 @@ class CRJPrinting11Ctrl extends Controller
 
                         if ($yr >= 1976) {
                             if (count($jv1_details) == 0) {
-                                array_push($jv1_details, ['contyear' => $yr, 'onlot' => 0, 'onplan' => $installment_profit]);
+                                $jv_data = [
+                                    'contyear' => $yr,
+                                    'onlot' => 0,
+                                    'onplan' => $installment_profit
+                                ];
+                                array_push($jv1_details,);
                             } else {
                                 $jv_exist = "no";
 
                                 foreach ($jv1_details as &$chk) {
                                     if (trim($chk['contyear']) == $yr) {
-                                        $jv1gpr = $chk['onplan'] + $installment_profit;
-                                        $chk['onplan'] = $jv1gpr;
+                                        $chk['onplan'] += $installment_profit;
                                         $jv_exist = "yes";
                                     }
                                 }
 
                                 if ($jv_exist == "no") {
-                                    array_push($jv1_details, ['contyear' => $yr, 'onlot' => 0, 'onplan' => $installment_profit]);
+                                    $jv_data = [
+                                        'contyear' => $yr,
+                                        'onlot' => 0,
+                                        'onplan' => $installment_profit
+                                    ];
+                                    array_push($jv1_details, $jv_data);
                                 }
                             }
 
@@ -1804,20 +1958,29 @@ class CRJPrinting11Ctrl extends Controller
                 if ($yr >= 1976) {
 
                     if (count($jv1_details) == 0) {
-                        array_push($jv1_details, ['contyear' => $yr, 'onlot' => 0, 'onplan' => $inst_profit]);
+                        $jv_data = [
+                            'contyear' => $yr,
+                            'onlot' => 0,
+                            'onplan' => $inst_profit
+                        ];
+                        array_push($jv1_details, $jv_data);
                     } else {
                         $jv_exist = "no";
 
                         foreach ($jv1_details as &$chk) {
                             if (trim($chk['contyear']) == $yr) {
-                                $jv1gpr = $chk['onplan'] + $inst_profit;
-                                $chk['onplan'] = $jv1gpr;
+                                $chk['onplan'] += $inst_profit;
                                 $jv_exist = "yes";
                             }
                         }
 
                         if ($jv_exist == "no") {
-                            array_push($jv1_details, ['contyear' => $yr, 'onlot' => 0, 'onplan' => $inst_profit]);
+                            $jv_data = [
+                                'contyear' => $yr,
+                                'onlot' => 0,
+                                'onplan' => $inst_profit
+                            ];
+                            array_push($jv1_details, $jv_data);
                         }
                     }
 

@@ -25,15 +25,15 @@
         <table border=0 cellspacing=0 cellpadding=0 style='font-size:11px; font-weight:600;'>
             <tr>
                 <td colspan=13>
-                    <font style='font-size:10px;'><b>ORIGINAL LOTS</b></font>
+                    <b>ORIGINAL LOTS</b>
                 </td>
             </tr>
             <tr>
                 <td colspan=8>
-                    <font style='font-size:15px;'><b>GROSS PROFIT COMPUTATION - LOT</b></font>
+                    <b>GROSS PROFIT COMPUTATION - LOT</b>
                 </td>
                 <td colspan=5 align='right'>
-                    <font style='font-size:10px;'><b>OR SOURCE: {{ $dis_srcname }} [ {{ $dis_source }} ]</b></font>
+                    <b>OR SOURCE: {{ $dis_srcname }} [ {{ $dis_source }} ]</b>
                 </td>
             </tr>
             <tr style='background-color:#00f; color:#fff; font-size:11px; font-weight:800; text-align:center;'>
@@ -98,7 +98,6 @@
     <tr>
         <td colspan=13><br /></td>
     </tr>
-    //-- Grand Total
     <tr>
         <td colspan=13>
             <hr />

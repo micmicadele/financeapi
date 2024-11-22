@@ -83,13 +83,13 @@
 
             @if ($discyear != 0)
                 <tr>
-                    <td width=50 align='center'>$contyear</td>
-                    <td width=100 align='right'>$col1</td>
-                    <td width=100 align='right'>$col2</td>
-                    <td width=100 align='right'>$col3</td>
-                    <td width=50 align='right'>$col4</td>
-                    <td width=100 align='right'>$col5</td>
-                    <td width=100 align='right'>$col6</td>
+                    <td width=50 align='center'>{{ $contyear }}</td>
+                    <td width=100 align='right'>{{ $col1 }}</td>
+                    <td width=100 align='right'>{{ $col2 }}</td>
+                    <td width=100 align='right'>{{ $col3 }}</td>
+                    <td width=50 align='right'>{{ $col4 }}</td>
+                    <td width=100 align='right'>{{ $col5 }}</td>
+                    <td width=100 align='right'>{{ $col6 }}</td>
                 </tr>
             @endif
 
@@ -101,12 +101,12 @@
                 </tr>
                 <tr>
                     <td width=50><b style='font-size:8px;'>SUB-TOTAL</b></td>
-                    <td width=100 align='right'><b>".number_format($col11,2)."</b></td>
-                    <td width=100 align='right'><b>".number_format($col21,2)."</b></td>
-                    <td width=100 align='right'><b>".number_format($col31,2)."</b></td>
+                    <td width=100 align='right'><b>{{ number_format($col11, 2) }}</b></td>
+                    <td width=100 align='right'><b>{{ number_format($col21, 2) }}</b></td>
+                    <td width=100 align='right'><b>{{ number_format($col31, 2) }}</b></td>
                     <td width=50 align='right'><b>&nbsp;</b></td>
-                    <td width=100 align='right'><b>".number_format($col41,2)."</b></td>
-                    <td width=100 align='right'><b>".number_format($col51,2)."</b></td>
+                    <td width=100 align='right'><b>{{ number_format($col41, 2) }}</b></td>
+                    <td width=100 align='right'><b>{{ number_format($col51, 2) }}</b></td>
 
                 </tr>
                 <tr>
@@ -120,16 +120,16 @@
                 </tr>
                 <tr>
                     <td width=50><b>TOTAL</b></td>
-                    <td width=100 align='right'><b>".number_format($gcol11,2)."</b></td>
-                    <td width=100 align='right'><b>".number_format($gcol21,2)."</b></td>
-                    <td width=100 align='right'><b>".number_format($gcol31,2)."</b></td>
+                    <td width=100 align='right'><b>{{ number_format($gcol11, 2) }}</b></td>
+                    <td width=100 align='right'><b>{{ number_format($gcol21, 2) }}</b></td>
+                    <td width=100 align='right'><b>{{ number_format($gcol31, 2) }}</b></td>
                     <td width=50 align='right'><b>&nbsp;</b></td>
-                    <td width=100 align='right'><b>".number_format($gcol41,2)."</b></td>
-                    <td width=100 align='right'><b>".number_format($gcol51,2)."</b></td>
+                    <td width=100 align='right'><b>{{ number_format($gcol41, 2) }}</b></td>
+                    <td width=100 align='right'><b>{{ number_format($gcol51, 2) }}</b></td>
 
                 </tr>
                 <tr>
-                    <td colspan=7>".str_repeat("=",98)."</td>
+                    <td colspan=7>{{ str_repeat('=', 98) }}</td>
                 </tr>
             @endif
         @endforeach
