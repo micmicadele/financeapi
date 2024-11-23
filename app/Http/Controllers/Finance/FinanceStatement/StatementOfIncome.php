@@ -615,12 +615,14 @@ class StatementOfIncome extends Controller
                 'draft' => $draft,
             ];
 
+            // return ['header' => $head, 'body' => $disarray];
+
             $pdf = Pdf::loadView(
-                'Finance.PrintingForms.StatementOfIncome.statement-of-income',
+                'Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income',
                 ['header' => $head, 'body' => $disarray]
             )->setPaper('legal', 'landscape');
 
-            return $pdf->stream('statement-of-income_' . $currentMonth . "_" . $currentYear . ".pdf");
+            return $pdf->stream('statement-of-income_' . $acctcode . "_" . $cutoffdate . ".pdf");
         } else {
             // No Data Found
         }

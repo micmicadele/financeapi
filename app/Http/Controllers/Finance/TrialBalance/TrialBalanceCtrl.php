@@ -1,0 +1,4163 @@
+<?php
+
+namespace App\Http\Controllers\Finance\TrialBalance;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Models\Finance\areaGPR;
+use App\Models\Finance\CRJHead;
+use App\Models\Finance\CRJLot;
+use App\Models\Finance\CRJSundries;
+use App\Models\Finance\DVHead;
+use App\Models\Finance\fin_tbl_crjlot_detail;
+use App\Models\Finance\SalesJournalEntry;
+use App\Models\Finance\SJHead;
+use App\Models\Finance\tcrjhead;
+use App\Models\Finance\tfin_gl;
+use App\Models\Finance\tfin_gltrans;
+use App\Models\Finance\tJvDvBody;
+use App\Models\Finance\tJvDvHead;
+use App\Models\Finance\tsjhead;
+use App\Models\Libraries\Finance\LBCoa;
+use App\Models\Treasury\DVCheckData;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
+use DateTime;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Session;
+
+class TrialBalanceCtrl extends Controller
+{
+    public function EgmpcTrialBalance(Request $request)
+    {
+        set_time_limit(0);
+        $helper = new UtilitiesCtrl();
+        $libraries = new LibrariesCtrl();
+
+        // Passed data
+        $brcode = trim($request->brcode);
+        $eoy = trim($request->eoy);
+        $from = Carbon::parse($request->datefrom);
+        $to = Carbon::parse($request->dateto);
+
+        $date1 = $from->startOfMonth()->format("m/d/Y");
+        $date2 = $to->endOfMonth()->format("m/d/Y");
+        $date3 = date('m/d/Y', strtotime('-1 month', strtotime($date1)));
+        $month = $from->month;
+        $year = $from->year;
+        $exclude_jv = "";
+
+        $arr = array();
+        $newcoa = array();
+        $arr_err = array();
+        $array_details = array();
+
+        if ($brcode == "001") {
+            return "errorHead Office?";
+        }
+
+        //declare arrays
+        $final_array = array();
+
+        $header['branch_details'] = $libraries->getBranchDetails($brcode);
+        $header['period_covered'] = 'Covered Period: ' . $from . '-' . $to;
+
+        // ??
+        // if ($brcode != "018") {
+        //     $db = "IARS_" . $brcode;
+        // }
+
+        //-- Update areaid if empty
+        $update = CRJHead::select('fin_tbl_crjhead.contractnumber', 'fin_tbl_crjhead.brcode', 'fin_tbl_crjhead.contractnumber', 'fin_tbl_crjlot_detail.areaid', 'fin_tbl_crjhead.ornumber')
+            ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.contractnumber', '=', 'fin_tbl_crjlot_detail.contractnumber')
+
+            ->where('fin_tbl_crjhead.brcode', '=', $brcode)
+            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+            ->where('fin_tbl_crjhead.contractnumber', '!=', "")
+            ->where('fin_tbl_crjlot_detail.areaid', '!=', "")
+            ->where(function ($query) {
+                $query->whereNull('fin_tbl_crjhead.areaid')
+                    ->orWhere('fin_tbl_crjhead.areaid', '');
+            })
+            ->orderBy('fin_tbl_crjhead.contractnumber')
+            ->distinct()
+            ->limit(10) //hide limit
+            ->get();
+
+        if (count($update) > 0) {
+            foreach ($update as $recarea) {
+                $xbrcode = trim($recarea->brcode);
+                $xcontno = trim($recarea->contno);
+                $xareaid = trim($recarea->areaid);
+                $xornumber = trim($recarea->ornumber);
+
+                // CRJHead::where(['brcode', '=', $xbrcode], ['contractnumber', '=', $xcontno], ['ornumber', '=', $xornumber])
+                //->update([
+                //     'areaid' => $xareaid,
+                // ]);
+            }
+        }
+
+        //-- Previous month's transaction must be posted
+        if ($date1 != "01/01/2017") {
+            $exist = tfin_gl::where([['brcode', '=', $brcode], ['cutoffdate', '=', $date3]])->first();
+
+            if (empty($exist)) {
+                $exist2 = tfin_gl::select('brcode')->where([['brcode', '=', $brcode], ['cutoffdate', '<', $date1]])->first();
+                if (count($exist2) >= 0) {
+                    echo "~error: Previous month transactions not yet posted.";
+                    exit();
+                }
+            }
+        }
+
+        //-- removing pre-posted record
+        $prepost = tfin_gltrans::select('posted')
+            ->where([['posted', '=', 1], ['brcode', '=', $brcode], ['cutoffdate', '=', $date1]])
+            ->first();
+
+        if (empty($prepost)) {
+            // tfin_gltrans::where([['brcode', $brcode], ['cutoffdate', $date1]])->delete();
+
+            $prepost_jv = "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+
+            // tJvDvHead::where('brcode', $brcode)
+            //     ->whereIn('jvnumber', $prepost_jv)
+            //     ->delete();
+
+            // tJvDvBody::where('brcode', $brcode)
+            //     ->whereIn('jvnumber', $prepost_jv)
+            //     ->delete();
+
+            // tJvDvBodyDetail::where('brcode', $brcode)
+            //     ->whereIn('jvnumber', $prepost_jv)
+            //     ->delete();
+        }
+
+        //-- Chart of Accounts
+        $coa = LBCoa::select('acctcode', 'acctname')->orderBy('acctcode')->distinct()->get();
+        $arr1 = [];
+
+        foreach ($coa as $row) {
+            $acctcode = trim($row->acctcode);
+            $acctname = trim($row->acctname);
+
+            $bb = tfin_gl::selectRaw('SUM(debit) as dr, SUM(credit) as cr')->where([
+                ['brcode', $brcode],
+                ['cutoffdate', $date1],
+                ['acctcode', $acctcode],
+            ])->get();
+
+            if (count($bb) > 0) {
+                $dr = is_null($bb[0]->dr) ? 0 : round(floatval($bb[0]->dr), 2);
+                $cr = is_null($bb[0]->cr) ? 0 : round(floatval($bb[0]->cr), 2);
+
+                if ($month == 1) {
+                    //not used
+                    // $xacctcode = intval(substr($acctcode, 0, 2));
+                    // $yacctcode = intval(substr($acctcode, 0, 4));
+
+                    $aacctcode = trim(substr($acctcode, 0, 7));
+                    $bacctcode = trim(substr($acctcode, 0, 8));
+                    $prev_year = intval($year - 1);
+                    $myjv = $prev_year . "-12";
+                    $date3 = $prev_year . "-12-1";
+
+                    if ($aacctcode == '100 900' || $bacctcode == '200 1000') {
+
+                        $ownjv = $prev_year . "-12-204";
+                        $adv = tJvDvBody::selectRaw('SUM(debit) as adr, SUM(credit) as acr')->where([
+                            ['brcode', $brcode],
+                            ['jvnumber', $ownjv],
+                            ['acctcode', $acctcode],
+                        ])->get();
+
+                        if (count($adv) > 0) {
+                            $dr += is_null($adv->adr) ? 0 : round(floatval($adv->adr), 2);
+                            $cr += is_null($adv->acr) ? 0 : round(floatval($adv->acr), 2);
+                        }
+                    }
+
+                    if ($aacctcode == '300 700') {
+                        $ownjv2 = $prev_year . "-12-203";
+                        $ownjv3 = $prev_year . "-12-204";
+
+                        if ($brcode == "018" || $brcode == "002" || $brcode == "019") {
+                            $adv = tJvDvBody::selectRaw('SUM(debit) as adr, SUM(credit) as acr')->where([
+                                ['brcode', $brcode],
+                                ['acctcode', $aacctcode],
+                            ])->whereIn('jvnumber', [$ownjv3, $ownjv2])
+                                ->get();
+
+                            if (count($adv) > 0) {
+                                $deb = is_null($adv->adr) ? 0 : round(floatval($adv->adr), 2);
+                                $cre = is_null($adv->acr) ? 0 : round(floatval($adv->acr), 2);
+
+                                $deb = $deb - $cre;
+                                $dr += $deb;
+                                $cr += $deb;
+                            }
+                            $adv = null;
+                        } else {
+                            $adv = tJvDvBody::selectRaw('SUM(debit) as adr, SUM(credit) as acr')->where([
+                                ['brcode', $brcode],
+                                ['jvnumber', $ownjv2],
+                                ['acctcode', $aacctcode],
+                            ])->get();
+
+                            if (count($adv) > 0) {
+                                $deb = is_null($adv->adr) ? 0 : round(floatval($adv->adr), 2);
+                                $cre = is_null($adv->acr) ? 0 : round(floatval($adv->acr), 2);
+
+                                if ($deb > 0) {
+                                    $cre -= $deb;
+                                    $deb = 0;
+                                }
+                                $dr += $deb;
+                                $cr += $cre;
+                            }
+                        }
+                    }
+                }
+                array_push($arr1, ["acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => $dr, "credit" => $cr]);
+            } else {
+                array_push($arr1, ["acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => 0, "credit" => 0]);
+            }
+        }
+        array_push($array_details, ["type" => "coa", "data" => $arr1]);
+
+        // -- Check for disbalanced entries
+        // -- DV
+        $chk = DVHead::select('brcode', 'dvnumber')->where([
+            ['cancelled', 0],
+            ['brcode', $brcode],
+        ])->whereBetween('dvdate', [$date1, $date2])
+            ->orderBy('dvnumber')
+            ->distinct()
+            ->get();
+
+        foreach ($chk as $row) {
+            if (!is_null($row->dvnumber)) {
+                $row->date1 = $date1;
+                $row->date2 = $date2;
+                $sum_of_dv_not_in_detail = $this->getDVSumWhereNotInDetail($row);
+                $sum_of_dv = $this->getDVSum($row);
+
+                //not detailed
+                if ($sum_of_dv_not_in_detail->with_data) {
+                    array_push($arr_err, [
+                        'chkno' => "DV# " . $row->dvnumber,
+                        "from" => "dvbody",
+                        "debit" => round(floatval($sum_of_dv_not_in_detail->debit)),
+                        "credit" => round(floatval($sum_of_dv_not_in_detail->credit)),
+                    ]);
+
+                    if (round($sum_of_dv_not_in_detail->debit, 2) != round($sum_of_dv_not_in_detail->credit, 2)) {
+                        echo json_encode($arr_err);
+                        exit();
+                    }
+                }
+
+                //not detailed
+                if ($sum_of_dv->with_data) {
+                    array_push($arr_err, [
+                        'chkno' => "DV# " . $row->dvnumber,
+                        "from" => "dvbody",
+                        "debit" => round(floatval($sum_of_dv->debit)),
+                        "credit" => round(floatval($sum_of_dv->credit)),
+                    ]);
+
+                    if (round($sum_of_dv->debit, 2) != round($sum_of_dv->credit, 2)) {
+                        echo json_encode($arr_err);
+                        exit();
+                    }
+                }
+            }
+        }
+
+        //-- JV
+        $check_jv = tJvDvHead::select('jvnumber', 'brcode')->where([
+            ['cancelled', '=', 0],
+            ['brcode', $brcode],
+        ])->whereBetween('bookdate', [$date1, $date2])
+            ->orderBy('jvnumber')
+            ->distinct()
+            ->get();
+
+        foreach ($check_jv as $jv) {
+            if (!is_null($jv->jvnumber)) {
+                $jv->date1 = $date1;
+                $jv->date2 = $date2;
+                $sum_of_jv_not_in_detail = $this->getJVSumWhereNotInDetail($jv);
+                $sum_of_jv = $this->getJVSum($jv);
+
+                array_push($arr_err, ['chkno' => "JV# " . $jv->jvnumber, "from" => "jvdvbody", "debit" => $sum_of_jv_not_in_detail->debit, "credit" => $sum_of_jv_not_in_detail->credit]);
+
+                if (round($sum_of_jv_not_in_detail->debit, 2) != round($sum_of_jv_not_in_detail->credit, 2)) {
+                    echo json_encode($arr_err);
+                    exit();
+                }
+
+                array_push($arr_err, ['chkno' => "JV# " . $jv->jvnumber, "from" => "jvdvbodydetail", "debit" => $sum_of_jv->debit, "credit" => $sum_of_jv->credit]);
+
+                if (round($sum_of_jv->debit, 2) != round($sum_of_jv->credit, 2)) {
+                    if ($sum_of_jv->debit == 0) {
+                        $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit')
+                            ->where([
+                                ['debit', '=', 0],
+                                ['brcode', '=', $brcode],
+                                ['jvnumber', '=', $jv->jvnumber],
+                            ])->first();
+
+                        $data_to_insert = (array)
+                        [
+                            'brcode' => $brcode,
+                            'jvnumber' => $jv->jvnumber,
+                            'taxpayer' => " ",
+                            'tin' => " ",
+                            'gross' => 0,
+                        ];
+
+                        // tJvDvBodyDetail::create($data_to_insert + [
+                        //     'acctcode' => $bal->acctcode, 'acctname' => $bal->acctname,
+                        //     'debit' => round(floatval($bal->debit)),
+                        //     'credit' => round(floatval($bal->credit)),
+                        // ]);
+                    }
+
+                    if ($sum_of_jv->credit == 0) {
+                        // tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit', )
+                        //     ->where('credit', '=', 0)
+                        //     ->where('brcode', '=', $brcode)
+                        //     ->where('jvnumber', '=', $jv->jvnumber)
+                        //     ->first();
+
+                        // tJvDvBodyDetail::create($data_to_insert + [
+                        //     'acctcode' => $bal->acctcode, 'acctname' => $bal->acctname,
+                        //     'debit' => round(floatval($bal->debit)),
+                        //     'credit' => round(floatval($bal->credit)),
+                        // ]);
+                    }
+                    if ($sum_of_jv->debit != 0 && $sum_of_jv->credit != 0) {
+                        echo json_encode($arr_err);
+                        exit();
+                    }
+                }
+            }
+        }
+
+        //-- DV
+        //-- 1
+        $dv1 = DVHead::select('tDvHead.dvnumber', 'tDvHead.cancelled', 'tDvHead.canceldate', 'tDvBody.acctcode', 'tDvBody.acctname', 'tDvBody.debit', 'tDvBody.credit')
+            ->leftJoin('tDvBody', function ($join) {
+                $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                    ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+            })->where('tDvHead.brcode', '=', $brcode)
+            ->whereBetween('dvdate', [$date1, $date2])
+            ->where('tDvHead.dvnumber', '!=', '')
+            ->whereNotIn('tDvHead.dvnumber', function ($query) use ($brcode, $date1, $date2) {
+                $query->select(DB::raw('DISTINCT dvnumber'))
+                    ->from('tdvbodydetail')
+                    ->where('brcode', $brcode)
+                    ->whereIn('dvnumber', function ($subQuery) use ($brcode, $date1, $date2) {
+                        $subQuery->select('dvnumber')
+                            ->from('tdvhead')
+                            ->where('brcode', $brcode)
+                            ->whereBetween('dvdate', [$date1, $date2]);
+                    });
+            })->orderBy('tDvBody.acctcode')
+            ->get();
+
+        $arr = [];
+        if (!empty($dv1)) {
+            foreach ($dv1 as $row) {
+                if (intval($row->cancelled == 1) && is_null($row->canceldate)) {
+                    continue;
+                }
+
+                $canceldate = date("m/d/Y", strtotime($row->canceldate));
+                if (intval($row->cancelled == 1) && $canceldate >= $date1 && $canceldate <= $date2) {
+                    continue;
+                }
+
+                if ($row->debit != 0 || $row->credit != 0) {
+                    array_push($arr, ["dvno" => $row->dvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                }
+            }
+            array_push($array_details, ["type" => "dv1", "data" => $arr]);
+        }
+
+        //-- 2
+        $dv2 = DVHead::select('tDvHead.dvnumber', 'tDvHead.cancelled', 'tDvHead.canceldate', 'tdvbodydetail.debit', 'tdvbodydetail.credit', 'tdvbodydetail.acctcode', 'tdvbodydetail.acctname')
+            ->leftJoin('tdvbodydetail', function ($join) {
+                $join->on('tDvHead.brcode', '=', 'tdvbodydetail.brcode')
+                    ->on('tDvHead.dvnumber', '=', 'tdvbodydetail.dvnumber');
+            })->where('tDvHead.brcode', '=', $brcode)
+            ->whereBetween('dvdate', [$date1, $date2])
+            ->get();
+
+        $arr = [];
+        if (!empty($dv2)) {
+            foreach ($dv2 as $row) {
+                if (!is_null($row->dvnumber)) {
+                    if (intval($row->cancelled == 1) && is_null($row->canceldate)) {
+                        continue;
+                    }
+
+                    $canceldate = date("m/d/Y", strtotime($row->canceldate));
+                    if (intval($row->cancelled == 1) && $canceldate >= $date1 && $canceldate <= $date2) {
+                        continue;
+                    }
+
+                    if ($row->debit != 0 || $row->credit != 0) {
+                        array_push($arr, ["dvno" => $row->dvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                    }
+                }
+            }
+        }
+        array_push($array_details, ["type" => "dv2", "data" => $arr]);
+
+        //-- JV1
+        $arr = [];
+        if ($month == 12 && $eoy == "no1") { //-- Exclude final jv (for closing of IS entries)
+            $exclude_jv = "'" . $year . "-12-204'";
+        } else if ($month == 12 && $eoy == "no") { //-- Exclude final jv (for closing of IS entries)
+            if ($year <= 2017) {
+                if ($brcode == "010") {
+                    $exclude_jv = "'" . $year . "-12-58', '" . $year . "-12-59', '" . $year . "-12-60'";
+                } else {
+                    $exclude_jv = "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+                }
+            } else {
+                $exclude_jv = "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+            }
+        } else {
+            $exclude_jv = "'1901-01-01'";
+        }
+
+        //-- 1
+        $jv = tJvDvHead::select('tJvDvHead.brcode', 'tJvDvHead.jvnumber', 'tJvDvHead.bookdate', 'tJvDvHead.cancelled', 'tJvDvBody.acctcode', 'tJvDvBody.acctname', 'tJvDvBody.debit', 'tJvDvBody.credit')
+            ->leftJoin('tJvDvBody', function ($join) {
+                $join->on('tJvDvHead.brcode', '=', 'tJvDvBody.brcode')
+                    ->on('tJvDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+            })->where('tJvDvHead.cancelled', 0)
+            ->where('tJvDvHead.brcode', $brcode)
+            ->whereBetween('tJvDvHead.bookdate', [$date1, $date2])
+            ->whereNotIn('tJvDvHead.jvnumber', function ($subQuery) use ($brcode) {
+                $subQuery->select('jvnumber')
+                    ->from('tJvDvBodyDetail')
+                    ->where('brcode', $brcode);
+            })
+            ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
+            ->limit(10) //remove limit
+            ->get();
+
+        $arr = [];
+        foreach ($jv as $row) {
+            if (!is_null($row->jvnumber)) {
+                array_push($arr, ["jvno" => $row->jvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+            }
+        }
+
+        array_push($array_details, ["type" => "jv1", "data" => $arr]);
+
+        //-- 2
+        $arr = [];
+        $jvdv2 = tJvDvHead::select('tJvDvHead.brcode', 'tJvDvHead.jvnumber', 'tJvDvHead.bookdate', 'tJvDvHead.cancelled', 'tJvDvBodyDetail.acctcode', 'tJvDvBodyDetail.acctname', 'tJvDvBodyDetail.debit', 'tJvDvBodyDetail.credit')
+            ->leftJoin('tJvDvBodyDetail', function ($join) {
+                $join->on('tJvDvHead.brcode', '=', 'tJvDvBodyDetail.brcode')
+                    ->on('tJvDvHead.jvnumber', '=', 'tJvDvBodyDetail.jvnumber');
+            })
+            ->where('tJvDvHead.cancelled', 0)
+            ->where('tJvDvHead.brcode', $brcode)
+            ->whereBetween('tJvDvHead.bookdate', [$date1, $date2])
+            ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
+            ->get();
+
+        foreach ($jvdv2 as $row) {
+            if (!is_null($row->jvnumber)) {
+                if ($row->debit != 0 || $row->credit != 0) {
+                    array_push($arr, ["jvno" => $row->jvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                }
+            }
+        }
+        array_push($array_details, ["type" => "jv2", "data" => $arr]);
+
+        //-- CRB
+        if ($brcode == "011") {
+            $crb = DVCheckData::select('bankname', 'acctcode', 'checkdate', 'checknumber', 'checkamount', 'checkstatus', 'cancelledfrom')
+                ->leftJoin('tchckbook', function ($join) {
+                    $join->on('tdvchkdata.bank', '=', 'tchckbook.bankname')
+                        ->on('tdvchkdata.brcode', '=', 'tchckbook.brcode');
+                })->whereIn('tdvchkdata.brcode', [$brcode, '001'])
+                ->whereBetween('checkdate', [$date1, $date2])
+                ->get();
+        } else {
+            $crb = DVCheckData::select('bankname', 'acctcode', 'checkdate', 'checknumber', 'checkamount', 'checkstatus', 'cancelledfrom')
+                ->leftJoin('tchckbook', function ($join) {
+                    $join->on('tdvchkdata.bank', '=', 'tchckbook.bankname')
+                        ->on('tdvchkdata.brcode', '=', 'tchckbook.brcode');
+                })->where('tdvchkdata.brcode', '=', $brcode)
+                ->whereBetween('checkdate', [$date1, $date2])
+                ->get();
+        }
+
+        $arr = [];
+        $totalcrbdr = 0;
+
+        foreach ($crb as $row) {
+            $insertme = "yes";
+
+            if ($row->checkstatus > 2) {
+                if (is_null($row->cancelledfrom) || empty($row->cancelledfrom)) {
+                    $insertme = "no";
+                }
+            }
+
+            if ($insertme == "yes") {
+                $totalcrbdr += round(floatval($row->checkamount), 2);
+                array_push($arr, ["chkno" => $row->checknumber, "acctcode" => $row->acctcode, "acctname" => $row->bankname, "debit" => 0, "credit" => round(floatval($row->checkamount), 2)]);
+            }
+        }
+        array_push($arr, ["chkno" => "", "acctcode" => "200 100", "acctname" => "VOUCHERS PAYABLE", "debit" => round($totalcrbdr, 2), "credit" => 0]);
+        array_push($array_details, ["type" => "crb", "data" => $arr]);
+
+        $totaldebit = 0;
+        $totalcredit = 0;
+        if ($year <= 2017) { //-- <=2017
+            //-- CRJ
+            $crj = tcrjhead::select('acctcode', 'acctname', 'debit', 'credit')
+                ->leftJoin('tcrjbody', function ($join) {
+                    $join->on('tcrjhead.brcode', '=', 'tcrjbody.brcode')
+                        ->on('tcrjhead.crjnumber', '=', 'tcrjbody.crjnumber');
+                })->where('tcrjhead.brcode', '=', $brcode)
+                ->where('tcrjhead.datefrom', '=', $date1)
+                ->where('tcrjhead.dateto', '=', $date2)
+                ->get();
+
+            $arr = [];
+            foreach ($crj as $row) {
+                array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+            }
+            array_push($array_details, ["type" => "crj", "data" => $arr]);
+
+            //-- SJ
+            $sj = tsjhead::select('acctcode', 'acctname', 'debit', 'credit')
+                ->leftJoin('tsjbody', function ($join) {
+                    $join->on('tsjhead.brcode', '=', 'tsjbody.brcode')
+                        ->on('tsjhead.sjnumber', '=', 'tsjbody.sjnumber');
+                })->where('tsjhead.brcode', '=', $brcode)
+                ->where('tsjhead.datefrom', '=', $date1)
+                ->where('tsjhead.dateto', '=', $date2)
+                ->get();
+
+            $arr = [];
+            foreach ($sj as $row) {
+                array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+            }
+            array_push($array_details, ["type" => "sj", "data" => $arr]);
+        } else { //-- >=2018
+            $mm1 = date("n", strtotime($date1));
+            $yy1 = date("Y", strtotime($date1));
+
+            if ($brcode == "002" && (($mm1 == 1 && $yy1 == 2018) || ($mm1 == 2 && $yy1 == 2018) || ($mm1 == 3 && $yy1 == 2018))) {
+                //-- CRJ
+                $crj = tcrjhead::select('acctcode', 'acctname', 'debit', 'credit')
+                    ->leftJoin('tcrjbody', function ($join) {
+                        $join->on('tcrjhead.brcode', '=', 'tcrjbody.brcode')
+                            ->on('tcrjhead.crjnumber', '=', 'tcrjbody.crjnumber');
+                    })->where('tcrjhead.brcode', '=', $brcode)
+                    ->where('tcrjhead.datefrom', '=', $date1)
+                    ->where('tcrjhead.dateto', '=', $date2)
+                    ->get();
+
+                $arr = [];
+                foreach ($crj as $row) {
+                    array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                }
+                array_push($array_details, ["type" => "crj", "data" => $arr]);
+
+                //-- SJ
+                $sj = tsjhead::select('acctcode', 'acctname', 'debit', 'credit')
+                    ->leftJoin('tsjbody', function ($join) {
+                        $join->on('tsjhead.brcode', '=', 'tsjbody.brcode')
+                            ->on('tsjhead.sjnumber', '=', 'tsjbody.sjnumber');
+                    })->where('tsjhead.brcode', '=', $brcode)
+                    ->where('tsjhead.datefrom', '=', $date1)
+                    ->where('tsjhead.dateto', '=', $date2)
+                    ->get();
+
+                $arr = [];
+                foreach ($sj as $row) {
+                    array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                }
+                array_push($array_details, ["type" => "sj", "data" => $arr]);
+            } else {
+                //-- CRJ
+                $exclude = areaGPR::select('areaid')
+                    ->where('brcode', '=', $brcode)
+                    ->where('bookcode', '!=', $brcode)
+                    ->get();
+
+                //-- Different book code (expansion)
+                $include = areaGPR::select('areaid')
+                    ->where('brcode', '!=', $brcode)
+                    ->where('bookcode', '=', $brcode)
+                    ->get();
+
+                if (count($include) > 0) {
+                    foreach ($include as $row) {
+                        $areaid = $row->areaid;
+                        $coa = CRJSundries::select('acctcode')
+                            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+                            ->where('fin_tbl_crjhead.areaid', '=', $areaid)
+                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                            ->distinct()
+                            ->get();
+
+                        foreach ($coa as $row) {
+                            $found = "no";
+                            $acctcode = trim($row->acctcode);
+                            $acctname = "";
+
+                            $accno = LBCoa::select('acctname')->where('acctname', '=', $acctcode)->first();
+                            $acctname = is_null($accno->acctname) ? "" : trim(str_replace("Ñ", "N", $accno->acctname));
+                            $acctname = str_replace("'", "`", $acctname);
+
+                            foreach ($newcoa as $src) {
+                                if (trim($src["acctcode"]) == $acctcode) {
+                                    $found = "yes";
+                                    break;
+                                }
+                            }
+                            if ($found == "no") {
+                                array_push($newcoa, ["acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0]);
+                            }
+                        }
+                    }
+                }
+                //Get COA
+                $coa = CRJSundries::select('acctcode')
+                    ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+                    ->where('fin_tbl_crjhead.brcode', '=', $brcode)
+                    ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                    ->orderBy('acctcode')
+                    ->distinct()
+                    ->get();
+
+                foreach ($coa as $row) {
+                    $found = "no";
+                    $acctcode = is_null($row->acctcode) ? " " : $row->acctcode;
+                    $acctname = "";
+
+                    if ($acctcode) {
+                        $an = LBCoa::select('acctname')->where('acctcode', '=', $acctcode)->first();
+
+                        $acctname = optional($an)->acctname;
+                        $acctname = $acctname ? str($acctname)->replace('Ñ', 'N')->replace("'", "`")->trim() : '';
+
+                        foreach ($newcoa as $src) {
+                            if (trim($src["acctcode"]) == $acctcode) {
+                                $found = "yes";
+                                break;
+                            }
+                        }
+                        if ($found == "no") {
+                            array_push($newcoa, ["acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0]);
+                        }
+                    }
+                }
+
+                //Include this COA
+                $found1 = "no";
+                $found2 = "no";
+                $found3 = "no";
+                $found4 = "no";
+
+                foreach ($newcoa as $src) {
+                    if (trim($src["acctcode"]) == "100 200-01") {
+                        $found1 = "yes";
+                    }
+                    if (trim($src["acctcode"]) == "400 200-01") {
+                        $found2 = "yes";
+                    }
+                    if (trim($src["acctcode"]) == "200 500-01") {
+                        $found3 = "yes";
+                    }
+                    if (trim($src["acctcode"]) == "100 200-07") {
+                        $found4 = "yes";
+                    }
+                }
+                if ($found1 == "no") {
+                    array_push($newcoa, ["acctcode" => "100 200-01", "acctname" => "CONTRACTS RECEIVABLE LOT", "debit" => 0, "credit" => 0]);
+                }
+                if ($found2 == "no") {
+                    array_push($newcoa, ["acctcode" => "400 200-01", "acctname" => "INTEREST INCOME - LOT", "debit" => 0, "credit" => 0]);
+                }
+                if ($found3 == "no") {
+                    array_push($newcoa, ["acctcode" => "200 500-01", "acctname" => "EVAT - OUTPUT TAX", "debit" => 0, "credit" => 0]);
+                }
+                if ($found4 == "no") {
+                    array_push($newcoa, ["acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE EPI CRYPT", "debit" => 0, "credit" => 0]);
+                }
+
+                //-- From same branch CRJ
+                $rs1 = CRJHead::select('uid', 'areaid', 'contractnumber')
+                    ->where('brcode', '=', $brcode)
+                    ->where('orstatus', '!=', 'CANCELLED')
+                    ->whereBetween('ordate', [$date1, $date2])
+                    ->get();
+
+                // -- Loop through CRJ Data using uid, Comparing areaid
+                foreach ($rs1 as $row) {
+                    $uid = $row->uid;
+                    $areaid = strtoupper(trim($row->areaid));
+                    $contractnumber = strtoupper(trim($row->contractnumber));
+                    $accept = "yes";
+
+                    // -- Check if contract is epi
+                    $epi = SJHead::select('epi')
+                        ->where('brcode', '=', $brcode)
+                        ->where('contno', '=', $contractnumber)
+                        ->where('epi', '=', 1)
+                        ->first();
+
+                    $cntype = (!empty($epi->epi) > 0) ? "epi" : "";
+
+                    if ($areaid == '') {
+                        $chk = fin_tbl_crjlot_detail::select('areaid')
+                            ->where('headuid', '=', $uid)
+                            ->get();
+
+                        if (!empty($chk)) {
+                            foreach ($chk as $row) {
+                                $areaid = strtoupper(trim($row->areaid));
+
+                                foreach ($exclude as $ex) {
+                                    $areaid1 = strtoupper(trim($ex->areaid));
+                                    if ($areaid == $areaid1) {
+                                        $accept = "no";
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        foreach ($exclude as $ex) {
+                            $areaid1 = strtoupper(trim($ex->areaid));
+                            if ($areaid == $areaid1) {
+                                $accept = "no";
+                                break;
+                            }
+                        }
+                    }
+
+                    if ($accept == "no") {
+                        continue;
+                    }
+
+                    // -- principal, interest & vat (lot)
+                    $rssum = crjlot::selectRaw('SUM(principal) as crl, SUM(interest-vat) as iil,  SUM(vat) as eot')
+                        ->where('headuid', '=', $uid)
+                        ->where('paytype', '!=', 'reserve')
+                        ->get();
+
+                    $crl = round(floatval($rssum[0]->crl), 2);
+                    $iil = round(floatval($rssum[0]->iil), 2);
+                    $eot = round(floatval($rssum[0]->eot), 2);
+                    $totalcredit += $crl + $iil + $eot;
+
+                    foreach ($newcoa as $rowcoa) {
+                        if ($cntype == "epi") {
+                            if (trim($rowcoa["acctcode"]) == "100 200-07") {
+                                $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl, 2, '.', '');
+                            }
+                        } else {
+                            if (trim($rowcoa["acctcode"]) == "100 200-01") {
+                                $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl, 2, '.', '');
+                            }
+                        }
+
+                        if (trim($rowcoa["acctcode"]) == "400 200-01") {
+                            $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $iil, 2, '.', '');
+                        }
+                        if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                            $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $eot, 2, '.', '');
+                        }
+                    }
+                    $totalvat = 0;
+
+                    $rs2 = CRJSundries::select('acctcode', 'debit', DB::raw('credit - vat as ncredit'), 'vat')
+                        ->where('headuid', '=', $uid)
+                        ->get();
+
+                    if (!empty($rs2)) {
+                        foreach ($rs2 as $rs2row) {
+                            $acctcode = trim($rs2row->acctcode);
+                            $debit = round(floatval($rs2row->debit), 2);
+                            $credit = round(floatval($rs2row->ncredit), 2);
+                            $vat = round(floatval($rs2row->vat), 2);
+                            $totaldebit += $debit;
+                            $totalcredit += $credit + $vat;
+                            $totalvat += $vat;
+                            foreach ($newcoa as &$rowcoa) {
+                                if (trim($rowcoa["acctcode"]) == $acctcode) {
+                                    $rowcoa["debit"] = number_format(round(floatval($rowcoa["debit"]), 2) + $debit, 2, '.', '');
+                                    $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $credit, 2, '.', '');
+                                }
+                            }
+                        }
+                    }
+                    foreach ($newcoa as &$rowcoa) {
+                        if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                            $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $totalvat, 2, '.', '');
+                            break;
+                        }
+                    }
+                }
+
+                //-- From other branch but must be included in this book (expansion)
+                $rs = CRJHead::select('uid', 'areaid', 'contractnumber')
+                    ->where('orstatus', '!=', 'CANCELLED')
+                    ->whereBetween('ordate', [$date1, $date2])
+                    ->whereIn('areaid', function ($subQuery) use ($brcode) {
+                        $subQuery->select('areaid')
+                            ->from('fin_tbl_areagpr')
+                            ->where('bookcode', '=', $brcode)
+                            ->where('brcode', '=', $brcode);
+                    })->get();
+
+                if (count($rs) > 0) {
+                    foreach ($rs as $row) {
+                        $uid = $row->uid;
+                        $areaid = $row->areaid;
+                        $accept = "no";
+                        $contractnumber = strtoupper(trim($row->contractnumber));
+
+                        // -- Check if contract is epi
+                        $epi = SJHead::select('epi')
+                            ->where('brcode', '=', $brcode)
+                            ->where('contno', '=', $contractnumber)
+                            ->where('epi', '=', 1)
+                            ->first();
+
+                        $cntype = (!empty($epi->epi) > 0) ? "epi" : "";
+
+                        if ($areaid == '') {
+                            $chk = fin_tbl_crjlot_detail::select('areaid')
+                                ->where('headuid', '=', $uid)
+                                ->get();
+
+                            if (!empty($chk)) {
+                                foreach ($chk as $row) {
+                                    $areaid = strtoupper(trim($row->areaid));
+
+                                    foreach ($exclude as $ex) {
+                                        $areaid1 = strtoupper(trim($ex->areaid));
+                                        if ($areaid == $areaid1) {
+                                            $accept = "no";
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            foreach ($exclude as $ex) {
+                                $areaid1 = strtoupper(trim($ex->areaid));
+                                if ($areaid == $areaid1) {
+                                    $accept = "no";
+                                    break;
+                                }
+                            }
+                        }
+                        if ($accept == "no") {
+                            continue;
+                        }
+
+                        //-- principal, interest & vat (lot)
+                        $crjlot_details = CRJLot::selectRaw('SUM(principal) As crl, SUM(interest-vat) As iil, SUM(vat) As eot')
+                            ->where('headuid', '=', $uid)
+                            ->where('paytype', '!=', 'reserve')
+                            ->first();
+
+                        $crl = round(floatval($crjlot_details->crl), 2);
+                        $iil = round(floatval($crjlot_details->iil), 2);
+                        $eot = round(floatval($crjlot_details->eot), 2);
+                        $totalcredit += $crl + $iil + $eot;
+                        foreach ($newcoa as $rowcoa) {
+                            if ($cntype == "epi") {
+                                if (trim($rowcoa["acctcode"]) == "100 200-07") {
+                                    $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl, 2, '.', '');
+                                }
+                            } else {
+                                if (trim($rowcoa["acctcode"]) == "100 200-01") {
+                                    $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl, 2, '.', '');
+                                }
+                            }
+                            if (trim($rowcoa["acctcode"]) == "400 200-01") {
+                                $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $iil, 2, '.', '');
+                            }
+                            if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                                $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $eot, 2, '.', '');
+                            }
+                        }
+                        $totalvat = 0;
+                        $query2 = CRJSundries::select('acctcode', 'debit', DB::raw('credit - vat as ncredit'), 'vat')
+                            ->where('headuid', '=', $uid)->get();
+
+                        if (count($query2) > 0) {
+                            foreach ($query2 as $row2) {
+                                $acctcode = trim($row2->acctcode);
+                                $debit = round(floatval($row2->debit), 2);
+                                $credit = round(floatval($row2->ncredit), 2);
+                                $vat = round(floatval($row2->vat), 2);
+                                $totaldebit += $debit;
+                                $totalcredit += $credit + $vat;
+                                $totalvat += $vat;
+
+                                foreach ($newcoa as $rowcoa) {
+                                    if (trim($rowcoa["acctcode"]) == $acctcode) {
+                                        $rowcoa["debit"] = number_format(round(floatval($rowcoa["debit"]), 2) + $debit, 2, '.', '');
+                                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $credit, 2, '.', '');
+                                    }
+                                }
+                            }
+                        }
+                        array_push($array_details, ["type" => "crj", "data" => $newcoa]);
+
+                        //-- SJ
+                        $sjdata = SalesJournalEntry::select('acctcode', 'acctname', 'debit', 'credit')
+                            ->where('bookcode', '=', $brcode)
+                            ->where('date1', '=', $date1)
+                            ->where('date2', '=', $date2)
+                            ->get();
+
+                        $arr = [];
+                        foreach ($sjdata as $row) {
+                            array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                        }
+                        array_push($array_details, ["type" => "sj", "data" => $arr]);
+                    }
+                }
+            }
+        }
+
+        // WE CAN USE SESSION BUT HOW??
+        // $data = ['header' => $header, 'body' => $array_details];
+
+        // Session::put('trial_balance_data', $data);
+
+        // if (Session::has('trial_balance_data')) {
+        //     $sessionId = Session::getId();
+        //     $storedData = Session::get('trial_balance_data');
+
+        //     return response()->json([
+        //         'message' => 'Data stored in session',
+        //         'session_id' => $sessionId,
+        //         'stored_data' => $storedData
+        //     ]);
+        // } else {
+        //     return response()->json(['message' => 'Failed to store data in session'], 500);
+        // }
+
+        return $array_details;
+    }
+
+    public function EgmpcTrialBalance2(Request $request)
+    {
+        //trial_balance_ajax
+        set_time_limit(0);
+        $brcode = $request->brcode;
+        $eoy = $request->eoy;
+        $from = Carbon::parse($request->datefrom);
+        $to = Carbon::parse($request->dateto);
+
+        $date1 = $from->startOfMonth()->format("m/d/Y");
+        $date2 = $to->endOfMonth()->format("m/d/Y");
+        $month = $from->month;
+        $year = $from->year;
+        $exclude_jv = "";
+
+        $newcoa = array();
+        $arr_err = array();
+        $array_details = array();
+
+        if ($brcode == "001") {
+            return response()->json(['Message' => "ERROR: Head Office?"]);
+        }
+
+        if ($brcode != "018") {
+            $db = "IARS_" . $brcode;
+        }
+
+        //-- Update areaid if empty
+        $toUpdate = CRJHead::select('fin_tbl_crjhead.contractnumber', 'fin_tbl_crjhead.brcode', 'fin_tbl_crjhead.contractnumber', DB::raw('RTRIM(fin_tbl_crjlot_detail.areaid) as areaid'), 'fin_tbl_crjhead.ornumber')
+            ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.contractnumber', '=', 'fin_tbl_crjlot_detail.contractnumber')
+            ->where(function ($query) {
+                $query->whereNull('fin_tbl_crjhead.areaid')
+                    ->orWhere('fin_tbl_crjhead.areaid', '');
+            })
+            ->where('fin_tbl_crjhead.brcode', '=', $brcode)
+            ->where('fin_tbl_crjhead.contractnumber', '!=', "")
+            ->where('fin_tbl_crjlot_detail.areaid', '!=', "")
+            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+            ->orderBy('fin_tbl_crjhead.contractnumber')
+            ->distinct()
+            ->limit(10) //remove limit
+            ->get();
+
+        if (count($toUpdate) > 0) {
+            foreach ($toUpdate as $recarea) {
+                $xbrcode = trim($recarea->brcode);
+                $xcontno = trim($recarea->contractnumber);
+                $xareaid = trim($recarea->areaid);
+                $xornumber = trim($recarea->ornumber);
+
+                // CRJHead::where([['brcode', $xbrcode], ['contractnumber', $xcontno], ['ornumber', $xornumber]])
+                // ->update([
+                //     'areaid' => $xareaid,
+                // ]);
+            }
+        }
+
+        //-- removing pre-posted record
+        $prepost = tfin_gltrans::select('posted')
+            ->where('brcode', $brcode)
+            ->where('cutoffdate', $date1)
+            ->where('posted', 1)
+            ->first();
+
+        if (empty($prepost)) {
+            // tfin_gltrans::where([['brcode', $brcode], ['cutoffdate', $date1]])->delete();
+
+            $prepost_jv = "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+
+            // tJvDvHead::where('brcode', $brcode)
+            //     ->whereIn('jvnumber', $prepost_jv)
+            //     ->delete();
+
+            // tJvDvBody::where('brcode', $brcode)
+            //     ->whereIn('jvnumber', $prepost_jv)
+            //     ->delete();
+
+            // tJvDvBodyDetail::where('brcode', $brcode)
+            //     ->whereIn('jvnumber', $prepost_jv)
+            //     ->delete();
+        }
+        // tgathered_or::where('brcode', '=', $brcode)
+        //     ->where('date1', '=', $date1)
+        //     ->where('date2', '=', $date2)
+        //     ->delete();
+
+        //-- crypts and entombments 09192018E
+        $type = DB::table("$db.dbo.tLots")->select(DB::raw('RTRIM(AreaId) as AreaId'), DB::raw('RTRIM(LotType) as LotType'))
+            ->where('LotType', '=', 'crypt')
+            ->get();
+
+        //-- Previous month's transaction must be posted
+        if ($date1 != "01/01/2017") {
+            $exist = tfin_gl::where([['brcode', '=', $brcode], ['cutoffdate', '=', $date1]])->first();
+
+            if (empty($exist)) {
+                $exist2 = tfin_gl::select('brcode')
+                    ->where('brcode', '=', $brcode)
+                    ->where('cutoffdate', '<', $date1)
+                    ->first();
+
+                if (count($exist2) >= 0) {
+                    return response()->json(['Message' => "ERROR: Previous month transactions not yet posted."]);
+                }
+            }
+        }
+
+        //-- Chart of Accounts
+        $coa = LBCoa::select('acctcode', DB::raw('RTRIM(acctname) as acctname'))
+            ->orderBy('acctcode')
+            ->get();
+
+        $arr = [];
+        foreach ($coa as $row) {
+            $acctcode = trim($row->acctcode);
+            $acctname = strtoupper($row->acctname);
+            $dr = 0;
+            $cr = 0;
+
+            $bb = tfin_gl::selectRaw('SUM(debit) as dr, SUM(credit) as cr')
+                ->where('brcode', $brcode)
+                ->where('cutoffdate', $date1)
+                ->where('acctcode', $acctcode)
+                ->get();
+
+            if (count($bb) > 0) {
+                $dr = is_null($bb[0]->dr) ? 0 : round(floatval($bb[0]->dr), 2);
+                $cr = is_null($bb[0]->cr) ? 0 : round(floatval($bb[0]->cr), 2);
+
+                if ($month == 1) {
+                    $xacctcode = intval(substr($acctcode, 0, 2));
+                    $yacctcode = intval(substr($acctcode, 0, 4));
+
+                    $aacctcode = trim(substr($acctcode, 0, 7));
+                    $bacctcode = trim(substr($acctcode, 0, 8));
+                    $prev_year = intval($year - 1);
+                    $myjv = $prev_year . "-12";
+                    $date3 = $prev_year . "-12-1";
+
+                    if ($aacctcode == '100 900' || $bacctcode == '200 1000') {
+                        $ownjv = $prev_year . "-12-204";
+
+                        $adv = tJvDvBody::selectRaw('SUM(debit) as adr, SUM(credit) as acr')
+                            ->where('brcode', $brcode)
+                            ->where('jvnumber', '=', $ownjv)
+                            ->where('acctcode', '=', $acctcode)
+                            ->get();
+
+                        if (count($adv) > 0) {
+                            $dr += is_null($adv->adr) ? 0 : round(floatval($adv->adr), 2);
+                            $cr += is_null($adv->acr) ? 0 : round(floatval($adv->acr), 2);
+                        }
+                    } else if ($xacctcode >= 40 || ($yacctcode >= 1000 && $yacctcode < 1200)) {
+                        $dr = $cr = 0;
+                    } else if ($acctcode == '300 700') {
+                        $cum1 = tfin_gl::select(DB::raw('SUM(debit - credit) AS tcumulative1'))
+                            ->where('brcode', '=', $brcode)
+                            ->where('cutoffdate', '=', $date3)
+                            ->where('acctcode', '=', '300 700')
+                            ->get();
+
+                        if (count($cum1) > 0) {
+                            $tcumulative1 = is_null($cum1->tcumulative1) ? 0 : round(floatval($cum1->tcumulative1), 2);
+                        }
+
+                        $cum2 = tJvDvBody::select(DB::raw('SUM(debit - credit) AS tcumulative2'))
+                            ->where('brcode', '=', $brcode)
+                            ->whereRaw('LEFT(jvnumber, 7) = ?', [$myjv])
+                            ->where('acctcode', '=', '300 700')
+                            ->get();
+
+                        if (count($cum2) > 0) {
+                            $tcumulative = round(floatval(($tcumulative1) + $cum2->tcumulative2), 2);
+                            if ($tcumulative > 0) {
+                                $dr = $tcumulative;
+                                $cr = 0;
+                            }
+                            if ($tcumulative < 0) {
+                                $dr = 0;
+                                $cr = floatval($tcumulative * -1);
+                            }
+                        }
+                    }
+                }
+            }
+            array_push($arr, ["acctcode" => $acctcode, "acctname" => $acctname, "debit" => $dr, "credit" => $cr]);
+        }
+        array_push($array_details, ["type" => "coa", "data" => $arr]);
+
+        //-- Check for disbalanced entries
+        //-- DV
+        $chk = DVHead::select('brcode', 'dvnumber', 'dvdate')
+            ->where([
+                ['cancelled', 0],
+                ['brcode', $brcode],
+            ])
+            ->whereBetween('dvdate', [$date1, $date2])
+            ->orderBy('dvnumber')
+            ->get();
+
+        foreach ($chk as $each) {
+            if (!is_null($each->dvnumber)) {
+                $each->date1 = $date1;
+                $each->date2 = $date2;
+                $sum_of_dv_not_in_detail = $this->getDVSumWhereNotInDetail($each);
+                $sum_of_dv = $this->getDVSum($each);
+
+                //detailed
+                if ($sum_of_dv_not_in_detail->with_data) {
+                    array_push($arr_err, [
+                        'chkno' => "DV# " . $each->dvnumber,
+                        "from" => "dvbody",
+                        "debit" => round(floatval($sum_of_dv_not_in_detail->debit)),
+                        "credit" => round(floatval($sum_of_dv_not_in_detail->credit)),
+                    ]);
+
+                    if (round($sum_of_dv_not_in_detail->debit, 2) != round($sum_of_dv_not_in_detail->credit, 2)) {
+                        echo json_encode($arr_err);
+                        exit();
+                    }
+                }
+
+                //not detailed
+                if ($sum_of_dv->with_data) {
+                    array_push($arr_err, [
+                        'chkno' => "DV# " . $each->dvnumber,
+                        "from" => "dvbody",
+                        "debit" => round(floatval($sum_of_dv_not_in_detail->debit)),
+                        "credit" => round(floatval($sum_of_dv_not_in_detail->credit)),
+                    ]);
+
+                    if (round($sum_of_dv->debit, 2) != round($sum_of_dv->credit, 2)) {
+                        echo json_encode($arr_err);
+                        exit();
+                    }
+                }
+            }
+        }
+
+        //-- JV
+        $check_jv = tJvDvHead::select('jvnumber', 'brcode')->where([
+            ['cancelled', '=', 0],
+            ['brcode', $brcode],
+        ])->whereBetween('bookdate', [$date1, $date2])
+            ->orderBy('jvnumber')
+            ->distinct()
+            ->get();
+
+        foreach ($check_jv as $jv) {
+            if (!is_null($jv->jvnumber)) {
+                $jv->date1 = $date1;
+                $jv->date2 = $date2;
+                $sum_of_jv_not_in_detail = $this->getJVSumWhereNotInDetail($jv);
+                $sum_of_jv = $this->getJVSum($jv);
+
+                array_push($arr_err, ['chkno' => "JV# " . $jv->jvnumber, "from" => "jvdvbody", "debit" => $sum_of_jv_not_in_detail->debit, "credit" => $sum_of_jv_not_in_detail->credit]);
+
+                if (round($sum_of_jv_not_in_detail->debit, 2) != round($sum_of_jv_not_in_detail->credit, 2)) {
+                    echo json_encode($arr_err);
+                    exit();
+                }
+
+                array_push($arr_err, ['chkno' => "JV# " . $jv->jvnumber, "from" => "jvdvbodydetail", "debit" => $sum_of_jv->debit, "credit" => $sum_of_jv->credit]);
+
+                if (round($sum_of_jv->debit, 2) != round($sum_of_jv->credit, 2)) {
+                    $data_to_insert = (array)
+                    [
+                        'brcode' => $brcode,
+                        'jvnumber' => $jv->jvnumber,
+                        'taxpayer' => " ",
+                        'tin' => " ",
+                        'gross' => 0,
+                    ];
+
+                    if ($sum_of_jv->debit == 0) {
+                        $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit')
+                            ->where('debit', '=', 0)
+                            ->where('brcode', '=', $brcode)
+                            ->where('jvnumber', '=', $jv->jvnumber)
+                            ->first();
+
+                        // tJvDvBodyDetail::create($data_to_insert + [
+                        //     'acctcode' => $bal->acctcode, 'acctname' => $bal->acctname,
+                        //     'debit' => round(floatval($bal->debit)),
+                        //     'credit' => round(floatval($bal->credit)),
+                        // ]);
+                    }
+
+                    if ($sum_of_jv->credit == 0) {
+                        $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit',)
+                            ->where('credit', '=', 0)
+                            ->where('brcode', '=', $brcode)
+                            ->where('jvnumber', '=', $jv->jvnumber)
+                            ->first();
+
+                        // tJvDvBodyDetail::create($data_to_insert + [
+                        //     'acctcode' => $bal->acctcode, 'acctname' => $bal->acctname,
+                        //     'debit' => round(floatval($bal->debit)),
+                        //     'credit' => round(floatval($bal->credit)),
+                        // ]);
+
+                        if (round($sum_of_jv_not_in_detail->debit, 2) != 0 && round($sum_of_jv_not_in_detail->credit, 2) != 0) {
+                            echo json_encode($arr_err);
+                            exit();
+                        }
+                    }
+                }
+            }
+        }
+
+        //-- DV
+        //-- 1
+        $dv1 = DVHead::select('tDvHead.dvnumber', 'tdvhead.jvnumber', 'tDvHead.cancelled', 'tDvHead.canceldate', 'tDvBody.acctcode', 'tDvBody.acctname', 'tDvBody.debit', 'tDvBody.credit')
+            ->leftJoin('tDvBody', function ($join) {
+                $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                    ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+            })->where('tDvHead.brcode', '=', $brcode)
+            ->whereBetween('dvdate', [$date1, $date2])
+            ->whereNotIn('tDvHead.dvnumber', function ($query) use ($brcode, $date1, $date2) {
+                $query->select(DB::raw('DISTINCT dvnumber'))
+                    ->from('tdvbodydetail')
+                    ->where('brcode', $brcode)
+                    ->whereIn('dvnumber', function ($subQuery) use ($brcode, $date1, $date2) {
+                        $subQuery->select('dvnumber')
+                            ->from('tdvhead')
+                            ->where('brcode', $brcode)
+                            ->whereBetween('dvdate', [$date1, $date2]);
+                    });
+            })->get();
+
+        $arr = [];
+        foreach ($dv1 as $row) {
+            if (!is_null($row->dvnumber)) {
+                if (intval($row->cancelled == 1) && is_null($row->canceldate)) {
+                    continue;
+                }
+
+                $canceldate = date("m/d/Y", strtotime($row->canceldate));
+                $jvnumber = trim($row->jvnumber);
+
+                if (intval($row->cancelled == 1) && $canceldate >= $date1 && $canceldate <= $date2 && $jvnumber == "") {
+                    continue;
+                }
+
+                if ($row->debit != 0 || $row->credit != 0) {
+                    array_push($arr, ["dvno" => $row->dvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                }
+            }
+        }
+        array_push($array_details, ["type" => "dv1", "data" => $arr]);
+
+        //-- 2
+        $dv2 = DVHead::select('tDvHead.dvnumber', 'tdvhead.jvnumber', 'tDvHead.cancelled', 'tDvHead.canceldate', 'tdvbodydetail.debit', 'tdvbodydetail.credit', 'tdvbodydetail.acctcode', 'tdvbodydetail.acctname')
+            ->leftJoin('tdvbodydetail', function ($join) {
+                $join->on('tDvHead.brcode', '=', 'tdvbodydetail.brcode')
+                    ->on('tDvHead.dvnumber', '=', 'tdvbodydetail.dvnumber');
+            })->where('tDvHead.brcode', '=', $brcode)
+            ->whereBetween('dvdate', [$date1, $date2])
+            ->get();
+
+        $arr = [];
+        foreach ($dv2 as $row) {
+            if (!is_null($row->dvnumber)) {
+                if (intval($row->cancelled == 1) && is_null($row->canceldate)) {
+                    continue;
+                }
+
+                $canceldate = date("m/d/Y", strtotime($row->canceldate));
+                $jvnumber = trim($row->jvnumber);
+
+                if (intval($row->cancelled == 1) && $canceldate >= $date1 && $canceldate <= $date2 && $jvnumber == "") {
+                    continue;
+                }
+
+                if ($row->debit != 0 || $row->credit != 0) {
+                    array_push($arr, ["dvno" => $row["dvnumber"], "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                }
+            }
+        }
+        array_push($array_details, ["type" => "dv2", "data" => $arr]);
+
+        //-- JV1
+        if ($month == 12 && $eoy == "no1") { //-- Exclude final jv (for closing of IS entries)
+            $exclude_jv = "'" . $year . "-12-204'";
+        } else if ($month == 12 && $eoy == "no") { //-- Exclude final jv (for closing of IS entries)
+            if ($year <= 2017) {
+                if ($brcode == "010") {
+                    $exclude_jv = "'" . $year . "-12-58', '" . $year . "-12-59', '" . $year . "-12-60'";
+                }
+                // else if ($brcode=='018') $exclude_jv = "'".$year."-12-52', '".$year."-12-53', '".$year."-12-54'";
+                // else if ($brcode=='019') $exclude_jv = "'".$year."-12-44', '".$year."-12-45', '".$year."-12-46'";
+                else {
+                    $exclude_jv = "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+                }
+            }
+        } else {
+            $exclude_jv = "'1901-01-01'";
+        }
+
+        //-- 1
+        $jvdv1 = tJvDvHead::select('tJvDvHead.brcode', 'tJvDvHead.jvnumber', 'tJvDvHead.bookdate', 'tJvDvHead.cancelled', 'tJvDvBody.acctcode', 'tJvDvBody.acctname', 'tJvDvBody.debit', 'tJvDvBody.credit')
+            ->leftJoin('tJvDvBody', function ($join) {
+                $join->on('tJvDvHead.brcode', '=', 'tJvDvBody.brcode')
+                    ->on('tJvDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+            })
+            ->where('tJvDvHead.cancelled', 0)
+            ->where('tJvDvHead.brcode', $brcode)
+            ->whereBetween('tJvDvHead.bookdate', [$date1, $date2])
+            ->whereNotIn('tJvDvHead.jvnumber', function ($subQuery) use ($brcode) {
+                $subQuery->select('jvnumber')
+                    ->from('tJvDvBodyDetail')
+                    ->where('brcode', $brcode);
+            })
+            ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
+            ->get();
+
+        $arr = [];
+        foreach ($jvdv1 as $row) {
+            if (!is_null($row->jvnumber)) {
+                array_push($arr, ["jvno" => $row->jvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+            }
+        }
+        array_push($array_details, ["type" => "jv1", "data" => $arr]);
+
+        //-- 2
+        $jvdv2 = tJvDvHead::select('tJvDvHead.brcode', 'tJvDvHead.jvnumber', 'tJvDvHead.bookdate', 'tJvDvHead.cancelled', 'tJvDvBodyDetail.acctcode', 'tJvDvBodyDetail.acctname', 'tJvDvBodyDetail.debit', 'tJvDvBodyDetail.credit')
+            ->leftJoin('tJvDvBodyDetail', function ($join) {
+                $join->on('tJvDvHead.brcode', '=', 'tJvDvBodyDetail.brcode')
+                    ->on('tJvDvHead.jvnumber', '=', 'tJvDvBodyDetail.jvnumber');
+            })
+            ->where('tJvDvHead.cancelled', 0)
+            ->where('tJvDvHead.brcode', $brcode)
+            ->whereBetween('tJvDvHead.bookdate', [$date1, $date2])
+            ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
+            ->get();
+
+        $arr = [];
+        foreach ($jvdv2 as $row) {
+            if (!is_null($row->jvnumber)) {
+                if ($row->debit != 0 || $row->credit != 0) {
+                    array_push($arr, ["jvno" => $row->jvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                }
+            }
+        }
+        array_push($array_details, ["type" => "jv2", "data" => $arr]);
+
+        //-- CRB
+        if ($brcode == "011") {
+            $crb_data = DVCheckData::select('bankname', 'acctcode', 'checkdate', 'checknumber', 'checkamount', 'checkstatus', 'cancelledfrom')
+                ->leftJoin('tChckBook', function ($join) {
+                    $join->on('tdvchkdata.bank', '=', 'tchckbook.bankname')
+                        ->on('tdvchkdata.brcode', '=', 'tchckbook.brcode');
+                })->whereIn('tdvchkdata.brcode', [$brcode, '001'])
+                ->whereBetween('checkdate', [$date1, $date2])
+                ->get();
+        } else {
+            $crb_data = DVCheckData::select('bankname', 'acctcode', 'checkdate', 'checknumber', 'checkamount', 'checkstatus', 'cancelledfrom')
+                ->leftJoin('tChckBook', function ($join) {
+                    $join->on('tdvchkdata.bank', '=', 'tchckbook.bankname')
+                        ->on('tdvchkdata.brcode', '=', 'tchckbook.brcode');
+                })->where('tdvchkdata.brcode', '=', $brcode)
+                ->whereBetween('checkdate', [$date1, $date2])
+                ->get();
+        }
+
+        $totalcrbdr = 0;
+        $arr = [];
+        foreach ($crb_data as $row) {
+            $insertme = "yes";
+            if ($row->checkstatus > 2) {
+                if (is_null($row->cancelledfrom) || empty($row->cancelledfrom)) {
+                    $insertme = "no";
+                }
+            }
+            if ($insertme == "yes") {
+                $totalcrbdr += round(floatval($row->checkamount), 2);
+                array_push($arr, ["chkno" => $row->checknumber, "acctcode" => $row->acctcode, "acctname" => $row->bankname, "debit" => 0, "credit" => round(floatval($row->checkamount), 2)]);
+            }
+        }
+
+        array_push($arr, ["chkno" => "", "acctcode" => "200 100", "acctname" => "VOUCHERS PAYABLE", "debit" => round($totalcrbdr, 2), "credit" => 0]);
+
+        array_push($array_details, ["type" => "crb", "data" => $arr]);
+
+        $totaldebit = 0;
+        $totalcredit = 0;
+
+        //OBJ TO GET CRJ AND SJ DATA
+        $data = (object) [
+            'brcode' => $brcode,
+            'date1' => $date1,
+            'date2' => $date2,
+        ];
+
+        if ($year <= 2017) {
+            //-- CRJ
+            $crj_data = $this->getCRJData($data);
+
+            $arr = [];
+            foreach ($crj_data as $crj) {
+                array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+            }
+            array_push($array_details, ["type" => "crj", "data" => $arr]);
+
+            //-- SJ
+            $sj_data = $this->getSJData($data);
+
+            $arr = [];
+            foreach ($sj_data as $sj) {
+                array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+            }
+            array_push($array_details, ["type" => "sj", "data" => $arr]);
+        } else if ($brcode == "002" && (($month == 1 && $year == 2018) || ($month == 2 && $year == 2018) || ($month == 3 && $year == 2018))) {
+            //-- CRJ
+            $crj_data = $this->getCRJData($data);
+
+            $arr = [];
+            foreach ($crj_data as $crj) {
+                array_push($arr, ["acctcode" => $crj->acctcode, "acctname" => str_replace("'", "`", $crj->acctname), "debit" => round(floatval($crj->debit), 2), "credit" => round(floatval($crj->credit), 2)]);
+            }
+            array_push($array_details, ["type" => "crj", "data" => $arr]);
+
+            //-- SJ
+            $sj_data = $this->getSJData($data);
+
+            $arr = [];
+            foreach ($sj_data as $sj) {
+                array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+            }
+            array_push($array_details, ["type" => "sj", "data" => $arr]);
+        } else {
+            //-- CRJ
+            $exclude = areaGPR::select('areaid')
+                ->where('brcode', '=', $brcode)
+                ->where('bookcode', '!=', $brcode)
+                ->get();
+
+            //-- Different book code (dagupan-baesa)
+            $include = areaGPR::select('areaid')
+                ->where('bookcode', '=', $brcode)
+                ->get();
+
+            if (count($include) > 0) {
+                foreach ($include as $row) {
+                    $areaid = $row->areaid;
+
+                    $coa = CRJSundries::select('acctcode')
+                        ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+                        ->where('fin_tbl_crjhead.areaid', '=', $areaid)
+                        ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                        ->distinct()
+                        ->get();
+
+                    foreach ($coa as $coa_row) {
+                        $found = "no";
+                        $acctcode = trim($coa_row->acctcode);
+                        $acctname = "";
+
+                        $acname = LBCoa::select('acctname')->where('acctcode', '=', $acctcode)->first();
+                        $acctname = is_null($acname->acctname) ? "" : trim(str_replace("Ñ", "N", $acname->acctname));
+                        $acctname = str_replace("'", "`", $acctname);
+                        $ca = null;
+
+                        foreach ($newcoa as $src) {
+                            if (trim($src["acctcode"]) == $acctcode) {
+                                $found = "yes";
+                                break;
+                            }
+                        }
+                        if ($found == "no") {
+                            array_push($newcoa, ["acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0]);
+                        }
+                    }
+                }
+            }
+            //Get COA
+            $sundries_data = CRJSundries::select('acctcode')
+                ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+                ->where('fin_tbl_crjhead.brcode', '=', $brcode)
+                ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                ->orderBy('acctcode')
+                ->distinct()
+                ->get();
+
+            foreach ($sundries_data as $row) {
+                $found = "no";
+                $acctcode = $row->acctcode;
+                $acctname = "";
+
+                $an = LBCoa::select('acctname')
+                    ->where('acctcode', '=', $acctcode)
+                    ->first();
+
+                $acctname = is_null($an->acctname) ? "" : trim(str_replace("Ñ", "N", $an->acctname));
+                $acctname = str_replace("'", "`", $acctname);
+                $an = null;
+
+                foreach ($newcoa as $src) {
+                    if (trim($src["acctcode"]) == $acctcode) {
+                        $found = "yes";
+                        break;
+                    }
+                }
+                if ($found == "no") {
+                    array_push($newcoa, ["acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0]);
+                }
+            }
+
+            $found1a = "no";
+            $found1b = "no";
+            $found1c = "no";
+            $found1d = "no";
+            $found1da = "no";
+            $found1e = "no";
+            $found1f = "no";
+            $found2a = "no";
+            $found4a = "no";
+            $found4b = "no";
+            $found4c = "no";
+            $found4d = "no";
+            $found4e = "no";
+            $found4f = "no";
+
+            foreach ($newcoa as $src) {
+                if (trim($src["acctcode"]) == "100 100-02-01") {
+                    $found1a = "yes";
+                }
+                if (trim($src["acctcode"]) == "100 100-02-24") {
+                    $found1b = "yes";
+                }
+                if (trim($src["acctcode"]) == "100 200-01") {
+                    $found1c = "yes";
+                }
+                if (trim($src["acctcode"]) == "100 200-04") {
+                    $found1d = "yes";
+                }
+                if (trim($src["acctcode"]) == "100 200-07") {
+                    $found1da = "yes";
+                }
+                if (trim($src["acctcode"]) == "100 500-10") {
+                    $found1e = "yes";
+                }
+                if (trim($src["acctcode"]) == "100 100-02-37") {
+                    $found1f = "yes";
+                }
+                if (trim($src["acctcode"]) == "200 500-01") {
+                    $found2a = "yes";
+                }
+                if (trim($src["acctcode"]) == "400 200-01") {
+                    $found4a = "yes";
+                }
+                if (trim($src["acctcode"]) == "400 200-02") {
+                    $found4b = "yes";
+                }
+                if (trim($src["acctcode"]) == "400 300-01") {
+                    $found4c = "yes";
+                }
+                if (trim($src["acctcode"]) == "400 400-03") {
+                    $found4d = "yes";
+                }
+                if (trim($src["acctcode"]) == "400 400-08") {
+                    $found4e = "yes";
+                }
+                if (trim($src["acctcode"]) == "400 400-14") {
+                    $found4f = "yes";
+                }
+            }
+            if ($found1a == "no") {
+                array_push($newcoa, ["acctcode" => "100 100-02-01", "acctname" => "CSBI SA/CA# 001-11-000010-9", "debit" => 0, "credit" => 0]);
+            }
+            if ($found1b == "no") {
+                array_push($newcoa, ["acctcode" => "100 100-02-24", "acctname" => "CSBI SA#001-20-000070-1", "debit" => 0, "credit" => 0]);
+            }
+            if ($found1c == "no") {
+                array_push($newcoa, ["acctcode" => "100 200-01", "acctname" => "CONTRACTS RECEIVABLE LOT", "debit" => 0, "credit" => 0]);
+            }
+            if ($found1d == "no") {
+                array_push($newcoa, ["acctcode" => "100 200-04", "acctname" => "CONTRACTS RECEIVABLE CRYPT", "debit" => 0, "credit" => 0]);
+            }
+            if ($found1da == "no") {
+                array_push($newcoa, ["acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE EPI CRYPT", "debit" => 0, "credit" => 0]);
+            }
+            if ($found1e == "no") {
+                array_push($newcoa, ["acctcode" => "100 500-10", "acctname" => "PREPAID INSURANCE - JUAN`S LIFE", "debit" => 0, "credit" => 0]);
+            }
+            if ($found1f == "no") {
+                array_push($newcoa, ["acctcode" => "100 100-02-37", "acctname" => "CSBI SA#401-20-000043-9", "debit" => 0, "credit" => 0]);
+            }
+            if ($found2a == "no") {
+                array_push($newcoa, ["acctcode" => "200 500-01", "acctname" => "EVAT - OUTPUT TAX", "debit" => 0, "credit" => 0]);
+            }
+            if ($found4a == "no") {
+                array_push($newcoa, ["acctcode" => "400 200-01", "acctname" => "INTEREST INCOME - LOT", "debit" => 0, "credit" => 0]);
+            }
+            if ($found4b == "no") {
+                array_push($newcoa, ["acctcode" => "400 200-02", "acctname" => "INTEREST INCOME - CRYPT", "debit" => 0, "credit" => 0]);
+            }
+            if ($found4c == "no") {
+                array_push($newcoa, ["acctcode" => "400 300-01", "acctname" => "INTERMENT INCOME - ADULT", "debit" => 0, "credit" => 0]);
+            }
+            if ($found4d == "no") {
+                array_push($newcoa, ["acctcode" => "400 400-03", "acctname" => "MISCELLANEOUS INCOME - DOCUMENTATION FEE", "debit" => 0, "credit" => 0]);
+            }
+            if ($found4e == "no") {
+                array_push($newcoa, ["acctcode" => "400 400-08", "acctname" => "MISCELLANEOUS INCOME - INTERMENT", "debit" => 0, "credit" => 0]);
+            }
+            if ($found4f == "no") {
+                array_push($newcoa, ["acctcode" => "400 400-14", "acctname" => "MISCELLANEOUS INCOME - INCOME FROM ULTRIMA", "debit" => 0, "credit" => 0]);
+            }
+
+            //-- From same branch CRJ
+            $rs = CRJHead::select('uid', 'areaid', 'contractnumber', 'areaid')
+                ->where('brcode', '=', $brcode)
+                ->where('orstatus', '!=', 'CANCELLED')
+                ->where('contractnumber', '!=', '')
+                ->whereBetween('ordate', [$date1, $date2])
+                ->get();
+
+            //-- Loop through CRJ Data
+            foreach ($rs as $row) {
+                $uid = $row->uid;
+                $ornumber = $row->ornumber;
+                $discontract = trim($row->contractnumber);
+                $areaid = trim($row->areaid);
+                $accept = "yes";
+
+                $epi = 0;
+                $rsepi = SJHead::select('epi')
+                    ->where('brcode', '=', $brcode)
+                    ->where('contno', '=', $discontract)
+                    ->orderby('uid', 'desc')
+                    ->first();
+
+                $epi = !$rsepi || is_null($rsepi->epi) ? 0 : intval($rsepi->epi);
+
+                if ($areaid == '') {
+                    $check_areaid = fin_tbl_crjlot_detail::select('areaid')
+                        ->where('headuid', '=', $uid)
+                        ->get();
+
+                    if (count($check_areaid) > 0) {
+                        foreach ($check_areaid as $chk) {
+                            $areaid = trim($chk->areaid);
+                            foreach ($exclude as $exc) {
+                                $areaid1 = trim($exc->areaid);
+                                if ($areaid == $areaid1) {
+                                    $accept = "no";
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    $check_areaid = null;
+                } else {
+                    foreach ($exclude as $exc) {
+                        $areaid1 = trim($exc->areaid);
+                        if ($areaid == $areaid1) {
+                            $accept = "no";
+                            break;
+                        }
+                    }
+                }
+
+                if ($accept == "no") {
+                    continue;
+                }
+
+                //-- CHECK GATHERED OR NUMBERS
+                // array_push($arror, ["brcode" => $brcode, "bookcode" => $brcode, "ornumber" => $ornumber, "debit" => 0, "credit" => 0, "date1" => $date1, "date2" => $date2]);
+
+                //-- LOT
+                $crl1 = 0;
+                $crl2 = 0;
+                $iil1 = 0;
+                $iil2 = 0;
+
+                $piv = CRJLot::select(DB::raw("SUM(principal) as crl"), DB::raw("SUM(interest-vat) as iil"), DB::raw("SUM(vat) as eot"))
+                    ->where('headuid', '=', $uid)
+                    ->where('paytype', '!=', 'reserve')
+                    ->get();
+
+                if ($brcode == "004" || $brcode == "002" || $brcode == "011") {
+                    $foundme = "no";
+
+                    $chkarea = fin_tbl_crjlot_detail::select(DB::raw('RTRIM(areaid) as areaid'))
+                        ->where('headuid', '=', $uid)
+                        ->first();
+
+                    if (!empty($chkarea)) {
+                        $hiwa_areaid = $chkarea->areaid;
+                        foreach ($type as $row) {
+                            if (trim($row->AreaId) == $hiwa_areaid) {
+                                $foundme = "yes";
+                                break;
+                            }
+                        }
+                    }
+
+                    if ($foundme == "yes") {
+                        $crl2 += round(floatval($piv[0]->crl), 2);
+                        $iil2 += round(floatval($piv[0]->iil), 2);
+                    } else {
+                        $crl1 += round(floatval($piv[0]->crl), 2);
+                        $iil1 += round(floatval($piv[0]->iil), 2);
+                    }
+                } else {
+                    $crl1 += round(floatval($piv[0]->crl), 2);
+                    $iil1 += round(floatval($piv[0]->iil), 2);
+                }
+
+                $eot = round(floatval($piv[0]->eot), 2);
+                $totalcredit += $crl1 + $crl2 + $iil1 + $iil2 + $eot;
+
+                foreach ($newcoa as $rowcoa) {
+                    if (trim($rowcoa["acctcode"]) == "100 200-01") {
+                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl1, 2, '.', '');
+                    }
+                    if (trim($rowcoa["acctcode"]) == "100 200-04" && $epi == 0) {
+                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl2, 2, '.', '');
+                    } else if (trim($rowcoa["acctcode"]) == "100 200-07" && $epi == 1) {
+                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl2, 2, '.', '');
+                    }
+                    if (trim($rowcoa["acctcode"]) == "400 200-01") {
+                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $iil1, 2, '.', '');
+                    }
+                    if (trim($rowcoa["acctcode"]) == "400 200-02") {
+                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $iil2, 2, '.', '');
+                    }
+                    if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $eot, 2, '.', '');
+                    }
+                }
+
+                //-- trivantage 100 200-02 -> plan/plus -> 400 200-03
+                //-- trivantage gold 100 200-06
+                $totalvat = 0;
+                //-- CHECK GATHERED OR NUMBERS
+                // foreach ($arror as $rowor) {
+                //     if (trim($rowor["ornumber"]) == $ornumber) {
+                //         $rowor["credit"] = floatval($rowor["credit"] + $totalcredit);
+                //     }
+                // }
+
+                $query = CRJSundries::select('acctcode', 'debit', DB::raw('credit - vat as ncredit'), 'vat')
+                    ->where('uid', '=', $uid)
+                    ->get();
+
+                if (count($query) > 0) {
+                    foreach ($query as $row) {
+                        $acctcode = trim($row->acctcode);
+                        $debit = round(floatval($row->debit), 2);
+                        $credit = round(floatval($row->ncredit), 2);
+                        $vat = round(floatval($row->vat), 2);
+                        $totaldebit += $debit;
+                        $totalcredit += $credit + $vat;
+                        $totalvat += $vat;
+                        foreach ($newcoa as $rowcoa) {
+                            if (trim($rowcoa["acctcode"]) == $acctcode) {
+                                $rowcoa["debit"] = number_format(round(floatval($rowcoa["debit"]), 2) + $debit, 2, '.', '');
+                                $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $credit, 2, '.', '');
+                            }
+                        }
+                    }
+                }
+                foreach ($newcoa as $rowcoa) {
+                    if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $totalvat, 2, '.', '');
+                        break;
+                    }
+                }
+                //-- CHECK GATHERED OR NUMBERS
+                // foreach ($arror as &$rowor) {
+                //     if (trim($rowor["ornumber"]) == $ornumber) {
+                //         $rowor["debit"] = floatval($rowor["debit"] + $totaldebit);
+                //         $rowor["credit"] = floatval($rowor["credit"] + $totalcredit);
+                //     }
+                // }
+            }
+            //-- From other branch but must be included in this book (expansion)
+            $check_book = CRJHead::select('uid', 'areaid', 'ornumber', 'contractnumber')
+                ->where('orstatus', '!=', 'CANCELLED')
+                ->whereBetween('ordate', [$date1, $date2])
+                ->whereIn('areaid', function ($subQuery) use ($brcode) {
+                    $subQuery->select('areaid')
+                        ->from('fin_tbl_areagpr')
+                        ->where('bookcode', '=', $brcode)
+                        ->where('brcode', '!=', $brcode);
+                })->get();
+
+            //-- Loop through CRJ Data using uid, Comparing areaid
+            if (count($check_book) > 0) {
+                foreach ($check_book as $row) {
+                    $uid = $row->uid;
+                    $ornumber = $row->ornumber;
+                    $discontract = trim($row->contractnumber);
+                    $areaid = trim($row->areaid);
+                    $accept = "no";
+
+                    $epi = 0;
+                    //-- Check if contract is epi
+                    $epi = SJHead::select('epi')
+                        ->where('brcode', '=', $brcode)
+                        ->where('contno', '=', $discontract)
+                        ->orderby('uid', 'desc')
+                        ->first();
+
+                    foreach ($include as $row) {
+                        $areaid1 = strtoupper(trim($row->areaid));
+                        if ($areaid == $areaid1) {
+                            $accept = "yes";
+                            break;
+                        }
+                    }
+
+                    if ($accept == "no") {
+                        continue;
+                    }
+
+                    //-- principal, interest & vat (lot)
+                    $crjlot_details = CRJLot::selectRaw('SUM(principal) As crl, SUM(interest-vat) As iil, SUM(vat) As eot')
+                        ->where('headuid', '=', $uid)
+                        ->where('paytype', '!=', 'reserve')
+                        ->first();
+
+                    $crl = round(floatval($crjlot_details->crl), 2);
+                    $iil = round(floatval($crjlot_details->iil), 2);
+                    $eot = round(floatval($crjlot_details->eot), 2);
+                    $totalcredit += $crl + $iil + $eot;
+                    foreach ($newcoa as $rowcoa) {
+                        if (trim($rowcoa["acctcode"]) == "100 200-01" && $epi == 0) {
+                            $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl, 2, '.', '');
+                        }
+
+                        if (trim($rowcoa["acctcode"]) == "100 200-07" && $epi == 1) {
+                            $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl, 2, '.', '');
+                        }
+
+                        if (trim($rowcoa["acctcode"]) == "400 200-01") {
+                            $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $iil, 2, '.', '');
+                        }
+                        if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                            $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $eot, 2, '.', '');
+                        }
+                    }
+                    $totalvat = 0;
+                    $query = CRJSundries::select('acctcode', 'debit', DB::raw('credit - vat as ncredit'), 'vat')
+                        ->where('uid', '=', $uid)->get();
+
+                    if (count($query) > 0) {
+                        foreach ($query as $row) {
+                            $acctcode = trim($row->acctcode);
+                            $debit = round(floatval($row->debit), 2);
+                            $credit = round(floatval($row->ncredit), 2);
+                            $vat = round(floatval($row->vat), 2);
+                            $totaldebit += $debit;
+                            $totalcredit += $credit + $vat;
+                            $totalvat += $vat;
+
+                            foreach ($newcoa as $rowcoa) {
+                                if (trim($rowcoa["acctcode"]) == $acctcode) {
+                                    $rowcoa["debit"] = number_format(round(floatval($rowcoa["debit"]), 2) + $debit, 2, '.', '');
+                                    $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $credit, 2, '.', '');
+                                }
+                            }
+                        }
+                    }
+                    foreach ($newcoa as $rowcoa) {
+                        if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                            $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $totalvat, 2, '.', '');
+                            break;
+                        }
+                    }
+                }
+            }
+            array_push($array_details, ["type" => "crj", "data" => $newcoa]);
+
+            //-- SJ
+            $sjdata = SalesJournalEntry::select('acctcode', 'acctname', 'debit', 'credit')
+                ->where('bookcode', '=', $brcode)
+                ->where('date1', '=', $date1)
+                ->where('date2', '=', $date2)
+                ->get();
+
+            $arr = [];
+            foreach ($sjdata as $row) {
+                array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+            }
+            array_push($array_details, ["type" => "sj", "data" => $arr]);
+        }
+        echo json_encode($array_details);
+    }
+
+    public function CremTrialBalance(Request $request)
+    {
+        set_time_limit(0);
+        $brcode = $request->brcode;
+        $dfrom = Carbon::parse($request->datefrom);
+        $dto = Carbon::parse($request->dateto);
+
+        $startdate = $dfrom->startOfMonth()->format('m/d/Y');
+        $nextmonth = Carbon::parse($startdate)->addMonth()->startOfMonth()->format('m/d/Y');
+        $enddate = Carbon::parse($nextmonth)->subDay()->format('m/d/Y');
+        $leftdate = substr($startdate, 0, 5);
+
+        $prevmonth = Carbon::parse($startdate)->subMonth()->format('m/d/Y');
+        $nextmonth1 = Carbon::parse($prevmonth)->addMonth()->format('m/d/Y');
+        $prevmonth1 = Carbon::parse($nextmonth1)->subDay()->format('m/d/Y');
+        $prevyear = date("Y", strtotime("-1 month", strtotime($startdate)));
+        $prevmm = date("m", strtotime("-1 month", strtotime($startdate)));
+        $leftdate1 = substr($prevmonth, 0, 5);
+        $startyear = Carbon::create($dfrom->year, 1, 1)->format('Y');
+
+        $dfrom = $startdate;
+        $dto = $enddate;
+        $draft = "";
+
+        $arrcrj = array();
+        $arrdata = array();
+        $arrtb = array();
+
+        $getbr = DB::connection('crematory')
+            ->table('lbCremUsers')
+            ->select('brloc')->where('brcode', '=', $brcode)->first();
+
+        $brname = strtoupper(trim($getbr->brloc));
+
+        //-- Must not be empty
+        $chk = DB::connection('crematory')
+            ->table('fin_tbl_gl')
+            ->where('brcode', '=', $brcode)
+            ->first();
+
+        if (empty($chk)) {
+            return response()->json('fin_tbl_gl must not be empty!');
+        }
+
+        //-- Previous Month must be posted
+        $chk2 = DB::connection('crematory')
+            ->table('fin_tbl_gltrans')
+            ->select('posted')
+            ->whereBetween('refdate', [$prevmonth, $prevmonth1])
+            ->where('brcode', '=', $brcode)
+            ->where('posted', '=', 1)
+            ->first();
+
+        if (empty($chk2)) {
+            if ($brcode == "902" && $prevmonth <= "2020-02-01") {
+            } else {
+                return response()->json("No posted data from previous month!");
+            }
+        }
+
+        //-- All accounts
+        $coa = DB::connection('crematory')
+            ->table('lbCoA')
+            ->select('acctcode', 'acctname')
+            ->orderBy('acctcode')
+            ->get();
+
+        $chkposted = DB::connection('crematory')
+            ->table('fin_tbl_gltrans')
+            ->select('posted')
+            ->whereBetween('refdate', [$startdate, $enddate])
+            ->where('brcode', '=', $brcode)
+            ->where('posted', '=', 1)
+            ->first();
+
+        $posted = (empty($chkposted)) ? '0' : intval($chkposted->posted);
+
+        if ($posted == 0) {
+            //-- Remove forwarded balance to next month (hps added code-12032019)
+            // DB::connection('crematory')
+            //     ->table('fin_tbl_gl')
+            //     ->where('brcode', '=', $brcode)
+            //     ->where('begbaldate', '=', $nextmonth)
+            //     ->delete();
+            $draft = "(DRAFT ONLY)";
+        }
+
+        $chkgl = DB::connection('crematory')
+            ->table('fin_tbl_gltrans')
+            ->select('uid')->where('brcode', '=', $brcode)
+            ->whereBetween('refdate', [$startdate, $enddate])
+            ->get();
+
+        if (count($chkgl) >= 0) {
+            $query = DB::connection('crematory')
+                ->table('fin_tbl_gl')
+                ->where('brcode', '=', $brcode)
+                ->whereBetween('begbaldate', [$prevmonth, $prevmonth1])
+                ->get();
+
+            foreach ($query as $row) {
+                $acde = trim($row->acctcode);
+                $arr = explode(" ", $acde);
+                $prefix = $arr[0];
+                $brcde = trim($row->brcode);
+                $idr = round(floatval($row->debit), 2);
+                $icr = round(floatval($row->credit), 2);
+
+                $sum = DB::connection('crematory')
+                    ->table('fin_tbl_gltrans')
+                    ->select(DB::raw("SUM(debit) as debit"), DB::raw("SUM(credit) as credit"))
+                    ->where('brcode', '=', $brcode)
+                    ->where('acctcode', '=', $acde)
+                    ->whereBetween('refdate', [$prevmonth, $prevmonth1])
+                    ->get();
+
+                if ($sum) {
+                    $dr = 0;
+                    $cr = 0;
+                } else {
+                    $dr = round(floatval($sum[0]->debit), 2);
+                    $cr = round(floatval($sum[0]->credit), 2);
+                }
+
+                if ($leftdate1 == "01/01" && intval($prefix) >= 400) {
+                    $idr = 0;
+                    $icr = 0;
+                }
+
+                $newdr = $idr + $dr;
+                $newcr = $icr + $cr;
+
+                if ($newdr > $newcr) {
+                    $newdr -= $newcr;
+                    $newcr = 0;
+                } else if ($newcr > $newdr) {
+                    $newcr -= $newdr;
+                    $newdr = 0;
+                } else {
+                    $newcr = 0;
+                    $newdr = 0;
+                }
+
+                $chkme = DB::connection('crematory')
+                    ->table('fin_tbl_gl')
+                    ->where('brcode', '=', $brcode)
+                    ->where('brcode', '=', $brcode)
+                    ->where('acctcode', '=', $acde)
+                    ->where('begbaldate', '=', $startdate)
+                    ->get();
+
+                // if (empty($chkme)) {
+                //     DB::connection('crematory')
+                //         ->table('fin_tbl_gl')
+                //         ->create([
+                //             'brcode' => $brcode,
+                //             'acctcode' => $acde,
+                //             'debit' => $newdr,
+                //             'credit' => $newcr,
+                //             'begbaldate' => $startdate,
+                //         ]);
+                // }
+
+            }
+        }
+
+        foreach ($coa as $row) {
+            $acctcode = trim($row->acctcode);
+            $acctname = trim($row->acctname);
+            $normal = "debit";
+            $left3 = intval(substr($acctcode, 0, 3));
+
+            //-- Normal balance
+            if ($left3 >= 200 && $left3 <= 400) {
+                $normal = "credit";
+            }
+
+            //-- Beginning Balances
+            // if ($prevyear==2016){
+            //     $sql = "SELECT TOP (1) debit, credit FROM fin_tbl_gl WHERE brcode='$brcode' AND acctcode='$acctcode' AND begbaldate='$prevmonth'";
+            // }else{
+            $bb = DB::connection('crematory')
+                ->table('fin_tbl_gl')
+                ->select('debit', 'credit')
+                ->where('brcode', '=', $brcode)
+                ->where('acctcode', '=', $acctcode)
+                ->where('begbaldate', '>=', $startdate)
+                ->where('begbaldate', '<=', $enddate)
+                ->first();
+
+            $begbaldr = 0;
+            $begbalcr = 0;
+
+            if (!empty($bb)) {
+                $begbaldr = round(floatval($bb->debit), 2);
+                $begbalcr = round(floatval($bb->credit), 2);
+            }
+
+            if ($leftdate == "01/01") {
+                if ($acctcode == '300 700') {
+                    $tcumulative = $begbaldr - $begbalcr;
+                    //-- CUMULATIVE SHARING BEGINNING FOR THE YEAR
+                    $cs = DB::connection('crematory')
+                        ->table('fin_cummulative_sharing')
+                        ->select('actual_fromIS')
+                        ->where('brcode', '=', $brcode)
+                        ->whereYear('cutoffdate', $prevyear)
+                        ->orderBy('uid', 'desc')
+                        ->first();
+
+                    $begbaldr = 0;
+                    if ($prevyear > 2020) {
+                        // $begbalcr = ($rscs->EOF)?$begbalcr:floatval($rscs->fields['actual_fromIS']-$tcumulative);
+                    }
+                }
+                if (intval(substr($acctcode, 0, 3)) >= 400) {
+                    $begbaldr = 0;
+                    $begbalcr = 0;
+                }
+                if (intval(substr($acctcode, 0, 4)) >= 1000) {
+                    $begbaldr = 0;
+                    $begbalcr = 0;
+                }
+            }
+
+            if ($normal == "debit") {
+                $begbal = $begbaldr - $begbalcr;
+            }
+            if ($normal == "credit") {
+                $begbal = $begbalcr - $begbaldr;
+            }
+
+            array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => $startdate, "refdoc" => "BB", "refdesc" => "BEGINNING BALANCE", "debit" => $begbaldr, "credit" => $begbalcr, "runbal" => $begbal]);
+
+            //-- DV
+            $dv = DVHead::select('tDvBody.dvnumber', 'tDvBody.acctcode', 'tDvBody.acctname', 'tDvBody.debit', 'tDvBody.credit', 'tDvHead.dvdate', 'tDvHead.particulars')
+                ->leftJoin('tDvBody', function ($join) {
+                    $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                        ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+                })->where('tDvHead.brcode', '=', $brcode)
+                ->where('posted', '<', 2)
+                ->where('cancelled', '=', 0)
+                ->whereBetween('tDvHead.dvdate', [$dfrom, $dto])
+                ->where('tDvBody.acctcode', '=', $acctcode)
+                ->orderBy('tDvHead.dvdate')
+                ->orderBy('tDvHead.dvnumber')
+                ->get();
+
+            //-- JV
+            $jv = tJvDvHead::select('tJvDvHead.jvnumber', 'bookdate', 'particulars', 'tJvDvBody.debit', 'tJvDvBody.credit')
+                ->leftJoin('tjvdvbody', function ($join) {
+                    $join->on('tJvDvHead.brcode', '=', 'tJvDvBody.brcode')
+                        ->on('tJvDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+                })->where('tJvDvHead.brcode', '=', $brcode)
+                ->where('posted', '<', 2)
+                ->where('cancelled', '=', 0)
+                ->whereBetween('bookdate', [$dfrom, $dto])
+                ->where('acctcode', '=', $acctcode)
+                ->orderBy('bookdate')
+                ->orderBy('tJvDvHead.jvnumber')
+                ->get();
+
+            //-- CRB
+            $crb = DB::connection('sqlsrv')
+                ->table('tdvchkdata')
+                ->select('tdvchkdata.bank', 'checkdate', 'checknumber', 'checkamount', 'payee', 'acctcode', 'dvnumber', 'cancelledfrom', 'checkstatus')
+                ->leftJoin('tChckBook', function ($join) {
+                    $join->on('tdvchkdata.brcode', '=', 'tChckBook.brcode')
+                        ->on('tdvchkdata.bank', '=', 'tChckBook.bankname');
+                })
+                ->where('tdvchkdata.brcode', '=', $brcode)
+                ->whereBetween('checkdate', [$dfrom, $dto])
+                ->where('acctcode', '=', $acctcode)
+                ->orderBy('checkdate')
+                ->orderBy('checknumber')
+                ->get();
+
+            //-- CRJ data
+            foreach ($arrcrj as $row) {
+                $disacctcde = trim($row['acctcode']);
+                if ($disacctcde == $acctcode) {
+                    array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => $row['refdate'], "refdoc" => $row['refdoc'], "refdesc" => str($row['refdesc']), "debit" => $row['debit'], "credit" => $row['credit'], "runbal" => 0]);
+                }
+            }
+
+            //-- DV data
+            if (count($dv) > 0) {
+                foreach ($dv as $row) {
+                    array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => date("m/d/Y", strtotime($row->dvdate)), "refdoc" => "DV#" . $row->dvnumber, "refdesc" => str($row->particulars), "debit" => $row->debit, "credit" => $row->credit, "runbal" => 0]);
+                }
+            }
+
+            //-- JV data
+            if (count($jv) > 0) {
+                foreach ($jv as $row) {
+                    array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => date("m/d/Y", strtotime($row->bookdate)), "refdoc" => "JV#" . $row->jvnumber, "refdesc" => str($row->particulars), "debit" => $row->debit, "credit" => $row->credit, "runbal" => 0]);
+                }
+            }
+
+            //-- CRB
+            if (count($crb) > 0) {
+                foreach ($crb as $row) {
+                    $chkstat = intval($row->checkstatus);
+                    $cancelfrom = is_null($row->cancelledfrom) ? "" : strtolower(trim($row->cancelledfrom));
+
+                    if ($chkstat > 2 && $cancelfrom != "jv") {
+                        continue;
+                    }
+
+                    //-- Expense / Payment
+                    array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => date("m/d/Y", strtotime($row->checkdate)), "refdoc" => "CHK#" . $row->checknumber, "refdesc" => str($row->payee), "debit" => 0, "credit" => $row->checkamount, "runbal" => 0]);
+
+                    //-- Vouchers Payable
+                    array_push($arrdata, ["acctcode" => "200 200", "acctname" => "VOUCHERS PAYABLE", "refdate" => date("m/d/Y", strtotime($row->checkdate)), "refdoc" => "CHK#" . $row->checknumber, "refdesc" => "DV#" . $row->dvnumber, "debit" => $row->checkamount, "credit" => 0, "runbal" => 0]);
+                }
+            }
+        }
+
+        //-- Unique codes
+        $arrcdes = array();
+        $sort = array();
+
+        foreach ($arrdata as $data) {
+            if (!in_array($data["acctcode"], $arrcdes)) {
+                array_push($arrcdes, $data["acctcode"]);
+            }
+        }
+        sort($arrcdes);
+
+        //-- Sort according to code and transaction date
+        foreach ($arrdata as $k => $v) {
+            $sort["acctcode"][$k] = $v["acctcode"];
+            $sort["refdate"][$k] = $v["refdate"];
+        }
+
+        array_multisort($sort["acctcode"], SORT_ASC, $sort["refdate"], SORT_ASC, $arrdata);
+
+        $totaldr = 0;
+        $totalcr = 0;
+
+        foreach ($arrcdes as $head) {
+            $acctcode = trim($head);
+            $normal = "debit";
+            $acctdr = 0;
+            $acctcr = 0;
+            $left3 = intval(substr($acctcode, 0, 3));
+            $acctname = "";
+
+            //-- Normal balance
+            if ($left3 >= 200 && $left3 <= 400) {
+                $normal = "credit";
+            }
+
+            array_push($arrtb, ["acctcode" => $acctcode, "acctname" => "", "bbdr" => '-', "bbcr" => '-', "crjdr" => '-', "crjcr" => '-', "dvdr" => '-', "dvcr" => '-', "jvdr" => '-', "jvcr" => '-', "crbdr" => '-', "crbcr" => '-', "ebdr" => '-', "ebcr" => '-']);
+
+            foreach ($arrdata as $body) {
+                $disacctcde = $body['acctcode'];
+
+                if ($disacctcde == $acctcode) {
+                    $acctname = str_replace("?", "", $body['acctname']);
+                    $ref = substr($body['refdoc'], 0, 2);
+                    $debit = round(floatval($body['debit']), 2);
+                    $credit = round(floatval($body['credit']), 2);
+
+                    if ($ref == "DV") {
+                        for ($i = 0; $i < count($arrtb); $i++) {
+                            $arracctcode = trim($arrtb[$i]["acctcode"]);
+                            if ($arracctcode == $acctcode) {
+                                $newdr = round(floatval($arrtb[$i]["dvdr"]), 2) + $debit;
+                                $newcr = round(floatval($arrtb[$i]["dvcr"]), 2) + $credit;
+                                $arrtb[$i]["dvdr"] = ($newdr == 0) ? '-' : $newdr;
+                                $arrtb[$i]["dvcr"] = ($newcr == 0) ? '-' : $newcr;
+                                $arrtb[$i]["acctname"] = $acctname;
+                            }
+                        }
+                    } else if ($ref == "BB") {
+                        for ($i = 0; $i < count($arrtb); $i++) {
+                            $arracctcode = trim($arrtb[$i]["acctcode"]);
+                            if ($arracctcode == $acctcode) {
+                                $newdr = round(floatval($arrtb[$i]["bbdr"]), 2) + $debit;
+                                $newcr = round(floatval($arrtb[$i]["bbcr"]), 2) + $credit;
+                                $arrtb[$i]["bbdr"] = ($newdr == 0) ? '-' : $newdr;
+                                $arrtb[$i]["bbcr"] = ($newcr == 0) ? '-' : $newcr;
+                                $arrtb[$i]["acctname"] = $acctname;
+                            }
+                        }
+                    } else if ($ref == "JV") {
+                        for ($i = 0; $i < count($arrtb); $i++) {
+                            $arracctcode = trim($arrtb[$i]["acctcode"]);
+                            if ($arracctcode == $acctcode) {
+                                $newdr = round(floatval($arrtb[$i]["jvdr"]), 2) + $debit;
+                                $newcr = round(floatval($arrtb[$i]["jvcr"]), 2) + $credit;
+                                $arrtb[$i]["jvdr"] = ($newdr == 0) ? '-' : $newdr;
+                                $arrtb[$i]["jvcr"] = ($newcr == 0) ? '-' : $newcr;
+                                $arrtb[$i]["acctname"] = $acctname;
+                            }
+                        }
+                    } else if ($ref == "CH") {
+                        for ($i = 0; $i < count($arrtb); $i++) {
+                            $arracctcode = trim($arrtb[$i]["acctcode"]);
+                            if ($arracctcode == $acctcode) {
+                                $newdr = round(floatval($arrtb[$i]["crbdr"]), 2) + $debit;
+                                $newcr = round(floatval($arrtb[$i]["crbcr"]), 2) + $credit;
+                                $arrtb[$i]["crbdr"] = ($newdr == 0) ? '-' : $newdr;
+                                $arrtb[$i]["crbcr"] = ($newcr == 0) ? '-' : $newcr;
+                                $arrtb[$i]["acctname"] = $acctname;
+                            }
+                        }
+                    } else {
+                        for ($i = 0; $i < count($arrtb); $i++) {
+                            $arracctcode = trim($arrtb[$i]["acctcode"]);
+                            if ($arracctcode == $acctcode) {
+                                $newdr = round(floatval($arrtb[$i]["crjdr"]), 2) + $debit;
+                                $newcr = round(floatval($arrtb[$i]["crjcr"]), 2) + $credit;
+                                $arrtb[$i]["crjdr"] = ($newdr == 0) ? '-' : $newdr;
+                                $arrtb[$i]["crjcr"] = ($newcr == 0) ? '-' : $newcr;
+                                $arrtb[$i]["acctname"] = $acctname;
+                            }
+                        }
+                    }
+                    $acctdr += $debit;
+                    $acctcr += $credit;
+                }
+            }
+            //    if ($acctdr!=0 || $acctcr!=0){
+            if ($acctdr > $acctcr) {
+                $netcr = 0;
+                $netdr = $acctdr - $acctcr;
+            } else {
+                $netcr = $acctcr - $acctdr;
+                $netdr = 0;
+            }
+            $totaldr += $netdr;
+            $totalcr += $netcr;
+            //    }
+        }
+
+        $data = ['brname' => $brname, 'draft' => $draft, 'totaldr' => $totaldr, 'totalcr' => $totalcr, 'alldata' => $arrtb];
+        return response()->json($data);
+    }
+
+    public function MortuaryTrialBalance(Request $request)
+    {
+        set_time_limit(0);
+        $brcode = $request->brcode;
+        $dfrom = Carbon::parse($request->datefrom);
+        $dto = Carbon::parse($request->dateto);
+
+        $startdate = $dfrom->startOfMonth()->format('m/d/Y');
+        $nextmonth = Carbon::parse($startdate)->addMonth()->startOfMonth()->format('m/d/Y');
+        $enddate = Carbon::parse($nextmonth)->subDay()->format('m/d/Y');
+        $leftdate = substr($startdate, 0, 5);
+
+        $prevmonth = Carbon::parse($startdate)->subMonth()->format('m/d/Y');
+        $nextmonth1 = Carbon::parse($prevmonth)->addMonth()->format('m/d/Y');
+        $prevmonth1 = Carbon::parse($nextmonth1)->subDay()->format('m/d/Y');
+        $prevyear = date("Y", strtotime("-1 month", strtotime($startdate)));
+        $prevmm = date("m", strtotime("-1 month", strtotime($startdate)));
+        $leftdate1 = substr($prevmonth, 0, 5);
+        $startyear = Carbon::create($dfrom->year, 1, 1)->format('Y');
+
+        $dfrom = $startdate;
+        $dto = $enddate;
+        $draft = "";
+
+        $arrcrj = array();
+        $arrdata = array();
+        $arrtb = array();
+
+        //--Location
+
+        $getbr = DB::connection('mortuary')
+            ->table('lbMortUsers')
+            ->select('brloc')
+            ->where('brcode', '=', $brcode)
+            ->first();
+        $brname = strtoupper(trim($getbr->brloc));
+
+        //-- Previous Month must be posted
+        $chk = DB::connection('mortuary')
+            ->table('fin_tbl_gltrans')
+            ->select('posted')
+            ->whereBetween('refdate', [$prevmonth, $prevmonth1])
+            ->where('brcode', '=', $brcode)
+            ->where('posted', '=', 1)
+            ->first();
+
+        // if (empty($chk)) {
+        //     if ($brcode == "902" && $prevmonth <= "2020-02-01") {} else {
+        //         return response()->json("No posted data from previous month!");
+        //     }
+        // }
+
+        //-- All accounts
+        $coa = DB::connection('mortuary')
+            ->table('lbCoA')
+            ->select('acctcode', 'acctname')
+            ->orderBy('acctcode')
+            ->get();
+
+        $chkposted = DB::connection('mortuary')
+            ->table('fin_tbl_gltrans')
+            ->select('posted')
+            ->whereBetween('refdate', [$startdate, $enddate])
+            ->where('brcode', '=', $brcode)
+            ->where('posted', '=', 1)
+            ->first();
+
+        $posted = (empty($chkposted)) ? '0' : intval($chkposted->posted);
+
+        if ($posted == 0) {
+            // DB::connection('mortuary')
+            //     ->table('fin_tbl_gl')
+            //     ->where('brcode', '=', $brcode)
+            //     ->where('begbaldate', '=', $nextmonth)
+            //     ->delete();
+            $draft = "(DRAFT ONLY)";
+        }
+
+        $chk2 = DB::connection('mortuary')
+            ->table('fin_tbl_gltrans')
+            ->whereBetween('refdate', [$startdate, $enddate])
+            ->where('brcode', '=', $brcode)
+            ->get();
+
+        if (count($chk2) <= 0) {
+            $query = DB::connection('mortuary')
+                ->table('fin_tbl_gl')
+                ->where('brcode', '=', $brcode)
+                ->whereBetween('begbaldate', [$prevmonth, $prevmonth1])
+                ->get();
+
+            foreach ($query as $row) {
+                $acde = trim($row->acctcode);
+                $arr = explode(" ", $acde);
+                $prefix = $arr[0];
+                $brcde = trim($row->brcode);
+                $idr = round(floatval($row->debit), 2);
+                $icr = round(floatval($row->credit), 2);
+
+                $sum = DB::connection('mortuary')
+                    ->table('fin_tbl_gltrans')
+                    ->select(DB::raw("SUM(debit) as debit"), DB::raw("SUM(credit) as credit"))
+                    ->where('brcode', '=', $brcode)
+                    ->where('acctcode', '=', $acde)
+                    ->whereBetween('refdate', [$prevmonth, $prevmonth1])
+                    ->get();
+
+                if (count($sum) <= 0) {
+                    $dr = 0;
+                    $cr = 0;
+                } else {
+                    $dr = round(floatval($sum[0]->debit), 2);
+                    $cr = round(floatval($sum[0]->credit), 2);
+                }
+
+                if ($leftdate1 == "01/01" && intval($prefix) >= 400) {
+                    $idr = 0;
+                    $icr = 0;
+                }
+
+                $newdr = $idr + $dr;
+                $newcr = $icr + $cr;
+
+                if ($newdr > $newcr) {
+                    $newdr -= $newcr;
+                    $newcr = 0;
+                } else if ($newcr > $newdr) {
+                    $newcr -= $newdr;
+                    $newdr = 0;
+                } else {
+                    $newcr = 0;
+                    $newdr = 0;
+                }
+
+                $chkme = DB::connection('mortuary')
+                    ->table('fin_tbl_gl')
+                    ->where('brcode', '=', $brcode)
+                    ->where('acctcode', '=', $acde)
+                    ->where('begbaldate', '=', $startdate)
+                    ->get();
+
+                if (count($chkme) <= 0) {
+                    // DB::connection('mortuary')
+                    //     ->table('fin_tbl_gl')
+                    //     ->create([
+                    //         'brcode' => $brcode,
+                    //         'acctcode' => $acde,
+                    //         'debit' => $newdr,
+                    //         'credit' => $newcr,
+                    //         'begbaldate' => $startdate,
+                    //     ]);
+                }
+            }
+        }
+        foreach ($coa as $row) {
+            $acctcode = trim($row->acctcode);
+            $acctname = trim($row->acctname);
+            $normal = "debit";
+            $left3 = intval(substr($acctcode, 0, 3));
+
+            //-- Normal balance
+            if ($left3 >= 200 && $left3 <= 400) {
+                $normal = "credit";
+            }
+
+            //-- Beginning Balances
+            $bb = DB::connection('mortuary')
+                ->table('fin_tbl_gl')
+                ->select('debit', 'credit')
+                ->where('brcode', '=', $brcode)
+                ->where('acctcode', '=', $acctcode)
+                ->whereBetween('begbaldate', [$startdate, $enddate])
+                ->first();
+
+            $begbaldr = 0;
+            $begbalcr = 0;
+
+            if (!empty($bb) || !is_null($bb)) {
+                $begbaldr = round(floatval($bb->debit), 2);
+                $begbalcr = round(floatval($bb->credit), 2);
+            }
+
+            if ($leftdate == "01/01") {
+                if ($acctcode == '300 700') {
+                    $tcumulative = $begbaldr - $begbalcr;
+
+                    //-- CUMULATIVE SHARING BEGINNING FOR THE YEAR
+                    $cs = DB::connection('mortuary')
+                        ->table('fin_cummulative_sharing')
+                        ->select('actual_fromIS')
+                        ->where('brcode', '=', $brcode)
+                        ->whereYear('cutoffdate', $prevyear)
+                        ->orderBy('uid', 'desc')
+                        ->first();
+
+                    $begbaldr = 0;
+                    if ($prevyear > 2020) {
+                        $begbalcr = (empty($cs)) ? $begbalcr : floatval($cs->actual_fromIS - $tcumulative);
+                    }
+                }
+                if (intval(substr($acctcode, 0, 3)) >= 400) {
+                    $begbaldr = 0;
+                    $begbalcr = 0;
+                }
+            }
+            if ($normal == "debit") {
+                $begbal = $begbaldr - $begbalcr;
+            }
+            if ($normal == "credit") {
+                $begbal = $begbalcr - $begbaldr;
+            }
+
+            array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => $startdate, "refdoc" => "BB", "refdesc" => "BEGINNING BALANCE", "debit" => $begbaldr, "credit" => $begbalcr, "runbal" => $begbal]);
+
+            //-- SJ
+            $sj = DB::connection('mortuary')
+                ->table('tbl_tSjBody')
+                ->select('acctcode', 'acctname', DB::raw("SUM(debit) as dr"), DB::raw("SUM(debit) as cr"))
+                ->where('brcode', '=', $brcode)
+                ->where('acctcode', '=', $acctcode)
+                ->whereDate('datefrom', $dfrom)
+                ->whereDate('dateto', $dto)
+                ->groupBy('acctcode', 'acctname')
+                ->get();
+
+            //-- DV
+            $dv = DVHead::select('tDvBody.dvnumber', 'tDvBody.acctcode', 'tDvBody.acctname', 'tDvBody.debit', 'tDvBody.credit', 'tDvHead.dvdate', 'tDvHead.particulars')
+                ->leftJoin('tDvBody', function ($join) {
+                    $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                        ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+                })->where('tDvHead.brcode', '=', $brcode)
+                ->where('posted', '<', 2)
+                ->where('cancelled', '=', 0)
+                ->whereBetween('tDvHead.dvdate', [$dfrom, $dto])
+                ->where('tDvBody.acctcode', '=', $acctcode)
+                ->orderBy('tDvHead.dvdate')
+                ->orderBy('tDvHead.dvnumber')
+                ->get();
+
+            //-- JV
+            $jv = tJvDvHead::select('tJvDvHead.jvnumber', 'bookdate', 'particulars', 'tJvDvBody.debit', 'tJvDvBody.credit')
+                ->leftJoin('tjvdvbody', function ($join) {
+                    $join->on('tJvDvHead.brcode', '=', 'tJvDvBody.brcode')
+                        ->on('tJvDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+                })->where('tJvDvHead.brcode', '=', $brcode)
+                ->where('posted', '<', 2)
+                ->where('cancelled', '=', 0)
+                ->whereBetween('bookdate', [$dfrom, $dto])
+                ->where('acctcode', '=', $acctcode)
+                ->orderBy('bookdate')
+                ->orderBy('tJvDvHead.jvnumber')
+                ->get();
+
+            //-- CRB
+            $crb = DB::connection('sqlsrv')
+                ->table('tdvchkdata')
+                ->select('tdvchkdata.bank', 'checkdate', 'checknumber', 'checkamount', 'payee', 'acctcode', 'dvnumber', 'cancelledfrom', 'cancelledon', 'checkstatus')
+                ->leftJoin('tChckBook', function ($join) {
+                    $join->on('tdvchkdata.brcode', '=', 'tChckBook.brcode')
+                        ->on('tdvchkdata.bank', '=', 'tChckBook.bankname');
+                })
+                ->where('tdvchkdata.brcode', '=', $brcode)
+                ->whereBetween('checkdate', [$dfrom, $dto])
+                ->where('acctcode', '=', $acctcode)
+                ->orderBy('checkdate')
+                ->orderBy('checknumber')
+                ->get();
+
+            //-- SJ data
+            if (count($sj) > 0) {
+                foreach ($sj as $row) {
+                    array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => "", "refdoc" => "SJ#", "refdesc" => "Sales Journal", "debit" => $row->dr, "credit" => $row->cr, "runbal" => 0]);
+
+                    if ($acctcode == "100 200-01" && $row->dr > 0) {
+                        $referral_entry = floatval($row->dr * 0.20);
+
+                        array_push($arrdata, ["acctcode" => "500 100-55", "acctname" => "REFERRAL EXPENSE", "refdate" => "", "refdoc" => "SJ#", "refdesc" => "Sales Journal", "debit" => $referral_entry, "credit" => 0, "runbal" => 0]);
+
+                        array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => "", "refdoc" => "SJ#", "refdesc" => "Sales Journal", "debit" => 0, "credit" => $referral_entry, "runbal" => 0]);
+                    }
+                }
+            }
+
+            //-- CRJ
+            foreach ($arrcrj as $row) {
+                $disacctcde = trim($row['acctcode']);
+                if ($disacctcde == $acctcode) {
+                    array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => $row['refdate'], "refdoc" => $row['refdoc'], "refdesc" => $row['refdesc'], "debit" => $row['debit'], "credit" => $row['credit'], "runbal" => 0]);
+                }
+            }
+
+            //-- DV data
+            if (count($dv) > 0) {
+                foreach ($dv as $row) {
+                    array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => date("m/d/Y", strtotime($row->dvdate)), "refdoc" => "DV#" . $row->dvnumber, "refdesc" => $row->particulars, "debit" => $row->debit, "credit" => $row->credit, "runbal" => 0]);
+                }
+            }
+
+            //-- JV data
+            if (count($jv) > 0) {
+                foreach ($jv as $row) {
+                    array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => date("m/d/Y", strtotime($row->bookdate)), "refdoc" => "JV#" . $row->jvnumber, "refdesc" => $row->particulars, "debit" => $row->debit, "credit" => $row->credit, "runbal" => 0]);
+                }
+            }
+
+            //-- CRB
+            if (count($crb) > 0) {
+                foreach ($crb as $row) {
+                    $chkstat = intval($row->checkstatus);
+                    $cancelledon = is_null($row->cancelledon) ? date("m/d/Y", strtotime("1/1/2999")) : date("m/d/Y", strtotime($row->cancelledon));
+                    $cancelfrom = is_null($row->cancelledfrom) ? "" : strtolower(trim($row->cancelledfrom));
+
+                    if ($chkstat > 2 && $cancelfrom != "jv") {
+                        continue;
+                    }
+
+                    //-- Expense / Payment
+                    array_push($arrdata, ["acctcode" => $acctcode, "acctname" => $acctname, "refdate" => date("m/d/Y", strtotime($row->checkdate)), "refdoc" => "CHK#" . $row->checknumber, "refdesc" => $row->payee, "debit" => 0, "credit" => $row->checkamount, "runbal" => 0]);
+                    //-- Vouchers Payable
+                    array_push($arrdata, ["acctcode" => "200 100", "acctname" => "VOUCHERS PAYABLE", "refdate" => date("m/d/Y", strtotime($row->checkdate)), "refdoc" => "CHK#" . $row->checknumber, "refdesc" => "DV#" . $row->dvnumber, "debit" => $row->checkamount, "credit" => 0, "runbal" => 0]);
+                }
+            }
+        }
+
+        //-- Unique codes
+        $arrcdes = array();
+        foreach ($arrdata as $data) {
+            if (!in_array($data["acctcode"], $arrcdes)) {
+                array_push($arrcdes, $data["acctcode"]);
+            }
+        }
+        sort($arrcdes);
+
+        //-- Sort according to code and transaction date
+        $sort = array();
+        foreach ($arrdata as $k => $v) {
+            $sort["acctcode"][$k] = $v["acctcode"];
+            $sort["refdate"][$k] = $v["refdate"];
+        }
+        array_multisort($sort["acctcode"], SORT_ASC, $sort["refdate"], SORT_ASC, $arrdata);
+
+        $totaldr = 0;
+        $totalcr = 0;
+
+        foreach ($arrcdes as $head) {
+            $acctcode = trim($head);
+            $normal = "debit";
+            $acctdr = 0;
+            $acctcr = 0;
+            $left3 = intval(substr($acctcode, 0, 3));
+            $acctname = "";
+
+            //-- Normal balance
+            if ($left3 >= 200 && $left3 <= 400) {
+                $normal = "credit";
+            }
+
+            array_push($arrtb, ["acctcode" => $acctcode, "acctname" => "", "bbdr" => '-', "bbcr" => '-', "sjdr" => '-', "sjcr" => '-', "crjdr" => '-', "crjcr" => '-', "dvdr" => '-', "dvcr" => '-', "jvdr" => '-', "jvcr" => '-', "crbdr" => '-', "crbcr" => '-', "ebdr" => '-', "ebcr" => '-']);
+
+            foreach ($arrdata as $body) {
+                $disacctcde = $body['acctcode'];
+                if ($disacctcde == $acctcode) {
+                    $acctname = str_replace("?", "", $body['acctname']);
+                    $ref = substr($body['refdoc'], 0, 2);
+                    $debit = round(floatval($body['debit']), 2);
+                    $credit = round(floatval($body['credit']), 2);
+
+                    if ($ref == "SJ") {
+                        for ($i = 0; $i < count($arrtb); $i++) {
+                            $arracctcode = trim($arrtb[$i]["acctcode"]);
+                            if ($arracctcode == $acctcode) {
+                                $newdr = round(floatval($arrtb[$i]["sjdr"]), 2) + $debit;
+                                $newcr = round(floatval($arrtb[$i]["sjcr"]), 2) + $credit;
+                                $arrtb[$i]["sjdr"] = ($newdr == 0) ? '-' : $newdr;
+                                $arrtb[$i]["sjcr"] = ($newcr == 0) ? '-' : $newcr;
+                                $arrtb[$i]["acctname"] = $acctname;
+                            }
+                        }
+                    } else if ($ref == "DV") {
+                        for ($i = 0; $i < count($arrtb); $i++) {
+                            $arracctcode = trim($arrtb[$i]["acctcode"]);
+                            if ($arracctcode == $acctcode) {
+                                $newdr = round(floatval($arrtb[$i]["dvdr"]), 2) + $debit;
+                                $newcr = round(floatval($arrtb[$i]["dvcr"]), 2) + $credit;
+                                $arrtb[$i]["dvdr"] = ($newdr == 0) ? '-' : $newdr;
+                                $arrtb[$i]["dvcr"] = ($newcr == 0) ? '-' : $newcr;
+                                $arrtb[$i]["acctname"] = $acctname;
+                            }
+                        }
+                    } else if ($ref == "BB") {
+                        for ($i = 0; $i < count($arrtb); $i++) {
+                            $arracctcode = trim($arrtb[$i]["acctcode"]);
+                            if ($arracctcode == $acctcode) {
+                                $newdr = round(floatval($arrtb[$i]["bbdr"]), 2) + $debit;
+                                $newcr = round(floatval($arrtb[$i]["bbcr"]), 2) + $credit;
+                                $arrtb[$i]["bbdr"] = ($newdr == 0) ? '-' : $newdr;
+                                $arrtb[$i]["bbcr"] = ($newcr == 0) ? '-' : $newcr;
+                                $arrtb[$i]["acctname"] = $acctname;
+                            }
+                        }
+                    } else if ($ref == "JV") {
+                        for ($i = 0; $i < count($arrtb); $i++) {
+                            $arracctcode = trim($arrtb[$i]["acctcode"]);
+                            if ($arracctcode == $acctcode) {
+                                $newdr = round(floatval($arrtb[$i]["jvdr"]), 2) + $debit;
+                                $newcr = round(floatval($arrtb[$i]["jvcr"]), 2) + $credit;
+                                $arrtb[$i]["jvdr"] = ($newdr == 0) ? '-' : $newdr;
+                                $arrtb[$i]["jvcr"] = ($newcr == 0) ? '-' : $newcr;
+                                $arrtb[$i]["acctname"] = $acctname;
+                            }
+                        }
+                    } else {
+                        for ($i = 0; $i < count($arrtb); $i++) {
+                            $arracctcode = trim($arrtb[$i]["acctcode"]);
+                            if ($arracctcode == $acctcode) {
+                                $newdr = round(floatval($arrtb[$i]["crjdr"]), 2) + $debit;
+                                $newcr = round(floatval($arrtb[$i]["crjcr"]), 2) + $credit;
+                                $arrtb[$i]["crjdr"] = ($newdr == 0) ? '-' : $newdr;
+                                $arrtb[$i]["crjcr"] = ($newcr == 0) ? '-' : $newcr;
+                                $arrtb[$i]["acctname"] = $acctname;
+                            }
+                        }
+                    }
+                    $acctdr += $debit;
+                    $acctcr += $credit;
+                }
+            }
+            //    if ($acctdr!=0 || $acctcr!=0){
+            if ($acctdr > $acctcr) {
+                $netcr = 0;
+                $netdr = $acctdr - $acctcr;
+            } else {
+                $netcr = $acctcr - $acctdr;
+                $netdr = 0;
+            }
+            $totaldr += $netdr;
+            $totalcr += $netcr;
+            //    }
+        }
+
+        $data = ['brname' => $brname, 'draft' => $draft, 'totaldr' => $totaldr, 'totalcr' => $totalcr, 'alldata' => $arrtb];
+        return response()->json($data);
+    }
+
+    public function getDVSumWhereNotInDetail(object $data)
+    {
+
+        $dv_details = DVHead::select(DB::raw("SUM(tDvBody.debit) as debit"), DB::raw("SUM(tDvBody.credit) as credit"))
+            ->leftJoin('tDvBody', function ($join) {
+                $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                    ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+            })->where('tDvHead.dvnumber', '=', $data->dvnumber)
+            ->where('tDvHead.brcode', '=', $data->brcode)
+            ->whereNotIn('tDvHead.dvnumber', function ($query) use ($data) {
+                $query->select(DB::raw('DISTINCT dvnumber'))
+                    ->from('tdvbodydetail')
+                    ->where('brcode', $data->brcode)
+                    ->whereIn('dvnumber', function ($subQuery) use ($data) {
+                        $subQuery->select('dvnumber')
+                            ->from('tdvhead')
+                            ->where('cancelled', 0)
+                            ->where('brcode', $data->brcode)
+                            ->whereBetween('dvdate', [$data->date1, $data->date2]);
+                    });
+            })->first();
+
+        return (object) ['with_data' => !is_null($dv_details), 'debit' => $dv_details->debit, 'credit' => $dv_details->credit];
+    }
+
+    public function getDVSum(object $data)
+    {
+        $dv_details = DVHead::select(DB::raw("SUM(tdvbodydetail.debit) as debit"), DB::raw("SUM(tdvbodydetail.credit) as credit"))
+            ->leftJoin('tdvbodydetail', function ($join) {
+                $join->on('tDvHead.brcode', '=', 'tdvbodydetail.brcode')
+                    ->on('tDvHead.dvnumber', '=', 'tdvbodydetail.dvnumber');
+            })->where('tDvHead.brcode', '=', $data->brcode)
+            ->where('tdvhead.dvnumber', '=', $data->dvnumber)
+            ->first();
+
+        return (object) ['with_data' => !is_null($dv_details), 'debit' => $dv_details->debit, 'credit' => $dv_details->credit];
+    }
+
+    public function getJVSumWhereNotInDetail(object $data)
+    {
+
+        $details = tJvDvHead::select(DB::raw("SUM(tjvdvbody.debit) as debit"), DB::raw("SUM(tjvdvbody.credit) as credit"))
+            ->leftJoin('tjvdvbody', function ($join) {
+                $join->on('tjvdvhead.brcode', '=', 'tjvdvbody.brcode')
+                    ->on('tjvdvhead.jvnumber', '=', 'tjvdvbody.jvnumber');
+            })->where('tjvdvhead.jvnumber', '=', $data->jvnumber)
+            ->where('tjvdvhead.brcode', $data->brcode)
+            ->whereNotIn('tjvdvhead.jvnumber', function ($query) use ($data) {
+                $query->select(DB::raw('DISTINCT jvnumber'))
+                    ->from('tjvdvbodydetail')
+                    ->where('brcode', $data->brcode)
+                    ->whereIn('jvnumber', function ($subQuery) use ($data) {
+                        $subQuery->select('jvnumber')
+                            ->from('tjvdvhead')
+                            ->where('cancelled', 0)
+                            ->where('brcode', $data->brcode)
+                            ->whereBetween('bookdate', [$data->date1, $data->date2]);
+                    });
+            })->first();
+
+        return (object) ['debit' => $details->debit, 'credit' => $details->credit];
+    }
+
+    public function getJVSum(object $data)
+    {
+        $details = tJvDvHead::select(DB::raw("SUM(tjvdvbodydetail.debit) as debit"), DB::raw("SUM(tjvdvbodydetail.credit) as credit"))
+            ->leftJoin('tjvdvbodydetail', function ($join) {
+                $join->on('tjvdvhead.brcode', '=', 'tjvdvbodydetail.brcode')
+                    ->on('tjvdvhead.jvnumber', '=', 'tjvdvbodydetail.jvnumber');
+            })->where('tjvdvhead.jvnumber', '=', $data->jvnumber)
+            ->where('tjvdvhead.brcode', '=', $data->brcode)->first();
+
+        return (object) ['debit' => $details->debit, 'credit' => $details->credit];
+    }
+
+    public function getCRJData(object $data)
+    {
+        $details = tcrjhead::select('acctcode', 'acctname', 'debit', 'credit')
+            ->leftJoin('tcrjbody', function ($join) {
+                $join->on('tcrjhead.brcode', '=', 'tcrjbody.brcode')
+                    ->on('tcrjhead.crjnumber', '=', 'tcrjbody.crjnumber');
+            })->where('tcrjhead.brcode', '=', $data->brcode)
+            ->where('tcrjhead.datefrom', '=', $data->date1)
+            ->where('tcrjhead.dateto', '=', $data->date2)
+            ->get();
+
+        return (object) $details;
+    }
+
+    public function getSJData(object $data)
+    {
+        $details = tsjhead::select('acctcode', 'acctname', 'debit', 'credit')
+            ->leftJoin('tsjbody', function ($join) {
+                $join->on('tsjhead.brcode', '=', 'tsjbody.brcode')
+                    ->on('tsjhead.sjnumber', '=', 'tsjbody.sjnumber');
+            })->where('tsjhead.brcode', '=', $data->brcode)
+            ->where('tsjhead.datefrom', '=', $data->date1)
+            ->where('tsjhead.dateto', '=', $data->date2)
+            ->get();
+
+        return (object) $details;
+    }
+
+    public function unpost(Request $request)
+    {
+        $brcode = trim($request->brcode);
+        $trans = trim($request->trans);
+        $company = trim($request->company);
+        $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
+        $nextcutoffdate = Carbon::parse($cutoffdate)->addMonth()->startOfMonth()->format('Y-m-d');
+        $enddate = Carbon::parse($nextcutoffdate)->subDay()->format('Y-m-d');
+
+        if ($trans == 'unpost') {
+            if ($company == "CREMATORY") {
+                try {
+                    DB::transaction(function () use ($brcode, $nextcutoffdate, $cutoffdate) {
+                        // DB::connection('crematory')
+                        //     ->table('fin_tbl_gl')
+                        //     ->where('brcode', '=', $brcode)
+                        //     ->where('begbaldate', '>=', $nextcutoffdate)
+                        //     ->delete();
+
+                        // DB::connection('crematory')
+                        //     ->table('fin_tbl_gltrans')
+                        //     ->where('brcode', '=', $brcode)
+                        //     ->where('refdate', '>=', $cutoffdate)
+                        //     ->delete();
+                    });
+                    return response()->json(['message' => 'Branch code ' . $brcode . ' with cutoffdate ' . $cutoffdate . ' successfully unposted!']);
+                } catch (\Exception $e) {
+                    return response()->json(['message' => $e->getMessage()], 400);
+                }
+            } else if ($company == "MORTUARY") {
+                try {
+                    DB::transaction(function () use ($brcode, $nextcutoffdate, $cutoffdate) {
+                        // DB::connection('mortuary')
+                        //     ->table('fin_tbl_gl')
+                        //     ->where('brcode', '=', $brcode)
+                        //     ->where('begbaldate', '>=', $nextcutoffdate)
+                        //     ->delete();
+
+                        // DB::connection('mortuary')
+                        //     ->table('fin_tbl_gltrans')
+                        //     ->where('brcode', '=', $brcode)
+                        //     ->where('refdate', '>=', $cutoffdate)
+                        //     ->delete();
+                    });
+
+                    return response()->json(['message' => 'Branch code ' . $brcode . ' with cutoffdate ' . $cutoffdate . ' successfully unposted!']);
+                } catch (\Exception $e) {
+                    return response()->json(['message' => $e->getMessage()], 400);
+                }
+            } else {
+                try {
+                    DB::transaction(function () use ($brcode, $nextcutoffdate, $cutoffdate) {
+                        // DB::connection('sqlsrv')
+                        //     ->table('tfin_gl')
+                        //     ->where('brcode', '=', $brcode)
+                        //     ->where('cutoffdate', '=', $nextcutoffdate)
+                        //     ->update([
+                        //         'remarks' => '',
+                        //     ]);
+
+                        // DB::connection('sqlsrv')
+                        //     ->table('tfin_gltrans')
+                        //     ->where('brcode', '=', $brcode)
+                        //     ->where('cutoffdate', '=', $cutoffdate)
+                        //     ->update([
+                        //         'posted' => 0,
+                        //     ]);
+
+                        // DB::connection('sqlsrv')
+                        //     ->table('tfin_vp_sched')
+                        //     ->where('brcode', '=', $brcode)
+                        //     ->where('cutoffdate', '=', $cutoffdate)
+                        //     ->delete();
+                    });
+                    return response()->json(['message' => 'Branch code ' . $brcode . ' with cutoffdate ' . $cutoffdate . ' successfully unposted!']);
+                } catch (\Exception $e) {
+                    return response()->json(['message' => $e->getMessage()], 400);
+                }
+            }
+        }
+    }
+
+    public function print($brcode, $eoy, $datefrom, $dateto)
+    {
+        try {
+            // Passed data
+            $brcode = trim($brcode);
+            $eoy = trim($eoy);
+            $from = Carbon::parse($datefrom);
+            $to = Carbon::parse($dateto);
+
+            $date1 = $from->startOfMonth()->format("m/d/Y");
+            $date2 = $to->endOfMonth()->format("m/d/Y");
+            $date3 = date('m/d/Y', strtotime('-1 month', strtotime($date1)));
+            $month = $from->month;
+            $year = $from->year;
+            $exclude_jv = "";
+
+            $arr = array();
+            $newcoa = array();
+            $arr_err = array();
+            $array_details = array();
+
+            if ($brcode == "001") {
+                return "errorHead Office?";
+            }
+
+
+            //-- Update areaid if empty
+            $update = CRJHead::select('fin_tbl_crjhead.contractnumber', 'fin_tbl_crjhead.brcode', 'fin_tbl_crjhead.contractnumber', 'fin_tbl_crjlot_detail.areaid', 'fin_tbl_crjhead.ornumber')
+                ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.contractnumber', '=', 'fin_tbl_crjlot_detail.contractnumber')
+
+                ->where('fin_tbl_crjhead.brcode', '=', $brcode)
+                ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                ->where('fin_tbl_crjhead.contractnumber', '!=', "")
+                ->where('fin_tbl_crjlot_detail.areaid', '!=', "")
+                ->where(function ($query) {
+                    $query->whereNull('fin_tbl_crjhead.areaid')
+                        ->orWhere('fin_tbl_crjhead.areaid', '');
+                })
+                ->orderBy('fin_tbl_crjhead.contractnumber')
+                ->distinct()
+                ->limit(10) //hide limit
+                ->get();
+
+            if (count($update) > 0) {
+                foreach ($update as $recarea) {
+                    $xbrcode = trim($recarea->brcode);
+                    $xcontno = trim($recarea->contno);
+                    $xareaid = trim($recarea->areaid);
+                    $xornumber = trim($recarea->ornumber);
+
+                    // CRJHead::where(['brcode', '=', $xbrcode], ['contractnumber', '=', $xcontno], ['ornumber', '=', $xornumber])
+                    //->update([
+                    //     'areaid' => $xareaid,
+                    // ]);
+                }
+            }
+
+            //-- Previous month's transaction must be posted
+            if ($date1 != "01/01/2017") {
+                $exist = tfin_gl::where([['brcode', '=', $brcode], ['cutoffdate', '=', $date3]])->first();
+
+                if (empty($exist)) {
+                    $exist2 = tfin_gl::select('brcode')->where([['brcode', '=', $brcode], ['cutoffdate', '<', $date1]])->first();
+                    if (count($exist2) >= 0) {
+                        echo "~error: Previous month transactions not yet posted.";
+                        exit();
+                    }
+                }
+            }
+
+            //-- removing pre-posted record
+            $prepost = tfin_gltrans::select('posted')
+                ->where([['posted', '=', 1], ['brcode', '=', $brcode], ['cutoffdate', '=', $date1]])
+                ->first();
+
+            if (empty($prepost)) {
+                // tfin_gltrans::where([['brcode', $brcode], ['cutoffdate', $date1]])->delete();
+
+                $prepost_jv = "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+
+                // tJvDvHead::where('brcode', $brcode)
+                //     ->whereIn('jvnumber', $prepost_jv)
+                //     ->delete();
+
+                // tJvDvBody::where('brcode', $brcode)
+                //     ->whereIn('jvnumber', $prepost_jv)
+                //     ->delete();
+
+                // tJvDvBodyDetail::where('brcode', $brcode)
+                //     ->whereIn('jvnumber', $prepost_jv)
+                //     ->delete();
+            }
+
+            //-- Chart of Accounts
+            $coa = LBCoa::select('acctcode', 'acctname')->orderBy('acctcode')->distinct()->get();
+            $arr1 = [];
+
+            foreach ($coa as $row) {
+                $acctcode = trim($row->acctcode);
+                $acctname = trim($row->acctname);
+
+                $bb = tfin_gl::selectRaw('SUM(debit) as dr, SUM(credit) as cr')->where([
+                    ['brcode', $brcode],
+                    ['cutoffdate', $date1],
+                    ['acctcode', $acctcode],
+                ])->get();
+
+                if (count($bb) > 0) {
+                    $dr = is_null($bb[0]->dr) ? 0 : round(floatval($bb[0]->dr), 2);
+                    $cr = is_null($bb[0]->cr) ? 0 : round(floatval($bb[0]->cr), 2);
+
+                    if ($month == 1) {
+                        //not used
+                        // $xacctcode = intval(substr($acctcode, 0, 2));
+                        // $yacctcode = intval(substr($acctcode, 0, 4));
+
+                        $aacctcode = trim(substr($acctcode, 0, 7));
+                        $bacctcode = trim(substr($acctcode, 0, 8));
+                        $prev_year = intval($year - 1);
+                        $myjv = $prev_year . "-12";
+                        $date3 = $prev_year . "-12-1";
+
+                        if ($aacctcode == '100 900' || $bacctcode == '200 1000') {
+
+                            $ownjv = $prev_year . "-12-204";
+                            $adv = tJvDvBody::selectRaw('SUM(debit) as adr, SUM(credit) as acr')->where([
+                                ['brcode', $brcode],
+                                ['jvnumber', $ownjv],
+                                ['acctcode', $acctcode],
+                            ])->get();
+
+                            if (count($adv) > 0) {
+                                $dr += is_null($adv->adr) ? 0 : round(floatval($adv->adr), 2);
+                                $cr += is_null($adv->acr) ? 0 : round(floatval($adv->acr), 2);
+                            }
+                        }
+
+                        if ($aacctcode == '300 700') {
+                            $ownjv2 = $prev_year . "-12-203";
+                            $ownjv3 = $prev_year . "-12-204";
+
+                            if ($brcode == "018" || $brcode == "002" || $brcode == "019") {
+                                $adv = tJvDvBody::selectRaw('SUM(debit) as adr, SUM(credit) as acr')->where([
+                                    ['brcode', $brcode],
+                                    ['acctcode', $aacctcode],
+                                ])->whereIn('jvnumber', [$ownjv3, $ownjv2])
+                                    ->get();
+
+                                if (count($adv) > 0) {
+                                    $deb = is_null($adv->adr) ? 0 : round(floatval($adv->adr), 2);
+                                    $cre = is_null($adv->acr) ? 0 : round(floatval($adv->acr), 2);
+
+                                    $deb = $deb - $cre;
+                                    $dr += $deb;
+                                    $cr += $deb;
+                                }
+                                $adv = null;
+                            } else {
+                                $adv = tJvDvBody::selectRaw('SUM(debit) as adr, SUM(credit) as acr')->where([
+                                    ['brcode', $brcode],
+                                    ['jvnumber', $ownjv2],
+                                    ['acctcode', $aacctcode],
+                                ])->get();
+
+                                if (count($adv) > 0) {
+                                    $deb = is_null($adv->adr) ? 0 : round(floatval($adv->adr), 2);
+                                    $cre = is_null($adv->acr) ? 0 : round(floatval($adv->acr), 2);
+
+                                    if ($deb > 0) {
+                                        $cre -= $deb;
+                                        $deb = 0;
+                                    }
+                                    $dr += $deb;
+                                    $cr += $cre;
+                                }
+                            }
+                        }
+                    }
+                    array_push($arr1, ["acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => $dr, "credit" => $cr]);
+                } else {
+                    array_push($arr1, ["acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => 0, "credit" => 0]);
+                }
+            }
+            array_push($array_details, ["type" => "coa", "data" => $arr1]);
+
+            // -- Check for disbalanced entries
+            // -- DV
+            $chk = DVHead::select('brcode', 'dvnumber')->where([
+                ['cancelled', 0],
+                ['brcode', $brcode],
+            ])->whereBetween('dvdate', [$date1, $date2])
+                ->orderBy('dvnumber')
+                ->distinct()
+                ->get();
+
+            foreach ($chk as $row) {
+                if (!is_null($row->dvnumber)) {
+                    $row->date1 = $date1;
+                    $row->date2 = $date2;
+                    $sum_of_dv_not_in_detail = $this->getDVSumWhereNotInDetail($row);
+                    $sum_of_dv = $this->getDVSum($row);
+
+                    //not detailed
+                    if ($sum_of_dv_not_in_detail->with_data) {
+                        array_push($arr_err, [
+                            'chkno' => "DV# " . $row->dvnumber,
+                            "from" => "dvbody",
+                            "debit" => round(floatval($sum_of_dv_not_in_detail->debit)),
+                            "credit" => round(floatval($sum_of_dv_not_in_detail->credit)),
+                        ]);
+
+                        if (round($sum_of_dv_not_in_detail->debit, 2) != round($sum_of_dv_not_in_detail->credit, 2)) {
+                            echo json_encode($arr_err);
+                            exit();
+                        }
+                    }
+
+                    //not detailed
+                    if ($sum_of_dv->with_data) {
+                        array_push($arr_err, [
+                            'chkno' => "DV# " . $row->dvnumber,
+                            "from" => "dvbody",
+                            "debit" => round(floatval($sum_of_dv->debit)),
+                            "credit" => round(floatval($sum_of_dv->credit)),
+                        ]);
+
+                        if (round($sum_of_dv->debit, 2) != round($sum_of_dv->credit, 2)) {
+                            echo json_encode($arr_err);
+                            exit();
+                        }
+                    }
+                }
+            }
+
+            //-- JV
+            $check_jv = tJvDvHead::select('jvnumber', 'brcode')->where([
+                ['cancelled', '=', 0],
+                ['brcode', $brcode],
+            ])->whereBetween('bookdate', [$date1, $date2])
+                ->orderBy('jvnumber')
+                ->distinct()
+                ->get();
+
+            foreach ($check_jv as $jv) {
+                if (!is_null($jv->jvnumber)) {
+                    $jv->date1 = $date1;
+                    $jv->date2 = $date2;
+                    $sum_of_jv_not_in_detail = $this->getJVSumWhereNotInDetail($jv);
+                    $sum_of_jv = $this->getJVSum($jv);
+
+                    array_push($arr_err, ['chkno' => "JV# " . $jv->jvnumber, "from" => "jvdvbody", "debit" => $sum_of_jv_not_in_detail->debit, "credit" => $sum_of_jv_not_in_detail->credit]);
+
+                    if (round($sum_of_jv_not_in_detail->debit, 2) != round($sum_of_jv_not_in_detail->credit, 2)) {
+                        echo json_encode($arr_err);
+                        exit();
+                    }
+
+                    array_push($arr_err, ['chkno' => "JV# " . $jv->jvnumber, "from" => "jvdvbodydetail", "debit" => $sum_of_jv->debit, "credit" => $sum_of_jv->credit]);
+
+                    if (round($sum_of_jv->debit, 2) != round($sum_of_jv->credit, 2)) {
+                        if ($sum_of_jv->debit == 0) {
+                            $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit')
+                                ->where([
+                                    ['debit', '=', 0],
+                                    ['brcode', '=', $brcode],
+                                    ['jvnumber', '=', $jv->jvnumber],
+                                ])->first();
+
+                            $data_to_insert = (array)
+                            [
+                                'brcode' => $brcode,
+                                'jvnumber' => $jv->jvnumber,
+                                'taxpayer' => " ",
+                                'tin' => " ",
+                                'gross' => 0,
+                            ];
+
+                            // tJvDvBodyDetail::create($data_to_insert + [
+                            //     'acctcode' => $bal->acctcode, 'acctname' => $bal->acctname,
+                            //     'debit' => round(floatval($bal->debit)),
+                            //     'credit' => round(floatval($bal->credit)),
+                            // ]);
+                        }
+
+                        if ($sum_of_jv->credit == 0) {
+                            // tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit', )
+                            //     ->where('credit', '=', 0)
+                            //     ->where('brcode', '=', $brcode)
+                            //     ->where('jvnumber', '=', $jv->jvnumber)
+                            //     ->first();
+
+                            // tJvDvBodyDetail::create($data_to_insert + [
+                            //     'acctcode' => $bal->acctcode, 'acctname' => $bal->acctname,
+                            //     'debit' => round(floatval($bal->debit)),
+                            //     'credit' => round(floatval($bal->credit)),
+                            // ]);
+                        }
+                        if ($sum_of_jv->debit != 0 && $sum_of_jv->credit != 0) {
+                            echo json_encode($arr_err);
+                            exit();
+                        }
+                    }
+                }
+            }
+
+            //-- DV
+            //-- 1
+            $dv1 = DVHead::select('tDvHead.dvnumber', 'tDvHead.cancelled', 'tDvHead.canceldate', 'tDvBody.acctcode', 'tDvBody.acctname', 'tDvBody.debit', 'tDvBody.credit')
+                ->leftJoin('tDvBody', function ($join) {
+                    $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                        ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+                })->where('tDvHead.brcode', '=', $brcode)
+                ->whereBetween('dvdate', [$date1, $date2])
+                ->where('tDvHead.dvnumber', '!=', '')
+                ->whereNotIn('tDvHead.dvnumber', function ($query) use ($brcode, $date1, $date2) {
+                    $query->select(DB::raw('DISTINCT dvnumber'))
+                        ->from('tdvbodydetail')
+                        ->where('brcode', $brcode)
+                        ->whereIn('dvnumber', function ($subQuery) use ($brcode, $date1, $date2) {
+                            $subQuery->select('dvnumber')
+                                ->from('tdvhead')
+                                ->where('brcode', $brcode)
+                                ->whereBetween('dvdate', [$date1, $date2]);
+                        });
+                })->orderBy('tDvBody.acctcode')
+                ->get();
+
+            $arr = [];
+            if (!empty($dv1)) {
+                foreach ($dv1 as $row) {
+                    if (intval($row->cancelled == 1) && is_null($row->canceldate)) {
+                        continue;
+                    }
+
+                    $canceldate = date("m/d/Y", strtotime($row->canceldate));
+                    if (intval($row->cancelled == 1) && $canceldate >= $date1 && $canceldate <= $date2) {
+                        continue;
+                    }
+
+                    if ($row->debit != 0 || $row->credit != 0) {
+                        array_push($arr, ["dvno" => $row->dvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                    }
+                }
+                array_push($array_details, ["type" => "dv1", "data" => $arr]);
+            }
+
+            //-- 2
+            $dv2 = DVHead::select('tDvHead.dvnumber', 'tDvHead.cancelled', 'tDvHead.canceldate', 'tdvbodydetail.debit', 'tdvbodydetail.credit', 'tdvbodydetail.acctcode', 'tdvbodydetail.acctname')
+                ->leftJoin('tdvbodydetail', function ($join) {
+                    $join->on('tDvHead.brcode', '=', 'tdvbodydetail.brcode')
+                        ->on('tDvHead.dvnumber', '=', 'tdvbodydetail.dvnumber');
+                })->where('tDvHead.brcode', '=', $brcode)
+                ->whereBetween('dvdate', [$date1, $date2])
+                ->get();
+
+            $arr = [];
+            if (!empty($dv2)) {
+                foreach ($dv2 as $row) {
+                    if (!is_null($row->dvnumber)) {
+                        if (intval($row->cancelled == 1) && is_null($row->canceldate)) {
+                            continue;
+                        }
+
+                        $canceldate = date("m/d/Y", strtotime($row->canceldate));
+                        if (intval($row->cancelled == 1) && $canceldate >= $date1 && $canceldate <= $date2) {
+                            continue;
+                        }
+
+                        if ($row->debit != 0 || $row->credit != 0) {
+                            array_push($arr, ["dvno" => $row->dvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                        }
+                    }
+                }
+            }
+            array_push($array_details, ["type" => "dv2", "data" => $arr]);
+
+            //-- JV1
+            $arr = [];
+            if ($month == 12 && $eoy == "no1") { //-- Exclude final jv (for closing of IS entries)
+                $exclude_jv = "'" . $year . "-12-204'";
+            } else if ($month == 12 && $eoy == "no") { //-- Exclude final jv (for closing of IS entries)
+                if ($year <= 2017) {
+                    if ($brcode == "010") {
+                        $exclude_jv = "'" . $year . "-12-58', '" . $year . "-12-59', '" . $year . "-12-60'";
+                    } else {
+                        $exclude_jv = "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+                    }
+                } else {
+                    $exclude_jv = "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+                }
+            } else {
+                $exclude_jv = "'1901-01-01'";
+            }
+
+            //-- 1
+            $jv = tJvDvHead::select('tJvDvHead.brcode', 'tJvDvHead.jvnumber', 'tJvDvHead.bookdate', 'tJvDvHead.cancelled', 'tJvDvBody.acctcode', 'tJvDvBody.acctname', 'tJvDvBody.debit', 'tJvDvBody.credit')
+                ->leftJoin('tJvDvBody', function ($join) {
+                    $join->on('tJvDvHead.brcode', '=', 'tJvDvBody.brcode')
+                        ->on('tJvDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+                })->where('tJvDvHead.cancelled', 0)
+                ->where('tJvDvHead.brcode', $brcode)
+                ->whereBetween('tJvDvHead.bookdate', [$date1, $date2])
+                ->whereNotIn('tJvDvHead.jvnumber', function ($subQuery) use ($brcode) {
+                    $subQuery->select('jvnumber')
+                        ->from('tJvDvBodyDetail')
+                        ->where('brcode', $brcode);
+                })
+                ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
+                ->limit(10) //remove limit
+                ->get();
+
+            $arr = [];
+            foreach ($jv as $row) {
+                if (!is_null($row->jvnumber)) {
+                    array_push($arr, ["jvno" => $row->jvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                }
+            }
+
+            array_push($array_details, ["type" => "jv1", "data" => $arr]);
+
+            //-- 2
+            $arr = [];
+            $jvdv2 = tJvDvHead::select('tJvDvHead.brcode', 'tJvDvHead.jvnumber', 'tJvDvHead.bookdate', 'tJvDvHead.cancelled', 'tJvDvBodyDetail.acctcode', 'tJvDvBodyDetail.acctname', 'tJvDvBodyDetail.debit', 'tJvDvBodyDetail.credit')
+                ->leftJoin('tJvDvBodyDetail', function ($join) {
+                    $join->on('tJvDvHead.brcode', '=', 'tJvDvBodyDetail.brcode')
+                        ->on('tJvDvHead.jvnumber', '=', 'tJvDvBodyDetail.jvnumber');
+                })
+                ->where('tJvDvHead.cancelled', 0)
+                ->where('tJvDvHead.brcode', $brcode)
+                ->whereBetween('tJvDvHead.bookdate', [$date1, $date2])
+                ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
+                ->get();
+
+            foreach ($jvdv2 as $row) {
+                if (!is_null($row->jvnumber)) {
+                    if ($row->debit != 0 || $row->credit != 0) {
+                        array_push($arr, ["jvno" => $row->jvnumber, "acctcode" => $row->acctcode, "acctname" => $row->acctname, "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                    }
+                }
+            }
+            array_push($array_details, ["type" => "jv2", "data" => $arr]);
+
+            //-- CRB
+            if ($brcode == "011") {
+                $crb = DVCheckData::select('bankname', 'acctcode', 'checkdate', 'checknumber', 'checkamount', 'checkstatus', 'cancelledfrom')
+                    ->leftJoin('tchckbook', function ($join) {
+                        $join->on('tdvchkdata.bank', '=', 'tchckbook.bankname')
+                            ->on('tdvchkdata.brcode', '=', 'tchckbook.brcode');
+                    })->whereIn('tdvchkdata.brcode', [$brcode, '001'])
+                    ->whereBetween('checkdate', [$date1, $date2])
+                    ->get();
+            } else {
+                $crb = DVCheckData::select('bankname', 'acctcode', 'checkdate', 'checknumber', 'checkamount', 'checkstatus', 'cancelledfrom')
+                    ->leftJoin('tchckbook', function ($join) {
+                        $join->on('tdvchkdata.bank', '=', 'tchckbook.bankname')
+                            ->on('tdvchkdata.brcode', '=', 'tchckbook.brcode');
+                    })->where('tdvchkdata.brcode', '=', $brcode)
+                    ->whereBetween('checkdate', [$date1, $date2])
+                    ->get();
+            }
+
+            $arr = [];
+            $totalcrbdr = 0;
+
+            foreach ($crb as $row) {
+                $insertme = "yes";
+
+                if ($row->checkstatus > 2) {
+                    if (is_null($row->cancelledfrom) || empty($row->cancelledfrom)) {
+                        $insertme = "no";
+                    }
+                }
+
+                if ($insertme == "yes") {
+                    $totalcrbdr += round(floatval($row->checkamount), 2);
+                    array_push($arr, ["chkno" => $row->checknumber, "acctcode" => $row->acctcode, "acctname" => $row->bankname, "debit" => 0, "credit" => round(floatval($row->checkamount), 2)]);
+                }
+            }
+            array_push($arr, ["chkno" => "", "acctcode" => "200 100", "acctname" => "VOUCHERS PAYABLE", "debit" => round($totalcrbdr, 2), "credit" => 0]);
+            array_push($array_details, ["type" => "crb", "data" => $arr]);
+
+            $totaldebit = 0;
+            $totalcredit = 0;
+            if ($year <= 2017) { //-- <=2017
+                //-- CRJ
+                $crj = tcrjhead::select('acctcode', 'acctname', 'debit', 'credit')
+                    ->leftJoin('tcrjbody', function ($join) {
+                        $join->on('tcrjhead.brcode', '=', 'tcrjbody.brcode')
+                            ->on('tcrjhead.crjnumber', '=', 'tcrjbody.crjnumber');
+                    })->where('tcrjhead.brcode', '=', $brcode)
+                    ->where('tcrjhead.datefrom', '=', $date1)
+                    ->where('tcrjhead.dateto', '=', $date2)
+                    ->get();
+
+                $arr = [];
+                foreach ($crj as $row) {
+                    array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                }
+                array_push($array_details, ["type" => "crj", "data" => $arr]);
+
+                //-- SJ
+                $sj = tsjhead::select('acctcode', 'acctname', 'debit', 'credit')
+                    ->leftJoin('tsjbody', function ($join) {
+                        $join->on('tsjhead.brcode', '=', 'tsjbody.brcode')
+                            ->on('tsjhead.sjnumber', '=', 'tsjbody.sjnumber');
+                    })->where('tsjhead.brcode', '=', $brcode)
+                    ->where('tsjhead.datefrom', '=', $date1)
+                    ->where('tsjhead.dateto', '=', $date2)
+                    ->get();
+
+                $arr = [];
+                foreach ($sj as $row) {
+                    array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                }
+                array_push($array_details, ["type" => "sj", "data" => $arr]);
+            } else { //-- >=2018
+                $mm1 = date("n", strtotime($date1));
+                $yy1 = date("Y", strtotime($date1));
+
+                if ($brcode == "002" && (($mm1 == 1 && $yy1 == 2018) || ($mm1 == 2 && $yy1 == 2018) || ($mm1 == 3 && $yy1 == 2018))) {
+                    //-- CRJ
+                    $crj = tcrjhead::select('acctcode', 'acctname', 'debit', 'credit')
+                        ->leftJoin('tcrjbody', function ($join) {
+                            $join->on('tcrjhead.brcode', '=', 'tcrjbody.brcode')
+                                ->on('tcrjhead.crjnumber', '=', 'tcrjbody.crjnumber');
+                        })->where('tcrjhead.brcode', '=', $brcode)
+                        ->where('tcrjhead.datefrom', '=', $date1)
+                        ->where('tcrjhead.dateto', '=', $date2)
+                        ->get();
+
+                    $arr = [];
+                    foreach ($crj as $row) {
+                        array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                    }
+                    array_push($array_details, ["type" => "crj", "data" => $arr]);
+
+                    //-- SJ
+                    $sj = tsjhead::select('acctcode', 'acctname', 'debit', 'credit')
+                        ->leftJoin('tsjbody', function ($join) {
+                            $join->on('tsjhead.brcode', '=', 'tsjbody.brcode')
+                                ->on('tsjhead.sjnumber', '=', 'tsjbody.sjnumber');
+                        })->where('tsjhead.brcode', '=', $brcode)
+                        ->where('tsjhead.datefrom', '=', $date1)
+                        ->where('tsjhead.dateto', '=', $date2)
+                        ->get();
+
+                    $arr = [];
+                    foreach ($sj as $row) {
+                        array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                    }
+                    array_push($array_details, ["type" => "sj", "data" => $arr]);
+                } else {
+                    //-- CRJ
+                    $exclude = areaGPR::select('areaid')
+                        ->where('brcode', '=', $brcode)
+                        ->where('bookcode', '!=', $brcode)
+                        ->get();
+
+                    //-- Different book code (expansion)
+                    $include = areaGPR::select('areaid')
+                        ->where('brcode', '!=', $brcode)
+                        ->where('bookcode', '=', $brcode)
+                        ->get();
+
+                    if (count($include) > 0) {
+                        foreach ($include as $row) {
+                            $areaid = $row->areaid;
+                            $coa = CRJSundries::select('acctcode')
+                                ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+                                ->where('fin_tbl_crjhead.areaid', '=', $areaid)
+                                ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                                ->distinct()
+                                ->get();
+
+                            foreach ($coa as $row) {
+                                $found = "no";
+                                $acctcode = trim($row->acctcode);
+                                $acctname = "";
+
+                                $accno = LBCoa::select('acctname')->where('acctname', '=', $acctcode)->first();
+                                $acctname = is_null($accno->acctname) ? "" : trim(str_replace("Ñ", "N", $accno->acctname));
+                                $acctname = str_replace("'", "`", $acctname);
+
+                                foreach ($newcoa as $src) {
+                                    if (trim($src["acctcode"]) == $acctcode) {
+                                        $found = "yes";
+                                        break;
+                                    }
+                                }
+                                if ($found == "no") {
+                                    array_push($newcoa, ["acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0]);
+                                }
+                            }
+                        }
+                    }
+                    //Get COA
+                    $coa = CRJSundries::select('acctcode')
+                        ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+                        ->where('fin_tbl_crjhead.brcode', '=', $brcode)
+                        ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                        ->orderBy('acctcode')
+                        ->distinct()
+                        ->get();
+
+                    foreach ($coa as $row) {
+                        $found = "no";
+                        $acctcode = is_null($row->acctcode) ? " " : $row->acctcode;
+                        $acctname = "";
+
+                        if ($acctcode) {
+                            $an = LBCoa::select('acctname')->where('acctcode', '=', $acctcode)->first();
+
+                            $acctname = optional($an)->acctname;
+                            $acctname = $acctname ? str($acctname)->replace('Ñ', 'N')->replace("'", "`")->trim() : '';
+
+                            foreach ($newcoa as $src) {
+                                if (trim($src["acctcode"]) == $acctcode) {
+                                    $found = "yes";
+                                    break;
+                                }
+                            }
+                            if ($found == "no") {
+                                array_push($newcoa, ["acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0]);
+                            }
+                        }
+                    }
+
+                    //Include this COA
+                    $found1 = "no";
+                    $found2 = "no";
+                    $found3 = "no";
+                    $found4 = "no";
+
+                    foreach ($newcoa as $src) {
+                        if (trim($src["acctcode"]) == "100 200-01") {
+                            $found1 = "yes";
+                        }
+                        if (trim($src["acctcode"]) == "400 200-01") {
+                            $found2 = "yes";
+                        }
+                        if (trim($src["acctcode"]) == "200 500-01") {
+                            $found3 = "yes";
+                        }
+                        if (trim($src["acctcode"]) == "100 200-07") {
+                            $found4 = "yes";
+                        }
+                    }
+                    if ($found1 == "no") {
+                        array_push($newcoa, ["acctcode" => "100 200-01", "acctname" => "CONTRACTS RECEIVABLE LOT", "debit" => 0, "credit" => 0]);
+                    }
+                    if ($found2 == "no") {
+                        array_push($newcoa, ["acctcode" => "400 200-01", "acctname" => "INTEREST INCOME - LOT", "debit" => 0, "credit" => 0]);
+                    }
+                    if ($found3 == "no") {
+                        array_push($newcoa, ["acctcode" => "200 500-01", "acctname" => "EVAT - OUTPUT TAX", "debit" => 0, "credit" => 0]);
+                    }
+                    if ($found4 == "no") {
+                        array_push($newcoa, ["acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE EPI CRYPT", "debit" => 0, "credit" => 0]);
+                    }
+
+                    //-- From same branch CRJ
+                    $rs1 = CRJHead::select('uid', 'areaid', 'contractnumber')
+                        ->where('brcode', '=', $brcode)
+                        ->where('orstatus', '!=', 'CANCELLED')
+                        ->whereBetween('ordate', [$date1, $date2])
+                        ->get();
+
+                    // -- Loop through CRJ Data using uid, Comparing areaid
+                    foreach ($rs1 as $row) {
+                        $uid = $row->uid;
+                        $areaid = strtoupper(trim($row->areaid));
+                        $contractnumber = strtoupper(trim($row->contractnumber));
+                        $accept = "yes";
+
+                        // -- Check if contract is epi
+                        $epi = SJHead::select('epi')
+                            ->where('brcode', '=', $brcode)
+                            ->where('contno', '=', $contractnumber)
+                            ->where('epi', '=', 1)
+                            ->first();
+
+                        $cntype = (!empty($epi->epi) > 0) ? "epi" : "";
+
+                        if ($areaid == '') {
+                            $chk = fin_tbl_crjlot_detail::select('areaid')
+                                ->where('headuid', '=', $uid)
+                                ->get();
+
+                            if (!empty($chk)) {
+                                foreach ($chk as $row) {
+                                    $areaid = strtoupper(trim($row->areaid));
+
+                                    foreach ($exclude as $ex) {
+                                        $areaid1 = strtoupper(trim($ex->areaid));
+                                        if ($areaid == $areaid1) {
+                                            $accept = "no";
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            foreach ($exclude as $ex) {
+                                $areaid1 = strtoupper(trim($ex->areaid));
+                                if ($areaid == $areaid1) {
+                                    $accept = "no";
+                                    break;
+                                }
+                            }
+                        }
+
+                        if ($accept == "no") {
+                            continue;
+                        }
+
+                        // -- principal, interest & vat (lot)
+                        $rssum = crjlot::selectRaw('SUM(principal) as crl, SUM(interest-vat) as iil,  SUM(vat) as eot')
+                            ->where('headuid', '=', $uid)
+                            ->where('paytype', '!=', 'reserve')
+                            ->get();
+
+                        $crl = round(floatval($rssum[0]->crl), 2);
+                        $iil = round(floatval($rssum[0]->iil), 2);
+                        $eot = round(floatval($rssum[0]->eot), 2);
+                        $totalcredit += $crl + $iil + $eot;
+
+                        foreach ($newcoa as $rowcoa) {
+                            if ($cntype == "epi") {
+                                if (trim($rowcoa["acctcode"]) == "100 200-07") {
+                                    $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl, 2, '.', '');
+                                }
+                            } else {
+                                if (trim($rowcoa["acctcode"]) == "100 200-01") {
+                                    $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl, 2, '.', '');
+                                }
+                            }
+
+                            if (trim($rowcoa["acctcode"]) == "400 200-01") {
+                                $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $iil, 2, '.', '');
+                            }
+                            if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                                $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $eot, 2, '.', '');
+                            }
+                        }
+                        $totalvat = 0;
+
+                        $rs2 = CRJSundries::select('acctcode', 'debit', DB::raw('credit - vat as ncredit'), 'vat')
+                            ->where('headuid', '=', $uid)
+                            ->get();
+
+                        if (!empty($rs2)) {
+                            foreach ($rs2 as $rs2row) {
+                                $acctcode = trim($rs2row->acctcode);
+                                $debit = round(floatval($rs2row->debit), 2);
+                                $credit = round(floatval($rs2row->ncredit), 2);
+                                $vat = round(floatval($rs2row->vat), 2);
+                                $totaldebit += $debit;
+                                $totalcredit += $credit + $vat;
+                                $totalvat += $vat;
+                                foreach ($newcoa as &$rowcoa) {
+                                    if (trim($rowcoa["acctcode"]) == $acctcode) {
+                                        $rowcoa["debit"] = number_format(round(floatval($rowcoa["debit"]), 2) + $debit, 2, '.', '');
+                                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $credit, 2, '.', '');
+                                    }
+                                }
+                            }
+                        }
+                        foreach ($newcoa as &$rowcoa) {
+                            if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                                $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $totalvat, 2, '.', '');
+                                break;
+                            }
+                        }
+                    }
+
+                    //-- From other branch but must be included in this book (expansion)
+                    $rs = CRJHead::select('uid', 'areaid', 'contractnumber')
+                        ->where('orstatus', '!=', 'CANCELLED')
+                        ->whereBetween('ordate', [$date1, $date2])
+                        ->whereIn('areaid', function ($subQuery) use ($brcode) {
+                            $subQuery->select('areaid')
+                                ->from('fin_tbl_areagpr')
+                                ->where('bookcode', '=', $brcode)
+                                ->where('brcode', '=', $brcode);
+                        })->get();
+
+                    if (count($rs) > 0) {
+                        foreach ($rs as $row) {
+                            $uid = $row->uid;
+                            $areaid = $row->areaid;
+                            $accept = "no";
+                            $contractnumber = strtoupper(trim($row->contractnumber));
+
+                            // -- Check if contract is epi
+                            $epi = SJHead::select('epi')
+                                ->where('brcode', '=', $brcode)
+                                ->where('contno', '=', $contractnumber)
+                                ->where('epi', '=', 1)
+                                ->first();
+
+                            $cntype = (!empty($epi->epi) > 0) ? "epi" : "";
+
+                            if ($areaid == '') {
+                                $chk = fin_tbl_crjlot_detail::select('areaid')
+                                    ->where('headuid', '=', $uid)
+                                    ->get();
+
+                                if (!empty($chk)) {
+                                    foreach ($chk as $row) {
+                                        $areaid = strtoupper(trim($row->areaid));
+
+                                        foreach ($exclude as $ex) {
+                                            $areaid1 = strtoupper(trim($ex->areaid));
+                                            if ($areaid == $areaid1) {
+                                                $accept = "no";
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                foreach ($exclude as $ex) {
+                                    $areaid1 = strtoupper(trim($ex->areaid));
+                                    if ($areaid == $areaid1) {
+                                        $accept = "no";
+                                        break;
+                                    }
+                                }
+                            }
+                            if ($accept == "no") {
+                                continue;
+                            }
+
+                            //-- principal, interest & vat (lot)
+                            $crjlot_details = CRJLot::selectRaw('SUM(principal) As crl, SUM(interest-vat) As iil, SUM(vat) As eot')
+                                ->where('headuid', '=', $uid)
+                                ->where('paytype', '!=', 'reserve')
+                                ->first();
+
+                            $crl = round(floatval($crjlot_details->crl), 2);
+                            $iil = round(floatval($crjlot_details->iil), 2);
+                            $eot = round(floatval($crjlot_details->eot), 2);
+                            $totalcredit += $crl + $iil + $eot;
+                            foreach ($newcoa as $rowcoa) {
+                                if ($cntype == "epi") {
+                                    if (trim($rowcoa["acctcode"]) == "100 200-07") {
+                                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl, 2, '.', '');
+                                    }
+                                } else {
+                                    if (trim($rowcoa["acctcode"]) == "100 200-01") {
+                                        $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $crl, 2, '.', '');
+                                    }
+                                }
+                                if (trim($rowcoa["acctcode"]) == "400 200-01") {
+                                    $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $iil, 2, '.', '');
+                                }
+                                if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                                    $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $eot, 2, '.', '');
+                                }
+                            }
+                            $totalvat = 0;
+                            $query2 = CRJSundries::select('acctcode', 'debit', DB::raw('credit - vat as ncredit'), 'vat')
+                                ->where('headuid', '=', $uid)->get();
+
+                            if (count($query2) > 0) {
+                                foreach ($query2 as $row2) {
+                                    $acctcode = trim($row2->acctcode);
+                                    $debit = round(floatval($row2->debit), 2);
+                                    $credit = round(floatval($row2->ncredit), 2);
+                                    $vat = round(floatval($row2->vat), 2);
+                                    $totaldebit += $debit;
+                                    $totalcredit += $credit + $vat;
+                                    $totalvat += $vat;
+
+                                    foreach ($newcoa as $rowcoa) {
+                                        if (trim($rowcoa["acctcode"]) == $acctcode) {
+                                            $rowcoa["debit"] = number_format(round(floatval($rowcoa["debit"]), 2) + $debit, 2, '.', '');
+                                            $rowcoa["credit"] = number_format(round(floatval($rowcoa["credit"]), 2) + $credit, 2, '.', '');
+                                        }
+                                    }
+                                }
+                            }
+                            array_push($array_details, ["type" => "crj", "data" => $newcoa]);
+
+                            //-- SJ
+                            $sjdata = SalesJournalEntry::select('acctcode', 'acctname', 'debit', 'credit')
+                                ->where('bookcode', '=', $brcode)
+                                ->where('date1', '=', $date1)
+                                ->where('date2', '=', $date2)
+                                ->get();
+
+                            $arr = [];
+                            foreach ($sjdata as $row) {
+                                array_push($arr, ["acctcode" => $row->acctcode, "acctname" => str_replace("'", "`", $row->acctname), "debit" => round(floatval($row->debit), 2), "credit" => round(floatval($row->credit), 2)]);
+                            }
+                            array_push($array_details, ["type" => "sj", "data" => $arr]);
+                        }
+                    }
+                }
+            }
+
+            return $array_details;
+
+
+            // pwede natin i-session nalang kaso HOW?
+            // $data = Session::get('trial_balance_data');
+
+
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
+        }
+    }
+
+    public function print2(Request $request)
+    {
+        set_time_limit(0);
+        ini_set('memory_limit', '1024M');
+
+        $libraries = new LibrariesCtrl();
+
+        $date_from = new DateTime($request->date_from);
+        $date_to = new DateTime($request->date_to);
+
+        $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
+        $header['period_covered'] = 'Covered Period: ' . $date_from->format('F d, Y') . '-' . $date_to->format('F d, Y');
+
+
+        // return ['header' => $header, 'body' => $data[0], 'total' => array_values($data[1])];
+
+        if ($request->company == "CREMATORY") {
+            $chunks = array_chunk($request->alldata, 200);
+            $print_form = 'crematory-tb';
+            $data_to_print = ['header' => $header, 'body' => $chunks[0]];
+        } else if ($request->company == "MORTUARY") {
+            $chunks = array_chunk($request->alldata, 200);
+            $print_form = 'mortuary-tb';
+            $data_to_print = ['header' => $header, 'body' => $chunks[0]];
+        } else {
+            $print_form = 'head-office-tb';
+
+            $data = $this->fetchCoa($request->json, $request->date_from);
+            $data_to_print = ['header' => $header, 'body' => $data[0], 'total' => array_values($data[1])];
+        }
+
+        $pdf = Pdf::loadView(
+            "Finance.PrintingForms.FinancialStatement.TrialBalance." . $print_form,
+            $data_to_print,
+        )->setPaper('folio', 'landscape');
+
+        return $pdf->stream('trial-balance_' . $header['period_covered'] . ".pdf");
+    }
+
+    public function fetchCoa($json, $date_from)
+    {
+        set_time_limit(0);
+        $arr_coa = $json[0];
+        $arr_dv1 = $json[1];
+        $arr_dv2 = $json[2];
+        $arr_jv1 = $json[3];
+        $arr_jv2 = $json[4];
+        $arr_crb = $json[5];
+        $arr_crj = $json[6];
+        $arr_sj = $json[7];
+
+        $total = array();
+        $tmptbl = [];
+
+        // Initialize tmptbl from arr_coa
+        foreach ($arr_coa['data'] as $coa) {
+            $ndr = (float) $coa['debit'];
+            $ncr = (float) $coa['credit'];
+
+            $tmptbl[] = [
+                "acctcode" => trim($coa['acctcode']),
+                "acctname" => trim($coa['acctname']),
+                "crjdr" => 0,
+                "crjcr" => 0,
+                "crbdr" => 0,
+                "crbcr" => 0,
+                "sjdr" => 0,
+                "sjcr" => 0,
+                "vrbdr" => 0,
+                "vrbcr" => 0,
+                "jvdr" => 0,
+                "jvcr" => 0,
+                "bbdr" => $ndr,
+                "bbcr" => $ncr,
+                "ebdr" => 0,
+                "ebcr" => 0
+            ];
+        }
+
+        // Update tmptbl with each array
+        $this->updateTmptbl($tmptbl, $arr_dv1['data'], 'vrbdr', 'vrbcr');
+        $this->updateTmptbl($tmptbl, $arr_dv2['data'], 'vrbdr', 'vrbcr');
+        $this->updateTmptbl($tmptbl, $arr_jv1['data'], 'jvdr', 'jvcr');
+        $this->updateTmptbl($tmptbl, $arr_jv2['data'], 'jvdr', 'jvcr');
+        $this->updateTmptbl($tmptbl, $arr_crb['data'], 'crbdr', 'crbcr');
+        $this->updateTmptbl($tmptbl, $arr_crj['data'], 'crjdr', 'crjcr');
+        $this->updateTmptbl($tmptbl, $arr_sj['data'], 'sjdr', 'sjcr');
+
+        // calculation
+        $chkdate = new DateTime($date_from);
+
+        $total_bbdr = 0;
+        $total_bbcr = 0;
+        $total_ebdr = 0;
+        $total_ebcr = 0;
+        $total_vrbdr = 0;
+        $total_vrbcr = 0;
+        $total_jvdr = 0;
+        $total_jvcr = 0;
+        $total_crbdr = 0;
+        $total_crbcr = 0;
+        $total_crjdr = 0;
+        $total_crjcr = 0;
+        $total_sjdr = 0;
+        $total_sjcr = 0;
+
+        foreach ($tmptbl as &$item) {
+            if (strlen($item['acctcode']) > 0) {
+                $prefix = (int)explode(' ', trim($item['acctcode']))[0];
+                $neweb_dr = 0;
+                $neweb_cr = 0;
+                $ebdr = 0;
+                $ebcr = 0;
+
+                if ($chkdate->format('m') == '01' && $prefix > 300) {
+                    $item['bbdr'] = 0;
+                    $item['bbcr'] = 0;
+                    $ebdr = $item['vrbdr'] + $item['jvdr'] + $item['crbdr'] + $item['crjdr'] + $item['sjdr'];
+                    $ebcr = $item['vrbcr'] + $item['jvcr'] + $item['crbcr'] + $item['crjcr'] + $item['sjcr'];
+                } else {
+                    $ebdr = $item['bbdr'] + $item['vrbdr'] + $item['jvdr'] + $item['crbdr'] + $item['crjdr'] + $item['sjdr'];
+                    $ebcr = $item['bbcr'] + $item['vrbcr'] + $item['jvcr'] + $item['crbcr'] + $item['crjcr'] + $item['sjcr'];
+                }
+
+                if ($prefix >= 100 && $prefix <= 199 || $prefix >= 500) {
+                    $neweb_dr = $ebdr - $ebcr;
+                    if ($neweb_dr <= 0) {
+                        $neweb_cr = abs($neweb_dr);
+                        $neweb_dr = 0;
+                    } else {
+                        $neweb_cr = 0;
+                    }
+                } else {
+                    $neweb_cr = $ebcr - $ebdr;
+                    if ($neweb_cr <= 0) {
+                        $neweb_dr = abs($neweb_cr);
+                        $neweb_cr = 0;
+                    } else {
+                        $neweb_dr = 0;
+                    }
+                }
+
+                $item['ebdr'] = $neweb_dr;
+                $item['ebcr'] = $neweb_cr;
+
+                if ($chkdate->format('m') == '01' && $prefix > 300) {
+                    $total_bbdr += 0;
+                    $total_bbcr += 0;
+                    $total_ebdr += $neweb_dr;
+                    $total_ebcr += $neweb_cr;
+                } else {
+                    $total_bbdr += $item['bbdr'];
+                    $total_bbcr += $item['bbcr'];
+                    $total_ebdr += $neweb_dr;
+                    $total_ebcr += $neweb_cr;
+                }
+
+                $total_vrbdr += $item['vrbdr'];
+                $total_vrbcr += $item['vrbcr'];
+                $total_jvdr += $item['jvdr'];
+                $total_jvcr += $item['jvcr'];
+                $total_crbdr += $item['crbdr'];
+                $total_crbcr += $item['crbcr'];
+                $total_crjdr += $item['crjdr'];
+                $total_crjcr += $item['crjcr'];
+                $total_sjdr += $item['sjdr'];
+                $total_sjcr += $item['sjcr'];
+            }
+        }
+
+        $arr_with_balance = array_filter($tmptbl, function ($item) {
+            return $item['ebdr'] != 0 || $item['ebcr'] != 0 || $item['bbdr'] != 0 || $item['bbcr'] != 0 || $item['vrbdr'] != 0 || $item['vrbcr'] != 0 || $item['jvdr'] != 0 || $item['jvcr'] != 0 || $item['crbdr'] != 0 || $item['crbcr'] != 0 || $item['crjdr'] != 0 || $item['crjcr'] != 0 || $item['sjdr'] != 0 || $item['sjcr'] != 0;
+        });
+
+        $tbltb = [];
+        if (count($arr_with_balance) > 0) {
+            foreach ($arr_with_balance as $item) {
+                $tbltb[] = $item;
+            }
+        }
+
+        array_push($total, [
+            // zero out beginning balances total
+            'total_bbdr' => $total_bbdr,
+            'total_bbcr' => $total_bbcr,
+            'total_ebdr' => $total_ebdr,
+            'total_ebcr' => $total_ebcr,
+            //
+            'total_vrbdr' => $total_vrbdr,
+            'total_vrbcr' => $total_vrbcr,
+            'total_jvdr' =>  $total_jvdr,
+            'total_jvcr' => $total_jvcr,
+            'total_crbdr' => $total_crbdr,
+            'total_crbcr' => $total_crbcr,
+            'total_crjdr' => $total_crjdr,
+            'total_crjcr' => $total_crjcr,
+            'total_sjdr' => $total_sjdr,
+            'total_sjcr' => $total_sjcr,
+        ]);
+
+        return [$tbltb, $total];
+    }
+
+
+    // Function to update tmptbl
+    public function updateTmptbl(&$tmptbl, $arr, $drField, $crField)
+    {
+        set_time_limit(0);
+        foreach ($arr as $item) {
+            $acde = trim($item['acctcode']);
+            $dr = number_format((float) $item['debit'], 2);
+            $cr = number_format((float) $item['credit'], 2);
+            foreach ($tmptbl as &$tbl) {
+                if ($tbl['acctcode'] == $acde) {
+                    $tbl[$drField] += (float) $dr;
+                    $tbl[$crField] += (float) $cr;
+                }
+            }
+        }
+    }
+}

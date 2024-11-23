@@ -9,7 +9,6 @@ class RecallContract extends Model
 {
     use HasFactory;
 
-    use HasFactory;
     protected $table = 'fin_tbl_RecallContract';
     protected $connection = 'sqlsrv';
     public $fillable = [
