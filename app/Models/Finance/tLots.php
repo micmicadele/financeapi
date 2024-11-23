@@ -10,6 +10,5 @@ class tLots extends Model
     use HasFactory;
     protected $table = 'tLots';
     protected $connection = 'sqlsrv';
-
     public $timestamps = false;
 }
