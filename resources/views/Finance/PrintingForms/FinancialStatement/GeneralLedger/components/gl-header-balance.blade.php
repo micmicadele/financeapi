@@ -6,7 +6,7 @@
 
     <div
         style='text-align:left; position:absolute; width:187mm; height:8mm; left:16mm; top:0mm; background:#E3E3E3; font-size:20px; '>
-        <b>GENERAL LEDGER BALANCE</b>
+        <b>GENERAL LEDGER ENTRY FORM</b>
     </div>
 
     <div style='position:absolute; width:80mm; height:12mm; left:4mm; top:8mm;'>
