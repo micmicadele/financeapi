@@ -8,6 +8,7 @@ use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\tCrjBody;
 use App\Models\Finance\tCrjHead;
+use App\Models\Finance\tfin_gltrans;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Finance\tSjBody;
@@ -388,7 +389,105 @@ class GeneralLedger extends Controller
         }
         return response()->json($data);
     }
-    public function print($BrCode, $dateFrom, $dateTo)
+    public function printGLTrans(Request $request)
+    {
+
+        $acctcode = $request->account_code;
+        $arr = [];
+        $final_array = [];
+        $total = [];
+        $libraries = new LibrariesCtrl();
+        $cutoffdate = date('Y-m-d', strtotime($request->date_from));
+        $cutoffdate2 = Carbon::parse($request->date_to)->startOfMonth()->toDateString();
+        //-- Chart of Accounts
+        $ledgerData = tFin_GlTrans::where('brcode', $request->brcode)
+            ->whereBetween('cutoffdate', [$request->date_from, $request->date_to])
+            ->when($acctcode, function ($query) use ($acctcode) {
+                $query->where('acctcode', $acctcode);
+            })
+            ->orderBy($acctcode ? 'uid' : 'acctcode')
+            ->get();
+
+
+        // return $ledgerData;
+        foreach ($ledgerData as $row) {
+            $acctcode = trim($row['acctcode']);
+            $acctname = $acctnames[$acctcode] ?? '';
+            $prevgl = "";
+            $divisible = 1.5;
+            $loopme = 1;
+            $cnter = 1;
+            $balance = 0;
+            $totaldr = 0;
+            $totalcr = 0;
+            $debit = $row['debit'];
+            $credit = $row['credit'];
+            $rscoa = LBCoa::where('acctcode', $acctcode)
+                ->select('acctname', 'acctcode')
+                ->first();
+
+
+            if ($rscoa) {
+                $acctname = trim($rscoa['acctname']);
+            }
+
+            if ($acctcode != $prevgl && $prevgl != "") {
+                $divisible = $loopme % 15;
+                if ($divisible == 0) {
+
+                }
+                $total['TOTAL'] = [
+                    'totaldr' => number_format($totaldr, 2, '.', ','),
+                    'totalcr' => number_format($totalcr, 2, '.', ',')
+                ];
+                $loopme++;
+            }
+
+            if ($acctcode != $prevgl) {
+                $totaldr += $debit;
+                $totalcr += $credit;
+            }
+            if ((int) $acctcode[0] >= 100 && (int) $acctcode[0] <= 199 || (int) $acctcode[0] >= 500) {
+                $balance += $debit - $credit;
+            } else {
+                $balance += $credit - $debit;
+            }
+
+            $final_array[] = [
+                'acctcode' => $acctcode,
+                'acctname' => $acctname,
+                'refno' => trim($row['refno']),
+                'refdate' => substr($row['refdate'], 0, 10),
+                'particulars' => trim($row['particulars']),
+                'debit' => $row['debit'],
+                'credit' => $row['credit'],
+                'bbdr' => $row['bbdr'],
+                'bbcr' => $row['bbcr'],
+                'ebdr' => $row['ebdr'],
+                'ebcr' => $row['ebcr'],
+                'arracde' => explode(" ", $acctcode),
+                'divisible' => $divisible,
+            ];
+            $arr['ARR'] = [
+                'type' => 'gltrans',
+                'data' => $final_array,
+            ];
+        }
+
+
+        // return $final_array;
+        $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate . ' - ' . $cutoffdate2;
+        $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
+
+        // return ['header' => $header, 'body' => $final_array];
+
+        return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
+            'header' => $header,
+            'body' => $final_array,
+        ])->render();
+    }
+
+    public function extractGLTrans($BrCode, $dateFrom, $dateTo)
     {
         set_time_limit(0);
         $libraries = new LibrariesCtrl();
@@ -806,14 +905,7 @@ class GeneralLedger extends Controller
             }
             $debit = floatval($entry['debit']);
             $credit = floatval($entry['credit']);
-            // $disarray[] = [
-            //     'acctcode' => $acctcode,
-            //     'subcode' => $subcode,
-            //     'acctname' => $acctcode,
-            //     'particulars' => $particulars,
-            //     'debit' => $debit,
-            //     'credit' => $credit,
-            // ];
+
             if ($subcode >= 100 && $subcode < 200) {
                 $disarray[1][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
             } else if ($subcode >= 200 && $subcode < 300) {
@@ -839,8 +931,6 @@ class GeneralLedger extends Controller
         }
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
-
-        // return $disarray;
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-balance',

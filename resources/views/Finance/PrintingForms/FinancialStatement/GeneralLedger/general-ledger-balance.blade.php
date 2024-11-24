@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="UTF-8">
-<title> {{ strtoupper($header['branch_details']->BrLoc) }} | GENERAL LEDGER BALANCE
+<title> {{ strtoupper($header['branch_details']->BrLoc) }} | GENERAL LEDGER ENTRY FORM
     {{ strtoupper($header['cut_off_date']) }}
 </title>
 
