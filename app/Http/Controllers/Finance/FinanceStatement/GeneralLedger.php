@@ -408,28 +408,27 @@ class GeneralLedger extends Controller
             ->orderBy($acctcode ? 'uid' : 'acctcode')
             ->get();
 
-
+        $acctnames = LBCoa::select('acctname')
+            ->where('acctcode', $acctcode)
+            ->first();
+        $prevgl = "";
+        $balance = 0;
+        $totaldr = 0;
+        $totalcr = 0;
+        $loopme = 1;
+        $cnter = 1;
+        $str = "";
+        $divisible = 0;
         // return $ledgerData;
         foreach ($ledgerData as $row) {
             $acctcode = trim($row['acctcode']);
-            $acctname = $acctnames[$acctcode] ?? '';
-            $prevgl = "";
-            $divisible = 1.5;
-            $loopme = 1;
-            $cnter = 1;
-            $balance = 0;
-            $totaldr = 0;
-            $totalcr = 0;
+            $arracde = explode(' ', $acctcode);
+            $acctname = LBCoa::where('acctcode', $acctcode)->value('acctname') ?? '';
+            $refdate = substr($row['refdate'], 0, 10);
             $debit = $row['debit'];
             $credit = $row['credit'];
-            $rscoa = LBCoa::where('acctcode', $acctcode)
-                ->select('acctname', 'acctcode')
-                ->first();
-
-
-            if ($rscoa) {
-                $acctname = trim($rscoa['acctname']);
-            }
+            $bbdr = $row['bbdr'];
+            $bbcr = $row['bbcr'];
 
             if ($acctcode != $prevgl && $prevgl != "") {
                 $divisible = $loopme % 15;
@@ -440,24 +439,45 @@ class GeneralLedger extends Controller
                     'totaldr' => number_format($totaldr, 2, '.', ','),
                     'totalcr' => number_format($totalcr, 2, '.', ',')
                 ];
+                $totaldr = $totalcr = 0;
                 $loopme++;
             }
 
             if ($acctcode != $prevgl) {
-                $totaldr += $debit;
-                $totalcr += $credit;
+                $totaldr = $totalcr = 0;
+                $balance = ((int) $arracde[0] >= 100 && (int) $arracde[0] <= 199 || (int) $arracde[0] >= 500)
+                    ? $bbdr - $bbcr
+                    : $bbcr - $bbdr;
+
+                $final_array[] = [
+                    'acctcode' => $acctcode,
+                    'acctname' => $acctname,
+                    'refno' => 'FORWARDED BALANCE',
+                    'refdate' => $refdate,
+                    'particulars' => ' ',
+                    'debit' => 0,
+                    'credit' => 0,
+                    'bbdr' => $row['bbdr'],
+                    'bbcr' => $row['bbcr'],
+                    'ebdr' => $row['ebdr'],
+                    'ebcr' => $row['ebcr'],
+                    'arracde' => explode(" ", $acctcode),
+                    'divisible' => $divisible,
+                    'balance' => $balance,
+                ];
             }
-            if ((int) $acctcode[0] >= 100 && (int) $acctcode[0] <= 199 || (int) $acctcode[0] >= 500) {
-                $balance += $debit - $credit;
-            } else {
-                $balance += $credit - $debit;
-            }
+            $totaldr += $debit;
+            $totalcr += $credit;
+
+            $balance += ((int) $arracde[0] >= 100 && (int) $arracde[0] <= 199 || (int) $arracde[0] >= 500)
+                ? $debit - $credit
+                : $credit - $debit;
 
             $final_array[] = [
                 'acctcode' => $acctcode,
                 'acctname' => $acctname,
                 'refno' => trim($row['refno']),
-                'refdate' => substr($row['refdate'], 0, 10),
+                'refdate' => $refdate,
                 'particulars' => trim($row['particulars']),
                 'debit' => $row['debit'],
                 'credit' => $row['credit'],
@@ -467,19 +487,23 @@ class GeneralLedger extends Controller
                 'ebcr' => $row['ebcr'],
                 'arracde' => explode(" ", $acctcode),
                 'divisible' => $divisible,
+                'balance' => $balance,
             ];
+
             $arr['ARR'] = [
                 'type' => 'gltrans',
                 'data' => $final_array,
             ];
+            $prevgl = $acctcode;
         }
 
 
         // return $final_array;
-        $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate . ' - ' . $cutoffdate2;
+        $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
         $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
 
-        // return ['header' => $header, 'body' => $final_array];
+        // return $header['branch_details']['BrLoc'];
+        // return ['header' => $header['branch_details']['name'], 'body' => $final_array];
 
         return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
             'header' => $header,
