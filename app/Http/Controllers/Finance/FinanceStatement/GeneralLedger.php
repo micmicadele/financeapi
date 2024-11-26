@@ -6,10 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
+use App\Models\Finance\SJHead;
 use App\Models\Finance\tCrjBody;
 use App\Models\Finance\tCrjHead;
+use App\Models\Finance\Tdvbodydetail;
 use App\Models\Finance\tfin_gltrans;
 use App\Models\Finance\tJvDvBody;
+use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Finance\tSjBody;
 use App\Models\Finance\tSjHead;
@@ -450,6 +453,7 @@ class GeneralLedger extends Controller
                     : $bbcr - $bbdr;
 
                 $final_array[] = [
+                    'brcode' => $request->brcode,
                     'acctcode' => $acctcode,
                     'acctname' => $acctname,
                     'refno' => 'FORWARDED BALANCE',
@@ -464,6 +468,8 @@ class GeneralLedger extends Controller
                     'arracde' => explode(" ", $acctcode),
                     'divisible' => $divisible,
                     'balance' => $balance,
+                    'dateFrom' => $request->date_from,
+                    'dateTo' => $request->date_to,
                 ];
             }
             $totaldr += $debit;
@@ -474,6 +480,7 @@ class GeneralLedger extends Controller
                 : $credit - $debit;
 
             $final_array[] = [
+                'brcode' => $request->brcode,
                 'acctcode' => $acctcode,
                 'acctname' => $acctname,
                 'refno' => trim($row['refno']),
@@ -488,6 +495,8 @@ class GeneralLedger extends Controller
                 'arracde' => explode(" ", $acctcode),
                 'divisible' => $divisible,
                 'balance' => $balance,
+                'dateFrom' => $request->date_from,
+                'dateTo' => $request->date_to,
             ];
 
             $arr['ARR'] = [
@@ -498,7 +507,6 @@ class GeneralLedger extends Controller
         }
 
 
-        // return $final_array;
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
         $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
 
@@ -509,6 +517,298 @@ class GeneralLedger extends Controller
             'header' => $header,
             'body' => $final_array,
         ])->render();
+    }
+
+    public function openGLTransRef(Request $request)
+    {
+        $brcode = $request->brcode;
+        $refno = $request->refno;
+        $acctcode = $request->acctcode;
+        $acctname = $request->acctname;
+        $final_array = [];
+        $dateFrom = date('m/d/Y', strtotime($request->dateFrom));
+        $dateTo = date('m/d/Y', strtotime($request->dateTo));
+        $nyear = date('Y', strtotime($dateFrom));
+
+        //-- CRJ
+        if ($refno == "CRJ") {
+
+            if ($nyear <= 2017) {
+                $final_array[] = [
+                    'acctcode' => $acctcode,
+                    'acctname' => $acctname,
+                    'refno' => "",
+                    'refdate' => "",
+                    "particulars" => "*** No data ***",
+                    "debit" => 0,
+                    "credit" => 0,
+                ];
+            } else {
+                $final_array[] = [
+                    "acctcode" => $acctcode,
+                    "acctname" => $acctname,
+                    "refno" => "",
+                    "refdate" => "",
+                    "particulars" => "*** Come back when coding is done. ***",
+                    "debit" => 0,
+                    "credit" => 0,
+                ];
+            }
+        }
+
+        //-- SJ
+        if ($refno == 'SJ') {
+            if ($nyear <= 2017) {
+                $final_array[] = [
+                    "acctcode" => $acctcode,
+                    "acctname" => $acctname,
+                    "refno" => "",
+                    "refdate" => "",
+                    "particulars" => "*** No data ***",
+                    "debit" => 0,
+                    "credit" => 0
+                ];
+
+            } else {
+                if ($acctcode == "100 500-10" || $acctcode == "200 600-32" || $acctcode == "400 400-30") {
+                    if ($acctcode == "100 500-10") {
+                        $sjhead = SJHead::where('brcode', $brcode)
+                            ->where('juanslife', '>', 0)
+                            ->whereBetween('contdate', [$dateFrom, $dateTo])
+                            ->get();
+
+                        foreach ($sjhead as $row) {
+                            $jl12 = round(floatval($row["juanslife"]) * 12, 2);
+                            $final_array[] = [
+                                "acctcode" => $acctcode,
+                                "acctname" => $acctname,
+                                "refno" => $row["contno"],
+                                "refdate" => $row["contdate"],
+                                "particulars" => trim($row["buyer"]),
+                                "debit" => $jl12,
+                                "credit" => 0
+                            ];
+                        }
+                    }
+                    if ($acctcode == "200 600-32") {
+                        $sjhead = SJHead::where('brcode', $brcode)
+                            ->where('juanslife', '>', 0)
+                            ->whereBetween('contdate', [$dateFrom, $dateTo])
+                            ->get();
+
+                        foreach ($sjhead as $row) {
+                            $jl12 = round(floatval($row["juanslife"]) * 12, 2) - 90;
+                            $final_array[] = [
+                                "acctcode" => $acctcode,
+                                "acctname" => $acctname,
+                                "refno" => $row["contno"],
+                                "refdate" => $row["contdate"],
+                                "particulars" => trim($row["buyer"]),
+                                "debit" => 0,
+                                "credit" => $jl12
+                            ];
+                        }
+
+                    }
+                    if ($acctcode == "400 400-30") {
+                        $sjhead = SJHead::where('brcode', $brcode)
+                            ->where('juanslife', '>', 0)
+                            ->whereBetween('contdate', [$dateFrom, $dateTo])
+                            ->get();
+
+                        foreach ($sjhead as $row) {
+                            $final_array[] = [
+                                "acctcode" => $acctcode,
+                                "acctname" => $acctname,
+                                "refno" => $row["contno"],
+                                "refdate" => $row["contdate"],
+                                "particulars" => trim($row["buyer"]),
+                                "debit" => 0,
+                                "credit" => 90
+                            ];
+                        }
+                    }
+                }
+
+            }
+        }
+
+        //-- CRB
+        if ($refno == "CRB") {
+
+            $checkBook = CheckBook::where('BrCode', $brcode)
+                ->where('AcctCode', $acctcode)
+                ->distinct()
+                ->pluck('BankName')
+                ->toArray();
+            $data = DVCheckData::whereBetween('checkdate', [$dateFrom, $dateTo])
+                ->whereIn('bank', $checkBook)
+                ->orderBy('checknumber')
+                ->get();
+
+            foreach ($data as $row) {
+                if (intval($row->checkstatus) > 2 && (is_null($row->cancelledfrom) || $row->cancelledfrom == '')) {
+                    $x = 0;
+                } else {
+
+                    $checkNumber = trim($row['checknumber']);
+                    $checkDate = substr($row['checkdate'], 0, 10);
+                    $debit = 0;
+                    $credit = round(floatval($row['checkamount']), 2);
+
+                    $final_array[] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "refno" => $checkNumber,
+                        "refdate" => $checkDate,
+                        "particulars" => trim($row["payee"]),
+                        "debit" => $debit,
+                        "credit" => $credit,
+                    ];
+                }
+            }
+        }
+
+        //-- VRB
+        if ($refno == "VRB") {
+            $dvNumber = DVHead::where('brcode', $brcode)
+                ->whereBetween('dvdate', [$dateFrom, $dateTo])
+                ->where('cancelled', 0)
+                ->distinct()
+                ->pluck('dvnumber')
+                ->toArray();
+
+            $tdvbodydetail = Tdvbodydetail::where('brcode', $brcode)
+                ->whereIn('dvnumber', $dvNumber)
+                ->distinct()
+                ->pluck('dvnumber')
+                ->toArray();
+
+            $result = DVHead::leftJoin('tdvbody', function ($join) {
+                $join->on('tdvhead.brcode', '=', 'tdvbody.brcode')
+                    ->on('tdvhead.dvnumber', '=', 'tdvbody.dvnumber');
+            })
+                ->where('tdvhead.brcode', $brcode)
+                ->whereBetween('dvdate', [$dateFrom, $dateTo])
+                ->where('acctcode', $acctcode)
+                ->where('cancelled', 0)
+                ->whereNotIn(
+                    'tdvhead.dvnumber',
+                    $tdvbodydetail
+                )
+                ->orderBy('tdvhead.dvnumber')
+                ->get();
+
+            foreach ($result as $row) {
+                $dvno = trim($row->jvnumber);
+                $dvdate = substr($row->dvdate, 0, 10);
+                $dr = round(floatval($row->debit), 2);
+                $cr = round(floatval($row->credit), 2);
+
+                $final_array[] = [
+                    "acctcode" => $acctcode,
+                    "acctname" => $acctname,
+                    "refno" => $dvno,
+                    "refdate" => $dvdate,
+                    "parti" => trim($row->particulars),
+                    "debit" => $dr,
+                    "credit" => $cr,
+                ];
+            }
+
+            $results2 = DVHead::leftJoin('tdvbodydetail', function ($join) {
+                $join->on('tdvhead.brcode', '=', 'tdvbodydetail.brcode')
+                    ->on('tdvhead.dvnumber', '=', 'tdvbodydetail.dvnumber');
+            })
+                ->where('tdvhead.brcode', $brcode)
+                ->whereBetween('dvdate', [$dateFrom, $dateTo])
+                ->where('acctcode', $acctcode)
+                ->where('cancelled', 0)
+                ->orderBy('tdvhead.dvnumber')
+                ->get();
+
+            foreach ($results2 as $row) {
+                $dvno = trim($row->jvnumber);
+                $dvdate = substr($row->dvdate, 0, 10);
+                $dr = round(floatval($row->debit), 2);
+                $cr = round(floatval($row->credit), 2);
+
+                $final_array[] = [
+                    "acctcode" => $acctcode,
+                    "acctname" => $acctname,
+                    "refno" => $dvno,
+                    "refdate" => $dvdate,
+                    "parti" => trim($row->particulars),
+                    "debit" => $dr,
+                    "credit" => $cr,
+                ];
+            }
+        }
+        //-- JV
+        if ($refno == "JV") {
+            $jvnumber = tJvDvHead::where('brcode', $brcode)
+                ->whereBetween('bookdate', [$dateFrom, $dateTo])
+                ->where('cancelled', 0);
+            $result = TJVDVHead::leftJoin('tjvdvbody', function ($join) {
+                $join->on('tjvdvhead.brcode', '=', 'tjvdvbody.brcode')
+                    ->on('tjvdvhead.jvnumber', '=', 'tjvdvbody.jvnumber');
+            })
+                ->where('tjvdvhead.brcode', $brcode)
+                ->whereBetween('bookdate', [$dateFrom, $dateTo])
+                ->where('acctcode', $acctcode)
+                ->where('cancelled', 0)
+                ->whereNotIn('tjvdvhead.jvnumber', $jvnumber)
+                ->orderBy('tjvdvhead.jvnumber')
+                ->get();
+
+            foreach ($result as $row) {
+                $jvno = trim($row->jvnumber);
+                $jvdate = substr($row->bookdate, 0, 10);
+                $dr = round(floatval($row->debit), 2);
+                $cr = round(floatval($row->credit), 2);
+
+                $final_array[] = [
+                    "acctcode" => $acctcode,
+                    "acctname" => $acctname,
+                    "refno" => $jvno,
+                    "refdate" => $jvdate,
+                    "parti" => trim($row->particulars),
+                    "debit" => $dr,
+                    "credit" => $cr,
+                ];
+            }
+
+            $results2 = TJVDVHead::leftJoin('tjvdvbodydetail', function ($join) {
+                $join->on('tjvdvhead.brcode', '=', 'tjvdvbodydetail.brcode')
+                    ->on('tjvdvhead.jvnumber', '=', 'tjvdvbodydetail.jvnumber');
+            })
+                ->where('tjvdvhead.brcode', $brcode)
+                ->whereBetween('bookdate', [$dateFrom, $dateTo])
+                ->where('acctcode', $acctcode)
+                ->where('cancelled', 0)
+                ->orderBy('tjvdvhead.jvnumber')
+                ->get();
+
+            foreach ($results2 as $row) {
+                $jvno = trim($row->jvnumber);
+                $jvdate = substr($row->bookdate, 0, 10);
+                $dr = round(floatval($row->debit), 2);
+                $cr = round(floatval($row->credit), 2);
+
+                $final_array[] = [
+                    "acctcode" => $acctcode,
+                    "acctname" => $acctname,
+                    "refno" => $jvno,
+                    "refdate" => $jvdate,
+                    "parti" => trim($row->particulars),
+                    "debit" => $dr,
+                    "credit" => $cr,
+                ];
+            }
+
+            return $final_array;
+        }
+
     }
 
     public function extractGLTrans($BrCode, $dateFrom, $dateTo)

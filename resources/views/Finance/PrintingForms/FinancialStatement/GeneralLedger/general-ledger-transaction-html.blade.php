@@ -124,15 +124,23 @@
                 <tr>
                     <td class="text-center">{{ $row['refdate'] }}</td>
                     <td class="text-center">
-                        @if ($row['refno'] != 'FORWARDED BALANCE')
-                            <a href="{{ url('/reference/details', ['refno' => $row['refno']]) }}" target="_blank">
-                                {{ $row['refno'] }}
-                            </a>
+                        @if ($row['refno'] !== 'FORWARDED BALANCE')
+                            <form action="{{ url('/api/fs/openGLTransRef') }}" method="POST" target="_blank">
+                                @csrf
+                                <input type="hidden" name="brcode" value="{{ $row['brcode'] }}">
+                                <input type="hidden" name="acctcode" value="{{ $row['acctcode'] }}">
+                                <input type="hidden" name="refno" value="{{ $row['refno'] }}">
+                                <input type="hidden" name="acctname" value="{{ $row['acctname'] }}">
+                                <input type="hidden" name="dateFrom" value="{{ $row['dateFrom'] }}">
+                                <input type="hidden" name="dateTo" value="{{ $row['dateTo'] }}">
+                                <button type="submit">{{ $row['refno'] }}</button>
+                            </form>
+
                         @else
                             {{ $row['refno'] }}
                         @endif
-
                     </td>
+
                     <td class="text-center">{{ $row['particulars'] }}</td>
                     <td class="text-right">{{ number_format($row['debit'], 2) }}</td>
                     <td class="text-right">{{ number_format($row['credit'], 2) }}</td>
