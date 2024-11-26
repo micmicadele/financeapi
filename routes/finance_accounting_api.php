@@ -81,8 +81,9 @@ Route::group(
         Route::group(
             ['prefix' => 'statement-of-income'],
             function () {
-                Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
+                Route::get('/printAllSched/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
                 Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
+                Route::get('/crematory/print/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'printCrematory']);
             }
         );
 
