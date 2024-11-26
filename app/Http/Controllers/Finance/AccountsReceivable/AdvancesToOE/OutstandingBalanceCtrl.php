@@ -102,7 +102,7 @@ class OutstandingBalanceCtrl extends Controller
         return $data;
     }
 
-    public function printOutstandingBalance($brcode,  $acctcode,  $year, $month)
+    public function printOutstandingBalance($brcode, $acctcode, $year, $month)
     {
         $date_helper = new DateHelperCtrl();
         $libraries = new LibrariesCtrl();
@@ -129,7 +129,7 @@ class OutstandingBalanceCtrl extends Controller
         $total_balance = 0;
         $row_number = 1;
         foreach ($Employees as $value) {
-       
+
             $data = (array) [
                 'no' => $row_number,
                 'empid' => $value['empid'],
@@ -161,7 +161,7 @@ class OutstandingBalanceCtrl extends Controller
             ['header' => $header, 'body' => $body]
         )->setPaper('a4', 'portrait');
 
-        return $pdf->stream('outstanding-balance_'.$brcode.'_'.$acctcode.'_'. $date_periods->end_period . ".pdf");
+        return $pdf->stream('outstanding-balance_' . $brcode . '_' . $acctcode . '_' . $date_periods->end_period . ".pdf");
     }
 
     //for detailed
@@ -178,7 +178,7 @@ class OutstandingBalanceCtrl extends Controller
             ->whereDate('cutoffdate', '=', $data->cutoff)
             ->where('tAdvLedgerHead.posted', '<=', 1)
             ->distinct('tAdvLedgerHead.myuid')
-            ->orderBy('refdate','asc')
+            ->orderBy('refdate', 'asc')
             ->get();
 
         foreach ($details as $value) {
@@ -188,7 +188,7 @@ class OutstandingBalanceCtrl extends Controller
         return $details;
     }
 
-    public function printOutstandingDetailed($empid,  $tin,  $brcode, $acctcode, $month)
+    public function printOutstandingDetailed($empid, $tin, $brcode, $acctcode, $month)
     {
         $libraries = new LibrariesCtrl();
 
@@ -215,8 +215,7 @@ class OutstandingBalanceCtrl extends Controller
 
         $body = $this->getAdvancesDetailsForDetailed($header);
 
-        if(count($body) == 0) 
-        {
+        if (count($body) == 0) {
             return response()->json(['message' => 'No data to print...']);
         }
 

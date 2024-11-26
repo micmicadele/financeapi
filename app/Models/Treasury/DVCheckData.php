@@ -16,6 +16,8 @@ class DVCheckData extends Model
 
     public $fillable = [
         'checkstatus',
+        'updated_date',
+
     ];
 
 }

@@ -193,6 +193,7 @@ class CheckController extends Controller
             'tDvChkData.checkdate',
             'tDvChkData.checkamount',
             'tDvChkData.dvnumber',
+            'tDvChkData.updated_date',
             'tDvChkData.checknumber',
             'tDvHead.particulars',
             'tDvHead.brcode'
@@ -205,6 +206,7 @@ class CheckController extends Controller
             ->where('tDvChkData.accountnumber', '=', $id)
             ->where('tDvChkData.checkstatus', '=', 2)
             ->where('tDvChkData.brcode', '=', $brcode)
+            ->orderBy('tDvChkData.updated_date', 'DESC')
             ->orderBy('tDvChkData.uid', 'DESC')
             ->get();
 
@@ -347,6 +349,7 @@ class CheckController extends Controller
             ->where('tDVBody.acctcode', '=', $request->accountcode)
             ->where('tDVBody.debit', '>', 0)
             ->where('tDVBody.brcode', '=', $brcode)
+            ->orderBy('tDvChkData.updated_date', 'DESC')
             ->get();
 
         // return response()->json($check);
@@ -398,11 +401,14 @@ class CheckController extends Controller
     public function updateCheck($id, $checkStatus)
     {
 
+        $currentDateTime = Carbon::now();
+
         $check = DVCheckData::where('checknumber', '=', $id)
             ->first();
 
         if ($check) {
-            $updated = $check->update(['checkstatus' => $checkStatus]);
+            $updated = $check->update(['checkstatus' => $checkStatus, 'updated_date' => $currentDateTime]);
+
             if ($updated) {
                 return response()->json(['message' => 'Update Success', 'check' => $check]);
             }
