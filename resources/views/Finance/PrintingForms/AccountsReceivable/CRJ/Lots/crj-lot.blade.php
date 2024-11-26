@@ -39,36 +39,41 @@
     @foreach ($body as $parent => $child)
         <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-            @include('Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.gpc-header-main', [
-                'header' => $header,
-                'branch' => $parent,
-            ])
-
             @foreach ($child as $child_key => $child_val)
                 @php
-                    $rowcounter = 0;
+                    $row_color = 0;
                     $total_or = 0;
-                    $main_count = 0;
+                    $row_counter = 0;
                 @endphp
 
-                @if ($child_key == 'orsource')
+                @if ($child_key == 0)
+                    @include(
+                        'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.orsource-main-header',
+                        ['header' => $header, 'branch' => $parent]
+                    )
+
                     <table border=1
-                        style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
+                        style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:26mm; color:#222;">
                         @foreach ($child_val['data'] as $row => $val)
                             @php
-                                $modulo = $rowcounter % 2;
+                                $modulo = $row_color % 2;
                             @endphp
 
-                            @if ($main_count > 32)
+                            @php
+                                $row_counter += count($val['acctcode']);
+                            @endphp
+
+                            @if ($row_counter > 32 && $row_counter != 32)
                                 @include(
-                                    'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.gpc-header-page-cut',
+                                    'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.orsource-page-cut',
                                     ['header' => $header, 'branch' => $parent]
                                 )
 
-                                @php $main_count = 0;  @endphp
+                                @php
+                                    $row_counter = 0;
+                                    $row_counter += count($val['acctcode']);
+                                @endphp
                             @endif
-
-                            @php $main_count += count($val['acctcode']); @endphp
 
                             @if ($modulo == 0)
                                 <tr style='background-color:#f0f0f0;'>
@@ -111,18 +116,23 @@
                                     {{ $credit }}<br />
                                 @endforeach
                             </td>
-                            <td width=70 align='right'>{{ $val['evat'] }} {{ $main_count }}</td>
+                            <td width=70 align='right'>
+                                {{ $val['evat'] }}
+                                {{-- TODO: --}}
+                                {{ $row_counter }}
+                            </td>
                             </tr>
 
-                            @if ($main_count > 32)
+                            @if ($row_counter > 32)
                                 @include(
-                                    'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.gpc-header-page-cut',
+                                    'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.orsource-page-cut',
                                     ['header' => $header, 'branch' => $parent]
                                 )
 
-                                @php $main_count = 0;  @endphp
+                                @php $row_counter = 0;  @endphp
                             @endif
-                            @php $rowcounter++; @endphp
+
+                            @php $row_color++; @endphp
                         @endforeach
 
                         <tr>
@@ -137,24 +147,41 @@
                         <tr>
                             <td colspan=5 align='right'><b>TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
                             <td align='right'>
-                                <b>{{ number_format($child_val['summary']['sum_or_principal'], 2) }}</b>
+                                <b>{{ number_format($child_val['summary']['principal'], 2) }}</b>
                             </td>
                             <td align='right'>
-                                <b>{{ number_format($child_val['summary']['sum_or_interest'], 2) }}</b>
+                                <b>{{ number_format($child_val['summary']['interest'], 2) }}</b>
                             </td>
                             <td colspan=2>&nbsp;</td>
                             <td align='right'>
-                                <b>{{ number_format($child_val['summary']['sum_or_debit'], 2) }}</b>
+                                <b>{{ number_format($child_val['summary']['debit'], 2) }}</b>
                             </td>
                             <td align='right'>
-                                <b>{{ number_format($child_val['summary']['sum_or_credit'], 2) }}</b>
+                                <b>{{ number_format($child_val['summary']['credit'], 2) }}</b>
                             </td>
                             <td align='right'>
-                                <b>{{ number_format($child_val['summary']['sum_or_evat'], 2) }}</b>
+                                <b>{{ number_format($child_val['summary']['evat'], 2) }}</b>
                             </td>
                         </tr>
                     </table>
                 @endif
+
+                @if ($child_key == 1)
+                    @include(
+                        'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.accounts-header',
+                        ['header' => $header, 'branch' => $parent]
+                    )
+                @endif
+
+                {{-- @if ($child_key == 'gpc')
+                    <div style="page-break-after: always; "></div>
+
+                    @include('Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.jv-header', [
+                        'header' => $header,
+                        'branch' => $parent,
+                    ])
+                @endif --}}
+                <div style="page-break-after: always; "></div>
             @endforeach
 
             <div style="page-break-after: always; "></div>

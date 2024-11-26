@@ -306,9 +306,9 @@ class CRJPrinting11Ctrl_bak1 extends Controller
             }
 
             if (!isset($orsource_data[$or_code . '^' . $or_name]))
-                $orsource_data[$or_code . '^' . $or_name]['orsource'] =
-                    $orsource_data[$or_code . '^' . $or_name]['accounts'] =
-                    $orsource_data[$or_code . '^' . $or_name]['gpc'] = array();
+                $orsource_data[$or_code . '^' . $or_name][0] =
+                    $orsource_data[$or_code . '^' . $or_name][1] =
+                    $orsource_data[$or_code . '^' . $or_name][2] = array();
 
             // DETAILS
             $detail_principal = $detail_interest = $detail_debit = $detail_credit = 0;
@@ -377,16 +377,16 @@ class CRJPrinting11Ctrl_bak1 extends Controller
             }
 
             $summary_orsource = [
-                'sum_or_principal' => round($detail_principal, 2),
-                'sum_or_interest' => round($detail_interest, 2),
-                'sum_or_debit' => round($detail_debit, 2),
-                'sum_or_credit' => round($detail_credit, 2),
-                'sum_or_evat' => round($grand_evat, 2)
+                'principal' => round($detail_principal, 2),
+                'interest' => round($detail_interest, 2),
+                'debit' => round($detail_debit, 2),
+                'credit' => round($detail_credit, 2),
+                'evat' => round($grand_evat, 2)
             ];
 
             $orsourcee = array_merge(['summary' => $summary_orsource], ['data' => $or_source_data]);
 
-            $orsource_data[$or_code . '^' . $or_name]['orsource'] = $orsourcee;
+            $orsource_data[$or_code . '^' . $or_name][0] = $orsourcee;
 
             $grand_credit += $total_principal + $total_interest;
 
@@ -514,7 +514,7 @@ class CRJPrinting11Ctrl_bak1 extends Controller
 
             $accounts = array_merge(['data' => $accounts_data], ['summary' => $summary_accounts]);
 
-            $orsource_data[$or_code . '^' . $or_name]['accounts'] = $accounts;
+            $orsource_data[$or_code . '^' . $or_name][1] = $accounts;
 
             // GROSS PROFIT COMPUTATION - LOT ------------------------
             $lot_details = $plan_details = $plus_details = $discount_details = array();
@@ -841,6 +841,7 @@ class CRJPrinting11Ctrl_bak1 extends Controller
         //     'acct_summary' => $summary_accounts,
         // ];
 
+        sort($orsource_data);
 
         $header = (object) [
             'branch_name' => $branch_name,

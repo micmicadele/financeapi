@@ -44,7 +44,7 @@
 
         @include('Finance.PrintingForms.CRM.CRMPrint3.body.combine-summary')
 
-        @include('Finance.components.page-footer', ['footer_remarks' => $header['footer_remarks']])
+        @include('Finance.components.page-footer', ['footer_details' => $header['footer_details']])
 
     </page>
 </body>
