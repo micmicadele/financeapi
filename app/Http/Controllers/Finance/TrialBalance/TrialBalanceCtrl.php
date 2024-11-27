@@ -311,14 +311,14 @@ class TrialBalanceCtrl extends Controller
                                 ['jvnumber', '=', $jv->jvnumber],
                             ])->first();
 
-                        $data_to_insert = (array)
-                        [
-                            'brcode' => $brcode,
-                            'jvnumber' => $jv->jvnumber,
-                            'taxpayer' => " ",
-                            'tin' => " ",
-                            'gross' => 0,
-                        ];
+                        $data_to_insert = (array) 
+                            [
+                                'brcode' => $brcode,
+                                'jvnumber' => $jv->jvnumber,
+                                'taxpayer' => " ",
+                                'tin' => " ",
+                                'gross' => 0,
+                            ];
 
                         // tJvDvBodyDetail::create($data_to_insert + [
                         //     'acctcode' => $bal->acctcode, 'acctname' => $bal->acctname,
@@ -1230,14 +1230,14 @@ class TrialBalanceCtrl extends Controller
                 array_push($arr_err, ['chkno' => "JV# " . $jv->jvnumber, "from" => "jvdvbodydetail", "debit" => $sum_of_jv->debit, "credit" => $sum_of_jv->credit]);
 
                 if (round($sum_of_jv->debit, 2) != round($sum_of_jv->credit, 2)) {
-                    $data_to_insert = (array)
-                    [
-                        'brcode' => $brcode,
-                        'jvnumber' => $jv->jvnumber,
-                        'taxpayer' => " ",
-                        'tin' => " ",
-                        'gross' => 0,
-                    ];
+                    $data_to_insert = (array) 
+                        [
+                            'brcode' => $brcode,
+                            'jvnumber' => $jv->jvnumber,
+                            'taxpayer' => " ",
+                            'tin' => " ",
+                            'gross' => 0,
+                        ];
 
                     if ($sum_of_jv->debit == 0) {
                         $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit')
@@ -1254,7 +1254,7 @@ class TrialBalanceCtrl extends Controller
                     }
 
                     if ($sum_of_jv->credit == 0) {
-                        $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit',)
+                        $bal = tJvDvBody::select('acctcode', 'acctname', 'debit', 'credit', )
                             ->where('credit', '=', 0)
                             ->where('brcode', '=', $brcode)
                             ->where('jvnumber', '=', $jv->jvnumber)
@@ -3295,14 +3295,14 @@ class TrialBalanceCtrl extends Controller
                                     ['jvnumber', '=', $jv->jvnumber],
                                 ])->first();
 
-                            $data_to_insert = (array)
-                            [
-                                'brcode' => $brcode,
-                                'jvnumber' => $jv->jvnumber,
-                                'taxpayer' => " ",
-                                'tin' => " ",
-                                'gross' => 0,
-                            ];
+                            $data_to_insert = (array) 
+                                [
+                                    'brcode' => $brcode,
+                                    'jvnumber' => $jv->jvnumber,
+                                    'taxpayer' => " ",
+                                    'tin' => " ",
+                                    'gross' => 0,
+                                ];
 
                             // tJvDvBodyDetail::create($data_to_insert + [
                             //     'acctcode' => $bal->acctcode, 'acctname' => $bal->acctname,
@@ -4048,7 +4048,7 @@ class TrialBalanceCtrl extends Controller
 
         foreach ($tmptbl as &$item) {
             if (strlen($item['acctcode']) > 0) {
-                $prefix = (int)explode(' ', trim($item['acctcode']))[0];
+                $prefix = (int) explode(' ', trim($item['acctcode']))[0];
                 $neweb_dr = 0;
                 $neweb_cr = 0;
                 $ebdr = 0;
@@ -4130,7 +4130,7 @@ class TrialBalanceCtrl extends Controller
             //
             'total_vrbdr' => $total_vrbdr,
             'total_vrbcr' => $total_vrbcr,
-            'total_jvdr' =>  $total_jvdr,
+            'total_jvdr' => $total_jvdr,
             'total_jvcr' => $total_jvcr,
             'total_crbdr' => $total_crbdr,
             'total_crbcr' => $total_crbcr,
