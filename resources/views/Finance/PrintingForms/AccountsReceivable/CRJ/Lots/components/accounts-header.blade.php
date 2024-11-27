@@ -41,10 +41,10 @@
 
         <table border=1 style='width:100%; font-size:11px; color:#222;'>
             <tr>
-                <td width=90>ACCOUNT CODE</td>
-                <td width=230>ACCOUNT TITLE</td>
-                <td width=100>DEBIT</td>
-                <td width=100>CREDIT</td>
+                <td width=90 align="center">ACCOUNT CODE</td>
+                <td width=230 align="center">ACCOUNT TITLE</td>
+                <td width=100 align="center">DEBIT</td>
+                <td width=100 align="center">CREDIT</td>
             </tr>
         </table>
     </div>
