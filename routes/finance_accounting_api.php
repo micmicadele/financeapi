@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11_09182018;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl_bak1;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
@@ -129,8 +130,9 @@ Route::group(
         Route::group(
             ['prefix' => 'prints'],
             function () {
-                // Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{date1}/{date2}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
-                Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{date1}/{date2}', [CRJPrinting11Ctrl_bak1::class, 'CRJPrinting11']);
+                // Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+                Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl_bak1::class, 'CRJPrinting11']);
+                Route::get('lots-1/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
             }
         );
     }

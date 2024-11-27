@@ -2539,7 +2539,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $branch = LBBranch::select('brcode', 'brloc')
-        // ->where('brcode', $brcode)
+            // ->where('brcode', $brcode)
             ->get();
         return checker($branch);
 
@@ -2763,7 +2763,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $header['draft'] = $draft;
-        $header['footer_remarks'] = $footerremarks;
+        $header['footer_details']['draft'] = $footerremarks;
 
         // data to be printed
         // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
@@ -2834,7 +2834,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $header['draft'] = $draft;
-        $header['footer_remarks'] = $footerremarks;
+        $header['footer_details']['draft'] = $footerremarks;
 
         //-- Get Per Year and Area
         $contyear = CRM::select('Others', 'AreaName')->where('BookCode', $brcode)
@@ -3194,9 +3194,13 @@ class ContractReceivableMonitoringCtrl extends Controller
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.CRMPrint3.crm-print-3',
             [
-                'header' => $header, 'areaarray' => $areaarray, 'yeararray' => $yeararray,
-                'combinearray' => $combinearray, 'myarray1' => $myarray1,
-                'myarray2' => $myarray2, 'myarray3' => $myarray3,
+                'header' => $header,
+                'areaarray' => $areaarray,
+                'yeararray' => $yeararray,
+                'combinearray' => $combinearray,
+                'myarray1' => $myarray1,
+                'myarray2' => $myarray2,
+                'myarray3' => $myarray3,
             ]
         )->setPaper('folio', 'landscape');
 
@@ -3405,7 +3409,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $header['draft'] = $draft;
-        $header['footer_remarks'] = $footerremarks;
+        $header['footer_details']['draft'] = $footerremarks;
 
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
@@ -3475,7 +3479,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $contno = trim($data->cn);
 
                 $result = CRM::select('EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
-                // ->where('BookCode', $brcode)
+                    // ->where('BookCode', $brcode)
                     ->where('BrCode', $brcode)
 
                     ->where('ContNumber', $contno)
@@ -3533,7 +3537,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $crm = CRM::select('ContNumber as cn', 'EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
             ->distinct()
             ->where('BookCode', $brcode)
-        // ->where('BrCode', $brcode)
+            // ->where('BrCode', $brcode)
             ->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->where('ContStatus', '!=', 'Cancelled')
@@ -3872,7 +3876,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             //check mo nlng sa reference docs yung ipiprint na data
 
             $header['draft'] = $draft;
-            $header['footer_remarks'] = $footerremarks;
+            $header['footer_details']['draft'] = $footerremarks;
 
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.CRM.CRMPrint2.crm-print-2',
@@ -4083,7 +4087,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         //-- To be printed
         // use crmprint5 as reference
         $header['draft'] = $draft;
-        $header['footer_remarks'] = $footerremarks;
+        $header['footer_details']['draft'] = $footerremarks;
 
         // data to be printed
         // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
@@ -4250,7 +4254,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         //-- To be printed
 
         $header['draft'] = $draft;
-        $header['footer_remarks'] = $footerremarks;
+        $header['footer_details']['draft'] = $footerremarks;
 
         // data to be printed
         // return ['header' => $head, 'areaarray' => $areaarray, 'myarray' => $myarray];
@@ -4328,7 +4332,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $header['draft'] = $draft;
-        $header['footer_remarks'] = $footerremarks;
+        $header['footer_details']['draft'] = $footerremarks;
 
         //-- Get Per Year and Area
         $contyear = CRM::select('Others', 'AreaName')
@@ -4816,9 +4820,13 @@ class ContractReceivableMonitoringCtrl extends Controller
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.CRMPrint3.crm-print-3',
             [
-                'header' => $header, 'areaarray' => $areaarray, 'yeararray' => $yeararray,
-                'combinearray' => $combinearray, 'myarray1' => $myarray1,
-                'myarray2' => $myarray2, 'myarray3' => $myarray3,
+                'header' => $header,
+                'areaarray' => $areaarray,
+                'yeararray' => $yeararray,
+                'combinearray' => $combinearray,
+                'myarray1' => $myarray1,
+                'myarray2' => $myarray2,
+                'myarray3' => $myarray3,
             ]
         )->setPaper('folio', 'landscape');
 
@@ -4975,7 +4983,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $header['draft'] = $draft;
-        $header['footer_remarks'] = $footerremarks;
+        $header['footer_details']['draft'] = $footerremarks;
 
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
@@ -5037,7 +5045,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $contno = trim($data->cn);
 
                 $result = CRM::select('EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
-                // ->where('BookCode', $brcode)
+                    // ->where('BookCode', $brcode)
                     ->where('BrCode', $brcode)
 
                     ->where('ContNumber', $contno)
@@ -5093,7 +5101,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $crm = CRM::select('ContNumber as cn', 'EndBal', 'TrivEndBal', 'EpiEndBal', 'BrCode')
             ->distinct()
             ->where('BookCode', $brcode)
-        // ->where('BrCode', $brcode)
+            // ->where('BrCode', $brcode)
             ->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->where('ContStatus', '!=', 'Cancelled')
