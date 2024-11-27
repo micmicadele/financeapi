@@ -220,7 +220,6 @@
                                     'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.accounts-page-cut',
                                     ['header' => $header, 'branch' => $parent]
                                 )
-
                                 @php $account_row_counter = 0;  @endphp
                             @endif
 
