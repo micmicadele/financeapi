@@ -112,8 +112,9 @@ Route::group(['prefix' => 'fs'], function () {
     Route::get('/printGLTrans', [GeneralLedger::class, 'printGLTrans']);
     Route::get('/printBal/{BrCode}/{fromDate}', [GeneralLedger::class, 'printBal']);
     Route::get('/viewAnnual', [GeneralLedger::class, 'viewAnnual']);
-    Route::post('/openGLTransRef', [GeneralLedger::class, 'openGLTransRef']);
     Route::get('/openGLTransRef/{brcode}/{acctcode}/{refno}/{acctname}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'openGLTransRef']);
+    Route::post('/openGLTransRef', [GeneralLedger::class, 'openGLTransRef']);
+    Route::post('/openJvDvPrint', [GeneralLedger::class, 'jvDvPrint']);
 });
 
 Route::group(

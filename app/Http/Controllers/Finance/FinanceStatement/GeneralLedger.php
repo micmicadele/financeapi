@@ -512,6 +512,8 @@ class GeneralLedger extends Controller
 
         // return $header['branch_details']['BrLoc'];
         // return ['header' => $header['branch_details']['name'], 'body' => $final_array];
+        // return $final_array;
+
 
         return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
             'header' => $header,
@@ -521,6 +523,7 @@ class GeneralLedger extends Controller
 
     public function openGLTransRef(Request $request)
     {
+
         $brcode = $request->brcode;
         $refno = $request->refno;
         $acctcode = $request->acctcode;
@@ -700,7 +703,7 @@ class GeneralLedger extends Controller
                 ->get();
 
             foreach ($result as $row) {
-                $dvno = trim($row->jvnumber);
+                $dvno = trim($row->dvnumber);
                 $dvdate = substr($row->dvdate, 0, 10);
                 $dr = round(floatval($row->debit), 2);
                 $cr = round(floatval($row->credit), 2);
@@ -710,7 +713,7 @@ class GeneralLedger extends Controller
                     "acctname" => $acctname,
                     "refno" => $dvno,
                     "refdate" => $dvdate,
-                    "parti" => trim($row->particulars),
+                    "particulars" => trim($row->particulars),
                     "debit" => $dr,
                     "credit" => $cr,
                 ];
@@ -728,7 +731,7 @@ class GeneralLedger extends Controller
                 ->get();
 
             foreach ($results2 as $row) {
-                $dvno = trim($row->jvnumber);
+                $dvno = trim($row->dvnumber);
                 $dvdate = substr($row->dvdate, 0, 10);
                 $dr = round(floatval($row->debit), 2);
                 $cr = round(floatval($row->credit), 2);
@@ -738,7 +741,7 @@ class GeneralLedger extends Controller
                     "acctname" => $acctname,
                     "refno" => $dvno,
                     "refdate" => $dvdate,
-                    "parti" => trim($row->particulars),
+                    "particulars" => trim($row->particulars),
                     "debit" => $dr,
                     "credit" => $cr,
                 ];
@@ -746,9 +749,20 @@ class GeneralLedger extends Controller
         }
         //-- JV
         if ($refno == "JV") {
-            $jvnumber = tJvDvHead::where('brcode', $brcode)
+            $jvHead = tJvDvHead::where('brcode', $brcode)
                 ->whereBetween('bookdate', [$dateFrom, $dateTo])
-                ->where('cancelled', 0);
+                ->where('cancelled', 0)
+                ->distinct()
+                ->pluck('jvnumber')
+                ->toArray();
+
+
+            $jvnumber = tJvDvBodyDetail::where('brcode', $brcode)
+                ->whereIn('jvnumber', $jvHead)
+                ->distinct()
+                ->pluck('jvnumber')
+                ->toArray();
+
             $result = TJVDVHead::leftJoin('tjvdvbody', function ($join) {
                 $join->on('tjvdvhead.brcode', '=', 'tjvdvbody.brcode')
                     ->on('tjvdvhead.jvnumber', '=', 'tjvdvbody.jvnumber');
@@ -772,7 +786,7 @@ class GeneralLedger extends Controller
                     "acctname" => $acctname,
                     "refno" => $jvno,
                     "refdate" => $jvdate,
-                    "parti" => trim($row->particulars),
+                    "particulars" => trim($row->particulars),
                     "debit" => $dr,
                     "credit" => $cr,
                 ];
@@ -800,17 +814,47 @@ class GeneralLedger extends Controller
                     "acctname" => $acctname,
                     "refno" => $jvno,
                     "refdate" => $jvdate,
-                    "parti" => trim($row->particulars),
+                    "particulars" => trim($row->particulars),
                     "debit" => $dr,
                     "credit" => $cr,
                 ];
             }
 
-            return $final_array;
         }
+        $pdf = PDF::loadView('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-open-details', [
+            'brcode' => $brcode,
+            'refdoc' => $refno,
+            'body' => $final_array
+        ]);
+
+        // Return the generated PDF as a download
+        $pdf->download('general-ledger.pdf');
+        // return $final_array;
+        return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-open-details', [
+            'refdoc' => $refno,
+            'body' => $final_array
+        ])->render();
+
+        // if ($request->has('download') && $request->download == 'true') {
+        //     // If download is requested, force download the PDF
+        //     return $pdf->download('general-ledger.pdf');
+        // } else {
+        //     // If no download request, stream the PDF in the browser
+        //     return $pdf->stream('general-ledger.pdf');
+        // }
 
     }
 
+    public function jvDvPrint(Request $request)
+    {
+        $brcode = $request->brcode;
+        $refno = $request->refno;
+        $refdoc = $request->refdoc;
+
+        if ($refdoc == 'VRB') {
+            return $refdoc;
+        }
+    }
     public function extractGLTrans($BrCode, $dateFrom, $dateTo)
     {
         set_time_limit(0);
