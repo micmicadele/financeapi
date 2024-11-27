@@ -1,12 +1,27 @@
 </table>
 
-@include('Finance.components.page-footer', ['footer_remarks' => ''])
+@include('Finance.components.page-footer', ['footer_details' => array()])
 
 <div style="page-break-after: always; "></div>
 
+@php
+    $source_details = explode('^', $branch);
+    $or_brcode = $source_details[0];
+    $or_brname = $source_details[1];
+@endphp
+
 <div style="position:relative; width:100%; left:0mm; top:8mm; height:7mm; font-size:11px;">
 
-    <table border='1' style='font-size:10px; color:#222;'>
+    <table width="100%">
+        <tr>
+            <td align='left'><b style='font-size:10px;'>ORIGINAL LOTS</b></td>
+            <td align='right'>
+                <b style='font-size:10px;'>OR SOURCE: {{ $or_brname }} [{{ $or_brcode }} ]</b>
+            </td>
+        </tr>
+    </table>
+
+    <table border='1' style='width:100%; font-size:11px; color:#222;'>
         <tr>
             <td width=60 align="center">OR Date</td>
             <td width=60 align="center">OR No.</td>
@@ -25,4 +40,4 @@
 
 </div>
 
-<table border=1 style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:15mm; ">
+<table border=1 style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:12mm; ">
