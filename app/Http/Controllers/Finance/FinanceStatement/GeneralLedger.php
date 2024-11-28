@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Finance\FinanceStatement;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\DVBody;
+use App\Models\Finance\DvCheck;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\SJHead;
 use App\Models\Finance\tCrjBody;
@@ -512,7 +513,6 @@ class GeneralLedger extends Controller
 
         // return $header['branch_details']['BrLoc'];
         // return ['header' => $header['branch_details']['name'], 'body' => $final_array];
-        // return $final_array;
 
 
         return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
@@ -821,6 +821,7 @@ class GeneralLedger extends Controller
             }
 
         }
+
         $pdf = PDF::loadView('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-open-details', [
             'brcode' => $brcode,
             'refdoc' => $refno,
@@ -831,18 +832,10 @@ class GeneralLedger extends Controller
         $pdf->download('general-ledger.pdf');
         // return $final_array;
         return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-open-details', [
+            'brcode' => $brcode,
             'refdoc' => $refno,
             'body' => $final_array
         ])->render();
-
-        // if ($request->has('download') && $request->download == 'true') {
-        //     // If download is requested, force download the PDF
-        //     return $pdf->download('general-ledger.pdf');
-        // } else {
-        //     // If no download request, stream the PDF in the browser
-        //     return $pdf->stream('general-ledger.pdf');
-        // }
-
     }
 
     public function jvDvPrint(Request $request)
@@ -850,8 +843,329 @@ class GeneralLedger extends Controller
         $brcode = $request->brcode;
         $refno = $request->refno;
         $refdoc = $request->refdoc;
+        $dvnumber = $refno;
 
         if ($refdoc == 'VRB') {
+            $vpfound = 'no';
+            $pdf_file = $brcode . "_dv_" . $refdoc . ".pdf";
+            $month_year = date("mY");
+
+            if ($month_year == '102018') {
+                $dvhead = DVHead::where('brcode', $brcode)
+                    ->where('dvdate', '>', '9/1/2018')
+                    ->where('posted', 0)
+                    ->get();
+
+                if ($dvhead) {
+                    foreach ($dvhead as $head) {
+                        $dvnumber = $head['dvnumber'];
+                        $dvbody = DVBody::where('brcode', $brcode)
+                            ->where('dvnumber', $dvnumber)
+                            ->get();
+
+                        if ($dvbody) {
+                            foreach ($dvbody as $body) {
+                                $uid = $body['dvnumber'];
+                                $debit = $body['debit'];
+                                $credit = $body['credit'];
+                                $dr1 = 0;
+                                $cr1 = 0;
+
+                                if ($debit < 0) {
+                                    $cr1 = abs($debit);
+                                }
+                                if ($credit < 0) {
+                                    $dr1 = abs($credit);
+                                }
+
+                                if ($dr1 > 0 || $cr1) {
+                                    $array = (array) [
+                                        'debit' => $dr1,
+                                        'credit' => $cr1,
+                                    ];
+
+                                    DVBody::where('brcode', $brcode)
+                                        ->where('dvnumber', $dvnumber)
+                                        ->where('uniqueid', $uid)
+                                        ->update($array);
+                                }
+                            }
+                        }
+
+                        $dvbodyDetails = Tdvbodydetail::where('brcode', $brcode)
+                            ->where('dvnumber', $dvnumber)
+                            ->get();
+                        if ($dvbodyDetails) {
+                            foreach ($dvbodyDetails as $row) {
+                                $uid = $row["uid"];
+                                $debit = $row["debit"];
+                                $credit = $row["credit"];
+                                $dr1 = 0;
+                                $cr1 = 0;
+
+                                if ($debit < 0) {
+                                    $cr1 = abs($debit);
+                                }
+                                if ($credit < 0) {
+                                    $dr1 = abs($credit);
+                                }
+
+                                if ($dr1 > 0 || $cr1 > 0) {
+                                    $array = (array) [
+                                        'debit' => $dr1,
+                                        'credit' => $cr1,
+                                    ];
+                                    Tdvbodydetail::where('brcode', $brcode)
+                                        ->where('dvnumber', $dvnumber)
+                                        ->where('uid', $uid)
+                                        ->update($array);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            //-- For this DV
+            //-- Must not be posted
+            $isposted = 'yes';
+            $dvhead = DVHead::where('brcode', $brcode)
+                ->where('dvnumber', $dvnumber)
+                ->get();
+
+            if ($dvhead) {
+                foreach ($dvhead as $row) {
+                    $ifposted = intval($row['posted']);
+                    if ($ifposted == 0) {
+                        $isposted = 'no';
+                    }
+                }
+
+            }
+            if ($isposted != 'yes') {
+                $dvbody = DVBody::where('brcode', $brcode)
+                    ->where('dvnumber', $dvnumber)
+                    ->get();
+                if ($dvbody) {
+                    foreach ($dvbody as $row) {
+                        $uid = $row['uniqueid'];
+                        $debit = $row['debit'];
+                        $credit = $row['credit'];
+                        $dr1 = 0;
+                        $cr1 = 0;
+
+                        if ($debit < 0) {
+                            $cr1 = abs($debit);
+                        }
+                        if ($credit < 0) {
+                            $dr1 = abs($credit);
+                        }
+
+                        if ($dr1 > 0 || $cr1 > 0) {
+                            $array = (array) [
+                                'debit' => $dr1,
+                                'credit' => $cr1,
+                            ];
+                            DVBody::where('brcode', $brcode)
+                                ->where('dvnumber', $dvnumber)
+                                ->where('uinqueid', $uid)
+                                ->update($array);
+                        }
+                    }
+                }
+                $jvdvbody = Tdvbodydetail::where('brcode', $brcode)
+                    ->where('dvnumber', $dvnumber)
+                    ->get();
+
+                foreach ($jvdvbody as $row) {
+                    $uid = $row['uid'];
+                    $debit = $row['debit'];
+                    $credit = $row['credit'];
+                    $dr1 = 0;
+                    $cr1 = 0;
+
+                    if ($debit < 0) {
+                        $cr1 = abs($debit);
+                    }
+                    if ($credit < 0) {
+                        $dr1 = abs($credit);
+                    }
+                    if ($dr1 > 0 || $cr1 > 0) {
+                        $array = (array) [
+                            'debit' => $dr1,
+                            'credit' => $cr1,
+                        ];
+
+                        Tdvbodydetail::where('brcode', $brcode)
+                            ->where('dvnumber', $dvnumber)
+                            ->where('uid', $uid)
+                            ->update($array);
+                    }
+                }
+            }
+
+            //-- For this DV
+            $pis = LBBranch::where('brcode', $brcode)
+                ->first();
+            $brloc = $pis['BrLoc'];
+            $busname = $pis['BusName'];
+            $address = $pis['BrAddress'];
+            $logo_img = $pis['logo_img'];
+            $logo_size = $pis['logo_size'];
+            $obpchkno = "";
+            $obpchkdate = "";
+            $obpchkbank = "";
+            $yeardv = '';
+            $yeardue = '';
+            $dvdate = '';
+            $duedate = '';
+            $company = '';
+
+            //-- Checks for this dv
+            $checkDv = DvCheck::select('checknumber', 'bankname', 'checkdate')
+                ->where('brcode', $brcode)
+                ->where('dvnumber', $dvnumber)
+                ->get();
+
+            if ($checkDv) {
+                foreach ($checkDv as $row) {
+                    if (empty($obpchkno)) {
+                        $obpchkno = trim($row['checknumber']);
+                    } else {
+                        $obpchkno .= " | " . trim($row['checknumber']);
+                    }
+
+                    if (empty($obpchkdate)) {
+                        $obpchkdate = date("M d, Y", strtotime($row['checkdate']));
+                    } else {
+                        $obpchkdate .= " | " . date('M d, Y', strtotime($row['checkdate']));
+                    }
+                    if (empty($obpchkbank)) {
+                        $obpchkbank = trim($row['bankname']);
+                    } else {
+                        $obpchkbank .= " | " . trim($row['bankname']);
+                    }
+                }
+            } else {
+                $obpchkno = "";
+                $obpchkdate = "";
+                $obpchkbank = "";
+            }
+
+            $todayis = date("F j, Y - h:i:s A");
+            $dvDetails = DVHead::where('dvnumber', $dvnumber)
+                ->where('brcode', $brcode)
+                ->first();
+            if ($dvDetails) {
+                $dvtransmital = (is_null($dvDetails['dvtransmital']));
+                if ($dvtransmital != "") {
+                    $dvtransmital = 'TRANSMIT TO: ' . $dvtransmital;
+                    $arrdvtransmital = explode("-", $dvtransmital);
+                    if (isset($arrdvtransmital['1'])) {
+                        $dvtransmital = "TRANSMIT TO: " . trim($arrdvtransmital['1']);
+                    }
+                }
+
+                $payee = trim($dvDetails['payee']);
+                $paypos = stripos($payee, "[");
+
+                if ($paypos > 0) {
+                    $payee = substr($payee, 0, $paypos);
+                }
+
+                $fromhoba = is_null($dvDetails['remarks']);
+
+                if ($fromhoba != "") {
+                    $remi = "Head Office";
+                }
+                $terms = trim($dvDetails['terms']);
+                $dvdate = $dvDetails['dvdate'];
+                $duedate = is_null($dvDetails['duedate']) ? date("m/d/Y", strtotime("1/1/1900")) : date("d-M Y", strtotime($dvDetails['duedate']));
+                $yeardv = date("Y", strtotime($dvdate));
+                $yeardue = date("Y", strtotime($duedate));
+                $particulars = trim($dvDetails['particulars']);
+                $refnumber = trim($dvDetails['refnumber']);
+                if ($refnumber != "") {
+                    $particulars .= ", Reference No. " . $refnumber;
+                }
+                $sign1 = trim(strtoupper($dvDetails['preparedby']));
+                $sign2 = trim(strtoupper($dvDetails['checkedby']));
+                $sign3 = trim(strtoupper($dvDetails['auditedby']));
+                $sign4 = trim(strtoupper($dvDetails['recommendapp']));
+                $sign5 = trim(strtoupper($dvDetails['approvedby']));
+                $payee = intval($dvDetails["cancelled"]) > 0 ? "C A N C E L L E D" : $payee;
+
+                //-- Date printed
+                $dateprinted = trim($dvDetails['dateprinted']);
+                if (is_null($dateprinted) || empty($dateprinted)) {
+                    //Update
+                    $array = (array) [
+                        'dateprinted' => $todayis
+                    ];
+                    DVHead::where('dvnumber', $dvnumber)
+                        ->where('brcode', $brcode)
+                        ->update($array);
+                    $dateprinted = $todayis;
+                }
+            }
+
+
+            $dvdate = intval($yeardv) <= 1970 ? "" : date("F d\, Y", strtotime($dvdate));
+            $duedate = intval($yeardue) <= 1970 ? "" : date("F d\, Y", strtotime($duedate));
+
+
+            //-- Debit
+            $dvDetails = DVBody::select('acctcode', 'acctname', 'debit')
+                ->where('dvnumber', $dvnumber)
+                ->where('brcode', $brcode)
+                ->where('credit', 0)
+                ->where('debit', 0)
+                ->get();
+
+            if ($dvDetails->isEmpty()) {
+                // return
+                response()->json([
+                    'sucess' => false,
+                    'message' => 'No data exist!',
+                ]);
+            }
+
+            //-- Credit
+            $dvDetails = DVBody::select('acctcode', 'acctname', 'credit')
+                ->where('dvnumber', $dvnumber)
+                ->where('brcode', $brcode)
+                ->where('credit', '>', 0)
+                ->where('debit', 0)
+                ->get();
+
+            if ($dvDetails->isEmpty()) {
+                // return
+                response()->json([
+                    'success' => false,
+                    'message' => 'No data exist!',
+                ]);
+            }
+
+            if ($brcode == '200') {
+                $company = "BATANGAS VENTURE";
+            } else {
+                $company = "ETERNAL GARDENS";
+            }
+
+            if (substr($brloc, 0, 18) == "ETERNAL PARK GROUP") {
+                $company = 'ETERNAL GARDENS';
+            } else {
+                $arrLoc = explode("-", $brloc);
+
+                if (isset($arrLoc['1'])) {
+                    $brloc = trim($arrLoc['1']);
+                    $company = trim($arrLoc['0']);
+                }
+            }
+            return $dvDetails;
+        }
+
+        if ($refdoc == 'JV') {
             return $refdoc;
         }
     }

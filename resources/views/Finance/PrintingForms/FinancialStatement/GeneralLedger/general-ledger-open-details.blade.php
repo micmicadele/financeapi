@@ -135,6 +135,7 @@
                         <form action="{{ url('/api/fs/openJvDvPrint') }}" method="POST" target="_blank">
                             @csrf
                             <input type="hidden" name="refno" value="{{ $row['refno'] }}">
+                            <input type="hidden" name="brcode" value="{{ $brcode }}">
                             <input type="hidden" name="refdate" value="{{ $row['refdate'] }}">
                             <input type="hidden" name="particulars" value="{{ $row['particulars'] }}">
                             <input type="hidden" name="refdoc" value="{{ $refdoc }}">
@@ -159,7 +160,7 @@
         </tbody>
     </table>
     <footer>
-        @include('Finance.components.page-footer', ['footer_remarks' => ''])
+        @include('Finance.components.page-footer', ['footer_details' => ''])
     </footer>
 </body>
 
