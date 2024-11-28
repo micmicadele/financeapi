@@ -593,7 +593,7 @@ class CRJPrinting11Ctrl_bak1 extends Controller
 
         $ugp_accounts = $summary_details = array();
         $jv1_info = $jv2_info = array();
-        $jv1_summary = $jv2_summary = array();
+        $jv_info[$jvno . '-1'] = $jv_info[$jvno . '-3'] = array();
 
         // FOR TESTING - JV DATA LAYOUT AND CREATION
         if ($total_gpr_lot > 0 || $total_gpr_plan > 0 || $total_gpr_crypt > 0 || $total_gpr_entombment > 0 || $total_output > 0 || $total_discount > 0) {
@@ -797,9 +797,12 @@ class CRJPrinting11Ctrl_bak1 extends Controller
 
             // CREATION OF JOURNAL VOUCHER
             // $this->createJournalVoucher($brcode, $date1, $date2, $jvno, $remarks, $grp_details, $ugp_details, $vat_details, $summary_details);
+
+            $jv2_info = ['data' => $ugp_accounts, 'summary' => $jv2_summary];
         }
 
-        $jv2_info = ['data' => $ugp_accounts, 'summary' => $jv2_summary];
+        $jv_info[$jvno . '-1'] = $jv1_info;
+        $jv_info[$jvno . '-3'] = $jv2_info;
 
         // FOR TESTING - BREAKDOWN LAYOUT DATA
         if (count($jv1_details) > 0) {
@@ -840,9 +843,15 @@ class CRJPrinting11Ctrl_bak1 extends Controller
 
         // return $orsource_data;
 
+        ksort($jv_info);
+
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
-            ['header' => $header, 'body' => $orsource_data]
+            [
+                'header' => $header,
+                'body' => $orsource_data,
+                'jv_info' => $jv_info,
+            ]
         )->setPaper('folio', 'landscape');
 
         return $pdf->stream('CRJ-LOTS_' . $date2 . ".pdf");
