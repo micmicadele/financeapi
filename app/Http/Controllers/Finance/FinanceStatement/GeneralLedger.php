@@ -840,6 +840,9 @@ class GeneralLedger extends Controller
 
     public function jvDvPrint(Request $request)
     {
+        ///Data Row
+        $rowData = json_decode($request->input('rowdata'), true);
+
         $brcode = $request->brcode;
         $refno = $request->refno;
         $refdoc = $request->refdoc;
@@ -1161,12 +1164,23 @@ class GeneralLedger extends Controller
                     $brloc = trim($arrLoc['1']);
                     $company = trim($arrLoc['0']);
                 }
-            }
-            return $dvDetails;
-        }
+                // return $rowData;
+                $pdf = Pdf::loadView(
+                    'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-disbursement-voucher',
+                    [
+                        'body' => $rowData,
+                        'devDetails' => $dvDetails,
+                    ]
+                );
 
-        if ($refdoc == 'JV') {
-            return $refdoc;
+                // return $dvDetails;
+
+                // return $pdf->stream("gl-disbursement-voucher-" . $dvDetails['acctcode'] . ".pdf");
+            }
+
+            if ($refdoc == 'JV') {
+                return $refdoc;
+            }
         }
     }
     public function extractGLTrans($BrCode, $dateFrom, $dateTo)

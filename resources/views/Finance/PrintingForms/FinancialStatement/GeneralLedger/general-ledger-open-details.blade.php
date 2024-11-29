@@ -132,17 +132,25 @@
 
                 <tr>
                     <td class="text-center">
-                        <form action="{{ url('/api/fs/openJvDvPrint') }}" method="POST" target="_blank">
-                            @csrf
-                            <input type="hidden" name="refno" value="{{ $row['refno'] }}">
-                            <input type="hidden" name="brcode" value="{{ $brcode }}">
-                            <input type="hidden" name="refdate" value="{{ $row['refdate'] }}">
-                            <input type="hidden" name="particulars" value="{{ $row['particulars'] }}">
-                            <input type="hidden" name="refdoc" value="{{ $refdoc }}">
-                            <button type="submit" style="border: none; background: none; color: #007bff; cursor: pointer;">
-                                {{ $row['refno'] }}
-                            </button>
-                        </form>
+                        @if ($refdoc == 'VRB' || $refdoc == 'JV')
+                            <form action="{{ url('/api/fs/openJvDvPrint') }}" method="POST" target="_blank">
+                                @csrf
+                                <input type="hidden" name="refno" value="{{ $row['refno'] }}">
+                                <input type="hidden" name="brcode" value="{{ $brcode }}">
+                                <input type="hidden" name="refdate" value="{{ $row['refdate'] }}">
+                                <input type="hidden" name="particulars" value="{{ $row['particulars'] }}">
+                                <input type="hidden" name="refdoc" value="{{ $refdoc }}">
+                                <input type="hidden" name="rowdata" value="{{  json_encode($row)}}">
+                                <button type="submit" style="border: none; background: none; color: #007bff; cursor: pointer;">
+                                    {{ $row['refno'] }}
+                                </button>
+                            </form>
+                        @else
+
+                            {{ $row['refno'] }}
+
+
+                        @endif
                     </td>
                     <td class="text-center">{{ $row['refdate'] }}</td>
                     <td class="text-center">{{ $row['particulars'] }}</td>
