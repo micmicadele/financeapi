@@ -8,22 +8,52 @@
     <style>
         body {
             font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 0;
+            background-color: #f9f9f9;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
+            margin-bottom: 20px;
         }
 
-        table,
         th,
         td {
-            border: 1px solid black;
-            padding: 8px;
+            padding: 12px;
+            border: 1px solid #ddd;
         }
 
-        .text-left {
+        th {
+            background-color: #f2f2f2;
+            text-align: center;
+        }
+
+        td {
+            text-align: right;
+        }
+
+        td.text-left {
             text-align: left;
+        }
+
+        .highlight {
+            font-weight: bold;
+        }
+
+        .header-info {
+            text-align: center;
+        }
+
+        .page-break {
+            page-break-before: always;
+            margin-top: 50px;
+        }
+
+        .totals-row td {
+            font-weight: bold;
+            border-top: 2px solid #000;
         }
 
         .text-center {
@@ -34,50 +64,45 @@
             text-align: right;
         }
 
-        /* Style links in reference numbers */
-        a {
-            color: #00f;
-            text-decoration: none;
-        }
-
-        a:hover {
-            text-decoration: underline;
-        }
-
-        /* Page break for print */
-        .page-break {
-            page-break-before: always;
-            margin-top: 50px;
-        }
-
-        /* Totals row */
-        .totals-row td {
-            font-weight: bold;
-            border-top: 1px solid black;
-        }
-
-        .spacer-row td {
-            border: none;
-            height: 20px;
-        }
-
+        /* Print Specific Styles */
         @media print {
+            body {
+                font-size: 12px;
+            }
+
+            table {
+                page-break-inside: auto;
+            }
+
+            th,
+            td {
+                padding: 8px;
+            }
+
             .page-break {
                 display: block;
                 page-break-before: always;
                 margin-top: 50px;
             }
+
+            .header-info {
+                font-size: 14px;
+            }
+
+            .header-info h4 {
+                margin: 0;
+            }
         }
     </style>
-
-
 </head>
 
 <body>
-    @php $currentAccount = null;
+
+    @php
+        $currentAccount = null;
         $totalDebit = 0;
         $totalCredit = 0;
-     @endphp
+    @endphp
 
     @foreach($body as $row)
         <!-- Check if the account has changed -->
@@ -86,8 +111,8 @@
                 <!-- Add totals for the previous account -->
                 <tr class="totals-row">
                     <td colspan="3" class="text-right">TOTAL</td>
-                    <td class="text-right">{{ number_format($totalDebit, 2) }}</td>
-                    <td class="text-right">{{ number_format($totalCredit, 2) }}</td>
+                    <td>{{ number_format($totalDebit, 2) }}</td>
+                    <td>{{ number_format($totalCredit, 2) }}</td>
                     <td>&nbsp;</td>
                 </tr>
                 </tbody>
@@ -100,15 +125,20 @@
                 $currentAccount = $row['acctname'];
                 $totalDebit = 0;
                 $totalCredit = 0;
-             @endphp
+            @endphp
+
             <table>
                 <thead>
-                    <h4>{{ $header['branch_details']['BrLoc'] }}</h4>
-                    <h4>{{ $header['cut_off_date'] }}</h4>
-                    <h4>Account Title: {{ $row['acctname'] . ' [ ' . $row['acctcode'] . ' ] '}}</h4>
+                    <tr>
+                        <th colspan="6" class="header-info">
+                            <h4>{{ $header['branch_details']['BrLoc'] }}</h4>
+                            <h4>{{ $header['cut_off_date'] }}</h4>
+                            <h4>Account Title: {{ $row['acctname'] . ' [ ' . $row['acctcode'] . ' ] ' }}</h4>
+                        </th>
+                    </tr>
                     <tr>
                         <th>Date</th>
-                        <th>Ref.No.</th>
+                        <th>Ref. No.</th>
                         <th>Description</th>
                         <th>Debit</th>
                         <th>Credit</th>
@@ -117,10 +147,12 @@
                 </thead>
                 <tbody>
         @endif
+
                 @php
                     $totalDebit += $row['debit'];
                     $totalCredit += $row['credit'];
                 @endphp
+
                 <tr>
                     <td class="text-center">{{ $row['refdate'] }}</td>
                     <td class="text-center">
@@ -133,28 +165,34 @@
                                 <input type="hidden" name="acctname" value="{{ $row['acctname'] }}">
                                 <input type="hidden" name="dateFrom" value="{{ $row['dateFrom'] }}">
                                 <input type="hidden" name="dateTo" value="{{ $row['dateTo'] }}">
-                                <button type="submit">{{ $row['refno'] }}</button>
+                                <button type="submit" style="border: none; background: none; color: #007bff; cursor: pointer;">
+                                    {{ $row['refno'] }}
+                                </button>
                             </form>
-
                         @else
                             {{ $row['refno'] }}
                         @endif
                     </td>
-
                     <td class="text-center">{{ $row['particulars'] }}</td>
-                    <td class="text-right">{{ number_format($row['debit'], 2) }}</td>
-                    <td class="text-right">{{ number_format($row['credit'], 2) }}</td>
-                    <td class="text-right">{{ number_format($row['balance'], 2) }}</td>
+                    <td>{{ number_format($row['debit'], 2) }}</td>
+                    <td>{{ number_format($row['credit'], 2) }}</td>
+                    <td>{{ number_format($row['balance'], 2) }}</td>
                 </tr>
     @endforeach
-            <tr class="total-row">
+
+            <!-- Add final totals -->
+            <tr class="totals-row">
                 <td colspan="3" class="text-right">TOTAL</td>
-                <td class="text-right">{{ number_format($totalDebit, 2) }}</td>
-                <td class="text-right">{{ number_format($totalCredit, 2) }}</td>
+                <td>{{ number_format($totalDebit, 2) }}</td>
+                <td>{{ number_format($totalCredit, 2) }}</td>
+                <td>&nbsp;</td>
             </tr>
         </tbody>
     </table>
-</body>
+    <footer>
+        @include('Finance.components.page-footer', ['footer_details' => []])
+    </footer>
 
+</body>
 
 </html>
