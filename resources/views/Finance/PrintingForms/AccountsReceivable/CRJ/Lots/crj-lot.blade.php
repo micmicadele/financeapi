@@ -118,8 +118,6 @@
                             </td>
                             <td width=70 align='right'>
                                 {{ $val['evat'] }}
-                                {{-- TODO: --}}
-                                {{ $orsource_row_counter }}
                             </td>
                             </tr>
 
@@ -189,12 +187,11 @@
 
                             @php $account_row_counter++; @endphp
 
-                            @if ($account_row_counter > 25 && $total_account != 25)
+                            @if ($account_row_counter > 27 && $total_account != 27)
                                 @include(
                                     'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.accounts-page-cut',
                                     ['header' => $header, 'branch' => $parent]
                                 )
-
                                 @php
                                     $account_row_counter = 0;
                                     $account_row_counter++;
@@ -212,8 +209,6 @@
                             <td width=100 align='right'>{{ $val['pdr'] }}</td>
                             <td width=100 align='right'>
                                 {{ $val['pcr'] }}
-                                {{-- TODO: --}}
-                                {{ $account_row_counter }}
                             </td>
                             </tr>
 
@@ -255,14 +250,14 @@
                     @endif
                 @endif
 
-                @if ($child_key == 'gpc')
-                    @php $counter = 1; @endphp
+                @if ($child_key == 'gpc' && count($child['gpc']['lots']))
+                    @php $counter = 0; @endphp
                     @foreach ($child_val as $gpc_type)
                         {{-- IF LOT, PLAN OR DISCOUNT IS SET --}}
                         @if (!empty($gpc_type))
                             @foreach ($gpc_type as $area => $val)
                                 {{-- IF AREA DETAILS ARE SET --}}
-                                @if ($counter < count($gpc_type))
+                                @if ($counter < count($child_val))
                                     {{-- GPC HEADER --}}
                                     @include(
                                         'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.gpc-header',
@@ -297,18 +292,18 @@
                                             @endif
 
                                             <td width=40 align='center'>{{ $x['contyear'] }}</td>
-                                            <td width=62 align='right'>{{ $x['col1'] }}</td>
-                                            <td width=62 align='right'>{{ $x['col2'] }}</td>
-                                            <td width=62 align='right'>{{ $x['col3'] }}</td>
-                                            <td width=62 align='right'>{{ $x['col4'] }}</td>
-                                            <td width=62 align='right'>{{ $x['col5'] }}</td>
-                                            <td width=62 align='right'>{{ $x['col6'] }}</td>
-                                            <td width=62 align='right'>{{ $x['col7'] }}</td>
-                                            <td width=62 align='right'>{{ $x['col9a'] }}</td>
-                                            <td width=40 align='right'>{{ $x['coldisc'] }}</td>
-                                            <td width=62 align='right'>{{ $x['col8'] }}</td>
-                                            <td width=40 align='right'>{{ $x['col9'] }}</td>
-                                            <td width=62 align='right'>{{ $x['col10'] }}</td>
+                                            <td width=62 align='right'>{{ number_format($x['col1'], 2) }}</td>
+                                            <td width=62 align='right'>{{ number_format($x['col2'], 2) }}</td>
+                                            <td width=62 align='right'>{{ number_format($x['col3'], 2) }}</td>
+                                            <td width=62 align='right'>{{ number_format($x['col4'], 2) }}</td>
+                                            <td width=62 align='right'>{{ number_format($x['col5'], 2) }}</td>
+                                            <td width=62 align='right'>{{ number_format($x['col6'], 2) }}</td>
+                                            <td width=62 align='right'>{{ number_format($x['col7'], 2) }}</td>
+                                            <td width=62 align='right'>{{ number_format($x['col9a'], 2) }}</td>
+                                            <td width=40 align='right'>{{ number_format($x['coldisc'], 2) }}</td>
+                                            <td width=62 align='right'>{{ number_format($x['col8'], 2) }}</td>
+                                            <td width=40 align='right'>{{ number_format($x['col9'], 2) }}</td>
+                                            <td width=62 align='right'>{{ number_format($x['col10'], 2) }}</td>
                                             </tr>
 
                                             @if ($gpc_row_counter > 32)
@@ -368,19 +363,58 @@
                                                 <b>{{ number_format($val['summary']['col101'], 2) }}</b>
                                             </td>
                                         </tr>
+
+
                                     </table>
                                 @endif
 
-                                @if ($counter < count($gpc_type))
-                                    <div style="page-break-after: always; "></div>
+                                @php $counter++; @endphp
 
+                                @if ($counter == count($child_val))
                                     @include('Finance.components.page-footer', [
                                         'footer_details' => (array) $header,
                                     ])
-                                @endif
 
-                                @php $counter++; @endphp
+                                    <div style="page-break-after: always; "></div>
+                                @endif
                             @endforeach
+
+                            {{-- <table border=1
+                                style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
+                                <tr>
+                                    <td align='right'><b>GRAND TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
+                                    <td align='right'>&nbsp;</td>
+                                    <td align='right'>
+                                        <b>{{ $gpc_type['summary']['gcol21'] }}</b>
+                                    </td>
+                                    <td align='right'>
+                                        <b>{{ $gpc_type['summary']['gcol31'] }}</b>
+                                    </td>
+                                    <td align='right'>
+                                        <b>{{ $gpc_type['summary']['gcol41'] }}</b>
+                                    </td>
+                                    <td align='right'>
+                                        <b>{{ $gpc_type['summary']['gcol51'] }}</b>
+                                    </td>
+                                    <td align='right'>
+                                        <b>{{ $gpc_type['summary']['gcol61'] }}</b>
+                                    </td>
+                                    <td align='right'>
+                                        <b>{{ $gpc_type['summary']['gcol71'] }}</b>
+                                    </td>
+                                    <td align='right'>
+                                        <b>{{ $gpc_type['summary']['gcol91'] }}</b>
+                                    </td>
+                                    <td align='right'>
+                                        <b>{{ $gpc_type['summary']['gcolx1'] }}</b>
+                                    </td>
+                                    <td align='right'>
+                                        <b>{{ $gpc_type['summary']['gcol81'] }}</b>
+                                    </td>
+                                    <td align='right'>&nbsp;</td>
+                                    <td align='right'>&nbsp;</td>
+                                </tr>
+                            </table> --}}
                         @endif
                     @endforeach
                 @endif
@@ -388,7 +422,6 @@
         @endforeach
 
         @if (count($jv_info) > 0)
-            <div style="page-break-after: always; "></div>
 
             @include('Finance.PrintingForms.AccountsReceivable.CRJ.Lots.components.jv-header', [
                 'header' => $header,
@@ -397,7 +430,7 @@
             @php $counter = 1 @endphp
 
             @foreach ($jv_info as $jvno => $jv)
-                @php $jv1_counter = 0; @endphp
+                @php $jv_row_counter = 0; @endphp
 
                 <table border=1
                     style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:15mm; color:#222;">
@@ -414,12 +447,24 @@
                     </tr>
 
                     @foreach ($jv['data'] as $val)
-                        <tr>
-                            <td width=90 align="left">{{ $val['acctcode'] }}</td>
-                            <td width=230 align="center">{{ $val['acctname'] }}</td>
-                            <td width=100 align="right">{{ number_format($val['debit'], 2) }}</td>
-                            <td width=100 align="right">{{ number_format($val['credit'], 2) }}</td>
+                        @php
+                            $modulo = $row_color % 2;
+                            $jv_row_counter++;
+                        @endphp
+
+                        @if ($modulo == 0)
+                            <tr style='background-color:#f0f0f0;'>
+                            @else
+                            <tr style='background-color:#fff;'>
+                        @endif
+
+                        <td width=90 align="left">{{ $val['acctcode'] }}</td>
+                        <td width=230 align="center">{{ $val['acctname'] }}</td>
+                        <td width=100 align="right">{{ number_format($val['debit'], 2) }}</td>
+                        <td width=100 align="right">{{ number_format($val['credit'], 2) }}</td>
                         </tr>
+
+                        @php $row_color++; @endphp
                     @endforeach
 
                     <tr>
@@ -442,16 +487,13 @@
                     </tr>
                 </table>
 
-                @include('Finance.components.page-footer', ['footer_details' => (array) $header])
 
-                @if (count($jv_info) < $counter)
-                    <div style="page-break-after: always; "></div>
-                @endif
-
-                @php $counter++ @endphp
+                @php $jv_row_counter++ @endphp
             @endforeach
 
         @endif
+
+        @include('Finance.components.page-footer', ['footer_details' => (array) $header])
 
     </page>
 </body>
