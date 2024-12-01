@@ -951,8 +951,11 @@ class CRJPrinting11_09182018 extends Controller
         return ['total_debit' => $total_debit, 'total_credit' => $total_credit];
     }
 
-    public function getAreaname($brcode, $yr, $contyear, $repyear, $areaname)
+    public function getGPRAndDevCostByAreaName($brcode, $yr, $contyear, $repyear, $areaname)
     {
+        $gpr = 0.5;
+        $devcost = 3000;
+
         $area_details = areaGPR::select('gpr', 'devcost')
             ->where('brcode', $brcode)
             ->where('areaname', $areaname)
@@ -960,8 +963,8 @@ class CRJPrinting11_09182018 extends Controller
             ->first();
 
         if (!empty($area_details)) {
-            $gpr_triv = round(floatval($area_details->gpr), 4);
-            $devcost_triv = round(floatval($area_details->devcost), 2);
+            $gpr = round(floatval($area_details->gpr), 4);
+            $devcost = round(floatval($area_details->devcost), 2);
         }
 
         if ($repyear >= 2017) {
@@ -975,13 +978,13 @@ class CRJPrinting11_09182018 extends Controller
                     ->first();
 
                 if (!empty($area_details)) {
-                    $gpr_triv = round(floatval($area_details->gpr), 4);
-                    $devcost_triv = round(floatval($area_details->devcost), 2);
+                    $gpr = round(floatval($area_details->gpr), 4);
+                    $devcost = round(floatval($area_details->devcost), 2);
                 }
             }
         }
 
-        return ['gpr' => $gpr_triv, 'devcost' => $devcost_triv];
+        return ['gpr' => $gpr, 'devcost' => $devcost];
     }
 
     public function getGrossProfitComputationLot($brcode, $start_period, $end_period, $dis_source, $repyear, $jv1_details, $total_output, $total_gpr_lot)
@@ -1357,11 +1360,9 @@ class CRJPrinting11_09182018 extends Controller
         $disyr = date("Y");
 
         for ($yr = 1990; $yr <= $disyr; $yr++) {
-            $gpr_triv['gpr'] = 0.5;
-            $gpr_triv['devcost'] = 3000;
 
             // THIS WILL GET AREANAME [TRIVANTAGE, TRIVANTAGE PLUS]
-            $gpr_triv = $this->getAreaname($brcode, $yr, $contyear, $repyear, 'TRIVANTAGE');
+            $gpr_triv = $this->getGPRAndDevCostByAreaName($brcode, $yr, $contyear, $repyear, 'TRIVANTAGE');
 
             // CASH
             $cash_sundries = $this->getSundries($brcode, $dis_source, $yr, $start_period, $end_period, 'cash');
@@ -1544,11 +1545,9 @@ class CRJPrinting11_09182018 extends Controller
         $ggcol11 = $ggcol21 = $ggcol31 = $ggcol41 = $ggcol51 = $ggcol61 = $ggcol71 = $ggcol81 = $ggcol91 = $ggcol101 = 0;
 
         for ($yr = 1990; $yr <= $disyr; $yr++) {
-            $gpr_plus['gpr'] = 0.5;
-            $gpr_plus['devcost'] = 3000;
 
             // THIS WILL GET GPR PLUS
-            $gpr_plus = $this->getAreaname($brcode, $yr, $contyear, $repyear, 'TRIVANTAGE PLUS');
+            $gpr_plus = $this->getGPRAndDevCostByAreaName($brcode, $yr, $contyear, $repyear, 'TRIVANTAGE PLUS');
 
             // CASH
             $cash_plus_sundries = $this->getPlusSundries($brcode, $dis_source, $yr, $start_period, $end_period, 'cash');
