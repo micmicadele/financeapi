@@ -157,7 +157,8 @@
                     <td class="text-center">{{ $row['refdate'] }}</td>
                     <td class="text-center">
                         @if ($row['refno'] !== 'FORWARDED BALANCE')
-                            <form action="{{ url('/api/fs/openGLTransRef') }}" method="POST" target="_blank">
+                            <form action="{{ url('/api/fs/openGLTransRef') }}" method="POST"
+                                target="General Ledger Transaction">
                                 @csrf
                                 <input type="hidden" name="brcode" value="{{ $row['brcode'] }}">
                                 <input type="hidden" name="acctcode" value="{{ $row['acctcode'] }}">
