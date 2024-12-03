@@ -39,12 +39,11 @@
 </head>
 
 <body>
-    <page backtop="50mm" height="8" backbottom="5mm" height="8" backleft="1mm" height="8" backright="1mm"
-        height="8">
+    <page backtop="50mm" height="8" backbottom="5mm" height="8" backleft="1mm" height="8" backright="1mm" height="8">
 
         @include('Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-main', [
-            'header' => $header,
-        ])
+    'header' => $header,
+])
 
         @php
             $total_dr = 0;
@@ -54,25 +53,25 @@
         <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:25mm; color:#222;">
 
             @if (count($body['ARR']['data']) > 0)
-                @foreach ($body['ARR']['data'] as $row)
-                    @php
-                        $total_dr += $row['debit'];
-                        $total_cr += $row['credit'];
-                        $balance = ($row['bbdr'] ?? 0) - ($row['bbcr'] ?? 0);
-                        $balance += $row['debit'] - $row['credit'];
-                    @endphp
+                    @foreach ($body['ARR']['data'] as $row)
+                            @php
+                                $total_dr += $row['debit'];
+                                $total_cr += $row['credit'];
+                                $balance = ($row['bbdr'] ?? 0) - ($row['bbcr'] ?? 0);
+                                $balance += $row['debit'] - $row['credit'];
+                            @endphp
 
-                    <tr>
-                        <td>{{ $row['acctcode'] }}</td>
-                        <td>{{ $row['acctname'] }}</td>
-                        <td>{{ $row['refno'] }}</td>
-                        <td>{{ $row['refdate'] }}</td>
-                        <td>{{ $row['particulars'] }}</td>
-                        <td class="text-right">{{ number_format($row['debit'], 2) }}</td>
-                        <td class="text-right">{{ number_format($row['credit'], 2) }}</td>
-                        <td class="text-right">{{ number_format($balance, 2) }}</td>
-                    </tr>
-                @endforeach
+                            <tr>
+                                <td>{{ $row['acctcode'] }}</td>
+                                <td>{{ $row['acctname'] }}</td>
+                                <td>{{ $row['refno'] }}</td>
+                                <td>{{ $row['refdate'] }}</td>
+                                <td>{{ $row['particulars'] }}</td>
+                                <td class="text-right">{{ number_format($row['debit'], 2) }}</td>
+                                <td class="text-right">{{ number_format($row['credit'], 2) }}</td>
+                                <td class="text-right">{{ number_format($balance, 2) }}</td>
+                            </tr>
+                    @endforeach
             @endif
 
         </table>

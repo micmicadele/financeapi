@@ -1768,5 +1768,45 @@ class GeneralLedger extends Controller
 
         return $pdf->stream('annual-general-ledger-year_' . $request->yearFrom . ".pdf");
     }
+    public function getBrach($brcode, $empid)
+    {
 
+        function checker($data)
+        {
+            if (count($data) > 0) {
+                return response()->json($data);
+            }
+            return response()->json(['message' => 'No Record Found!'], 400);
+        }
+        //Branch Gardens only
+        $branch = LBBranch::select('brcode', 'brloc')
+            ->where('Company', 'EGMPC')
+            ->get();
+        return checker($branch);
+
+        if ($empid == 168) {
+            $branch = LBBranch::select('brcode', 'brloc')
+                ->whereIn('brcode', ['004', '019'])
+                ->where('Company', 'EGMPC')
+                ->get();
+
+            return checker($branch);
+        } else {
+            if ($brcode == "001") {
+                $branch = HoAcct::select('brcode', 'brname as brloc')
+                    ->where('empid', $empid)
+                    ->where('Company', 'EGMPC')
+                    ->orderBy('brname', 'asc')
+                    ->get();
+
+                return checker($branch);
+            } else {
+                $branch = LBBranch::select('brcode', 'brloc')
+                    ->where('brcode', $brcode)
+                    ->where('Company', 'EGMPC')
+                    ->get();
+                return checker($branch);
+            }
+        }
+    }
 }

@@ -82,6 +82,14 @@
 </head>
 
 <body>
+    <form action="/previous-page-url" method="POST" style="display: inline;">
+        @csrf
+        <button type="submit" class="back-button"
+            style="border: none; background: none; color: #007bff; cursor: pointer;">
+            Back to Main
+        </button>
+    </form>
+
     @php
         $currentAccount = null;
         $totalDebit = 0;

@@ -104,6 +104,10 @@
         $totalCredit = 0;
     @endphp
 
+    <div class="header-info">
+        <h4>{{ $header['branch_details']['BrLoc'] }}</h4>
+        <h4>{{ $header['cut_off_date'] }}</h4>
+    </div>
     @foreach($body as $row)
         <!-- Check if the account has changed -->
         @if($currentAccount !== $row['acctname'])
@@ -130,11 +134,7 @@
             <table>
                 <thead>
                     <tr>
-                        <th colspan="6" class="header-info">
-                            <h4>{{ $header['branch_details']['BrLoc'] }}</h4>
-                            <h4>{{ $header['cut_off_date'] }}</h4>
-                            <h4>Account Title: {{ $row['acctname'] . ' [ ' . $row['acctcode'] . ' ] ' }}</h4>
-                        </th>
+                        <h4>Account Title: {{ $row['acctname'] . ' [ ' . $row['acctcode'] . ' ] ' }}</h4>
                     </tr>
                     <tr>
                         <th>Date</th>
