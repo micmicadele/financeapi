@@ -934,17 +934,16 @@ class GeneralLedger extends Controller
             $isposted = 'yes';
             $dvhead = DVHead::where('brcode', $brcode)
                 ->where('dvnumber', $dvnumber)
-                ->get();
+                ->first();
 
             if ($dvhead) {
-                foreach ($dvhead as $row) {
-                    $ifposted = intval($row['posted']);
-                    if ($ifposted == 0) {
-                        $isposted = 'no';
-                    }
+                $ifposted = intval($dvhead['posted']);
+                if ($ifposted == 0) {
+                    $isposted = 'no';
                 }
 
             }
+
             if ($isposted != 'yes') {
                 $dvbody = DVBody::where('brcode', $brcode)
                     ->where('dvnumber', $dvnumber)
@@ -1023,7 +1022,7 @@ class GeneralLedger extends Controller
             $dvdate = '';
             $duedate = '';
             $company = '';
-
+            $header = [];
             //-- Checks for this dv
             $checkDv = DvCheck::select('checknumber', 'bankname', 'checkdate')
                 ->where('brcode', $brcode)
@@ -1098,6 +1097,22 @@ class GeneralLedger extends Controller
                 $sign5 = trim(strtoupper($dvDetails['approvedby']));
                 $payee = intval($dvDetails["cancelled"]) > 0 ? "C A N C E L L E D" : $payee;
 
+                $dvdate = intval($yeardv) <= 1970 ? "" : date("F d\, Y", strtotime($dvdate));
+                $duedate = intval($yeardue) <= 1970 ? "" : date("F d\, Y", strtotime($duedate));
+
+                $rowData = [
+                    'payee' => $payee,
+                    'dvnumber' => $dvDetails['dvnumber'],
+                    'particulars' => $particulars,
+                    'terms' => $terms,
+                    'dvdate' => $dvdate,
+                    'duedate' => $duedate,
+                    'sign1' => $sign1,
+                    'sign2' => $sign2,
+                    'sign3' => $sign3,
+                    'sign4' => $sign4,
+                    'sign5' => $sign5,
+                ];
                 //-- Date printed
                 $dateprinted = trim($dvDetails['dateprinted']);
                 if (is_null($dateprinted) || empty($dateprinted)) {
@@ -1113,35 +1128,27 @@ class GeneralLedger extends Controller
             }
 
 
-            $dvdate = intval($yeardv) <= 1970 ? "" : date("F d\, Y", strtotime($dvdate));
-            $duedate = intval($yeardue) <= 1970 ? "" : date("F d\, Y", strtotime($duedate));
-
-
             //-- Debit
-            $dvDetails = DVBody::select('acctcode', 'acctname', 'debit')
+            $dvDebit = DVBody::select('acctcode', 'acctname', 'debit')
                 ->where('dvnumber', $dvnumber)
                 ->where('brcode', $brcode)
                 ->where('credit', 0)
-                ->where('debit', 0)
-                ->get();
-
-            if ($dvDetails->isEmpty()) {
-                // return
-                response()->json([
-                    'sucess' => false,
-                    'message' => 'No data exist!',
-                ]);
-            }
+                ->where('debit', '>', 0)
+                ->get()
+                ->toArray();
 
             //-- Credit
-            $dvDetails = DVBody::select('acctcode', 'acctname', 'credit')
+            $dvCredit = DVBody::select('acctcode', 'acctname', 'credit')
                 ->where('dvnumber', $dvnumber)
                 ->where('brcode', $brcode)
                 ->where('credit', '>', 0)
                 ->where('debit', 0)
-                ->get();
+                ->get()
+                ->toArray();
 
-            if ($dvDetails->isEmpty()) {
+            $dvDetails = array_merge($dvDebit, $dvCredit);
+
+            if (empty($dvDetails)) {
                 // return
                 response()->json([
                     'success' => false,
@@ -1163,24 +1170,37 @@ class GeneralLedger extends Controller
                 if (isset($arrLoc['1'])) {
                     $brloc = trim($arrLoc['1']);
                     $company = trim($arrLoc['0']);
+
+                    $header['brloc'] = $brloc;
+                    $header['company'] = $company;
+                    $header['address'] = $address;
+
                 }
-                // return $rowData;
-                $pdf = Pdf::loadView(
-                    'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-disbursement-voucher',
-                    [
-                        'body' => $rowData,
-                        'devDetails' => $dvDetails,
-                    ]
-                );
-
-                // return $dvDetails;
-
-                // return $pdf->stream("gl-disbursement-voucher-" . $dvDetails['acctcode'] . ".pdf");
             }
 
-            if ($refdoc == 'JV') {
-                return $refdoc;
-            }
+
+            //Debit
+            // return $dvDetails;
+            // if ($debit > 0) {
+            //     if ($debit >= 1000000) {
+            //         $rightpos = "149mm";
+            //     } else {
+            //         $rightpos = "152mm";
+            //     }
+            // }
+            $pdf = Pdf::loadView(
+                'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-disbursement-voucher',
+                [
+                    'header' => $header,
+                    'data' => $rowData,
+                    'details' => $dvDetails,
+                ]
+            )->setPaper('folio', 'portrait');
+
+            return $pdf->stream('general-ledger_disbursement-voucher' . $refno . ".pdf");
+        }
+        if ($refdoc == 'JV') {
+            return $refdoc;
         }
     }
     public function extractGLTrans($BrCode, $dateFrom, $dateTo)
