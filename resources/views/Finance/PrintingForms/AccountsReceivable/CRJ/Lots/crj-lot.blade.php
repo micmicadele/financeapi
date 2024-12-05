@@ -254,7 +254,7 @@
                     @php $counter = 0; @endphp
                     @foreach ($child_val as $gpc_type)
                         {{-- IF LOT, PLAN OR DISCOUNT IS SET --}}
-                        @if (!empty($gpc_type))
+                        @if (count($gpc_type) > 0)
                             @foreach ($gpc_type as $area => $val)
                                 {{-- IF AREA DETAILS ARE SET --}}
                                 @if ($counter < count($child_val))
