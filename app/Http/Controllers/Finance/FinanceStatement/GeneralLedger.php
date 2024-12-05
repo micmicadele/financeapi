@@ -1188,6 +1188,7 @@ class GeneralLedger extends Controller
             //         $rightpos = "152mm";
             //     }
             // }
+
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-disbursement-voucher',
                 [
