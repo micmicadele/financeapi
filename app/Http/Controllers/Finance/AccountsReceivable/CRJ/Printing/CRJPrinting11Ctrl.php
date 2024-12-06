@@ -487,17 +487,17 @@ class CRJPrinting11Ctrl extends Controller
                 $debit = floatval($row["debit"]);
                 $credit = floatval($row["credit"]);
 
-                if ($debit == 0) $pdr = "";
+                if ($debit == 0) $pdr = 0;
                 else $pdr = $debit;
-                if ($credit == 0) $pcr = "";
+                if ($credit == 0) $pcr = 0;
                 else $pcr = $credit;
 
-                if ($pdr != "" || $pcr != "") {
+                if ($pdr != 0 || $pcr != 0) {
                     $data = [
                         'acctcode' => $acctcode,
                         'acctname' => $acctname,
-                        'pdr' => (float) $pdr,
-                        'pcr' => (float) $pcr,
+                        'pdr' => $pdr,
+                        'pcr' => $pcr,
                     ];
 
                     array_push($accounts_data, $data);
@@ -514,7 +514,9 @@ class CRJPrinting11Ctrl extends Controller
             }
 
             // STARTS
+            $gpc = array();
             $lot_details = $plan_details = $plus_details = $discount_details = array();
+            $lots = $plan = $plus = array();
 
             if ($mybr != "xxx") {
                 $lots = $plan = $plus = $discount = array();
@@ -540,7 +542,7 @@ class CRJPrinting11Ctrl extends Controller
                 ];
 
                 if (count($plan_details['plan_gpr_data']) > 0) {
-                    $plan = array_merge(['data' => $plan_details['plan_gpr_data']], ['summary' => $summary]);
+                    $plan = array_merge($plan_details['plan_gpr_data']);
                 }
 
                 // GROSS PROFIT COMPUTATION - PLUS (TRIVANTAGE PLUS)
@@ -580,11 +582,13 @@ class CRJPrinting11Ctrl extends Controller
 
                 $jv1_details = array_merge($lot_details['jv1_details'], $plan_details['jv1_details'], $plus_details['jv1_details']);
 
-                $gpc = array_merge(
-                    ['lots' => $lots],
-                    // ['plan' => $plan],
-                    // ['plus' => $plus]
-                );
+                // $gpc = array_merge(
+                //     ['lots' => $lots],
+                //     ['plan' => $plan],
+                //     ['plus' => $plus]
+                // );
+
+                $gpc = ['lots' => $lots, 'plan' => $plan, 'plus' => $plus];
             }
 
             $orsource_data[$or_code . '^' . $or_name]['orsource'] = $orsourcee;
@@ -773,6 +777,8 @@ class CRJPrinting11Ctrl extends Controller
 
             $jv2_summary = ['debit' => $jv2_total_debit, 'credit' => $jv2_total_credit];
 
+            $jv2_info = ['data' => $ugp_accounts, 'summary' => $jv2_summary];
+
             $summ_discount = floatval($total_discount + $total_discount_crypt + $total_discount_entombment);
             $summ_output = floatval($total_output + $total_evat_crypt + $total_evat_entombment + $total_evat_plan);
 
@@ -784,7 +790,6 @@ class CRJPrinting11Ctrl extends Controller
             // CREATION OF JOURNAL VOUCHER
             // $this->createJournalVoucher($brcode, $start_period, $end_period, $jvno, $remarks, $grp_details, $ugp_details, $vat_details, $summary_details);
 
-            $jv2_info = ['data' => $ugp_accounts, 'summary' => $jv2_summary];
         }
 
         $jv_info[$jvno . '-1'] = $jv1_info;
