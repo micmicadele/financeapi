@@ -1137,6 +1137,19 @@ class GeneralLedger extends Controller
                 ->get()
                 ->toArray();
 
+            // foreach ($dvDebit as $debit) {
+
+            // }
+
+            // if ($debit > 0) {
+            //     if ($debit >= 1000000) {
+            //         $rightpos = "149mm";
+            //     } else {
+            //         $rightpos = "152mm";
+            //     }
+            // }
+
+
             //-- Credit
             $dvCredit = DVBody::select('acctcode', 'acctname', 'credit')
                 ->where('dvnumber', $dvnumber)
@@ -1178,16 +1191,6 @@ class GeneralLedger extends Controller
                 }
             }
 
-
-            //Debit
-            // return $dvDetails;
-            // if ($debit > 0) {
-            //     if ($debit >= 1000000) {
-            //         $rightpos = "149mm";
-            //     } else {
-            //         $rightpos = "152mm";
-            //     }
-            // }
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-disbursement-voucher',
                 [
