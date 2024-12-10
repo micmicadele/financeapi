@@ -519,7 +519,6 @@ class CRJPrinting11Ctrl extends Controller
             $lots = $plan = $plus = array();
 
             if ($mybr != "xxx") {
-                $lots = $plan = $plus = $discount = array();
 
                 // GROSS PROFIT COMPUTATION - LOT
                 $lot_details = $this->lotGrossProfitComputation($brcode, $year, $start_period, $end_period, $or_code, $lot_types, $jv1_details);
@@ -528,35 +527,15 @@ class CRJPrinting11Ctrl extends Controller
                 $total_gpr_lot += $lot_details['total_gpr_lot'];
                 $total_evat_crypt += $lot_details['total_evat_crypt'];
 
-                if (count($lot_details['lot_gpr_data']) > 0) {
-                    $lots = array_merge($lot_details['lot_gpr_data']);
-                }
-
                 // GROSS PROFIT COMPUTATION - PLAN
                 $plan_details = $this->planGrossProfitComputation($brcode, $lot_details['contyear'], $year, $start_period, $end_period, $or_code, $jv1_details);
                 $total_evat_plan += $plan_details['total_evat_plan'];
                 $total_gpr_plan += $plan_details['total_gpr_plan'];
-                $summary = [
-                    'plan_subtotal' => $plan_details['plan_subtotal'],
-                    'plan_grandtotal' => $plan_details['plan_grandtotal']
-                ];
-
-                if (count($plan_details['plan_gpr_data']) > 0) {
-                    $plan = array_merge($plan_details['plan_gpr_data']);
-                }
 
                 // GROSS PROFIT COMPUTATION - PLUS (TRIVANTAGE PLUS)
                 $plus_details = $this->plusGrossProfitComputation($brcode, $lot_details['contyear'], $year, $start_period, $end_period, $or_code, $jv1_details);
                 $total_gpr_plan += $plus_details['total_gpr_plan'];
                 $total_evat_plan += $plus_details['total_evat_plan'];
-                $summary = [
-                    'plus_subtotal' => $plus_details['plus_subtotal'],
-                    'plus_grandtotal' => $plus_details['plus_grandtotal']
-                ];
-
-                if (count($plus_details['plus_gpr_data']) > 0) {
-                    $plus = array_merge(['data' => $plus_details['plus_gpr_data']], ['summary' => $summary]);
-                }
 
                 if ($plan_details['plan_grandtotal'] != [] || $plus_details['plus_grandtotal'] != []) {
                     $grand_total = [
@@ -582,13 +561,11 @@ class CRJPrinting11Ctrl extends Controller
 
                 $jv1_details = array_merge($lot_details['jv1_details'], $plan_details['jv1_details'], $plus_details['jv1_details']);
 
-                // $gpc = array_merge(
-                //     ['lots' => $lots],
-                //     ['plan' => $plan],
-                //     ['plus' => $plus]
-                // );
-
-                $gpc = ['lots' => $lots, 'plan' => $plan, 'plus' => $plus];
+                $gpc = [
+                    'lots' => $lot_details['lot_gpr_data'] ?? [],
+                    'plan' => $plan_details['plan_gpr_data'] ?? [],
+                    'plus' => $plus_details['plus_gpr_data'] ?? [],
+                ];
             }
 
             $orsource_data[$or_code . '^' . $or_name]['orsource'] = $orsourcee;
