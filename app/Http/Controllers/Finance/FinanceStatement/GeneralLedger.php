@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DvCheck;
+use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\SJHead;
 use App\Models\Finance\tCrjBody;
@@ -27,6 +28,7 @@ use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Dompdf\FrameDecorator\Table;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -847,7 +849,7 @@ class GeneralLedger extends Controller
         $refno = $request->refno;
         $refdoc = $request->refdoc;
         $dvnumber = $refno;
-
+        $arr_various = [];
         if ($refdoc == 'VRB') {
             $vpfound = 'no';
             $pdf_file = $brcode . "_dv_" . $refdoc . ".pdf";
@@ -1191,12 +1193,21 @@ class GeneralLedger extends Controller
                 }
             }
 
+            //Various
+            $various = DVChkVarious::select('payee', 'tin', 'amount')
+                ->where('brcode', $brcode)
+                ->where('dvnumber', $dvnumber)
+                ->orderBy('uid')
+                ->get();
+
+
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-disbursement-voucher',
                 [
                     'header' => $header,
                     'data' => $rowData,
                     'details' => $dvDetails,
+                    'various' => $various,
                 ]
             )->setPaper('folio', 'portrait');
 

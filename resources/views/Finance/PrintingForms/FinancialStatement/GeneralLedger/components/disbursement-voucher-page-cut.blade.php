@@ -1,10 +1,12 @@
 </table>
 
-@include('Finance.components.page-footer', ['footer_details' => []])
+<footer class="footer">
+    @include('Finance.components.page-footer', ['footer_details' => []])
+</footer>
 
 <div style="page-break-after: always; "></div>
 <div style=" position:absolute; width:100%; height:6mm; ">
-    <table border='1' style='font-size:11px; color:#222;'>
+    <table border='1' style='font-size:9px; color:#222;'>
         <tr>
             <td colspan="4" class="no-border">
                 <!-- Header Section -->
@@ -17,14 +19,15 @@
                         <h2><strong>No. {{ $data['dvnumber'] }}</strong></h2>
                     </div>
 
-                    <div>
+                    <div style="position:absolute; top: 33mm;">
                         <strong>{{ strtoupper($header['brloc']) }}</strong><br />
                         <p class="branch-address">{{ strtoupper($header['address']) }}</p>
                     </div>
                 </div>
 
                 <!-- Header Details -->
-                <table>
+                <table
+                    style="font-size:11px; position:absolute; top: 45mm; width:101%; height:70mm; left:0mm;  color:#222;">
                     <tr>
                         <th>Date Prepared:</th>
                         <td style="width: 165mm">{{ $data['dvdate'] }}</td>
@@ -48,15 +51,13 @@
                 </table>
             </td>
         </tr>
-
-        <!-- Table Header -->
-        <tr>
-            <th>Account Code</th>
-            <th colspan="2">Account Title</th>
-            <th>Debit</th>
-            <th>Credit</th>
-        </tr>
     </table>
 </div>
 
-<table style="font-size:11px; position:relative; width:80%; height:6mm; top:8mm; color:#222;">
+<table style="font-size:11px; position:relative; width:101%; height:6mm; top:93mm; color:#222;">
+    <tr>
+        <th>Account Code</th>
+        <th colspan="2">Account Title</th>
+        <th>Debit</th>
+        <th>Credit</th>
+    </tr>
