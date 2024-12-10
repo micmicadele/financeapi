@@ -272,35 +272,17 @@ class CRJPrinting11_09182018 extends Controller
                 $total_output += $lot_details['total_output'];
                 $total_gpr_lot += $lot_details['total_gpr_lot'];
 
-                if (count($lot_details['lot_gpr_data']) > 0) {
-                    $lots = array_merge($lot_details['lot_gpr_data']);
-                }
-
-
                 // GROSS PROFIT COMPUTATION - PLAN
                 $plan_details = $this->getGrossProfitComputationPlan($brcode, $lot_details['contyear'], $repyear, $dis_source, $start_period, $end_period, $total_vat_plan, $total_gpr_plan, $total_output, $jv1_details);
                 $total_vat_plan += $plan_details['total_vat_plan'];
                 $total_gpr_plan += $plan_details['total_gpr_plan'];
                 $total_output += $plan_details['total_output'];
 
-                if (count($plan_details['plan_gpr_data']) > 0) {
-                    $plan = array_merge($plan_details['plan_gpr_data']);
-                }
-
-
                 // GROSS PROFIT COMPUTATION - PLUS
                 $plus_details = $this->getGrossProfitComputationPlus($brcode, $start_period, $end_period, $lot_details['contyear'], $dis_source, $repyear, $total_output, $total_gpr_plan, $total_vat_plan, $jv1_details);
                 $total_output += $plus_details['total_output'];
                 $total_gpr_plan += $plus_details['total_gpr_plan'];
                 $total_vat_plan += $plus_details['total_vat_plan'];
-                $summary = [
-                    'plus_subtotal' => $plus_details['plus_subtotal'],
-                    'plus_grandtotal' => $plus_details['plus_grandtotal']
-                ];
-
-                if (count($plus_details['plus_gpr_data']) > 0) {
-                    $plus = array_merge(['data' => $plus_details['plus_gpr_data']], ['summary' => $summary]);
-                }
 
                 if ($plan_details || $plus_details) {
 
@@ -323,11 +305,11 @@ class CRJPrinting11_09182018 extends Controller
                 $total_discount += $discount_details['total_discount'];
                 $total_vat_disc += $discount_details['total_vat_disc'];
 
-                $gpc = array_merge(
-                    ['lots' => $lots],
-                    ['plan' => $plan],
-                    ['plus' => $plus]
-                );
+                $gpc = [
+                    'lots' => $lots,
+                    'plan' => $plan,
+                    'plus' => $plus
+                ];
             }
 
             $orsource_data[$dis_source . '^' . $dis_srcname]['orsource'] = $orsourcee;
@@ -458,7 +440,6 @@ class CRJPrinting11_09182018 extends Controller
         }
 
         $jvno1 = $jvno . "-01";
-        $jv1_info = $jv2_info = array();
         $jvno3 = $jvno . "-03";
 
         // JV#1 REALIZATION OF GPR
@@ -684,12 +665,12 @@ class CRJPrinting11_09182018 extends Controller
                     foreach ($crj_lot_details as $lot_detail) {
                         array_push($coltype, $lot_detail["paytype"]);
 
-                        if (floatval($lot_detail["principal"]) == 0) $p1 = "";
-                        else $p1 = floatval($lot_detail["principal"]);
-                        if (floatval($lot_detail["interest"]) == 0) $p2 = "";
-                        else $p2 = floatval($lot_detail["interest"]);
-                        if (floatval($lot_detail["vat"]) == 0) $p3 = "";
-                        else $p3 = floatval($lot_detail["vat"]);
+                        if (floatval($lot_detail["principal"]) == 0) $p1 = 0;
+                        else $p1 = (float) $lot_detail["principal"];
+                        if (floatval($lot_detail["interest"]) == 0) $p2 = 0;
+                        else $p2 = (float) $lot_detail["interest"];
+                        if (floatval($lot_detail["vat"]) == 0) $p3 = 0;
+                        else $p3 = (float) $lot_detail["vat"];
 
                         $detail_principal += floatval($lot_detail["principal"]);
                         $detail_interest += floatval($lot_detail["interest"]);
@@ -718,12 +699,12 @@ class CRJPrinting11_09182018 extends Controller
                         $detail_credit += $dis_credit;
 
                         array_push($acctcode, $sundries_detail["acctcode"]);
-                        if (floatval($sundries_detail["debit"]) == 0) $p1 = "";
-                        else $p1 = floatval($sundries_detail["debit"]);
-                        if (floatval($sundries_detail["credit"]) == 0) $p2 = "";
-                        else $p2 = floatval($sundries_detail["credit"]);
-                        if (floatval($sundries_detail["vat"]) == 0) $p3 = "";
-                        else $p3 = floatval($sundries_detail["vat"]);
+                        if (floatval($sundries_detail["debit"]) == 0) $p1 = 0;
+                        else $p1 = (float) $sundries_detail["debit"];
+                        if (floatval($sundries_detail["credit"]) == 0) $p2 = 0;
+                        else $p2 = (float) $sundries_detail["credit"];
+                        if (floatval($sundries_detail["vat"]) == 0) $p3 = 0;
+                        else $p3 = (float) $sundries_detail["vat"];
 
                         array_push($debit, $p1);
                         array_push($credit, $p2);

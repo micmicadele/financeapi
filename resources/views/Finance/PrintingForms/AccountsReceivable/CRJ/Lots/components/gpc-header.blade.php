@@ -32,9 +32,6 @@
     <div style="position:absolute; width:100%; height:7mm; left:0mm; top:27mm;">
         <table width="100%">
             <tr>
-                <td colspan="2" align='left'><b style='font-size:10px;'>{{ $area_details }}</b></td>
-            </tr>
-            <tr>
                 <td align='left'><b style='font-size:15px;'>GROSS PROFIT COMPUTATION - LOT</b></td>
                 <td align='right'>
                     <b style='font-size:10px;'>OR SOURCE: {{ $or_brname }} [{{ $or_brcode }} ]</b>
