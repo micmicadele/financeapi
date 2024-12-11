@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11_09182018;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl_bak1;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
@@ -112,6 +113,12 @@ Route::group(['prefix' => 'fs'], function () {
     Route::get('/printGLTrans', [GeneralLedger::class, 'printGLTrans']);
     Route::get('/printBal/{BrCode}/{fromDate}', [GeneralLedger::class, 'printBal']);
     Route::get('/viewAnnual', [GeneralLedger::class, 'viewAnnual']);
+    Route::get('/openGLTransRef/{brcode}/{acctcode}/{refno}/{acctname}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'openGLTransRef']);
+    Route::post('/openGLTransRef', [GeneralLedger::class, 'openGLTransRef']);
+    Route::post('/openJvDvPrint', [GeneralLedger::class, 'jvDvPrint']);
+
+    //Get Brach
+    Route::get('/branch/{brcode}/{empid}', [GeneralLedger::class, 'getBrach']);
 });
 
 Route::group(
@@ -129,8 +136,10 @@ Route::group(
         Route::group(
             ['prefix' => 'prints'],
             function () {
-                // Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{date1}/{date2}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
-                Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{date1}/{date2}', [CRJPrinting11Ctrl_bak1::class, 'CRJPrinting11']);
+                // IF BRANCH CODE ARE 002, 004, 011
+                Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+                // ELSE
+                Route::get('lots-1/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
             }
         );
     }

@@ -1,18 +1,21 @@
 @php
-    date_default_timezone_set('Asia/Hong_Kong');
-
-    if ($footer_remarks) {
-        $footer_remarks = $footer_remarks . date('j-F Y h:i a');
+    if ($footer_details) {
+        $is_draft = $footer_details['draft'] ? $footer_details['draft'] . date('j-F Y h:i a') : '';
+        $print_name = $footer_details['print_name'];
+        $covered_period = $footer_details['covered_period'];
     } else {
-        $footer_remarks = 'Run Date: ' . date('j-F Y h:i a');
+        $is_draft = 'Run Date: ' . date('j-F Y h:i a');
+        $print_name = '';
+        $covered_period = '';
     }
+
 @endphp
 <footer>
     <table style="width:100%; border-top: solid 1px #000;">
         <tr>
             <td style="text-align: left; width: 50%; font-size:9px;">
                 <b>
-                    Finance v2 | @php echo $footer_remarks; @endphp
+                    Finance v2 | {{ $is_draft }} | {{ $print_name }} | {{ $covered_period }}
                 </b>
             </td>
             <td style="text-align: right; width: 50%; font-size:9px;">
