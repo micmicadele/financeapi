@@ -850,6 +850,14 @@ class GeneralLedger extends Controller
         $refdoc = $request->refdoc;
         $dvnumber = $refno;
         $arr_various = [];
+        $pis = LBBranch::where('brcode', $brcode)
+            ->first();
+        $brloc = $pis['BrLoc'];
+        $busname = $pis['BusName'];
+        $address = $pis['BrAddress'];
+        $logo_img = $pis['logo_img'];
+        $logo_size = $pis['logo_size'];
+
         if ($refdoc == 'VRB') {
             $vpfound = 'no';
             $pdf_file = $brcode . "_dv_" . $refdoc . ".pdf";
@@ -1009,13 +1017,6 @@ class GeneralLedger extends Controller
             }
 
             //-- For this DV
-            $pis = LBBranch::where('brcode', $brcode)
-                ->first();
-            $brloc = $pis['BrLoc'];
-            $busname = $pis['BusName'];
-            $address = $pis['BrAddress'];
-            $logo_img = $pis['logo_img'];
-            $logo_size = $pis['logo_size'];
             $obpchkno = "";
             $obpchkdate = "";
             $obpchkbank = "";
@@ -1139,19 +1140,6 @@ class GeneralLedger extends Controller
                 ->get()
                 ->toArray();
 
-            // foreach ($dvDebit as $debit) {
-
-            // }
-
-            // if ($debit > 0) {
-            //     if ($debit >= 1000000) {
-            //         $rightpos = "149mm";
-            //     } else {
-            //         $rightpos = "152mm";
-            //     }
-            // }
-
-
             //-- Credit
             $dvCredit = DVBody::select('acctcode', 'acctname', 'credit')
                 ->where('dvnumber', $dvnumber)
@@ -1211,10 +1199,204 @@ class GeneralLedger extends Controller
                 ]
             )->setPaper('folio', 'portrait');
 
-            return $pdf->stream('general-ledger_disbursement-voucher' . $refno . ".pdf");
+            return $pdf->stream($pdf_file);
         }
         if ($refdoc == 'JV') {
-            return $refdoc;
+
+            $jvnumber = $refno;
+            $vpfound = 'no';
+            $pdf_file = $brcode . "_dv_" . $refdoc . ".pdf";
+            $month_year = date("mY");
+
+            //-- To transfer negative dr/cr
+            if ($month_year == '102018') {
+                $jvdvhead = tJvDvHead::where('brcode', $brcode)
+                    ->where('bookdate', '>=', '9/1/2018')
+                    ->where('posted=0')
+                    ->get();
+                if ($jvdvhead) {
+                    foreach ($jvdvhead as $row) {
+                        $jvnumber = $row['jvnumber'];
+                        $jvdvbody = tJvDvBody::where('brcode', $brcode)
+                            ->where('jvnumber', $jvnumber)
+                            ->get();
+
+                        foreach ($jvdvbody as $row) {
+                            $uid = $row['uniqueid'];
+                            $debit = $row['debit'];
+                            $credit = $row['credit'];
+                            $dr1 = 0;
+                            $cr1 = 0;
+
+                            if ($debit < 0) {
+                                $cr1 = abs($debit);
+                            }
+                            if ($credit < 0) {
+                                $dr1 = abs($credit);
+                            }
+                            if ($dr1 > 0 || $cr1 > 0) {
+
+                                ///Update
+                                tJvDvBody::where('brcode', $brcode)
+                                    ->where('jvnumber', $jvnumber)
+                                    ->where('uniqueid', $uid)
+                                    ->update([
+                                        'debit' => $dr1,
+                                        'credit' => $cr1,
+                                    ]);
+                            }
+                        }
+
+                        $jvdvBodyDetails = tJvDvBodyDetail::where('brcode', $brcode)
+                            ->where('jvnumber', $jvnumber)
+                            ->get();
+
+                        foreach ($jvdvBodyDetails as $row) {
+                            $uid = $row['uid'];
+                            $debit = $row['debit'];
+                            $credit = $row['credit'];
+                            $dr1 = 0;
+                            $cr1 = 0;
+
+                            if ($debit < 0) {
+                                $cr1 = abs($debit);
+                            }
+                            if ($credit < 0) {
+                                $dr1 = abs($credit);
+                            }
+
+                            if ($dr1 > 0 || $cr1 > 0) {
+
+                                ///Update
+                                tJvDvBodyDetail::where('brcode', $brcode)
+                                    ->where('jvnumber', $jvnumber)
+                                    ->where('uid', $uid)
+                                    ->update([
+                                        'debit' => $dr1,
+                                        'credit' => $cr1,
+                                    ]);
+                            }
+                        }
+                    }
+                }
+            }
+
+            //-- For this JV
+            //-- Must not be posted
+
+            $isposted = 'yes';
+            $jvdvhead = tJvDvHead::where('brcode', $brcode)
+                ->where('jvnumber', $jvnumber)
+                ->first();
+            if ($jvdvhead) {
+                $postednaba = $jvdvhead['posted'];
+                if ($postednaba == 0) {
+                    $isposted = 'no';
+                }
+            }
+
+            //-- For this JV
+            $jvdvhead = tJvDvHead::where('jvnumber', $jvnumber)
+                ->where('brcode', $brcode)
+                ->first();
+
+
+            if (empty($dvDetails)) {
+                // return
+                response()->json([
+                    'success' => false,
+                    'message' => 'No data exist!',
+                ]);
+            }
+
+            $bookdate = date('d-m-Y', strtotime($jvdvhead['bookdate']));
+            $jvdate = date('d-m-Y', strtotime($jvdvhead['jvdate']));
+            $particulars = strtoupper(substr($jvdvhead['particulars'], 0, 1)) . substr($jvdvhead['particulars'], 1);
+
+            $dvnumber = trim($jvdvhead['dvnumber']);
+            if ($dvnumber != '') {
+                $dvnumber = ' DV#' . $dvnumber;
+            }
+
+            $checkno = trim($jvdvhead['checkno']);
+            if ($checkno != '') {
+                $checkno = ' CHECK#' . $checkno;
+            }
+
+            $rrfnumber = trim($jvdvhead['rrfnumber']);
+            if ($rrfnumber != '') {
+                $rrfnumber = ' RRF#' . $rrfnumber;
+            }
+
+            if ($dvnumber != '' || $checkno != '' || $rrfnumber != '') {
+                $particulars .= ' (REFERENCE:' . $dvnumber . $checkno . $rrfnumber . ')';
+            }
+
+            $temporaryjv = intval($jvdvhead['temporaryjv']) == 1 ? "D R A F T" : "";
+            $cancelled = intval($jvdvhead['cancelled']) == 1 ? "C A N C E L L E D" : "";
+            if ($cancelled != "") {
+                $temporaryjv = "";
+            }
+
+            $sign1 = trim(strtoupper($jvdvhead['preparedby']));
+            $sign2 = trim(strtoupper($jvdvhead['checkedby']));
+            $sign3 = trim(strtoupper($jvdvhead['approvedby']));
+
+
+            ///Debit
+            $jvdvbody = tJvDvBody::leftJoin('tJvDvHead', function ($join) {
+                $join->on('tJvDvBody.brcode', '=', 'tJvDvHead.brcode')
+                    ->on('tJvDvBody.jvnumber', '=', 'tJvDvHead.jvnumber');
+            })
+                ->where('tJvDvBody.jvnumber', '=', $jvnumber)
+                ->where('tJvDvBody.brcode', '=', $brcode)
+                ->orderBy('uniqueid')
+                ->select('tJvDvBody.*', 'tJvDvHead.dvnumber')
+                ->get();
+            if (empty($jvdvbody)) {
+                response()->json([
+                    'success' => false,
+                    'message' => 'No data exist!',
+                ]);
+            }
+
+
+            $rowData = [
+                'bookdate' => $bookdate,
+                'jvdate' => $jvdate,
+                'particulars' => $particulars,
+                'jvnumber' => $jvnumber,
+                'checkno' => trim($jvdvhead['checkno']),
+                'rrfnumber' => trim($jvdvhead['rrfnumber']),
+                'temporaryjv' => intval($jvdvhead['temporaryjv']) == 1 ? "D R A F T" : "",
+                'cancelled' => intval($jvdvhead['cancelled']) == 1 ? "C A N C E L L E D" : "",
+                'sign1' => trim(strtoupper($jvdvhead['preparedby'])),
+                'sign2' => trim(strtoupper($jvdvhead['checkedby'])),
+                'sign3' => trim(strtoupper($jvdvhead['approvedby'])),
+            ];
+
+
+            $pdf_file = 'JV_' . $brcode . '_' . $jvnumber . '.pdf';
+            $arrLoc = explode("-", $brloc);
+
+            if (isset($arrLoc['1'])) {
+                $brloc = trim($arrLoc['1']);
+                $company = trim($arrLoc['0']);
+
+                $header['brloc'] = $brloc;
+            }
+            $header['address'] = $address;
+            $pdf = Pdf::loadView(
+                'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-journal-voucher',
+                [
+                    'header' => $header,
+                    'data' => $rowData,
+                    'body' => $jvdvbody,
+                ]
+            )->setPaper('folio', 'portrait');
+
+            return $pdf->stream($pdf_file);
+
         }
     }
     public function extractGLTrans($BrCode, $dateFrom, $dateTo)
