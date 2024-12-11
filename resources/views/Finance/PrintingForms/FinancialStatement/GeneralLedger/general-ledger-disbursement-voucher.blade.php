@@ -27,7 +27,7 @@
             border: 1px solid #ccc;
             padding: 8px;
             text-align: left;
-            font-size: 9px;
+            font-size: 11px;
         }
 
         thead th {
@@ -57,9 +57,11 @@
 
         .highlight-header {
             font-size: 24px;
-            background-color: #999999;
+            text-align: center;
             color: black;
             padding: 5px;
+            border-bottom: 1px solid black;
+            border-top: 1px solid black;
 
         }
 
@@ -79,6 +81,7 @@
 
         /* Footer Styles */
         .footer {
+            border: none;
             text-align: center;
             font-size: 11px;
             position: fixed;
@@ -104,9 +107,16 @@
             left: 0;
             width: 194mm;
         }
+        .no-border {
+        border: none;
+        }
+        footer.footer td {
+    border: none;
+}
 
         @media print {
             .footer {
+                border: none;
                 position: fixed;
                 bottom: 0;
                 left: 0;
@@ -152,16 +162,16 @@
 $total_debit = 0;
 $total_credit = 0;
 $row_count = 0;
+$var_total = 0;
 @endphp
-        <table style="font-size:9px; position:relative; width:101%;  left:0mm; top:93mm; color:#222;">
+        <table style="font-size:9px; position:relative; width:101%;  left:0mm; top:70mm; color:#222;">
                     <tr>
                         <th>Account Code</th>
                         <th colspan="2">Account Title</th>
-                        <th>Debit</th>
-                        <th>Credit</th>
+                        <th style="text-align: center;">Debit</th>
+                        <th style="text-align: center;">Credit</th>
                     </tr>
                     @foreach($details as $row)
-
                                         <tr>
                                             <td>{{ $row['acctcode'] ?? '-' }}</td>
                                             <td colspan="2">{{ $row['acctname'] ?? '-' }}</td>
@@ -169,9 +179,9 @@ $row_count = 0;
                                             <td class="text-right">{{ isset($row['credit']) ? number_format($row['credit'], 2) : '-' }}</td>
                                         </tr>
                                         @php
-    $total_debit += $row['debit'] ?? 0;
-    $total_credit += $row['credit'] ?? 0;
-    $row_count += 1;
+                                            $total_debit += $row['debit'] ?? 0;
+                                            $total_credit += $row['credit'] ?? 0;
+                                            $row_count += 1;
                                         @endphp
 
                                         @if ($row_count > 18 && $row_count != 18)
@@ -197,31 +207,36 @@ $row_count = 0;
          <div class="payment-received">
                 <table style="border-collapse: collapse; width: 100%;">
                 @if (count($various) > 0 && count($various) < 11)
-                    <tr>
-                        <th>NAME ON CHECK</th>
-                        <th>TIN</th>
-                        <th>AMOUNT</th>
+                   <tr style="border: none; ">
+                        <th colspan='2' style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;"><b>NAME ON CHECK</b></th>
+                        <th style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;"><b>TIN</b></th>
+                        <th style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;"><b>AMOUNT</b></th>
                     </tr>
-
                         @foreach ($various as $row)
                         <tr>
-                             <td>
+                             <td colspan='2' style="border: none;">
                                {{ $row['payee'];}}
                              </td>
-                               <td>
+                               <td style="border: none; text-align: center;">
                                {{ $row['tin'];}}
                              </td>
-                               <td>
+                               <td style="border: none; text-align: right;">
                                {{ number_format($row['amount'],2)}}
                              </td>
                         </tr>
+                                                            @php
+
+                                                            $var_total += $row['amount'] ?? 0;
+                                                            @endphp
                         @endforeach
-
-
+                            <tr>
+                                <td colspan='4' style='text-align: right; border: none;'>
+                                    <b>Total: {{ number_format( $var_total)}}</b>
+                                </td>
+                            </tr>
                 @else
                      <th style="border: none; font-size:8px">Check Name: {{$data['payee']}}</th>
                 @endif
-
 
 
                     <tr>
