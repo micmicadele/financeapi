@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<o lang="en">
 
 <head>
     <meta charset="UTF-8">
@@ -43,8 +43,11 @@
         }
 
         .header-logo img {
+            left: -3;
             width: 250px;
             height: 70px;
+            top: 16mm;
+            position: absolute;
         }
 
         .branch-address {
@@ -54,10 +57,12 @@
 
         .highlight-header {
             font-size: 24px;
-            background-color: #999999;
+            text-align: center;
             color: black;
             padding: 5px;
-            width: 185mm;
+            border-bottom: 1px solid black;
+            border-top: 1px solid black;
+
         }
 
         .header-refno {
@@ -66,7 +71,7 @@
             width: 100mm;
             text-align: right;
             right: 5mm;
-            top: 27mm;
+            top: 15mm;
             color: black;
         }
 
@@ -76,9 +81,10 @@
 
         /* Footer Styles */
         .footer {
+            border: none;
             text-align: center;
-            font-size: 12px;
-            position: absolute;
+            font-size: 11px;
+            position: fixed;
             bottom: 0;
             left: 0;
             width: 194mm;
@@ -96,22 +102,31 @@
 
         .payment-received {
             position: absolute;
-            bottom: 40px;
+            bottom: 10mm;
             /* Adjust this to control the space between the section and the footer */
             left: 0;
             width: 194mm;
         }
-
-        .container {
-            display: flex;
-            flex-direction: column;
-            min-height: 100vh;
+        .no-border {
+        border: none;
         }
+        footer.footer td {
+    border: none;
+}
 
         @media print {
             .footer {
-                position: static;
-                margin-top: 20px;
+                border: none;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                width: 100%;
+                background-color: white;
+                text-align: center;
+                font-size: 11px;
+                color: #555;
+                z-index: 9999;
+                /* Make sure it's on top */
             }
 
             .first-page-footer {
@@ -121,7 +136,7 @@
                 margin: 0;
                 border: none;
                 text-align: center;
-                font-size: 12px;
+                font-size: 11px;
                 position: fixed;
                 bottom: 0;
                 left: 0;
@@ -133,83 +148,29 @@
                 page-break-inside: avoid;
             }
 
-            thead {
-                display: table-header-group;
-            }
-
-            .content {
-                flex: 1;
-                page-break-after: always;
-                /* Ensures proper page breaks */
-            }
         }
     </style>
 </head>
 
 <body>
-    <div class="container">
-        <div class="content">
-            <table>
-                <thead>
-                    <tr>
-                        <td colspan="4" class="no-border">
-                            <!-- Header Section -->
-                            <div>
-                                <h2 class="highlight-header"><b>DISBURSEMENT VOUCHER</b></h2>
-                                <div class="header-logo">
-                                    <img src="eg_logo.png" alt="Logo" />
-                                </div>
-                                <div class="header-refno">
-                                    <h2><strong>No. {{ $data['dvnumber'] }}</strong></h2>
-                                </div>
+    <page backtop="50mm" height="8" backbottom="5mm" height="8" backleft="1mm" height="8" backright="1mm" height="8">
+        @include('Finance.PrintingForms.FinancialStatement.GeneralLedger.components.disbursement-voucher-header-main', [
+    'header' => $header,
+])
 
-                                <div>
-                                    <strong>{{ strtoupper($header['brloc']) }}</strong><br />
-                                    <p class="branch-address">{{ strtoupper($header['address']) }}</p>
-                                </div>
-                            </div>
-
-                            <!-- Header Details -->
-                            <table>
-                                <tr>
-                                    <th>Date Prepared:</th>
-                                    <td style="width: 165mm">{{ $data['dvdate'] }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Payee:</th>
-                                    <td>{{ $data['payee'] }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Due Date:</th>
-                                    <td>{{ $data['duedate'] }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Terms:</th>
-                                    <td>{{ $data['terms'] }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Particulars:</th>
-                                    <td>{{ $data['particulars'] }}</td>
-                                </tr>
-                            </table>
-                        </td>
-                    </tr>
-
-                    <!-- Table Header -->
+  @php
+$total_debit = 0;
+$total_credit = 0;
+$row_count = 0;
+$var_total = 0;
+@endphp
+        <table style="font-size:9px; position:relative; width:101%;  left:0mm; top:70mm; color:#222;">
                     <tr>
                         <th>Account Code</th>
                         <th colspan="2">Account Title</th>
-                        <th>Debit</th>
-                        <th>Credit</th>
+                        <th style="text-align: center;">Debit</th>
+                        <th style="text-align: center;">Credit</th>
                     </tr>
-                </thead>
-                <tbody>
-                    @php
-                        $total_debit = 0;
-                        $total_credit = 0;
-                        $row_count = 0;
-                    @endphp
-
                     @foreach($details as $row)
                                         <tr>
                                             <td>{{ $row['acctcode'] ?? '-' }}</td>
@@ -225,10 +186,12 @@
 
                                         @if ($row_count > 18 && $row_count != 18)
                                                         @include(
-                                                'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.disbursement-voucher-page-cut',
-                                                ['header' => $header]
-                                            )
-                                                        @php        $row_count = 0 @endphp
+            'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.disbursement-voucher-page-cut',
+            ['header' => $header]
+        )
+                                            @php
+        $row_count = 0;
+                                            @endphp
                                         @endif
                     @endforeach
                     <!-- Total Row after all the data rows -->
@@ -237,89 +200,116 @@
                         <td class="text-right">{{ number_format($total_debit, 2) }}</td>
                         <td class="text-right">{{ number_format($total_credit, 2) }}</td>
                     </tr>
-                </tbody>
-            </table>
 
-            <!-- Payment Received By Section -->
-        </div>
-        <div class="payment-received">
-            <table style="border-collapse: collapse; width: 100%;">
-                <th style="border: none; font-size:8px">Check Name: {{$data['payee']}}</th>
-                <tr>
-                    <th colspan="2" style="border: 1px solid #000;">PAYMENT RECEIVED BY</th>
-                    <th style="border: 1px solid #000;">CHECK DATE</th>
-                    <th style="border: 1px solid #000;">BANK NAME</th>
-                    <th style="border: 1px solid #000;">CHECK NUMBER</th>
-                </tr>
-                <tr>
-                    <!-- Row for Signature over printed name spanning three rows -->
-                    <td rowspan="3" colspan="2"
-                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000;">
-                        (Signature over printed name)
-                    </td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                </tr>
-                <tr>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                </tr>
-                <tr>
-                    <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; border-top: none;"></td>
-                </tr>
-                <tr>
-                    <th style="border: 1px solid #000;">PREPARED BY</th>
-                    <th style="border: 1px solid #000;">CHECKED BY</th>
-                    <th style="border: 1px solid #000;">AUDITED BY</th>
-                    <th style="border: 1px solid #000;">RECOMMENDING APPROVAL</th>
-                    <th style="border: 1px solid #000;">APPROVED BY</th>
-                </tr>
-                <tr>
-                    <!-- Rows for signatures -->
-                    <td rowspan="3"
-                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000;">
-                        {{$data['sign1']}}
-                    </td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                </tr>
-                <tr>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                    <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
-                </tr>
 
-                <tr>
-                    <td
-                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;">
-                        {{$data['sign2']}}
-                    </td>
-                    <td
-                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;">
-                        {{$data['sign3']}}
-                    </td>
-                    <td
-                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;">
-                        {{$data['sign4']}}
-                    </td>
-                    <td
-                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;">
-                        {{$data['sign5']}}
-                    </td>
-                </tr>
-            </table>
-        </div>
-        <footer class="footer">
-            @include('Finance.components.page-footer', ['footer_details' => []])
-        </footer>
-    </div>
+         <!--   < Payment Received By Section -->
+        </table>
+         <div class="payment-received">
+                <table style="border-collapse: collapse; width: 100%;">
+                @if (count($various) > 0 && count($various) < 11)
+                   <tr style="border: none; ">
+                        <th colspan='2' style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;"><b>NAME ON CHECK</b></th>
+                        <th style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;"><b>TIN</b></th>
+                        <th style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;"><b>AMOUNT</b></th>
+                    </tr>
+                        @foreach ($various as $row)
+                        <tr>
+                             <td colspan='2' style="border: none;">
+                               {{ $row['payee'];}}
+                             </td>
+                               <td style="border: none; text-align: center;">
+                               {{ $row['tin'];}}
+                             </td>
+                               <td style="border: none; text-align: right;">
+                               {{ number_format($row['amount'],2)}}
+                             </td>
+                        </tr>
+                                                            @php
+
+                                                            $var_total += $row['amount'] ?? 0;
+                                                            @endphp
+                        @endforeach
+                            <tr>
+                                <td colspan='4' style='text-align: right; border: none;'>
+                                    <b>Total: {{ number_format( $var_total)}}</b>
+                                </td>
+                            </tr>
+                @else
+                     <th style="border: none; font-size:8px">Check Name: {{$data['payee']}}</th>
+                @endif
+
+
+                    <tr>
+                        <th colspan="2" style="border: 1px solid #000;">PAYMENT RECEIVED BY</th>
+                        <th style="border: 1px solid #000;">CHECK DATE</th>
+                        <th style="border: 1px solid #000;">BANK NAME</th>
+                        <th style="border: 1px solid #000;">CHECK NUMBER</th>
+                    </tr>
+                    <tr>
+                        <!-- Row for Signature over printed name spanning three rows -->
+                        <td rowspan="3" colspan="2"
+                            style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000;">
+                            (Signature over printed name)
+                        </td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                    </tr>
+                    <tr>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                    </tr>
+                    <tr>
+                        <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; border-top: none;"></td>
+                    </tr>
+                    <tr>
+                        <th style="border: 1px solid #000;">PREPARED BY</th>
+                        <th style="border: 1px solid #000;">CHECKED BY</th>
+                        <th style="border: 1px solid #000;">AUDITED BY</th>
+                        <th style="border: 1px solid #000;">RECOMMENDING APPROVAL</th>
+                        <th style="border: 1px solid #000;">APPROVED BY</th>
+                    </tr>
+                    <tr>
+                        <!-- Rows for signatures -->
+                        <td rowspan="3" style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000;">
+                            {{$data['sign1']}}
+                        </td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                    </tr>
+                    <tr>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                        <td style="border-right: 1px solid #000; border-bottom: none; border-top: none;"></td>
+                                    </tr>
+
+                    <tr>
+                        <td
+                            style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;">
+                            {{$data['sign2']}}
+                        </td>
+                        <td
+                            style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;">
+                            {{$data['sign3']}}
+                        </td>
+                        <td
+                            style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;">
+                            {{$data['sign4']}}
+                        </td>
+                        <td
+                            style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;">
+                            {{$data['sign5']}}
+                        </td>
+                            </tr>
+                    </div>
+<footer class="footer">
+        @include('Finance.components.page-footer', ['footer_details' => []])
+    </footer>
 </body>
-
 </html>
