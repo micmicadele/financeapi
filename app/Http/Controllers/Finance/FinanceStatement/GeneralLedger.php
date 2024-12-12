@@ -32,6 +32,7 @@ use Dompdf\FrameDecorator\Table;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\MockObject\Stub\ReturnStub;
 
 class GeneralLedger extends Controller
 {
@@ -402,6 +403,7 @@ class GeneralLedger extends Controller
         $arr = [];
         $final_array = [];
         $total = [];
+        $new_array = [];
         $libraries = new LibrariesCtrl();
         $cutoffdate = date('Y-m-d', strtotime($request->date_from));
         $cutoffdate2 = Carbon::parse($request->date_to)->startOfMonth()->toDateString();
@@ -424,7 +426,7 @@ class GeneralLedger extends Controller
         $loopme = 1;
         $cnter = 1;
         $str = "";
-        $divisible = 0;
+        $divisible = 1.5;
         // return $ledgerData;
         foreach ($ledgerData as $row) {
             $acctcode = trim($row['acctcode']);
@@ -438,13 +440,15 @@ class GeneralLedger extends Controller
 
             if ($acctcode != $prevgl && $prevgl != "") {
                 $divisible = $loopme % 15;
-                if ($divisible == 0) {
 
-                }
                 $total['TOTAL'] = [
                     'totaldr' => number_format($totaldr, 2, '.', ','),
                     'totalcr' => number_format($totalcr, 2, '.', ',')
                 ];
+
+                if ($divisible == 0) {
+                    $cnter++;
+                }
                 $totaldr = $totalcr = 0;
                 $loopme++;
             }
@@ -470,6 +474,7 @@ class GeneralLedger extends Controller
                     'ebcr' => $row['ebcr'],
                     'arracde' => explode(" ", $acctcode),
                     'divisible' => $divisible,
+                    'cnter' => $cnter ?? '',
                     'balance' => $balance,
                     'dateFrom' => $request->date_from,
                     'dateTo' => $request->date_to,
@@ -497,6 +502,7 @@ class GeneralLedger extends Controller
                 'ebcr' => $row['ebcr'],
                 'arracde' => explode(" ", $acctcode),
                 'divisible' => $divisible,
+                'cnter' => $cnter ?? '',
                 'balance' => $balance,
                 'dateFrom' => $request->date_from,
                 'dateTo' => $request->date_to,
@@ -513,13 +519,10 @@ class GeneralLedger extends Controller
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
         $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
 
-        // return $header['branch_details']['BrLoc'];
-        // return ['header' => $header['branch_details']['name'], 'body' => $final_array];
-
-
         return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
             'header' => $header,
             'body' => $final_array,
+            'download' => 'false'
         ])->render();
     }
 
@@ -840,6 +843,30 @@ class GeneralLedger extends Controller
         ])->render();
     }
 
+    public function downloadGLTrans(Request $request)
+    {
+        $libraries = new LibrariesCtrl();
+
+        $body = json_decode($request->input('data'), true);
+        if (empty($body)) {
+            return response()->json(['message' => 'No data found...']);
+        }
+
+        $cutoffdate = $body[0]['dateFrom'];
+        $cutoffdate2 = $body[0]['dateTo'];
+        $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
+        $header['branch_details'] = $libraries->getBranchDetails($body[0]['brcode']);
+
+        $pdf = PDF::loadView('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html-download', [
+            'header' => $header,
+            'body' => $body,
+            'download' => 'true'
+        ])->setPaper('folio', 'portrait');
+        ;
+
+        // Return PDF file for download
+        return $pdf->stream('general-ledger-transaction.pdf');
+    }
     public function jvDvPrint(Request $request)
     {
         ///Data Row

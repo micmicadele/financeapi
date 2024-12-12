@@ -11,10 +11,15 @@
             margin: 20px;
             padding: 0;
             background-color: #f9f9f9;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
         }
 
         table {
             width: 100%;
+            max-width: 100%;
             border-collapse: collapse;
             margin-bottom: 20px;
         }
@@ -23,6 +28,7 @@
         td {
             padding: 12px;
             border: 1px solid #ddd;
+            word-wrap: break-word;
         }
 
         th {
@@ -44,6 +50,7 @@
 
         .header-info {
             text-align: center;
+            margin-bottom: 20px;
         }
 
         .page-break {
@@ -93,6 +100,49 @@
                 margin: 0;
             }
         }
+
+        /* Style for the dynamic grid table */
+        .dynamic-button-table {
+            width: 30%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            border: none;
+        }
+
+        .dynamic-button-table th,
+        .dynamic-button-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+            border: none;
+        }
+
+        .dynamic-button-table th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+            border: none;
+        }
+
+        .dynamic-button-table td {
+            background-color: #fafafa;
+            border: none;
+        }
+
+        .dynamic-button-table button {
+            align-items: center;
+            width: 25mm;
+            border-color: black;
+            color: black;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        .dynamic-button-table button:hover {
+            background-color: transparent;
+        }
     </style>
 </head>
 
@@ -102,12 +152,99 @@
         $currentAccount = null;
         $totalDebit = 0;
         $totalCredit = 0;
+        $prevgl = '';
     @endphp
+    @if ($download != 'true')
+
+        <h4>{{ 'DOWNLOAD' }}</h4>
+
+
+        @foreach ($body as $row)
+            @php
+                $current_key = $row['acctcode'];
+                $divisible = $row['divisible'];
+                $filtered_body = array_filter($body, function ($item) use ($row) {
+                    return isset($item['cnter']) && $item['cnter'] === ($row['cnter']);
+                });
+            @endphp
+
+            @if ($row['acctcode'] != $prevgl)
+                @if ($divisible == 0 || $divisible == 1.5)
+
+                    <tr class="totals-row">
+                        <form action="{{ url('/api/fs/downloadGLTrans') }}" method="POST" target="sample">
+                            @csrf
+                            <!-- Include only filtered rows with 'cnter' -->
+                            <input type="hidden" name="data" value="{{ json_encode(array_values($filtered_body)) }}">
+                            <button type="submit">
+                                PAGE {{ $row['cnter'] }}
+                            </button>
+                        </form>
+                    </tr>
+
+                @endif
+            @endif
+
+            @php
+                $prevgl = $current_key;
+            @endphp
+        @endforeach
+
+    @endif
+    @if ($download != 'true')
+
+        <table class="dynamic-button-table">
+            <thead>
+                <h4>
+                    DOWNLOAD
+                </h4>
+            </thead>
+            <tbody>
+                @php
+                    $itemsPerRow = 15;
+                    $processedCnters = [];
+                    $uniqueBody = array_filter($body, function ($item) use (&$processedCnters) {
+                        if (in_array($item['cnter'], $processedCnters)) {
+                            return false;
+                        }
+                        $processedCnters[] = $item['cnter'];
+                        return true;
+                    });
+                    $totalPages = count($uniqueBody);
+                    $uniqueBody = array_values($uniqueBody);
+                @endphp
+
+                @for ($i = 0; $i < ceil($totalPages / $itemsPerRow); $i++)
+                    <tr>
+                        @for ($j = 0; $j < $itemsPerRow; $j++)
+                            @php            $index = $i * $itemsPerRow + $j; @endphp
+                            @if ($index < $totalPages)
+                                @php
+                                $row = $uniqueBody[$index]; @endphp
+                                <td>
+                                    <form action="{{ url('/api/fs/downloadGLTrans') }}" method="POST" target="sample">
+                                        @csrf
+                                        <input type="hidden" name="data" value="{{ json_encode([$row]) }}">
+                                        <button type="submit">Page {{ $row['cnter'] }}</button>
+                                    </form>
+
+                            @else
+                                <td>&nbsp;</td> <!-- Empty cell for uneven rows -->
+                            @endif
+                        @endfor
+                    </tr>
+                @endfor
+            </tbody>
+        </table>
+
+
+    @endif
 
     <div class="header-info">
         <h4>{{ $header['branch_details']['BrLoc'] }}</h4>
         <h4>{{ $header['cut_off_date'] }}</h4>
     </div>
+
     @foreach($body as $row)
         <!-- Check if the account has changed -->
         @if($currentAccount !== $row['acctname'])
@@ -190,7 +327,6 @@
             </tr>
         </tbody>
     </table>
-
 
 </body>
 <footer>
