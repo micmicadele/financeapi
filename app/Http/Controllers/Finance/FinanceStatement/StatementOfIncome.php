@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Finance\FinanceStatement;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Treasury\Libraries\BranchController;
 use App\Models\Finance\tFin_Budget;
+use App\Models\Finance\tFin_Cummulative_Sharing;
 use App\Models\Finance\tFin_Gl;
 use App\Models\Finance\tFin_GlTrans;
 use App\Models\Finance\tJvDvBody;
@@ -19,6 +20,446 @@ use Illuminate\Support\Facades\DB;
 
 class StatementOfIncome extends Controller
 {
+    public function getCode($subcode)
+    {
+        if ($subcode >= 400 && $subcode < 500) {
+            return 400;
+        } elseif ($subcode >= 500 && $subcode < 600) {
+            return 500;
+        } elseif ($subcode >= 600 && $subcode < 700) {
+            return 600;
+        } elseif ($subcode >= 700 && $subcode < 800) {
+            return 700;
+        } elseif ($subcode >= 800 && $subcode < 900) {
+            return 800;
+        } elseif ($subcode >= 900 && $subcode < 1000) {
+            return 900;
+        } elseif ($subcode >= 1000) {
+            return 1000;
+        }
+    }
+
+    public function getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $substr, $select, $gl_select)
+    {
+        $budget_query = tFin_Budget::selectRaw("sum(amount) as amount")->whereNot("acctcode", "700 460")->where("brcode", $brcode)->where(DB::raw("SUBSTRING(acctcode, 1, " . $substr . ")"), $xacctcode)->whereDate("cutoffdate", $cutoffdate);
+
+        $budget = $budget_query->first();
+        $budget2 = $budget_query->whereYear("cutoffdate", ">=", $currentYear)->first();
+
+        $bg_amount = $budget ? "0.00" : floatval($budget->amount);
+        $bg_amount2 = $budget ? "0.00" : floatval($budget2->amount);
+
+        $gl_query = tFin_GlTrans::selectRaw($gl_select)->where("brcode", $brcode)->whereNot("acctcode", "700 460")->where(DB::raw("SUBSTRING(acctcode, 1, " . $substr . ")"), $xacctcode);
+
+        $gl1 = $gl_query->whereDate("cutoffdate", $cutoffdate)->first();
+        $gl2 = $gl_query->whereYear("cutoffdate", ">=", $currentYear)->whereDate("cutoffdate", $cutoffdate)->first();
+        $gl3 = $gl_query->whereYear("cutoffdate", "=", $previousactual2)->first();
+
+        $gl_amount = $gl1 ? "0.00" : floatval($gl1->total);
+        $gl_amount2 = $gl2 ? "0.00" : floatval($gl2->total);
+        $gl_amount3 = $gl3 ? "0.00" : floatval($gl3->total);
+
+        $variance = $select == 0 ? floatval($bg_amount - $gl_amount) : floatval($gl_amount - $bg_amount);
+
+        $percent = floatval($variance / $bg_amount) * 100;
+        $percentage = is_nan($percent) ? 0 : $percent;
+        $percentage = is_infinite($percent) ? 0 : $percent;
+
+        $variance2 = $select == 0 ? floatval($bg_amount2 - $gl_amount2) : floatval($gl_amount2 - $bg_amount2);
+        $percent2 = floatval($variance2 / $bg_amount2) * 100;
+        $percentage2 = is_nan($percent2) ? 0 : $percent2;
+        $percentage2 = is_infinite($percent2) ? 0 : $percent2;
+
+        if ($currentMonth == "JANUARY") {
+            $gl_amount4 = $gl_amount3;
+        } else {
+            $gl4 = $gl_query->whereYear("cutoffdate", "<=", $previousactual2)->whereYear("cutoffdate", ">=", $previousactual3)->first();
+            $gl_amount4 = $gl4 ? "0.00" : floatval($gl4->total);
+        }
+
+        return [
+            "bg_amount" => $bg_amount,
+            "bg_amount2" => $bg_amount2,
+            "gl_amount" => $gl_amount,
+            "variance" => $variance,
+            "percentage" => $percentage,
+            "gl_amount2" => $gl_amount2,
+            "gl_amount3" => $gl_amount3,
+            "gl_amount4" => $gl_amount4,
+            "variance2" => $variance2,
+            "percentage2" => $percentage2,
+        ];
+    }
+
+    public function getDisarrayA($arr, $code, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3)
+    {
+        $gl_select = "sum(credit-debit) as total";
+
+        $tempcode = '';
+        $list = [];
+        foreach ($arr[$code] as $row) {
+            $acctcode = $row["acctcode"];
+            $xacctcode = substr($acctcode, 0, 5);
+            $acctname = $row["acctname"];
+            $acctname = $xacctcode == "400 1" ? "REALIZED GROSS PROFIT" : $acctname;
+
+            $gl_amount = 0;
+            $variance = 0;
+            $percentage = 0;
+            $gl_amount2 = 0;
+            $gl_amount3 = 0;
+            $gl_amount4 = 0;
+            $variance2 = 0;
+            $percentage2 = 0;
+
+            if ($tempcode != $xacctcode) {
+                [
+                    "bg_amount" => $bg_amount,
+                    "bg_amount2" => $bg_amount2,
+                    "gl_amount" => $gl_amount,
+                    "variance" => $variance,
+                    "percentage" => $percentage,
+                    "gl_amount2" => $gl_amount2,
+                    "gl_amount3" => $gl_amount3,
+                    "gl_amount4" => $gl_amount4,
+                    "variance2" => $variance2,
+                    "percentage2" => $percentage2
+                ] = $this->getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 5, 1, $gl_select);
+
+                if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
+                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4);
+                }
+
+                $tempcode = $xacctcode;
+            }
+        }
+        return $list;
+    }
+
+    public function getDisarrayB($arr, $code, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3)
+    {
+        $gl_select = "sum(debit-credit) as total";
+
+        $tempcode = '';
+        $list = [];
+        foreach ($arr[$code] as $row) {
+            $acctcode = $row["acctcode"];
+            $xacctcode = substr($acctcode, 0, 3);
+            $acctname = $row["acctname"];
+
+            $gl_amount = 0;
+            $variance = 0;
+            $percentage = 0;
+            $gl_amount2 = 0;
+            $gl_amount3 = 0;
+            $gl_amount4 = 0;
+            $variance2 = 0;
+            $percentage2 = 0;
+
+            if ($tempcode != $xacctcode) {
+                [
+                    "bg_amount" => $bg_amount,
+                    "bg_amount2" => $bg_amount2,
+                    "gl_amount" => $gl_amount,
+                    "variance" => $variance,
+                    "percentage" => $percentage,
+                    "gl_amount2" => $gl_amount2,
+                    "gl_amount3" => $gl_amount3,
+                    "gl_amount4" => $gl_amount4,
+                    "variance2" => $variance2,
+                    "percentage2" => $percentage2
+                ] = $this->getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 3, 0, $gl_select);
+
+                if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
+                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4);
+                }
+
+                $tempcode = $xacctcode;
+            }
+        }
+        return $list;
+    }
+
+    public function getDisarrayC($arr, $code, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3)
+    {
+        $gl_select = "sum(debit-credit) as total";
+        $list = [];
+
+        $tempcode = '';
+        foreach ($arr[$code] as $row) {
+            $acctcode = $row["acctcode"];
+            $xacctcode = substr($acctcode, 0, 3);
+            $acctname = $row["acctname"];
+
+            $gl_amount = 0;
+            $variance = 0;
+            $percentage = 0;
+            $gl_amount2 = 0;
+            $gl_amount3 = 0;
+            $gl_amount4 = 0;
+            $variance2 = 0;
+            $percentage2 = 0;
+
+            if ($tempcode != $xacctcode) {
+                [
+                    "bg_amount" => $bg_amount,
+                    "bg_amount2" => $bg_amount2,
+                    "gl_amount" => $gl_amount,
+                    "variance" => $variance,
+                    "percentage" => $percentage,
+                    "gl_amount2" => $gl_amount2,
+                    "gl_amount3" => $gl_amount3,
+                    "gl_amount4" => $gl_amount4,
+                    "variance2" => $variance2,
+                    "percentage2" => $percentage2
+                ] = $this->getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 3, 0, $gl_select);
+
+                if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
+                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4);
+                }
+
+                $tempcode = $xacctcode;
+            }
+        }
+        return $list;
+    }
+
+    public function getDisarrayD($arr, $code, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $select)
+    {
+        $gl_select = "sum(debit-credit) as total";
+        $list = [];
+
+        $tempcode = '';
+        foreach ($arr[$code] as $row) {
+            $acctcode = $row["acctcode"];
+            $xacctcode = substr($acctcode, 0, $select);
+            $acctname = $row["acctname"];
+
+            $gl_amount = 0;
+            $variance = 0;
+            $percentage = 0;
+            $gl_amount2 = 0;
+            $gl_amount3 = 0;
+            $gl_amount4 = 0;
+            $variance2 = 0;
+            $percentage2 = 0;
+
+            if ($tempcode != $xacctcode) {
+                [
+                    "bg_amount" => $bg_amount,
+                    "bg_amount2" => $bg_amount2,
+                    "gl_amount" => $gl_amount,
+                    "variance" => $variance,
+                    "percentage" => $percentage,
+                    "gl_amount2" => $gl_amount2,
+                    "gl_amount3" => $gl_amount3,
+                    "gl_amount4" => $gl_amount4,
+                    "variance2" => $variance2,
+                    "percentage2" => $percentage2
+                ] = $this->getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $select, 0, $gl_select);
+
+                if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
+                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4);
+                }
+
+                $tempcode = $xacctcode;
+            }
+        }
+        return $list;
+    }
+
+    public function getDisarrayE($arr, $code, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $disarrayC)
+    {
+        $gl_select = "sum(debit-credit) as total";
+
+        $tempcode = '';
+        $list = [];
+        foreach ($arr[$code] as $row) {
+            $acctcode = $row["acctcode"];
+            $xacctcode = substr($acctcode, 0, 3);
+            $acctname = $row["acctname"];
+
+            $gl_amount = 0;
+            $variance = 0;
+            $percentage = 0;
+            $gl_amount2 = 0;
+            $gl_amount3 = 0;
+            $gl_amount4 = 0;
+            $variance2 = 0;
+            $percentage2 = 0;
+
+            if ($tempcode != $xacctcode) {
+                [
+                    "bg_amount" => $bg_amount,
+                    "bg_amount2" => $bg_amount2,
+                    "gl_amount" => $gl_amount,
+                    "variance" => $variance,
+                    "percentage" => $percentage,
+                    "gl_amount2" => $gl_amount2,
+                    "gl_amount3" => $gl_amount3,
+                    "gl_amount4" => $gl_amount4,
+                    "variance2" => $variance2,
+                    "percentage2" => $percentage2
+                ] = $this->getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 3, 0, $gl_select);
+
+                if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
+                    $found = false;
+
+                    foreach ($disarrayC as $item) {
+                        if (substr($acctcode, 0, 2) == '70') {
+                            if ($item['acctcode'] == '700 000') {
+                                $item['bg_amount'] += $bg_amount;
+                                $item['gl_amount'] += $gl_amount;
+                                $item['variance'] += $variance;
+                                $item['percentage'] += $percentage;
+                                $item['bg_amount2'] += $bg_amount2;
+                                $item['gl_amount2'] += $gl_amount2;
+                                $item['variance2'] += $variance2;
+                                $item['percentage2'] += $percentage2;
+                                $item['gl_amount3'] += $gl_amount3;
+                                $item['gl_amount4'] += $gl_amount4;
+
+                                $found = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!$found && substr($acctcode, 0, 2) == '70') {
+                        // If no existing entry is found, create a new one
+                        $acctcode = "700 000";
+                        $acctname = "GENERAL AND ADMINISTRATIVE EXPENSES";
+
+                        $disarrayC[] = array(
+                            "acctcode" => $acctcode,
+                            "acctname" => $acctname,
+                            "bg_amount" => $bg_amount,
+                            "gl_amount" => $gl_amount,
+                            "variance" => $variance,
+                            "percentage" => $percentage,
+                            "bg_amount2" => $bg_amount2,
+                            "gl_amount2" => $gl_amount2,
+                            "variance2" => $variance2,
+                            "percentage2" => $percentage2,
+                            "gl_amount3" => $gl_amount3,
+                            "gl_amount4" => $gl_amount4
+                        );
+                    }
+                }
+
+                $budget_query = tFin_Budget::selectRaw("sum(amount) as amount")->where("acctcode", "700 460")->where("brcode", $brcode)->where(DB::raw("SUBSTRING(acctcode, 1, 3"), $xacctcode)->whereDate("cutoffdate", $cutoffdate);
+
+                $budget = $budget_query->first();
+                $budget2 = $budget_query->whereYear("cutoffdate", ">=", $currentYear)->first();
+
+                $bg_amount = $budget ? "0.00" : floatval($budget->amount);
+                $bg_amount2 = $budget ? "0.00" : floatval($budget2->amount);
+
+                $gl_query = tFin_GlTrans::selectRaw($gl_select)->where("acctcode", "700 460")->where("brcode", $brcode)->where(DB::raw("SUBSTRING(acctcode, 1, 3"), $xacctcode);
+
+                $gl1 = $gl_query->whereDate("cutoffdate", $cutoffdate)->first();
+                $gl2 = $gl_query->whereYear("cutoffdate", ">=", $currentYear)->whereDate("cutoffdate", $cutoffdate)->first();
+                $gl3 = $gl_query->whereYear("cutoffdate", "=", $previousactual2)->first();
+
+                $gl_amount = $gl1 ? "0.00" : floatval($gl1->total);
+                $gl_amount2 = $gl2 ? "0.00" : floatval($gl2->total);
+                $gl_amount3 = $gl3 ? "0.00" : floatval($gl3->total);
+
+                $variance = floatval($bg_amount - $gl_amount);
+
+                $percent = floatval($variance / $bg_amount) * 100;
+                $percentage = is_nan($percent) ? 0 : $percent;
+                $percentage = is_infinite($percent) ? 0 : $percent;
+
+                $variance2 = floatval($bg_amount2 - $gl_amount2);
+                $percent2 = floatval($variance2 / $bg_amount2) * 100;
+                $percentage2 = is_nan($percent2) ? 0 : $percent2;
+                $percentage2 = is_infinite($percent2) ? 0 : $percent2;
+
+                if ($currentMonth == "JANUARY") {
+                    $gl_amount4 = $gl_amount3;
+                } else {
+                    $gl4 = $gl_query->whereYear("cutoffdate", "<=", $previousactual2)->whereYear("cutoffdate", ">=", $previousactual3)->first();
+                    $gl_amount4 = $gl4 ? "0.00" : floatval($gl4->total);
+                }
+
+                if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
+                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4);
+                }
+
+                $tempcode = $xacctcode;
+            }
+        }
+        return $list;
+    }
+
+    public function printStatementOfIncome($brcode, $cutoff)
+    {
+        set_time_limit(0);
+        $branch = $this->getBranch($brcode);
+        $cutoffdate = Carbon::parse($cutoff)->format('Y-m-01');
+        $currentMonth = Carbon::parse($cutoff)->format('F');
+        $currentYear = Carbon::parse($cutoff)->format('Y');
+        $previousactual = Carbon::parse($cutoff)->subYear()->addMonth()->subDay()->format('Y-m-d');
+        $previousactual2 = Carbon::parse($cutoff)->subYear()->format('Y-m-01');
+        $previousactual3 = Carbon::parse($cutoff)->subYear()->format('Y-01-01');
+
+        $draft = "";
+        $coaarray = [];
+        $disarray = array();
+        $disarrayE = [];
+
+        if ($currentYear > 2017) {
+            $chck = tFin_Cummulative_Sharing::where("brcode", $brcode)->first();
+            if (!$chck) {
+                return response()->json(["message" => "Previous Statemet of Income not posted!"], 400);
+            }
+        }
+
+        $coa = LBCoa::selectRaw('acctcode, RTRIM(acctname) as acctname, SUBSTRING(acctcode, 0, 5) as subcode')
+            ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), '>=', 40)
+            ->orWhere(DB::raw('SUBSTRING(acctcode, 1, 4)'), '>=', 1000)
+            ->orderBy('acctcode')
+            ->distinct('acctcode')
+            ->get();
+
+        if (count($coa) <= 0) {
+            return response()->json(["message" => "Error"], 400);
+        }
+
+        foreach ($coa as $coa_obj) {
+            $coaarray[] = array("subcode" => floatval(substr($coa_obj->acctcode, 0, 4)), "acctcode" => trim($coa_obj->acctcode), "acctname" => trim($coa_obj->acctname));
+        }
+
+        sort($coaarray);
+
+        foreach ($coaarray as $obj) {
+            $acctcode = trim($obj["acctcode"]);
+            $acctname = trim($obj["acctname"]);
+
+            $code = $this->getCode($obj["subcode"]);
+
+            $disarray[$code][] = array("acctcode" => $acctcode, "acctname" => $acctname);
+        }
+
+        $disarrayA = $this->getDisarrayA($disarray, 400, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+        $disarrayB = $this->getDisarrayB($disarray, 500, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+        $disarrayC = $this->getDisarrayB($disarray, 600, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+
+        $disarrayE = $this->getDisarrayE($disarray, 700, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $disarrayC);
+
+        $arrayC = $this->getDisarrayC($disarray, 800, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+        array_merge($disarrayC, $arrayC);
+
+        $disarrayD = $this->getDisarrayD($disarray, 900, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 2);
+
+        $arrayD = $this->getDisarrayD($disarray, 900, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 5);
+        array_merge($disarrayD, $arrayD);
+
+        return ["disarrayA" => $disarrayA, "disarrayB" => $disarrayB, "disarrayC" => $disarrayC, "disarrayD" => $disarrayD, "disarrayE" => $disarrayE];
+    }
+
+
     public function getAllData($brcode, $cutoff)
     {
         set_time_limit(0);
@@ -31,11 +472,11 @@ class StatementOfIncome extends Controller
         $previousactual2 = Carbon::parse($cutoff)->subYear()->format('Y-m-01');
         $previousactual3 = Carbon::parse($cutoff)->subYear()->format('Y-01-01');
 
-        $check = tFin_GlTrans::select('posted')->where('brcode', $brcode)->where(DB::raw('CAST(cutoffdate as date)'), $cutoffdate)->first();
-        $draft = $check->posted == "0" ? "(DRAFT ONLY)" : "";
 
         try {
+            $check = tFin_GlTrans::select('posted')->where('brcode', $brcode)->whereDate("cutoffdate", $cutoffdate)->first();
             if ($this->checkIfPosted($brcode, $cutoffdate)) {
+                $draft = $check->posted == "0" ? "(DRAFT ONLY)" : "";
                 $coa = LBCoa::selectRaw('acctcode, RTRIM(acctname) as acctname, SUBSTRING(acctcode, 0, 5) as subcode')
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), '>=', 40)
                     ->orWhere(DB::raw('SUBSTRING(acctcode, 1, 4)'), '>=', 1000)
@@ -625,7 +1066,7 @@ class StatementOfIncome extends Controller
                 'draft' => $draft,
             ];
 
-            return ['header' => $head, 'body' => $disarray];
+            // return ['header' => $head, 'body' => $disarray];
 
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income',

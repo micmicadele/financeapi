@@ -100,7 +100,7 @@ Route::group(['prefix' => 'fs'], function () {
     // Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'print']);
     Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
     Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
-
+    Route::get('/income_statement/print1/{brcode}/{cutoffdate}', [StatementOfIncome::class, "printStatementOfIncome"]);
     //UGP Analysis
     Route::get('extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
 
