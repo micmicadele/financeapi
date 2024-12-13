@@ -100,49 +100,6 @@
                 margin: 0;
             }
         }
-
-        /* Style for the dynamic grid table */
-        .dynamic-button-table {
-            width: 30%;
-            border-collapse: collapse;
-            margin-bottom: 20px;
-            border: none;
-        }
-
-        .dynamic-button-table th,
-        .dynamic-button-table td {
-            border: 1px solid #ddd;
-            padding: 8px;
-            text-align: center;
-            border: none;
-        }
-
-        .dynamic-button-table th {
-            background-color: #f2f2f2;
-            font-weight: bold;
-            border: none;
-        }
-
-        .dynamic-button-table td {
-            background-color: #fafafa;
-            border: none;
-        }
-
-        .dynamic-button-table button {
-            align-items: center;
-            width: 25mm;
-            border-color: black;
-            color: black;
-            padding: 6px 12px;
-            border-radius: 4px;
-            font-size: 14px;
-            cursor: pointer;
-            text-transform: uppercase;
-        }
-
-        .dynamic-button-table button:hover {
-            background-color: transparent;
-        }
     </style>
 </head>
 
@@ -154,90 +111,50 @@
         $totalCredit = 0;
         $prevgl = '';
     @endphp
-    @if ($download != 'true')
 
+    @if ($download != 'true')
         <h4>{{ 'DOWNLOAD' }}</h4>
+        @php
+            $rowsPerColumn = 15; // Maximum rows per row
+            $rowCounter = 0; // Initialize row counter
+            $prevgl = null;
+        @endphp
 
+        <div style="display: flex; flex-wrap: wrap; row-gap: 10px; column-gap: 10px;">
+            @foreach ($body as $row)
+                    @php
+                        $current_key = $row['acctcode'];
+                        $divisible = $row['divisible'];
+                        $filtered_body = array_filter($body, function ($item) use ($row) {
+                            return isset($item['cnter']) && $item['cnter'] === $row['cnter'];
+                        });
+                    @endphp
 
-        @foreach ($body as $row)
-            @php
-                $current_key = $row['acctcode'];
-                $divisible = $row['divisible'];
-                $filtered_body = array_filter($body, function ($item) use ($row) {
-                    return isset($item['cnter']) && $item['cnter'] === ($row['cnter']);
-                });
-            @endphp
-
-            @if ($row['acctcode'] != $prevgl)
-                @if ($divisible == 0 || $divisible == 1.5)
-
-                    <tr class="totals-row">
-                        <form action="{{ url('/api/fs/downloadGLTrans') }}" method="POST" target="sample">
-                            @csrf
-                            <!-- Include only filtered rows with 'cnter' -->
-                            <input type="hidden" name="data" value="{{ json_encode(array_values($filtered_body)) }}">
-                            <button type="submit">
-                                PAGE {{ $row['cnter'] }}
-                            </button>
-                        </form>
-                    </tr>
-
-                @endif
-            @endif
-
-            @php
-                $prevgl = $current_key;
-            @endphp
-        @endforeach
-
-    @endif
-    @if ($download != 'true')
-
-        <table class="dynamic-button-table">
-            <thead>
-                <h4>
-                    DOWNLOAD
-                </h4>
-            </thead>
-            <tbody>
-                @php
-                    $itemsPerRow = 15;
-                    $processedCnters = [];
-                    $uniqueBody = array_filter($body, function ($item) use (&$processedCnters) {
-                        if (in_array($item['cnter'], $processedCnters)) {
-                            return false;
-                        }
-                        $processedCnters[] = $item['cnter'];
-                        return true;
-                    });
-                    $totalPages = count($uniqueBody);
-                    $uniqueBody = array_values($uniqueBody);
-                @endphp
-
-                @for ($i = 0; $i < ceil($totalPages / $itemsPerRow); $i++)
-                    <tr>
-                        @for ($j = 0; $j < $itemsPerRow; $j++)
-                            @php            $index = $i * $itemsPerRow + $j; @endphp
-                            @if ($index < $totalPages)
-                                @php
-                                $row = $uniqueBody[$index]; @endphp
-                                <td>
-                                    <form action="{{ url('/api/fs/downloadGLTrans') }}" method="POST" target="sample">
-                                        @csrf
-                                        <input type="hidden" name="data" value="{{ json_encode([$row]) }}">
-                                        <button type="submit">Page {{ $row['cnter'] }}</button>
-                                    </form>
-
-                            @else
-                                <td>&nbsp;</td> <!-- Empty cell for uneven rows -->
+                    @if ($row['acctcode'] != $prevgl && ($divisible == 0 || $divisible == 1.5))
+                            @if ($rowCounter % $rowsPerColumn == 0 && $rowCounter != 0)
+                                </div>
+                                <div style="display: flex; flex-wrap: wrap; row-gap: 10px; column-gap: 10px;">
                             @endif
-                        @endfor
-                    </tr>
-                @endfor
-            </tbody>
-        </table>
 
+                            <div class="totals-row" style="flex: 1 0 calc(6.66% - 10px); box-sizing: border-box; margin-bottom: 10px;">
 
+                                <form action="{{ url('/api/fs/downloadGLTrans') }}" method="POST" target="sample">
+                                    @csrf
+                                    <input type="hidden" name="data" value="{{ json_encode(array_values($filtered_body)) }}">
+                                    <button type="submit"
+                                        style="align-items: center; width: 25mm; border-color: black; color: black; padding: 6px 12px; border-radius: 4px; font-size: 14px; cursor: pointer; text-transform: uppercase;">
+                                        PAGE {{ $row['cnter'] }}
+                                    </button>
+                                </form>
+                            </div>
+
+                            @php
+                                $rowCounter++;
+                                $prevgl = $current_key;
+                            @endphp
+                    @endif
+            @endforeach
+        </div>
     @endif
 
     <div class="header-info">

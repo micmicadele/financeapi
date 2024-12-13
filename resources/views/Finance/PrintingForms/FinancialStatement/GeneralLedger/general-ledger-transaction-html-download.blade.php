@@ -95,6 +95,7 @@
             }
 
             .header-info {
+                top: -15;
                 font-size: 14px;
             }
 
@@ -185,8 +186,18 @@
             <table>
                 <thead>
                     <tr>
+                        <th colspan='6' style="border:none; text-align:center;">
+                            Account Title:
+                        </th>
+                    </tr>
+                    <tr>
                         <td colspan='6' style="border:none; text-align:center;">
-                            Account Title: {{ $row['acctname'] . ' [ ' . $row['acctcode'] . ' ] ' }}
+                            {{ $row['acctname']  }}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td colspan='6' style="border:none; text-align:center;">
+                            {{  ' [ ' . $row['acctcode'] . ' ] ' }}
                         </td>
                     </tr>
                     <tr>
