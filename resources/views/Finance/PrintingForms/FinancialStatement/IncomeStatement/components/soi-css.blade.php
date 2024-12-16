@@ -15,8 +15,20 @@
         border: solid 1px black;
     }
 
+    .border-collapse {
+        border-collapse: collapse;
+    }
+
+    .border-top-dashed {
+        border-top: dashed 1px black;
+    }
+
     .border-bottom {
         border-bottom: solid 1px black
+    }
+
+    .border-bottom-double {
+        border-bottom: double 4px black !important;
     }
 
     .border-bottom-md {
@@ -93,6 +105,10 @@
         padding-bottom: 1rem;
     }
 
+    .pl-sm {
+        padding-left: 1.5rem;
+    }
+
     .peso-sign {
         font-family: DejaVu Sans, sans-serif;
     }
@@ -133,7 +149,7 @@
     }
 
     .text-sm {
-        font-size: 12px;
+        font-size: 11px;
     }
 
     .text-lg {
@@ -169,7 +185,7 @@
     }
 
     @page {
-        margin: 35mm 3mm 5mm;
+        margin: 45mm 8mm 5mm;
         font-family: Helvetica;
     }
 

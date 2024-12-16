@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Finance\FinanceStatement;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Treasury\Libraries\BranchController;
+use App\Models\Finance\areaGPR;
 use App\Models\Finance\tFin_Budget;
 use App\Models\Finance\tFin_Cummulative_Sharing;
 use App\Models\Finance\tFin_Gl;
@@ -56,10 +57,10 @@ class StatementOfIncome extends Controller
         $gl_amount3 = $gl3 ? floatval($gl3->total) : "0.00";
 
         $variance = $select == 0 ? floatval($bg_amount - $gl_amount) : floatval($gl_amount - $bg_amount);
-        $percentage = $variance == 0 ? 0 : floatval($variance / $bg_amount) * 100;
+        $percentage = $variance == 0 || $bg_amount == 0  ? 0 : floatval($variance / $bg_amount) * 100;
 
         $variance2 = $select == 0 ? floatval($bg_amount2 - $gl_amount2) : floatval($gl_amount2 - $bg_amount2);
-        $percentage2 = $variance2 == 0 ? 0 : floatval($variance2 / $bg_amount2) * 100;
+        $percentage2 = $variance2 == 0 || $bg_amount2 == 0 ? 0 : floatval($variance2 / $bg_amount2) * 100;
 
         if ($currentMonth == "JANUARY") {
             $gl_amount4 = $gl_amount3;
@@ -376,10 +377,8 @@ class StatementOfIncome extends Controller
         return $list;
     }
 
-    public function printStatementOfIncome($brcode, $cutoff)
+    public function getCutoffDates($cutoff)
     {
-        set_time_limit(0);
-        $branch = $this->getBranch($brcode);
         $endcutoff = Carbon::parse($cutoff)->addMonth()->subDay()->format('Y-m-d');
         $cutoffdate = Carbon::parse($cutoff)->format('Y-m-01');
         $currentMonth = Carbon::parse($cutoff)->format('F');
@@ -388,6 +387,145 @@ class StatementOfIncome extends Controller
         $previousactual2 = Carbon::parse($cutoff)->subYear()->format('Y-m-01');
         $previousactual3 = Carbon::parse($cutoff)->subYear()->format('Y-01-01');
         $previousyear = Carbon::parse($cutoff)->subYear()->format("Y");
+
+        return ["endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousactual2" => $previousactual2, "previousactual3" => $previousactual3, "previousyear" => $previousyear];
+    }
+
+    public function printStatementOfIncomeSchedA($brcode, $cutoff, $acctcode)
+    {
+        set_time_limit(0);
+
+        // initialize
+        $coaarray = $disarray = $schedA = $schedB = [];
+        $xacctcode = substr($acctcode, 0, 4);
+        $cases = $cases1 = 0;
+        $header = [];
+        $branch = $this->getBranch($brcode);
+        ["endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousactual2" => $previousactual2, "previousactual3" => $previousactual3, "previousyear" => $previousyear] = $this->getCutoffDates($cutoff);
+
+        if (!$this->checkIfPosted($brcode, $cutoffdate)) {
+            return response()->json(["message" => "General Ledger Transactions not yet posted!"], 400);
+        }
+
+        $io = areaGPR::select(DB::raw("DISTINCT (areaid) as aid"), "areaname", "brcode")->where("bookcode", $brcode)->groupBy("areaid", "AreaName", "brcode")->get();
+
+        foreach ($io as $obj) {
+            $db = trim($obj->brcode) == "018" ? "IARS" : "IARS_" . trim($obj->brcode);
+            $query = DB::connection($db)->table("lbbranchlotarea as lotarea")
+                ->selectRaw("COUNT(iomaster.ionumber) as cases")
+                ->join("tIOMaster as iomaster", "iomaster.areaname", "=", "lotarea.areaname")
+                ->whereMonth("iomaster.iodate", Carbon::parse($cutoff)->format("m"))
+                ->whereYear("iomaster.iodate", Carbon::parse($endcutoff)->format("Y"))
+                ->whereIn("DeceasedType", ['ADULT', 'INFANT', 'CHILD', 'BONE', 'ASH'])
+                ->whereNull("Cancelled")
+                ->where(function ($query) {
+                    $query->whereNotNull("Ornumber")
+                        ->orWhere("Ornumber", "!=", '');
+                });
+
+            $query1 = DB::connection($db)->table("lbbranchlotarea as lotarea")
+                ->selectRaw("COUNT(iomaster.ionumber) as cases")
+                ->join("tIOMaster as iomaster", "iomaster.areaname", "=", "lotarea.areaname")
+                ->whereBetween("iodate", [$currentYear, $endcutoff])
+                ->whereIn("DeceasedType", ['ADULT', 'INFANT', 'CHILD', 'BONE', 'ASH'])
+                ->whereNull("Cancelled")
+                ->where(function ($query) {
+                    $query->whereNotNull("Ornumber")
+                        ->orWhere("Ornumber", "!=", '');
+                });
+
+            $chck = $obj->aid == "0102" ? $query->whereRaw("iomaster.areaname LIKE 'COURT OF STO. NI%'") : $query->where("iomaster.areaname", $obj->areaname);
+            $chck = $chck->first();
+
+            $chck1 = $obj->aid == "0102" ? $query1->whereRaw("iomaster.areaname LIKE 'COURT OF STO. NI%'") : $query1->where("iomaster.areaname", $obj->areaname);
+            $chck1 = $chck1->first();
+
+            $cases += !$chck ? 0 : intval($chck->cases);
+            $cases1 += !$chck1 ? 0 : intval($chck1->cases);
+        }
+
+
+        $coa = LBCoa::selectRaw("distinct(acctcode) as acctcode, acctname")->where(DB::raw("left(acctcode,5)"), "400 3")->orWhere(DB::raw("left(acctcode,3)"), "503")->orderBy("acctcode")->get();
+
+        if (count($coa) <= 0) {
+            return response()->json(["message" => "No data found"], 400);
+        }
+
+        $header["title"] = "INTERMENT INCOME";
+        $header["schedtitle"] = "Schedule A";
+
+        foreach ($coa as $obj) {
+            $subcode = intval(substr($obj->acctcode, 0, 4));
+            $acctcode = trim($obj->acctcode);
+            $acctname = trim($obj->acctname);
+
+            if ($subcode >= 400 && $subcode < 500) {
+                $disarray[400][] = array("acctcode" => $acctcode, "acctname" => $acctname);
+            } elseif ($subcode == 503 && $subcode < 600) {
+                $disarray[503][] = array("acctcode" => $acctcode, "acctname" => $acctname);
+            }
+        }
+
+        foreach ($disarray[400] as $obj) {
+            $bg_amount = $gl_amount = $variance = $percentage = $bg_amount2 = $gl_amount2 = $gl_amount3 = $gl_amount4 = $variance2 = $percentage2 = 0;
+            [
+                "bg_amount" => $bg_amount,
+                "bg_amount2" => $bg_amount2,
+                "gl_amount" => $gl_amount,
+                "variance" => $variance,
+                "percentage" => $percentage,
+                "gl_amount2" => $gl_amount2,
+                "gl_amount3" => $gl_amount3,
+                "gl_amount4" => $gl_amount4,
+                "variance2" => $variance2,
+                "percentage2" => $percentage2,
+            ] = $this->getDisarrayQuery($obj["acctcode"], $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, strlen($obj["acctcode"]), 0, "sum(credit-debit) as total");
+
+            if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
+                $schedA[] = array("acctcode" => $obj["acctcode"], "acctname" => $obj["acctname"], "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4);
+            }
+        }
+
+        $tempcode = '';
+
+        foreach ($disarray[503] as $obj) {
+            $bg_amount = $gl_amount = $variance = $percentage = $bg_amount2 = $gl_amount2 = $gl_amount3 = $gl_amount4 = $variance2 = $percentage2 = 0;
+            $xacctcode = substr($obj["acctcode"], 0, 7);
+
+            if ($tempcode != $xacctcode) {
+                [
+                    "bg_amount" => $bg_amount,
+                    "bg_amount2" => $bg_amount2,
+                    "gl_amount" => $gl_amount,
+                    "variance" => $variance,
+                    "percentage" => $percentage,
+                    "gl_amount2" => $gl_amount2,
+                    "gl_amount3" => $gl_amount3,
+                    "gl_amount4" => $gl_amount4,
+                    "variance2" => $variance2,
+                    "percentage2" => $percentage2,
+                ] = $this->getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 7, 1, "sum(debit-credit) as total");
+            }
+
+            if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
+                $schedB[] = array("acctcode" => $obj["acctcode"], "acctname" => $obj["acctname"], "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4);
+            }
+
+            $tempcode = $xacctcode;
+        }
+
+        $header["cases"] = $cases;
+        $header["cases1"] = $cases1;
+
+        // Data to be print
+        return ["header" => $header, "schedA" => $schedA, "schedB" => $schedB];
+    }
+
+    public function printStatementOfIncome($brcode, $cutoff)
+    {
+        set_time_limit(0);
+        $branch = $this->getBranch($brcode);
+        ["endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousactual2" => $previousactual2, "previousactual3" => $previousactual3, "previousyear" => $previousyear] = $this->getCutoffDates($cutoff);
 
         $coaarray = [];
         $disarray = array();
