@@ -391,15 +391,119 @@ class StatementOfIncome extends Controller
         return ["endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousactual2" => $previousactual2, "previousactual3" => $previousactual3, "previousyear" => $previousyear];
     }
 
-    public function printStatementOfIncomeSchedA($brcode, $cutoff, $acctcode)
+    public function printStatementOfIncomeSchedule($brcode, $cutoff, $acctcode)
+    {
+        $array = $disarray = $coaarray = [];
+        $xacctcode = intval(substr($acctcode, 0, 4));
+        $footer = [];
+        $title = "";
+        $schedule = "";
+        $branch = $this->getBranch($brcode);
+        ["endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousactual2" => $previousactual2, "previousactual3" => $previousactual3, "previousyear" => $previousyear] = $this->getCutoffDates($cutoff);
+
+        if (!$this->checkIfPosted($brcode, $cutoffdate)) {
+            return response()->json(["message" => "General Ledger Transactions not yet posted!"], 400);
+        }
+
+        $coa = null;
+        $condition = "";
+        $tempcode = "";
+
+        if ($xacctcode == 400) {
+            $condition = "left(acctcode,5)='400 1'";
+            $title = "REALIZED GROSS PROFIT";
+            $schedule = "Schedule A";
+        } else if ($xacctcode == 500 || $xacctcode == 501 || $xacctcode == 502 || $xacctcode == 503) {
+            $condition = "left(acctcode,2)='50'";
+            $title = "DIRECT COST";
+            $schedule = "Schedule B";
+        } else if ($xacctcode == 600) {
+            $condition = "left(acctcode,3)='600'";
+            $title = "MARKETING AND SELLING EXPENSES";
+            $schedule = "Schedule C";
+        } else if ($xacctcode == 700 && $acctcode != '700 460') {
+            $condition = "left(acctcode,3)='700'";
+            $title = "GENERAL AND ADMINISTRATIVE EXPENSES";
+            $schedule = "Schedule D";
+        } else if ($xacctcode == 800) {
+            $condition = "left(acctcode,3)='800'";
+            $title = "PARK OPERATING EXPENSES";
+            $schedule = "Schedule E";
+        } else if ($xacctcode == 90) {
+            $condition = "left(acctcode,2)='90'";
+            $title = "HEAD OFFICE EXPENSE";
+            $schedule = "Schedule F";
+        } else if ($xacctcode == 1000) {
+            $condition = "left(acctcode,4)='1000'";
+            $title = "CONFIDENTIAL EXPENSES";
+            $schedule = "Schedule G";
+        } else if ($xacctcode == 1100) {
+            $condition = "left(acctcode,4)='1100'";
+            $title = "CENTRAL DEPARTMENT EXPENSES";
+            $schedule = "Schedule H";
+        } else if ($acctcode == '700 460') {
+            $condition = "acctcode='700 460'";
+            $title = "PROVISION FOR INCOME TAX";
+            $schedule = "Schedule I";
+        } else if ($acctcode == '701 100') {
+            $condition = "acctcode='701 100'";
+            $title = "GARDENS SPRINGS RESORT";
+            $schedule = "Schedule J";
+        }
+
+        $coa = LBCoa::selectRaw("distinct(acctcode) as acctcode, acctname")->whereRaw($condition)->orderBy("acctcode")->get();
+
+        foreach ($coa as $obj) {
+            $coaarray[] = array("subcode" => floatval(substr($obj->acctcode, 0, 4)), "acctcode" => $obj->acctcode, "acctname" => $obj->acctname);
+        }
+
+        sort($coaarray);
+
+        foreach ($coaarray as $obj) {
+            $acctcode = trim($obj["acctcode"]);
+            $acctname = trim($obj["acctname"]);
+
+            $code = $this->getCode($obj["subcode"]);
+
+            $disarray[$code][] = array("acctcode" => $acctcode, "acctname" => $acctname);
+        }
+        $header = (object) ["title" => "STATEMENT OF INCOME SCHEDULE - " . $title, "branch_location" => $branch->BusName, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff];
+        $loadview = "";
+
+        if ($xacctcode == 400) {
+            $array = $this->getDisarrayA($disarray, 400, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+            $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedA";
+        } else if ($xacctcode == 500 || $xacctcode == 501 || $xacctcode == 502 || $xacctcode == 503) {
+            $array = $this->getDisarrayD($disarray, $xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 7);
+            $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedB";
+        } else if ($xacctcode == 600) {
+            $array = $this->getDisarrayD($disarray, $xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 7);
+            $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedC";
+        } else if ($xacctcode == 700 && $acctcode != '700 460') {
+            $array = $this->getDisarrayD($disarray, $xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 7);
+            $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedD";
+        } else if ($xacctcode == 800) {
+            $array = $this->getDisarrayD($disarray, $xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 7);
+            $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedE";
+        } else if ($xacctcode == 90) {
+        } else if ($xacctcode == 1000) {
+        } else if ($xacctcode == 1100) {
+        } else if ($acctcode == '700 460') {
+        } else if ($acctcode == '701 100') {
+        }
+
+        return Pdf::loadView($loadview, ["header" => $header, "array" => $array, "footer" => $footer])->setPaper('legal', 'landscape')->stream("income-statement-scheduled.pdf");
+    }
+
+    public function printStatementOfIncomeIntermentA($brcode, $cutoff, $acctcode)
     {
         set_time_limit(0);
 
         // initialize
-        $coaarray = $disarray = $schedA = $schedB = [];
+        $disarray = $schedA = $schedB = [];
         $xacctcode = substr($acctcode, 0, 4);
         $cases = $cases1 = 0;
-        $header = [];
+        $footer = [];
         $branch = $this->getBranch($brcode);
         ["endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousactual2" => $previousactual2, "previousactual3" => $previousactual3, "previousyear" => $previousyear] = $this->getCutoffDates($cutoff);
 
@@ -450,9 +554,6 @@ class StatementOfIncome extends Controller
         if (count($coa) <= 0) {
             return response()->json(["message" => "No data found"], 400);
         }
-
-        $header["title"] = "INTERMENT INCOME";
-        $header["schedtitle"] = "Schedule A";
 
         foreach ($coa as $obj) {
             $subcode = intval(substr($obj->acctcode, 0, 4));
@@ -514,11 +615,13 @@ class StatementOfIncome extends Controller
             $tempcode = $xacctcode;
         }
 
-        $header["cases"] = $cases;
-        $header["cases1"] = $cases1;
+        $header = (object) ["branch_location" => $branch->BusName, "cases" => $cases, "cases1" => $cases1, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff, "title" => "STATEMENT OF INCOME SCHEDULE - INTERMENT INCOME"];
 
-        // Data to be print
-        return ["header" => $header, "schedA" => $schedA, "schedB" => $schedB];
+        $footer["draft"] = "Run Date: ";
+        $footer["print_name"] = "Statment of Income Schedule A - Interment Income";
+        $footer["covered_period"] = "";
+
+        return Pdf::loadView("Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income-scheda", ["header" => $header, "schedA" => $schedA, "schedB" => $schedB, "footer" => $footer])->setPaper('legal', 'landscape')->stream("interment_income_scheduled-A.pdf");
     }
 
     public function printStatementOfIncome($brcode, $cutoff)
@@ -579,7 +682,7 @@ class StatementOfIncome extends Controller
         $disarrayD = [...$disarrayD, ...$arrayD];
 
         $branch = $this->getBranch($brcode);
-        $header = (object) ["branch_location" => $branch->BrLoc, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff];
+        $header = (object) ["branch_location" => $branch->BrLoc, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff, "title" => "STATEMENT OF INCOME"];
 
         return Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income-all',
