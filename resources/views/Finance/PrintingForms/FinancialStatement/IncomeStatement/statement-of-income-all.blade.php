@@ -7,6 +7,27 @@
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <title>Statement Of Income</title>
     @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-css')
+
+    <style>
+        @page {
+            margin: 45mm 8mm 5mm;
+            font-family: Helvetica;
+        }
+
+        header {
+            position: fixed;
+            top: -42mm;
+            width: 100%;
+        }
+
+        footer {
+            position: fixed;
+            bottom: -5mm;
+            left: 0px;
+            right: 0px;
+            height: 50px;
+        }
+    </style>
 </head>
 
 <body>

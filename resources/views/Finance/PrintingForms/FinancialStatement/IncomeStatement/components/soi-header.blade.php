@@ -4,7 +4,8 @@
     </td>
     <td>
         <div class="font-bold">{{ $header->branch_location }}</div>
-        <div class="uppercase">STATEMENT OF INCOME</div>
-        <div style="font-style: italic;">For the period ended {{ $header->endcutoff }}</div>
+        <div class="uppercase">{{ $header->title }}</div>
+        <div style="font-style: italic;">For the period ended {{ date_format(date_create($header->endcutoff), 'F d,Y') }}
+        </div>
     </td>
 </table>
