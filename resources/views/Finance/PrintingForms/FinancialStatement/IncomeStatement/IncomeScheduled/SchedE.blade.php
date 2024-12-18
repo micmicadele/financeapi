@@ -10,19 +10,19 @@
 
     <style>
         @page {
-            margin: 45mm 8mm 5mm;
+            margin: 45mm 8mm 8mm;
             font-family: Helvetica;
         }
 
         header {
             position: fixed;
-            top: -42mm;
+            top: -40mm;
             width: 100%;
         }
 
         footer {
             position: fixed;
-            bottom: -5mm;
+            bottom: -13mm;
             left: 0px;
             right: 0px;
             height: 50px;
@@ -61,10 +61,10 @@
                 $subgl_amount1b += $gl_amount3;
                 $subgl_amount1c += $gl_amount4;
 
-                $subvariance1 = floatval($subgl_amount1 - $subbg_amount1);
+                $subvariance1 = floatval($subbg_amount1 - $subgl_amount1);
                 $subpercentage1 = $subvariance1 == 0 ? 0 : floatval(($subvariance1 / $subbg_amount1) * 100);
 
-                $subvariance1a = floatval($subgl_amount1a - $subbg_amount1a);
+                $subvariance1a = floatval($subbg_amount1a - $subgl_amount1a);
                 $subpercentage1a = $subvariance1a == 0 ? 0 : floatval(($subvariance1a / $subbg_amount1a) * 100);
             @endphp
 

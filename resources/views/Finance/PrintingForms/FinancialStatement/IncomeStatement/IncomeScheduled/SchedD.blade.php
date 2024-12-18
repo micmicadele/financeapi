@@ -10,19 +10,19 @@
 
     <style>
         @page {
-            margin: 45mm 8mm 5mm;
+            margin: 45mm 8mm 8mm;
             font-family: Helvetica;
         }
 
         header {
             position: fixed;
-            top: -42mm;
+            top: -40mm;
             width: 100%;
         }
 
         footer {
             position: fixed;
-            bottom: -5mm;
+            bottom: -13mm;
             left: 0px;
             right: 0px;
             height: 50px;
