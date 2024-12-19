@@ -302,17 +302,17 @@
 
             @foreach ($disarrayD as $itemD)
                 @php
-                    $acctname = $row4['acctname'];
-                    $bg_amount = $row4['bg_amount'];
-                    $gl_amount = $row4['gl_amount'];
-                    $variance = $row4['variance'];
-                    $percentage = $row4['percentage'];
-                    $bg_amount2 = $row4['bg_amount2'];
-                    $gl_amount2 = $row4['gl_amount2'];
-                    $variance2 = $row4['variance2'];
-                    $percentage2 = $row4['percentage2'];
-                    $gl_amount3 = $row4['gl_amount3'];
-                    $gl_amount4 = $row4['gl_amount4'];
+                    $acctname = $itemD['acctname'];
+                    $bg_amount = $itemD['bg_amount'];
+                    $gl_amount = $itemD['gl_amount'];
+                    $variance = $itemD['variance'];
+                    $percentage = $itemD['percentage'];
+                    $bg_amount2 = $itemD['bg_amount2'];
+                    $gl_amount2 = $itemD['gl_amount2'];
+                    $variance2 = $itemD['variance2'];
+                    $percentage2 = $itemD['percentage2'];
+                    $gl_amount3 = $itemD['gl_amount3'];
+                    $gl_amount4 = $itemD['gl_amount4'];
 
                     $subbg_amount4 += $bg_amount;
                     $subgl_amount4 += $gl_amount;
@@ -410,18 +410,18 @@
         <tr>
             <td colspan="11" class="font-bold">LESS: PROVISION FOR INCOME TAX</td>
             @if (count($disarrayE) > 0)
-                @foreach ($collection as $item)
+                @foreach ($disarrayE as $itemE)
                     @php
-                        $subbg_amount5 = $row4['bg_amount'];
-                        $subgl_amount5 = $row4['gl_amount'];
-                        $subvariance5 = $row4['variance'];
-                        $subpercentage5 = $row4['percentage'];
-                        $subbg_amount5a = $row4['bg_amount2'];
-                        $subgl_amount5a = $row4['gl_amount2'];
-                        $subvariance5a = $row4['variance2'];
-                        $subpercentage5a = $row4['percentage2'];
-                        $subgl_amount5b = $row4['gl_amount3'];
-                        $subgl_amount5c = $row4['gl_amount4'];
+                        $subbg_amount5 = $itemE['bg_amount'];
+                        $subgl_amount5 = $itemE['gl_amount'];
+                        $subvariance5 = $itemE['variance'];
+                        $subpercentage5 = $itemE['percentage'];
+                        $subbg_amount5a = $itemE['bg_amount2'];
+                        $subgl_amount5a = $itemE['gl_amount2'];
+                        $subvariance5a = $itemE['variance2'];
+                        $subpercentage5a = $itemE['percentage2'];
+                        $subgl_amount5b = $itemE['gl_amount3'];
+                        $subgl_amount5c = $itemE['gl_amount4'];
                     @endphp
 
                     <td class="text-right">{{ number_format($subbg_amount5, 2) }}</td>

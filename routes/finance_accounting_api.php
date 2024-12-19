@@ -98,9 +98,9 @@ Route::group(['prefix' => 'fs'], function () {
     // statement of income
     // Route::post('/getChart', action: [GeneralLedger::class, 'getChart']);
     // Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'print']);
-    Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
-    Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
-    Route::get('/income_statement/print1/{brcode}/{cutoffdate}', [StatementOfIncome::class, "printStatementOfIncome"]);
+    Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getStatementOfIncomeData']);
+    // Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
+    Route::get('/income_statement/print/', [StatementOfIncome::class, "printStatementOfIncome"]);
     Route::get('/income_statement/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
     Route::get('/income_statement/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
     //UGP Analysis
