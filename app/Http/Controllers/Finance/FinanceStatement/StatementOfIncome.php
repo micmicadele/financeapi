@@ -458,6 +458,7 @@ class StatementOfIncome extends Controller
 
     public function getCutoffDates($cutoff)
     {
+        $nextcutoff = Carbon::parse($cutoff)->addMonth()->format('Y-m-d');
         $endcutoff = Carbon::parse($cutoff)->addMonth()->subDay()->format('Y-m-d');
         $cutoffdate = Carbon::parse($cutoff)->format('Y-m-01');
         $currentMonth = Carbon::parse($cutoff)->format('F');
@@ -467,7 +468,7 @@ class StatementOfIncome extends Controller
         $previousactual3 = Carbon::parse($cutoff)->subYear()->format('Y-01-01');
         $previousyear = Carbon::parse($cutoff)->subYear()->format("Y");
 
-        return ["endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousactual2" => $previousactual2, "previousactual3" => $previousactual3, "previousyear" => $previousyear];
+        return ["nextcutoff" => $nextcutoff, "endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousactual2" => $previousactual2, "previousactual3" => $previousactual3, "previousyear" => $previousyear];
     }
 
     public function printStatementOfIncomeSchedule($brcode, $cutoff, $acctcode)
