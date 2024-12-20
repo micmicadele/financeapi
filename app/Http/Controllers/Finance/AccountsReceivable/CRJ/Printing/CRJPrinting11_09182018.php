@@ -562,7 +562,7 @@ class CRJPrinting11_09182018 extends Controller
             'start_period' => $start_period,
             'end_period' => $end_period,
             'print_name' => "CASH RECEIPT JOURNAL - LOTS",
-            'covered_period' => $start_period . '-' . $end_period,
+            'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
             'draft' => '',
         ];
 
