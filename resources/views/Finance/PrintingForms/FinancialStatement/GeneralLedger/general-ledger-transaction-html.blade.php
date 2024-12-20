@@ -11,10 +11,15 @@
             margin: 20px;
             padding: 0;
             background-color: #f9f9f9;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
         }
 
         table {
             width: 100%;
+            max-width: 100%;
             border-collapse: collapse;
             margin-bottom: 20px;
         }
@@ -23,6 +28,7 @@
         td {
             padding: 12px;
             border: 1px solid #ddd;
+            word-wrap: break-word;
         }
 
         th {
@@ -44,6 +50,7 @@
 
         .header-info {
             text-align: center;
+            margin-bottom: 20px;
         }
 
         .page-break {
@@ -102,12 +109,59 @@
         $currentAccount = null;
         $totalDebit = 0;
         $totalCredit = 0;
+        $prevgl = '';
     @endphp
+
+    @if ($download != 'true')
+        <h4>{{ 'DOWNLOAD' }}</h4>
+        @php
+            $rowsPerColumn = 15; // Maximum rows per row
+            $rowCounter = 0; // Initialize row counter
+            $prevgl = null;
+        @endphp
+
+        <div style="display: flex; flex-wrap: wrap; row-gap: 10px; column-gap: 10px;">
+            @foreach ($body as $row)
+                    @php
+                        $current_key = $row['acctcode'];
+                        $divisible = $row['divisible'];
+                        $filtered_body = array_filter($body, function ($item) use ($row) {
+                            return isset($item['cnter']) && $item['cnter'] === $row['cnter'];
+                        });
+                    @endphp
+
+                    @if ($row['acctcode'] != $prevgl && ($divisible == 0 || $divisible == 1.5))
+                            @if ($rowCounter % $rowsPerColumn == 0 && $rowCounter != 0)
+                                </div>
+                                <div style="display: flex; flex-wrap: wrap; row-gap: 10px; column-gap: 10px;">
+                            @endif
+
+                            <div class="totals-row" style="flex: 1 0 calc(6.66% - 10px); box-sizing: border-box; margin-bottom: 10px;">
+
+                                <form action="{{ url('/api/fs/downloadGLTrans') }}" method="POST" target="sample">
+                                    @csrf
+                                    <input type="hidden" name="data" value="{{ json_encode(array_values($filtered_body)) }}">
+                                    <button type="submit"
+                                        style="align-items: center; width: 25mm; border-color: black; color: black; padding: 6px 12px; border-radius: 4px; font-size: 14px; cursor: pointer; text-transform: uppercase;">
+                                        PAGE {{ $row['cnter'] }}
+                                    </button>
+                                </form>
+                            </div>
+
+                            @php
+                                $rowCounter++;
+                                $prevgl = $current_key;
+                            @endphp
+                    @endif
+            @endforeach
+        </div>
+    @endif
 
     <div class="header-info">
         <h4>{{ $header['branch_details']['BrLoc'] }}</h4>
         <h4>{{ $header['cut_off_date'] }}</h4>
     </div>
+
     @foreach($body as $row)
         <!-- Check if the account has changed -->
         @if($currentAccount !== $row['acctname'])
@@ -190,7 +244,6 @@
             </tr>
         </tbody>
     </table>
-
 
 </body>
 <footer>
