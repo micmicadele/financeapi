@@ -805,7 +805,7 @@ class CRJPrinting11Ctrl extends Controller
             'start_period' => $start_period,
             'end_period' => $end_period,
             'print_name' => "CASH RECEIPT JOURNAL - LOTS",
-            'covered_period' => $start_period . '-' . $end_period,
+            'covered_period' => 'Covered Period ' . date('F Y', strtotime($start_period)),
             'draft' => '',
         ];
 
