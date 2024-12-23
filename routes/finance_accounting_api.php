@@ -153,3 +153,16 @@ Route::group(
         );
     }
 );
+
+Route::group(
+    ['prefix' => 'financial-position'],
+    function () {
+
+        Route::group(
+            ['prefix' => 'prints'],
+            function () {
+                Route::get('test', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+            }
+        );
+    }
+);
