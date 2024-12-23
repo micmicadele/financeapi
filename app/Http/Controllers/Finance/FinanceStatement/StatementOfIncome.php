@@ -169,6 +169,7 @@ class StatementOfIncome extends Controller
 
         $tempcode = '';
         $list = [];
+        $tempsched = '';
         foreach ($arr[$code] as $row) {
             $acctcode = $row["acctcode"];
             $xacctcode = substr($acctcode, 0, 5);
@@ -190,9 +191,10 @@ class StatementOfIncome extends Controller
                 ] = $this->getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 5, 1, $gl_select);
 
                 if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
-                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $sched);
-                }
+                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $tempsched != $sched ? $sched : '');
 
+                    $tempsched = $sched;
+                }
                 $tempcode = $xacctcode;
             }
         }
@@ -205,6 +207,7 @@ class StatementOfIncome extends Controller
 
         $tempcode = '';
         $list = [];
+        $tempsched = '';
         foreach ($arr[$code] as $row) {
             $acctcode = $row["acctcode"];
             $xacctcode = substr($acctcode, 0, 3);
@@ -225,7 +228,9 @@ class StatementOfIncome extends Controller
                 ] = $this->getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 3, 0, $gl_select);
 
                 if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
-                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $sched);
+                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $tempsched != $sched ? $sched : '');
+
+                    $tempsched = $sched;
                 }
 
                 $tempcode = $xacctcode;
@@ -241,6 +246,7 @@ class StatementOfIncome extends Controller
 
 
         $tempcode = '';
+        $tempsched = '';
         foreach ($arr[$code] as $row) {
             $acctcode = $row["acctcode"];
             $xacctcode = substr($acctcode, 0, 3);
@@ -261,7 +267,9 @@ class StatementOfIncome extends Controller
                 ] = $this->getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 3, 0, $gl_select);
 
                 if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
-                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $sched);
+                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $tempsched != $sched ? $sched : $tempsched);
+
+                    $tempsched = $sched;
                 }
 
                 $tempcode = $xacctcode;
@@ -284,6 +292,7 @@ class StatementOfIncome extends Controller
         }
 
         $tempcode = '';
+        $tempsched = '';
         foreach ($arr[$code] as $row) {
             $acctcode = $row["acctcode"];
             $xacctcode = substr($acctcode, 0, $select);
@@ -304,7 +313,9 @@ class StatementOfIncome extends Controller
                 ] = $this->getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $select, 0, $gl_select);
 
                 if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
-                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $sched);
+                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $tempsched != $sched ? $sched : '');
+
+                    $tempsched = $sched;
                 }
 
                 $tempcode = $xacctcode;
@@ -318,6 +329,7 @@ class StatementOfIncome extends Controller
         $gl_select = "sum(debit-credit) as total";
 
         $tempcode = '';
+        $tempsched = '';
         $list = [];
         foreach ($arr[$code] as $row) {
             $acctcode = $row["acctcode"];
@@ -389,8 +401,10 @@ class StatementOfIncome extends Controller
                             "percentage2" => $percentage2,
                             "gl_amount3" => $gl_amount3,
                             "gl_amount4" => $gl_amount4,
-                            "sched" => $sched
+                            "sched" => $tempsched != $sched ? $sched : ''
                         );
+
+                        $tempsched = $sched;
                     }
                 }
 
@@ -420,7 +434,9 @@ class StatementOfIncome extends Controller
                 }
 
                 if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
-                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $sched);
+                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $tempsched != $sched ? $sched : '');
+
+                    $tempsched = $sched;
                 }
 
                 $tempcode = $xacctcode;
@@ -432,7 +448,7 @@ class StatementOfIncome extends Controller
     public function getDisarrayI($arr, $code, $acctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3)
     {
         $list = [];
-
+        $tempsched = '';
         foreach ($arr[$code] as $row) {
             $acctname = $row["acctname"];
             $sched = $this->getSchedTitle($acctcode);
@@ -450,7 +466,8 @@ class StatementOfIncome extends Controller
             ] = $this->getSpecificDisarrayQuery($acctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
 
             if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
-                $list[] = array("acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $sched);
+                $list[] = array("acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $tempsched != $sched ? $sched : '');
+                $tempsched = $sched;
             }
         }
         return $list;
@@ -730,43 +747,47 @@ class StatementOfIncome extends Controller
         $coaarray = [];
         $disarray = array();
 
-        $coa = LBCoa::selectRaw('acctcode, RTRIM(acctname) as acctname, SUBSTRING(acctcode, 0, 5) as subcode')
-            ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), '>=', 40)
-            ->orWhere(DB::raw('SUBSTRING(acctcode, 1, 4)'), '>=', 1000)
-            ->orderBy('acctcode')
-            ->distinct('acctcode')
-            ->get();
+        if ($this->checkIfPosted($brcode, $cutoffdate)) {
+            $coa = LBCoa::selectRaw('acctcode, RTRIM(acctname) as acctname, SUBSTRING(acctcode, 0, 5) as subcode')
+                ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), '>=', 40)
+                ->orWhere(DB::raw('SUBSTRING(acctcode, 1, 4)'), '>=', 1000)
+                ->orderBy('acctcode')
+                ->distinct('acctcode')
+                ->get();
 
-        foreach ($coa as $coa_obj) {
-            $coaarray[] = array("subcode" => floatval(substr($coa_obj->acctcode, 0, 4)), "acctcode" => trim($coa_obj->acctcode), "acctname" => trim($coa_obj->acctname));
+            foreach ($coa as $coa_obj) {
+                $coaarray[] = array("subcode" => floatval(substr($coa_obj->acctcode, 0, 4)), "acctcode" => trim($coa_obj->acctcode), "acctname" => trim($coa_obj->acctname));
+            }
+
+            sort($coaarray);
+
+            foreach ($coaarray as $obj) {
+                $acctcode = trim($obj["acctcode"]);
+                $acctname = trim($obj["acctname"]);
+
+                $code = $this->getCode($obj["subcode"]);
+
+                $disarray[$code][] = array("acctcode" => $acctcode, "acctname" => $acctname);
+            }
+
+            $disarrayA = $this->getDisarrayA($disarray, 400, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+            $disarrayB = $this->getDisarrayB($disarray, 500, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+            $disarrayC = $this->getDisarrayC($disarray, 600, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+            $addArrayC = $this->getDisarrayC($disarray, 700, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+
+            $disarrayE = $this->getDisarrayE($disarray, 700, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $disarrayC);
+
+            $arrayC = $this->getDisarrayC($disarray, 800, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+            $disarrayC = [...$disarrayC, ...$addArrayC, ...$arrayC];
+
+            $disarrayD = $this->getDisarrayD($disarray, 900, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 2);
+            $arrayD = $this->getDisarrayD($disarray, 1000, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 5);
+            $disarrayD = [...$disarrayD, ...$arrayD];
+
+            return response()->json(["message" => "Data found", "list" => ["disarrayA" => $disarrayA, "disarrayB" => $disarrayB, "disarrayC" => $disarrayC, "disarrayD" => $disarrayD, "disarrayE" => $disarrayE], "status" => 201]);
+        } else {
+            return response()->json(["message" => "No posted GL!", "list" => [], "status" => 400]);
         }
-
-        sort($coaarray);
-
-        foreach ($coaarray as $obj) {
-            $acctcode = trim($obj["acctcode"]);
-            $acctname = trim($obj["acctname"]);
-
-            $code = $this->getCode($obj["subcode"]);
-
-            $disarray[$code][] = array("acctcode" => $acctcode, "acctname" => $acctname);
-        }
-
-        $disarrayA = $this->getDisarrayA($disarray, 400, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
-        $disarrayB = $this->getDisarrayB($disarray, 500, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
-        $disarrayC = $this->getDisarrayC($disarray, 600, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
-        $addArrayC = $this->getDisarrayC($disarray, 700, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
-
-        $disarrayE = $this->getDisarrayE($disarray, 700, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $disarrayC);
-
-        $arrayC = $this->getDisarrayC($disarray, 800, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
-        $disarrayC = [...$disarrayC, ...$addArrayC, ...$arrayC];
-
-        $disarrayD = $this->getDisarrayD($disarray, 900, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 2);
-        $arrayD = $this->getDisarrayD($disarray, 1000, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 5);
-        $disarrayD = [...$disarrayD, ...$arrayD];
-
-        return ["disarrayA" => $disarrayA, "disarrayB" => $disarrayB, "disarrayC" => $disarrayC, "disarrayD" => $disarrayD, "disarrayE" => $disarrayE];
     }
 
     public function printStatementOfIncome(Request $request)
@@ -1682,7 +1703,7 @@ class StatementOfIncome extends Controller
 
     public function checkIfPosted($brcode, $cutoffdate)
     {
-        $check = tFin_GlTrans::where('brcode', $brcode)->where('cutoffdate', $cutoffdate)->first();
+        $check = tFin_GlTrans::where('brcode', $brcode)->whereDate('cutoffdate', $cutoffdate)->first();
 
         if ($check) {
             return true;

@@ -99,8 +99,8 @@ Route::group(['prefix' => 'fs'], function () {
     // statement of income
     // Route::post('/getChart', action: [GeneralLedger::class, 'getChart']);
     // Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'print']);
-    Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getStatementOfIncomeData']);
     // Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
+    Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getStatementOfIncomeData']);
     Route::get('/income_statement/print/', [StatementOfIncome::class, "printStatementOfIncome"]);
     Route::get('/income_statement/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
     Route::get('/income_statement/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
@@ -109,6 +109,8 @@ Route::group(['prefix' => 'fs'], function () {
 
     // Statement of Financial Position
     Route::get('/financial_position/extract/{brcode}/{cutoff}', [FinancialPositionCtr::class, "extractFinancialPosition"]);
+    Route::get('/financial_position/asset/{brcode}/{cutoff}', [FinancialPositionCtr::class, "printFinancialPositionAsset"]);
+    Route::post('/financial_position/modify', [FinancialPositionCtr::class, "modifyRecord"]);
 
     //GL
     Route::post('/getChart', [GeneralLedger::class, 'getChart']);
