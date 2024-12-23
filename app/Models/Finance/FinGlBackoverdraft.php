@@ -10,6 +10,6 @@ class FinGlBackoverdraft extends Model
     use HasFactory;
     protected $table = 'tfin_gl_bankoverdraft';
     protected $connection = 'sqlsrv';
-    protected $fillable = ["uid", "brcode", "acctcode", "cutoffdate", "particulars", "amount"];
+    protected $fillable = ["brcode", "acctcode", "cutoffdate", "particulars", "amount"];
     public $timestamps = false;
 }

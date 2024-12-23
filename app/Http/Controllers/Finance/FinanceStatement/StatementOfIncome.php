@@ -1682,7 +1682,7 @@ class StatementOfIncome extends Controller
 
     public function checkIfPosted($brcode, $cutoffdate)
     {
-        $check = tFin_GlTrans::where('brcode', $brcode)->where('cutoffdate', $cutoffdate)->first();
+        $check = tFin_GlTrans::where('brcode', $brcode)->whereDate('cutoffdate', $cutoffdate)->first();
 
         if ($check) {
             return true;
