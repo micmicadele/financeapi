@@ -52,13 +52,13 @@
                         {{ $item1['acctname'] }}
                     </td>
                     <td class="text-right" width="15%">
-                        {{ $item1['total'] == 0 ? '-' : number_format($item1['total']) }}
+                        {{ $item1['total'] == 0 ? '-' : number_format($item1['total'], 2) }}
                     </td>
                     <td class="text-right" width="15%">
-                        {{ $item1['total1'] == 0 ? '-' : number_format($item1['total1']) }}
+                        {{ $item1['total1'] == 0 ? '-' : number_format($item1['total1'], 2) }}
                     </td>
                     <td class="text-right" width="15%">
-                        {{ $item1['total2'] == 0 ? '-' : number_format($item1['total2']) }}
+                        {{ $item1['total2'] == 0 ? '-' : number_format($item1['total2'], 2) }}
                     </td>
                 </tr>
 
@@ -79,15 +79,15 @@
                 </td>
             </tr>
             <tr>
-                <td class="font-bold">TOTAL</td>
+                <td class="font-bold pl-sm">TOTAL</td>
                 <td class="text-right">
-                    {{ $ctotal == 0 ? '-' : number_format($ctotal) }}
+                    {{ $ctotal == 0 ? '-' : number_format($ctotal, 2) }}
                 </td>
                 <td class="text-right">
-                    {{ $ctotal1 == 0 ? '-' : number_format($ctotal1) }}
+                    {{ $ctotal1 == 0 ? '-' : number_format($ctotal1, 2) }}
                 </td>
                 <td class="text-right">
-                    {{ $ctotal2 == 0 ? '-' : number_format($ctotal2) }}
+                    {{ $ctotal2 == 0 ? '-' : number_format($ctotal2, 2) }}
                 </td>
             </tr>
             <tr>
@@ -111,13 +111,13 @@
                         {{ $item2['acctname'] }}
                     </td>
                     <td class="text-right" width="15%">
-                        {{ $item2['total'] == 0 ? '-' : number_format($item2['total']) }}
+                        {{ $item2['total'] == 0 ? '-' : number_format($item2['total'], 2) }}
                     </td>
                     <td class="text-right" width="15%">
-                        {{ $item2['total1'] == 0 ? '-' : number_format($item2['total1']) }}
+                        {{ $item2['total1'] == 0 ? '-' : number_format($item2['total1'], 2) }}
                     </td>
                     <td class="text-right" width="15%">
-                        {{ $item2['total2'] == 0 ? '-' : number_format($item2['total2']) }}
+                        {{ $item2['total2'] == 0 ? '-' : number_format($item2['total2'], 2) }}
                     </td>
                 </tr>
                 @php
@@ -137,34 +137,31 @@
                 </td>
             </tr>
             <tr>
-                <td class="font-bold">TOTAL</td>
+                <td class="font-bold pl-sm">TOTAL</td>
                 <td class="text-right">
-                    {{ $nctotal == 0 ? '-' : number_format($nctotal) }}
+                    {{ $nctotal == 0 ? '-' : number_format($nctotal, 2) }}
                 </td>
                 <td class="text-right">
-                    {{ $nctotal1 == 0 ? '-' : number_format($nctotal1) }}
+                    {{ $nctotal1 == 0 ? '-' : number_format($nctotal1, 2) }}
                 </td>
                 <td class="text-right">
-                    {{ $nctotal2 == 0 ? '-' : number_format($nctotal2) }}
+                    {{ $nctotal2 == 0 ? '-' : number_format($nctotal2, 2) }}
                 </td>
             </tr>
         @endif
         <tr>
-            <td>&nbsp;</td>
-            <td colspan="3">
-                <hr />
-            </td>
+            <td colspan="4">&nbsp;</td>
         </tr>
         <tr>
             <td class="font-bold">TOTAL ASSETS </td>
-            <td class="text-right">
-                {{ $ttotal == 0 ? '-' : number_format($ttotal) }}
+            <td class="text-right border-bottom-double">
+                {{ $ttotal == 0 ? '-' : number_format($ttotal, 2) }}
             </td>
-            <td class="text-right">
-                {{ $ttotal1 == 0 ? '-' : number_format($ttotal1) }}
+            <td class="text-right border-bottom-double">
+                {{ $ttotal1 == 0 ? '-' : number_format($ttotal1, 2) }}
             </td>
-            <td class="text-right">
-                {{ $ttotal2 == 0 ? '-' : number_format($ttotal2) }}
+            <td class="text-right border-bottom-double">
+                {{ $ttotal2 == 0 ? '-' : number_format($ttotal2, 2) }}
             </td>
         </tr>
     </table>

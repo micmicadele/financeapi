@@ -480,12 +480,13 @@ class StatementOfIncome extends Controller
         $cutoffdate = Carbon::parse($cutoff)->format('Y-m-01');
         $currentMonth = Carbon::parse($cutoff)->format('F');
         $currentYear = Carbon::parse($cutoff)->format('Y-01-01');
+        $comparative = Carbon::parse($cutoff)->subYear()->format("Y-12-01");
         $previousactual = Carbon::parse($cutoff)->subYear()->addMonth()->subDay()->format('Y-m-d');
         $previousactual2 = Carbon::parse($cutoff)->subYear()->format('Y-m-01');
         $previousactual3 = Carbon::parse($cutoff)->subYear()->format('Y-01-01');
         $previousyear = Carbon::parse($cutoff)->subYear()->format("Y");
 
-        return ["nextcutoff" => $nextcutoff, "endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousactual2" => $previousactual2, "previousactual3" => $previousactual3, "previousyear" => $previousyear];
+        return ["nextcutoff" => $nextcutoff, "endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousactual2" => $previousactual2, "previousactual3" => $previousactual3, "previousyear" => $previousyear, "comparative" => $comparative];
     }
 
     public function printStatementOfIncomeSchedule($brcode, $cutoff, $acctcode)
