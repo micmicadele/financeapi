@@ -1137,7 +1137,7 @@ class CRJPrinting11Ctrl extends Controller
 
                 // CASH
                 $cash = $this->getPrincipal($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'fp');
-                // FP
+                // FINANCIAL POSITION
                 $fp = $this->getPrincipal($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'fp');
                 // DOWNPAYMENT
                 $down_payment = $this->getPrincipal($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'dp');
@@ -1488,7 +1488,7 @@ class CRJPrinting11Ctrl extends Controller
             $cash_total_drcr = $this->getTotalDrCr($brcode, $or_code, $year, $start_period, $end_period,  'cash');
             // DOWNPAYMENT
             $downpayment_total_drcr = $this->getTotalDrCr($brcode, $or_code, $year, $start_period, $end_period,  'dp');
-            // FP
+            // FINANCIAL POSITION
             $fp_total_drcr = $this->getTotalDrCr($brcode, $or_code, $year, $start_period, $end_period,  'fp');
             // INSTALLMENT
             $installment_total_drcr = $this->getTotalDrCr($brcode, $or_code, $year, $start_period, $end_period,  'installment');
@@ -1676,7 +1676,7 @@ class CRJPrinting11Ctrl extends Controller
             $cash_total_drcr = $this->getTrivantagePlusDrCr($brcode, $year, $start_period, $end_period, $or_code, 'cash');
             // DOWNPAYMENT
             $downpayment_total_drcr = $this->getTrivantagePlusDrCr($brcode, $year, $start_period, $end_period, $or_code, 'dp');
-            // FP
+            // FINANCIAL POSITION
             $fp_total_drcr = $this->getTrivantagePlusDrCr($brcode, $year, $start_period, $end_period, $or_code, 'fp');
             // INSTALLMENT
             $installment_total_drcr = $this->getTrivantagePlusDrCr($brcode, $year, $start_period, $end_period, $or_code, 'installment');
