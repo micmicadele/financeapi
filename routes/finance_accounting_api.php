@@ -86,31 +86,37 @@ Route::group(['prefix' => 'tb'], function () {
     Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
 });
 
-Route::group(['prefix' => 'tb'], function () {
-    Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
-    Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
-    Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
-    Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
-    Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
-    Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
-});
-
 Route::group(['prefix' => 'fs'], function () {
     // statement of income
     // Route::post('/getChart', action: [GeneralLedger::class, 'getChart']);
     // Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'print']);
     // Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
-    Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getStatementOfIncomeData']);
-    Route::get('/income_statement/print/', [StatementOfIncome::class, "printStatementOfIncome"]);
-    Route::get('/income_statement/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
-    Route::get('/income_statement/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
+
+    Route::group(['prefix' => 'tb'], function () {
+        Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
+        Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
+        Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
+        Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
+        Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
+        Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
+    });
+
+    Route::group(['prefix' => 'income_statement'], function () {
+        Route::get('/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getStatementOfIncomeData']);
+        Route::get('/print', [StatementOfIncome::class, "printStatementOfIncome"]);
+        Route::get('/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
+        Route::get('/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
+    });
+
     //UGP Analysis
     Route::get('extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
 
     // Statement of Financial Position
-    Route::get('/financial_position/extract/{brcode}/{cutoff}', [FinancialPositionCtr::class, "extractFinancialPosition"]);
-    Route::get('/financial_position/asset/{brcode}/{cutoff}', [FinancialPositionCtr::class, "printFinancialPositionAsset"]);
-    Route::post('/financial_position/modify', [FinancialPositionCtr::class, "modifyRecord"]);
+    Route::group(['prefix' => 'financial_position'], function () {
+        Route::get('/extract/{brcode}/{cutoff}', [FinancialPositionCtr::class, "extractFinancialPosition"]);
+        Route::get('/asset/{brcode}/{cutoff}', [FinancialPositionCtr::class, "printFinancialPositionAsset"]);
+        Route::post('/modify', [FinancialPositionCtr::class, "modifyRecord"]);
+    });
 
     //GL
     Route::post('/getChart', [GeneralLedger::class, 'getChart']);
