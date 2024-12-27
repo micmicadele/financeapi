@@ -93,9 +93,9 @@ $total_count = count($body);
                             <tbody>
                                 <tr>
                                     <td width="15mm" style="text-align:center;">{{ $loop->iteration }}</td>
-                                    <td width="25mm" style="text-align:center;">{{ $transaction['acctcode'] ?? '' }}
+                                    <td width="25mm" style="text-align:left;">{{ $transaction['acctcode'] ?? '' }}
                                     </td>
-                                    <td width="95mm" style="text-align:center;">{{ $transaction['acctname'] ?? '' }}
+                                    <td width="95mm" style="text-align:left;">{{ $transaction['acctname'] ?? '' }}
                                     </td>
                                     <td width="30mm" style="text-align:right;">
                                         {{ number_format($transaction['debit'] ?? 0, 2) }}</td>
