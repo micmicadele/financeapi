@@ -1362,7 +1362,7 @@ class CRJPrinting11_09182018 extends Controller
                     }
                 }
 
-                // FP
+                // FINANCIAL POSITION
                 $fp = $this->getPrincipal($brcode, $orsrc, $areaid, $contyear, $start_period, $end_period, 'fp');
                 // DOWNPAYMENT
                 $dp = $this->getPrincipal($brcode, $orsrc, $areaid, $contyear, $start_period, $end_period, 'dp');
@@ -1537,7 +1537,7 @@ class CRJPrinting11_09182018 extends Controller
             $cash_sundries = $this->getSundries($brcode, $dis_source, $yr, $start_period, $end_period, 'cash');
             // DOWNPAYMENT
             $downpayment_sundries = $this->getSundries($brcode, $dis_source, $yr, $start_period, $end_period, 'dp');
-            // FP
+            // FINANCIAL POSITION
             $fp_sundries = $this->getSundries($brcode, $dis_source, $yr, $start_period, $end_period, 'fp');
             // INSTALLMENT
             $installment_sundries = $this->getSundries($brcode, $dis_source, $yr, $start_period, $end_period, 'installment');
@@ -1724,7 +1724,7 @@ class CRJPrinting11_09182018 extends Controller
             $cash_plus_sundries = $this->getPlusSundries($brcode, $dis_source, $yr, $start_period, $end_period, 'cash');
             // DOWNPAYMENT
             $downpayment_plus_sundries = $this->getPlusSundries($brcode, $dis_source, $yr, $start_period, $end_period, 'dp');
-            // FP
+            // FINANCIAL POSITION
             $fp_plus_sundries = $this->getPlusSundries($brcode, $dis_source, $yr, $start_period, $end_period, 'fp');
             // INSTALLMENT
             $installment_plus_sundries = $this->getPlusSundries($brcode, $dis_source, $yr, $start_period, $end_period, 'installment');
