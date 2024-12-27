@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
+use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11_09182018;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl_bak1;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtr
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\CRM\Printing\CRMPrint3Ctrl;
 use App\Http\Controllers\Finance\CRM\Printing\CRMSummaryPrintCtrl;
+use App\Http\Controllers\Finance\FinanceStatement\FinancialPositionCtr;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedger;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
 use App\Http\Controllers\Finance\FinanceStatement\UGPController;
@@ -84,24 +86,37 @@ Route::group(['prefix' => 'tb'], function () {
     Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
 });
 
-Route::group(['prefix' => 'tb'], function () {
-    Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
-    Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
-    Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
-    Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
-    Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
-    Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
-});
-
 Route::group(['prefix' => 'fs'], function () {
     // statement of income
     // Route::post('/getChart', action: [GeneralLedger::class, 'getChart']);
     // Route::get('/printGL/{BrCode}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'print']);
-    Route::get('/income_statement/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getAllData']);
-    Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
+    // Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
+
+    Route::group(['prefix' => 'tb'], function () {
+        Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
+        Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
+        Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
+        Route::post('/crem/extract', [TrialBalanceCtrl::class, 'CremTrialBalance']);
+        Route::post('/mortuary/extract', [TrialBalanceCtrl::class, 'MortuaryTrialBalance']);
+        Route::post('/unpost', [TrialBalanceCtrl::class, 'unpost']);
+    });
+
+    Route::group(['prefix' => 'income_statement'], function () {
+        Route::get('/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getStatementOfIncomeData']);
+        Route::get('/print', [StatementOfIncome::class, "printStatementOfIncome"]);
+        Route::get('/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
+        Route::get('/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
+    });
 
     //UGP Analysis
     Route::get('extractugp/{brcode}/{month}/{year}', [UGPController::class, 'getUGP']);
+
+    // Statement of Financial Position
+    Route::group(['prefix' => 'financial_position'], function () {
+        Route::get('/extract/{brcode}/{cutoff}', [FinancialPositionCtr::class, "extractFinancialPosition"]);
+        Route::get('/asset/{brcode}/{cutoff}', [FinancialPositionCtr::class, "printFinancialPositionAsset"]);
+        Route::post('/modify', [FinancialPositionCtr::class, "modifyRecord"]);
+    });
 
     //GL
     Route::post('/getChart', [GeneralLedger::class, 'getChart']);
@@ -112,6 +127,13 @@ Route::group(['prefix' => 'fs'], function () {
     Route::get('/printGLTrans', [GeneralLedger::class, 'printGLTrans']);
     Route::get('/printBal/{BrCode}/{fromDate}', [GeneralLedger::class, 'printBal']);
     Route::get('/viewAnnual', [GeneralLedger::class, 'viewAnnual']);
+    Route::get('/openGLTransRef/{brcode}/{acctcode}/{refno}/{acctname}/{dateFrom}/{dateTo}', [GeneralLedger::class, 'openGLTransRef']);
+    Route::post('/openGLTransRef', [GeneralLedger::class, 'openGLTransRef']);
+    Route::post('/openJvDvPrint', [GeneralLedger::class, 'jvDvPrint']);
+    Route::post('/downloadGLTrans', [GeneralLedger::class, 'downloadGLTrans']);
+
+    //Get Brach
+    Route::get('/branch/{brcode}/{empid}', [GeneralLedger::class, 'getBrach']);
 });
 
 Route::group(
@@ -129,8 +151,23 @@ Route::group(
         Route::group(
             ['prefix' => 'prints'],
             function () {
-                // Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{date1}/{date2}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
-                Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{date1}/{date2}', [CRJPrinting11Ctrl_bak1::class, 'CRJPrinting11']);
+                // IF BRANCH CODE ARE 002, 004, 011
+                Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+                // ELSE
+                Route::get('lots-1/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
+            }
+        );
+    }
+);
+
+Route::group(
+    ['prefix' => 'financial-position'],
+    function () {
+
+        Route::group(
+            ['prefix' => 'prints'],
+            function () {
+                Route::get('test', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
             }
         );
     }

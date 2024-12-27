@@ -259,7 +259,7 @@
     </table>
 
     {{-- Footer --}}
-    @include('Finance.components.page-footer', ['footer_remarks' => ''])
+    @include('Finance.components.page-footer', ['footer_details' => []])
 
     </page>
     @php
