@@ -22,6 +22,7 @@
             max-width: 100%;
             border-collapse: collapse;
             margin-bottom: 20px;
+            
         }
 
         th,
@@ -246,8 +247,8 @@
     </table>
 
 </body>
-<footer>
+
     @include('Finance.components.page-footer', ['footer_details' => []])
-</footer>
+
 
 </html>
