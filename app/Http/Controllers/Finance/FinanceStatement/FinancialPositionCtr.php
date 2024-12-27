@@ -13,6 +13,7 @@ use App\Models\Libraries\Finance\LBCoa;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class FinancialPositionCtr extends Controller
 {
@@ -243,16 +244,17 @@ class FinancialPositionCtr extends Controller
     public function printFinancialPositionAsset($brcode, $cutoff)
     {
         $soi = new StatementOfIncome;
-        ["nextcutoff" => $nextcutoff, "endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentYear" => $comparativedate, "previousyear" => $previousyear] = $soi->getCutoffDates($cutoff);
+        ["nextcutoff" => $nextcutoff, "endcutoff" => $endcutoff, "cutoffdate" => $cutoffdate, "currentYear" => $comparativedate, "previousyear" => $previousyear, "comparative" => $comparative] = $soi->getCutoffDates($cutoff);
+
+        // return $comparativedate;
         $disarray1 = $disarray2 = [];
         $currentyear = Carbon::parse($cutoff)->format("Y");
 
-        $coa = LBCoa::select("acctname", "acctcode")->whereRaw("left(acctcode, 4)='100 '")->whereNot("acctcode", "LIKE", "%-%")->orderBy("acctcode")->get();
+        $coa = LBCoa::select(DB::raw("CAST(SUBSTRING(acctcode, 4, 5) AS INT) AS code"), "acctname", "acctcode")->whereRaw("left(acctcode, 4)='100 '")->whereNot("acctcode", "LIKE", "%-%")->whereRaw("SUBSTRING(acctcode, 1, 7)!='100 000'")->orderBy("code")->get();
 
         foreach ($coa as $item) {
             $acctcode = $item->acctcode;
-            $code = explode(" ", $acctcode);
-            $rcode = intval($code[1]);
+            $rcode = $item->code;
             $acctname = $item->acctname;
             $mtotal = $mtotal1 = $mtotal2 = 0;
             $current = $current1 = $non_current = $non_current1 = $comparemtotal = $comparemtotal1 = $lotinventories = $lotinventories1 =  0;
@@ -260,10 +262,11 @@ class FinancialPositionCtr extends Controller
             $cut = $rcode >= 1000 ? 8 : 7;
 
             $total_query = tFin_Gl::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $nextcutoff)->whereRaw("SUBSTRING(acctcode,1,$cut) = '$acctcode'");
+
             $total_query1 = tFin_Gl::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $comparativedate)->whereRaw("SUBSTRING(acctcode,1,$cut) = '$acctcode'");
             if ($rcode <= 800 && $rcode != 200) {
-                $total_query = $total_query->first();
-                $total_query1 = $total_query->first();
+                $total_query = $total_query->whereRaw("SUBSTRING(acctcode, 1, 8)!='100 1000'")->first();
+                $total_query1 = $total_query1->whereRaw("SUBSTRING(acctcode, 1, 8)!='100 1000'")->first();
 
                 if ($rcode == 500) {
                     $total_query2 = tFin_Gl::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $nextcutoff)->where("acctcode", '100 500-13')->first();
@@ -277,7 +280,7 @@ class FinancialPositionCtr extends Controller
                 $total_query1 = $total_query1->first();
 
                 ["current" => $current, "non_current" => $non_current, "comparemtotal" => $comparemtotal] = $this->computeNonCurrent($brcode, $cutoffdate);
-                ["current" => $current1, "non_current" => $non_current1, "comparemtotal" => $comparemtotal1] = $this->computeNonCurrent($brcode, $comparativedate);
+                ["current" => $current1, "non_current" => $non_current1, "comparemtotal" => $comparemtotal1] = $this->computeNonCurrent($brcode, $comparative);
             } else if ($rcode == 900) {
                 $total_query = $total_query->where("debit", ">", 0)->first();
                 $total_query1 = $total_query1->where("debit", ">", 0)->first();
@@ -326,7 +329,7 @@ class FinancialPositionCtr extends Controller
             $mtotal2 = floatval($mtotal - $mtotal1);
 
             if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                if ($rcode <= 800 && $rcode != 200) {
+                if ($rcode <= 500 && $rcode != 200) {
                     $disarray1[] = array("acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2);
 
                     if ($acctcode == '100 500' && ($lotinventories != 0 || $lotinventories1 != 0)) {
