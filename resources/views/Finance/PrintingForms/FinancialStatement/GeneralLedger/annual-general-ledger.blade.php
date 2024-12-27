@@ -44,58 +44,58 @@
         height="8">
 
         @include(
-    'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.annual-gl-header-main',
-    [
-        'header' => $header,
-    ]
-)
+            'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.annual-gl-header-main',
+            [
+                'header' => $header,
+            ]
+        )
 
         @php
-$tdebit = 0;
-$tcredit = 0;
-$row_count = 0;
-$total_count = count($body);
+            $tdebit = 0;
+            $tcredit = 0;
+            $row_count = 0;
+            $total_count = count($body);
         @endphp
 
         <table style="font-size:11px; position:relative; width:80%; height:7mm; top:25mm; color:#222;">
             @if (count($body) > 0)
                 @php
-    $cntr = 1;
-    $tdebit = 0;
-    $tcredit = 0;
-    $row_count = 0;
-    $total_count = 0;
+                    $cntr = 1;
+                    $tdebit = 0;
+                    $tcredit = 0;
+                    $row_count = 0;
+                    $total_count = 0;
                 @endphp
 
                 @for ($i = 1; $i < 11; $i++)
                     @php
-        $subdebit = 0;
-        $subcredit = 0;
-        $y = 0;
+                        $subdebit = 0;
+                        $subcredit = 0;
+                        $y = 0;
 
-        /// Count Transactions length
-        $filteredTransactions = array_filter($body[$i], function ($transaction) {
-            $debit = $transaction['debit'] ?? 0;
-            $credit = $transaction['credit'] ?? 0;
-            return $debit != 0 || $credit != 0;
-        });
-        $transactionCount = count($filteredTransactions);
+                        /// Count Transactions length
+                        $filteredTransactions = array_filter($body[$i], function ($transaction) {
+                            $debit = $transaction['debit'] ?? 0;
+                            $credit = $transaction['credit'] ?? 0;
+                            return $debit != 0 || $credit != 0;
+                        });
+                        $transactionCount = count($filteredTransactions);
                     @endphp
 
                     @foreach ($body[$i] as $transaction)
                         @php
-            $debit = $transaction['debit'] ?? 0;
-            $credit = $transaction['credit'] ?? 0;
-            $x = floatval($debit + $credit);
+                            $debit = $transaction['debit'] ?? 0;
+                            $credit = $transaction['credit'] ?? 0;
+                            $x = floatval($debit + $credit);
                         @endphp
 
                         @if ($x != 0)
                             <tbody>
                                 <tr>
                                     <td width="15mm" style="text-align:center;">{{ $loop->iteration }}</td>
-                                    <td width="25mm" style="text-align:center;">{{ $transaction['acctcode'] ?? '' }}
+                                    <td width="25mm" style="text-align:left;">{{ $transaction['acctcode'] ?? '' }}
                                     </td>
-                                    <td width="95mm" style="text-align:center;">{{ $transaction['acctname'] ?? '' }}
+                                    <td width="95mm" style="text-align:left;">{{ $transaction['acctname'] ?? '' }}
                                     </td>
                                     <td width="30mm" style="text-align:right;">
                                         {{ number_format($transaction['debit'] ?? 0, 2) }}</td>
@@ -104,26 +104,26 @@ $total_count = count($body);
                                 </tr>
                             </tbody>
                             @php
-                $subdebit += $debit;
-                $subcredit += $credit;
-                $y += $x;
-                $cntr++;
-                $row_count++;
+                                $subdebit += $debit;
+                                $subcredit += $credit;
+                                $y += $x;
+                                $cntr++;
+                                $row_count++;
                             @endphp
                         @endif
 
                         @if ($row_count >= 48 && $row_count != 48)
                             @include(
-                    'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
-                    ['header' => $header, 'transaction' => $transactionCount]
-                )
+                                'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
+                                ['header' => $header, 'transaction' => $transactionCount]
+                            )
                             @php                $row_count = 0; @endphp
                         @endif
                     @endforeach
 
                     @php
-        $tdebit += $subdebit;
-        $tcredit += $subcredit;
+                        $tdebit += $subdebit;
+                        $tcredit += $subcredit;
                     @endphp
 
                     @if ($y != 0)
@@ -143,9 +143,9 @@ $total_count = count($body);
                             <td align="right"><b>{{ number_format($subcredit, 2) }}</b></td>
                             @if ($row_count > 48 && $total_count)
                                 @include(
-                    'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
-                    ['header' => $header, 'transaction' => $transactionCount]
-                )
+                                    'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
+                                    ['header' => $header, 'transaction' => $transactionCount]
+                                )
                                 @php                $row_count = 0; @endphp
                             @endif
                         </tr>
@@ -169,7 +169,7 @@ $total_count = count($body);
             </tr>
         </table>
         @php
-$row_count = 0;
+            $row_count = 0;
         @endphp
         @include('Finance.components.page-footer', ['footer_details' => []])
     </page>

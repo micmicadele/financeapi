@@ -21,13 +21,11 @@
     </div>
 
     <div style="position:absolute; width:100mm; height:5mm; text-align:right; right:5mm; top:20mm; font-size:12px;">
-        <b>{{ $header['dateFrom'] . ' ' . $header['dateTo']}}</b>
-    </div>
-    <div style="position:absolute; width:100mm; height:5mm; text-align:right; right:5mm; top:25mm; font-size:12px;">
-        <b>{{ $header['unposted']}}</b>
+        <b>{{ $header['dateFrom'] . ' ' . $header['dateTo'] }}</b>
     </div>
 
     <div style="position:relative; width:100%; height:7mm; top:25mm;">
+        <b style="height:5mm; text-align:right; right:5mm;  font-size:12px;">{{ $header['unposted'] }}</b>
         <table border='1' style='font-size:11px; color:#222;'>
             <tr>
                 <th width='15mm' height='8' style='text-align:center; ' bgcolor='#f2f2f2'>No.</th>
