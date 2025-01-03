@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance;
+namespace App\Http\Controllers\Finance\FinancialPosition;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\areaGPR;
