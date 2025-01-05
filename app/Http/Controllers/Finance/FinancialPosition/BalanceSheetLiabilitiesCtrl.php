@@ -1626,6 +1626,9 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         $jvnumcurrent = "'" . $currentyear . "-12-204'";
         $jvnumprevious = "'" . $previousyear . "-12-204'";
 
+        $tcurrent1 =
+            $tcurrent = 0;
+
         $draft = $disbody = "";
         $coaarray1 =
             $coaarray2 =
