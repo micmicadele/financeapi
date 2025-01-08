@@ -1,14 +1,9 @@
 <?php
 
-namespace App\Http\Controllers\Finance;
+namespace App\Http\Controllers\Finance\FinancialPosition;
 
 use App\Http\Controllers\Controller;
-use App\Models\Finance\areaGPR;
-use App\Models\Finance\Contrec;
-use App\Models\Finance\DVBody;
 use App\Models\Finance\DvBodyAdvances;
-use App\Models\Finance\FinGlBackoverdraft;
-use App\Models\Finance\tFin_Cummulative_Sharing;
 use App\Models\Finance\tFin_GlTrans;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Libraries\Finance\LBCoa;
@@ -19,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 class BalanceSheetSchedCtrl extends Controller
 {
+
+
     public function getBranchDetails($brcode)
     {
         $branch_details = LBBranch::where('brcode', $brcode)->first();
