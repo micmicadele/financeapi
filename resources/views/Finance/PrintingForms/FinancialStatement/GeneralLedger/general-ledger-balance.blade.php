@@ -1,5 +1,5 @@
 <!doctype html>
-< lang="en">
+<html lang="en">
 <meta charset="UTF-8">
 <title> {{ strtoupper($header['branch_details']->BrLoc) }} | GENERAL LEDGER ENTRY FORM
     {{ strtoupper($header['cut_off_date']) }}
@@ -90,9 +90,9 @@ $total_count = count($body);
                                                                 <tbody>
                                                                     <tr>
                                                                         <td width="15mm" style="text-align:center;">{{ $cntr }}</td>
-                                                                        <td width="25mm" style="text-align:center;">{{ $transaction['acctcode'] ?? '' }}
+                                                                        <td width="25mm" style="text-align:left;">{{ $transaction['acctcode'] ?? '' }}
                                                                         </td>
-                                                                        <td width="95mm" style="text-align:center;">{{ $transaction['acctname'] ?? '' }}
+                                                                        <td width="95mm" style="text-align:left;">{{ $transaction['acctname'] ?? '' }}
                                                                         </td>
                                                                         <td width="30mm" style="text-align:right;">
                                                                             {{ number_format($transaction['debit'] ?? 0, 2) }}</td>
@@ -118,17 +118,7 @@ $total_count = count($body);
                                                                 @endphp
                                                             @endif
                                                         @endforeach
-
-                                                        @php
-        $tdebit += $subdebit;
-        $tcredit += $subcredit;
-                                                        @endphp
-                                    @php
-        echo "Subdebit: $subdebit, Subcredit: $subcredit<br>";
-        echo "Total Debit: $tdebit, Total Credit: $tcredit<br>";
-                                    @endphp
-
-                                                        @if ($y != 0)
+      @if ($y != 0)
                                                             <tr>
                                                                 <td colspan="2">&nbsp;</td>
                                                                 <td align="right"><b>Sub Total:</b></td>
@@ -140,31 +130,28 @@ $total_count = count($body);
                     ['header' => $header, 'transaction' => $transactionCount]
                 )
                                                                     @php
-                                                                    $row_count = 1;
+                $row_count = 1;
                                                                      @endphp
                                                                 @endif
                                                             </tr>
-                                                            <tr>
-                                                                <td colspan="5">&nbsp;</td>
-                                                            </tr>
+
                                                         @endif
+                                                        @php
+        $tdebit += $subdebit;
+        $tcredit += $subcredit;
+                                                        @endphp
+                                    @php
+        echo "Subdebit: $subdebit, Subcredit: $subcredit<br>";
+        echo "Total Debit: $tdebit, Total Credit: $tcredit<br>";
+                                    @endphp
+
                                 @endfor
 
             @endif
             <tr>
-                <td colspan="3">&nbsp;</td>
-                <td align="right">Total : <b>{{ number_format($tdebit, 2) }}</b></td>
-                <td align="right">Total : <b>{{ number_format($tcredit, 2) }}</b></td>
-            </tr>
-                <tr>
-                    <td>
-                        <hr />
-                    </td>
-                <tr>
-            <tr>
-                <td colspan="3"></td>
-                <td colspan="2">
-                    <hr>
+                <td colspan="3" align="right"><b>Total:</b></td>
+                <td colspan="3" align="right">
+                <b style="margin-right: 20px;">{{ number_format($tdebit, 2) }}</b><b>{{ number_format($tcredit, 2) }}</b>
                 </td>
             </tr>
         </table>

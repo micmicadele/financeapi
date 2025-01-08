@@ -38,20 +38,44 @@ class GeneralLedger extends Controller
 {
     public function getChart(Request $request)
     {
+        $today = Carbon::today()->format("m/d/Y");
+        $rem = $request->userId . ' | ' . $today;
+        $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
+
         $request->validate([
             "brcode" => "required",
             "cutoffdate" => "required",
         ]);
 
-        $today = Carbon::today()->format("m/d/Y");
-        $rem = $request->userId . ' | ' . $today;
-        $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
+        $posted = TFINGLTrans::where('brcode', $request->brcode)
+            ->whereDate('cutoffdate', '=', $cutoffdate)
+            ->select('posted')
+            ->first() ?? 0;
+
+        if ($posted > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Record already posted!',
+            ]);
+        }
+
         $rsChart = LBCoa::select('acctcode', 'acctname')
             ->distinct()
             ->orderBy('acctcode')
             ->get()
             ->toArray();
-        foreach ($rsChart as $row) {
+
+        foreach ($rsChart as &$row) {
+
+            $ledgerData = TFINGeneralLedger::where('acctcode', '=', trim($row['acctcode']))
+                ->whereDate('cutoffdate', '=', $cutoffdate)
+                ->where('brcode', '=', $request->brcode)
+                ->select('debit', 'credit')
+                ->first();
+
+            $row['debit'] = number_format($ledgerData->debit ?? 0, 2, '.', '');
+            $row['credit'] = number_format($ledgerData->credit ?? 0, 2, '.', '');
+
             $count = TFINGeneralLedger::where('acctcode', '=', trim($row['acctcode']))
                 ->whereDate('cutoffdate', '=', $cutoffdate)
                 ->where('brcode', '=', $request->brcode)
@@ -73,8 +97,13 @@ class GeneralLedger extends Controller
                 }
             }
         }
-        return response()->json(['message' => 'Chart data updated successfully'], 200);
+
+        return response()->json([
+            'message' => 'Chart data updated successfully',
+            'data' => $rsChart,
+        ], 200);
     }
+
 
     public function post(Request $request)
     {
@@ -1889,8 +1918,8 @@ class GeneralLedger extends Controller
         $dateTo = date('Y-m-d', strtotime($year . '-12-31'));
         $disarray = [];
         $unposted = '';
-        for ($i = 0; $i < 12; $i++) {
-            $disDate = date('Y-m-d', strtotime("+$i month", strtotime($dateFrom)));
+        for ($i = 1; $i < 13; $i++) {
+            $disDate = date('Y-m-d', strtotime(date("Y", strtotime($dateFrom)) . "-" . $i . "-1"));
             $rschk = TFINGLTrans::select('posted')
                 ->where('brcode', $brcode)
                 ->whereDate('cutoffdate', $disDate)

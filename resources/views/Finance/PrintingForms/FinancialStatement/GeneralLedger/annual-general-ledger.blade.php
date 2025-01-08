@@ -57,7 +57,7 @@ $row_count = 0;
 $total_count = count($body);
         @endphp
 
-        <table style="font-size:11px; position:relative; width:80%; height:7mm; top:25mm; color:#222;">
+        <table style="font-size:11px; position:relative; width:80%; height:7mm; top:33mm; color:#222;">
             @if (count($body) > 0)
                 @php
     $cntr = 1;
@@ -112,7 +112,7 @@ $total_count = count($body);
                             @endphp
                         @endif
 
-                        @if ($row_count >= 48 && $row_count != 48)
+                        @if ($row_count >= 47 && $row_count != 47)
                             @include(
                     'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
                     ['header' => $header, 'transaction' => $transactionCount]
