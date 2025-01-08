@@ -70,11 +70,12 @@ class GeneralLedger extends Controller
             $ledgerData = TFINGeneralLedger::where('acctcode', '=', trim($row['acctcode']))
                 ->whereDate('cutoffdate', '=', $cutoffdate)
                 ->where('brcode', '=', $request->brcode)
-                ->select('debit', 'credit')
+                ->select('debit', 'credit', 'uid')
                 ->first();
 
             $row['debit'] = number_format($ledgerData->debit ?? 0, 2, '.', '');
             $row['credit'] = number_format($ledgerData->credit ?? 0, 2, '.', '');
+            $row['uid'] = $ledgerData->uid;
 
             $count = TFINGeneralLedger::where('acctcode', '=', trim($row['acctcode']))
                 ->whereDate('cutoffdate', '=', $cutoffdate)
@@ -104,7 +105,56 @@ class GeneralLedger extends Controller
         ], 200);
     }
 
+    public function updateChart(Request $request)
+    {
+        $brcode = $request->brcode;
+        $type = $request->type;
+        $rowDetails = $request->row;
+        $value = '';
 
+        if ($type == 'debit') {
+            $value = $rowDetails['debit'];
+
+            TFINGeneralLedger::where('brcode', $brcode)
+                ->where('acctcode', $rowDetails['acctcode'])
+                ->where('uid', $rowDetails['uid'])
+                ->update(['debit' => $value]);
+            return response()->json(['status' => 'success', 'message' => 'debit updated']);
+        }
+        if ($type == 'credit') {
+            $value = $rowDetails['credit'];
+
+            TFINGeneralLedger::where('brcode', $brcode)
+                ->where('acctcode', $rowDetails['acctcode'])
+                ->where('uid', $rowDetails['uid'])
+                ->update(['credit' => $value]);
+            return response()->json(['status' => 'success', 'message' => 'credit updated']);
+        }
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Invalid type provided'
+        ]);
+    }
+    public function addChart(Request $request)
+    {
+        $acctcode = $request['accountCode'];
+        $particulars = $request['particulars'] ?? '';
+        $debit = $request['debit'];
+        $credit = $request['credit'];
+        $brcode = $request['brcode'];
+        if ($acctcode) {
+            $save = TFINGeneralLedger::create([
+                'brcode' => $brcode,
+                'acctcode' => $acctcode,
+                'particulars' => $particulars,
+                'debit' => $debit,
+                'credit' => $credit,
+                'cutoffdate' => $request['cutoffdate'],
+                // 'remarks' => '',
+            ]);
+        }
+        return [$acctcode, $particulars, $debit, $credit];
+    }
     public function post(Request $request)
     {
         $request->validate([
