@@ -8,7 +8,7 @@
     <style>
         body {
             font-family: Arial, sans-serif;
-            margin: 20px;
+            margin: 10px;
             padding: 0;
             background-color: #f9f9f9;
         }
@@ -38,30 +38,37 @@
             text-align: left;
         }
 
-        .highlight {
-            font-weight: bold;
-        }
-
-        .header-info {
-            text-align: center;
-        }
-
-        .page-break {
-            page-break-before: always;
-            margin-top: 50px;
-        }
-
-        .totals-row td {
-            font-weight: bold;
-            border-top: 2px solid #000;
-        }
-
         .text-center {
             text-align: center;
         }
 
         .text-right {
             text-align: right;
+        }
+
+        .highlight {
+            font-weight: bold;
+        }
+
+        .totals-row td {
+            font-weight: bold;
+            border-top: 1px solid #000;
+            font-size: 11px;
+            border-bottom: 0px;
+            border-left: 0px;
+            border-right: 0px;
+        }
+
+        .header-info {
+            margin: 0;
+            padding: 0;
+            text-align: center;
+        }
+
+        .header-info h4 {
+            margin: 0;
+            padding: 3px 0;
+
         }
 
         footer {
@@ -73,14 +80,9 @@
             width: 100%;
         }
 
-        /* Print Specific Styles */
         @media print {
             body {
-                font-size: 12px;
-            }
-
-            table {
-                page-break-inside: auto;
+                font-size: 9px;
             }
 
             th,
@@ -90,18 +92,34 @@
 
             .page-break {
                 display: block;
-                page-break-before: always;
                 margin-top: 50px;
             }
 
-            .header-info {
-                top: -15;
-                font-size: 14px;
+            table {
+                border-collapse: collapse;
+                page-break-inside: auto;
             }
 
-            .header-info h4 {
-                margin: 0;
+            th {
+                text-align: center;
+                background-color: #f2f2f2;
             }
+
+            td {
+                text-align: right;
+            }
+        }
+
+        th {
+            font-size: 12px;
+        }
+
+        td {
+            font-size: 11px;
+        }
+
+        .page-number:before {
+            content: "Page: " counter(page);
         }
     </style>
 </head>
@@ -113,6 +131,7 @@
         $totalDebit = 0;
         $totalCredit = 0;
         $prevgl = '';
+        $rowCount = 0;
     @endphp
 
     @if ($download != 'true')
@@ -140,7 +159,7 @@
                                     <!-- Include only filtered rows with 'cnter' -->
                                     <input type="hidden" name="data" value="{{ json_encode(array_values($filtered_body)) }}">
                                     <button type="submit"
-                                        style="font-size: 11px; width: 68px; background: none; color: black; cursor: pointer;">
+                                        style="font-size: 9px; width: 68px; background: none; color: black; cursor: pointer;">
                                         PAGE {{ $row['cnter'] }}
                                     </button>
                                 </form>
@@ -156,6 +175,7 @@
         @endforeach
 
     @endif
+
     <div class="header-info">
         <h4>{{ $header['branch_details']['BrLoc'] }}</h4>
         <h4>{{ $header['cut_off_date'] }}</h4>
@@ -163,17 +183,29 @@
     @foreach($body as $row)
         <!-- Check if the account has changed -->
         @if($currentAccount !== $row['acctname'])
+
             @if($currentAccount !== null)
+                @php
+                    $rowCount++;
+                @endphp
                 <!-- Add totals for the previous account -->
                 <tr class="totals-row">
-                    <td colspan="3" class="text-right">TOTAL</td>
+                    <td colspan="3" class="text-right">TOTAL :</td>
                     <td>{{ number_format($totalDebit, 2) }}</td>
                     <td>{{ number_format($totalCredit, 2) }}</td>
                     <td>&nbsp;</td>
                 </tr>
                 </tbody>
                 </table>
-                <div class="page-break"></div>
+
+                @if ($rowCount >= 3)
+                    <div style="page-break-after: always"></div>
+                    @php
+                        $rowCount = 0;
+                    @endphp
+                @endif
+
+
             @endif
 
             <!-- Start a new table for the new account -->
@@ -186,21 +218,12 @@
             <table>
                 <thead>
                     <tr>
-                        <th colspan='6' style="border:none; text-align:center;">
-                            Account Title:
+                        <th colspan='6' style="border:none; text-align:center; font-size:14px;">
+                            Account Title: {{ $row['acctname'] . ' [ ' . $row['acctcode'] . ' ] ' }}
                         </th>
                     </tr>
-                    <tr>
-                        <td colspan='6' style="border:none; text-align:center;">
-                            {{ $row['acctname']  }}
-                        </td>
-                    </tr>
-                    <tr>
-                        <td colspan='6' style="border:none; text-align:center;">
-                            {{  ' [ ' . $row['acctcode'] . ' ] ' }}
-                        </td>
-                    </tr>
-                    <tr>
+
+                    <tr style="font-size: 12px;">
                         <th>Date</th>
                         <th>Ref. No.</th>
                         <th>Description</th>
@@ -217,7 +240,7 @@
                     $totalCredit += $row['credit'];
                 @endphp
 
-                <tr>
+                <tr style="font-size: 11px;">
                     <td class="text-center">{{ $row['refdate'] }}</td>
                     <td class="text-center">
                         @if ($row['refno'] !== 'FORWARDED BALANCE')
@@ -243,6 +266,9 @@
                     <td>{{ number_format($row['credit'], 2) }}</td>
                     <td>{{ number_format($row['balance'], 2) }}</td>
                 </tr>
+                <footer>
+                    @include('Finance.components.page-footer', ['footer_details' => []])
+                </footer>
     @endforeach
 
             <!-- Add final totals -->
@@ -253,11 +279,8 @@
                 <td>&nbsp;</td>
             </tr>
         </tbody>
-
     </table>
-    <footer>
-        @include('Finance.components.page-footer', ['footer_details' => []])
-    </footer>
+
 </body>
 
 

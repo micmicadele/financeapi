@@ -137,23 +137,36 @@ class GeneralLedger extends Controller
     }
     public function addChart(Request $request)
     {
+        $today = Carbon::today()->format("m-d-Y");
+        $userid = $request['userId'];
+        $remarks = $userid . ' | ' . $today;
         $acctcode = $request['accountCode'];
         $particulars = $request['particulars'] ?? '';
         $debit = $request['debit'];
         $credit = $request['credit'];
         $brcode = $request['brcode'];
+
         if ($acctcode) {
-            $save = TFINGeneralLedger::create([
-                'brcode' => $brcode,
-                'acctcode' => $acctcode,
-                'particulars' => $particulars,
-                'debit' => $debit,
-                'credit' => $credit,
-                'cutoffdate' => $request['cutoffdate'],
-                // 'remarks' => '',
-            ]);
+            try {
+                TFINGeneralLedger::create([
+                    'brcode' => $brcode,
+                    'acctcode' => $acctcode,
+                    'particulars' => $particulars,
+                    'debit' => $debit,
+                    'credit' => $credit,
+                    'cutoffdate' => $request['cutoffdate'],
+                    'remarks' => $remarks,
+                ]);
+                return response()->json(['message' => 'Added new chart successfully!']);
+            } catch (QueryException $e) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Error: ' . $e->getMessage(),
+                ]);
+            }
+
         }
-        return [$acctcode, $particulars, $debit, $credit];
     }
     public function post(Request $request)
     {
