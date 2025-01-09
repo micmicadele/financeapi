@@ -7,12 +7,15 @@ use App\Models\Finance\Advances;
 use App\Models\Finance\AdvancesLedgerBody;
 use App\Models\Finance\AdvancesLedgerHead;
 use App\Models\Finance\Contrec;
+use App\Models\Finance\DVHead;
 use App\Models\Finance\FinVpSched;
 use App\Models\Finance\tFin_Gl;
 use App\Models\Finance\tJvDvBody;
+use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Treasury\DVCheckData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -648,6 +651,7 @@ class BalanceSheetScheduledCtrl extends Controller
             }
         }
     }
+
     // 100 800
     public function propertyEquipment($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
     {
@@ -705,16 +709,266 @@ class BalanceSheetScheduledCtrl extends Controller
         }
     }
 
-    // 100 1000
-    public function advancesToAffiliateCompanies($brcode, $start_period) {}
+    // 100 1000 SAME
+    public function advancesToAffiliateCompanies($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
+    {
+        foreach ($coaarray as $row1) {
+            $acctcode = trim($row1['acctcode']);
+            $acctname = trim($row1['acctname']);
+            $mtotal = $mtotal1 = $mtotal2 = 0;
 
-    // 100 1100
-    public function otherNonCurrentAsset($brcode, $start_period) {}
+            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
+
+            if ($brcode == '018' || $brcode == '019') {
+                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1, $mtotal2);
+            }
+
+            $mtotal2 = floatval($mtotal - $mtotal1);
+
+            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
+                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+            }
+        }
+    }
+
+    // 100 1100 SAME
+    public function otherNonCurrentAsset($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
+    {
+        foreach ($coaarray as $row1) {
+            $acctcode = trim($row1['acctcode']);
+            $acctname = trim($row1['acctname']);
+            $mtotal = $mtotal1 = $mtotal2 = 0;
+
+            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
+
+            if ($brcode == '018' || $brcode == '019') {
+                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1, $mtotal2);
+            }
+
+            $mtotal2 = floatval($mtotal - $mtotal1);
+
+            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
+                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+            }
+        }
+    }
 
 
     // LIABILITIES
     // 200 100
-    public function vouchersPayable($brcode, $start_period) {}
+    public function vouchersPayable($brcode, $start_period, $end_period)
+    {
+        $vp_sched = FinVpSched::select(DB::raw('dvdate, dvnumber, payee, sum(current_month) as total, sum(comparative) as total1'))
+            ->where('brcode', $brcode)
+            ->where('cutoffdate', $start_period)
+            ->groupBy('dvdate', 'dvnumber', 'payee')
+            ->orderBy('dvnumber')
+            ->get();
+
+        if (count($vp_sched) > 0) {
+            foreach ($vp_sched as $data) {
+                $dvnumber = trim($data->dvnumber);
+                $dvdate = date('Y-m-d', strtotime($data->dvdate));
+                $payee = trim($data->payee);
+                $credit1 = floatval($data->total);
+                $credit2 = floatval($data->total1);
+
+                array_push($disarray, [
+                    "dvnumber" => $dvnumber,
+                    "dvdate" => $dvdate,
+                    "payee" => $payee,
+                    "credit1" => $credit1,
+                    "credit2" => $credit2
+                ]);
+            }
+        } else {
+            // pending DV for check preparation (yung iba nakakalimutang itag kung canceled ang DV or yung CHECK
+            $dvhead = DVHead::select('tDvHead.dvnumber', 'dvdate', 'payee', 'credit', 'jvnumber', 'posted')
+                ->leftJoin('tDvBody', function ($join) {
+                    $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                        ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+                })
+                ->where('tDvHead.brcode', $brcode)
+                ->where('dvdate', '<=', $end_period)
+                ->where('acctcode', '200 100')
+                ->where('cancelled', 0)
+                ->whereNotIn('tDvHead.dvnumber', function ($query) use ($brcode) {
+                    $query->select('dvnumber')
+                        ->from('tDvChkData')
+                        ->where('brcode', $brcode)
+                        ->where('checkstatus', '<', 4);
+                })
+                ->orderBy('payee')
+                ->get();
+
+            if (count($dvhead) > 0) {
+                foreach ($dvhead as $data) {
+                    $dvnumber = trim($data->dvnumber);
+                    $dvdate = date('Y-m-d', strtotime($data->dvdate));
+                    $payee = trim($data->payee);
+                    $credit = floatval($data->credit);
+                    $jvnumber = trim($data->jvnumber);
+                    $posted = intval($data->posted);
+
+                    if ($posted > 0 && $jvnumber != "") {
+                        $query = tJvDvHead::select('dvnumber')
+                            ->where('brcode', $brcode)
+                            ->where('bookdate', '>', $end_period)
+                            ->where('jvnumber', $jvnumber)
+                            ->limit(1) // Retrieves only the first record
+                            ->first();
+
+                        if ($query) {
+                            array_push($gatherarray, [
+                                "dvnumber" => $dvnumber,
+                                "dvdate" => $dvdate,
+                                "payee" => $payee,
+                                "credit1" => $credit,
+                                "credit2" => ""
+                            ]);
+                        }
+                    }
+                    if ($posted == 0 && $jvnumber == "") {
+                        array_push($gatherarray, [
+                            "dvnumber" => $dvnumber,
+                            "dvdate" => $dvdate,
+                            "payee" => $payee,
+                            "credit1" => $credit,
+                            "credit2" => ""
+                        ]);
+                    }
+                }
+            }
+            // printed checks for selected month and year
+            $dvhead = DVHead::select('tDvHead.dvnumber', 'dvdate', 'payee', 'credit')
+                ->leftJoin('tDvBody', function ($join) {
+                    $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                        ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+                })
+                ->where('tDvHead.brcode', $brcode)
+                ->whereBetween('dvdate', [$start_period, $end_period])
+                ->where('acctcode', '200 100')
+                ->where('cancelled', 0)
+                ->whereIn('tDvHead.dvnumber', function ($query) use ($brcode) {
+                    $query->select('dvnumber')
+                        ->from('tDvChkData')
+                        ->where('brcode', $brcode);
+                })
+                ->orderBy('payee')
+                ->distinct()
+                ->get();
+
+            if ($dvhead) {
+                foreach ($dvhead as $data) {
+                    $dvnumber = trim($data->dvnumber);
+                    $dvdate = date('Y-m-d', strtotime($data->dvdate));
+                    $payee = trim($data->payee);
+                    $credit = floatval($data->credit);
+
+                    $checkamount = DVCheckData::select(DB::raw('SUM(checkamount) as chk_amt'))
+                        ->where('brcode', $brcode)
+                        ->where('dvnumber', $dvnumber)
+                        ->where('checkstatus', '<=', 2)
+                        ->first();
+                    $chk_amt = ($checkamount) ? '0.00' : floatval($checkamount->chk_amt);
+
+                    $cancel_amt = DVCheckData::select(DB::raw('SUM(cancel_amt) as chk_amt'))
+                        ->where('brcode', $brcode)
+                        ->where('dvnumber', $dvnumber)
+                        ->where('checkstatus', '=', 4)
+                        ->first();
+                    $cancel_amt = ($cancel_amt) ? '0.00' : floatval($cancel_amt->cancel_amt);
+
+                    $post_amt = DVCheckData::select(DB::raw('SUM(cancel_amt) as chk_amt'))
+                        ->where('brcode', $brcode)
+                        ->where('dvnumber', $dvnumber)
+                        ->where('checkdate', '>', $end_period)
+                        ->where('checkstatus', '<=', 2)
+                        ->first();
+                    $post_amt = ($post_amt) ? '0.00' : floatval($post_amt->post_amt);
+
+                    $chk_amt -= $post_amt;
+
+                    $later_cancel_amt = DVCheckData::select(DB::raw('SUM(cancel_amt) as chk_amt'))
+                        ->where('brcode', $brcode)
+                        ->where('dvnumber', $dvnumber)
+                        ->where('checkdate', '>', $end_period)
+                        ->where('checkstatus', '<=', 2)
+                        ->first();
+                    $cancel_amt -= ($later_cancel_amt->EOF) ? '0.00' : floatval($later_cancel_amt->later_cancel_amt);
+
+                    if ($chk_amt > 0) {
+                        $credit -= floatval($chk_amt - $cancel_amt);
+                    } else {
+                        $credit -= $cancel_amt;
+                    }
+
+                    if ($credit > 0) {
+                        array($gatherarray, [
+                            "dvnumber" => $dvnumber,
+                            "dvdate" => $dvdate,
+                            "payee" => $payee,
+                            "credit1" => $credit,
+                            "credit2" => ""
+                        ]);
+                    }
+                }
+
+                // Previous DV (Post dated checks)
+                $prev_dv = DVCheckData::select('dvnumber as dvno')  // Alias for 'dvnumber' as 'dvno'
+                    ->where('brcode', $brcode)
+                    ->where('checkdate', '>', $end_period)
+                    ->where('checkstatus', '<=', 2)
+                    ->orderBy('dvnumber')
+                    ->distinct()
+                    ->get();
+
+                if ($prev_dv) {
+                    foreach ($prev_dv as $data) {
+                        $dvnumber = trim($data->dvno);
+
+                        $dvhead = DVHead::select('tDvHead.dvnumber', 'dvdate', 'payee')
+                            ->leftJoin('tDvBody', function ($join) {
+                                $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                                    ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+                            })
+                            ->where('tDvHead.brcode', $brcode)
+                            ->where('acctcode', '200 100')
+                            ->where('tDvHead.dvnumber', $dvnumber)
+                            ->where('dvdate', '<', $start_period)
+                            ->orderBy('payee')
+                            ->first();
+
+                        if ($dvhead) {
+                            $dvdate = date('Y-m-d', strtotime($dvhead->dvdate));
+                            $payee = trim($dvhead->payee);
+
+                            $check_amount = DVCheckData::select(DB::raw('SUM(checkamount) as chk_amt'))
+                                ->where('brcode', $brcode)
+                                ->where('dvnumber', $dvnumber)
+                                ->where('checkdate', '>', $end_period)
+                                ->where('checkstatus', '<=', 2)
+                                ->first();
+                            $credit = empty($check_amount) ? 0 : floatval($check_amount->chk_amt);
+
+                            if ($credit > 0) {
+                                array_push($gatherarray, [
+                                    "dvnumber" => $dvnumber,
+                                    "dvdate" => $dvdate,
+                                    "payee" => $payee,
+                                    "credit1" => $credit,
+                                    "credit2" => ""
+                                ]);
+                            }
+                        }
+                    }
+                }
+
+                // COMPARATIVE VP
+
+            }
+        }
+    }
     // 200 300
     public function dueToEternalPlansTrivantage($brcode, $start_period) {}
     // 200 400
