@@ -10,10 +10,14 @@ use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\DVHead;
+use App\Models\Finance\Fin_tbl_crjhead;
 use App\Models\Finance\fin_tbl_crjlot_detail;
+use App\Models\Finance\Fin_tbl_sjhead;
+use App\Models\Finance\FinVpSched;
 use App\Models\Finance\SalesJournalEntry;
 use App\Models\Finance\SJHead;
 use App\Models\Finance\tcrjhead;
+use App\Models\Finance\tfin_advances;
 use App\Models\Finance\tfin_gl;
 use App\Models\Finance\tfin_gltrans;
 use App\Models\Finance\tJvDvBody;
@@ -25,9 +29,12 @@ use App\Models\Treasury\DVCheckData;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use DateTime;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
+
+use function PHPUnit\Framework\isNull;
 
 class TrialBalanceCtrl extends Controller
 {
@@ -35,12 +42,15 @@ class TrialBalanceCtrl extends Controller
     {
         $date_from = Carbon::parse($from)->format("m/d/Y");
         $date_to = Carbon::parse($to)->format("m/d/Y");
+        $nextmonth = Carbon::parse($to)->addDay()->format("m/d/Y");
+        $nextmonth1 = Carbon::parse($to)->addDay()->format("m/t/Y");
         $last_month = Carbon::parse($from)->subMonth()->format("m/d/Y");
         $curr_month = Carbon::parse($from)->format("n");
         $curr_year = Carbon::parse($from)->format("Y");
         $prev_year = Carbon::parse($from)->subYear()->format("Y");
+        $bookdate = Carbon::parse($from)->format("m/t/Y");
 
-        return ["date_from" => $date_from, "date_to" => $date_to, "last_month" => $last_month, "curr_month" => $curr_month, "curr_year" => $curr_year, "prev_year" => $prev_year];
+        return ["date_from" => $date_from, "date_to" => $date_to, "last_month" => $last_month, "nextmonth" => $nextmonth, "nextmonth1" => $nextmonth1, "curr_month" => $curr_month, "curr_year" => $curr_year, "prev_year" => $prev_year, "bookdate" => $bookdate];
     }
 
     public function mergeAllArray(...$arrays)
@@ -79,6 +89,13 @@ class TrialBalanceCtrl extends Controller
             }
             return $carry;
         }, []));
+    }
+
+    public function sortArray($array, $key)
+    {
+        usort($array, function ($a, $b) use ($key) {
+            return $a[$key] <=>  $b[$key];
+        });
     }
 
     public function updateAreaId($brcode, $date1, $date2)
@@ -127,6 +144,250 @@ class TrialBalanceCtrl extends Controller
         }
     }
 
+    public function createJvBody($brcode, $jvno, $acctcode, $acctname, $debit, $credit, $jv_body, $for)
+    {
+        $array = [];
+        tJvDvBody::create([
+            "brcode" => $brcode,
+            "jvnumber" => $jvno,
+            "acctcode" => $acctcode,
+            "acctname" => $acctname,
+            "debit" => $debit,
+            "credit" => $credit,
+        ]);
+
+        if (count($jv_body) > 0) {
+            $chck = true;
+            foreach ($jv_body as $body) {
+                if (trim($body["prefix"]) == $acctcode) {
+                    if ($for == 1) {
+                        $body['debit'] = round($body["debit"], 2) + $debit;
+                    } else {
+                        $body['credit'] = round($body["credit"], 2) + $credit;
+                    }
+                    $chck = false;
+                    break;
+                }
+            }
+            if ($chck) {
+                $array[] = array("prefix" => $acctcode, "debit" => $debit, "credit" => $credit);
+            }
+        }
+
+        return $array;
+    }
+
+    public function computeTotal($array, $body, $jvno, $brcode)
+    {
+        $totalpl_dr = $totalpl_cr = $total_dr = $total_cr = 0;
+        foreach ($array as $arr) {
+            $debit = round($arr['debit'], 2);
+            $credit = round($arr['credit'], 2);
+            $prefix = intval(explode(" ", $arr['acctcode'])[0]);
+
+            $totalpl_dr += $debit;
+            $totalpl_cr += $credit;
+            $total_dr += $debit;
+            $total_cr += $credit;
+
+            if (count($body) > 0) {
+                $chck = true;
+                foreach ($body as $list) {
+                    if ($list["prefix"] == $prefix) {
+                        $chck = false;
+                        break;
+                    }
+                }
+
+                if ($chck) {
+                    $jv_body[] = array(...$arr);
+                }
+            } else {
+                $jv_body[] = array(...$arr);
+            }
+
+            tJvDvBodyDetail::create([
+                "brcode" => $brcode,
+                "jvnumber" => $jvno,
+                "acctcode" => $arr['acctcode'],
+                "acctname" => $arr['acctname'],
+                "taxplayer" => '',
+                "tin" => '',
+                "gross" => 0,
+                "debit" => $debit,
+                "credit" => $credit,
+            ]);
+        }
+
+        return ["totalpl_dr" => $totalpl_dr, "totalpl_cr" => $totalpl_cr, "total_dr" => $total_dr, "total_cr" => $total_cr, "jv_body" => $jv_body];
+    }
+
+    public function createJvDv($array, $brcode, $jvno, $total_dr, $total_cr, $bookdate, $year)
+    {
+        ["preparedby" => $prepby, "checkedby" => $chckby, "approvedby" => $appby] = $this->getPrevSignatory($brcode);
+        foreach ($array as $body) {
+            $acctcodes = "'" . $body['acctcode'] . " 000','" . $body['acctcode'] . " 100'";
+            $chck = LBCoa::select("acctcode", "acctname")->whereIn("acctcode", [$acctcodes])->orderBy("acctcode")->first();
+            $acctcode = $chck ? trim($chck->acctcode) : trim($body["prefix"]);
+            $acctname = $chck ? str_replace("'", "`", trim($chck->acctname)) : "";
+            $debit = round($body["debit"], 2);
+            $credit = round($body["credit"], 2);
+
+            if ($debit > $credit) {
+                $debit -= $credit;
+                $credit = 0;
+            } else if ($debit < $credit) {
+                $credit -= $debit;
+                $debit = 0;
+            }
+
+            tJvDvBody::create([
+                "brcode" => $brcode,
+                "jvnumber" => $jvno,
+                "acctcode" => $acctcode,
+                "acctname" => $acctname,
+                "debit" => $debit,
+                "credit" => $credit,
+            ]);
+        }
+
+        if ($total_dr > $total_cr) {
+            $total_dr -= $total_cr;
+            $total_cr = 0;
+        } else if ($total_cr > $total_dr) {
+            $total_cr -= $total_dr;
+            $total_dr = 0;
+        }
+
+        tJvDvBodyDetail::create([
+            "brcode" => $brcode,
+            "jvnumber" => $jvno,
+            "acctcode" => '400 500',
+            "acctname" => 'PROFIT AND LOSS SUMMARY',
+            "taxplayer" => '',
+            "tin" => '',
+            "gross" => 0,
+            "debit" => $total_dr,
+            "credit" => $total_cr,
+        ]);
+
+        tJvDvBody::create([
+            "brcode" => $brcode,
+            "jvnumber" => $jvno,
+            "acctcode" => '400 500',
+            "acctname" => 'PROFIT AND LOSS SUMMARY',
+            "debit" => $total_dr,
+            "credit" => $total_cr,
+        ]);
+
+        tJvDvHead::create([
+            "brcode" => $brcode,
+            "jvnumber" => $jvno,
+            "bookdate" => $bookdate,
+            "jvdate" => Carbon::now()->format("m/d/Y"),
+            "particulars" => "To close all the income earned for the year $year to profit and loss summary",
+            "dvnumber" => '',
+            "dmnumber" => 0,
+            "dvamount" => 0,
+            "cancelled" => 0,
+            "posted" => 0,
+            "bank" => '',
+            "acctno" => '',
+            "checkno" => '',
+            "preparedby" => $prepby,
+            "checkedby" => $chckby,
+            "approvedby" => $appby,
+            "encoded" => $prepby . " [" . date("mdYHi") . "]",
+            "edited" => $prepby . " [" . date("mdYHi") . "]",
+            "dvbrcode" => '',
+            "transtype" => '',
+            "canceldv" => ''
+        ]);
+    }
+
+    public function createGlTrans($end_debit, $end_credit, $for, $debit, $credit, $trans, $brcode, $date1, $date2, $acctcode)
+    {
+        $beg_debit = $end_debit;
+        $beg_credit = $end_credit;
+        $end_debit -= $debit;
+        $end_credit -= $credit;
+
+        tFin_GlTrans::create([
+            "brcode" => $brcode,
+            "acctcode" => $acctcode,
+            "refno" => $for,
+            "refdate" => $date1,
+            "particulars" => "From $for $date1 to $date2",
+            "debit" => $debit,
+            "credit" => $credit,
+            "balance" => 0,
+            "cutoffdate" => $date1,
+            "remarks" => '',
+            "posted" => $trans,
+            "bbdr" => $beg_debit,
+            "bbcr" => $beg_credit,
+            "ebdr" => $end_debit,
+            "ebcr" => $end_credit
+        ]);
+
+        return ["end_debit" => $end_debit, "end_credit" => $end_credit];
+    }
+
+    public function checkPosted($brcode, $datefrom, $dateto, $year)
+    {
+        $posted = null;
+        $dv = DVHead::where("brcode", $brcode)->where("posted", 0)->where("cancelled", 0)->whereBetween("dvdate", [$datefrom, $dateto])->first();
+        if ($dv) {
+            return ["message" => "There are unposted disbursement vouchers.", "status" => 400];
+        }
+        $jv = tJvDvHead::where("brcode", $brcode)->where("posted", 0)->where("cancelled", 0)->whereBetween("bookdate", [$datefrom, $dateto])->first();
+        if ($jv) {
+            return ["message" => "There are unposted journal vouchers.", "status" => 400];
+        }
+
+        if ($year <= 2017) {
+            $crj = CRJHead::where("brcode", $brcode)->where("posted", 0)->whereDate("datefrom", $datefrom)->whereDate("dateto", $dateto)->first();
+            $sj = SJHead::where("brcode", $brcode)->where("posted", 0)->whereDate("datefrom", $datefrom)->whereDate("dateto", $dateto)->first();
+            $posted = tFin_GlTrans::where("brcode", $brcode)->whereBetween("cutoffdate", [$datefrom, $dateto])->first();
+        } else {
+            $crj = Fin_tbl_crjhead::where("brcode", $brcode)->where("posted", 0)->whereBetween("ordate", [$datefrom, $dateto])->first();
+            $sj = Fin_tbl_sjhead::where("brcode", $brcode)->where("posted", 0)->whereBetween("contdate", [$datefrom, $dateto])->first();
+        }
+
+        if ($crj) {
+            return ["message" => "Cash receipts journal is not posted as of yet.", "status" => 400];
+        }
+        if ($sj) {
+            return ["message" => "Sales journal is not posted as of yet.", "status" => 400];
+        }
+
+        if ($posted) {
+            return ["message" => "Already posted!", "status" => 400];
+        } else {
+            return ["message" => "continue", "status" => 200];
+        }
+    }
+
+    public function getPrevSignatory($brcode)
+    {
+        $jv = tJvDvHead::where("brcode", $brcode)->orderByDesc("jvdate")->first();
+        $prepby = "";
+        $chckby = "";
+        $appby = "";
+
+        if ($jv) {
+            $prepby = isNull($jv->preparedby) ? "" : trim($jv->preparedby);
+            $chckby = isNull($jv->checkedby) ? "" : trim($jv->checkedby);
+            $appby = isNull($jv->approvedby) ? "" : trim($jv->approvedby);
+        }
+
+        $prepby = str_replace("/", "|", $prepby);
+        $chckby = str_replace("/", "|", $chckby);
+        $appby = str_replace("/", "|", $appby);
+
+        return ["preparedby" => $prepby, "checkedby" => $chckby, "approvedby" => $appby];
+    }
+
     public function removePrepostedRecord($brcode, $datefrom, $year)
     {
         //-- removing pre-posted record
@@ -142,12 +403,326 @@ class TrialBalanceCtrl extends Controller
         }
     }
 
+    public function postTB(Request $request)
+    {
+        set_time_limit(0);
+
+        try {
+            $message = "";
+            $brcode = trim($request->brcode);
+            $eoy = trim($request->eoy);
+
+            ["date_from" => $date1, "date_to" => $date2, "curr_month" => $month, "curr_year" => $year, "bookdate" => $bookdate, "nextmonth" => $nextmonth, "nextmonth1" => $nextmonth1] = $this->getDates($request->datefrom, $request->dateto);
+
+            DB::beginTransaction();
+            if ($request->trans == 1) {
+                // check data if posted
+                ["message" => $message, "status" => $status] = $this->checkPosted($brcode, $date1, $date2, $year);
+                if ($status === 400) {
+                    return response()->json(["message" => $message], 400);
+                }
+            }
+
+            if ($month == 12 && $eoy == "no") {
+                $jvno_rev = $year . "-12-201";
+                $jvno_exp = $year . "-12-202";
+                $jvno_re = $year . "-12-203";
+                $jvno_cum = $year . "-12-204";
+                $exclude_jv = "'1901-01-01'";
+                $prepost_jv = "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+
+                if ($year == 2017) {
+                    $exclude_jv = $brcode == "010" ? "'" . $year . "-12-58', '" . $year . "-12-59', '" . $year . "-12-60'" : "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+                } else {
+                    $exclude_jv = "'" . $year . "-12-201', '" . $year . "-12-202', '" . $year . "-12-203', '" . $year . "-12-204'";
+                }
+
+                ["preparedby" => $prepby, "checkedby" => $chckby, "approvedby" => $appby] = $this->getPrevSignatory($brcode);
+
+                // DELETE FIRST
+                tJvDvHead::where("brcode", $brcode)->whereIn("jvnumber", $prepost_jv)->delete();
+                tJvDvBody::where("brcode", $brcode)->whereIn("jvnumber", $prepost_jv)->delete();
+                tJvDvBodyDetail::where("brcode", $brcode)->whereIn("jvnumber", $prepost_jv)->delete();
+
+                $revenue = $expense = $jv_body = [];
+
+                foreach ($request->data as $list) {
+                    // Get Account Name
+                    $coa = LBCoa::select("acctname")->where("acctcode", $list['acctcode'])->first();
+                    $acctname = $coa ? str_replace("'", "`", trim($coa->acctname)) : '';
+                    $acctname = trim(str_replace("Ñ", "N", $acctname));
+
+                    $end_debit  = round(floatval($list["end_debit"]), 2);
+                    $end_credit  = round(floatval($list["end_credit"]), 2);
+                    $prefix = intval(explode(" ", $list['acctcode'])[0]);
+
+                    if ($end_debit + $end_credit != 0) {
+                        if ($prefix >= 400 && $prefix <= 499) { //-- Revenue
+                            $revenue[] = array("prefix" => $prefix, "acctcode" => trim($list['acctcode']), "acctname" => trim($acctname), "debit" => $end_debit, "credit" => $end_credit);
+                        }
+                        if ($prefix >= 500 && $prefix <= 1500) { //-- Expense
+                            $expense[] = array("prefix" => $prefix, "acctcode" => trim($list['acctcode']), "acctname" => trim($acctname), "debit" => $end_debit, "credit" => $end_credit);
+                        }
+                    }
+                }
+
+                $this->sortArray($revenue, 'acctcode');
+                $this->sortArray($expense, 'acctcode');
+
+                // -- Revenue
+                $totalpl_dr = $total_dr = $total_cr = $totalpl_cr = 0;
+                ["totalpl_dr" => $totalpl_dr, "totalpl_cr" => $totalpl_cr, "total_dr" => $total_dr, "total_cr" => $total_cr, "jv_body" => $jv_body] = $this->computeTotal($revenue, $jv_body, $jvno_rev, $brcode);
+                if ($total_dr + $total_cr != 0) {
+                    $this->createJvDv($jv_body, $brcode, $jvno_rev, $total_dr, $total_cr, $bookdate, $year);
+                }
+
+                // -- Expense
+                $jv_body = [];
+                $total_dr = $total_cr = 0;
+                ["totalpl_dr" => $add_dr, "totalpl_cr" => $add_cr, "total_dr" => $total_dr, "total_cr" => $total_cr, "jv_body" => $jv_body] = $this->computeTotal($expense, $jv_body, $jvno_exp, $brcode);
+                $totalpl_dr += $add_dr;
+                $totalpl_cr += $add_cr;
+                if ($total_dr + $total_cr != 0) {
+                    $this->createJvDv($jv_body, $brcode, $jvno_exp, $total_dr, $total_cr, $bookdate, $year);
+                }
+
+                //-- Retained earnings
+                if ($totalpl_dr != 0 || $totalpl_cr != 0) {
+                    if ($totalpl_cr > $totalpl_dr) {
+                        $totalpl_cr -= $totalpl_dr;
+                        $totalpl_dr = 0;
+                    } else if ($totalpl_dr > $totalpl_cr) {
+                        $totalpl_dr -= $totalpl_cr;
+                        $totalpl_cr = 0;
+                    } else {
+                        $totalpl_dr = 0;
+                        $totalpl_cr = 0;
+                    }
+
+                    tJvDvBody::create([
+                        "brcode" => $brcode,
+                        "jvnumber" => $jvno_re,
+                        "acctcode" => '400 500',
+                        "acctname" => 'PROFIT AND LOSS SUMMARY',
+                        "debit" => $totalpl_dr,
+                        "credit" => $totalpl_cr,
+                    ]);
+
+                    tJvDvBody::create([
+                        "brcode" => $brcode,
+                        "jvnumber" => $jvno_re,
+                        "acctcode" => '300 700',
+                        "acctname" => 'CUMULATIVE EARNINGS',
+                        "debit" => $totalpl_dr,
+                        "credit" => $totalpl_cr,
+                    ]);
+
+                    tJvDvHead::create([
+                        "brcode" => $brcode,
+                        "jvnumber" => $jvno_re,
+                        "bookdate" => $bookdate,
+                        "jvdate" => Carbon::now()->format("m/d/Y"),
+                        "particulars" => "To close all the income earned for the year $year to retained earnings.",
+                        "dvnumber" => '',
+                        "dmnumber" => 0,
+                        "dvamount" => 0,
+                        "cancelled" => 0,
+                        "posted" => 0,
+                        "bank" => '',
+                        "acctno" => '',
+                        "checkno" => '',
+                        "preparedby" => $prepby,
+                        "checkedby" => $chckby,
+                        "approvedby" => $appby,
+                        "encoded" => $prepby . " [" . date("mdYHi") . "]",
+                        "edited" => $prepby . " [" . date("mdYHi") . "]",
+                        "dvbrcode" => '',
+                        "transtype" => '',
+                        "canceldv" => ''
+                    ]);
+                }
+
+                //-- Cumulative
+                if ($brcode == "002" || $brcode == "004" || $brcode == "018" || $brcode == "019") {
+                    if ($totalpl_dr != 0 || $totalpl_cr != 0) {
+                        if ($totalpl_cr > $totalpl_dr) {
+                            $totalpl_cr -= $totalpl_dr;
+                            $totalpl_dr = 0;
+                        } else if ($totalpl_dr > $totalpl_cr) {
+                            $totalpl_dr -= $totalpl_cr;
+                            $totalpl_cr = 0;
+                        } else {
+                            $totalpl_dr = 0;
+                            $totalpl_cr = 0;
+                        }
+
+                        if ($brcode == "002") {
+                            if ($totalpl_dr > 0) {
+                                ["array" => $add_array] = $this->createJvBody($brcode, $jvno_cum, '100 900-01', 'ADVANCES TO EGMPC MAIN', $totalpl_dr, 0, $jv_body, 1);
+                                array_merge($jv_body, $add_array);
+                            } else if ($totalpl_cr > 0) {
+                                ["array" => $add_array] = $this->createJvBody($brcode, $jvno_cum, '200 1000-01', 'ADVANCES TO EGMPC BAESA', 0, $totalpl_cr, $jv_body, 0);
+                                ["array" => $add_array1] = $this->createJvBody($brcode, $jvno_cum, '300 700', 'CUMULATIVE EARNINGS', 0, $totalpl_cr, $jv_body, 0);
+                                array_merge($jv_body, $add_array, $add_array1);
+                            }
+
+                            tJvDvHead::create([
+                                "brcode" => $brcode,
+                                "jvnumber" => $jvno_cum,
+                                "bookdate" => $bookdate,
+                                "jvdate" => Carbon::now()->format("m/d/Y"),
+                                "particulars" => "To transfer cumulative earnings to baesa for the $year.",
+                                "dvnumber" => '',
+                                "dmnumber" => 0,
+                                "dvamount" => 0,
+                                "cancelled" => 0,
+                                "posted" => 0,
+                                "bank" => '',
+                                "acctno" => '',
+                                "checkno" => '',
+                                "preparedby" => $prepby,
+                                "checkedby" => $chckby,
+                                "approvedby" => $appby,
+                                "encoded" => $prepby . " [" . date("mdYHi") . "]",
+                                "edited" => $prepby . " [" . date("mdYHi") . "]",
+                                "dvbrcode" => '',
+                                "transtype" => '',
+                                "canceldv" => ''
+                            ]);
+                        }
+
+                        if ($brcode == "018" || $brcode == "019") {
+                            if ($totalpl_dr > 0) {
+                                ["array" => $add_array] = $this->createJvBody($brcode, $jvno_cum, '100 900-04', 'ADVANCES TO EGMPC BATANGAS', $totalpl_dr, 0, $jv_body, 1);
+                                array_merge($jv_body, $add_array);
+                                ["array" => $add_array] = $this->createJvBody($brcode, $jvno_cum, '300 700', 'CUMULATIVE EARNINGS', $totalpl_dr, 0, $jv_body, 1);
+                                array_merge($jv_body, $add_array);
+                            } else if ($totalpl_cr > 0) {
+                                ["array" => $add_array] = $this->createJvBody($brcode, $jvno_cum, '100 900-04', 'ADVANCES FROM BATANGAS', 0, $totalpl_cr, $jv_body, 1);
+                                array_merge($jv_body, $add_array);
+                                ["array" => $add_array] = $this->createJvBody($brcode, $jvno_cum, '300 700', 'CUMULATIVE EARNINGS', 0, $totalpl_cr, $jv_body, 1);
+                                array_merge($jv_body, $add_array);
+                            }
+
+                            tJvDvHead::create([
+                                "brcode" => $brcode,
+                                "jvnumber" => $jvno_cum,
+                                "bookdate" => $bookdate,
+                                "jvdate" => Carbon::now()->format("m/d/Y"),
+                                "particulars" => "To transfer cumulative earnings to batangas for the $year.",
+                                "dvnumber" => '',
+                                "dmnumber" => 0,
+                                "dvamount" => 0,
+                                "cancelled" => 0,
+                                "posted" => 0,
+                                "bank" => '',
+                                "acctno" => '',
+                                "checkno" => '',
+                                "preparedby" => $prepby,
+                                "checkedby" => $chckby,
+                                "approvedby" => $appby,
+                                "encoded" => $prepby . " [" . date("mdYHi") . "]",
+                                "edited" => $prepby . " [" . date("mdYHi") . "]",
+                                "dvbrcode" => '',
+                                "transtype" => '',
+                                "canceldv" => ''
+                            ]);
+                        }
+                    }
+                }
+                if ($request->trans > 0) {
+                    $message .= "INFO: Please post data for this month after generation of closing JVs.\n\nPlease print the following JV Nos. $exclude_jv";
+                }
+            }
+
+            tFin_GlTrans::where("brcode", $brcode)->whereBetween("refdate", [$date1, $date2])->delete();
+            tfin_gl::where("brcode", $brcode)->whereBetween("cutoffdate", [$nextmonth, $nextmonth1])->delete();
+            tfin_advances::where("brcode", $brcode)->whereBetween("cutoffdate", [$date1, $date2])->delete();
+            FinVpSched::where("brcode", $brcode)->whereBetween("cutoffdate", [$date1, $date2])->delete();
+
+            tFin_Gl::create(LBCoa::selectRaw("'$brcode' AS Expr1, acctcode, '' AS Expr2, 0 AS Expr3, 0 AS Expr4, '$nextmonth' AS Expr5, '' AS Expr6")->get());
+
+            foreach ($request->data as $list) {
+                $acctcode = trim($list["acctcode"]);
+                $beg_debit = round(floatval($list['coa_debit']), 2);
+                $beg_credit = round(floatval($list['coa_credit']), 2);
+                $crb_debit = round(floatval($list['dv_debit']), 2);
+                $crb_credit = round(floatval($list['dv_credit']), 2);
+                $crj_debit = round(floatval($list['crj_debit']), 2);
+                $crj_credit = round(floatval($list['crj_credit']), 2);
+                $sj_debit = round(floatval($list['sj_debit']), 2);
+                $sj_credit = round(floatval($list['sj_credit']), 2);
+                $vrb_debit = round(floatval($list['vrb_debit']), 2);
+                $vrb_credit = round(floatval($list['vrb_credit']), 2);
+                $jv_debit = round(floatval($list['jv_debit']), 2);
+                $jv_credit = round(floatval($list['jv_credit']), 2);
+                $end_debit = round(floatval($list['end_debit']), 2);
+                $end_credit = round(floatval($list['end_credit']), 2);
+
+                $enddeb = $endcre = 0;
+
+                if ($crj_debit != 0 || $crj_credit != 0) {
+                    ["end_debit" => $enddeb, "end_credit" => $endcre] = $this->createGlTrans($beg_debit, $beg_credit, "CRJ", $crj_debit, $crj_credit, $request->trans, $brcode, $date1, $date2, $acctcode);
+                }
+
+                if ($crb_debit != 0 || $crb_credit != 0) {
+                    ["end_debit" => $enddeb, "end_credit" => $endcre] = $this->createGlTrans($enddeb, $endcre, "CRB", $crb_debit, $crb_credit, $request->trans, $brcode, $date1, $date2, $acctcode);
+                }
+
+                if ($sj_debit != 0 || $sj_credit != 0) {
+                    ["end_debit" => $enddeb, "end_credit" => $endcre] = $this->createGlTrans($enddeb, $endcre, "SJ", $sj_debit, $sj_credit, $request->trans, $brcode, $date1, $date2, $acctcode);
+                }
+
+                if ($vrb_debit != 0 || $vrb_credit != 0) {
+                    ["end_debit" => $enddeb, "end_credit" => $endcre] = $this->createGlTrans($enddeb, $endcre, "VRB", $vrb_debit, $vrb_credit, $request->trans, $brcode, $date1, $date2, $acctcode);
+                }
+
+                if ($jv_debit != 0 || $jv_credit != 0) {
+                    ["end_debit" => $enddeb, "end_credit" => $endcre] = $this->createGlTrans($enddeb, $endcre, "JV", $jv_debit, $jv_credit, $request->trans, $brcode, $date1, $date2, $acctcode);
+                }
+
+                $query = tFin_Gl::where("brcode", $brcode)->where("acctcode", $acctcode)->where("cutoffdate", $nextmonth);
+
+                if ($request->trans == 1) {
+                    $query->update([
+                        "debit" => $end_debit,
+                        "credit" => $end_credit,
+                        "remarks" => "POSTED"
+                    ]);
+                } else {
+                    $query->update([
+                        "debit" => $end_debit,
+                        "credit" => $end_credit,
+                        "remarks" => ""
+                    ]);
+                }
+            }
+            DB::commit();
+
+            return response()->json(["message" => "Done\nINFO: Please post data for this month after generation of closing JVs.\n\nPlease print the following JV Nos. $exclude_jv"], 201);
+        } catch (Exception $e) {
+            DB::rollBack();
+            return response()->json(["message" => $e->getMessage()], 400);
+        }
+    }
+
+    public function printTrialBalance(Request $request)
+    {
+        $libraries = new LibrariesCtrl();
+
+        $form = cache()->get("tb_data");
+        $brcode = trim($request->brcode);
+        ["date_from" => $date1, "date_to" => $date2] = $this->getDates($request->datefrom, $request->dateto);
+        $header['branch_details'] = $libraries->getBranchDetails($brcode)->BusName;
+        $header['title'] = "Trial Balance";
+        $header['period_covered'] = 'Covered Period: ' . $date1 . ' - ' . $date2;
+        return Pdf::loadView('Finance.PrintingForms.FinancialStatement.TrialBalance.main-tb', ["data" => json_decode($form['data']), "header" => $header])->setPaper("legal", "landscape")->stream("trialbalance.pdf");
+    }
 
     public function EgmpcTrialBalance(Request $request)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
-        $libraries = new LibrariesCtrl();
         // AJAX 09262018
 
         // Passed data
@@ -160,10 +735,6 @@ class TrialBalanceCtrl extends Controller
         if ($brcode == "001") {
             return "errorHead Office?";
         }
-
-        $header['branch_details'] = $libraries->getBranchDetails($brcode)->BusName;
-        $header['title'] = "Trial Balance";
-        $header['period_covered'] = 'Covered Period: ' . $date1 . ' - ' . $date2;
 
         // Comment ko muna
         // ??
@@ -959,7 +1530,9 @@ class TrialBalanceCtrl extends Controller
         }
 
         $data = $this->mergeAllArray($coaarr, $crj, $crb, $sj, $vrb, $jv);
-        return Pdf::loadView('Finance.PrintingForms.FinancialStatement.TrialBalance.main-tb', ["data" => $data, "header" => $header])->setPaper("legal", "landscape")->stream("trialbalance.pdf");
+
+        cache()->put("tb_data", ['data' => json_encode($data)], now()->addMinutes(30));
+        return response()->json($data);
 
         // WE CAN USE SESSION BUT HOW??
         // $data = ['header' => $header, 'body' => $array_details];
