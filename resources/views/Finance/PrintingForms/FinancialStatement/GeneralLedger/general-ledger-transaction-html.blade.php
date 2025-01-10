@@ -22,7 +22,7 @@
             max-width: 100%;
             border-collapse: collapse;
             margin-bottom: 20px;
-            
+
         }
 
         th,
@@ -70,6 +70,10 @@
 
         .text-right {
             text-align: right;
+        }
+
+        footer {
+            width: 100%;
         }
 
         /* Print Specific Styles */
@@ -247,8 +251,8 @@
     </table>
 
 </body>
-
+<footer>
     @include('Finance.components.page-footer', ['footer_details' => []])
-
+</footer>
 
 </html>

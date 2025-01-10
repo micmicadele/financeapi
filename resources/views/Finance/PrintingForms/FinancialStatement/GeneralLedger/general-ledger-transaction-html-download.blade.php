@@ -121,6 +121,12 @@
         .page-number:before {
             content: "Page: " counter(page);
         }
+
+        th.balance-column,
+        td.balance-column {
+            min-width: 80px;
+            text-align: right;
+        }
     </style>
 </head>
 
@@ -218,7 +224,8 @@
             <table>
                 <thead>
                     <tr>
-                        <th colspan='6' style="border:none; text-align:center; font-size:14px;">
+                        <th colspan='6'
+                            style="border:none; text-align:center; font-size:14px; padding-top: 10mm; padding-bottom: 5mm;">
                             Account Title: {{ $row['acctname'] . ' [ ' . $row['acctcode'] . ' ] ' }}
                         </th>
                     </tr>
@@ -229,7 +236,7 @@
                         <th>Description</th>
                         <th>Debit</th>
                         <th>Credit</th>
-                        <th>Balance</th>
+                        <th class="balance-column">Balance</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -264,11 +271,15 @@
                     <td class="text-center">{{ $row['particulars'] }}</td>
                     <td>{{ number_format($row['debit'], 2) }}</td>
                     <td>{{ number_format($row['credit'], 2) }}</td>
-                    <td>{{ number_format($row['balance'], 2) }}</td>
+                    <td class="balance-column">{{ number_format($row['balance'], 2) }}</td>
+
                 </tr>
-                <footer>
-                    @include('Finance.components.page-footer', ['footer_details' => []])
-                </footer>
+                @if ($rowCount % 3 === 0)
+                    <footer>
+                        @include('Finance.components.page-footer', ['footer_details' => []])
+                    </footer>
+                @endif
+
     @endforeach
 
             <!-- Add final totals -->

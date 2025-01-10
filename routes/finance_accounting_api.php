@@ -92,6 +92,8 @@ Route::group(['prefix' => 'fs'], function () {
     // Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
 
     Route::group(['prefix' => 'tb'], function () {
+        Route::get('/print', [TrialBalanceCtrl::class, 'printTrialBalance']);
+
         Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
         Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
         Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
