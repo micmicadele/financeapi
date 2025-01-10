@@ -10,5 +10,16 @@ class Advances extends Model
     use HasFactory;
     protected $table = 'tfin_advances';
     protected $connection = 'sqlsrv';
+    protected $fillable = [
+        'myuid',
+        'brcode',
+        'empid',
+        'empname',
+        'refno',
+        'particulars',
+        'current_month',
+        'comparative',
+        'cutoffdate',
+    ];
     public $timestamps = false;
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Finance\Advances;
 use App\Models\Finance\AdvancesLedgerBody;
 use App\Models\Finance\AdvancesLedgerHead;
+use App\Models\Finance\areaGPR;
 use App\Models\Finance\Contrec;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\FinVpSched;
@@ -16,6 +17,7 @@ use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\DVCheckData;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -33,17 +35,16 @@ class BalanceSheetScheduledCtrl extends Controller
         $is_posted =  TFINGLTrans::select('posted')
             ->where('brcode', $brcode)
             ->whereDate('cutoffdate', $start_period)
-            ->orderBy('id', 'desc')
             ->first();
 
         if (intval($is_posted->posted) == 0) {
             // TODO: UNCOMMENT THIS
             // Advances::where('brcode', $brcode)
-            //     ->whereDate('cutoffdate', $start_period)
+            //     ->whereDate('cutoffdate', $date_details['start_period'])
             //     ->delete();
 
             // FinVpSched::where('brcode', $BrCode)
-            //     ->where('cutoffdate', $cutoffdate)
+            //     ->whereDate('cutoffdate', $date_details['start_period'])
             //     ->delete();
 
             $draft = '(DRAFT ONLY)';
@@ -67,7 +68,6 @@ class BalanceSheetScheduledCtrl extends Controller
                 ->distinct()
                 ->get();
         } else {
-
 
             if ($acctcode_length == 7) {
                 $query = LBCoa::select('acctcode', 'acctname')
@@ -160,21 +160,54 @@ class BalanceSheetScheduledCtrl extends Controller
         }
     }
 
+    public function computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1)
+    {
+        $next_cutoff = tFin_Gl::select(DB::raw('SUM(debit - credit) as total_bal'))
+            ->where('brcode', $brcode)
+            ->where('acctcode', $acctcode)
+            ->whereDate('cutoffdate', $end_period)
+            ->first();
+
+        $comparative = tFin_Gl::select(DB::raw('SUM(debit - credit) as total_bal'))
+            ->where('brcode', $brcode)
+            ->where('acctcode', $acctcode)
+            ->whereDate('cutoffdate', $comparativedate)
+            ->first();
+
+        $mtotal = empty($next_cutoff) ? 0 : floatval($next_cutoff->total_bal);
+        $mtotal1 = empty($comparative) ? 0 : floatval($comparative->total_bal);
+    }
+
+    public function computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, &$mtotal, &$mtotal1, &$mtotal2)
+    {
+        $current_jv = tJvDvBody::select(DB::raw('SUM(debit - credit) as total_bal'))
+            ->where('brcode', $brcode)
+            ->where('acctcode', $acctcode)
+            ->whereIn('jvnumber', [$jvnumcurrent])
+            ->first();
+
+        $prev_jv = tJvDvBody::select(DB::raw('SUM(debit - credit) as total_bal'))
+            ->where('brcode', $brcode)
+            ->where('acctcode', $acctcode)
+            ->whereIn('jvnumber', [$jvnumprevious])
+            ->first();
+
+        $jvtotal1 = empty($current_jv) ? 0 : floatval($current_jv->total_bal);
+        $jvtotal2 = empty($prev_jv) ? 0 : floatval($prev_jv->total_bal);
+
+        $mtotal -= $jvtotal1;
+        $mtotal1 -= $jvtotal2;
+    }
+
     public function generateBalanceSheetSchedule($brcode, $start_period, $end_period, $disacctcode)
     {
-        $currentmonth = date('m', strtotime($start_period));
-        $enddate = date("Y-m-d", strtotime('-1 day', strtotime($end_period)));
-        $nextcutoffend = date('Y-m-d', strtotime('+1 month', strtotime($end_period)));
-        $nextcutoffenddate = date("Y-m-d", strtotime('-1 day', strtotime($nextcutoffend)));
         $currentyear = date('Y', strtotime($start_period));
         $previousyear = date('Y', strtotime('-1 year', strtotime($start_period)));
-        $nextyear = date('Y-m-d', strtotime('+1 year', strtotime($start_period)));
+        $nextcutoffdate = date('Y-m-d', strtotime('+1 month', strtotime($start_period)));
         $comparative = date('Y-m-d', strtotime(date($previousyear . "-12-1")));
         $comparativedate = date('Y-m-d', strtotime('+1 month', strtotime($comparative)));
         $comparativeenddate = date("Y-m-d", strtotime('-1 day', strtotime($comparativedate)));
-        $comparativedate2 = date('Y-m-d', strtotime('+1 month', strtotime($comparativedate)));
-        $comparativeenddate2 = date("Y-m-d", strtotime('-1 day', strtotime($comparativedate2)));
-        $date_print1 = strtoupper(date('F Y', strtotime($enddate)));
+        $date_print1 = strtoupper(date('F Y', strtotime($end_period)));
         $date_print2 = strtoupper(date('F Y', strtotime($comparativeenddate)));
 
         $jvnumcurrent = "'" . $currentyear . "-12-204'";
@@ -191,6 +224,18 @@ class BalanceSheetScheduledCtrl extends Controller
             $disarray2 =
             $disarray3 = array();
 
+        $date_details = [
+            'start_period' => $start_period,
+            'end_period' => $end_period,
+            'nextcutoffdate' => $nextcutoffdate,
+            'prev_year' => $previousyear,
+            'comparative' => $comparative,
+            'comparativedate' => $comparativedate,
+            'comparativeenddate' => $comparativeenddate,
+            'jvnumcurrent' => $jvnumcurrent,
+            'jvnumprevious' => $jvnumprevious,
+        ];
+
         $branch_details = $this->getBranchDetails($brcode);
         $this->checkGeneralLedger($brcode, $start_period, $is_posted, $draft);
 
@@ -200,6 +245,9 @@ class BalanceSheetScheduledCtrl extends Controller
 
         $query = array();
         $title = $schedTitle =  "";
+        $header  = [
+            'branch_details' => $branch_details,
+        ];
 
         $this->getAccountCodeDetails($disacctcode, $title, $schedTitle, $query);
 
@@ -218,49 +266,61 @@ class BalanceSheetScheduledCtrl extends Controller
                 "acctname" => $xacctname
             ]);
         }
-    }
 
-    public function computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1)
-    {
-        $next_cutoff = tFin_Gl::select(DB::raw('SUM(debit - credit) as total_bal'))
-            ->where('brcode', $brcode)
-            ->where('acctcode', $acctcode)
-            ->where('cutoffdate', $end_period)
-            ->first();
+        switch ($disacctcode) {
+            case "100 100":
+                $this->cashOnHandInBank($brcode, $date_details,  $coaarray, $disarray1, $disarray2, $disarray3);
+                break;
+            case "100 200":
+                $this->contractReceivables($brcode, $date_details, $disarray);
+                break;
+            case "100 300":
+                $this->advancesToOfficersAndEmployees($brcode, $date_details, $disarray);
+                break;
+            case "100 500":
+                $this->otherCurrentAsset($brcode, $date_details, $coaarray, $disarray);
+                break;
+            case "100 800":
+                $this->propertyEquipment($brcode, $date_details, $coaarray, $disarray);
+                break;
+            case "100 900":
+                $this->advancesToHOAndBranches($brcode, $date_details, $coaarray, $disarray);
+                break;
+            case "200 100":
+                $this->vouchersPayable($brcode, $date_details, $disarray);
+                break;
+            case "200 400":
+                $this->unrealizedGrossProfit($brcode, $date_details, $disarray);
+                break;
+            case "200 1000":
+                $this->advancesToHOAndBranches1($brcode, $date_details, $coaarray, $disarray);
+                break;
+            default:
+                // 100 400 || 100 600 || 100 700 || 100 1000 || 100 1100
+                // 200 300 || 200 500 || 200 600 || 200 1100
+                $this->similarProcess($brcode, $date_details, $coaarray, $disarray);
+                break;
+        }
 
-        $comparative = tFin_Gl::select(DB::raw('SUM(debit - credit) as total_bal'))
-            ->where('brcode', $brcode)
-            ->where('acctcode', $acctcode)
-            ->where('cutoffdate', $comparativedate)
-            ->first();
+        return [
+            'header' => $header,
+            'disarray' => $disarray,
+            'disarray1' => $disarray1,
+            'disarray2' => $disarray2,
+            'disarray3' => $disarray3
+        ];
 
-        $mtotal = empty($next_cutoff) ? 0 : floatval($next_cutoff->total_bal);
-        $mtotal1 = empty($comparative) ? 0 : floatval($comparative->total_bal);
-    }
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.AccountsReceivable.forwarded-balance.per-emp-forwarded-report',
+            ['header' => $header, 'disarray' => $disarray, 'disarray1' => $disarray1, 'disarray2' => $disarray2, 'disarray3' => $disarray3]
+        )->setPaper('letter', 'portrait');
 
-    public function computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, &$mtotal, &$mtotal1, &$mtotal2)
-    {
-        $current_jv = tJvDvBody::select(DB::raw('SUM(debit - credit) as total_bal'))
-            ->where('brcode', $brcode)
-            ->where('acctcode', $acctcode)
-            ->whereIn('jvnumber', $jvnumcurrent)
-            ->first();
-
-        $prev_jv = tJvDvBody::select(DB::raw('SUM(debit - credit) as total_bal'))
-            ->where('brcode', $brcode)
-            ->where('acctcode', $acctcode)
-            ->whereIn('jvnumber', $jvnumprevious)
-            ->first();
-
-        $jvtotal1 = empty($current_jv) ? 0 : floatval($current_jv->total_bal);
-        $jvtotal2 = empty($prev_jv) ? 0 : floatval($prev_jv->total_bal);
-
-        $mtotal -= $jvtotal1;
-        $mtotal1 -= $jvtotal2;
+        // TODO: CHANGE DATE
+        return $pdf->stream('forwarded-balance_' . date('Y-m-d') . ".pdf");
     }
 
     // 100 100
-    public function cashOnHandInBank($brcode, $end_period, $comparativedate, $coaarray, $jvnumcurrent, $jvnumprevious)
+    public function cashOnHandInBank($brcode, $date_details, $coaarray, &$disarray1, &$disarray2, &$disarray3)
     {
         foreach ($coaarray as $val) {
             $acctcode = trim($val['acctcode']);
@@ -268,10 +328,12 @@ class BalanceSheetScheduledCtrl extends Controller
             $acctname = trim($val['acctname']);
             $mtotal = $mtotal1 = $mtotal2 = 0;
 
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['end_period'], $date_details['comparativedate'], $mtotal, $mtotal1);
+
             if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1, $mtotal2);
+                $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1, $mtotal2);
             }
+
             $mtotal2 = floatval($mtotal - $mtotal1);
 
             if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
@@ -289,11 +351,8 @@ class BalanceSheetScheduledCtrl extends Controller
     }
 
     // 100 200
-    public function contractReceivables($brcode, $start_period, $end_period)
+    public function contractReceivables($brcode, $date_details, &$disarray)
     {
-        $acctname = '';
-        $disarray = array();
-
         $get_contrec = $Contrec = Contrec::select(
             'areaid',
             'areaname',
@@ -304,7 +363,7 @@ class BalanceSheetScheduledCtrl extends Controller
             DB::raw('(cn_plan + cn_plan_plus + cn_gold + cn_epi) AS tplan')
         )
             ->where('brcode', $brcode)
-            ->where('cutoffdate', $start_period)
+            ->whereDate('cutoffdate', $date_details['start_period'])
             ->get();
 
         foreach ($get_contrec as $row) {
@@ -327,40 +386,38 @@ class BalanceSheetScheduledCtrl extends Controller
             $mtotal2 = $mtotal + $mtotal1;
 
             if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["areaid" => $areaid, "areaname" => $areaname, "contyr" => $yr, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+                array_push($disarray, ["areaid" => $areaid, "areaname" => $areaname, "contyr" => $yr, "subacctname" => "acctname", "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
             }
         }
     }
 
     // 100 300
-    public function advancesToOfficersAndEmployees($brcode, $start_period, $end_period, $previousyear)
+    public function advancesToOfficersAndEmployees($brcode, $date_details, &$disarray)
     {
         $emparray = [];
-        $comparative = date('Y-m-d', strtotime(date($previousyear . "-12-01")));
+        $comparative = date('Y-m-d', strtotime(date($date_details['prev_year'] . "-12-01")));
 
-        $advances = Advances::leftJoin('tAdvLedgerbody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerbody.myuid')
+        $advances = AdvancesLedgerHead::leftJoin('tAdvLedgerbody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerbody.myuid')
             ->where('tAdvLedgerHead.brcode', $brcode)
-            ->where('tAdvLedgerHead.cutoffdate', $end_period)
+            ->whereDate('tAdvLedgerbody.cutoffdate', $date_details['end_period'])
             ->where('tAdvLedgerHead.posted', 0)
-            ->orderBy('tAdvLedgerHead.uid', 'desc')
             ->first();
 
         if (empty($advances)) {
             // TODO: UNCOMMENT THIS
             // Advances::where('brcode', $brcode)
-            //     ->whereDate('cutoffdate', $start_period)
+            //     ->whereDate('cutoffdate', $date_details['start_period'])
             //     ->delete();
         }
 
-        $is_posted = AdvancesLedgerHead::leftJoin('tAdvLedgerbody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerbody.myuid')
-            ->where('tAdvLedgerHead.brcode', $brcode)
-            ->where('tAdvLedgerHead.cutoffdate', $end_period)
-            ->where('tAdvLedgerHead.posted', 1)
-            ->orderBy('tAdvLedgerHead.uid', 'desc')
+        $is_posted = Advances::where('brcode', $brcode)
+            ->whereDate('cutoffdate', $date_details['start_period'])
             ->first();
 
         if (!$is_posted) {
-            return response()->json(['message' => 'Current Record Empty! Please check bank recon working paper...', 'data' => null], 404);
+            return $disarray;
+            // TODO: MAKE THIS MESSAGE SHOW
+            // return response()->json(['message' => 'Current Record Empty! Please check bank recon working paper...', 'data' => null], 404);
         }
 
         $advances_ledger = AdvancesLedgerHead::select(
@@ -373,7 +430,7 @@ class BalanceSheetScheduledCtrl extends Controller
                     ->on('tAdvLedgerHead.tin', '=', 'tAdvLedgerNameList.tin');
             })
             ->where('tAdvLedgerHead.BrCode', $brcode)
-            ->whereDate('refdate', '<=', $end_period)
+            ->whereDate('refdate', '<=', $date_details['end_period'])
             ->orderBy('disname')
             ->get();
 
@@ -407,8 +464,8 @@ class BalanceSheetScheduledCtrl extends Controller
                         ->join('tAdvLedgerBody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
                         ->where('tAdvLedgerHead.brcode', $brcode)
                         ->where('tAdvLedgerHead.empid', $empid)
-                        ->whereDate('refdate', '<=', $end_period)
-                        ->whereDate('cutoffdate', $end_period)
+                        ->whereDate('refdate', '<=', $date_details['end_period'])
+                        ->whereDate('cutoffdate', $date_details['end_period'])
                         ->where('acctcode', '100 300')
                         ->where('posted', '<=', 1)
                         ->orderBy('refdate')
@@ -423,7 +480,7 @@ class BalanceSheetScheduledCtrl extends Controller
 
                             $get_begbal = AdvancesLedgerBody::where('myuid', $uid)
                                 ->where('begbal', '<>', 0)
-                                ->whereDate('cutoffdate', $end_period)
+                                ->whereDate('cutoffdate', $date_details['end_period'])
                                 ->orderBy('uid', 'desc')
                                 ->first();
                             $xbegbal = empty($get_begbal) ? 0 : floatval($get_begbal->begbal);
@@ -431,7 +488,7 @@ class BalanceSheetScheduledCtrl extends Controller
                             $dv_amount = AdvancesLedgerHead::join('tAdvLedgerHead', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
                                 ->where('tAdvLedgerBody.myuid', $uid)
                                 ->where('tAdvLedgerBody.refnos', 'LIKE', 'DV#%')
-                                ->whereDate('tAdvLedgerBody.cutoffdate', $end_period)
+                                ->whereDate('tAdvLedgerBody.cutoffdate', $date_details['end_period'])
                                 ->selectRaw('SUM(tAdvLedgerBody.debit - tAdvLedgerBody.credit) as dvamount')
                                 ->first();
                             $xdvamount = empty($dv_amount) ? 0 : floatval($dv_amount->dvamount);
@@ -439,7 +496,7 @@ class BalanceSheetScheduledCtrl extends Controller
                             $or_amount = AdvancesLedgerBody::join('tAdvLedgerHead', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
                                 ->where('tAdvLedgerBody.myuid', $uid)
                                 ->where('tAdvLedgerBody.refnos', 'LIKE', 'OR#%')
-                                ->whereDate('tAdvLedgerBody.cutoffdate', $end_period)
+                                ->whereDate('tAdvLedgerBody.cutoffdate', $date_details['end_period'])
                                 ->selectRaw('SUM(tAdvLedgerBody.debit - tAdvLedgerBody.credit) as oramount')
                                 ->first();
                             $xoramount = empty($or_amount) ? 0 : floatval($or_amount->oramount);
@@ -447,7 +504,7 @@ class BalanceSheetScheduledCtrl extends Controller
                             $jv_amount = AdvancesLedgerBody::join('tAdvLedgerHead', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
                                 ->where('tAdvLedgerBody.myuid', $uid)
                                 ->where('tAdvLedgerBody.refnos', 'LIKE', 'JV#%')
-                                ->whereDate('tAdvLedgerBody.cutoffdate', $end_period)
+                                ->whereDate('tAdvLedgerBody.cutoffdate', $date_details['end_period'])
                                 ->selectRaw('SUM(tAdvLedgerBody.debit - tAdvLedgerBody.credit) as jvamount')
                                 ->first();
                             $xjvamount = empty($jv_amount) ? 0 : floatval($jv_amount->jvamount);
@@ -455,17 +512,18 @@ class BalanceSheetScheduledCtrl extends Controller
                             $mtotal = floatval($xbegbal + $xdvamount + $xoramount + $xjvamount);
 
                             if ($tempuid != $uid && $mtotal != 0) {
-                                Advances::create([
-                                    'myuid' => $uid,
-                                    'brcode' => $brcode,
-                                    'empid' => $empid,
-                                    'empname' => $empname,
-                                    'refno' => $refno,
-                                    'particulars' => $particulars,
-                                    'current_month' => $mtotal,
-                                    'comparative' => 0,
-                                    'cutoffdate' => $start_period
-                                ]);
+                                // TODO: UNCOMMENT THIS
+                                // Advances::create([
+                                //     'myuid' => $uid,
+                                //     'brcode' => $brcode,
+                                //     'empid' => $empid,
+                                //     'empname' => $empname,
+                                //     'refno' => $refno,
+                                //     'particulars' => $particulars,
+                                //     'current_month' => $mtotal,
+                                //     'comparative' => 0,
+                                //     'cutoffdate' => $date_details['start_period']
+                                // ]);
                             }
 
                             $tempuid = $uid;
@@ -479,7 +537,7 @@ class BalanceSheetScheduledCtrl extends Controller
                     $advances = Advances::select('myuid', 'brcode', 'refno', 'particulars', 'current_month', 'comparative')
                         ->where('brcode', $brcode)
                         ->where('empid', $empid)
-                        ->where('cutoffdate', $comparative)
+                        ->whereDate('cutoffdate', $comparative)
                         ->orderBy('myuid')
                         ->get();
 
@@ -495,25 +553,27 @@ class BalanceSheetScheduledCtrl extends Controller
                                 $advances_uid = Advances::where('brcode', $brcode)
                                     ->where('empid', $empid)
                                     ->where('refno', $refno)
-                                    ->where('cutoffdate', $start_period)
+                                    ->whereDate('cutoffdate', $date_details['start_period'])
                                     ->where('myuid', $myuid)
                                     ->first();
 
                                 if ($advances_uid) {
-                                    Advances::where('uid', $advances_uid->uid)
-                                        ->update(['comparative' => $mtotal1]);
+                                    // TODO: UNCOMMENT THIS
+                                    // Advances::where('uid', $advances_uid->uid)
+                                    //     ->update(['comparative' => $mtotal1]);
                                 } else {
-                                    Advances::create([
-                                        'myuid' => $myuid,
-                                        'brcode' => $brcode,
-                                        'empid' => $empid,
-                                        'empname' => $empname,
-                                        'refno' => $refno,
-                                        'particulars' => $particulars,
-                                        'current_month' => 0,
-                                        'comparative' => $mtotal1,
-                                        'cutoffdate' => $start_period
-                                    ]);
+                                    // TODO: UNCOMMENT THIS
+                                    // Advances::create([
+                                    //     'myuid' => $myuid,
+                                    //     'brcode' => $brcode,
+                                    //     'empid' => $empid,
+                                    //     'empname' => $empname,
+                                    //     'refno' => $refno,
+                                    //     'particulars' => $particulars,
+                                    //     'current_month' => 0,
+                                    //     'comparative' => $mtotal1,
+                                    //     'cutoffdate' => $date_details['start_period']
+                                    // ]);
                                 }
                             }
 
@@ -532,12 +592,12 @@ class BalanceSheetScheduledCtrl extends Controller
             'myuid'
         )
             ->where('brcode', $brcode)
-            ->where('cutoffdate', $start_period)
+            ->whereDate('cutoffdate', $date_details['start_period'])
             ->groupBy('empname', 'particulars', 'myuid')
             ->orderBy('empname')
             ->get();
 
-        if ($advances_details) {
+        if (count($advances_details) > 0) {
             foreach ($advances_details as $row) {
                 $empname = trim($row->empname);
                 $particulars = trim($row->particulars);
@@ -546,7 +606,13 @@ class BalanceSheetScheduledCtrl extends Controller
 
                 $total2 = floatval($total - $total1);
 
-                array_push($disarray, ["empname" => $empname, "particulars" => $particulars, "total" => $total, "total1" => $total1, "total2" => $total2]);
+                array_push($disarray, [
+                    "empname" => $empname,
+                    "particulars" => $particulars,
+                    "total" => $total,
+                    "total1" => $total1,
+                    "total2" => $total2
+                ]);
             }
         }
     }
@@ -574,7 +640,7 @@ class BalanceSheetScheduledCtrl extends Controller
     }
 
     // 100 500
-    public function otherCurrentAsset($coaarray, $brcode, $comparativedate, $nextcutoffdate, $jvnumcurrent, $jvnumprevious)
+    public function otherCurrentAsset($brcode, $date_details, $coaarray, &$disarray)
     {
         foreach ($coaarray as $row1) {
             $acctcode = trim($row1['acctcode']); // 100 500-13 LOT INVENTORIES NOT INCLUDED
@@ -584,19 +650,21 @@ class BalanceSheetScheduledCtrl extends Controller
             $next_cutoff = tFin_Gl::where('brcode', $brcode)
                 ->where('acctcode', $acctcode)
                 ->where('acctcode', '!=', '100 500-13')
-                ->where('cutoffdate', $nextcutoffdate)
+                ->whereDate('cutoffdate', $date_details['nextcutoffdate'])
                 ->selectRaw('SUM(debit - credit) as total_bal')
                 ->first();
+            $mtotal = empty($next_cutoff) ? 0 : floatval($next_cutoff->total_bal);
 
             $comparative = tFin_Gl::where('brcode', $brcode)
                 ->where('acctcode', $acctcode)
                 ->where('acctcode', '!=', '100 500-13')
-                ->where('cutoffdate', $comparativedate)
+                ->whereDate('cutoffdate', $date_details['comparativedate'])
                 ->selectRaw('SUM(debit - credit) as total_bal')
                 ->first();
+            $mtotal1 = empty($comparative) ? 0 : floatval($comparative->total_bal);
 
             if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1, $mtotal2);
+                $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1, $mtotal2);
             }
 
             $mtotal2 = floatval($mtotal - $mtotal1);
@@ -653,17 +721,17 @@ class BalanceSheetScheduledCtrl extends Controller
     }
 
     // 100 800
-    public function propertyEquipment($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
+    public function propertyEquipment($brcode, $date_details, $coaarray, &$disarray)
     {
         foreach ($coaarray as $row1) {
             $acctcode = trim($row1['acctcode']);
             $acctname = trim($row1['acctname']);
             $mtotal = $mtotal1 = $mtotal2 = 0;
 
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['end_period'], $date_details['comparativedate'], $mtotal, $mtotal1);
 
             if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1, $mtotal2);
+                $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1, $mtotal2);
             }
 
             $mtotal2 = floatval($mtotal - $mtotal1);
@@ -675,21 +743,21 @@ class BalanceSheetScheduledCtrl extends Controller
     }
 
     // 100 900
-    public function advancesToHOAndBranches($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $previousyear, $jvnumcurrent, $jvnumprevious)
+    public function advancesToHOAndBranches($brcode, $date_details, $coaarray, &$disarray)
     {
         foreach ($coaarray as $row1) {
             $acctcode = trim($row1['acctcode']);
             $acctname = trim($row1['acctname']);
             $mtotal = $mtotal1 = $mtotal2 = 0;
 
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['end_period'], $date_details['comparativedate'], $mtotal, $mtotal1);
 
             if ($brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1, $mtotal2);
+                $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1, $mtotal2);
             }
 
             if (($brcode == "011" || $brcode == "004")) {
-                $jvlocal = $previousyear . '-12-204';
+                $jvlocal = $date_details['previousyear'] . '-12-204';
 
                 $jvdv_sum = tJvDvBody::where('brcode', $brcode)
                     ->where('acctcode', $acctcode)
@@ -697,7 +765,7 @@ class BalanceSheetScheduledCtrl extends Controller
                     ->selectRaw('SUM(credit - debit) as total_comm')
                     ->first();
 
-                $deductfromtotal = ($jvdv_sum) ? 0 : floatval($jvdv_sum->total_comm);
+                $deductfromtotal = empty($jvdv_sum) ? 0 : floatval($jvdv_sum->total_comm);
                 $mtotal1 -= $deductfromtotal;
             }
 
@@ -753,19 +821,18 @@ class BalanceSheetScheduledCtrl extends Controller
         }
     }
 
-
     // LIABILITIES
     // 200 100
-    public function vouchersPayable($brcode, $start_period, $end_period)
+    public function vouchersPayable($brcode, $date_details, &$disarray)
     {
         $vp_sched = FinVpSched::select(DB::raw('dvdate, dvnumber, payee, sum(current_month) as total, sum(comparative) as total1'))
             ->where('brcode', $brcode)
-            ->where('cutoffdate', $start_period)
+            ->whereDate('cutoffdate', $date_details['start_period'])
             ->groupBy('dvdate', 'dvnumber', 'payee')
             ->orderBy('dvnumber')
             ->get();
 
-        if (count($vp_sched) > 0) {
+        if (!empty($vp_sched)) {
             foreach ($vp_sched as $data) {
                 $dvnumber = trim($data->dvnumber);
                 $dvdate = date('Y-m-d', strtotime($data->dvdate));
@@ -789,7 +856,7 @@ class BalanceSheetScheduledCtrl extends Controller
                         ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
                 })
                 ->where('tDvHead.brcode', $brcode)
-                ->where('dvdate', '<=', $end_period)
+                ->where('dvdate', '<=', $date_details['end_period'])
                 ->where('acctcode', '200 100')
                 ->where('cancelled', 0)
                 ->whereNotIn('tDvHead.dvnumber', function ($query) use ($brcode) {
@@ -801,7 +868,7 @@ class BalanceSheetScheduledCtrl extends Controller
                 ->orderBy('payee')
                 ->get();
 
-            if (count($dvhead) > 0) {
+            if (!empty($dvhead)) {
                 foreach ($dvhead as $data) {
                     $dvnumber = trim($data->dvnumber);
                     $dvdate = date('Y-m-d', strtotime($data->dvdate));
@@ -813,7 +880,7 @@ class BalanceSheetScheduledCtrl extends Controller
                     if ($posted > 0 && $jvnumber != "") {
                         $query = tJvDvHead::select('dvnumber')
                             ->where('brcode', $brcode)
-                            ->where('bookdate', '>', $end_period)
+                            ->where('bookdate', '>', $date_details['end_period'])
                             ->where('jvnumber', $jvnumber)
                             ->limit(1) // Retrieves only the first record
                             ->first();
@@ -846,7 +913,7 @@ class BalanceSheetScheduledCtrl extends Controller
                         ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
                 })
                 ->where('tDvHead.brcode', $brcode)
-                ->whereBetween('dvdate', [$start_period, $end_period])
+                ->whereBetween('dvdate', [$date_details['start_period'], $date_details['end_period']])
                 ->where('acctcode', '200 100')
                 ->where('cancelled', 0)
                 ->whereIn('tDvHead.dvnumber', function ($query) use ($brcode) {
@@ -870,32 +937,32 @@ class BalanceSheetScheduledCtrl extends Controller
                         ->where('dvnumber', $dvnumber)
                         ->where('checkstatus', '<=', 2)
                         ->first();
-                    $chk_amt = ($checkamount) ? '0.00' : floatval($checkamount->chk_amt);
+                    $chk_amt = empty($checkamount) ? 0 : floatval($checkamount->chk_amt);
 
                     $cancel_amt = DVCheckData::select(DB::raw('SUM(cancel_amt) as chk_amt'))
                         ->where('brcode', $brcode)
                         ->where('dvnumber', $dvnumber)
                         ->where('checkstatus', '=', 4)
                         ->first();
-                    $cancel_amt = ($cancel_amt) ? '0.00' : floatval($cancel_amt->cancel_amt);
+                    $cancel_amt = empty($cancel_amt) ? 0 : floatval($cancel_amt->cancel_amt);
 
                     $post_amt = DVCheckData::select(DB::raw('SUM(cancel_amt) as chk_amt'))
                         ->where('brcode', $brcode)
                         ->where('dvnumber', $dvnumber)
-                        ->where('checkdate', '>', $end_period)
+                        ->where('checkdate', '>', $date_details['end_period'])
                         ->where('checkstatus', '<=', 2)
                         ->first();
-                    $post_amt = ($post_amt) ? '0.00' : floatval($post_amt->post_amt);
+                    $post_amt = empty($post_amt) ? 0 : floatval($post_amt->post_amt);
 
                     $chk_amt -= $post_amt;
 
                     $later_cancel_amt = DVCheckData::select(DB::raw('SUM(cancel_amt) as chk_amt'))
                         ->where('brcode', $brcode)
                         ->where('dvnumber', $dvnumber)
-                        ->where('checkdate', '>', $end_period)
+                        ->where('checkdate', '>', $date_details['end_period'])
                         ->where('checkstatus', '<=', 2)
                         ->first();
-                    $cancel_amt -= ($later_cancel_amt->EOF) ? '0.00' : floatval($later_cancel_amt->later_cancel_amt);
+                    $cancel_amt -= empty($later_cancel_amt) ? 0 : floatval($later_cancel_amt->later_cancel_amt);
 
                     if ($chk_amt > 0) {
                         $credit -= floatval($chk_amt - $cancel_amt);
@@ -917,7 +984,7 @@ class BalanceSheetScheduledCtrl extends Controller
                 // Previous DV (Post dated checks)
                 $prev_dv = DVCheckData::select('dvnumber as dvno')  // Alias for 'dvnumber' as 'dvno'
                     ->where('brcode', $brcode)
-                    ->where('checkdate', '>', $end_period)
+                    ->where('checkdate', '>', $date_details['end_period'])
                     ->where('checkstatus', '<=', 2)
                     ->orderBy('dvnumber')
                     ->distinct()
@@ -935,7 +1002,7 @@ class BalanceSheetScheduledCtrl extends Controller
                             ->where('tDvHead.brcode', $brcode)
                             ->where('acctcode', '200 100')
                             ->where('tDvHead.dvnumber', $dvnumber)
-                            ->where('dvdate', '<', $start_period)
+                            ->where('dvdate', '<', $date_details['start_period'])
                             ->orderBy('payee')
                             ->first();
 
@@ -946,7 +1013,7 @@ class BalanceSheetScheduledCtrl extends Controller
                             $check_amount = DVCheckData::select(DB::raw('SUM(checkamount) as chk_amt'))
                                 ->where('brcode', $brcode)
                                 ->where('dvnumber', $dvnumber)
-                                ->where('checkdate', '>', $end_period)
+                                ->where('checkdate', '>', $date_details['end_period'])
                                 ->where('checkstatus', '<=', 2)
                                 ->first();
                             $credit = empty($check_amount) ? 0 : floatval($check_amount->chk_amt);
@@ -965,30 +1032,299 @@ class BalanceSheetScheduledCtrl extends Controller
                 }
 
                 // COMPARATIVE VP
+                $vpsched_details = FinVpSched::select(
+                    'dvdate',
+                    'dvnumber',
+                    'payee',
+                    DB::raw('SUM(current_month) as total')
+                )
+                    ->where('brcode', $brcode)
+                    ->where('current_month', '!=', 0)
+                    ->whereDate('cutoffdate', $date_details['comparative'])
+                    ->groupBy('dvdate', 'dvnumber', 'payee')
+                    ->get();
 
+                if ($vpsched_details) {
+                    foreach ($vpsched_details as $detail) {
+                        $dvnumber = trim($detail->dvnumber);
+                        $dvdate = date('Y-m-d', strtotime($detail->dvdate));
+                        $payee = trim($detail->payee);
+                        $credit = floatval($detail->Fitotalelds);
+
+                        array_push($gatherarray, [
+                            "dvnumber" => $dvnumber,
+                            "dvdate" => $dvdate,
+                            "payee" => $payee,
+                            "credit1" => "0",
+                            "credit2" => $credit
+                        ]);
+                    }
+                }
+
+                foreach ($gatherarray as $row) {
+                    $dvnumber = trim($row['dvnumber']);
+                    $dvdate = date('Y-m-d', strtotime($row['dvdate']));
+                    $payee = trim($row['payee']);
+                    $total = floatval($row['credit1']);
+                    $total1 = floatval($row['credit2']);
+
+                    // TODO: UNCOMMENT THIS
+                    // FinVpSched::create([
+                    //     'brcode' => $brcode,
+                    //     'dvdate' => $dvdate,
+                    //     'dvnumber' => $dvnumber,
+                    //     'payee' => $payee,
+                    //     'current_month' => $total,
+                    //     'comparative' => $total1,
+                    //     'cutoffdate' => $date_details['start_period'],
+                    // ]);
+                }
+
+                $get_vpsched = FinVpSched::select(
+                    'dvdate',
+                    'dvnumber',
+                    'payee',
+                    DB::raw('SUM(current_month) as total'),
+                    DB::raw('SUM(comparative) as total1')
+                )
+                    ->where('brcode', $brcode)
+                    ->whereDate('cutoffdate', $date_details['start_period'])
+                    ->groupBy('dvdate', 'dvnumber', 'payee')
+                    ->orderBy('dvnumber')
+                    ->get();
+
+                foreach ($get_vpsched as $data) {
+                    $dvnumber = trim($data->dvnumber);
+                    $dvdate = date('Y-m-d', strtotime($data->dvdate));
+                    $payee = trim($data->payee);
+                    $credit1 = floatval($data->total);
+                    $credit2 = floatval($data->total1);
+
+                    array_push($disarray, [
+                        "dvnumber" => $dvnumber,
+                        "dvdate" => $dvdate,
+                        "payee" => $payee,
+                        "credit1" => $credit1,
+                        "credit2" => $credit2
+                    ]);
+                }
             }
         }
     }
-    // 200 300
-    public function dueToEternalPlansTrivantage($brcode, $start_period) {}
-    // 200 400
-    public function unrealizedGrossProfit($brcode, $start_period) {}
-    // 200 500
-    public function taxesPayable($brcode, $start_period) {}
-    // 200 600
-    public function otherCurrentLiabilities($brcode, $start_period) {}
-    // 200 1000
-    public function advancesToHOAndBranches1($brcode)
-    {
-        $acctcode = $jvlocal = null;
 
-        $jvdv_sum = tJvDvBody::where('brcode', $brcode)
-            ->where('acctcode', $acctcode)
-            ->where('jvnumber', $jvlocal)
-            ->selectRaw('SUM(credit - debit) as total_comm')
-            ->first();
+    // 200 300 SAME
+    public function dueToEternalPlansTrivantage($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
+    {
+        foreach ($coaarray as $row1) {
+            $acctcode = trim($row1['acctcode']);
+            $acctname = trim($row1['acctname']);
+            $mtotal = $mtotal1 = $mtotal2 = 0;
+
+            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
+
+            if ($brcode == '018' || $brcode == '019') {
+                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1, $mtotal2);
+            }
+
+            $mtotal2 = floatval($mtotal - $mtotal1);
+
+            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
+                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+            }
+        }
     }
 
-    // 200 1100
-    public function advancesToAffiliateCompanies1($brcode) {}
+    // 200 400
+    public function unrealizedGrossProfit($brcode, $date_details, &$disarray)
+    {
+        $contrec_details = Contrec::select(
+            'areaid as ai',
+            'areaname as an',
+            'contyr as yr',
+            DB::raw('SUM(v_current) as c'),
+            DB::raw('SUM(non_current) as nc'),
+            DB::raw('SUM(v_current + non_current) as total_bal'),
+            DB::raw('SUM((cn_lot + cn_plan + cn_plan_plus) - cn_gold) as tcrm')
+        )
+            ->where('brcode', $brcode)
+            ->whereDate('cutoffdate', $date_details['start_period'])
+            ->groupBy('contyr', 'areaid', 'areaname')
+            ->orderBy('areaname')
+            ->orderBy('contyr')
+            ->get();
+
+        if (!$contrec_details) {
+            return response()->json(['message' => 'Current Record Empty! Please Print UGP Analysis...'], 404);
+        }
+
+        foreach ($contrec_details as $detail) {
+            $areaid = trim($detail->ai);
+            $areaname = trim($detail->an);
+            $yr = trim($detail->yr);
+            $xmtotal = floatval($detail->c);
+            $crmtotal = floatval($detail->tcrm);
+
+            //UGP AND GPR TOTAL
+            $ugp_gpr = Contrec::select(
+                DB::raw('(ugp_lot + ugp_plan + ugp_plan_plus) as ugp'),
+                'gpr'
+            )
+                ->where('brcode', $brcode)
+                ->where('areaid', $areaid)
+                ->where('contyr', $yr)
+                ->whereDate('cutoffdate', $date_details['start_period'])
+                ->get();
+            $mtotal2 = empty($ugp_gpr) ? 0 : floatval($ugp_gpr->ugp);
+            $gpr = empty($ugp_gpr) ? 0 : floatval($ugp_gpr->gpr);
+
+            if ($gpr == 0) {
+                $area_details = areaGPR::where('areaid', $areaid)
+                    ->where('nyear', '>=', $yr)
+                    ->orderBy('nyear')
+                    ->first();
+                $gpr = empty($area_details) ? 0 : floatval($area_details->gpr);
+            }
+
+            if ($mtotal2 > 0) {
+                $mtotal = round(floatval($xmtotal * 0.90 * $gpr), 2);
+                $mtotal1 = floatval($mtotal2 - $mtotal);
+                if ($mtotal1 < 100) {
+                    $mtotal = $mtotal2;
+                    $mtotal1 = 0;
+                }
+            } else {
+                $mtotal = $mtotal1 = 0;
+            }
+
+            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
+                array_push($disarray, [
+                    "areaid" => $areaid,
+                    "areaname" => $areaname,
+                    "contyr" => $yr,
+                    "subacctname" => `acctname`, // TODO: SAN TO GALING???
+                    "total" => $mtotal,
+                    "total1" => $mtotal1,
+                    "total2" => $mtotal2
+                ]);
+            }
+        }
+    }
+
+    // 200 500 SAME
+    public function taxesPayable($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
+    {
+        foreach ($coaarray as $row1) {
+            $acctcode = trim($row1['acctcode']);
+            $acctname = trim($row1['acctname']);
+            $mtotal = $mtotal1 = $mtotal2 = 0;
+
+            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
+
+            if ($brcode == '018' || $brcode == '019') {
+                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1, $mtotal2);
+            }
+
+            $mtotal2 = floatval($mtotal - $mtotal1);
+
+            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
+                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+            }
+        }
+    }
+
+    // 200 600 SAME
+    public function otherCurrentLiabilities($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
+    {
+        foreach ($coaarray as $row1) {
+            $acctcode = trim($row1['acctcode']);
+            $acctname = trim($row1['acctname']);
+            $mtotal = $mtotal1 = $mtotal2 = 0;
+
+            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
+
+            if ($brcode == '018' || $brcode == '019') {
+                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1, $mtotal2);
+            }
+
+            $mtotal2 = floatval($mtotal - $mtotal1);
+
+            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
+                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+            }
+        }
+    }
+
+    // 200 1000
+    public function advancesToHOAndBranches1($brcode, $date_details, $coaarray, &$disarray)
+    {
+        foreach ($coaarray as $row1) {
+            $acctcode = trim($row1['acctcode']);
+            $acctname = trim($row1['acctname']);
+            $mtotal = $mtotal1 = $mtotal2 = 0;
+
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['end_period'], $date_details['comparativedate'], $mtotal, $mtotal1);
+
+            if ($brcode == '011' || $brcode == '004') {
+                $jvlocal = $date_details['previousyear'] . '-12-204';
+
+                $jvdv_details = tJvDvBody::where('brcode', $brcode)
+                    ->where('acctcode', $acctcode)
+                    ->where('jvnumber', $jvlocal)
+                    ->selectRaw('SUM(credit - debit) as total_comm')
+                    ->first();
+                $deductfromtotal = empty($jvdv_details) ? 0 : floatval($jvdv_details->total_comm);
+                $mtotal1 += $deductfromtotal;
+            }
+
+            $mtotal2 = floatval($mtotal - $mtotal1);
+
+            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
+                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+            }
+        }
+    }
+
+    // 200 1100 SAME
+    public function advancesToAffiliateCompanies1($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
+    {
+        foreach ($coaarray as $row1) {
+            $acctcode = trim($row1['acctcode']);
+            $acctname = trim($row1['acctname']);
+            $mtotal = $mtotal1 = $mtotal2 = 0;
+
+            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
+
+            if ($brcode == '018' || $brcode == '019') {
+                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1, $mtotal2);
+            }
+
+            $mtotal2 = floatval($mtotal - $mtotal1);
+
+            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
+                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+            }
+        }
+    }
+
+    // PARE-PAREHAS
+    public function similarProcess($brcode, $date_details, $coaarray, &$disarray)
+    {
+        foreach ($coaarray as $row) {
+            $acctcode = trim($row['acctcode']);
+            $acctname = trim($row['acctname']);
+            $mtotal = $mtotal1 = $mtotal2 = 0;
+
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['end_period'], $date_details['comparativedate'], $mtotal, $mtotal1);
+
+            if ($brcode == '018' || $brcode == '019') {
+                $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1, $mtotal2);
+            }
+
+            $mtotal2 = floatval($mtotal - $mtotal1);
+
+            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
+                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+            }
+        }
+    }
 }
