@@ -57,11 +57,10 @@
 
         .highlight-header {
             font-size: 24px;
-            text-align: center;
+            text-align: left;
             color: black;
             padding: 5px;
-            border-bottom: 1px solid black;
-            border-top: 1px solid black;
+            background-color: #A7A7A7;
 
         }
 
