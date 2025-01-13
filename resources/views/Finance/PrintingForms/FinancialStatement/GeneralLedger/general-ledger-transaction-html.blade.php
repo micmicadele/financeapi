@@ -214,7 +214,7 @@
 
                 <tr>
                     <td class="text-center">{{ $row['refdate'] }}</td>
-                    <td class="text-center">
+                    <td style="text-align:left">
                         @if ($row['refno'] !== 'FORWARDED BALANCE')
                             <form action="{{ url('/api/fs/openGLTransRef') }}" method="POST"
                                 target="General Ledger Transaction">
@@ -233,7 +233,7 @@
                             {{ $row['refno'] }}
                         @endif
                     </td>
-                    <td class="text-center">{{ $row['particulars'] }}</td>
+                    <td style="text-align:left">{{ $row['particulars'] }}</td>
                     <td>{{ number_format($row['debit'], 2) }}</td>
                     <td>{{ number_format($row['credit'], 2) }}</td>
                     <td>{{ number_format($row['balance'], 2) }}</td>

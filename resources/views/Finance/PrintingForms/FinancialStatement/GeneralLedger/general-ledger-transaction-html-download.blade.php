@@ -10,7 +10,6 @@
             font-family: Arial, sans-serif;
             margin: 10px;
             padding: 0;
-            background-color: #f9f9f9;
         }
 
         table {
@@ -26,7 +25,6 @@
         }
 
         th {
-            background-color: #f2f2f2;
             text-align: center;
         }
 
@@ -52,7 +50,6 @@
 
         .totals-row td {
             font-weight: bold;
-            border-top: 1px solid #000;
             font-size: 11px;
             border-bottom: 0px;
             border-left: 0px;
@@ -248,10 +245,10 @@
                 @endphp
 
                 <tr style="font-size: 11px;">
-                    <td class="text-center">{{ $row['refdate'] }}</td>
-                    <td class="text-center">
+                    <td style="text-align:left;border-bottom:none;">{{ $row['refdate'] }}</td>
+                    <td style=" text-align:left">
                         @if ($row['refno'] !== 'FORWARDED BALANCE')
-                            <form action="{{ url('/api/fs/openGLTransRef') }}" method="POST"
+                            <form action=" {{ url('/api/fs/openGLTransRef') }}" method="POST"
                                 target="General Ledger Transaction">
                                 @csrf
                                 <input type="hidden" name="brcode" value="{{ $row['brcode'] }}">
@@ -268,7 +265,7 @@
                             {{ $row['refno'] }}
                         @endif
                     </td>
-                    <td class="text-center">{{ $row['particulars'] }}</td>
+                    <td style="text-align:left">{{ $row['particulars'] }}</td>
                     <td>{{ number_format($row['debit'], 2) }}</td>
                     <td>{{ number_format($row['credit'], 2) }}</td>
                     <td class="balance-column">{{ number_format($row['balance'], 2) }}</td>

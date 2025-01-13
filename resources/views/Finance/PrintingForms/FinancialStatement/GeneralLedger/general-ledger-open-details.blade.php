@@ -143,7 +143,7 @@
                 @endphp
 
                 <tr>
-                    <td class="text-center">
+                    <td style="text-align:left">
                         @if ($refdoc == 'VRB' || $refdoc == 'JV')
                             <form action="{{ url('/api/fs/openJvDvPrint') }}" method="POST" target="_blank">
                                 @csrf
@@ -161,8 +161,8 @@
                             {{ $row['refno'] ?? '-' }}
                         @endif
                     </td>
-                    <td class="text-center">{{ $row['refdate'] ?? '-' }}</td>
-                    <td class="text-center">{{ $row['particulars'] ?? '-' }}</td>
+                    <td style="text-align:left">{{ $row['refdate'] ?? '-' }}</td>
+                    <td style="text-align:left">{{ $row['particulars'] ?? '-' }}</td>
                     <td>{{ number_format($row['debit'] ?? 0, 2) }}</td>
                     <td>{{ number_format($row['credit'] ?? 0, 2) }}</td>
                 </tr>
