@@ -8,11 +8,11 @@
 
     @foreach ($disarray1 as $item)
         @php
-            $acctcode = trim($row[acctcode]);
-            $acctname = trim($row[acctname]);
-            $total = floatval($row[total]);
-            $total1 = floatval($row[total1]);
-            $total2 = floatval($row[total2]);
+            $acctcode = trim($row['acctcode']);
+            $acctname = trim($row['acctname']);
+            $total = floatval($row['total']);
+            $total1 = floatval($row['total1']);
+            $total2 = floatval($row['total2']);
 
             $ttotal += $total;
             $ttotal1 += $total1;

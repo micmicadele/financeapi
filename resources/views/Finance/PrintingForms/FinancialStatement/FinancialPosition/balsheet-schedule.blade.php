@@ -37,6 +37,49 @@
 
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
+        @include('Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched', [
+            'header' => $header,
+            'disacctcode' => $disacctcode,
+        ])
+
+        @if ($disacctcode == '100 100')
+            @include(
+                'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched.balsheet-area',
+                [
+                    'disarray' => $disarray,
+                    'disarray1' => $disarray1,
+                    'disarray2' => $disarray2,
+                    'disarray3' => $disarray3,
+                ]
+            )
+        @elseif ($disacctcode == '100 200' || $disacctcode == '200 400')
+            @include(
+                'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched.balsheet-cr-ugp',
+                ['disarray' => $disarray]
+            )
+        @elseif($disacctcode == '100 300')
+            @include(
+                'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched.balsheet-adv-emp',
+                ['disarray' => $disarray]
+            )
+        @elseif($disacctcode == '100 1000')
+            @include(
+                'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched.balsheet-adv-co',
+                ['disarray' => $disarray]
+            )
+        @elseif($disacctcode == '200 100')
+            @include(
+                'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched.balsheet-vouchers',
+                ['disarray' => $disarray]
+            )
+        @else
+            @include(
+                'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched.balsheet-same',
+                ['disarray' => $disarray]
+            )
+        @endif
+
+        @include('Finance.components.page-footer', ['footer_details' => []])
 
     </page>
 </body>

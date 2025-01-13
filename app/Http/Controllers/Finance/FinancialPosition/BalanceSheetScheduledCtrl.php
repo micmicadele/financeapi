@@ -23,6 +23,135 @@ use Illuminate\Support\Facades\DB;
 
 class BalanceSheetScheduledCtrl extends Controller
 {
+    public function generateBalanceSheetSchedule($brcode, $start_period, $end_period, $disacctcode)
+    {
+        set_time_limit(0);
+
+        $currentyear = date('Y', strtotime($start_period));
+        $previousyear = date('Y', strtotime('-1 year', strtotime($start_period)));
+        $nextcutoffdate = date('Y-m-d', strtotime('+1 month', strtotime($start_period)));
+        $comparative = date('Y-m-d', strtotime(date($previousyear . "-12-1")));
+        $comparativedate = date('Y-m-d', strtotime('+1 month', strtotime($comparative)));
+        $comparativeenddate = date("Y-m-d", strtotime('-1 day', strtotime($comparativedate)));
+        $date_print1 = strtoupper(date('F Y', strtotime($end_period)));
+        $date_print2 = strtoupper(date('F Y', strtotime($comparativeenddate)));
+
+        $jvnumcurrent = "'" . $currentyear . "-12-204'";
+        $jvnumprevious = "'" . $previousyear . "-12-204'";
+
+        $is_posted = null;
+        $query = array();
+        $draft = "";
+        $title = $schedTitle =  "";
+        $coaarray =
+            $disarray =
+            $disarray1 =
+            $disarray2 =
+            $disarray3 = array();
+
+        $date_details = [
+            'start_period' => $start_period,
+            'end_period' => $end_period,
+            'nextcutoffdate' => $nextcutoffdate,
+            'prev_year' => $previousyear,
+            'comparative' => $comparative,
+            'comparativedate' => $comparativedate,
+            'comparativeenddate' => $comparativeenddate,
+            'jvnumcurrent' => $jvnumcurrent,
+            'jvnumprevious' => $jvnumprevious,
+        ];
+
+        $branch_details = $this->getBranchDetails($brcode);
+
+        $this->checkGeneralLedger($brcode, $start_period, $is_posted, $draft);
+        if (empty($is_posted)) {
+            return response()->json(['message' => 'No posted GL!', 'data' => null], 404);
+        }
+
+        $this->getAccountCodeDetails($disacctcode, $title, $schedTitle, $query);
+        if (empty($query)) {
+            return response()->json(['message' => 'No posted GL!', 'data' => null], 404);
+        }
+
+        $header  = [
+            'date_print1' => $date_print1,
+            'date_print2' => $date_print2,
+            'branch_details' => $branch_details,
+            'comparativeenddate' => $comparativeenddate,
+            'period_covered' => $date_print1 . ' - ' . $date_print2,
+            'pdf_name' => 'STATEMENT OF FINANCIAL POSITION SCHEDULE - ' . $title . ' ' . $draft,
+            'print_name' => 'FINANCIAL POSITION',
+            'schedTitle' => $schedTitle,
+            'draft' => $draft,
+            'title' => $title,
+        ];
+
+        foreach ($query as $data) {
+            $xacctcode = trim($data['acctcode']);
+            $subcode = trim(substr($xacctcode, 0, 10));
+            $xacctname = trim($data['acctname']);
+
+            array_push($coaarray, [
+                "subcode" => $subcode,
+                "acctcode" => $xacctcode,
+                "acctname" => $xacctname
+            ]);
+        }
+
+        switch ($disacctcode) {
+            case "100 100":
+                $this->cashOnHandInBank($brcode, $date_details,  $coaarray, $disarray1, $disarray2, $disarray3);
+                break;
+            case "100 200":
+                $this->contractReceivables($brcode, $date_details, $disarray);
+                break;
+            case "100 300":
+                $this->advancesToOfficersAndEmployees($brcode, $date_details, $disarray);
+                break;
+            case "100 500":
+                $this->otherCurrentAsset($brcode, $date_details, $coaarray, $disarray);
+                break;
+            case "100 800":
+                $this->propertyEquipment($brcode, $date_details, $coaarray, $disarray);
+                break;
+            case "100 900":
+                $this->advancesToHOAndBranches($brcode, $date_details, $coaarray, $disarray);
+                break;
+            case "200 100":
+                $this->vouchersPayable($brcode, $date_details, $disarray);
+                break;
+            case "200 400":
+                $this->unrealizedGrossProfit($brcode, $date_details, $disarray);
+                break;
+            case "200 1000":
+                $this->advancesToHOAndBranches1($brcode, $date_details, $coaarray, $disarray);
+                break;
+            default:
+                // 100 400 || 100 600 || 100 700 || 100 1000 || 100 1100
+                // 200 300 || 200 500 || 200 600 || 200 1100
+                $this->similarProcess($brcode, $date_details, $coaarray, $disarray);
+                break;
+        }
+
+        // return [
+        //     'header' => $header,
+        //     'acctcode' => $disacctcode,
+        //     'disarray' => $disarray,
+        //     'disarray1' => $disarray1,
+        //     'disarray2' => $disarray2,
+        //     'disarray3' => $disarray3
+        // ];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.FinancialStatement.FinancialPosition.balsheet-schedule',
+            ['header' => $header, 'disacctcode' => $disacctcode, 'disarray' => $disarray, 'disarray1' => $disarray1, 'disarray2' => $disarray2, 'disarray3' => $disarray3]
+        )->setPaper('letter', 'portrait');
+
+        // TODO: CHANGE DATE
+        return $pdf->stream('forwarded-balance_' . date('Y-m-d') . ".pdf");
+    }
+
+
     public function getBranchDetails($brcode)
     {
         $branch_details = LBBranch::where('brcode', $brcode)->first();
@@ -199,125 +328,6 @@ class BalanceSheetScheduledCtrl extends Controller
         $mtotal1 -= $jvtotal2;
     }
 
-    public function generateBalanceSheetSchedule($brcode, $start_period, $end_period, $disacctcode)
-    {
-        $currentyear = date('Y', strtotime($start_period));
-        $previousyear = date('Y', strtotime('-1 year', strtotime($start_period)));
-        $nextcutoffdate = date('Y-m-d', strtotime('+1 month', strtotime($start_period)));
-        $comparative = date('Y-m-d', strtotime(date($previousyear . "-12-1")));
-        $comparativedate = date('Y-m-d', strtotime('+1 month', strtotime($comparative)));
-        $comparativeenddate = date("Y-m-d", strtotime('-1 day', strtotime($comparativedate)));
-        $date_print1 = strtoupper(date('F Y', strtotime($end_period)));
-        $date_print2 = strtoupper(date('F Y', strtotime($comparativeenddate)));
-
-        $jvnumcurrent = "'" . $currentyear . "-12-204'";
-        $jvnumprevious = "'" . $previousyear . "-12-204'";
-
-        $is_posted = null;
-        $draft = "";
-        $disbody = "";
-        $coaarray =
-            $contrecarray =
-            $gatherarray =
-            $disarray =
-            $disarray1 =
-            $disarray2 =
-            $disarray3 = array();
-
-        $date_details = [
-            'start_period' => $start_period,
-            'end_period' => $end_period,
-            'nextcutoffdate' => $nextcutoffdate,
-            'prev_year' => $previousyear,
-            'comparative' => $comparative,
-            'comparativedate' => $comparativedate,
-            'comparativeenddate' => $comparativeenddate,
-            'jvnumcurrent' => $jvnumcurrent,
-            'jvnumprevious' => $jvnumprevious,
-        ];
-
-        $branch_details = $this->getBranchDetails($brcode);
-        $this->checkGeneralLedger($brcode, $start_period, $is_posted, $draft);
-
-        if (empty($is_posted)) {
-            return response()->json(['message' => 'No posted GL!', 'data' => null], 404);
-        }
-
-        $query = array();
-        $title = $schedTitle =  "";
-        $header  = [
-            'branch_details' => $branch_details,
-        ];
-
-        $this->getAccountCodeDetails($disacctcode, $title, $schedTitle, $query);
-
-        if (empty($query)) {
-            return response()->json(['message' => 'No posted GL!', 'data' => null], 404);
-        }
-
-        foreach ($query as $data) {
-            $xacctcode = trim($data['acctcode']);
-            $subcode = trim(substr($xacctcode, 0, 10));
-            $xacctname = trim($data['acctname']);
-
-            array_push($coaarray, [
-                "subcode" => $subcode,
-                "acctcode" => $xacctcode,
-                "acctname" => $xacctname
-            ]);
-        }
-
-        switch ($disacctcode) {
-            case "100 100":
-                $this->cashOnHandInBank($brcode, $date_details,  $coaarray, $disarray1, $disarray2, $disarray3);
-                break;
-            case "100 200":
-                $this->contractReceivables($brcode, $date_details, $disarray);
-                break;
-            case "100 300":
-                $this->advancesToOfficersAndEmployees($brcode, $date_details, $disarray);
-                break;
-            case "100 500":
-                $this->otherCurrentAsset($brcode, $date_details, $coaarray, $disarray);
-                break;
-            case "100 800":
-                $this->propertyEquipment($brcode, $date_details, $coaarray, $disarray);
-                break;
-            case "100 900":
-                $this->advancesToHOAndBranches($brcode, $date_details, $coaarray, $disarray);
-                break;
-            case "200 100":
-                $this->vouchersPayable($brcode, $date_details, $disarray);
-                break;
-            case "200 400":
-                $this->unrealizedGrossProfit($brcode, $date_details, $disarray);
-                break;
-            case "200 1000":
-                $this->advancesToHOAndBranches1($brcode, $date_details, $coaarray, $disarray);
-                break;
-            default:
-                // 100 400 || 100 600 || 100 700 || 100 1000 || 100 1100
-                // 200 300 || 200 500 || 200 600 || 200 1100
-                $this->similarProcess($brcode, $date_details, $coaarray, $disarray);
-                break;
-        }
-
-        return [
-            'header' => $header,
-            'disarray' => $disarray,
-            'disarray1' => $disarray1,
-            'disarray2' => $disarray2,
-            'disarray3' => $disarray3
-        ];
-
-        $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.forwarded-balance.per-emp-forwarded-report',
-            ['header' => $header, 'disarray' => $disarray, 'disarray1' => $disarray1, 'disarray2' => $disarray2, 'disarray3' => $disarray3]
-        )->setPaper('letter', 'portrait');
-
-        // TODO: CHANGE DATE
-        return $pdf->stream('forwarded-balance_' . date('Y-m-d') . ".pdf");
-    }
 
     // 100 100
     public function cashOnHandInBank($brcode, $date_details, $coaarray, &$disarray1, &$disarray2, &$disarray3)
@@ -603,7 +613,6 @@ class BalanceSheetScheduledCtrl extends Controller
                 $particulars = trim($row->particulars);
                 $total = floatval($row->total);
                 $total1 = floatval($row->total1);
-
                 $total2 = floatval($total - $total1);
 
                 array_push($disarray, [
@@ -825,6 +834,8 @@ class BalanceSheetScheduledCtrl extends Controller
     // 200 100
     public function vouchersPayable($brcode, $date_details, &$disarray)
     {
+        $gatherarray = array();
+
         $vp_sched = FinVpSched::select(DB::raw('dvdate, dvnumber, payee, sum(current_month) as total, sum(comparative) as total1'))
             ->where('brcode', $brcode)
             ->whereDate('cutoffdate', $date_details['start_period'])
