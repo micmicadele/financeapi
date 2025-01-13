@@ -8,11 +8,11 @@
 
     @foreach ($disarray as $row)
         @php
-            $acctcode = trim($row[acctcode]);
-            $acctname = trim($row[acctname]);
-            $total = floatval($row[total]);
-            $total1 = floatval($row[total1]);
-            $total2 = floatval($row[total2]);
+            $acctcode = trim($row['acctcode']);
+            $acctname = trim($row['acctname']);
+            $total = floatval($row['total']);
+            $total1 = floatval($row['total1']);
+            $total2 = floatval($row['total2']);
 
             $ttotal += $total;
             $ttotal1 += $total1;
@@ -41,7 +41,7 @@
 
         <tr>
             <td width='25'>&nbsp;</td>
-            <td width='558'>$acctname</td>
+            <td width='558'>{{ $acctname }}</td>
             <td width='130' align='right'>{{ $total }}</td>
             <td width='130' align='right'>{{ $total1 }} </td>
             <td width='130' align='right'>{{ $total2 }}</td>
