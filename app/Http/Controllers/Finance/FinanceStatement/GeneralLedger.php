@@ -918,6 +918,12 @@ class GeneralLedger extends Controller
             }
 
         }
+        if (empty($final_array)) {
+            $final_array[] = [
+                "acctcode" => $acctcode,
+                "acctname" => $acctname,
+            ];
+        }
 
         $pdf = PDF::loadView('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-open-details', [
             'brcode' => $brcode,
