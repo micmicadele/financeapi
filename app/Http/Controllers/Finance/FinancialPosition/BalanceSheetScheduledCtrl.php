@@ -90,12 +90,7 @@ class BalanceSheetScheduledCtrl extends Controller
             $xacctcode = trim($data['acctcode']);
             $subcode = trim(substr($xacctcode, 0, 10));
             $xacctname = trim($data['acctname']);
-
-            array_push($coaarray, [
-                "subcode" => $subcode,
-                "acctcode" => $xacctcode,
-                "acctname" => $xacctname
-            ]);
+            array_push($coaarray, ["subcode" => $subcode, "acctcode" => $xacctcode, "acctname" => $xacctname]);
         }
 
         switch ($disacctcode) {

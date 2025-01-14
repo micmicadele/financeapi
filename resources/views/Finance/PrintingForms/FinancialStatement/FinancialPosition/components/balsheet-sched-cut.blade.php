@@ -23,18 +23,18 @@
     <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
 </div>
 
-<div style="position:absolute; width:150mm; height:5mm; text-align:left; left:5mm; top:-3mm; font-size:12px;">
+<div style="position:absolute; width:150mm; height:5mm; text-align:left; left:5mm; top:-5mm; font-size:12px;">
     <b>{{ $header['period_covered'] }}</b>
 </div>
 
 @if ($disacctcode != '100 200' || $disacctcode != '200 400')
-    <div style='position:absolute; width:80mm; height:5mm; text-align:left; left:5mm; top:3mm; font-size:9px;'>
+    <div style='position:absolute; width:80mm; height:5mm; text-align:left; left:5mm; top:-1mm; font-size:9px;'>
         (With comparative figures as of {{ date('F j, Y', strtotime($header['comparativeenddate'])) }} )</div>
 @endif
 
 <div style=" position:relative; width:100%; left:0mm; top:3mm; height:7mm; ">
 
-    <table border=1 style='font-size:11px; color:#222;'>
+    <table border=1 style='width:100%; font-size:11px; color:#222;'>
         @if ($disacctcode == '100 200' || $disacctcode == '200 400')
             <th width='450' height='20' style='text-align: center' bgcolor='#C0C0C0'>AREA</th>
             <th width='130' height='20' style='text-align: center' bgcolor='#C0C0C0'>CONTRACT YEAR</th>
@@ -76,14 +76,14 @@
                 INCREASE<br />(DECREASE)
             </th>
         @else
-            <th width='585' height='20' style='text-align: center' bgcolor='#C0C0C0'>PARTICULARS</th>
-            <th width='130' height='20' style='text-align: center' bgcolor='#C0C0C0'>
+            <th width='180' height='20' style='text-align: center' bgcolor='#C0C0C0'>PARTICULARS</th>
+            <th width='145' height='20' style='text-align: center' bgcolor='#C0C0C0'>
                 {{ $header['date_print1'] }}
             </th>
-            <th width='130' height='20' style='text-align: center' bgcolor='#C0C0C0'>
+            <th width='100' height='20' style='text-align: center' bgcolor='#C0C0C0'>
                 {{ $header['date_print2'] }}
             </th>
-            <th width='130' height='20' style='text-align: center' bgcolor='#C0C0C0'>
+            <th width='100' height='20' style='text-align: center' bgcolor='#C0C0C0'>
                 INCREASE<br />(DECREASE)
             </th>
         @endif
