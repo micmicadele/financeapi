@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 class BalanceSheetSchedCtrl extends Controller
 {
-
+    // THIS IS BALANCE SHEET SCHEDULE CONTROLLER THAT ARE
+    // NOT USED OR CALLED IN LEGACY...
 
     public function getBranchDetails($brcode)
     {
