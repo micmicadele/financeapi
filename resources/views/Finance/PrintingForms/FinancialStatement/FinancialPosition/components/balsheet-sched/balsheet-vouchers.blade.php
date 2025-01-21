@@ -1,26 +1,24 @@
-<table cellspacing='0' cellpadding='0' style='font-size:10px;'>
-    <tr>
-        <td colspan=5><b></b></td>
-    </tr>
-    <tr>
-        <td colspan=5>&nbsp;</td>
-    </tr>
+<table border=1 style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+    @php
+        $tempareaid = '';
+        $ttotal = $ttotal1 = $ttotal2 = 0;
+
+        $xprint_total = $xprint_total1 = $xprint_total2 = 0;
+    @endphp
 
     @foreach ($disarray as $row)
         @php
-            $acctcode = trim($row['acctcode']);
-            $acctname = trim($row['acctname']);
-            $total = floatval($row['total']);
-            $total1 = floatval($row['total1']);
-            $total2 = floatval($row['total2']);
+            $dvnumber = trim($row['dvnumber']);
+            $dvdate = trim($row['dvdate']);
+            $payee = trim($row['payee']);
+            $total = floatval($row['credit1']);
+            $total1 = floatval($row['credit2']);
+
+            $total2 = $total - $total1;
 
             $ttotal += $total;
             $ttotal1 += $total1;
             $ttotal2 += $total2;
-
-            $xprint_total += $total;
-            $xprint_total1 += $total1;
-            $xprint_total2 += $total2;
 
             if ($total == 0) {
                 $total = '-';
@@ -40,11 +38,12 @@
         @endphp
 
         <tr>
-            <td width='25'>&nbsp;</td>
-            <td width='558'>{{ $acctname }}</td>
-            <td width='130' align='right'>{{ $total }}</td>
-            <td width='130' align='right'{{ $total1 }} </td>
-            <td width='130' align='right'>{{ $total2 }}</td>
+            <td width='70' height='20' align='center'>{{ $dvdate }}</td>
+            <td width='70' height='20' align='center'>{{ $dvnumber }}</td>
+            <td width='200' height='20'>{{ $payee }}</td>
+            <td width='60' height='20' align='right'>{{ $total }}</td>
+            <td width='60' height='20' align='right'>{{ $total1 }} </td>
+            <td width='60' height='20' align='right'>{{ $total2 }}</td>
         </tr>
     @endforeach
 
@@ -67,23 +66,23 @@
     @endphp
 
     <tr>
-        <td colspan=2>&nbsp;</td>
-        <td width='130'>
+        <td width='70' height='20'>&nbsp;</td>
+        <td width='70' height='20'>&nbsp;</td>
+        <td width='200' height='20'>&nbsp;</td>
+        <td width='60' height='20'>
             <hr />
         </td>
-        <td width='130'>
+        <td width='60' height='20'>
             <hr />
         </td>
-        <td width='130'>
+        <td width='60' height='20'>
             <hr />
         </td>
     </tr>
     <tr>
-        <td width='25'>&nbsp;</td>
-        <td width='558'><b>TOTAL</b></td>
-        <td width='130' align='right'><b>{{ $ttotal }}</b></td>
-        <td width='130' align='right'><b>{{ $ttotal1 }}</b></td>
-        <td width='130' align='right'><b>{{ $ttotal2 }}</b></td>
+        <td colspan=3><b>TOTAL</b></td>
+        <td width='60' height='20' align='right'><b>{{ $ttotal }}</b></td>
+        <td width='60' height='20' align='right'><b>{{ $ttotal1 }}</b></td>
+        <td width='60' height='20' align='right'><b>{{ $ttotal2 }}</b></td>
     </tr>
 </table>
-@endforeach
