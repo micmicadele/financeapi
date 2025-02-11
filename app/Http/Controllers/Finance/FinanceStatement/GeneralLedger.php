@@ -9,6 +9,7 @@ use App\Models\Finance\DvCheck;
 use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\SJHead;
+use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Finance\tCrjBody;
 use App\Models\Finance\tCrjHead;
 use App\Models\Finance\Tdvbodydetail;
@@ -165,7 +166,6 @@ class GeneralLedger extends Controller
                     'message' => 'Error: ' . $e->getMessage(),
                 ]);
             }
-
         }
     }
     public function post(Request $request)
@@ -668,7 +668,6 @@ class GeneralLedger extends Controller
                     "debit" => 0,
                     "credit" => 0
                 ];
-
             } else {
                 if ($acctcode == "100 500-10" || $acctcode == "200 600-32" || $acctcode == "400 400-30") {
                     if ($acctcode == "100 500-10") {
@@ -708,7 +707,6 @@ class GeneralLedger extends Controller
                                 "credit" => $jl12
                             ];
                         }
-
                     }
                     if ($acctcode == "400 400-30") {
                         $sjhead = SJHead::where('brcode', $brcode)
@@ -729,7 +727,6 @@ class GeneralLedger extends Controller
                         }
                     }
                 }
-
             }
         }
 
@@ -916,7 +913,6 @@ class GeneralLedger extends Controller
                     "credit" => $cr,
                 ];
             }
-
         }
         if (empty($final_array)) {
             $final_array[] = [
@@ -959,8 +955,7 @@ class GeneralLedger extends Controller
             'header' => $header,
             'body' => $body,
             'download' => 'true'
-        ])->setPaper('folio', 'portrait');
-        ;
+        ])->setPaper('folio', 'portrait');;
 
         // Return PDF file for download
         return $pdf->stream('general-ledger-transaction.pdf');
@@ -1076,7 +1071,6 @@ class GeneralLedger extends Controller
                 if ($ifposted == 0) {
                     $isposted = 'no';
                 }
-
             }
 
             if ($isposted != 'yes') {
@@ -1302,7 +1296,6 @@ class GeneralLedger extends Controller
                     $header['brloc'] = $brloc;
                     $header['company'] = $company;
                     $header['address'] = $address;
-
                 }
             }
 
@@ -1521,7 +1514,6 @@ class GeneralLedger extends Controller
             )->setPaper('folio', 'portrait');
 
             return $pdf->stream($pdf_file);
-
         }
     }
     public function extractGLTrans($BrCode, $dateFrom, $dateTo)
@@ -1964,7 +1956,6 @@ class GeneralLedger extends Controller
             } else if ($subcode >= 1000) {
                 $disarray[10][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
             }
-
         }
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
@@ -1975,7 +1966,6 @@ class GeneralLedger extends Controller
         )->setPaper('folio', 'portrait');
 
         return $pdf->stream('general-ledger_' . $cutoffdate . ".pdf");
-
     }
 
     public function viewAnnual(Request $request)

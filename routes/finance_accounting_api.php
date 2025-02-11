@@ -13,6 +13,7 @@ use App\Http\Controllers\Finance\FinanceStatement\UGPController;
 use App\Http\Controllers\Finance\TrialBalance\TrialBalanceCtrl;
 use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetLiabilitiesCtrl;
 use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetScheduledCtrl;
+use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
@@ -183,5 +184,13 @@ Route::group(
                 Route::get('statement-of-fp/{brcode}/{start_period}/{end_period}/{disacctcode}', [BalanceSheetScheduledCtrl::class, 'generateBalanceSheetSchedule']);
             }
         );
+    }
+);
+
+Route::group(
+    ['prefix' => 'menu'],
+    function () {
+        Route::get('/user/{id}', [UsersController::class, 'UACShow']);
+        Route::post('/user/save', [UsersController::class, 'saveMenu']);
     }
 );

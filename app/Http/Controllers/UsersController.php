@@ -3,18 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Libraries\PIS\Employee;
 use App\Models\MenuUser;
+use App\Models\UserAccess;
 use App\Models\Users;
+use Illuminate\Http\Request;
 
 class UsersController extends Controller
 {
     //
-    //
     public function getUserInfo($id)
     {
-        $user = Users::select('users.*', 'tEmployee.Department')
-            ->where('tEmployee.EmpId', '=', $id)
-            ->join('pis.dbo.tEmployee', 'tEmployee.EmpID', 'users.EmpId')
+        $user = Users::select('users.*', 'PIS.dbo.tEmployee.Department')
+            ->join('PIS.dbo.tEmployee', 'PIS.dbo.tEmployee.EmpID', '=', 'users.EmpId')
+            ->where('PIS.dbo.tEmployee.EmpID', '=', $id)
             ->first();
 
         if ($user) {
@@ -36,6 +38,56 @@ class UsersController extends Controller
             return response()->json($menu);
         }
         return response()->json(['message' => 'User Not Found'], 400);
+    }
 
+    public function getEmployees()
+    {
+        $data = Employee::selectRaw("CONCAT(RTRIM(tEmployee.Lname), ', ',RTRIM(tEmployee.Fname), ' ',LEFT(tEmployee.Mname,1), '.') as wname, EmpID as empid")
+            ->where('eRem', '=', 'Active')
+            ->where('EmpID', '<', 4000)
+            ->orderBy('Lname', 'asc')
+            ->get();
+
+        return response()->json($data);
+    }
+
+    public function saveMenu(Request $request)
+    {
+        $request->validate([
+            'codes' => 'required',
+            'Employee' => 'required',
+        ]);
+
+        UserAccess::updateOrCreate(
+            ['emp_id' => $request->Employee],
+            [
+                'menu_id' => $request->codes,
+                'access_level' => $request?->user_access,
+                'modified_by' => $request->modified_by,
+            ]
+        );
+
+        return response()->json(['message' => 'You have successfully updated this user`s access.'], 200);
+    }
+
+    public function UACShow(string $empid)
+    {
+        $array = array();
+
+        $menu = UserAccess::select('*')->where('emp_id', '=', $empid)->first();
+
+        if (!empty($menu)) {
+            $codes = explode(",", $menu->menu_id);
+
+            foreach ($codes as $key => $value) {
+                array_push($array, ['code' => $value]);
+            }
+
+            array_push($array, ['code' => '000-01'], ['code' => '999-01']);
+
+            return response()->json($array);
+        }
+
+        return response()->json($array);
     }
 }
