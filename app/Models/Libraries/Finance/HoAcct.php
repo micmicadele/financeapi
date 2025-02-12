@@ -11,6 +11,15 @@ class HoAcct extends Model
 
     protected $connection = 'sqlsrv';
     protected $table = "tHoAcct";
+    protected $primaryKey = 'uid';
+
+    protected $fillable = [
+        'empid',
+        'brcode',
+        'brname',
+        'remarks',
+        'mainAccount',
+    ];
 
     public $timestamps = false;
 }

@@ -191,6 +191,7 @@ Route::group(
     ['prefix' => 'menu'],
     function () {
         Route::get('/user/{id}', [UsersController::class, 'UACShow']);
+        Route::get('/branch-access/{EmpID}', [UsersController::class, 'getAccountantAccess']);
         Route::post('/user/save', [UsersController::class, 'saveMenu']);
     }
 );

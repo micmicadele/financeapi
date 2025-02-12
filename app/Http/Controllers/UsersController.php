@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\MenuUser;
 use App\Models\UserAccess;
@@ -40,15 +41,13 @@ class UsersController extends Controller
         return response()->json(['message' => 'User Not Found'], 400);
     }
 
-    public function getEmployees()
+    public function getAccountantAccess($EmpID)
     {
-        $data = Employee::selectRaw("CONCAT(RTRIM(tEmployee.Lname), ', ',RTRIM(tEmployee.Fname), ' ',LEFT(tEmployee.Mname,1), '.') as wname, EmpID as empid")
-            ->where('eRem', '=', 'Active')
-            ->where('EmpID', '<', 4000)
-            ->orderBy('Lname', 'asc')
+        $branch_access = HoAcct::select('brcode')
+            ->where('empid', '=', $EmpID)
             ->get();
 
-        return response()->json($data);
+        return response()->json($branch_access);
     }
 
     public function saveMenu(Request $request)
