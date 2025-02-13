@@ -44,7 +44,7 @@ class LibrariesCtrl extends Controller
     public function getEmployees()
     {
         $employees = Employee::selectRaw("
-        CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as Wname,
+        CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
         EmpID
         ")
             ->where('eRem', '=', 'Active')
