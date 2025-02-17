@@ -9,8 +9,8 @@ class Employee extends Model
 {
     use HasFactory;
 
-    protected $table = "tEmployee";
     protected $connection = 'pis';
+    protected $table = "tEmployee";
 
     public $timestamps = false;
 }
