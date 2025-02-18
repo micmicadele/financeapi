@@ -31,7 +31,9 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => ''])
+    @include('Finance.components.page-footer', [
+        'footer_details' => $footer,
+    ])
     @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
 
     @php
@@ -62,10 +64,14 @@
                 $subgl_amount1c += $gl_amount4;
 
                 $subvariance1 = floatval($subbg_amount1 - $subgl_amount1);
-                $subpercentage1 = $subvariance1 == 0 ? 0 : floatval(($subvariance1 / $subbg_amount1) * 100);
+                $subpercentage1 =
+                    $subvariance1 == 0 || $subbg_amount1 == 0 ? 0 : floatval(($subvariance1 / $subbg_amount1) * 100);
 
                 $subvariance1a = floatval($subbg_amount1a - $subgl_amount1a);
-                $subpercentage1a = $subvariance1a == 0 ? 0 : floatval(($subvariance1a / $subbg_amount1a) * 100);
+                $subpercentage1a =
+                    $subvariance1a == 0 || $subbg_amount1a == 0
+                        ? 0
+                        : floatval(($subvariance1a / $subbg_amount1a) * 100);
             @endphp
 
             <tr>
