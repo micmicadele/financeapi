@@ -39,72 +39,86 @@ class GeneralLedger extends Controller
 {
     public function getChart(Request $request)
     {
-        $today = Carbon::today()->format("m/d/Y");
-        $rem = $request->userId . ' | ' . $today;
-        $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
+        try {
+            $today = Carbon::today()->format("m/d/Y");
+            $rem = $request->userId . ' | ' . $today;
+            $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
 
-        $request->validate([
-            "brcode" => "required",
-            "cutoffdate" => "required",
-        ]);
-
-        $posted = TFINGLTrans::where('brcode', $request->brcode)
-            ->whereDate('cutoffdate', '=', $cutoffdate)
-            ->select('posted')
-            ->first() ?? 0;
-
-        if ($posted > 0) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Record already posted!',
+            $request->validate([
+                "brcode" => "required",
+                "cutoffdate" => "required",
             ]);
-        }
 
-        $rsChart = LBCoa::select('acctcode', 'acctname')
-            ->distinct()
-            ->orderBy('acctcode')
-            ->get()
-            ->toArray();
-
-        foreach ($rsChart as &$row) {
-
-            $ledgerData = TFINGeneralLedger::where('acctcode', '=', trim($row['acctcode']))
+            $postedRecord = TFINGLTrans::where('brcode', $request->brcode)
                 ->whereDate('cutoffdate', '=', $cutoffdate)
-                ->where('brcode', '=', $request->brcode)
-                ->select('debit', 'credit', 'uid')
+                ->select('posted')
                 ->first();
 
-            $row['debit'] = number_format($ledgerData->debit ?? 0, 2, '.', '');
-            $row['credit'] = number_format($ledgerData->credit ?? 0, 2, '.', '');
-            $row['uid'] = $ledgerData->uid;
+            $posted = $postedRecord ? $postedRecord->posted : 0;
 
-            $count = TFINGeneralLedger::where('acctcode', '=', trim($row['acctcode']))
-                ->whereDate('cutoffdate', '=', $cutoffdate)
-                ->where('brcode', '=', $request->brcode)
-                ->count();
-            if ($count == 0) {
-                try {
+            if ($posted > 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Record already posted!',
+                ]);
+            }
+
+            $glData = [];
+            $rsChart = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
+                ->orderBy('acctcode')
+                ->distinct()
+                ->get();
+
+            foreach ($rsChart as &$row) {
+                $ledgerData = TFINGeneralLedger::where('acctcode', '=', trim($row->acctcode))
+                    ->whereDate('cutoffdate', '=', $cutoffdate)
+                    ->where('brcode', '=', $request->brcode)
+                    ->count('uid');
+
+                if (intval($ledgerData) > 0) {
+                    continue;
+                } else {
                     TFINGeneralLedger::create([
                         'brcode' => $request->brcode,
-                        'acctcode' => $row['acctcode'],
+                        'acctcode' => $row->acctcode,
                         'particulars' => '',
                         'cutoffdate' => $cutoffdate,
                         'remarks' => $rem,
                     ]);
-                } catch (QueryException $e) {
-                    return response()->json([
-                        'success' => false,
-                        'error' => $e->getMessage(),
-                    ]);
                 }
             }
-        }
 
-        return response()->json([
-            'message' => 'Chart data updated successfully',
-            'data' => $rsChart,
-        ], 200);
+            $getGLdata = TFINGeneralLedger::select('tfin_gl.uid', 'lbCoa.acctcode', 'lbCoa.acctname', 'particulars', 'debit', 'credit')
+                ->leftJoin('lbCoA', 'tfin_gl.acctcode', 'lbCoA.acctcode')
+                ->whereDate('cutoffdate', $cutoffdate)
+                ->where('tfin_gl.brcode', '=', $request->brcode)
+                ->orderBy('uid')
+                ->get();
+
+            if (count($getGLdata) > 0) {
+                foreach ($getGLdata as $row) {
+                    $acctname = str_replace("'", "`", $row->acctname);
+                    $particulars = trim($row->particulars);
+                    if ($particulars != '') {
+                        $acctname = "$acctname - $particulars";
+                    }
+
+                    array_push($glData, ['uid' => trim($row->uid), 'acctcode' => trim($row->acctcode), 'acctname' => $acctname, 'particulars' => $particulars, 'debit' => number_format((float)$row->debit, 2, '.', ''), 'credit' => number_format((float)$row->credit, 2, '.', '')]);
+                }
+            }
+
+            return response()->json([
+                'message' => 'Chart data updated successfully',
+                'data' => $glData,
+            ], 200);
+        } catch (QueryException $e) {
+            return response()->json([
+                'success' => false,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
+
 
     public function updateChart(Request $request)
     {
@@ -115,7 +129,6 @@ class GeneralLedger extends Controller
 
         if ($type == 'debit') {
             $value = $rowDetails['debit'];
-
             TFINGeneralLedger::where('brcode', $brcode)
                 ->where('acctcode', $rowDetails['acctcode'])
                 ->where('uid', $rowDetails['uid'])
@@ -139,13 +152,13 @@ class GeneralLedger extends Controller
     public function addChart(Request $request)
     {
         $today = Carbon::today()->format("m-d-Y");
-        $userid = $request['userId'];
+        $userid = $request->userId;
         $remarks = $userid . ' | ' . $today;
-        $acctcode = $request['accountCode'];
-        $particulars = $request['particulars'] ?? '';
-        $debit = $request['debit'];
-        $credit = $request['credit'];
-        $brcode = $request['brcode'];
+        $acctcode = $request->accountCode;
+        $particulars = $request->particulars ?? '';
+        $debit = $request->debit;
+        $credit = $request->credit;
+        $brcode = $request->brcode;
 
         if ($acctcode) {
             try {
@@ -155,16 +168,13 @@ class GeneralLedger extends Controller
                     'particulars' => $particulars,
                     'debit' => $debit,
                     'credit' => $credit,
-                    'cutoffdate' => $request['cutoffdate'],
+                    'cutoffdate' => $request->cutoffDate,
                     'remarks' => $remarks,
                 ]);
-                return response()->json(['message' => 'Added new chart successfully!']);
-            } catch (QueryException $e) {
+                return response()->json(['message' => 'Added new chart successfully!'], 200);
+            } catch (\Exception $e) {
                 DB::rollBack();
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error: ' . $e->getMessage(),
-                ]);
+                return response()->json(['message' => 'Error: ' . $e->getMessage()], 404);
             }
         }
     }
@@ -609,8 +619,8 @@ class GeneralLedger extends Controller
 
 
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
-        $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
-
+        $header['branch_details'] = $libraries->getBranchDetails($request->brcode)->getData();
+        // return  $header;
         return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
             'header' => $header,
             'body' => $final_array,
@@ -1958,7 +1968,7 @@ class GeneralLedger extends Controller
             }
         }
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
-        $header['branch_details'] = $libraries->getBranchDetails($brcode);
+        $header['branch_details'] = $libraries->getBranchDetails($brcode)->getData();
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-balance',
@@ -2090,7 +2100,7 @@ class GeneralLedger extends Controller
         $header['dateFrom'] = 'Date From: ' . $dateFrom;
         $header['dateTo'] = 'Date To: ' . $dateTo;
         $header['unposted'] = $unposted;
-        $header['branch_details'] = $libraries->getBranchDetails($brcode);
+        $header['branch_details'] = $libraries->getBranchDetails($brcode)->getData();
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.GeneralLedger.annual-general-ledger',
@@ -2099,7 +2109,7 @@ class GeneralLedger extends Controller
 
         return $pdf->stream('annual-general-ledger-year_' . $request->yearFrom . ".pdf");
     }
-    public function getBrach($brcode, $empid)
+    public function getBranch($brcode, $empid)
     {
 
         function checker($data)
@@ -2109,14 +2119,16 @@ class GeneralLedger extends Controller
             }
             return response()->json(['message' => 'No Record Found!'], 400);
         }
+
+        // Commented this function to reach the conditions under it - aira
         //Branch Gardens only
-        $branch = LBBranch::select('brcode', 'brloc')
-            ->where('Company', 'EGMPC')
-            ->get();
-        return checker($branch);
+        // $branch = LBBranch::select('brcode', 'brloc')
+        //     ->where('Company', 'EGMPC')
+        //     ->get();
+        // return checker($branch);
 
         if ($empid == 168) {
-            $branch = LBBranch::select('brcode', 'brloc')
+            $branch = LBBranch::select(DB::RAW('RTRIM(brcode) as brcode'), DB::RAW('RTRIM(brloc) as brloc'))
                 ->whereIn('brcode', ['004', '019'])
                 ->where('Company', 'EGMPC')
                 ->get();
@@ -2124,20 +2136,17 @@ class GeneralLedger extends Controller
             return checker($branch);
         } else {
             if ($brcode == "001") {
-                $branch = HoAcct::select('brcode', 'brname as brloc')
+                $branch = HoAcct::select(DB::RAW('RTRIM(brcode) as brcode'), 'brname as brloc')
                     ->where('empid', $empid)
-                    ->where('Company', 'EGMPC')
                     ->orderBy('brname', 'asc')
                     ->get();
-
-                return checker($branch);
             } else {
-                $branch = LBBranch::select('brcode', 'brloc')
+                $branch = LBBranch::select(DB::RAW('RTRIM(brcode) as brcode'), 'brloc')
                     ->where('brcode', $brcode)
                     ->where('Company', 'EGMPC')
                     ->get();
-                return checker($branch);
             }
+            return checker($branch);
         }
     }
 }

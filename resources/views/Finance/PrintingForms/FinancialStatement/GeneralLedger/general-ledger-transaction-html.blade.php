@@ -163,7 +163,7 @@
     @endif
 
     <div class="header-info">
-        <h4>{{ $header['branch_details']['BrLoc'] }}</h4>
+        <h4>{{ $header['branch_details']->BrLoc }}</h4>
         <h4>{{ $header['cut_off_date'] }}</h4>
     </div>
 
