@@ -18,7 +18,7 @@ use App\Models\Finance\RecallContract;
 use App\Models\Finance\SJHead;
 use App\Models\Finance\SJLot;
 use App\Models\Finance\SJTriv;
-use App\Models\Libraries\PIS\HoAcct;
+use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;

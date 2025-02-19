@@ -10,6 +10,36 @@ class tJvDvHead extends Model
     use HasFactory;
     protected $table = 'tjvdvhead';
     protected $connection = 'sqlsrv';
-
+    protected $fillable = [
+        "brcode",
+        "jvnumber",
+        "bookdate",
+        "jvdate",
+        "particulars",
+        "dvnumber",
+        "dvamount",
+        "rrfnumber",
+        "dmnumber",
+        "cancelled",
+        "posted",
+        "canceldate",
+        "bank",
+        "acctno",
+        "checkno",
+        "preparedby",
+        "checkedby",
+        "approvedby",
+        "encoded",
+        "edited",
+        "remarks",
+        "dvbrcode",
+        "transtype",
+        "canceldv",
+        "prevjv",
+        "temporaryjv",
+        "referenceDoc",
+        "referenceNo",
+        "supplier"
+    ];
     public $timestamps = false;
 }

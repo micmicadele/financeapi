@@ -9,9 +9,8 @@ class LBBranch extends Model
 {
     use HasFactory;
 
-    protected $table = "lbBranch";
-
     protected $connection = 'pis';
+    protected $table = "lbBranch";
     protected $primaryKey = 'BrCode';
     protected $keyType = 'string'; // Set key type to string
 

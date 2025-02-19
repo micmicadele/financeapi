@@ -3,17 +3,17 @@
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11_09182018;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
-use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl_bak1;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
-use App\Http\Controllers\Finance\CRM\Printing\CRMPrint3Ctrl;
-use App\Http\Controllers\Finance\CRM\Printing\CRMSummaryPrintCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\FinancialPositionCtr;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedger;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
 use App\Http\Controllers\Finance\FinanceStatement\UGPController;
 use App\Http\Controllers\Finance\TrialBalance\TrialBalanceCtrl;
+use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetLiabilitiesCtrl;
+use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetScheduledCtrl;
+use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 
 // Route::group(
@@ -93,6 +93,8 @@ Route::group(['prefix' => 'fs'], function () {
     // Route::get('/income_statement/print/{brcode}/{acctcode}/{cutoffdate}', [StatementOfIncome::class, 'printData']);
 
     Route::group(['prefix' => 'tb'], function () {
+        Route::get('/print', [TrialBalanceCtrl::class, 'printTrialBalance']);
+
         Route::post('/post', [TrialBalanceCtrl::class, 'postTB']);
         Route::post('/egmpc/extract/1', [TrialBalanceCtrl::class, 'EgmpcTrialBalance']);
         Route::post('/egmpc/extract/2', [TrialBalanceCtrl::class, 'EgmpcTrialBalance2']);
@@ -131,6 +133,8 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/openGLTransRef', [GeneralLedger::class, 'openGLTransRef']);
     Route::post('/openJvDvPrint', [GeneralLedger::class, 'jvDvPrint']);
     Route::post('/downloadGLTrans', [GeneralLedger::class, 'downloadGLTrans']);
+    Route::post('/updateChart', [GeneralLedger::class, 'updateChart']);
+    Route::post('/addChart', [GeneralLedger::class, 'addChart']);
 
     //Get Brach
     Route::get('/branch/{brcode}/{empid}', [GeneralLedger::class, 'getBrach']);
@@ -165,10 +169,29 @@ Route::group(
     function () {
 
         Route::group(
-            ['prefix' => 'prints'],
+            ['prefix' => 'liabilities'],
             function () {
-                Route::get('test', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+                Route::get('statement-of-fp/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilites']);
+                Route::get('before-closing/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitesBeforeClosing']);
+                Route::get('after-closing/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitiesAfterClosing']);
+                Route::get('consolidated/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitiesConsolidated']);
             }
         );
+
+        Route::group(
+            ['prefix' => 'scheduled'],
+            function () {
+                Route::get('statement-of-fp/{brcode}/{start_period}/{end_period}/{disacctcode}', [BalanceSheetScheduledCtrl::class, 'generateBalanceSheetSchedule']);
+            }
+        );
+    }
+);
+
+Route::group(
+    ['prefix' => 'menu'],
+    function () {
+        Route::get('/user/{id}', [UsersController::class, 'UACShow']);
+        Route::get('/branch-access/{EmpID}', [UsersController::class, 'getAccountantAccess']);
+        Route::post('/user/save', [UsersController::class, 'saveMenu']);
     }
 );

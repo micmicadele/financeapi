@@ -57,7 +57,7 @@
             $total_count = count($body);
         @endphp
 
-        <table style="font-size:11px; position:relative; width:80%; height:7mm; top:25mm; color:#222;">
+        <table style="font-size:11px; position:relative; width:80%; height:7mm; top:33mm; color:#222;">
             @if (count($body) > 0)
                 @php
                     $cntr = 1;
@@ -112,15 +112,29 @@
                             @endphp
                         @endif
 
-                        @if ($row_count >= 48 && $row_count != 48)
+                        @if ($row_count >= 50 && $row_count != 49)
                             @include(
                                 'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
                                 ['header' => $header, 'transaction' => $transactionCount]
                             )
-                            @php                $row_count = 0; @endphp
+                            @php                $row_count = 1; @endphp
                         @endif
                     @endforeach
-
+                    <tr>
+                        <td colspan="2">&nbsp;</td>
+                        <td align="right"><b>Sub Total:</b></td>
+                        <td align="right"><b>{{ number_format($subdebit, 2) }}</b></td>
+                        <td align="right"><b>{{ number_format($subcredit, 2) }}</b></td>
+                        @if ($row_count > 48 && $total_count)
+                            @include(
+                                'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
+                                ['header' => $header, 'transaction' => $transactionCount]
+                            )
+                            @php
+                                $row_count = 1;
+                            @endphp
+                        @endif
+                    </tr>
                     @php
                         $tdebit += $subdebit;
                         $tcredit += $subcredit;
@@ -129,47 +143,20 @@
                     @if ($y != 0)
                         <tr>
                             <td colspan="3">&nbsp;</td>
-                            <td>
-                                <hr />
-                            </td>
-                            <td>
-                                <hr />
-                            </td>
                         <tr>
-                        <tr>
-                            <td colspan="2">&nbsp;</td>
-                            <td align="right"><b>Sub Total:</b></td>
-                            <td align="right"><b>{{ number_format($subdebit, 2) }}</b></td>
-                            <td align="right"><b>{{ number_format($subcredit, 2) }}</b></td>
-                            @if ($row_count > 48 && $total_count)
-                                @include(
-                                    'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
-                                    ['header' => $header, 'transaction' => $transactionCount]
-                                )
-                                @php                $row_count = 0; @endphp
-                            @endif
-                        </tr>
-                        <tr>
-                            <td colspan="5">&nbsp;</td>
-                        </tr>
                     @endif
                 @endfor
-
             @endif
             <tr>
-                <td colspan="3">&nbsp;</td>
-                <td align="right">Total : <b>{{ number_format($tdebit, 2) }}</b></td>
-                <td align="right">Total : <b>{{ number_format($tcredit, 2) }}</b></td>
-            </tr>
-            <tr>
-                <td colspan="3"></td>
-                <td colspan="2">
-                    <hr>
+                <td colspan="3" align="right"><b>Total:</b></td>
+                <td colspan="3" align="right">
+                    <b
+                        style="margin-right: 20px;">{{ number_format($tdebit, 2) }}</b><b>{{ number_format($tcredit, 2) }}</b>
                 </td>
             </tr>
         </table>
         @php
-            $row_count = 0;
+            $row_count = 1;
         @endphp
         @include('Finance.components.page-footer', ['footer_details' => []])
     </page>
