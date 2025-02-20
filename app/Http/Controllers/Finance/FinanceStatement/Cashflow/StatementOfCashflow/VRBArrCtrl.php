@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\FinanceStatement\Cashflow;
+namespace App\Http\Controllers\Finance\FinanceStatement\Cashflow\StatementOfCashflow;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\CRJHead;
