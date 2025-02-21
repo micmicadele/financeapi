@@ -9,7 +9,8 @@ class DVHead extends Model
 {
     use HasFactory;
 
-    protected $table = 'tDVHead';
     protected $connection = 'sqlsrv';
+    protected $table = 'tDVHead';
+
     public $timestamps = false;
 }
