@@ -59,7 +59,7 @@ class LibrariesCtrl extends Controller
     {
         $branch_details = LBBranch::find($br_code);
 
-        return response()->json($branch_details);
+        return $branch_details;
     }
 
     public function getAccountDetails(string $account_code)
