@@ -8,9 +8,21 @@ use Illuminate\Database\Eloquent\Model;
 class LBCoa extends Model
 {
     use HasFactory;
-    protected $table = "lbCoA";
-    // protected $primaryKey = 'acctcode';
+
     protected $connection = 'sqlsrv';
+    protected $table = "lbCoA";
+    protected $primaryKey = 'acctcode';
+
+    protected $fillable = [
+        'acctcode',
+        'acctname',
+        'banktype',
+        'accttype',
+        'remarks',
+        'brcode',
+        'bookcode',
+        'status'
+    ];
 
     public $timestamps = false;
 

@@ -1,9 +1,9 @@
 <header>
     @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-header')
 
-    <table class="w-full border-spacing-none border my-xs" style="font-size: 12px">
+    <table class="w-full border-spacing-none border my-xs text-sm">
         <tr>
-            <th class="border" width="20%" rowspan="3">PARTICULARS</th>
+            <th class="border" width="20%" colspan="2" rowspan="3">PARTICULARS</th>
             <th class="border" colspan="4">THIS MONTH</th>
             <th class="border" colspan="4">YEAR TO DATE</th>
             <th class="border" colspan="2">{{ $header->previousyear }} ACTUAL</th>

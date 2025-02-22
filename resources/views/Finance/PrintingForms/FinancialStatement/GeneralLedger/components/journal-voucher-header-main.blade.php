@@ -5,22 +5,29 @@
             <tr>
                 <td colspan="4" class="no-border">
                     <!-- Header Section -->
-                    <div>
-                        <h2 class="highlight-header"><b>JOURNAL VOUCHER</b></h2>
-                        <div class="header-logo">
-                            <img src="eg_logo.png" alt="Logo" />
-                        </div>
-                        <div class="header-refno">
-                            <h2><strong>No. {{ $data['jvnumber'] }}</strong></h2>
-                        </div>
-
-                        <div style="position:absolute; top: 81px; left: 241px; font-size: 24px; color:black;">
-                            <b><strong>{{ strtoupper($header['brloc']) }}</strong></b><br />
-                        </div>
-                        <div style="position:absolute; top: 101px; left: 50px;  font-size: 24px;">
-                            <p class="branch-address">{{ strtoupper($header['address']) }}</p>
-                        </div>
+                    <div
+                        style="position:absolute; width:15mm; height:8mm; left:0mm; top:10mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
                     </div>
+
+                    <div
+                        style='text-align:left; position:absolute; width:187mm; height:8mm; left:16mm; top:10mm; background:#E3E3E3; font-size:24px; '>
+                        <b>JOURNAL VOUCHER</b>
+                    </div>
+
+                    <div class="header-logo">
+                        <img src="eg_logo.png" alt="Logo" />
+                    </div>
+                    <div class="header-refno">
+                        <h2><strong>No. {{ $data['jvnumber'] }}</strong></h2>
+                    </div>
+
+                    <div style="position:absolute; top: 81px; left: 241px; font-size: 24px; color:black;">
+                        <b><strong>{{ strtoupper($header['brloc']) }}</strong></b><br />
+                    </div>
+                    <div style="position:absolute; top: 101px; left: 50px;  font-size: 24px;">
+                        <p class="branch-address">{{ strtoupper($header['address']) }}</p>
+                    </div>
+
 
                     <!-- Header Details -->
                     <table

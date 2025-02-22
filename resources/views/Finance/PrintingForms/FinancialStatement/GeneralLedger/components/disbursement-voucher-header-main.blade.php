@@ -5,8 +5,15 @@
             <tr>
                 <td colspan="4" class="no-border">
                     <!-- Header Section -->
+                    <div
+                        style="position:absolute; width:15mm; height:8mm; left:0mm; top:10mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
+                    </div>
+
+                    <div
+                        style='text-align:left; position:absolute; width:187mm; height:8mm; left:16mm; top:10mm; background:#E3E3E3; font-size:24px; '>
+                        <b>DISBURSEMENT VOUCHER</b></h2>
+                    </div>
                     <div>
-                        <h2 class="highlight-header"><b>DISBURSEMENT VOUCHER</b></h2>
                         <div class="header-logo">
                             <img src="eg_logo.png" alt="Logo" />
                         </div>
