@@ -7,7 +7,6 @@ use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\LBCoa;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class JVArrCtrl extends Controller
@@ -28,8 +27,6 @@ class JVArrCtrl extends Controller
 
     public function getJVDetails($brcode, $date_periods, $key)
     {
-        $start_date = $key . 'start_period';
-        $end_date = $key . 'end_period';
 
         $jv_data = $this->getJVData($brcode, $date_periods, $key);
         $cash_coa = $this->fetchCashAccount($brcode);
