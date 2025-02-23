@@ -20,6 +20,7 @@ class CRJPrinting11_09182018 extends Controller
     public function CRJPrinting11_09182018($wc_empid, $wc_brcode, $brcode, $start_period, $end_period)
     {
         set_time_limit(0);
+        ini_set('memory_limit', '10G');
 
         $myid = trim($wc_empid);
         $mybr = trim($wc_brcode);
@@ -447,6 +448,7 @@ class CRJPrinting11_09182018 extends Controller
 
             // JV #1 = REALIZATION OF GPR
             $gpr_details = (object) [
+                'lot' => $total_gpr_lot,
                 'plan' => $total_gpr_plan,
                 'output' => $total_output,
             ];
@@ -802,15 +804,16 @@ class CRJPrinting11_09182018 extends Controller
 
     public function createJournalVoucher($brcode, $start_period, $end_period, $jvno, $remarks, $gpr_details, $ugp_details, $summary_details)
     {
+        $entries = array();
         $jvno1 = $jvno . "-01";
         $jvno3 = $jvno . "-03";
 
-        CRJjvEntry::where('brcode', $brcode)
-            ->where('bookcode', $brcode)
-            ->where('expansion', 0)
-            ->where('date1', $start_period)
-            ->where('date2', $end_period)
-            ->delete();
+        // CRJjvEntry::where('brcode', $brcode)
+        //     ->where('bookcode', $brcode)
+        //     ->where('expansion', 0)
+        //     ->where('date1', $start_period)
+        //     ->where('date2', $end_period)
+        //     ->delete();
 
         if ($gpr_details->lot > 0 || $gpr_details->plan > 0) {
             $jvno1 = $jvno . "-01";
@@ -831,7 +834,8 @@ class CRJPrinting11_09182018 extends Controller
                 'remarks' => $remarks,
             ];
 
-            CRJjvEntry::create($data);
+            array_push($entries, $data);
+            // CRJjvEntry::create($data);
         }
 
         if ($gpr_details->plan > 0) {
@@ -849,7 +853,8 @@ class CRJPrinting11_09182018 extends Controller
                 'remarks' => $remarks,
             ];
 
-            CRJjvEntry::create($data);
+            array_push($entries, $data);
+            // CRJjvEntry::create($data);
         }
 
         if ($gpr_details->lot > 0 || $gpr_details->plan > 0) {
@@ -868,7 +873,8 @@ class CRJPrinting11_09182018 extends Controller
                     'remarks' => $remarks,
                 ];
 
-                CRJjvEntry::create($data);
+                array_push($entries, $data);
+                // CRJjvEntry::create($data);
             }
 
             if ($gpr_details->plan > 0) {
@@ -887,7 +893,8 @@ class CRJPrinting11_09182018 extends Controller
                     'remarks' => $remarks,
                 ];
 
-                CRJjvEntry::create($data);
+                array_push($entries, $data);
+                // CRJjvEntry::create($data);
             }
         }
 
@@ -908,7 +915,8 @@ class CRJPrinting11_09182018 extends Controller
                     'remarks' => (string) $ugp_details->vat_disc,
                 ];
 
-                CRJjvEntry::create($data);
+                array_push($entries, $data);
+                // CRJjvEntry::create($data);
             }
 
             if ($gpr_details->ugp_plan > 0) {
@@ -926,7 +934,8 @@ class CRJPrinting11_09182018 extends Controller
                     'remarks' => (string) $gpr_details->vat_disc,
                 ];
 
-                CRJjvEntry::create($data);
+                array_push($entries, $data);
+                // CRJjvEntry::create($data);
             }
         }
 
@@ -945,7 +954,8 @@ class CRJPrinting11_09182018 extends Controller
                 'remarks' => $remarks,
             ];
 
-            CRJjvEntry::create($data);
+            array_push($entries, $data);
+            // CRJjvEntry::create($data);
         }
 
         if ($summary_details->output > 0) {
@@ -963,7 +973,8 @@ class CRJPrinting11_09182018 extends Controller
                 'remarks' => $remarks,
             ];
 
-            CRJjvEntry::create($data);
+            array_push($entries, $data);
+            // CRJjvEntry::create($data);
         }
     }
 
