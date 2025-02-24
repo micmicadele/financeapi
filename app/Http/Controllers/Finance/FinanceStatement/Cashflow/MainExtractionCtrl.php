@@ -7,8 +7,6 @@ use App\Http\Controllers\Finance\FinanceStatement\Cashflow\StatementOfCashflow\C
 use App\Http\Controllers\Finance\FinanceStatement\Cashflow\StatementOfCashflow\CRJArrayCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\Cashflow\StatementOfCashflow\DVArrCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\Cashflow\StatementOfCashflow\JVArrCtrl;
-use App\Models\Libraries\Finance\LBCoa;
-use Illuminate\Http\Request;
 
 class MainExtractionCtrl extends Controller
 {
@@ -49,5 +47,22 @@ class MainExtractionCtrl extends Controller
         return $data;
     }
 
-    public function cashFlow() {}
+    public function cashFlow()
+    {
+        set_time_limit(0);
+
+        $data = [];
+
+        $params = (object) [
+            'branch_code' => '011',
+            'start_period' => '2024-06-01',
+            'end_period' => '2024-12-01',
+            'prev_start_period' => '2023-01-01',
+            'prev_end_period' => '2023-12-31',
+        ];
+
+
+
+        return $data;
+    }
 }

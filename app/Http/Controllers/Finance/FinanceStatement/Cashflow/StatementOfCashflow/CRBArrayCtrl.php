@@ -5,9 +5,7 @@ namespace App\Http\Controllers\Finance\FinanceStatement\Cashflow\StatementOfCash
 use App\Http\Controllers\Controller;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVBodyDetail;
-use App\Models\Finance\Tdvbodydetail;
 use App\Models\Treasury\DVCheckData;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CRBArrayCtrl extends Controller
