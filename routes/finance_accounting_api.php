@@ -138,7 +138,7 @@ Route::group(['prefix' => 'fs'], function () {
     Route::post('/addChart', [GeneralLedger::class, 'addChart']);
 
     //Get Brach
-    Route::get('/branch/{brcode}/{empid}', [GeneralLedger::class, 'getBrach']);
+    Route::get('/branch/{brcode}/{empid}', [GeneralLedger::class, 'getBranch']);
 });
 
 Route::group(
