@@ -91,4 +91,9 @@ class UtilitiesCtrl extends Controller
         return response()->json(['message' => "NOTICE: No data found!"], 400);
     }
 
+    public function hasValue($arr, $key, $input)
+    {
+        // Check if array has value of
+        return count(array_filter($arr, fn($obj) => $obj[$key] == $input)) > 0;
+    }
 }
