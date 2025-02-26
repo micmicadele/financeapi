@@ -113,6 +113,10 @@
         font-family: DejaVu Sans, sans-serif;
     }
 
+    .pt-xs {
+        padding-top: 8px;
+    }
+
     .pt-md {
         padding-top: 1rem
     }
@@ -142,6 +146,10 @@
 
     .text-center {
         text-align: center;
+    }
+
+    .text-justify {
+        text-align: justify;
     }
 
     .text-md {
