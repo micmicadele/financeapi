@@ -55,7 +55,7 @@
         @endphp
 
         <tr>
-            <td width='180' align='left'>&nbsp;&nbsp;{{ $acctname }}</td>
+            <td width='200' align='left'>&nbsp;&nbsp;{{ $acctname }}</td>
             <td width='145' align='right'>{{ $total }}</td>
             <td width='100' align='right'>{{ $total1 }} </td>
             <td width='100' align='right'>{{ $total2 }}</td>
@@ -114,9 +114,9 @@
         @endphp
         <tr>
             <td width='145' align='left'> &nbsp;&nbsp;{{ $acctname }}</td>
-            <td width='145' align='right'> {{ $total }}</td>
-            <td width='100' align='right'> {{ $total1 }}</td>
-            <td width='100' align='right'> {{ $total2 }}</td>
+            <td width='125' align='right'> {{ $total }}</td>
+            <td width='125' align='right'> {{ $total1 }}</td>
+            <td width='125' align='right'> {{ $total2 }}</td>
         </tr>
     @endforeach
 
@@ -146,21 +146,21 @@
 
     <tr>
         <td>&nbsp;</td>
-        <td width='145'>
+        <td width='125'>
             <hr />
         </td>
-        <td width='100'>
+        <td width='125'>
             <hr />
         </td>
-        <td width='100'>
+        <td width='125'>
             <hr />
         </td>
     </tr>
     <tr>
         <td width='185'><b>TOTAL</b></td>
-        <td width='145' align='right'><b> {{ $ttotal }}</b></td>
-        <td width='100' align='right'><b> {{ $ttotal1 }}</b></td>
-        <td width='100' align='right'><b> {{ $ttotal2 }}</b></td>
+        <td width='125' align='right'><b> {{ $ttotal }}</b></td>
+        <td width='125' align='right'><b> {{ $ttotal1 }}</b></td>
+        <td width='125' align='right'><b> {{ $ttotal2 }}</b></td>
     </tr>
 
     @php
@@ -195,10 +195,10 @@
         <td colspan=4>&nbsp;</td>
     </tr>
     <tr>
-        <td width='180' align='left'><b>&nbsp;GROSS CASH ON HAND AND IN BANKS</b></td>
-        <td width='145' align='right'><b> {{ $GCHB }}</b></td>
-        <td width='100' align='right'><b> {{ $GCHB1 }}</b></td>
-        <td width='100' align='right'><b> {{ $GCHB2 }}</b></td>
+        <td width='200' align='left'><b>&nbsp;GROSS CASH ON HAND AND IN BANKS</b></td>
+        <td width='125' align='right'><b> {{ $GCHB }}</b></td>
+        <td width='125' align='right'><b> {{ $GCHB1 }}</b></td>
+        <td width='125' align='right'><b> {{ $GCHB2 }}</b></td>
     </tr>
 
     @php

@@ -1,10 +1,9 @@
-<table cellspacing='0' cellpadding='0' style='font-size:10px;'>
-    <tr>
-        <td colspan=5><b></b></td>
-    </tr>
-    <tr>
-        <td colspan=5>&nbsp;</td>
-    </tr>
+<table border=1 style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+    @php
+        $tempareaid = '';
+        $ttotal = $ttotal1 = $ttotal2 = 0;
+        $xprint_total = $xprint_total1 = $xprint_total2 = 0;
+    @endphp
 
     @foreach ($disarray as $row)
         @php
@@ -40,11 +39,10 @@
         @endphp
 
         <tr>
-            <td width='25'>&nbsp;</td>
-            <td width='558'>{{ $acctname }}</td>
-            <td width='130' align='right'>{{ $total }}</td>
-            <td width='130' align='right'>{{ $total1 }} </td>
-            <td width='130' align='right'>{{ $total2 }}</td>
+            <td width='180'>{{ $acctname }}</td>
+            <td width='145' align='right'>{{ $total }}</td>
+            <td width='100' align='right'>{{ $total1 }} </td>
+            <td width='100' align='right'>{{ $total2 }}</td>
         </tr>
     @endforeach
 
@@ -67,22 +65,21 @@
     @endphp
 
     <tr>
-        <td colspan=2>&nbsp;</td>
-        <td width='130'>
+        <td width='180'>&nbsp;</td>
+        <td width='145'>
             <hr />
         </td>
-        <td width='130'>
+        <td width='100'>
             <hr />
         </td>
-        <td width='130'>
+        <td width='100'>
             <hr />
         </td>
     </tr>
     <tr>
-        <td width='25'>&nbsp;</td>
-        <td width='558'><b>TOTAL</b></td>
-        <td width='130' align='right'><b>{{ $ttotal }}</b></td>
-        <td width='130' align='right'><b>{{ $ttotal1 }}</b></td>
-        <td width='130' align='right'><b>{{ $ttotal2 }}</b></td>
+        <td width='180'><b>TOTAL</b></td>
+        <td width='145' align='right'><b>{{ $ttotal }}</b></td>
+        <td width='100' align='right'><b>{{ $ttotal1 }}</b></td>
+        <td width='100' align='right'><b>{{ $ttotal2 }}</b></td>
     </tr>
 </table>

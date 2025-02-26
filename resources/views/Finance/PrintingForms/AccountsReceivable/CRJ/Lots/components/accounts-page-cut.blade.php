@@ -32,4 +32,4 @@
 
 </div>
 
-<table border=1 style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:12mm; ">
+<table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:12mm; ">
