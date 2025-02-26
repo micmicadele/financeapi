@@ -152,12 +152,12 @@
                 <td colspan="5">&nbsp;</td>
             </tr>
             <tr>
-                <td class="text-right">TOTAL</td>
-                <td class="text-right border-top border-bottom">{{ number_format($subgl_amount2, 2) }}</td>
-                <td class="text-right border-top border-bottom">
+                <td class="text-right font-bold">TOTAL</td>
+                <td class="text-right font-bold border-top border-bottom">{{ number_format($subgl_amount2, 2) }}</td>
+                <td class="text-right font-bold border-top border-bottom">
                     {{ number_format(($subgl_amount2 / $totalIOMonth) * 100, 2) }} %</td>
-                <td class="text-right border-top border-bottom">{{ number_format($subgl_amount2a, 2) }}</td>
-                <td class="text-right border-top border-bottom">
+                <td class="text-right font-bold border-top border-bottom">{{ number_format($subgl_amount2a, 2) }}</td>
+                <td class="text-right font-bold border-top border-bottom">
                     {{ number_format(($subgl_amount2a / $totalIOYear) * 100, 2) }} %</td>
             </tr>
 
@@ -169,12 +169,12 @@
             </tr>
 
             <tr>
-                <td class="text-right">NET INTERMENT INCOME</td>
-                <td class="text-right border-bottom-double">{{ number_format($totalIOMonth - $subgl_amount2, 2) }}</td>
-                <td class="text-right border-bottom-double">
+                <td class="text-right font-bold">NET INTERMENT INCOME</td>
+                <td class="text-right font-bold border-bottom-double">{{ number_format($totalIOMonth - $subgl_amount2, 2) }}</td>
+                <td class="text-right font-bold border-bottom-double">
                     {{ number_format((($totalIOMonth - $subgl_amount2) / $totalIOMonth) * 100, 2) }}</td>
-                <td class="text-right border-bottom-double">{{ number_format($totalIOYear - $subgl_amount2a, 2) }}</td>
-                <td class="text-right border-bottom-double">
+                <td class="text-right font-bold border-bottom-double">{{ number_format($totalIOYear - $subgl_amount2a, 2) }}</td>
+                <td class="text-right font-bold border-bottom-double">
                     {{ number_format((($totalIOYear - $subgl_amount2a) / $totalIOYear) * 100, 2) }}</td>
             </tr>
         @endif
