@@ -25,6 +25,9 @@ class CRJprinting1Ctrl extends Controller
 {
     public function crjprint1_pdf($brcode, $date_from, $date_to)
     {
+        set_time_limit(0);
+        ini_set('memory_limit', '10G');
+
         // return $brcode;
         $libraries = new LibrariesCtrl();
         $date_helper = new DateHelperCtrl();
@@ -859,16 +862,16 @@ class CRJprinting1Ctrl extends Controller
         //     ->get();
         // return $details;
         $rs = CRJLotDetail::select(
-                DB::raw('max(fin_tbl_crjlot_detail.orsource) as orsource'),
-                DB::raw('max(fin_tbl_crjlot_detail.areaid) as areaid'),
-                DB::raw('max(fin_tbl_crjlot_detail.areaname) as areaname'),
-                DB::raw('max(fin_tbl_crjlot_detail.contractyear) as contractyear'),
-                DB::raw('max(fin_tbl_crjhead.ordate) as ordate'),
-                // 'fin_tbl_crjlot_detail.areaid',
-                // 'fin_tbl_crjlot_detail.areaname',
-                // 'fin_tbl_crjlot_detail.contractyear',
-                // 'fin_tbl_crjhead.ordate'
-            )
+            DB::raw('max(fin_tbl_crjlot_detail.orsource) as orsource'),
+            DB::raw('max(fin_tbl_crjlot_detail.areaid) as areaid'),
+            DB::raw('max(fin_tbl_crjlot_detail.areaname) as areaname'),
+            DB::raw('max(fin_tbl_crjlot_detail.contractyear) as contractyear'),
+            DB::raw('max(fin_tbl_crjhead.ordate) as ordate'),
+            // 'fin_tbl_crjlot_detail.areaid',
+            // 'fin_tbl_crjlot_detail.areaname',
+            // 'fin_tbl_crjlot_detail.contractyear',
+            // 'fin_tbl_crjhead.ordate'
+        )
             ->distinct()
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->where('fin_tbl_crjlot_detail.brcode', $brcode)

@@ -4,6 +4,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11_09182018;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
+use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting2Ctrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\FinancialPositionCtr;
@@ -150,15 +151,17 @@ Route::group(
         Route::post('/crjprint', [CashReceiptsJournalCtrl::class, 'crjprint']);
 
         Route::get('/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_data']); //crjprint1
-        Route::get('/print/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_pdf']); //crjprint1
 
         Route::group(
-            ['prefix' => 'prints'],
+            ['prefix' => 'print'],
             function () {
+                Route::get('/crjprint1/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_pdf']); //crjprint1
+                // Route::get('/crjprint2/{brcode}/{date_from}/{date_to}', [CRJPrinting2Ctrl::class, 'printCRJPrint2']); //crjprint1
                 // IF BRANCH CODE ARE 002, 004, 011
-                Route::get('lots/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+                Route::get('crjprint11/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+                // Route::get('crjprint1_expand/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrintingExpand']);
                 // ELSE
-                Route::get('lots-1/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
+                Route::get('crjprint11_09182018/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
             }
         );
     }

@@ -815,6 +815,7 @@ class CRJPrinting11Ctrl extends Controller
         ksort($jv_info);
 
         // return $orsource_data;
+        // return $jv_info;
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
