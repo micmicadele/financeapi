@@ -26,6 +26,7 @@ class BalanceSheetScheduledCtrl extends Controller
     public function generateBalanceSheetSchedule($brcode, $start_period, $end_period, $disacctcode)
     {
         set_time_limit(0);
+        ini_set('memory_limit', '10G');
 
         $currentyear = date('Y', strtotime($start_period));
         $previousyear = date('Y', strtotime('-1 year', strtotime($start_period)));
@@ -126,6 +127,7 @@ class BalanceSheetScheduledCtrl extends Controller
                 $this->advancesToHOAndBranches1($brcode, $date_details, $coaarray, $disarray);
                 break;
             default:
+                // SAME PROCESS
                 // 100 400 || 100 600 || 100 700 || 100 800 || 100 1000 || 100 1100
                 // 200 500 || 200 600 || 200 1100
                 $this->similarProcess($brcode, $date_details, $coaarray, $disarray);

@@ -174,17 +174,22 @@ Route::group(
         Route::group(
             ['prefix' => 'liabilities'],
             function () {
-                Route::get('statement-of-fp/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilites']);
-                Route::get('before-closing/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitesBeforeClosing']);
-                Route::get('after-closing/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitiesAfterClosing']);
-                Route::get('consolidated/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitiesConsolidated']);
+                // IF CHOICE IS 'YES'
+                // BEFORE CLOSING
+                Route::get('balsheet_liabities_print1/{brcode}/{cutoff}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitesBeforeClosing']);
+                // AFTER CLOSING
+                Route::get('balsheet_liabities_print2/{brcode}/{cutoff}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitiesAfterClosing']);
+                // CONSOLIDATED
+                Route::get('balsheet_liabities_print3/{brcode}/{cutoff}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitiesConsolidated']);
+                // ESLE
+                Route::get('balsheet_liabities_print/{brcode}/{cutoff}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilites']);
             }
         );
 
         Route::group(
             ['prefix' => 'scheduled'],
             function () {
-                Route::get('statement-of-fp/{brcode}/{start_period}/{end_period}/{disacctcode}', [BalanceSheetScheduledCtrl::class, 'generateBalanceSheetSchedule']);
+                Route::get('statement-of-fp/{brcode}/{cutoff}/{disacctcode}', [BalanceSheetScheduledCtrl::class, 'generateBalanceSheetSchedule']);
             }
         );
     }
