@@ -19,15 +19,14 @@ class JVArrCtrl extends Controller
             'current' => [],
         ];
 
-        $final_arr['current'][] = $this->getJVDetails($brcode, $date_periods, '');
-        $final_arr['previous'][] = $this->getJVDetails($brcode, $date_periods, 'prev_');
+        $final_arr['current'] = $this->getJVDetails($brcode, $date_periods, '');
+        $final_arr['previous'] = $this->getJVDetails($brcode, $date_periods, 'prev_');
 
         return $final_arr;
     }
 
     public function getJVDetails($brcode, $date_periods, $key)
     {
-
         $jv_data = $this->getJVData($brcode, $date_periods, $key);
         $cash_coa = $this->fetchCashAccount($brcode);
         $final_data = [];

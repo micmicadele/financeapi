@@ -20,8 +20,8 @@ class DVArrCtrl extends Controller
             'current' => [],
         ];
 
-        $final_arr['current'][] = $this->getDVDetails($brcode, $date_periods, '');
-        $final_arr['previous'][] = $this->getDVDetails($brcode, $date_periods, 'prev_');
+        $final_arr['current'] = $this->getDVDetails($brcode, $date_periods, '');
+        $final_arr['previous'] = $this->getDVDetails($brcode, $date_periods, 'prev_');
 
         return $final_arr;
     }

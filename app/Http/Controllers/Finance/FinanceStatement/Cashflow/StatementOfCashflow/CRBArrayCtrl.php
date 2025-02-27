@@ -17,8 +17,8 @@ class CRBArrayCtrl extends Controller
             'current' => [],
         ];
 
-        $final_arr['current'][] = $this->getCRBDetails($brcode, $date_periods, '');
-        $final_arr['previous'][] = $this->getCRBDetails($brcode, $date_periods, 'prev_');
+        $final_arr['current'] = $this->getCRBDetails($brcode, $date_periods, '');
+        $final_arr['previous'] = $this->getCRBDetails($brcode, $date_periods, 'prev_');
 
         return $final_arr;
     }
