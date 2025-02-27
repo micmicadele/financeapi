@@ -5,7 +5,7 @@
        </div>
 
        <div
-           style='text-align:left; position:absolute; width:268mm; height:8mm; left:16mm; top:0mm; background:#E3E3E3; font-size:20px; '>
+           style='text-align:left; position:absolute; width:251mm; height:8mm; left:16mm; top:0mm; background:#E3E3E3; font-size:20px; '>
            <b>STATEMENT OF FINANCIAL POSITION &nbsp; {{ $header['draft'] }}</b>
        </div>
 

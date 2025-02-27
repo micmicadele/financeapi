@@ -496,7 +496,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         return $draft;
     }
 
-    public function computation($fp_type, $acctcode, $brcode, $date_details, &$cutoff_total_ugp, &$comparative_total_ugp, &$total_cutoff, &$total_comparative, &$total_computation)
+    public function computation($fp_type, $acctcode, $brcode, $date_details, &$cutoff_total_ugp, &$comparative_total_ugp, &$mtotal, &$mtotal1, &$mtotal2)
     {
         $xmtotal1 = 0;
         $prefix_acctcode = substr($acctcode, 0, 3);
@@ -509,7 +509,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->where('brcode', $brcode)
                 ->first();
 
-            $total_cutoff = empty($gl_nextcutoff->total_balance) ? 0 : floatval($gl_nextcutoff->total_balance);
+            $mtotal = empty($gl_nextcutoff->total_balance) ? 0 : floatval($gl_nextcutoff->total_balance);
 
             $gl_comparative = TFINGeneralLedger::select(DB::raw('SUM(credit - debit) as total_balance'))
                 ->where(DB::raw('SUBSTRING(acctcode, 1, 8)'), '!=', '200 1000')
@@ -518,7 +518,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->where('brcode', $brcode)
                 ->first();
 
-            $total_comparative = empty($gl_comparative) ? 0 : floatval($gl_comparative->total_balance);
+            $mtotal1 = empty($gl_comparative) ? 0 : floatval($gl_comparative->total_balance);
         } else if ($acctcode == "200 400") {
             $gl_nextcutoff = TFINGeneralLedger::select(DB::raw('SUM(credit - debit) as total_balance'))
                 ->where(DB::raw('SUBSTRING(acctcode, 1, 8)'), '!=', '200 1000')
@@ -527,7 +527,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->where('brcode', $brcode)
                 ->first();
 
-            $total_cutoff = empty($gl_nextcutoff->total_balance) ? 0 : floatval($gl_nextcutoff->total_balance);
+            $mtotal = empty($gl_nextcutoff->total_balance) ? 0 : floatval($gl_nextcutoff->total_balance);
 
             $gl_comparative = TFINGeneralLedger::select(DB::raw('SUM(credit - debit) as total_balance'))
                 ->where('brcode', $brcode)
@@ -536,7 +536,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->whereDate('cutoffdate', $date_details['comparativedate'])
                 ->first();
 
-            $total_comparative = empty($gl_comparative) ? 0 : floatval($gl_comparative->total_balance);
+            $mtotal1 = empty($gl_comparative) ? 0 : floatval($gl_comparative->total_balance);
 
             $tugp_cutoff = Contrec::select(DB::raw('SUM(ugp_lot + ugp_plan + ugp_plan_plus) as total_ugp'))
                 ->whereDate('cutoffdate', $date_details['cutoffdate'])
@@ -589,7 +589,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 }
             }
 
-            $total_cutoff = empty($gl_cutoff) ? 0 : floatval($gl_cutoff->total_balance);
+            $mtotal = empty($gl_cutoff) ? 0 : floatval($gl_cutoff->total_balance);
 
             $gl_comparative = TFINGeneralLedger::select(DB::raw('SUM(credit - debit) as total_balance'))
                 ->where('brcode', $brcode)
@@ -600,7 +600,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->where('cutoffdate', $date_details['comparativedate'])
                 ->first();
 
-            $total_comparative = empty($gl_comparative) ? 0 : floatval($gl_comparative->total_balance);
+            $mtotal1 = empty($gl_comparative) ? 0 : floatval($gl_comparative->total_balance);
 
             if (($brcode == "011" || $brcode == "004" && !$fp_type)) {
                 $jvnumber = $date_details['previousyear'] . '-12-204';
@@ -612,7 +612,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     ->first();
 
                 $deduct_from_total = empty($jv_details) ? 0 : floatval($jv_details->total_balance);
-                $total_comparative += $deduct_from_total;
+                $mtotal1 += $deduct_from_total;
             }
 
             // SAME AS PRINT, PRINT1 AND PRINT2
@@ -624,7 +624,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     ->where('brcode', $brcode)
                     ->first();
 
-                $total_comparative += empty($gl_plus_debit) ? 0 : floatval($gl_plus_debit->total_balance);
+                $mtotal1 += empty($gl_plus_debit) ? 0 : floatval($gl_plus_debit->total_balance);
 
                 $gl_comparative = TFINGeneralLedger::select(DB::raw('SUM(debit) as total_balance'))
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 7)'), '100 900')
@@ -634,7 +634,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
                 $xmtotal1 += empty($gl_comparative) ? 0 : floatval($gl_comparative->total_balance);
                 $ymtotal1 = floatval(str_replace('-', '', $xmtotal1));
-                $total_comparative += $ymtotal1;
+                $mtotal1 += $ymtotal1;
             }
         } else {
             $gl_next_cutoff = TFINGeneralLedger::select(DB::raw('SUM(credit - debit) as total_balance'))
@@ -643,7 +643,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->where('brcode', $brcode)
                 ->first();
 
-            $total_cutoff = empty($gl_next_cutoff) ? 0 : floatval($gl_next_cutoff->total_balance);
+            $mtotal = empty($gl_next_cutoff) ? 0 : floatval($gl_next_cutoff->total_balance);
 
             $gl_comparative_date = TFINGeneralLedger::select(DB::raw('SUM(credit - debit) as total_balance'))
                 ->where(DB::raw('SUBSTRING(acctcode, 1, 8)'), $acctcode)
@@ -651,10 +651,10 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->where('brcode', $brcode)
                 ->first();
 
-            $total_comparative = empty($gl_comparative_date) ? 0 : floatval($gl_comparative_date->total_balance);
+            $mtotal1 = empty($gl_comparative_date) ? 0 : floatval($gl_comparative_date->total_balance);
         }
 
-        $total_computation = floatval($total_cutoff - $total_comparative);
+        $mtotal2 = floatval($mtotal - $mtotal1);
     }
 
     public function generateBalanceSheetLiabilites($brcode, $cutoff)
