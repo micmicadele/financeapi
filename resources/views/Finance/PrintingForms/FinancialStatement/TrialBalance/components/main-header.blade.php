@@ -1,8 +1,8 @@
 <header>
-    <table class="w-full border-top border-bottom" style="font-size: 18px">
-        <td width="6%">
+    <table class="w-full border-bottom" style="font-size: 18px">
+        {{-- <td width="6%">
             <img src="eg_icon.png" width=70 height=70 />
-        </td>
+        </td> --}}
         <td>
             <div class="font-bold">{{ $header['branch_details'] }}</div>
             <div class="uppercase">{{ $header['title'] }}</div>

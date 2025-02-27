@@ -132,6 +132,7 @@ class BalanceSheetScheduledCtrl extends Controller
                 break;
         }
 
+
         // return [
         //     'header' => $header,
         //     'acctcode' => $disacctcode,
@@ -140,6 +141,10 @@ class BalanceSheetScheduledCtrl extends Controller
         //     'disarray2' => $disarray2,
         //     'disarray3' => $disarray3
         // ];
+
+        // if (count($disarray) <= 0) {
+        //     return response()->json(['message' => 'No data found.', 'data' => null], 404);
+        // }
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.FinancialPosition.balsheet-schedule',
@@ -291,15 +296,15 @@ class BalanceSheetScheduledCtrl extends Controller
     public function computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1)
     {
         $next_cutoff = tFin_Gl::select(DB::raw('SUM(debit - credit) as total_bal'))
-            ->where('brcode', $brcode)
-            ->where('acctcode', $acctcode)
             ->whereDate('cutoffdate', $end_period)
+            ->where('acctcode', $acctcode)
+            ->where('brcode', $brcode)
             ->first();
 
         $comparative = tFin_Gl::select(DB::raw('SUM(debit - credit) as total_bal'))
-            ->where('brcode', $brcode)
-            ->where('acctcode', $acctcode)
             ->whereDate('cutoffdate', $comparativedate)
+            ->where('acctcode', $acctcode)
+            ->where('brcode', $brcode)
             ->first();
 
         $mtotal = empty($next_cutoff) ? 0 : floatval($next_cutoff->total_bal);

@@ -52,7 +52,7 @@
                         ['header' => $header, 'branch' => $parent]
                     )
 
-                    <table border=1
+                    <table
                         style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:26mm; color:#222;">
                         @foreach ($child_val['data'] as $row => $val)
                             @php
@@ -92,12 +92,12 @@
                             </td>
                             <td width=70 align='right'>
                                 @foreach ($val['principal'] as $principal)
-                                    {{ $principal != 0 ? number_format($principal, 2) : '-' }} <br />
+                                    {{ !empty($principal) ? number_format($principal, 2) : '-' }} <br />
                                 @endforeach
                             </td>
                             <td width=70 align='right'>
                                 @foreach ($val['interest'] as $interest)
-                                    {{ $interest != 0 ? number_format($interest, 2) : '-' }} <br />
+                                    {{ !empty($interest) ? number_format($interest, 2) : '-' }} <br />
                                 @endforeach
                             </td>
                             <td width=10>&nbsp;</td>
@@ -108,16 +108,16 @@
                             </td>
                             <td width=70 align='right'>
                                 @foreach ($val['debit'] as $debit)
-                                    {{ $debit != 0 ? number_format($debit, 2) : '-' }}<br />
+                                    {{ !empty($debit) ? number_format($debit, 2) : '-' }}<br />
                                 @endforeach
                             </td>
                             <td width=70 align='right'>
                                 @foreach ($val['credit'] as $credit)
-                                    {{ $credit != 0 ? number_format($credit, 2) : '-' }}<br />
+                                    {{ !empty($credit) ? number_format($credit, 2) : '-' }}<br />
                                 @endforeach
                             </td>
                             <td width=70 align='right'>
-                                {{ $val['evat'] != 0 ? number_format($val['evat'], 2) : '-' }}
+                                {{ !empty($val['evat']) ? number_format($val['evat'], 2) : '-' }}
                             </td>
                             </tr>
 
@@ -178,7 +178,7 @@
 
                     @php $total_account = count($child_val['data']); @endphp
 
-                    <table border=1
+                    <table
                         style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:26mm; color:#222;">
                         @foreach ($child_val['data'] as $row => $val)
                             @php
@@ -263,7 +263,7 @@
                                 ['header' => $header, 'branch' => $parent]
                             )
 
-                            <table border=1
+                            <table
                                 style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:25mm; color:#222;">
                                 @php
                                     $gcolx1 = $gcol101 = $gcol81 = $gcol91 = $gcol71 = $gcol61 = $gcol51 = $gcol41 = $gcol31 = $gcol21 = $gcol11 = 0;
@@ -486,69 +486,72 @@
             @php $counter = 1 @endphp
 
             @foreach ($jv_info as $jvno => $jv)
-                @php $jv_row_counter = 0; @endphp
+                @if (!empty($jv))
+                    @php $jv_row_counter = 0; @endphp
 
-                <table border=1
-                    style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:15mm; color:#222;">
+                    <table
+                        style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:15mm; color:#222;">
 
-                    <tr>
-                        <td colspan="4" align='left'><b style='font-size:15px;'>JV # {{ $jvno }}</b></td>
-                    </tr>
-
-                    <tr>
-                        <td width=90 align="center">ACCOUNT CODE</td>
-                        <td width=230 align="center">ACCOUNT TITLE</td>
-                        <td width=100 align="center">DEBIT</td>
-                        <td width=100 align="center">CREDIT</td>
-                    </tr>
-
-                    @foreach ($jv['data'] as $val)
-                        @php
-                            $modulo = $row_color % 2;
-                            $jv_row_counter++;
-                        @endphp
-
-                        @if ($modulo == 0)
-                            <tr style='background-color:#f0f0f0;'>
-                            @else
-                            <tr style='background-color:#fff;'>
-                        @endif
-
-                        <td width=90 align="left">{{ $val['acctcode'] }}</td>
-                        <td width=230 align="center">{{ $val['acctname'] }}</td>
-                        <td width=100 align="right">
-                            {{ $val['debit'] != 0 ? number_format($val['debit'], 2) : '-' }}
-                        </td>
-                        <td width=100 align="right">
-                            {{ $val['credit'] != 0 ? number_format($val['credit'], 2) : '-' }}
-                        </td>
+                        <tr>
+                            <td colspan="4" align='left'>
+                                <b style='font-size:15px;'>JV # {{ $jvno }}</b>
+                            </td>
                         </tr>
 
-                        @php $row_color++; @endphp
-                    @endforeach
+                        <tr>
+                            <td width=90 align="center">ACCOUNT CODE</td>
+                            <td width=230 align="center">ACCOUNT TITLE</td>
+                            <td width=100 align="center">DEBIT</td>
+                            <td width=100 align="center">CREDIT</td>
+                        </tr>
 
-                    <tr>
-                        <td colspan=4>&nbsp;</td>
-                    </tr>
-                    <tr>
-                        <td colspan=2>&nbsp;</td>
-                        <td colspan=2>
-                            <hr />
-                        </td>
-                    </tr>
-                    <tr>
-                        <td colspan=2 align='right'><b>TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
-                        <td align='right'>
-                            <b>{{ $jv['summary']['debit'] != 0 ? number_format($jv['summary']['debit'], 2) : '-' }}</b>
-                        </td>
-                        <td align='right'>
-                            <b>{{ $jv['summary']['credit'] != 0 ? number_format($jv['summary']['credit'], 2) : '-' }}</b>
-                        </td>
-                    </tr>
-                </table>
+                        @foreach ($jv['data'] as $val)
+                            @php
+                                $modulo = $row_color % 2;
+                                $jv_row_counter++;
+                            @endphp
 
+                            @if ($modulo == 0)
+                                <tr style='background-color:#f0f0f0;'>
+                                @else
+                                <tr style='background-color:#fff;'>
+                            @endif
 
-                @php $jv_row_counter++ @endphp
+                            <td width=90 align="left">{{ $val['acctcode'] }}</td>
+                            <td width=230 align="center">{{ $val['acctname'] }}</td>
+                            <td width=100 align="right">
+                                {{ $val['debit'] != 0 ? number_format($val['debit'], 2) : '-' }}
+                            </td>
+                            <td width=100 align="right">
+                                {{ $val['credit'] != 0 ? number_format($val['credit'], 2) : '-' }}
+                            </td>
+                            </tr>
+
+                            @php $row_color++; @endphp
+                        @endforeach
+
+                        <tr>
+                            <td colspan=4>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td colspan=2>&nbsp;</td>
+                            <td colspan=2>
+                                <hr />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan=2 align='right'><b>TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
+                            <td align='right'>
+                                <b>{{ $jv['summary']['debit'] != 0 ? number_format($jv['summary']['debit'], 2) : '-' }}</b>
+                            </td>
+                            <td align='right'>
+                                <b>{{ $jv['summary']['credit'] != 0 ? number_format($jv['summary']['credit'], 2) : '-' }}</b>
+                            </td>
+                        </tr>
+                    </table>
+
+                    @php $jv_row_counter++ @endphp
+                @endif
             @endforeach
 
         @endif
