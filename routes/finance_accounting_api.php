@@ -156,10 +156,10 @@ Route::group(
             ['prefix' => 'print'],
             function () {
                 Route::get('/crjprint1/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_pdf']); //crjprint1
-                // Route::get('/crjprint2/{brcode}/{date_from}/{date_to}', [CRJPrinting2Ctrl::class, 'printCRJPrint2']); //crjprint1
+                Route::get('/crjprint2/{brcode}/{date_from}/{date_to}', [CRJPrinting2Ctrl::class, 'CRJPrinting2']); //crjprint1
                 // IF BRANCH CODE ARE 002, 004, 011
                 Route::get('crjprint11/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
-                // Route::get('crjprint1_expand/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrintingExpand']);
+                Route::get('crjprint1_expand/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrintingExpand']);
                 // ELSE
                 Route::get('crjprint11_09182018/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
             }
@@ -174,17 +174,22 @@ Route::group(
         Route::group(
             ['prefix' => 'liabilities'],
             function () {
-                Route::get('statement-of-fp/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilites']);
-                Route::get('before-closing/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitesBeforeClosing']);
-                Route::get('after-closing/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitiesAfterClosing']);
-                Route::get('consolidated/{brcode}/{start_period}/{end_period}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitiesConsolidated']);
+                // IF CHOICE IS 'YES'
+                // BEFORE CLOSING
+                Route::get('balsheet_liabities_print1/{brcode}/{cutoff}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitesBeforeClosing']);
+                // AFTER CLOSING
+                Route::get('balsheet_liabities_print2/{brcode}/{cutoff}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitiesAfterClosing']);
+                // CONSOLIDATED
+                Route::get('balsheet_liabities_print3/{brcode}/{cutoff}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilitiesConsolidated']);
+                // ESLE
+                Route::get('balsheet_liabities_print/{brcode}/{cutoff}', [BalanceSheetLiabilitiesCtrl::class, 'generateBalanceSheetLiabilites']);
             }
         );
 
         Route::group(
             ['prefix' => 'scheduled'],
             function () {
-                Route::get('statement-of-fp/{brcode}/{start_period}/{end_period}/{disacctcode}', [BalanceSheetScheduledCtrl::class, 'generateBalanceSheetSchedule']);
+                Route::get('statement-of-fp/{brcode}/{cutoff}/{disacctcode}', [BalanceSheetScheduledCtrl::class, 'generateBalanceSheetSchedule']);
             }
         );
     }
