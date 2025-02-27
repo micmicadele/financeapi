@@ -156,10 +156,10 @@ Route::group(
             ['prefix' => 'print'],
             function () {
                 Route::get('/crjprint1/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_pdf']); //crjprint1
-                // Route::get('/crjprint2/{brcode}/{date_from}/{date_to}', [CRJPrinting2Ctrl::class, 'printCRJPrint2']); //crjprint1
+                Route::get('/crjprint2/{brcode}/{date_from}/{date_to}', [CRJPrinting2Ctrl::class, 'CRJPrinting2']); //crjprint1
                 // IF BRANCH CODE ARE 002, 004, 011
                 Route::get('crjprint11/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
-                // Route::get('crjprint1_expand/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrintingExpand']);
+                Route::get('crjprint1_expand/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11Ctrl::class, 'CRJPrintingExpand']);
                 // ELSE
                 Route::get('crjprint11_09182018/{wc_empid}/{wc_brcode}/{brcode}/{start_period}/{end_period}', [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
             }
