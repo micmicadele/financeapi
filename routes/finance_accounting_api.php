@@ -11,6 +11,8 @@ use App\Http\Controllers\Finance\FinanceStatement\FinancialPositionCtr;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedger;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
 use App\Http\Controllers\Finance\FinanceStatement\UGPController;
+use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetScheduledCtrl1;
+use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetScheduledCtrl2;
 use App\Http\Controllers\Finance\TrialBalance\TrialBalanceCtrl;
 use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetLiabilitiesCtrl;
 use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetScheduledCtrl;
@@ -189,7 +191,15 @@ Route::group(
         Route::group(
             ['prefix' => 'scheduled'],
             function () {
-                Route::get('statement-of-fp/{brcode}/{cutoff}/{disacctcode}', [BalanceSheetScheduledCtrl::class, 'generateBalanceSheetSchedule']);
+                // IF CHOSEN 1
+                Route::get('balsheet_scheduled1/{brcode}/{cutoff}/{disacctcode}', [BalanceSheetScheduledCtrl1::class, 'generateBalanceSheetSchedule']);
+                // IF CHOSEN 2
+                Route::get('balsheet_scheduled2/{brcode}/{cutoff}/{disacctcode}', [BalanceSheetScheduledCtrl2::class, 'generateBalanceSheetSchedule']);
+                // IF CHOSEN 3
+                // WALA AKONG LEGACY NG BALSHEET 3
+                // Route::get('balsheet_scheduled2/{brcode}/{cutoff}/{disacctcode}', [BalanceSheetScheduledCtrl2::class, 'generateBalanceSheetSchedule']); // ELSE
+                // ELSE
+                Route::get('balsheet_scheduled/{brcode}/{cutoff}/{disacctcode}', [BalanceSheetScheduledCtrl::class, 'generateBalanceSheetSchedule']);
             }
         );
     }
