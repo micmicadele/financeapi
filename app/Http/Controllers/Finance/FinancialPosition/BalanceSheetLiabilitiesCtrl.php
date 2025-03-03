@@ -189,7 +189,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->selectRaw('SUM(tdvbody.credit - tdvbody.debit) as cumu2')
                 ->first();
 
-            $prio2 = empty($rs4) ? 0 : floatval($rs4->cumu2);
+            $prio2 = empty($query1) ? 0 : floatval($query1->cumu2);
             $prioall = floatval($prio + $prio2);
 
             if ($prioall <> 0) {
@@ -414,7 +414,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         }
 
         if (count($coaarray1) <= 0) {
-            return response()->json(['message' => 'No record found.', 'data' => null], 404);
+            return response()->json(['message' => 'No record found.', 'data' => null], 400);
         }
     }
 
@@ -475,25 +475,21 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         }
     }
 
-    public function checkGeneralLedger($brcode, $start_period)
+    public function checkGeneralLedger(&$draft, $brcode, $start_period)
     {
-        $draft = "";
-
         $general_ledger = tFin_GlTrans::select('posted')
-            ->where('brcode', $brcode)
             ->whereDate('cutoffdate', $start_period)
+            ->where('brcode', $brcode)
             ->orderBy('uid', 'desc')
             ->first();
 
-        if (empty($general_ledger->posted)) {
-            return response()->json(['message' => 'Transactions must first be posted to GL!', 'data' => null], 404);
+        if (empty($general_ledger)) {
+            return response()->json(['message' => 'Transactions must first be posted to GL!'], 400);
         }
 
         if (intval($general_ledger->posted) == 0) {
             $draft = '(DRAFT ONLY)';
         }
-
-        return $draft;
     }
 
     public function computation($fp_type, $acctcode, $brcode, $date_details, &$cutoff_total_ugp, &$comparative_total_ugp, &$mtotal, &$mtotal1, &$mtotal2)
@@ -659,6 +655,9 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
     public function generateBalanceSheetLiabilites($brcode, $cutoff)
     {
+        set_time_limit(0);
+        ini_set('memory_limit', '10G');
+
         $start_period = date('Y-m-1', strtotime($cutoff));
         $end_period = date('Y-m-t', strtotime($cutoff));
         $currentmonth = date('m', strtotime($start_period));
@@ -698,7 +697,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
         try {
             $branch_details = $this->getBranchDetails($brcode);
-            $draft = $this->checkGeneralLedger($brcode, $start_period);
+            $this->checkGeneralLedger($draft, $brcode, $start_period);
             $this->getLiabilitiesCoa($coaarray1);
             $this->getShareholdersEquityCoa($coaarray2, $coaarray3);
             $this->BankOverDraft($brcode, $disarray1);
@@ -981,14 +980,16 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 // }
             }
         } catch (\Exception $e) {
-            return response()->json(['message' => $e->getMessage()], 404);
+            return response()->json(['message' => $e->getMessage()], 400);
         }
 
 
         $header = [
-            'date_display1' => $date_display1,
-            'date_display2' => $date_display2,
-            'BusName' => $branch_details->BusName,
+            'pdf_name' => 'LIABILITIES',
+            'start_period' => $date_display1,
+            'end_period' => $date_display2,
+            'branch_details' => $branch_details,
+            'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
         ];
 
@@ -1002,7 +1003,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         // ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.balsheet-liabilities',
+            'Finance.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
             ['header' => $header, 'body1' => $disarray1, 'body2' => $disarray2, 'body3' => $disarray3, 'body4' => $disarray4, 'body5' => $disarray5]
         )->setPaper('letter', 'landscape');
 
@@ -1011,6 +1012,9 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
     public function generateBalanceSheetLiabilitesBeforeClosing($brcode, $cutoff)
     {
+        set_time_limit(0);
+        ini_set('memory_limit', '10G');
+
         $start_period = date('Y-m-1', strtotime($cutoff));
         $end_period = date('Y-m-t', strtotime($cutoff));
         $currentmonth = date('m', strtotime($start_period));
@@ -1038,7 +1042,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
 
         $branch_details = $this->getBranchDetails($brcode);
-        $draft = $this->checkGeneralLedger($brcode, $start_period);
+        $this->checkGeneralLedger($draft, $brcode, $start_period);
         $this->getLiabilitiesCoa($coaarray1);
         $this->getShareholdersEquityCoa($coaarray2, $coaarray3);
         $this->BankOverDraft($brcode, $disarray1);
@@ -1383,6 +1387,9 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
     public function generateBalanceSheetLiabilitiesAfterClosing($brcode, $cutoff)
     {
+        set_time_limit(0);
+        ini_set('memory_limit', '10G');
+
         $start_period = date('Y-m-1', strtotime($cutoff));
         $end_period = date('Y-m-t', strtotime($cutoff));
         $currentmonth = date('m', strtotime($start_period));
@@ -1409,7 +1416,8 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             $disarray1 =
             $disarray2 =
             $disarray3 =
-            $disarray4 = array();
+            $disarray4 =
+            $disarray5 = array();
 
         $date_details = [
             'cutoffdate' => $start_period,
@@ -1422,7 +1430,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         ];
 
         $branch_details = $this->getBranchDetails($brcode);
-        $draft = $this->checkGeneralLedger($brcode, $start_period);
+        $this->checkGeneralLedger($draft, $brcode, $start_period);
         $this->getLiabilitiesCoa($coaarray1);
         $this->getShareholdersEquityCoa($coaarray2, $coaarray3);
         $this->BankOverDraft($brcode, $disarray1);
@@ -1592,9 +1600,11 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         $this->computeStockHoldersEquityFromGL($brcode, $acctcode, $date_details, $coaarray3, $disarray4, $disarray5);
 
         $header = [
-            'date_display1' => $date_display1,
-            'date_display2' => $date_display2,
-            'BusName' => $branch_details->BusName,
+            'pdf_name' => 'LIABILITIES',
+            'start_period' => $date_display1,
+            'end_period' => $date_display2,
+            'branch_details' => $branch_details,
+            'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
         ];
 
@@ -1608,7 +1618,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         // ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.balsheet-liabilities',
+            'Finance.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
             ['header' => $header, 'body1' => $disarray1, 'body2' => $disarray2, 'body3' => $disarray3, 'body4' => $disarray4, 'body5' => $disarray5]
         )->setPaper('letter', 'landscape');
 
@@ -1617,6 +1627,9 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
     public function generateBalanceSheetLiabilitiesConsolidated($brcode, $cutoff)
     {
+        set_time_limit(0);
+        ini_set('memory_limit', '10G');
+
         $start_period = date('Y-m-1', strtotime($cutoff));
         $end_period = date('Y-m-t', strtotime($cutoff));
         $cutoffdate = date("Y-m-d", strtotime(date("Y", strtotime($_GET['cutoffdate'])) . "-" . date("m", strtotime($_GET['cutoffdate'])) . "-1"));
@@ -1657,7 +1670,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         ];
 
         $branch_details = $this->getBranchDetails($brcode);
-        $draft = $this->checkGeneralLedger($brcode, $start_period);
+        $this->checkGeneralLedger($draft, $brcode, $start_period);
         $this->getLiabilitiesCoa($coaarray1);
         $this->getShareholdersEquityCoa($coaarray2, $coaarray3);
         $this->BankOverDraft($brcode, $disarray1);
@@ -1826,9 +1839,11 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         $this->computeStockHoldersEquityFromGL($brcode, $acctcode, $date_details, $coaarray3, $disarray4, $disarray5);
 
         $header = [
-            'date_display1' => $date_display1,
-            'date_display2' => $date_display2,
-            'BusName' => $branch_details->BusName,
+            'pdf_name' => 'LIABILITIES',
+            'start_period' => $date_display1,
+            'end_period' => $date_display2,
+            'branch_details' => $branch_details,
+            'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
         ];
 
@@ -1842,7 +1857,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         // ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.balsheet-liabilities',
+            'Finance.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
             ['header' => $header, 'body1' => $disarray1, 'body2' => $disarray2, 'body3' => $disarray3, 'body4' => $disarray4, 'body5' => $disarray5]
         )->setPaper('letter', 'landscape');
 

@@ -65,16 +65,7 @@
     @endphp
 
     <tr>
-        <td width='180'>&nbsp;</td>
-        <td width='145'>
-            <hr />
-        </td>
-        <td width='100'>
-            <hr />
-        </td>
-        <td width='100'>
-            <hr />
-        </td>
+        <td colspan="4" height="4"></td>
     </tr>
     <tr>
         <td width='180'><b>TOTAL</b></td>
