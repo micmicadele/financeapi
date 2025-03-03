@@ -177,6 +177,48 @@ class TrialBalanceCtrl extends Controller
         return $array;
     }
 
+    public function addNewCoa($newcoa, $acctcode, $acctname)
+    {
+        $helper = new UtilitiesCtrl;
+        $found = $helper->hasValue($newcoa, "acctcode", $acctcode);
+
+        if (!$found) {
+            return ["acctcode" => $acctcode, "acctname" => $acctname, "crj_debit" => 0, "crj_credit" => 0];
+        }
+        return [];
+    }
+
+    public function getIncluded1($newcoa)
+    {
+        $found1 = $this->addNewCoa($newcoa, "100 200-01", "CONTRACTS RECEIVABLE LOT");
+        $found2 = $this->addNewCoa($newcoa, "400 200-01", "INTEREST INCOME - LOT");
+        $found3 = $this->addNewCoa($newcoa, "200 500-01", "EVAT - OUTPUT TAX");
+        $found4 = $this->addNewCoa($newcoa, "100 200-07", "CONTRACTS RECEIVABLE EPI CRYPT");
+        $found5 = $this->addNewCoa($newcoa, "400 200-02", "INTEREST INCOME - CRYPT");
+
+        return [$found1, $found2, $found3, $found4, $found5];
+    }
+
+    public function getIncluded2($newcoa)
+    {
+        $found1 = $this->addNewCoa($newcoa, "100 100-02-01", "CSBI SA/CA# 001-11-000010-9");
+        $found2 = $this->addNewCoa($newcoa, "100 100-02-24", "CSBI SA#001-20-000070-1");
+        $found3 = $this->addNewCoa($newcoa, "100 200-01", "CONTRACTS RECEIVABLE LOT");
+        $found4 = $this->addNewCoa($newcoa, "100 200-04", "CONTRACTS RECEIVABLE CRYPT");
+        $found5 = $this->addNewCoa($newcoa, "100 200-07", "CONTRACTS RECEIVABLE EPI CRYPT");
+        $found6 = $this->addNewCoa($newcoa, "100 500-10", "PREPAID INSURANCE - JUAN`S LIFE");
+        $found7 = $this->addNewCoa($newcoa, "100 100-02-37", "CSBI SA#401-20-000043-9");
+        $found8 = $this->addNewCoa($newcoa, "200 500-01", "EVAT - OUTPUT TAX");
+        $found9 = $this->addNewCoa($newcoa, "400 200-01", "INTEREST INCOME - LOT");
+        $found10 = $this->addNewCoa($newcoa, "400 200-02", "INTEREST INCOME - CRYPT");
+        $found11 = $this->addNewCoa($newcoa, "400 300-01", "INTERMENT INCOME - ADULT");
+        $found12 = $this->addNewCoa($newcoa, "400 400-03", "MISCELLANEOUS INCOME - DOCUMENTATION FEE");
+        $found13 = $this->addNewCoa($newcoa, "400 400-08", "MISCELLANEOUS INCOME - INTERMENT");
+        $found14 = $this->addNewCoa($newcoa, "400 400-14", "MISCELLANEOUS INCOME - INCOME FROM ULTRIMA");
+
+        return [$found1, $found2, $found3, $found4, $found5, $found6, $found7, $found8, $found9, $found10, $found11, $found12, $found13, $found14];
+    }
+
     public function computeTotal($array, $body, $jvno, $brcode)
     {
         $totalpl_dr = $totalpl_cr = $total_dr = $total_cr = 0;
@@ -1257,6 +1299,8 @@ class TrialBalanceCtrl extends Controller
                     ->distinct("fin_tbl_crjsundries.acctcode")
                     ->get();
 
+                // return $coa;
+
                 foreach ($coa as $row) {
                     $found = "no";
                     $acctcode = is_null($row->acctcode) ? " " : $row->acctcode;
@@ -1273,28 +1317,20 @@ class TrialBalanceCtrl extends Controller
                         array_push($newcoa, ["acctcode" => $acctcode, "acctname" => $acctname, "crj_debit" => 0, "crj_credit" => 0]);
                     }
                 }
-
+                $addcoa = [];
                 //Include this COA
-                $found1 = $helper->hasValue($newcoa, "acctcode", "100 200-01");
-                $found2 = $helper->hasValue($newcoa, "acctcode", "400 200-01");
-                $found3 = $helper->hasValue($newcoa, "acctcode", "200 500-01");
-                $found4 = $helper->hasValue($newcoa, "acctcode", "100 200-07");
-                $found5 = $helper->hasValue($newcoa, "acctcode", "400 200-02");
+                if ($brcode == "004" || $brcode == "002" || $brcode == "011") {
+                    $addcoa = $this->getIncluded2($newcoa);
+                } else {
+                    $addcoa = $this->getIncluded1($newcoa);
+                }
 
-                if ($found1) {
-                    array_push($newcoa, ["acctcode" => "100 200-01", "acctname" => "CONTRACTS RECEIVABLE LOT", "crj_debit" => 0, "crj_credit" => 0]);
-                }
-                if ($found2) {
-                    array_push($newcoa, ["acctcode" => "400 200-01", "acctname" => "INTEREST INCOME - LOT", "crj_debit" => 0, "crj_credit" => 0]);
-                }
-                if ($found3) {
-                    array_push($newcoa, ["acctcode" => "200 500-01", "acctname" => "EVAT - OUTPUT TAX", "crj_debit" => 0, "crj_credit" => 0]);
-                }
-                if ($found4) {
-                    array_push($newcoa, ["acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE EPI CRYPT", "crj_debit" => 0, "crj_credit" => 0]);
-                }
-                if ($found5) {
-                    array_push($newcoa, ["acctcode" => "400 200-02", "acctname" => "INTEREST INCOME - CRYPT", "crj_debit" => 0, "crj_credit" => 0]);
+                if (count($addcoa) > 0) {
+                    foreach ($addcoa as $rowcoa) {
+                        if (count($rowcoa) > 0) {
+                            array_push($newcoa, $rowcoa);
+                        }
+                    }
                 }
 
                 sort($newcoa);
@@ -1356,26 +1392,29 @@ class TrialBalanceCtrl extends Controller
                     $eot = round(floatval($rssum[0]->eot), 2);
                     $totalcredit += $crl + $iil + $eot;
 
-                    foreach ($newcoa as $rowcoa) {
-                        if ($cntype == "epi") {
-                            if (trim($rowcoa["acctcode"]) == "100 200-07") {
-                                $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
+                    if ($crl != 0 || $iil != 0 || $eot != 0) {
+                        array_map(function (&$rowcoa) use ($cntype, $crl, $iil, $eot) {
+                            if ($cntype == "epi") {
+                                if (trim($rowcoa["acctcode"]) == "100 200-07") {
+                                    $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
+                                }
+                                if (trim($rowcoa["acctcode"]) == "400 200-02") {
+                                    $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $iil;
+                                }
+                            } else {
+                                if (trim($rowcoa["acctcode"]) == "100 200-01") {
+                                    $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
+                                }
+                                if (trim($rowcoa["acctcode"]) == "400 200-01") {
+                                    $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $iil;
+                                }
                             }
-                            if (trim($rowcoa["acctcode"]) == "400 200-02") {
-                                $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $iil;
-                            }
-                        } else {
-                            if (trim($rowcoa["acctcode"]) == "100 200-01") {
-                                $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
-                            }
-                            if (trim($rowcoa["acctcode"]) == "400 200-01") {
-                                $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $iil;
-                            }
-                        }
 
-                        if (trim($rowcoa["acctcode"]) == "200 500-01") {
-                            $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $eot;
-                        }
+                            if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                                $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $eot;
+                            }
+                            return [...$rowcoa];
+                        }, $newcoa);
                     }
                     $totalvat = 0;
 
@@ -1456,26 +1495,29 @@ class TrialBalanceCtrl extends Controller
                         $iil = round(floatval($crjlot_details->iil), 2);
                         $eot = round(floatval($crjlot_details->eot), 2);
                         $totalcredit += $crl + $iil + $eot;
-                        foreach ($newcoa as $rowcoa) {
-                            if ($cntype == "epi") {
-                                if (trim($rowcoa["acctcode"]) == "100 200-07") {
-                                    $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
+                        if ($crl != 0 || $iil != 0 || $eot != 0) {
+                            array_map(function (&$rowcoa) use ($cntype, $crl, $iil, $eot) {
+                                if ($cntype == "epi") {
+                                    if (trim($rowcoa["acctcode"]) == "100 200-07") {
+                                        $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
+                                    }
+                                    if (trim($rowcoa["acctcode"]) == "400 200-02") {
+                                        $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $iil;
+                                    }
+                                } else {
+                                    if (trim($rowcoa["acctcode"]) == "100 200-01") {
+                                        $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
+                                    }
+                                    if (trim($rowcoa["acctcode"]) == "400 200-01") {
+                                        $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $iil;
+                                    }
                                 }
-                                if (trim($rowcoa["acctcode"]) == "400 200-02") {
-                                    $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $iil;
-                                }
-                            } else {
-                                if (trim($rowcoa["acctcode"]) == "100 200-01") {
-                                    $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
-                                }
-                                if (trim($rowcoa["acctcode"]) == "400 200-01") {
-                                    $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $iil;
-                                }
-                            }
 
-                            if (trim($rowcoa["acctcode"]) == "200 500-01") {
-                                $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $eot;
-                            }
+                                if (trim($rowcoa["acctcode"]) == "200 500-01") {
+                                    $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $eot;
+                                }
+                                return [...$rowcoa];
+                            }, $newcoa);
                         }
                     }
                 }
@@ -1516,10 +1558,11 @@ class TrialBalanceCtrl extends Controller
                 array_push($crj, ...$newcoa);
 
                 //-- SJ
-                $sjdata = SalesJournalEntry::select('acctcode', 'acctname', 'debit', 'credit')
+                $sjdata = SalesJournalEntry::select('acctcode', 'acctname', DB::raw('SUM(debit) as debit'), DB::raw('SUM(credit) as credit'))
                     ->where('bookcode', '=', $brcode)
                     ->where('date1', '=', $date1)
                     ->where('date2', '=', $date2)
+                    ->groupBy("acctcode", "acctname")
                     ->orderBy("acctcode")
                     ->get();
 
