@@ -20,49 +20,15 @@
                 $xprint_total += $total;
                 $xprint_total1 += $total1;
                 $xprint_total2 += $total2;
-
-                if ($total == 0) {
-                    $total = '-';
-                } else {
-                    $total = number_format($total, 2);
-                }
-                if ($total1 == 0) {
-                    $total1 = '-';
-                } else {
-                    $total1 = number_format($total1, 2);
-                }
-                if ($total2 == 0) {
-                    $total2 = '-';
-                } else {
-                    $total2 = number_format($total2, 2);
-                }
             @endphp
 
             <tr>
-                <td width='180'>{{ $acctname }}</td>
-                <td width='145' align='right'>{{ $total }}</td>
-                <td width='100' align='right'>{{ $total1 }} </td>
-                <td width='100' align='right'>{{ $total2 }}</td>
+                <td width='180'>{{ $acctname . '-----' . $acctcode }}ASD</td>
+                <td width='145' align='right'>{{ $total == 0 ? '-' : number_format($total, 2) }}</td>
+                <td width='100' align='right'>{{ $total1 == 0 ? '-' : number_format($total1, 2) }} </td>
+                <td width='100' align='right'>{{ $total2 == 0 ? '-' : number_format($total2, 2) }}</td>
             </tr>
         @endforeach
-
-        @php
-            if ($ttotal == 0) {
-                $ttotal = '-';
-            } else {
-                $ttotal = number_format($ttotal, 2);
-            }
-            if ($ttotal1 == 0) {
-                $ttotal1 = '-';
-            } else {
-                $ttotal1 = number_format($ttotal1, 2);
-            }
-            if ($ttotal2 == 0) {
-                $ttotal2 = '-';
-            } else {
-                $ttotal2 = number_format($ttotal2, 2);
-            }
-        @endphp
 
         <tr>
             <td width='180'>&nbsp;</td>
@@ -78,8 +44,8 @@
         </tr>
         <tr>
             <td width='180'><b>TOTAL</b></td>
-            <td width='145' align='right'><b>{{ $ttotal }}</b></td>
-            <td width='100' align='right'><b>{{ $ttotal1 }}</b></td>
-            <td width='100' align='right'><b>{{ $ttotal2 }}</b></td>
+            <td width='145' align='right'><b>{{ $ttotal == 0 ? '-' : number_format($ttotal, 2) }}</b></td>
+            <td width='100' align='right'><b>{{ $ttotal1 == 0 ? '-' : number_format($ttotal1, 2) }}</b></td>
+            <td width='100' align='right'><b>{{ $ttotal2 == 0 ? '-' : number_format($ttotal2, 2) }}</b></td>
         </tr>
     </table>

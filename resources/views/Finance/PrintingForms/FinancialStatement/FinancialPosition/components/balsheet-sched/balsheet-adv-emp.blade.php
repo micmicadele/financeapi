@@ -81,25 +81,14 @@
                         'disacctcode' => $disacctcode,
                     ]
                 )
-
-                @php
-                    $row_count = 0;
-                @endphp
+                @php $row_count = 0; @endphp
             @endif
         @endforeach
 
         <tr>
-            <td colspan=2>&nbsp;</td>
-            <td width='90'>
-                <hr />
-            </td>
-            <td width='90'>
-                <hr />
-            </td>
-            <td width='90'>
-                <hr />
-            </td>
+            <td colspan="4" height="4"></td>
         </tr>
+
         <tr>
             <td colspan=2><b>TOTAL</b></td>
             <td width='90' align='right'><b>{{ $ttotal != 0 ? number_format($ttotal, 2) : '-' }}</b></td>

@@ -1,13 +1,15 @@
-<table border=1 style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+<table border=1 style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
     @php
         $tempareaid = '';
         $ttotal = $ttotal1 = $ttotal2 = 0;
-
+        $row_count = 0;
+        $body_count = count($disarray);
         $xprint_total = $xprint_total1 = $xprint_total2 = 0;
     @endphp
 
     @foreach ($disarray as $row)
         @php
+            $row_count++;
             $dvnumber = trim($row['dvnumber']);
             $dvdate = trim($row['dvdate']);
             $payee = trim($row['payee']);
@@ -43,8 +45,19 @@
             <td width='200' height='20'>{{ $payee }}</td>
             <td width='60' height='20' align='right'>{{ $total }}</td>
             <td width='60' height='20' align='right'>{{ $total1 }} </td>
-            <td width='60' height='20' align='right'>{{ $total2 }}</td>
+            <td width='60' height='20' align='right'>{{ $total2 }} {{ $row_count }}</td>
         </tr>
+
+        @if ($row_count > 24 && $body_count != 23)
+            @include(
+                'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
+                [
+                    'header' => $header,
+                    'disacctcode' => $disacctcode,
+                ]
+            )
+            @php $row_count = 0; @endphp
+        @endif
     @endforeach
 
     @php
@@ -66,21 +79,11 @@
     @endphp
 
     <tr>
-        <td width='70' height='20'>&nbsp;</td>
-        <td width='70' height='20'>&nbsp;</td>
-        <td width='200' height='20'>&nbsp;</td>
-        <td width='60' height='20'>
-            <hr />
-        </td>
-        <td width='60' height='20'>
-            <hr />
-        </td>
-        <td width='60' height='20'>
-            <hr />
-        </td>
+        <td colspan="6" height="4"></td>
     </tr>
+
     <tr>
-        <td colspan=3><b>TOTAL</b></td>
+        <td colspan="3" align="right"><b>TOTAL: </b></td>
         <td width='60' height='20' align='right'><b>{{ $ttotal }}</b></td>
         <td width='60' height='20' align='right'><b>{{ $ttotal1 }}</b></td>
         <td width='60' height='20' align='right'><b>{{ $ttotal2 }}</b></td>
