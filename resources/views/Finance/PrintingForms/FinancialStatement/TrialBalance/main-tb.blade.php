@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>Statement Of Income</title>
+    <title>Trial Balance</title>
     @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-css')
 
     <style>
@@ -149,7 +149,7 @@
                 <td width="6%" class="text-right">{{ $end_credit == 0 ? '-' : number_format($end_credit, 2) }}</td>
             </tr>
 
-            @if ($rowcounter >= 46)
+            @if ($rowcounter >= 44)
                 <tr class="font-bold">
                     <td class="pt-xs">SUB-TOTAL</td>
                     <td class="text-rightpt-xs">{{ $sub_coa_debit == 0 ? '-' : number_format($sub_coa_debit, 2) }}</td>
