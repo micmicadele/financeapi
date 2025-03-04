@@ -1,4 +1,4 @@
-    <table border=1 style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+    <table border=1 style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:25mm; color:#222;">
         @php
             $tempareaid = '';
             $ttotal = $ttotal1 = $ttotal2 = 0;
@@ -41,6 +41,9 @@
 
             @if ($areaid != $tempareaid)
                 <tr>
+                    <td colspan="5" height="4"></td>
+                </tr>
+                <tr>
                     <td width='150'>{{ $areaname }}</td>
                     <td width='100' align='center'>{{ $contyr }}</td>
                     <td width='100' align='right'>{{ $total }}</td>
@@ -81,17 +84,9 @@
         @endphp
 
         <tr>
-            <td colspan=2>&nbsp;</td>
-            <td width='100'>
-                <hr />
-            </td>
-            <td width='100'>
-                <hr />
-            </td>
-            <td width='100'>
-                <hr />
-            </td>
+            <td colspan="5" height="4"></td>
         </tr>
+
         <tr>
             <td width='150'>&nbsp;</td>
             <td width='100' align='right'><b>TOTAL</b></td>

@@ -23,11 +23,14 @@ use Illuminate\Support\Facades\DB;
 
 class BalanceSheetScheduledCtrl extends Controller
 {
-    public function generateBalanceSheetSchedule($brcode, $start_period, $end_period, $disacctcode)
+    public function generateBalanceSheetSchedule($brcode, $cutoff, $disacctcode)
     {
         set_time_limit(0);
+        ini_set('memory_limit', '10G');
 
-        $currentyear = date('Y', strtotime($start_period));
+        $start_period = date('Y-m-1', strtotime($cutoff));
+        $end_period = date('Y-m-t', strtotime($cutoff));
+        $currentyear = date('Y', strtotime($cutoff));
         $previousyear = date('Y', strtotime('-1 year', strtotime($start_period)));
         $nextcutoffdate = date('Y-m-d', strtotime('+1 month', strtotime($start_period)));
         $comparative = date('Y-m-d', strtotime(date($previousyear . "-12-1")));
@@ -126,6 +129,7 @@ class BalanceSheetScheduledCtrl extends Controller
                 $this->advancesToHOAndBranches1($brcode, $date_details, $coaarray, $disarray);
                 break;
             default:
+                // SAME PROCESS
                 // 100 400 || 100 600 || 100 700 || 100 800 || 100 1000 || 100 1100
                 // 200 500 || 200 600 || 200 1100
                 $this->similarProcess($brcode, $date_details, $coaarray, $disarray);
@@ -151,7 +155,6 @@ class BalanceSheetScheduledCtrl extends Controller
             ['header' => $header, 'disacctcode' => $disacctcode, 'disarray' => $disarray, 'disarray1' => $disarray1, 'disarray2' => $disarray2, 'disarray3' => $disarray3]
         )->setPaper('letter', 'portrait');
 
-        // TODO: CHANGE DATE
         return $pdf->stream('forwarded-balance_' . date('Y-m-d') . ".pdf");
     }
 

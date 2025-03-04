@@ -24,10 +24,13 @@ use Illuminate\Support\Facades\DB;
 
 class BalanceSheetScheduledCtrl2 extends Controller
 {
-    public function generateBalanceSheetSchedule($brcode, $start_period, $end_period, $disacctcode)
+    public function generateBalanceSheetSchedule($brcode, $cutoff, $disacctcode)
     {
         set_time_limit(0);
+        ini_set('memory_limit', '10G');
 
+        $start_period = date('Y-m-1', strtotime($cutoff));
+        $end_period = date('Y-m-t', strtotime($cutoff));
         $currentyear = date('Y', strtotime($start_period));
         $previousyear = date('Y', strtotime('-1 year', strtotime($start_period)));
         $nextcutoffdate = date('Y-m-d', strtotime('+1 month', strtotime($start_period)));

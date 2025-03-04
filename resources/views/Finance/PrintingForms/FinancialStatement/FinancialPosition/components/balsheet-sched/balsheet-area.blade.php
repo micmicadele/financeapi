@@ -1,9 +1,14 @@
 @php
-
     $ttotal = $ttotal1 = $ttotal2 = 0;
     $tfund = $tfund1 = $tfund2 = 0;
     $tsavings = $tsavings1 = $tsavings2 = 0;
     $tcurrent = $tcurrent1 = $tcurrent2 = 0;
+
+    $disarray1_count = count($disarray1);
+    $disarray2_count = count($disarray2);
+    $disarray3_count = count($disarray3);
+
+    $body_count = $disarray1_count + $disarray2_count + $disarray3_count;
 @endphp
 
 {{-- REVOLVING AND OPERATING FUND --}}
@@ -12,11 +17,14 @@
         <td colspan=4>&nbsp;<b>REVOLVING AND OPERATING FUND</b></td>
     </tr>
     <tr>
-        <td colspan=4>&nbsp;</td>
+        <td colspan="4" height="4"></td>
     </tr>
+
+    @php $row_count = 0; @endphp
 
     @foreach ($disarray1 as $row)
         @php
+            $row_count++;
             $acctcode = trim($row['acctcode']);
             $acctname = trim($row['acctname']);
             $total = floatval($row['total']);
@@ -55,27 +63,41 @@
         @endphp
 
         <tr>
-            <td width='200' align='left'>&nbsp;&nbsp;{{ $acctname }}</td>
+            <td width='180' align='left'>&nbsp;&nbsp;{{ $acctname }}</td>
             <td width='145' align='right'>{{ $total }}</td>
             <td width='100' align='right'>{{ $total1 }} </td>
-            <td width='100' align='right'>{{ $total2 }}</td>
+            <td width='100' align='right'>{{ $total2 }} </td>
         </tr>
-    @endforeach
-</table>
 
-{{-- SAVINGS ACCOUNT --}}
-<table border=1
-    style="width:100%; font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+        @if ($row_count > 35 && $body_count != 34)
+            @include(
+                'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
+                [
+                    'header' => $header,
+                    'disacctcode' => $disacctcode,
+                ]
+            )
+
+            @php $row_count = 0; @endphp
+        @endif
+    @endforeach
+
+    {{-- SAVINGS ACCOUNT --}}
+    <tr>
+        <td colspan="4" height="4">&nbsp;</td>
+    </tr>
 
     <tr>
         <td colspan=4><b>&nbsp;SAVINGS ACCOUNT</b></td>
     </tr>
+
     <tr>
-        <td colspan=4>&nbsp;</td>
+        <td colspan="4" height=4></td>
     </tr>
 
     @foreach ($disarray2 as $row)
         @php
+            $row_count++;
             $acctcode = trim($row['acctcode']);
             $acctname = trim($row['acctname']);
             $total = floatval($row['total']);
@@ -112,12 +134,25 @@
                 $total2 = '(' . number_format(abs($total2), 2) . ')';
             }
         @endphp
+
         <tr>
-            <td width='145' align='left'> &nbsp;&nbsp;{{ $acctname }}</td>
-            <td width='125' align='right'> {{ $total }}</td>
-            <td width='125' align='right'> {{ $total1 }}</td>
-            <td width='125' align='right'> {{ $total2 }}</td>
+            <td width='180' align='left'> &nbsp;&nbsp;{{ $acctname }}</td>
+            <td width='145' align='right'> {{ $total }}</td>
+            <td width='100' align='right'> {{ $total1 }}</td>
+            <td width='100' align='right'> {{ $total2 }}</td>
         </tr>
+
+        @if ($row_count > 35 && $body_count != 34)
+            @include(
+                'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
+                [
+                    'header' => $header,
+                    'disacctcode' => $disacctcode,
+                ]
+            )
+
+            @php $row_count = 0; @endphp
+        @endif
     @endforeach
 
     @php
@@ -145,22 +180,13 @@
     @endphp
 
     <tr>
-        <td>&nbsp;</td>
-        <td width='125'>
-            <hr />
-        </td>
-        <td width='125'>
-            <hr />
-        </td>
-        <td width='125'>
-            <hr />
-        </td>
+        <td colspan="4" height="4"></td>
     </tr>
     <tr>
         <td width='185'><b>TOTAL</b></td>
-        <td width='125' align='right'><b> {{ $ttotal }}</b></td>
-        <td width='125' align='right'><b> {{ $ttotal1 }}</b></td>
-        <td width='125' align='right'><b> {{ $ttotal2 }}</b></td>
+        <td width='145' align='right'><b> {{ $ttotal }}</b></td>
+        <td width='100' align='right'><b> {{ $ttotal1 }}</b></td>
+        <td width='100' align='right'><b> {{ $ttotal2 }}</b></td>
     </tr>
 
     @php
@@ -192,32 +218,36 @@
     @endphp
 
     <tr>
-        <td colspan=4>&nbsp;</td>
+        <td colspan="4" height="4"></td>
     </tr>
+
     <tr>
-        <td width='200' align='left'><b>&nbsp;GROSS CASH ON HAND AND IN BANKS</b></td>
-        <td width='125' align='right'><b> {{ $GCHB }}</b></td>
-        <td width='125' align='right'><b> {{ $GCHB1 }}</b></td>
-        <td width='125' align='right'><b> {{ $GCHB2 }}</b></td>
+        <td width='180' align='left'><b>&nbsp;GROSS CASH ON HAND AND IN BANKS</b></td>
+        <td width='145' align='right'><b> {{ $GCHB }}</b></td>
+        <td width='100' align='right'><b> {{ $GCHB1 }}</b></td>
+        <td width='100' align='right'><b> {{ $GCHB2 }}</b></td>
+    </tr>
+
+    <tr>
+        <td colspan="4">&nbsp;</td>
     </tr>
 
     @php
         $ttotal = $ttotal1 = $ttotal2 = 0;
     @endphp
-</table>
 
-{{-- CURRENT ACCOUNT --}}
-<table border=1
-    style="width:100%; font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+    {{-- CURRENT ACCOUNT --}}
+    <tr>
+        <td colspan="4">&nbsp;<b>CURRENT ACCOUNT</b></td>
+    </tr>
 
     <tr>
-        <td colspan=4>&nbsp;<b>CURRENT ACCOUNT</b></td>
+        <td colspan="4" height="4"> </td>
     </tr>
-    <tr>
-        <td colspan=4>&nbsp;</td>
-    </tr>
+
     @foreach ($disarray3 as $item)
         @php
+            $row_count++;
             $acctcode = trim($row['acctcode']);
             $acctname = trim($row['acctname']);
             $total = floatval($row['total']);
@@ -261,6 +291,18 @@
             <td width='100' align='right'> {{ $total1 }}</td>
             <td width='100' align='right'> {{ $total2 }}</td>
         </tr>
+
+        @if ($row_count > 35 && $body_count != 34)
+            @include(
+                'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
+                [
+                    'header' => $header,
+                    'disacctcode' => $disacctcode,
+                ]
+            )
+
+            @php $row_count = 0; @endphp
+        @endif
     @endforeach
 
     @php
@@ -288,22 +330,17 @@
     @endphp
 
     <tr>
-        <td>&nbsp;</td>
-        <td width='145'>
-            <hr />
-        </td>
-        <td width='100'>
-            <hr />
-        </td>
-        <td width='100'>
-            <hr />
-        </td>
+        <td colspan="4" height="4"></td>
     </tr>
     <tr>
         <td width='185'><b>TOTAL</b></td>
         <td width='145' align='right'><b> {{ $ttotal }}</b></td>
         <td width='100' align='right'><b> {{ $ttotal1 }}</b></td>
         <td width='100' align='right'><b> {{ $ttotal2 }}</b></td>
+    </tr>
+
+    <tr>
+        <td colspan="4" height="4"></td>
     </tr>
 
     @php
@@ -339,7 +376,7 @@
     @endphp
 
     <tr>
-        <td colspan=4>&nbsp;</td>
+        <td colspan="4" height="4"></td>
     </tr>
     <tr>
         <td width='185'><b>NET CASH IN BANKS</b></td>
@@ -373,10 +410,7 @@
     @endphp
 
     <tr>
-        <td colspan=4>&nbsp;</td>
-    </tr>
-    <tr>
-        <td colspan=4>&nbsp;</td>
+        <td colspan="4" height="4"></td>
     </tr>
     <tr>
         <td width='185'><b>&nbsp;TOTAL CASH ON HAND AND IN BANKS</b></td>

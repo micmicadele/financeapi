@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>Statement Of Income</title>
+    <title>Trial Balance</title>
     @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-css')
 
     <style>
@@ -16,7 +16,7 @@
 
         header {
             position: fixed;
-            top: -33mm;
+            top: -30mm;
             width: 100%;
         }
 
@@ -129,7 +129,7 @@
 
             <tr>
                 <td width="16%" style="font-size: 9px;">
-                    {{ $acctcode }} - {{ $rowcounter }}
+                    {{ $acctcode }}
                     <br />
                     {{ $acctname }}
                 </td>
@@ -149,9 +149,9 @@
                 <td width="6%" class="text-right">{{ $end_credit == 0 ? '-' : number_format($end_credit, 2) }}</td>
             </tr>
 
-            @if ($rowcounter >= 50)
+            @if ($rowcounter >= 44)
                 <tr class="font-bold">
-                    <td class="pt-xs">SUB-TOTAL {{ $rowcounter }}</td>
+                    <td class="pt-xs">SUB-TOTAL</td>
                     <td class="text-rightpt-xs">{{ $sub_coa_debit == 0 ? '-' : number_format($sub_coa_debit, 2) }}</td>
                     <td class="text-rightpt-xs">{{ $sub_coa_credit == 0 ? '-' : number_format($sub_coa_credit, 2) }}
                     </td>
@@ -170,6 +170,11 @@
                     <td class="text-rightpt-xs">{{ $sub_jv_credit == 0 ? '-' : number_format($sub_jv_credit, 2) }}</td>
                     <td class="text-rightpt-xs">{{ $sub_end_debit == 0 ? '-' : number_format($sub_end_debit, 2) }}</td>
                     <td class="text-rightpt-xs">{{ $sub_end_credit == 0 ? '-' : number_format($sub_end_credit, 2) }}
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <div class="page_break"></div>
                     </td>
                 </tr>
                 @php
