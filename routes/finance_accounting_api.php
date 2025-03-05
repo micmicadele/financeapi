@@ -218,7 +218,7 @@ Route::group(
 Route::group(
     ['prefix' => 'financial-statement'],
     function () {
-        Route::get('/statement-of-cashflow', [MainExtractionCtrl::class, 'statementOfCashflow']);
+        Route::get('/statement-of-cashflow', [MainExtractionCtrl::class, 'extractStatementOfCashflow']);
         Route::get('/cashflow', [MainExtractionCtrl::class, 'cashFlow']);
     }
 );

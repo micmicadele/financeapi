@@ -10,31 +10,35 @@
     </div>
     <table style='width:100%; top:22mm; left:3mm; position:absolute;'>
         <tr>
-            <th width="25%"
+            <th width="20%"
                 style="border-right: 1px solid #7e7e7e; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 &nbsp;
             </th>
-            <th width="12.5%"
+            <th width="11.42%"
                 style="border: 1px solid #7e7e7e;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
-                <b>As of {{ date('F Y', strtotime($header->prev_start_period)) }}</b>
+                <b>As of {{ date('F Y', strtotime($header->prev_end_period)) }}</b>
             </th>
-            <th width="12.5%"
+            <th width="11.42%"
                 style="border: 1px solid #7e7e7e;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+                <b>DV</b>
+            </th>
+            <th width="11.42%"
+                style="border: 1px solid #7e7e7e; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>CRJ</b>
             </th>
-            <th width="12.5%"
+            <th width="11.42%"
                 style="border: 1px solid #7e7e7e;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
-                <b>VRB</b>
+                <b>CRB</b>
             </th>
-            <th width="12.5%"
+            <th width="11.42%"
                 style="border: 1px solid #7e7e7e; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>J.V</b>
             </th>
-            <th width="12.5%"
+            <th width="11.42%"
                 style="border: 1px solid #7e7e7e; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>{{ date('F Y', strtotime($header->start_period)) }}</b>
             </th>
-            <th width="12.5%"
+            <th width="11.42%"
                 style="border: 1px solid #7e7e7e; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>As of {{ date('F Y', strtotime($header->start_period)) }}</b>
             </th>

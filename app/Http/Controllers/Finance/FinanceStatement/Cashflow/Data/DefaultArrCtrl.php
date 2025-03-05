@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\FinanceStatement\Cashflow\StatementOfCashflow;
+namespace App\Http\Controllers\Finance\FinanceStatement\Cashflow\Data;
 
 use App\Http\Controllers\Controller;
 use App\Models\Libraries\Finance\LBCoa;
@@ -269,5 +269,26 @@ class DefaultArrCtrl extends Controller
         }
 
         return $coa;
+    }
+
+    public function fetchCashAccount($brcode)
+    {
+        $accounts = LBCoa::select('acctcode', 'acctname')
+            ->where('brcode', '=', $brcode)
+            ->distinct()
+            ->orderBy('acctcode')
+            ->get();
+
+        return $accounts;
+    }
+
+    public function fetchCOAList()
+    {
+        $accounts = LBCoa::select('acctcode', 'acctname')
+            ->distinct()
+            ->orderBy('acctcode')
+            ->get();
+
+        return $accounts;
     }
 }

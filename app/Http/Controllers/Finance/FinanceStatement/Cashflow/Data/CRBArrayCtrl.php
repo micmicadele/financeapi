@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\FinanceStatement\Cashflow\StatementOfCashflow;
+namespace App\Http\Controllers\Finance\FinanceStatement\Cashflow\Data;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\DVBody;
@@ -10,30 +10,26 @@ use Illuminate\Support\Facades\DB;
 
 class CRBArrayCtrl extends Controller
 {
-    public function getData($brcode, $date_periods)
+    public function getData($brcode, $date_periods, $coa_list, $cash_accounts, $ignored_accounts)
     {
         $final_arr = (array) [
             'previous' => [],
             'current' => [],
         ];
 
-        $final_arr['current'] = $this->getCRBDetails($brcode, $date_periods, '');
-        $final_arr['previous'] = $this->getCRBDetails($brcode, $date_periods, 'prev_');
+        $final_arr['current'] = $this->getCRBDetails($brcode, $date_periods, '', $coa_list, $cash_accounts, $ignored_accounts);
+        $final_arr['previous'] = $this->getCRBDetails($brcode, $date_periods, 'prev_', $coa_list, $cash_accounts, $ignored_accounts);
 
         return $final_arr;
     }
 
-    public function getCRBDetails($brcode, $date_periods, $key)
+    public function getCRBDetails($brcode, $date_periods, $key, $coa = [], $cash_accounts = [], $ignored_accounts = [])
     {
-        $start_date = $key . 'start_period';
-        $end_date = $key . 'end_period';
-
         $crb_data = $this->getCRBData($brcode, $date_periods, $key);
         $final_data = [];
 
         foreach ($crb_data as $dv) {
             $dv_number = $dv?->dvnumber;
-            $check_number = $dv?->checknumber;
             $check_amount = $dv?->checkamount;
             $vouchers_payable = 0;
 
@@ -44,11 +40,13 @@ class CRBArrayCtrl extends Controller
 
             $skipme = "no";
 
-            // foreach ($arr_ignored as $rec) {
-            //     $ignored_dv_number = trim($rec->dvnumber);
-            //     if ($ignored_dv_number == $dv_number) {
-            // $skipme = "yes";}
-            // }
+            foreach ($ignored_accounts as $rec) {
+                $ignored_dv_number = trim($rec['dv_number']);
+                if ($ignored_dv_number == $dv_number) {
+
+                    $skipme = "yes";
+                }
+            }
 
             if ($skipme == "yes") continue;
 
@@ -66,11 +64,11 @@ class CRBArrayCtrl extends Controller
             foreach ($CRB_DATA as $CRB_DETAILS) {
                 $account_code = trim($CRB_DETAILS->acctcode);
                 $account_name = trim(utf8_encode($CRB_DETAILS->acctname));
-                $debit = round(floatval($CRB_DETAILS->debit), 2);
-                $credit = round(floatval($CRB_DETAILS->credit), 2);
+                $debit = round(floatval($CRB_DETAILS->debit), 4);
+                $credit = round(floatval($CRB_DETAILS->credit), 4);
 
                 if (trim($account_code) == "200 100") {
-                    $vouchers_payable = round(floatval($credit), 2) - round(floatval($debit), 2);
+                    $vouchers_payable = $credit - $debit;
                 }
             }
 
@@ -81,8 +79,8 @@ class CRBArrayCtrl extends Controller
                 foreach ($CRB_DATA as $CRB_DETAILS) {
                     $account_code = trim($CRB_DETAILS->acctcode);
                     $account_name = trim(utf8_encode($CRB_DETAILS->acctname));
-                    $debit = round(floatval($CRB_DETAILS->debit), 2);
-                    $credit = round(floatval($CRB_DETAILS->credit), 2);
+                    $debit = round(floatval($CRB_DETAILS->debit), 4);
+                    $credit = round(floatval($CRB_DETAILS->credit), 4);
 
                     if (trim($account_code) != "200 100") {
                         $final_data[] = (array) [

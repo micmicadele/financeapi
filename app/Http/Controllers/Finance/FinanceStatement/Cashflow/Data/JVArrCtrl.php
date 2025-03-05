@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\FinanceStatement\Cashflow\StatementOfCashflow;
+namespace App\Http\Controllers\Finance\FinanceStatement\Cashflow\Data;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\tJvDvBody;
@@ -12,23 +12,22 @@ use Illuminate\Support\Facades\DB;
 class JVArrCtrl extends Controller
 {
     //
-    public function getData($brcode, $date_periods)
+    public function getData($brcode, $date_periods, $coa_list, $cash_accounts)
     {
         $final_arr = (array) [
             'previous' => [],
             'current' => [],
         ];
 
-        $final_arr['current'] = $this->getJVDetails($brcode, $date_periods, '');
-        $final_arr['previous'] = $this->getJVDetails($brcode, $date_periods, 'prev_');
+        $final_arr['current'] = $this->getJVDetails($brcode, $date_periods, '', $coa_list, $cash_accounts);
+        $final_arr['previous'] = $this->getJVDetails($brcode, $date_periods, 'prev_', $coa_list, $cash_accounts);
 
         return $final_arr;
     }
 
-    public function getJVDetails($brcode, $date_periods, $key)
+    public function getJVDetails($brcode, $date_periods, $key, $coa = [], $cash_accounts = [])
     {
         $jv_data = $this->getJVData($brcode, $date_periods, $key);
-        $cash_coa = $this->fetchCashAccount($brcode);
         $final_data = [];
 
         foreach ($jv_data as $jv) {
@@ -40,24 +39,9 @@ class JVArrCtrl extends Controller
             }
 
             // check if dv has cash accounts
-            $jv_detail_cash_accts = tJvDvBodyDetail::where('brcode', $brcode)
-                ->where('jvnumber', $jv_number)
-                ->where(function ($query) {
-                    $query->where(DB::raw("LEFT(acctcode,8)"), '100 100-')
-                        ->orWhere('acctcode', '100 100');
-                })
-                ->first();
+            $has_no_cash_accounts = $this->checkIfHasCashAccounts($brcode, $jv_number);
 
-            $jv_body_cash_accts = tJvDvBody::select('jvnumber')
-                ->where('brcode', $brcode)
-                ->where('jvnumber', $jv_number)
-                ->where(function ($query) {
-                    $query->where(DB::raw("LEFT(acctcode,8)"), '100 100-')
-                        ->orWhere('acctcode', '100 100');
-                })
-                ->first();
-
-            if (empty($jv_detail_cash_accts) && empty($jv_body_cash_accts)) {
+            if ($has_no_cash_accounts) {
                 continue;
             }
 
@@ -92,7 +76,7 @@ class JVArrCtrl extends Controller
             }
 
             // validate
-            if ($account_count != 2) {
+            if ($account_count < 2) {
                 $transtype = "receipt";
 
                 foreach ($JV_DATA as $JV_DETAILS) {
@@ -103,7 +87,7 @@ class JVArrCtrl extends Controller
 
                     $addme = "yes";
 
-                    foreach ($cash_coa as $cash) {
+                    foreach ($cash_accounts as $cash) {
                         $cash_account_code = trim($cash["acctcode"]);
                         if ($account_code == $cash_account_code) {
                             if ($credit > 0) {
@@ -151,25 +135,31 @@ class JVArrCtrl extends Controller
         return $dv;
     }
 
-
-    public function fetchCashAccount($brcode)
+    public function checkIfHasCashAccounts($brcode, $jv_number)
     {
-        $accounts = LBCoa::select('acctcode', 'acctname')
-            ->where('brcode', '=', $brcode)
-            ->distinct()
-            ->orderBy('acctcode')
-            ->get();
+        $state = false;
 
-        return $accounts;
-    }
+        $jv_detail_cash_accts = tJvDvBodyDetail::where('brcode', $brcode)
+            ->where('jvnumber', $jv_number)
+            ->where(function ($query) {
+                $query->where(DB::raw("LEFT(acctcode,8)"), '100 100-')
+                    ->orWhere('acctcode', '100 100');
+            })
+            ->first();
 
-    public function fetchCOAList()
-    {
-        $accounts = LBCoa::select('acctcode', 'acctname')
-            ->distinct()
-            ->orderBy('acctcode')
-            ->get();
+        $jv_body_cash_accts = tJvDvBody::select('jvnumber')
+            ->where('brcode', $brcode)
+            ->where('jvnumber', $jv_number)
+            ->where(function ($query) {
+                $query->where(DB::raw("LEFT(acctcode,8)"), '100 100-')
+                    ->orWhere('acctcode', '100 100');
+            })
+            ->first();
 
-        return $accounts;
+        if (empty($jv_detail_cash_accts) && empty($jv_body_cash_accts)) {
+            $state = true;
+        }
+
+        return $state;
     }
 }
