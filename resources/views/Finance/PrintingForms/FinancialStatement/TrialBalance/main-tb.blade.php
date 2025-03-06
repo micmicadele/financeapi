@@ -31,7 +31,7 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => ''])
+    @include('Finance.components.page-footer', ['footer_details' => $footer])
     @include('Finance.PrintingForms.FinancialStatement.TrialBalance.components.main-header')
 
     @php
@@ -79,6 +79,26 @@
                 $sub_vrb_credit += floatval($vrb_credit);
                 $sub_jv_debit += floatval($jv_debit);
                 $sub_jv_credit += floatval($jv_credit);
+
+                $sub_end_debit += round(
+                    floatval($coa_debit) +
+                        floatval($crj_debit) +
+                        floatval($crb_debit) +
+                        floatval($sj_debit) +
+                        floatval($vrb_debit) +
+                        floatval($jv_debit),
+                    2,
+                );
+
+                $sub_end_credit += round(
+                    floatval($coa_credit) +
+                        floatval($crj_credit) +
+                        floatval($crb_credit) +
+                        floatval($sj_credit) +
+                        floatval($vrb_credit) +
+                        floatval($jv_credit),
+                    2,
+                );
 
                 $tcoa_debit += $coa_debit;
                 $tcoa_credit += floatval($coa_credit);
@@ -179,6 +199,9 @@
                 </tr>
                 @php
                     $rowcounter = 0;
+                    $tend_debit += $sub_end_debit;
+                    $tend_credit += $sub_end_credit;
+                    $sub_coa_debit = $sub_coa_credit = $sub_crj_debit = $sub_crj_credit = $sub_crb_debit = $sub_crb_credit = $sub_sj_debit = $sub_sj_credit = $sub_vrb_debit = $sub_vrb_credit = $sub_jv_debit = $sub_jv_credit = $sub_end_debit = $sub_end_credit = 0;
                 @endphp
             @endif
         @endforeach
