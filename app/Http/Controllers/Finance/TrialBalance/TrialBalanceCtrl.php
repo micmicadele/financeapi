@@ -418,7 +418,7 @@ class TrialBalanceCtrl extends Controller
             $eot = round(floatval($rssum[0]->eot), 2);
 
             if ($crl != 0 || $iil != 0 || $eot != 0) {
-                array_map(function (&$rowcoa) use ($epi, $crl, $iil, $eot) {
+                array_walk($crj, function (&$rowcoa) use ($epi, $crl, $iil, $eot) {
                     if (trim($rowcoa["acctcode"]) == "100 200-01" && $epi == 0) {
                         $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
                     }
@@ -431,8 +431,7 @@ class TrialBalanceCtrl extends Controller
                     if (trim($rowcoa["acctcode"]) == "200 500-01") {
                         $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $eot;
                     }
-                    return [...$rowcoa];
-                }, $crj);
+                });
             }
             $totalvat = 0;
 
@@ -963,7 +962,10 @@ class TrialBalanceCtrl extends Controller
         $header['branch_details'] = $branch->BusName;
         $header['title'] = "Trial Balance";
         $header['period_covered'] = 'Covered Period: ' . $date1 . ' - ' . $date2;
-        return Pdf::loadView('Finance.PrintingForms.FinancialStatement.TrialBalance.main-tb', ["data" => json_decode($form['data']), "header" => $header])->setPaper("legal", "landscape")->stream("trialbalance.pdf");
+        $footer['draft'] = 'Run Date: ';
+        $footer['print_name'] = "Trial Balance";
+        $footer['covered_period'] = 'Covered Period: ' . $date1 . ' - ' . $date2;
+        return Pdf::loadView('Finance.PrintingForms.FinancialStatement.TrialBalance.main-tb', ["data" => json_decode($form['data']), "header" => $header, "footer" => $footer])->setPaper("legal", "landscape")->stream("trialbalance.pdf");
     }
 
     public function EgmpcTrialBalance(Request $request)
@@ -1598,7 +1600,7 @@ class TrialBalanceCtrl extends Controller
                         $totalcredit += $crl + $iil + $eot;
 
                         if ($crl != 0 || $iil != 0 || $eot != 0) {
-                            array_map(function (&$rowcoa) use ($cntype, $crl, $iil, $eot) {
+                            array_walk($newcoa, function (&$rowcoa) use ($cntype, $crl, $iil, $eot) {
                                 if ($cntype == "epi") {
                                     if (trim($rowcoa["acctcode"]) == "100 200-07") {
                                         $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
@@ -1618,8 +1620,7 @@ class TrialBalanceCtrl extends Controller
                                 if (trim($rowcoa["acctcode"]) == "200 500-01") {
                                     $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $eot;
                                 }
-                                return [...$rowcoa];
-                            }, $newcoa);
+                            });
                         }
                         $totalvat = 0;
 
@@ -1701,7 +1702,7 @@ class TrialBalanceCtrl extends Controller
                             $eot = round(floatval($crjlot_details->eot), 2);
                             $totalcredit += $crl + $iil + $eot;
                             if ($crl != 0 || $iil != 0 || $eot != 0) {
-                                array_map(function (&$rowcoa) use ($cntype, $crl, $iil, $eot) {
+                                array_walk($newcoa, function (&$rowcoa) use ($cntype, $crl, $iil, $eot) {
                                     if ($cntype == "epi") {
                                         if (trim($rowcoa["acctcode"]) == "100 200-07") {
                                             $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $crl;
@@ -1721,8 +1722,7 @@ class TrialBalanceCtrl extends Controller
                                     if (trim($rowcoa["acctcode"]) == "200 500-01") {
                                         $rowcoa["crj_credit"] = round(floatval($rowcoa["crj_credit"]), 2) + $eot;
                                     }
-                                    return [...$rowcoa];
-                                }, $newcoa);
+                                });
                             }
                         }
                     }
@@ -1744,13 +1744,12 @@ class TrialBalanceCtrl extends Controller
                             $totalcredit += $credit + $vat;
                             $totalvat += $vat;
 
-                            $newcoa = array_map(function ($coa) use ($acctcode, $debit, $credit) {
+                            array_walk($newcoa, function (&$coa) use ($acctcode, $debit, $credit) {
                                 if (trim($coa["acctcode"]) == $acctcode) {
                                     $coa["crj_debit"] += $debit;
                                     $coa["crj_credit"] += $credit;
                                 }
-                                return $coa;
-                            }, $newcoa);
+                            });
 
                             foreach ($newcoa as $rowcoa) {
                                 if (trim($rowcoa["acctcode"]) == "200 500-01") {
