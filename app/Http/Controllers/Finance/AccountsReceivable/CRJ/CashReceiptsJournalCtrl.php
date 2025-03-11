@@ -1924,7 +1924,7 @@ class CashReceiptsJournalCtrl extends Controller
         $jvno1 = date("Y-m", strtotime($date1)) . "-01";
         $jvno2 = date("Y-m", strtotime($date1)) . "-03";
 
-        DB::transaction();
+        DB::beginTransaction();
         try {
             tJvDvHead::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
             tJvDvBody::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
@@ -1955,5 +1955,4 @@ class CashReceiptsJournalCtrl extends Controller
 
         return $result;
     }
-
 }

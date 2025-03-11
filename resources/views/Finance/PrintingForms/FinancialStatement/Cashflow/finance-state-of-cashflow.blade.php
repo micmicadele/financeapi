@@ -69,7 +69,7 @@ function formatNumber($value)
 
         @include('Finance.PrintingForms.FinancialStatement.Cashflow.component.statement-of-cashflow-header')
 
-        <div id="table-container" style="position: relative; top:16mm; bottom:0mm; width:205mm; ">
+        <div id="table-container" style="position: relative; top:16mm; bottom:0mm; width:285mm; ">
             <table style='width:100%;'>
                 @php
                     $row_count = 1;
@@ -113,32 +113,32 @@ function formatNumber($value)
                                     $row_total_current = $value['dv'] + $value['jv'] + $value['crb'] + $value['crj'];
                                 @endphp
                                 <tr>
-                                    <td width="20%"
+                                    <td width="25%"
                                         style="text-align:left; margin-top:0mm; margin-bottom:0mm; padding-left:7mm; font-size: 10px;">
                                         {{ $value['title'] }}</td>
-                                    <td width="11.42%"
+                                    <td width="10.7%"
                                         style="text-align:right;  font-size: 10px; margin-top:0mm; margin-bottom:0mm;">
                                         {{ formatNumber($row_total_prev) }}
                                     </td>
-                                    <td width="11.42%"
+                                    <td width="10.7%"
                                         style="text-align:right; font-size: 10px; margin-top:0mm; margin-bottom:0mm;">
                                         {{ formatNumber($value['dv']) }}
                                     </td>
-                                    <td width="11.42%"
+                                    <td width="10.7%"
                                         style="text-align:right; font-size: 10px; margin-top:0mm; margin-bottom:0mm;">
                                         {{ formatNumber($value['crj']) }}</td>
-                                    <td width="11.42%"
+                                    <td width="10.7%"
                                         style="text-align:right; font-size: 10px; margin-top:0mm; margin-bottom:0mm;">
                                         {{ formatNumber($value['crb']) }}</td>
-                                    <td width="11.42%"
+                                    <td width="10.7%"
                                         style="text-align:right; font-size: 10px; margin-top:0mm; margin-bottom:0mm;">
                                         {{ formatNumber($value['jv']) }}</td>
 
-                                    <td width="11.42%"
+                                    <td width="10.7%"
                                         style="text-align:right; font-size: 10px; margin-top:0mm; margin-bottom:0mm;">
                                         {{ formatNumber($row_total_current) }}</td>
 
-                                    <td width="11.42%"
+                                    <td width="10.7%"
                                         style="text-align:right; font-size: 10px; margin-top:0mm; margin-bottom:0mm;">
                                         {{ formatNumber($row_total_prev + $row_total_current) }}
                                     </td>
@@ -152,7 +152,7 @@ function formatNumber($value)
                                     $sub_dv += $value['dv'];
                                     $sub_jv += $value['jv'];
 
-                                    if (strlen($value['title']) > 25) {
+                                    if (strlen($value['title']) > 38) {
                                         $row_count += 2;
                                     } else {
                                         $row_count++;
@@ -160,7 +160,7 @@ function formatNumber($value)
 
                                 @endphp
 
-                                @if ($row_count > 50)
+                                @if ($row_count > 33)
                                     @php
                                         $row_count = 1;
                                     @endphp
@@ -172,32 +172,32 @@ function formatNumber($value)
 
                             <tr
                                 style="border-top: solid 1px #A7A7A7; border-bottom: solid 1px #A7A7A7; margin-top:0mm; margin-bottom:0mm;">
-                                <td width="20%"
+                                <td width="25%"
                                     style="text-align:right; margin-top:0mm; margin-bottom:0mm; font-weight:bold; left:10mm; font-size: 10px;">
                                     TOTAL:</td>
-                                <td width="11.42%"
+                                <td width="10.7%"
                                     style="text-align:right;  font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                                     {{ $sub_prev == 0 ? '-' : formatNumber($sub_prev) }}
                                 </td>
-                                <td width="11.42%"
+                                <td width="10.7%"
                                     style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                                     {{ $sub_dv == 0 ? '-' : formatNumber($sub_dv) }}
                                 </td>
-                                <td width="11.42%"
+                                <td width="10.7%"
                                     style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                                     {{ $sub_crj == 0 ? '-' : formatNumber($sub_crj) }}</td>
-                                <td width="11.42%"
+                                <td width="10.7%"
                                     style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                                     {{ $sub_crb == 0 ? '-' : formatNumber($sub_crb) }}</td>
-                                <td width="11.42%"
+                                <td width="10.7%"
                                     style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                                     {{ $sub_jv == 0 ? '-' : formatNumber($sub_jv) }}</td>
 
-                                <td width="11.42%"
+                                <td width="10.7%"
                                     style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                                     {{ $sub_current == 0 ? '-' : formatNumber($sub_current) }}</td>
 
-                                <td width="11.42%"
+                                <td width="10.7%"
                                     style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                                     {{ $sub_prev + $sub_current == 0 ? '-' : formatNumber($sub_prev + $sub_current) }}
                                 </td>
@@ -211,7 +211,7 @@ function formatNumber($value)
                                 $total_dv += $sub_dv;
                                 $total_jv += $sub_jv;
                             @endphp
-                            @if ($row_count > 50)
+                            @if ($row_count > 33)
                                 @php
                                     $row_count = 1;
                                 @endphp
@@ -225,32 +225,32 @@ function formatNumber($value)
                     {{-- add counter --}}
                     <tr
                         style="border-top: solid 1px #A7A7A7; border-bottom: solid 1px #A7A7A7; margin-top:0mm; margin-bottom:0mm;">
-                        <td width="20%"
+                        <td width="25%"
                             style="text-align:right; margin-top:0mm; margin-bottom:0mm; font-weight:bold; left:10mm; font-size: 10px;">
                             {{ $main_key }} TOTAL:</td>
-                        <td width="11.42%"
+                        <td width="10.7%"
                             style="text-align:right;  font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                             {{ $total_prev == 0 ? '-' : formatNumber($total_prev) }}
                         </td>
-                        <td width="11.42%"
+                        <td width="10.7%"
                             style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                             {{ $total_dv == 0 ? '-' : formatNumber($total_dv) }}
                         </td>
-                        <td width="11.42%"
+                        <td width="10.7%"
                             style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                             {{ $total_crj == 0 ? '-' : formatNumber($total_crj) }}</td>
-                        <td width="11.42%"
+                        <td width="10.7%"
                             style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                             {{ $total_crb == 0 ? '-' : formatNumber($total_crb) }}</td>
-                        <td width="11.42%"
+                        <td width="10.7%"
                             style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                             {{ $total_jv == 0 ? '-' : formatNumber($total_jv) }}</td>
 
-                        <td width="11.42%"
+                        <td width="10.7%"
                             style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                             {{ $total_current == 0 ? '-' : formatNumber($total_current) }}</td>
 
-                        <td width="11.42%"
+                        <td width="10.7%"
                             style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
                             {{ $total_prev + $total_current == 0 ? '-' : formatNumber($total_prev + $total_current) }}
                         </td>
@@ -258,7 +258,7 @@ function formatNumber($value)
                     @php
                         $row_count += 2;
                     @endphp
-                    @if ($row_count > 50)
+                    @if ($row_count > 33)
                         @php
                             $row_count = 1;
                         @endphp
