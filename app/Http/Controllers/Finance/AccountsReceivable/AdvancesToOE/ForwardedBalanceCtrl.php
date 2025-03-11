@@ -248,10 +248,10 @@ class ForwardedBalanceCtrl extends Controller
     }
 
     public function updateAdvances(Request $request, $uid)
-    {   
+    {
         try {
             AdvancesLedgerHead::where('uid', '=', $uid)
-            ->update([$request->all()]);
+                ->update([$request->all()]);
 
             DB::commit();
             return response()
@@ -449,8 +449,7 @@ class ForwardedBalanceCtrl extends Controller
 
         $body = $this->getEmployeeBalance($head);
 
-        if(count($body) == 0)
-        {
+        if (count($body) == 0) {
             return response()->json(['message' => 'No data found...']);
         }
 

@@ -89,7 +89,7 @@ class CollectionForecastCtrl extends Controller
                 $data['total'] += $mi;
             }
 
-            if($disclient != '-') {
+            if ($disclient != '-') {
                 $final_array[] = $data;
             }
         }

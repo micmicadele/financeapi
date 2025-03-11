@@ -8,6 +8,7 @@ use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting2Ctr
 use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrintingExpandCtrl;
 use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
+use App\Http\Controllers\Finance\FinanceStatement\Cashflow\MainExtractionCtrl;
 use App\Http\Controllers\Finance\FinanceStatement\FinancialPositionCtr;
 use App\Http\Controllers\Finance\FinanceStatement\GeneralLedger;
 use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
@@ -212,5 +213,14 @@ Route::group(
         Route::get('/user/{id}', [UsersController::class, 'UACShow']);
         Route::get('/branch-access/{EmpID}', [UsersController::class, 'getAccountantAccess']);
         Route::post('/user/save', [UsersController::class, 'saveMenu']);
+    }
+);
+
+Route::group(
+    ['prefix' => 'financial-statement'],
+    function () {
+        Route::get('/print-cashflow/{brcode}/{date}', [MainExtractionCtrl::class, 'printCashFlow']);
+        Route::post('/statement-of-cashflow', [MainExtractionCtrl::class, 'extractStatementOfCashflow']);
+        Route::post('/post-statement', [MainExtractionCtrl::class, 'postStatementOfCashflow']);
     }
 );

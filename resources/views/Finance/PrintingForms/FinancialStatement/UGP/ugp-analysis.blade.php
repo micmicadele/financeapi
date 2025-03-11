@@ -118,11 +118,13 @@
             </tr>
             <tr>
                 <td align="right" colspan="2"><b><i>GRAND TOTAL</i></b></td>
-                <td align="right">{{ $Totals['GrandTotal']['gTotal'] }}</td>
+                <td align="right">{{ isset($Totals['GrandTotal']['gTotal']) ? $Totals['GrandTotal']['gTotal'] : 0 }}
+                </td>
                 <td><span></span></td>
                 <td><span></span></td>
                 <td><span></span></td>
-                <td align="right">{{ $Totals['GrandTotal']['gtugp'] }}</td>
+                <td align="right">{{ isset($Totals['GrandTotal']['gtugp']) ? $Totals['GrandTotal']['gtugp'] : 0 }}
+                </td>
             </tr>
         </table>
 

@@ -871,7 +871,7 @@ class UGPController extends Controller
                 'date_from' => $date->start_period,
                 'date_to' => $date->end_period,
             ];
-            $pdfile = "UGP_ANALYSIS" . date("MY", strtotime($date->start_period)) . ".pdf";
+            $pdfile = "UGP_ANALYSIS_" . date("MY", strtotime($date->start_period)) . ".pdf";
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.FinancialStatement.UGP.ugp-analysis',
                 ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals]
