@@ -20,10 +20,13 @@ use Illuminate\Support\Facades\DB;
 
 class CRJPrinting11Ctrl extends Controller
 {
-    public function CRJPrinting11($wc_empid, $wc_brcode, $brcode, $start_period, $end_period)
+    public function CRJPrinting11($brcode, $start_period, $end_period)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
+
+        $wc_empid = "";
+        $wc_brcode = "";
 
         $brcode = trim($brcode);
         $myid = trim($wc_empid);

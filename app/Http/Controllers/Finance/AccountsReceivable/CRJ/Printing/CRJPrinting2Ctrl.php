@@ -16,10 +16,14 @@ use Illuminate\Http\Request;
 
 class CRJPrinting2Ctrl extends Controller
 {
-    public function CRJPrinting2($wc_empid, $wc_brcode, $brcode, $start_period, $end_period)
+    public function CRJPrinting2($brcode, $start_period, $end_period)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
+
+        // TODO: SAN GALING ANG WC EMPID AND BRCODE?
+        $wc_empid = "";
+        $wc_brcode = "";
 
         $myid = trim($wc_empid);
         $mybr = trim($wc_brcode);
@@ -164,9 +168,9 @@ class CRJPrinting2Ctrl extends Controller
                     ->orderBy('ordate', 'desc')
                     ->first();
 
-                $ordate = substr($or_details->ordate, 0, 10);
-                $contnumber = trim($or_details->contractnumber);
-                $amount = number_format(round(floatval($or_details->amount), 2), 2);
+                $ordate = !empty($or_details->ordate) ? date('Y-m-d', strtotime($or_details->ordate)) : "";
+                $contnumber = trim($or_details?->contractnumber);
+                $amount =  number_format(floatval(!empty($or_details->amount) ? $or_details->amount : 0), 2);
 
                 // Check if contract is epi
                 $epi = SJHead::select('epi')
@@ -299,9 +303,10 @@ class CRJPrinting2Ctrl extends Controller
                 ->where('sourcecode', '=', $dis_source)
                 ->first();
 
-            if (count($source_name) > 0)
+            if (!empty($source_name)) {
                 $dis_srcname = is_null($source_name->sourcename["sourcename"]) ? "" :
                     strtoupper(trim($source_name->sourcename));
+            }
 
             $detailpri = 0;
             $detailint = 0;
@@ -474,7 +479,7 @@ class CRJPrinting2Ctrl extends Controller
         $totalgprlot = 0;
         $totaloutput = 0;
 
-        $gpc_lot = CRJHead::select(
+        $gpc_lot = CRJLotDetail::select(
             'fin_tbl_crjlot_detail.orsource',
             'fin_tbl_crjlot_detail.areaid',
             'fin_tbl_crjlot_detail.areaname',
@@ -490,6 +495,7 @@ class CRJPrinting2Ctrl extends Controller
             ->distinct()
             ->get();
 
+        $lot = array();
         $prevorsrc = "";
         $prevareaid = "";
         $header = $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = $gcolx1 = 0;
@@ -843,6 +849,7 @@ class CRJPrinting2Ctrl extends Controller
 
     public function grossProfitComputationPlan($brcode, $repyear, $contyear, $start_period, $end_period, $areaid, $dis_source)
     {
+        $lot = array();
         $total_vat_plan = 0;
         $totaloutput = $totalgprplan = 0;
         $disyr = date("Y");
@@ -861,8 +868,8 @@ class CRJPrinting2Ctrl extends Controller
                 ->get();
 
             if (!empty($gpr_details)) {
-                $gpr_triv = round(floatval($gpr_details->gpr), 4);
-                $devcost_triv = round(floatval($gpr_details->devcost), 2);
+                $gpr_triv = empty($gpr_details->gpr) ? 0 : round(floatval($gpr_details->gpr), 4);
+                $devcost_triv = empty($gpr_details->devcost) ? 0 : round(floatval($gpr_details->devcost), 2);
             }
 
             if ($repyear >= 2017) {
