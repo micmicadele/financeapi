@@ -248,7 +248,7 @@ class UGPController extends Controller
                                 "non_current" => $row['total1'],
                                 "cn_lot" => $row['total2'],
                                 "cn_plan" => $row['total3'],
-                                "cn_plan_plu" => $row['total4'],
+                                "cn_plan_plus" => $row['total4'],
                                 "cn_gold" => $row['total5'],
                                 "cn_epi" => $row['total6'],
                                 "cutoffdate" => $date->start_period,
@@ -268,6 +268,11 @@ class UGPController extends Controller
                 ->orderby('contyr')
                 ->get();
 
+
+            if (count($getData) == 0 ) {
+              return response()->json(["Message"=>"Current Record Empty!"],400);
+            }
+
             if (count($getData) > 0) {
                 foreach ($getData as $Data) {
                     $xareaid = trim($Data->areaid);
@@ -275,7 +280,7 @@ class UGPController extends Controller
                     $xcontyr = trim($Data->contyr);
                     $xtlot = floatval($Data->tlot);
                     $xpcflot = floatval($Data->pcflot);
-                    $xnetofpcflot = floatval($Data->xpcflot);
+                    $xnetofpcflot = floatval($xtlot-$xpcflot);
                     $xtplan = floatval($Data->tplan);
                     $xtplan_plus = floatval($Data->tplan_plus);
                     $xtplan_gold = floatval($Data->tplan_gold);
@@ -293,9 +298,9 @@ class UGPController extends Controller
                     $xpcfplan_plus = 0;
                     $xpcfplan_gold = 0;
                     $xepi_ugp = round(floatval($Data->ugpepi), 2);
-                    $xnetofpcfplan = floatval($Data->tplan - $Data->pcfplan);
-                    $xnetofpcfplan_plus = floatval($Data->tplan_plus - $Data->pcfplan_plus);
-                    $xnetofpcfplan_gold = floatval($Data->tplan_gold - $Data->pcfplan_gold);
+                    $xnetofpcfplan = floatval($Data->tplan - $xpcfplan);
+                    $xnetofpcfplan_plus = floatval($Data->tplan_plus - $xpcfplan_plus);
+                    $xnetofpcfplan_gold = floatval($Data->tplan_gold - $xpcfplan_gold);
                     $xnetofepi = floatval($Data->tepi - $Data->pcfepi);
                     $xlotgpr = $xplangpr = $xplan_plus_gpr = $xplan_gold_gpr = floatval($Data->avggpr);
 
@@ -382,8 +387,8 @@ class UGPController extends Controller
 
             $chkTotal = !$getUGPTotal || is_null($getUGPTotal->total) ? 0 : $getUGPTotal->total;
 
-            if ($chkTotal != 0) {
-                $getDataChk = Fin_Contrec::select('uid as id', 'areaid as ai', 'contyr as yr', DB::raw('SUM(v_current) as c'), DB::raw('SUM(non_current) as nc'), DB::raw('SUM(v_current+non_current) as total_bal'), DB::raw('SUM((cn_lot+cn_plan+cn_plan_plus+cn_epi)-cn_gold) as tcrm'), DB::raw('SUM(ugp_current) as ugpc'), DB::raw('SUM(ugp_non_current) as ugpnc'))
+            if ($chkTotal == 0) {
+                $getDataChk = Fin_Contrec::select('uid as id', 'areaid', 'contyr', DB::raw('SUM(v_current) as c'), DB::raw('SUM(non_current) as nc'), DB::raw('SUM(v_current+non_current) as total_bal'), DB::raw('SUM((cn_lot+cn_plan+cn_plan_plus+cn_epi)-cn_gold) as tcrm'), DB::raw('SUM(ugp_current) as ugpc'), DB::raw('SUM(ugp_non_current) as ugpnc'))
                     ->where('brcode', '=', $BrCode)
                     ->where('cutoffdate', '=', $date->start_period)
                     ->groupby('uid')
@@ -397,10 +402,10 @@ class UGPController extends Controller
                 if (count($getDataChk) > 0) {
                     foreach ($getDataChk as $chkData) {
                         $getGPR = Fin_Tbl_Areagpr::select('gpr')
-                            ->where('areaid', '=', $chkData->ai)
-                            ->where('nyear', '=', $Data->yr)
+                            ->where('areaid', '=', $chkData->areaid)
+                            ->where('nyear', '=', $Data->contyr)
                             ->first();
-                        $gpr = (!$getGPR) ? 0 : floatval($getGPR->gpr);
+                        $gpr = floatval($getGPR->gpr);
 
                         $getTUGP = Fin_Contrec::select(DB::raw('(ugp_lot+ugp_plan+ugp_plan_plus+ugp_epi) as tugp'))
                             ->where('brcode', '=', $BrCode)
@@ -662,7 +667,7 @@ class UGPController extends Controller
                     }
 
                     if ($tlot != 0) {
-                        $addrow["TRIVANTAGE PLUS"][] = array("AREA" => $areaname, "YEAR" => $contyr, "CRM" => $tplan_plus, "PCF" => $pcfplan_plus, "NETOFPCF" => $netofpcfplan, "GPR" => $gpr . "%", "UGP" => $ugp);
+                        $addrow["TRIVANTAGE PLUS"][] = array("AREA" => $areaname, "YEAR" => $contyr, "CRM" => $tplan_plus, "PCF" => $pcfplan_plus, "NETOFPCF" => $netofpcfplan_plus, "GPR" => $gpr . "%", "UGP" => $ugp);
                     }
                 }
                 if ($ttplan_plus == 0) {

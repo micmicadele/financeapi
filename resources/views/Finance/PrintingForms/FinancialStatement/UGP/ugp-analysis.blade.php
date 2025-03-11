@@ -45,13 +45,15 @@
         @php
             // initialize
             $totalCtr = 0;
+            $temp_row  = "";
         @endphp
 
-        <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:24mm; color:#222;">
+        <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:19mm; color:#222;">
             @foreach ($Rows as $RowKeys => $RowData)
                 @php
                     $totalRows = count($RowData);
                     $rowcounter = 0;
+                    $rowcounter1 = 0;
                 @endphp
 
                 <tr>
@@ -63,6 +65,8 @@
                 @foreach ($RowData as $DataKey => $DataValue)
                     @php
                         $rowcounter++;
+                        $rowcounter1++;
+                        $temp_row = $RowKeys;
                     @endphp
 
                     <tr>
@@ -75,16 +79,19 @@
                         <td width='40mm' align="right">{{ $DataValue['UGP'] }}</td>
                     </tr>
 
-                    @if ($rowcounter % 25 == 0)
+                    @if ($rowcounter > 23)
                         @include(
                             'Finance.PrintingForms.FinancialStatement.UGP.components.ugp-header-page-cut',
                             ['header' => $header]
                         )
-
+                        cut
                         @php $rowcounter = 0 @endphp
                     @endif
 
-                    @if ($rowcounter == $totalRows)
+                    @if ($totalRows == $rowcounter1 )
+                        @php
+                            $rowcounter++;
+                        @endphp
                         <tr>
                             <td colspan="2"></td>
                             <td colspan="5">
@@ -119,7 +126,7 @@
             </tr>
         </table>
 
-        @include('Finance.components.page-footer')
+        @include('Finance.components.page-footer', ['footer_details' => []])
 
     </page>
 </body>
