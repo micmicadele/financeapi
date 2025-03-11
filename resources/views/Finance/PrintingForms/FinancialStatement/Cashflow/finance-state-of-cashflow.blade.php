@@ -115,7 +115,7 @@ function formatNumber($value)
                                 <tr>
                                     <td width="25%"
                                         style="text-align:left; margin-top:0mm; margin-bottom:0mm; padding-left:7mm; font-size: 10px;">
-                                        {{ $value['title'] }}</td>
+                                        {{ $value['account_name'] == '' ? 'NOT DEFINED' : $value['account_name'] }}</td>
                                     <td width="10.7%"
                                         style="text-align:right;  font-size: 10px; margin-top:0mm; margin-bottom:0mm;">
                                         {{ formatNumber($row_total_prev) }}
@@ -152,7 +152,7 @@ function formatNumber($value)
                                     $sub_dv += $value['dv'];
                                     $sub_jv += $value['jv'];
 
-                                    if (strlen($value['title']) > 38) {
+                                    if (strlen($value['account_name']) > 38) {
                                         $row_count += 2;
                                     } else {
                                         $row_count++;

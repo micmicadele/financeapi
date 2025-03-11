@@ -10,7 +10,9 @@ class CashflowHead extends Model
     use HasFactory;
     protected $connection = 'sqlsrv';
     protected $table = "tCashflowHead";
+
     public $primaryKey = "main_id";
+
     public $fillable = [
         'brcode',
         'transaction_month',

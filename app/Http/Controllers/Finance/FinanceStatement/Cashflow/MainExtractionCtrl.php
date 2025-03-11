@@ -57,25 +57,37 @@ class MainExtractionCtrl extends Controller
             'prev_end_period' => date('Y-m-t', strtotime('-1 month', strtotime($request->date_from))),
         ];
 
-        $is_posted = CashflowHead::select('main_id')
+        $is_posted = CashflowHead::select('main_id', 'posted')
             ->where('transaction_month', '=', date('F', strtotime($request->date_from)))
             ->where('transaction_year', '=', date('Y', strtotime($request->date_from)))
-            ->where('posted', '=', 1)
             ->first();
 
-        if (!empty($is_posted)) {
+        if (!empty($is_posted) && $is_posted->posted == 1) {
             //end data
             return response()->json(['message' => 'This period has already been posted, opening print out now...']);
         }
 
-        // Remove datA
-        CashflowHead::where('transaction_month', '=', date('F', strtotime($request->date_from)))
-            ->where('transaction_year', '=', date('Y', strtotime($request->date_from)))
-            ->where('posted', '=', 0)
-            ->delete();
+        //
+        $cashflow_head = CashflowHead::updateOrCreate(
+            ['main_id' => $is_posted?->main_id],
+            [
+                'brcode' => $params->branch_code,
+                'transaction_month' => date('F', strtotime($request->date_from)),
+                'transaction_year' => date('Y', strtotime($request->date_from)),
+                'last_user' => trim($request?->UserID),
+                'last_updated_at' => date('Y-m-d H:i:s'),
+            ]
+        );
 
-        CashflowDetails::where('head_uid', '=', $is_posted->main_id)
-            ->delete();
+        if ($cashflow_head) {
+            $cashflow_details = CashflowDetails::where('head_uid', '=', $cashflow_head?->main_id)
+                ->first();
+
+            if (!empty($cashflow_details)) {
+                CashflowDetails::where('head_uid', '=', $cashflow_head?->main_id)
+                    ->delete();
+            }
+        }
         // end
 
         try {
@@ -249,16 +261,6 @@ class MainExtractionCtrl extends Controller
                 //end loop types
             }
 
-            //
-            $head = CashflowHead::create([
-                'brcode' => $params->branch_code,
-                'transaction_month' => date('F', strtotime($request->dFrom)),
-                'transaction_year' => date('Y', strtotime($request->dFrom)),
-                'last_user' => trim($request?->UserID),
-                'last_updated_at' => date('Y-m-d H:i:s'),
-            ]);
-            //
-
             $merged_data = array_merge($default_codes, $dump_arr);
 
             //Group and Sum Duplicate Rows
@@ -283,7 +285,13 @@ class MainExtractionCtrl extends Controller
             }
 
             foreach ($summed_data as $value) {
-                CashflowDetails::create(['head_id' => $head?->main_id] + $value);
+                $array_for_details = (array) [
+                    'account_code' => $value['acctgrp'],
+                    'account_name' => $value['title'],
+
+                ];
+
+                CashflowDetails::create(['head_uid' => $cashflow_head->main_id] + $value + $array_for_details);
             }
 
             DB::commit();
@@ -332,12 +340,11 @@ class MainExtractionCtrl extends Controller
 
         $merged_data =  $saved_arr;
 
-        //Group and Sum Duplicate Rows
-        $summed_data = empty($is_posted) ? [] : $saved_arr;
+        $summed_data = [];
 
         if (empty($is_posted)) {
             foreach ($merged_data as $value) {
-                $key = $value['title'] . '-' . $value['acctgrp'];
+                $key = $value['account_name'] . '-' . $value['account_code'];
 
                 if (!isset($summed_data[$key])) {
                     $summed_data[$key] = $value;
@@ -395,6 +402,7 @@ class MainExtractionCtrl extends Controller
 
     public function postStatementOfCashflow(Request $request)
     {
+        set_time_limit(0);
         DB::beginTransaction();
         try {
             $check_if_with_data = CashflowHead::select('posted', 'main_id')
@@ -402,7 +410,7 @@ class MainExtractionCtrl extends Controller
                 ->where('transaction_year', '=', date('Y', strtotime($request->date_from)))
                 ->first();
 
-            if (!empty($check_if_with_data)) {
+            if (empty($check_if_with_data)) {
                 return response()->json(['message' => 'No extracted data, please extract first before posting!'], 400);
             }
 
@@ -415,7 +423,7 @@ class MainExtractionCtrl extends Controller
                 ->update(['posted' => 1]);
 
             DB::commit();
-            return response()->json(['message' => 'Statement of cashflow for this period has been posted!'], 200);
+            return response()->json(['message' => 'Statement of cashflow for this period has been posted!']);
         } catch (QueryException $e) {
             DB::rollBack();
             return response()->json(['message' => $e], 400);
