@@ -36,57 +36,68 @@ use Illuminate\Mail\Mailables\Content;
 class CashReceiptsJournalCtrl extends Controller
 {
     //-- Check if previous data are posted
-    private function checkIfPosted(Request $request)
+    private function checkIfPosted($details)
     {
         $selectedDate = new DateHelperCtrl();
 
-        $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
+        // COMMENT BECAUSE CRJ CAN BE EXTRACTED BY SPECIFIC DAY
+        // $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
 
-        $crjhead = CRJHead::where('brcode', $request->brcode)
-            ->whereBetween('ordate', [$date_periods->start_period, $date_periods->end_period])
+        $crjhead = CRJHead::where('brcode', $details->brcode)
+            ->whereBetween('ordate', [$details->prevdate1, $details->prevdate2])
             ->where('posted', 0)
             ->first();
 
-        if (!$crjhead) {
+        if ($crjhead) {
+            return response()->json(['message' => "NOTICE: Previous month not yet posted!"], 400);
+        }
 
-            $crjheadBrcode = CRJHead::where('brcode', '=', $request->brcode)
-                ->orderBy('contdate')
-                ->value('brcode');
+        $is_posted = CRJHead::where('brcode', $details->brcode)
+            ->whereBetween('ordate', [$details->start_period, $details->end_period])
+            ->where('posted', 0)
+            ->first();
 
-            if (!$crjheadBrcode) {
-                // Handle case when no record exists for the branch
-            } else {
-                return response()
-                    ->json(['message' => "NOTICE: Previous month not yet posted!"], 400);
-            }
+        if ($is_posted) {
+            return response()->json(['message' => "NOTICE: Record already posted"], 400);
         }
     }
 
     //--gathering of data
-    public function getAllData(Request $request)
+    public function getAllData($brcode, $start_period, $end_period)
     {
         $selectedDate = new DateHelperCtrl();
 
-        $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
+        // COMMENT FOR THE REASON OF CRJ COULD SELECT SPECIFIC DAY
+        // $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
 
-        $date1 = date("m/d/Y H:i", strtotime($date_periods->start_period . " 0:00"));
-        $date2 = date("m/d/Y H:i", strtotime($date_periods->end_period . " 23:59"));
+        $date1 = date("m/d/Y H:i", strtotime($start_period . " 0:00"));
+        $date2 = date("m/d/Y H:i", strtotime($end_period . " 23:59"));
 
-        $date11 = $date_periods->start_period;
-        $date21 = $date_periods->end_period;
+        $date11 = $start_period;
+        $date21 = $end_period;
 
         $prevdate1 = date("Y-m-d", strtotime(date("Y", strtotime($date1)) . "-" . date("m", strtotime($date1)) . "-1"));
         $prevdate1 = date('Y-m-d', strtotime('-1 month', strtotime($prevdate1)));
+        $prevdate2 = date('Y-m-t', strtotime('-1 month', strtotime($prevdate1)));
 
-        $brcode = $request->brcode;
+        // $brcode = $request->brcode;
 
         $ordate1 = [$date1, $date2];
         $ordate2 = [$date11, $date21];
 
+
         $arr = [];
 
+        $details = (object) [
+            'brcode' => $brcode,
+            'start_period' => $start_period,
+            'end_period' => $end_period,
+            'prevdate1' => $prevdate1,
+            'prevdate2' => $prevdate2,
+        ];
+
         //-- Check if previous data are posted
-        $this->checkIfPosted($request);
+        $this->checkIfPosted($details);
 
         //-- Begin
         $db = "IARS";
@@ -160,7 +171,7 @@ class CashReceiptsJournalCtrl extends Controller
         foreach ($rs as $row) {
             $unikid = intval($row["uniqueid"]);
             //$payee = str_replace("'", "`", $row["recfromname"]);
-            $payee = str_replace("'", "`", ($row["recfromname"]));
+            $payee = (str_replace("'", "`", ($row["recfromname"])));
             $orsource = trim($row["orsource"]);
             $ornumber = trim($row["ornumber"]);
             $ordate = $row["ordate"];
@@ -334,7 +345,7 @@ class CashReceiptsJournalCtrl extends Controller
                 'ornumber' => $ornumber,
                 'ordate' => $ordate,
                 'contractnumber' => $contnum,
-                'payee' => $payee,
+                'payee' => trim($payee),
                 'amount' => $totalamt,
                 'cash' => $cash1,
                 'card' => $cardamt,
@@ -1620,6 +1631,7 @@ class CashReceiptsJournalCtrl extends Controller
             'posted' => 1,
             'postedBy' => $postedby
         ];
+
         try {
             CRJHead::where('brcode', $brcode)
                 ->whereBetween('ordate', $ordate1)
@@ -1924,7 +1936,7 @@ class CashReceiptsJournalCtrl extends Controller
         $jvno1 = date("Y-m", strtotime($date1)) . "-01";
         $jvno2 = date("Y-m", strtotime($date1)) . "-03";
 
-        DB::transaction();
+        DB::beginTransaction();
         try {
             tJvDvHead::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
             tJvDvBody::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
@@ -1955,5 +1967,4 @@ class CashReceiptsJournalCtrl extends Controller
 
         return $result;
     }
-
 }
