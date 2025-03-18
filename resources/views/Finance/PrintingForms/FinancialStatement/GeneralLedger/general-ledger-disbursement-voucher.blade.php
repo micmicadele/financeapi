@@ -80,16 +80,14 @@
         }
 
         /* Footer Styles */
-        .footer {
-            border: none;
-            text-align: center;
-            font-size: 11px;
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            width: 194mm;
-            color: #555;
-        }
+        footer {
+    position: fixed;
+    bottom: -55px;
+    left: 0px;
+    right: 0px;
+    border: none;
+}
+
 
         .footer p {
             margin: 0;
@@ -118,7 +116,7 @@
             .footer {
                 border: none;
                 position: fixed;
-                bottom: 0;
+                bottom: -60px;
                 left: 0;
                 width: 100%;
                 background-color: white;
@@ -159,11 +157,11 @@
 ])
 
   @php
-$total_debit = 0;
-$total_credit = 0;
-$row_count = 0;
-$var_total = 0;
-@endphp
+    $total_debit = 0;
+    $total_credit = 0;
+    $row_count = 0;
+    $var_total = 0;
+    @endphp
         <table style="font-size:9px; position:relative; width:101%;  left:0mm; top:70mm; color:#222;">
                     <tr>
                         <th>Account Code</th>
@@ -190,7 +188,7 @@ $var_total = 0;
             ['header' => $header]
         )
                                             @php
-        $row_count = 0;
+                                                $row_count = 0;
                                             @endphp
                                         @endif
                     @endforeach
@@ -308,8 +306,17 @@ $var_total = 0;
                         </td>
                             </tr>
                     </div>
-<footer class="footer">
-        @include('Finance.components.page-footer', ['footer_details' => []])
-    </footer>
+            <footer>
+                <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
+                    <tr>
+                        <td style='text-align: left; width: 50%; font-size:9px;'>
+                            <b>{{ date('j-F Y h:i a') }}</b>
+                        </td>
+                        <td style="text-align: right; width: 50%; font-size:9px;">
+                            <strong class="page-number"></strong>
+                        </td>
+                    </tr>
+                </table>
+            </footer>
 </body>
 </html>
