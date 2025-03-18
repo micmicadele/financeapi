@@ -64,7 +64,7 @@ class GeneralLedger extends Controller
             }
 
             $glData = [];
-            $rsChart = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
+            $rsChart = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'), )
                 ->orderBy('acctcode')
                 ->distinct()
                 ->get();
@@ -103,7 +103,7 @@ class GeneralLedger extends Controller
                         $acctname = "$acctname - $particulars";
                     }
 
-                    array_push($glData, ['uid' => trim($row->uid), 'acctcode' => trim($row->acctcode), 'acctname' => $acctname, 'particulars' => $particulars, 'debit' => number_format((float)$row->debit, 2, '.', ''), 'credit' => number_format((float)$row->credit, 2, '.', '')]);
+                    array_push($glData, ['uid' => trim($row->uid), 'acctcode' => trim($row->acctcode), 'acctname' => $acctname, 'particulars' => $particulars, 'debit' => number_format((float) $row->debit, 2, '.', ''), 'credit' => number_format((float) $row->credit, 2, '.', '')]);
                 }
             }
 
@@ -619,7 +619,7 @@ class GeneralLedger extends Controller
 
 
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
-        $header['branch_details'] = $libraries->getBranchDetails($request->brcode)->getData();
+        $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
         // return  $header;
         return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
             'header' => $header,
@@ -965,7 +965,8 @@ class GeneralLedger extends Controller
             'header' => $header,
             'body' => $body,
             'download' => 'true'
-        ])->setPaper('folio', 'portrait');;
+        ])->setPaper('folio', 'portrait');
+        ;
 
         // Return PDF file for download
         return $pdf->stream('general-ledger-transaction.pdf');
@@ -1968,7 +1969,7 @@ class GeneralLedger extends Controller
             }
         }
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
-        $header['branch_details'] = $libraries->getBranchDetails($brcode)->getData();
+        $header['branch_details'] = $libraries->getBranchDetails($brcode);
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-balance',
@@ -2100,7 +2101,8 @@ class GeneralLedger extends Controller
         $header['dateFrom'] = 'Date From: ' . $dateFrom;
         $header['dateTo'] = 'Date To: ' . $dateTo;
         $header['unposted'] = $unposted;
-        $header['branch_details'] = $libraries->getBranchDetails($brcode)->getData();
+        $header['branch_details'] = $libraries->getBranchDetails($brcode);
+        $header['draft'] = '';
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.GeneralLedger.annual-general-ledger',
