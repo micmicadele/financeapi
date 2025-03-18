@@ -825,9 +825,13 @@ class StatementOfIncome extends Controller
         $branch = $this->getBranch($request->brcode);
         $header = (object) ["branch_location" => $branch->BrLoc, "busname" => $branch->BusName, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff, "title" => "STATEMENT OF INCOME"];
 
+        $footer["draft"] = "Run Date: ";
+        $footer["print_name"] = "Statment of Income";
+        $footer["covered_period"] = "";
+
         return Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income-all',
-            ['header' => $header, "disarrayA" => $request->disarrayA ?? [], "disarrayB" => $request->disarrayB ?? [], "disarrayC" => $request->disarrayC ?? [], "disarrayD" => $request->disarrayD ?? [], "disarrayE" => $request->disarrayE ?? []]
+            ['header' => $header, "disarrayA" => $request->disarrayA ?? [], "disarrayB" => $request->disarrayB ?? [], "disarrayC" => $request->disarrayC ?? [], "disarrayD" => $request->disarrayD ?? [], "disarrayE" => $request->disarrayE ?? [], "footer" => $footer]
         )->setPaper('legal', 'landscape')->stream("incomestatement.pdf");
     }
 
