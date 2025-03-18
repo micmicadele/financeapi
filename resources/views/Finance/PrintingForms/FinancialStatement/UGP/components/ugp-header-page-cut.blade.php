@@ -1,7 +1,20 @@
 </table>
 
-@include('Finance.components.page-footer', ['footer_details' => []])
-
+<footer>
+<table style="width:100%; border-top: solid 1px #000;">
+    <tr>
+        <td style="text-align: left; width: 80%; font-size:9px;">
+            <b>
+                Finance v2 | Run Date:
+                <?php echo date('j-F Y h:i a'); ?>
+            </b>
+        </td>
+        <td style="text-align: right; width: 20%; font-size:9px;">
+            <strong class="page-number"></strong>
+        </td>
+    </tr>
+</table>
+</footer>
 <div style="page-break-after: always; "></div>
 
 <table border=1 style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:0mm; color:#222;">
