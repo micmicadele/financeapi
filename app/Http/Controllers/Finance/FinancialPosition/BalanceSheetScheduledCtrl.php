@@ -86,6 +86,7 @@ class BalanceSheetScheduledCtrl extends Controller
             'branch_details' => $branch_details,
             'comparativeenddate' => $comparativeenddate,
             'period_covered' => $date_print1 . ' - ' . $date_print2,
+            'covered_period' => $date_print1 . ' - ' . $date_print2,
             'pdf_name' => 'STATEMENT OF FINANCIAL POSITION SCHEDULE - ' . $title . ' ' . $draft,
             'print_name' => 'FINANCIAL POSITION',
             'schedTitle' => $schedTitle,
