@@ -83,6 +83,7 @@ class BalanceSheetScheduledCtrl1 extends Controller
         $header  = [
             'date_print1' => $date_print1,
             'date_print2' => $date_print2,
+            'covered_period' => $date_print1 . ' to ' . $date_print2,
             'branch_details' => $branch_details,
             'comparativeenddate' => $comparativeenddate,
             'period_covered' => $date_print1 . ' - ' . $date_print2,

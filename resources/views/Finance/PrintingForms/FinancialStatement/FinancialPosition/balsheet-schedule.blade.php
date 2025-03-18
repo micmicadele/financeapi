@@ -79,7 +79,7 @@
             )
         @endif
 
-        @include('Finance.components.page-footer', ['footer_details' => []])
+        @include('Finance.components.page-footer', ['footer_details' => $header])
 
     </page>
 </body>

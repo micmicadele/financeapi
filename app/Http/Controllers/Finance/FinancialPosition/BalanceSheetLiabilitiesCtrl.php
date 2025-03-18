@@ -988,6 +988,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'pdf_name' => 'LIABILITIES',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
+            'covered_period' => $date_display1 . ' to ' . $date_display2,
             'branch_details' => $branch_details,
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
@@ -1362,6 +1363,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'pdf_name' => 'LIABILITIES',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
+            'covered_period' => $date_display1 . ' to ' . $date_display2,
             'branch_details' => $branch_details,
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
@@ -1603,6 +1605,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'pdf_name' => 'LIABILITIES',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
+            'covered_period' => $date_display1 . ' to ' . $date_display2,
             'branch_details' => $branch_details,
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
@@ -1842,6 +1845,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'pdf_name' => 'LIABILITIES',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
+            'covered_period' => $date_display1 . ' to ' . $date_display2,
             'branch_details' => $branch_details,
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
