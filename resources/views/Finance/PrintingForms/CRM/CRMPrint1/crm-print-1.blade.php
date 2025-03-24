@@ -37,39 +37,26 @@
 
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
+        @php
+        $recordCounter = 0; // Track number of rows printed on the current page
+        @endphp
 
-        @include('Finance.PrintingForms.CRM.components.crm1-header-main', [
-            'header' => $header,
-        ])
-
-
+        @if($recordCounter == 0)
+            @include('Finance.PrintingForms.CRM.components.crm1-header-main', [
+                'header' => $header,
+            ])
+        @endif
 
         <table style="font-size:10px; position:relative; width:100%; height:4mm; left:0mm; top:25mm;">
-            @php
-                $recordCounter = 0; // Track number of rows printed on the current page
-            @endphp
 
             @foreach ($myarray as $areaName => $contracts)
-                @php
-                $outerIndex=  $loop->iteration;
-                @endphp
 
-
-
-            @if (Str::contains($areaName, 'GRAND TOTAL'))
-
-
-            @elseif(Str::contains($areaName, 'GROUP'))
-            <tr>
-                <td colspan='17'><b>{{ $areaName }}</b></td>
-            </tr>
-            @else
-            <tr>
-                <td colspan='17'><u><b>{{ $areaName }}</b></u></td>
-            </tr>
-
-            @endif
-
+                @if (!Str::contains($areaName, ['GRAND TOTAL', 'GROUP']))
+                    <tr>
+                        <td colspan="17"><u><b>{{ $areaName }}</b></u></td>
+                    </tr>
+                    @php $recordCounter++; @endphp
+                @endif
 
                 @foreach ($contracts as $contractYear => $contractData)
                     @php
@@ -80,7 +67,7 @@
                         <tr>
                             <td colspan='17'><b>{{ $contractYear }}</b></td>
                         </tr>
-                        @php $recordCounter++; @endphp
+                        @php $recordCounter += 2; @endphp
                     @endif
                         @if (isset($contractData) && is_array($contractData))
 
@@ -96,7 +83,7 @@
                                       $recordCounter++;
                                     @endphp --}}
 
-                                    @if ($recordCounter >= 33 && ($recordCounter - 33) % 33 == 0)
+                                    @if ($recordCounter % 33 == 0 && $recordCounter >= 33)
                                     @include('Finance.PrintingForms.CRM.components.crm1-header-page-cut', [
                                         'header' => $header,
                                     ])
@@ -136,10 +123,12 @@
                                         @endphp
 
                                     <tr style="height: 2px;"></tr>
+                                    @php $recordCounter ++; @endphp
                                     <tr>
                                         <td colspan="2"></td>
                                         <td colspan="15" style="border-top: 2px solid black;"></td>
                                     </tr>
+                                    @php $recordCounter ++; @endphp
                                     <tr style="">
                                         <td colspan="2">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>SUB TOTAL<b/></td>
                                         <td align='right' style="padding-top: 10px; padding-bottom: 10px;">
@@ -160,8 +149,10 @@
                                         <td align='right'>{{ $sum['EndBal'] == 0 ? '0.00' : number_format($sum['EndBal'] ?? 0, 2, '.', ',') }}</td>
                                         <td align='right'>{{ $sum['ContStatus'] ?? '' }}</td>
                                     </tr>
+                                    @php $recordCounter ++; @endphp
                                     <tr style="height: 1px;"></tr>
-                                    @php $recordCounter++; @endphp
+                                    @php $recordCounter ++; @endphp
+
                                 @endif
                 @endforeach
 
@@ -210,7 +201,7 @@
                         </tr>
                         <tr style="height: 1px;"></tr>
 
-                        @php $recordCounter++; @endphp
+                        @php $recordCounter += 3; @endphp
                     @endif
             @endforeach
             @if (isset($myarray['GRAND TOTAL']))
@@ -246,6 +237,7 @@
                     <td align='right'>{{ $grandTotal['ContStatus'] ?? '' }}</td>
                 </tr>
                 <tr style="height: 1px;"></tr>
+
             @endif
 
 

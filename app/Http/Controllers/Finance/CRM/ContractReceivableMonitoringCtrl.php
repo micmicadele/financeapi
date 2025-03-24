@@ -2612,6 +2612,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $draft = 'DRAFT ONLY';
         $footerremarks = 'Draft Date:';
         $header['pdf_name'] = "CRM_LOT_" . date("MY", strtotime($from)) . ".pdf";
+        $header['title'] = 'CONTRACT RECEIVABLE MONITORING - LOT';
         $header['period_covered'] = 'As of : ' . date('F d, Y', strtotime($date_from)) . ' — ' . date('F d, Y', strtotime($date_to));
 
         //-- Branch Location
@@ -2979,6 +2980,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         //-- Prepared by
         $header['employee_details'] = $libraries->getEmployee($empid);
 
+
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
 
@@ -2997,7 +2999,6 @@ class ContractReceivableMonitoringCtrl extends Controller
         $myarray1 = array();
         $myarray2 = array();
         $myarray3 = array();
-        $discontyear = $tempContNumber = $tempAreaid = "";
         $foundrecord = $contyearcnt = $sjcnt = 0;
 
         $pdfile = "CRM_SUMMARY_" . date("MY", strtotime($date_from)) . ".pdf";
@@ -3377,12 +3378,22 @@ class ContractReceivableMonitoringCtrl extends Controller
             return response()->json(['message' => 'No record found!'], 400);
         }
 
+
+
+        $header['footer_details']['print_name'] = '';
+        $header['footer_details']['covered_period'] = '';
+
         // data to be printed
-        // return [
-        //     'header' => $header,
-        //     'areaarray' => $areaarray, 'yeararray' => $yeararray, 'combinearray' => $combinearray,
-        //     'myarray1' => $myarray1, 'myarray2' => $myarray2, 'myarray3' => $myarray3
-        // ];
+        return [
+            'header' => $header,
+            'areaarray' => $areaarray,
+            'yeararray' => $yeararray,
+            'combinearray' => $combinearray,
+            'myarray1' => $myarray1,
+            'myarray2' => $myarray2,
+            'myarray3' => $myarray3
+        ];
+
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.CRMPrint3.crm-print-3',
