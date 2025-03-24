@@ -3008,24 +3008,40 @@ class ContractReceivableMonitoringCtrl extends Controller
         $header['period_covered'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
 
         //-- Get Per AreaName
-        $areas = CRM::select('AreaName as arname')
+        $areas = CRM::select('AreaName as arname',)
             ->where('BookCode', $brcode)->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->groupBy('AreaName')->orderBy('AreaName')
             ->distinct()->get();
 
+
         if (count($areas) > 0) {
             foreach ($areas as $area) {
-                $contYear = intval($area->contYear);
                 $Posted = intval($area->Posted);
-                $yeararray[] = array("contYear" => $contYear);
-            }
-
-            if ($Posted > 0) {
-                $draft = '';
-                $footerremarks = 'Run Date:';
+                $areaarray[] = array("AreaName" => $area->arname);
             }
         }
+
+        //-- Get Per Year
+        $years = CRM::select('Posted', 'Others as contYear')
+            ->where('BookCode', $brcode)->whereDate('DateFrom', '>=', $from)
+            ->whereDate('DateTo', '<=', $to)
+            ->groupBy('Others', 'Posted')->orderBy('Others', 'asc')
+            ->distinct()->get();
+
+        if (count($years) > 0) {
+            foreach ($years as $year) {
+                $contYear = intval($year->contYear);
+                $Posted = intval($year->Posted);
+                $yeararray[] = array("contYear" => $year->contYear);
+
+                if ($Posted > 0) {
+                    $draft = '';
+                    $footerremarks = 'Run Date:';
+                }
+            }
+        }
+
 
         $header['draft'] = $draft;
         $header['footer_details']['draft'] = $footerremarks;
@@ -3153,55 +3169,71 @@ class ContractReceivableMonitoringCtrl extends Controller
                     );
                 }
             }
+        }
 
-            $result = CRM::selectRaw('SUM(EpiBegBal) as epibegbal')
-                ->selectRaw('SUM(EpiCaBegBal) as epicabegbal')
-                ->selectRaw('SUM(EpiSJ) as episj')
-                ->selectRaw('SUM(EpiCs) as epics')
-                ->selectRaw('SUM(EpiFp) as epifp')
-                ->selectRaw('SUM(EpiDp) as epidp')
-                ->selectRaw('SUM(EpiInst) as epiinst')
-                ->selectRaw('SUM(EpiAdj) as epiadj')
-                ->selectRaw('SUM(EpiCaBalAmt) as epicabalamt')
-                ->selectRaw('SUM(EpiEndBal) as epiendbal')
+
+        foreach ($yeararray as $getrec) {
+
+            $contYear = $getrec['contYear'];
+            $addme = 0;
+            $result = CRM::selectRaw('SUM(CAST(BegBal AS DECIMAL(18,4))) as begbal')
+                ->selectRaw('SUM(CAST(CaBegBal AS DECIMAL(18,4))) as cabegbal')
+                ->selectRaw('SUM(CAST(ReBegBal AS DECIMAL(18,4))) as rebegbal')
+                ->selectRaw('SUM(CAST(TrBegBal AS DECIMAL(18,4))) as trbegbal')
+                ->selectRaw('SUM(CAST(UpBegBal AS DECIMAL(18,4))) as upbegbal')
+                ->selectRaw('SUM(CAST(DwBegBal AS DECIMAL(18,4))) as dwbegbal')
+                ->selectRaw('SUM(CAST(SJ AS DECIMAL(18,4))) as sj')
+                ->selectRaw('SUM(CAST(CrjCs AS DECIMAL(18,4))) as crjcs')
+                ->selectRaw('SUM(CAST(CrjFp AS DECIMAL(18,4))) as crjfp')
+                ->selectRaw('SUM(CAST(CrjDp AS DECIMAL(18,4))) as crjdp')
+                ->selectRaw('SUM(CAST(CrjInst AS DECIMAL(18,4))) as crjinst')
+                ->selectRaw('SUM(CAST(AdjEntry AS DECIMAL(18,4))) as adjentry')
+                ->selectRaw('SUM(CAST(CaBalAmt AS DECIMAL(18,4))) as cabalamt')
+                ->selectRaw('SUM(CAST(EndBal AS DECIMAL(18,4))) as endbal')
                 ->where('BookCode', $brcode)
                 ->whereDate('DateFrom', '>=', $from)
                 ->whereDate('DateTo', '<=', $to)
                 ->where('Others', $contYear)
                 ->first();
 
+
             if ($result) {
                 $foundrecord++;
-                $addme += $EpiBegBal = (float) $result->epibegbal;
-                $addme += $EpiCaBegBal = (float) $result->epicabegbal;
-                $addme += $EpiSJ = (float) $result->episj;
-                $addme += $EpiCs = (float) $result->epics;
-                $addme += $EpiFp = (float) $result->epifp;
-                $addme += $EpiDp = (float) $result->epidp;
-                $addme += $EpiInst = (float) $result->epiinst;
-                $addme += $EpiAdj = (float) $result->epiadj;
-                $addme += $EpiCaBalAmt = (float) $result->epicabalamt;
-                $addme += $EpiEndBal = (float) $result->epiendbal;
-
-                if ($addme > 0) {
-                    $myarray2[$contYear][] = array(
-                        "Type" => "EPI",
-                        "BegBal" => $EpiBegBal,
-                        "CaBegBal" => $EpiCaBegBal,
-                        "ReBegBal" => '',
-                        "TrBegBal" => '',
-                        "UpBegBal" => '',
-                        "DwBegBal" => '',
-                        "SJ" => $EpiSJ,
-                        "CrjCs" => $EpiCs,
-                        "CrjFp" => $EpiFp,
-                        "CrjDp" => $EpiDp,
-                        "CrjInst" => $EpiInst,
-                        "AdjEntry" => $EpiAdj,
-                        "CaBalAmt" => $EpiCaBalAmt,
-                        "EndBal" => $EpiEndBal,
-                    );
+                $BegBal = (float) $result->begbal;
+                $CaBegBal = (float) $result->cabegbal;
+                $ReBegBal = (float) $result->rebegbal;
+                $TrBegBal = (float) $result->trbegbal;
+                $UpBegBal = (float) $result->upbegbal;
+                $DwBegBal = (float) $result->dwbegbal;
+                $SJ = (float) $result->sj;
+                if ($SJ == 0) {
+                    $SJ = '';
                 }
+                $CrjCs = (float) $result->crjcs;
+                $CrjFp = (float) $result->crjfp;
+                $CrjDp = (float) $result->crjdp;
+                $CrjInst = (float) $result->crjinst;
+                $AdjEntry = (float) $result->adjentry;
+                $CaBalAmt = (float) $result->cabalamt;
+                $EndBal = (float) $result->endbal;
+
+                $myarray2[$contYear][] = array(
+                    "Type" => "LOT",
+                    "BegBal" => $BegBal,
+                    "CaBegBal" => $CaBegBal,
+                    "ReBegBal" => $ReBegBal,
+                    "TrBegBal" => $TrBegBal,
+                    "UpBegBal" => $UpBegBal,
+                    "DwBegBal" => $DwBegBal,
+                    "SJ" => $SJ,
+                    "CrjCs" => $CrjCs,
+                    "CrjFp" => $CrjFp,
+                    "CrjDp" => $CrjDp,
+                    "CrjInst" => $CrjInst,
+                    "AdjEntry" => $AdjEntry,
+                    "CaBalAmt" => $CaBalAmt,
+                    "EndBal" => $EndBal,
+                );
             }
         }
 
@@ -3377,22 +3409,21 @@ class ContractReceivableMonitoringCtrl extends Controller
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
-
-
-
+        $header['title'] = 'CONTRACT RECEIVABLE MONITORING - SUMMARY';
         $header['footer_details']['print_name'] = '';
         $header['footer_details']['covered_period'] = '';
 
-        // data to be printed
-        return [
-            'header' => $header,
-            'areaarray' => $areaarray,
-            'yeararray' => $yeararray,
-            'combinearray' => $combinearray,
-            'myarray1' => $myarray1,
-            'myarray2' => $myarray2,
-            'myarray3' => $myarray3
-        ];
+
+        // // data to be printed
+        // return [
+        //     'header' => $header,
+        //     'areaarray' => $areas,
+        //     'yeararray' => $yeararray,
+        //     'combinearray' => $combinearray,
+        //     'myarray1' => $myarray1,
+        //     'myarray2' => $myarray2,
+        //     'myarray3' => $myarray3
+        // ];
 
 
         $pdf = Pdf::loadView(
@@ -3655,7 +3686,10 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         //-- Branch Location
         $branch = $libraries->getBranchDetails($brcode);
-
+        $draft = 'DRAFT ONLY';
+        $footerremarks = 'Draft Date:';
+        $header['draft'] = $draft;
+        $header['footer_details']['draft'] = $footerremarks;
         $header['branch_details'] = $branch;
         $header['pdf_name'] = 'CRM_BALANCE_CHECKER_' . date("MY", strtotime($from));
         $header['period_covered'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));

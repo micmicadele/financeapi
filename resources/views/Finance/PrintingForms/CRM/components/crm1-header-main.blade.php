@@ -1,6 +1,6 @@
    <!-- Define header and footer blocks before your content -->
    <header>
-        <div style="position:absolute; width:120mm; height:12mm; left:2mm; top:8mm;">
+        <div style="position:absolute;  width: 100%; height:12mm; left:2mm; top:8mm;">
             <div style="font-size:20px;">
                 {{ $header['title']}}
             </div>
@@ -11,7 +11,7 @@
         </div>
         <div style="border: 1px solid #333333; width: 100%; margin-top: 22mm;"></div>
 
-       <div style="position:absolute; width:100%; height:7mm; left:0mm; top:26mm;">
+       <div style="position:absolute; width:100%; height:7mm; left:0mm; top:10mm;">
 
            <table border=1 style='font-size:11px; color:#222;'>
                <tr>

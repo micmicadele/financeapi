@@ -1,36 +1,17 @@
 <!-- Define header and footer blocks before your content -->
 <header>
-    <div
-        style="position:absolute; width:15mm; height:8mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; ">
+    <div style="position:absolute; width:100%; height:12mm; left:2mm; top:8mm;">
+        <div style="font-size:20px;">
+            {{ $header['title']}}
+        </div>
+        <div style="font-size:10px;">
+            {{ strtoupper($header['branch_details']->BrLoc) }}
+        </div>
+
     </div>
 
-    <div
-        style="left:4mm; text-align:left; position:absolute; width:300mm; height:8mm; left:16mm; top:0mm; border:solid 0px
-    #E3E3E3; background:#E3E3E3; font-size:20px;">
-        <b>CONTRACT RECEIVABLE MONITORING - SUMMARY</b>
-    </div>
-
-    <div style='position:absolute; width:80mm; height:12mm; left:2mm; top:8mm;'>
-        <img src="eg_logo.png" width=250 height=70 />
-    </div>
-
-    <br />
-
-    <div style="position:absolute; width:150mm; height:5mm; text-align:right; right:5mm; top:11mm; font-size:12px;">
-        <b>{{ strtoupper($header['branch_details']->BrLoc) }}</b> <br />
-        <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
-    </div>
-
-    <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:21mm; font-size:12px;">
-        <b>{{ $header['period_covered'] }}</b>
-    </div>
-
-    <div
-        style='position:absolute; width:50mm; height:7mm; right:5mm; top:1mm; font-size:16px; color:red; text-align:right;'>
-        {{ $header['draft'] }}
-    </div>
-
-    <table border=1 style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:24mm; color:#222;">
+    <div style="border: 1px solid #333333; width: 100%; margin-top: 23mm;" ></div>
+    <table border=1 style="font-size:10px; position:absolute; height:7mm; width:100%; height:10mm; left:0mm; top:27mm; color:#222;">
         <tr>
             <th rowspan='2' width='50mm' height='16' style='text-align:center;' bgcolor='#f2f2f2'>
                 Contract<br />Group
