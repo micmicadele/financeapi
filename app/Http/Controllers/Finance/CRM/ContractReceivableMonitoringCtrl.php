@@ -3643,19 +3643,24 @@ class ContractReceivableMonitoringCtrl extends Controller
             $footerremarks = 'Run Date:';
         }
 
-        $header['draft'] = $draft;
-        $header['footer_details']['draft'] = $footerremarks;
+
 
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
 
+        $header['draft'] = $draft;
+        $header['footer_details']['draft'] = $footerremarks;
+        $footer_details['draft'] = $footerremarks;
+        $footer_details['draft'] = $footerremarks;
+        $footer_details['print_name'] = '';
+        $footer_details['covered_period'] = '';
         // data to be printed
         // return ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray];
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.CRMExpn.crm-expn',
-            ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
+            ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray, $footer_details]
         )->setPaper('folio', 'landscape');
         return $pdf->stream($pdfile);
     }
@@ -3696,19 +3701,21 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $crj = CRJHead::select('fin_tbl_crjhead.contractnumber as cn')
             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot_detail.headuid')
+            ->leftJoin('tcrm', 'fin_tbl_crjhead.contractnumber', '=', 'tcrm.contnumber')
             ->where('fin_tbl_crjhead.brcode', $brcode)
             ->whereIn('fin_tbl_crjlot_detail.paytype', ['cash', 'fp', 'dp', 'installment'])
             ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
             ->where('fin_tbl_crjhead.orstatus', 'good')
-            ->whereNotIn('fin_tbl_crjhead.contractnumber', function ($query) use ($brcode, $from) {
-                $query->select('contnumber')
-                    ->from('tcrm')
-                    ->where('bookcode', $brcode)
-                    ->where('DateFrom', $from);
+            ->where(function ($query) use ($brcode, $from) {
+                $query->whereNull('tcrm.contnumber')
+                    ->orWhere('tcrm.bookcode', '!=', $brcode)
+                    ->orWhere('tcrm.DateFrom', '!=', $from);
             })
             ->distinct()
             ->orderBy('fin_tbl_crjhead.contractnumber')
             ->get();
+
+
 
         if (count($crj) > 0) {
 
@@ -3740,6 +3747,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                     $query = "SELECT TOP(1) RunBal, RunBalTriv FROM " . $brcode1 . ".dbo.tSlBody WHERE ContractNumber=? AND cast(RefDate as date)<=? ORDER BY UniqueId DESC";
                     $rssl = DB::connection($brcode1)->select($query, [$contno, $to]);
+
 
                     $RunBal = (empty($rssl)) ? 0 : round(floatval($rssl[0]->RunBal), 2);
                     $RunBalTriv = (empty($rssl)) ? 0 : round(floatval($rssl[0]->RunBalTriv), 2);
@@ -3946,9 +3954,16 @@ class ContractReceivableMonitoringCtrl extends Controller
             $crjchkExist = true;
         }
 
+        $header['draft'] = $draft;
+        $header['title'] = 'CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER';
+        $header['footer_details']['draft'] = $footerremarks;
+        $footer_details['print_name'] = '';
+        $footer_details['covered_period'] = '';
+        $footer_details['draft'] = $footerremarks;
+
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.CRMPrint4.crm-print-4',
-            ['header' => $header, 'crjchk' => $crjchkExist == true ? $crjchk : '', 'arrsl' => $arrsl]
+            ['header' => $header, 'crjchk' => $crjchkExist == true ? $crjchk : '', 'arrsl' => $arrsl, 'footer_details' => $footer_details]
         )->setPaper('letter', 'landscape');
         return $pdf->stream($pdfile);
     }
@@ -5077,7 +5092,7 @@ class ContractReceivableMonitoringCtrl extends Controller
     {
         set_time_limit(0);
         $libraries = new LibrariesCtrl();
-
+        $footer_details = [];
         $disbody = "";
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
@@ -5222,19 +5237,29 @@ class ContractReceivableMonitoringCtrl extends Controller
             }
         }
 
-        $header['draft'] = $draft;
-        $header['footer_details']['draft'] = $footerremarks;
+
 
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
 
         //-- To be printed
-        // return ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray];
+
+        $header['draft'] = $draft;
+        $header['title'] = 'CONTRACT RECEIVABLE MONITORING - EPI';
+        $header['draft'] = $draft;
+        $header['footer_details']['draft'] = $footerremarks;
+        $header['footer_details']['print_name'] = '';
+        $header['footer_details']['covered_period'] = '';
+
+        $footer_details['draft'] = $footerremarks;
+        $footer_details['print_name'] = '';
+        $footer_details['covered_period'] = '';
+
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.CRMEPI.crm-epi',
-            ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
+            ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray, 'footer_details' => $footer_details]
         )->setPaper('folio', 'landscape');
         return $pdf->stream($pdfile);
     }

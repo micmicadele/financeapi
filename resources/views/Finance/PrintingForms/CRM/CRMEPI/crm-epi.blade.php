@@ -43,6 +43,7 @@
         ])
 
         @php
+
             // initialize
             $ctr = 0;
             $totalCtr = 0;
@@ -303,7 +304,7 @@
             </tr>
         </table>
 
-        @include('Finance.components.page-footer', ['footer_details' => []])
+        @include('Finance.components.page-footer', ['footer_details' => $footer_details])
     </page>
 </body>
 

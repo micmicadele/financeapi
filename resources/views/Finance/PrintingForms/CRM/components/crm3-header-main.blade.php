@@ -1,6 +1,9 @@
 <!-- Define header and footer blocks before your content -->
 <header>
     <div style="position:absolute; width:100%; height:12mm; left:2mm; top:8mm;">
+        <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; font-size:12px;">
+            <b>{{ $header['period_covered'] }}</b>
+        </div>
         <div style="font-size:20px;">
             {{ $header['title']}}
         </div>
@@ -10,7 +13,7 @@
 
     </div>
 
-    <div style="border: 1px solid #333333; width: 100%; margin-top: 23mm;" ></div>
+    <div style="border: 1px solid #333333; width: 100%; margin-top: 25mm;" ></div>
     <table border=1 style="font-size:10px; position:absolute; height:7mm; width:100%; height:10mm; left:0mm; top:27mm; color:#222;">
         <tr>
             <th rowspan='2' width='50mm' height='16' style='text-align:center;' bgcolor='#f2f2f2'>
