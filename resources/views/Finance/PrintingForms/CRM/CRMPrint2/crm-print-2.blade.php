@@ -332,7 +332,7 @@
             </tr>
         </table>
 
-        @include('Finance.components.page-footer', ['footer_details' => []])
+        @include('Finance.components.page-footer', ['footer_details' => $footer_details])
 
     </page>
 </body>

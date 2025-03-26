@@ -2748,7 +2748,9 @@ class ContractReceivableMonitoringCtrl extends Controller
                     }
                 });
 
-                $myarray[$areaName]['Contract Year ' . $contYear . ' DEVELOPMENT COST: ' . $area->DevCost] = [
+                $devCost = number_format($area->DevCost, 2, '.', ',');
+
+                $myarray[$areaName]['Contract Year ' . $contYear . ' DEVELOPMENT COST: ' . $devCost] = [
                     'data' => $crm,
                     'subtotal' => ['contYear' => $contYear, 'totals' => $totals, 'area' => $areaName],
                 ];
@@ -4000,7 +4002,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         //-- Gather Per AreaName
         $areas = CRM::select('AreaName', 'Others', 'DevCost')
-            ->where('BrCode', $brcode)
+            ->where('BookCode', $brcode)
             ->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->groupBy('AreaName', 'Others', 'DevCost')
@@ -4022,9 +4024,17 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $disAreaName = $arr[0];
                 $disContractYear = $arr[1];
 
-                $crm = CRM::select('ContNumber', 'ContDate', 'BegBal', 'CaBegBal', 'ReBegBal', 'TrBegBal', 'UpBegBal', 'DwBegBal', 'SJ', 'CrjCs', 'CrjFp', 'CrjDp', 'CrjInst', 'AdjEntry', 'CaBalAmt', 'EndBal', 'ContStatus', 'Posted', 'DevCost')
+                // $crm = CRM::select('ContNumber', 'ContDate', 'BegBal', 'CaBegBal', 'ReBegBal', 'TrBegBal', 'UpBegBal', 'DwBegBal', 'SJ', 'CrjCs', 'CrjFp', 'CrjDp', 'CrjInst', 'AdjEntry', 'CaBalAmt', 'EndBal', 'ContStatus', 'Posted', 'DevCost')
 
-                    ->where('BookCode', '<>', $brcode)
+                //     ->where('BookCode', '<>', $brcode)
+                //     ->whereDate('DateFrom', '>=', $from)
+                //     ->whereDate('DateTo', '<=', $to)
+                //     ->where('AreaName', $disAreaName)
+                //     ->where('Others', $disContractYear)
+                //     ->orderBy('ContNumber')
+                //     ->get();
+                $crm = CRM::select('ContNumber', 'ContDate', 'TrivBegBal', 'TrivCaBegBal', 'TrivSJ', 'TrivCs', 'TrivFp', 'TrivDp', 'TrivInst', 'TrivAdj', 'TrivCaBalAmt', 'TrivEndBal', 'ContStatus', 'Posted', 'DevCost')
+                    ->where('BookCode', $brcode)
                     ->whereDate('DateFrom', '>=', $from)
                     ->whereDate('DateTo', '<=', $to)
                     ->where('AreaName', $disAreaName)
@@ -4032,61 +4042,46 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->orderBy('ContNumber')
                     ->get();
 
+
+
+
                 if (count($crm) > 0) {
 
                     foreach ($crm as $data1) {
 
-                        $ContNumber = trim($data1['ContNumber']);
-                        $ContDate = date("Y-m-d", strtotime($data1['ContDate']));
-                        $TrivBegBal = (float) $data1['TrivBegBal'];
-                        if ($TrivBegBal == 0) {
-                            $TrivBegBal = '';
-                        }
-                        $TrivCaBegBal = (float) $data1['TrivCaBegBal'];
-                        if ($TrivCaBegBal == 0) {
-                            $TrivCaBegBal = '';
-                        }
-                        $TrivSJ = (float) $data1->TrivSJ;
-                        if ($TrivSJ == 0) {
-                            $TrivSJ = '';
-                        }
-                        $TrivCs = (float) $data1->TrivCs;
-                        if ($TrivCs == 0) {
-                            $TrivCs = '';
-                        }
-                        $TrivFp = (float) $data1->TrivFp;
-                        if ($TrivFp == 0) {
-                            $TrivFp = '';
-                        }
-                        $TrivDp = (float) $data1->TrivDp;
-                        if ($TrivDp <= 0) {
-                            $TrivDp = '';
-                        }
-                        $TrivInst = (float) $data1->TrivInst;
-                        if ($TrivInst == 0) {
-                            $TrivInst = '';
-                        }
-                        $TrivAdj = (float) $data1->TrivAdj;
-                        if ($TrivAdj == 0) {
-                            $TrivAdj = '';
-                        }
-                        $TrivCaBalAmt = (float) $data1->TrivCaBalAmt;
-                        if ($TrivCaBalAmt == 0) {
-                            $TrivCaBalAmt = '';
-                        }
-                        $TrivEndBal = (float) $data1->TrivEndBal;
-                        if ($TrivEndBal == 0) {
-                            $TrivEndBal = '';
-                        }
+                        $ContNumber = trim($data1->ContNumber);
+                        $ContDate = date("Y-m-d", strtotime($data1->ContDate));
+                        $TrivBegBal = $this->balanceChecker($data1->TrivBegBal);
+                        $TrivCaBegBal = $this->balanceChecker($data1->TrivCaBegBal);
+                        $TrivSJ = $this->balanceChecker($data1->TrivSJ);
+                        $TrivCs = $this->balanceChecker($data1->TrivCs);
+                        $TrivFp = $this->balanceChecker($data1->TrivFp);
+                        $TrivDp = ((float) $data1->TrivDp) <= 0 ? '' : (float) $data1->TrivDp;
+                        $TrivInst = $this->balanceChecker($data1->TrivInst);
+                        $TrivAdj = $this->balanceChecker($data1->TrivAdj);
+                        $TrivCaBalAmt = $this->balanceChecker($data1->TrivCaBalAmt);
+                        $TrivEndBal = $this->balanceChecker($data1->TrivEndBal);
                         $ContStatus = trim($data1->ContStatus);
                         $Posted = intval($data1->Posted);
                         $DevCost = (float) $data1->DevCost;
                         if ($DevCost == 0) {
                             $DevCost = '';
                         }
+                        $values = [
+                            $TrivBegBal,
+                            $TrivCaBegBal,
+                            $TrivSJ,
+                            $TrivCs,
+                            $TrivFp,
+                            $TrivDp,
+                            $TrivInst,
+                            $TrivAdj,
+                            $TrivCaBalAmt,
+                            $TrivEndBal,
+                        ];
 
                         //-- Add Contract Group Per Area
-                        if ($TrivBegBal != 0 || $TrivCaBegBal != 0 || $TrivSJ != 0 || $TrivCs != 0 || $TrivFp != 0 || $TrivDp != 0 || $TrivInst != 0 || $TrivAdj != 0 || $TrivCaBalAmt != 0 || $TrivEndBal != 0) {
+                        if (array_sum($values) != 0) {
                             $foundrecord++;
 
                             foreach ($areaarray as $rec) {
@@ -4129,11 +4124,21 @@ class ContractReceivableMonitoringCtrl extends Controller
             //check mo nlng sa reference docs yung ipiprint na data
 
             $header['draft'] = $draft;
+            $header['title'] = 'CONTRACT RECEIVABLE MONITORING - PLAN ';
+            $header['draft'] = $draft;
             $header['footer_details']['draft'] = $footerremarks;
+            $header['footer_details']['print_name'] = '';
+            $header['footer_details']['covered_period'] = '';
+
+            $footer_details['draft'] = $footerremarks;
+            $footer_details['print_name'] = '';
+            $footer_details['covered_period'] = '';
+
+            // return ['areaarray' => $areaarray, 'myarray' => $myarray];
 
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.CRM.CRMPrint2.crm-print-2',
-                ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray]
+                ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray, 'footer_details' => $footer_details]
             )->setPaper('folio', 'landscape');
             return $pdf->stream($pdfile);
         }
@@ -5121,14 +5126,15 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         //-- Gather Per AreaName
         $areas = CRM::select('AreaName', 'Others', 'DevCost')
-            ->where('BrCode', $brcode)
+            ->where('BookCode', $brcode)
             ->whereDate('DateFrom', '>=', $from)
             ->whereDate('DateTo', '<=', $to)
             ->groupBy('AreaName', 'Others', 'DevCost')
-            ->orderBy('AreaName', 'asc') // Specify 'asc' for the direction of 'AreaName'
-            ->orderBy('Others', 'asc') // Specify 'asc' for the direction of 'Others'
-            ->limit(4)
+            ->orderBy('AreaName', 'asc')
+            ->orderBy('Others', 'asc')
             ->get();
+
+
 
         if (count($areas) > 0) {
             foreach ($areas as $area) {
@@ -5140,63 +5146,35 @@ class ContractReceivableMonitoringCtrl extends Controller
         //-- Gather Per Contract
         foreach ($areaarray as $data) {
             $xdisarr = $data['disarr'];
-
             $arr = explode("^", $xdisarr);
             $disAreaName = $arr[0];
             $disContractYear = $arr[1];
 
-            $crm = CRM::select('ContNumber', 'ContDate', 'BegBal', 'CaBegBal', 'ReBegBal', 'TrBegBal', 'UpBegBal', 'DwBegBal', 'SJ', 'CrjCs', 'CrjFp', 'CrjDp', 'CrjInst', 'AdjEntry', 'CaBalAmt', 'EndBal', 'ContStatus', 'Posted', 'DevCost')
-                ->where('BrCode', $brcode)
+
+            $crm = CRM::select('ContNumber', 'ContDate', 'EpiBegBal', 'EpiCaBegBal', 'EpiSJ', 'EpiCs', 'EpiFp', 'EpiDp', 'EpiInst', 'EpiAdj', 'EpiCaBalAmt', 'EpiEndBal', 'ContStatus', 'Posted', 'DevCost')
+                ->where('BookCode', $brcode)
                 ->whereDate('DateFrom', '>=', $from)
                 ->whereDate('DateTo', '<=', $to)
                 ->where('AreaName', $disAreaName)
                 ->where('Others', $disContractYear)
                 ->orderBy('ContNumber')
                 ->get();
+
+
             if (count($crm) > 0) {
                 foreach ($crm as $data1) {
                     $ContNumber = trim($data1->ContNumber);
                     $ContDate = date("Y-m-d", strtotime($data1->ContDate));
-                    $EpiBegBal = (float) $data1->EpiBegBal;
-                    if ($EpiBegBal == 0) {
-                        $EpiBegBal = '';
-                    }
-                    $EpiCaBegBal = (float) $data1->EpiCaBegBal;
-                    if ($EpiCaBegBal == 0) {
-                        $EpiCaBegBal = '';
-                    }
-                    $EpiSJ = (float) $data1->EpiSJ;
-                    if ($EpiSJ == 0) {
-                        $EpiSJ = '';
-                    }
-                    $EpiCs = (float) $data1->EpiCs;
-                    if ($EpiCs == 0) {
-                        $EpiCs = '';
-                    }
-                    $EpiFp = (float) $data1->EpiFp;
-                    if ($EpiFp == 0) {
-                        $EpiFp = '';
-                    }
-                    $EpiDp = (float) $data1->EpiDp;
-                    if ($EpiDp <= 0) {
-                        $EpiDp = '';
-                    }
-                    $EpiInst = (float) $data1->EpiInst;
-                    if ($EpiInst == 0) {
-                        $EpiInst = '';
-                    }
-                    $EpiAdj = (float) $data1->EpiAdj;
-                    if ($EpiAdj == 0) {
-                        $EpiAdj = '';
-                    }
-                    $EpiCaBalAmt = (float) $data1->EpiCaBalAmt;
-                    if ($EpiCaBalAmt == 0) {
-                        $EpiCaBalAmt = '';
-                    }
-                    $EpiEndBal = (float) $data1->EpiEndBal;
-                    if ($EpiEndBal == 0) {
-                        $EpiEndBal = '';
-                    }
+                    $EpiBegBal = $this->balanceChecker($data1->EpiBegBal);
+                    $EpiCaBegBal = $this->balanceChecker($data1->EpiCaBegBal);
+                    $EpiSJ = $this->balanceChecker($data1->EpiSJ);
+                    $EpiCs = $this->balanceChecker($data1->EpiCs);
+                    $EpiFp = $this->balanceChecker($data1->EpiFp);
+                    $EpiDp = $this->balanceChecker($data1->EpiDp);
+                    $EpiInst = $this->balanceChecker($data1->EpiInst);
+                    $EpiAdj = $this->balanceChecker($data1->EpiAdj);
+                    $EpiCaBalAmt = $this->balanceChecker($data1->EpiCaBalAmt);
+                    $EpiEndBal = $this->balanceChecker($data1->EpiEndBal);
                     $ContStatus = trim($data1->ContStatus);
                     $Posted = intval($data1->Posted);
                     $DevCost = (float) $data1->DevCost;
@@ -5204,7 +5182,19 @@ class ContractReceivableMonitoringCtrl extends Controller
                         $DevCost = '';
                     }
 
-                    if ($EpiBegBal != 0 || $EpiCaBegBal != 0 || $EpiSJ != 0 || $EpiCs != 0 || $EpiFp != 0 || $EpiDp != 0 || $EpiInst != 0 || $EpiAdj != 0 || $EpiCaBalAmt != 0 || $EpiEndBal != 0) {
+                    $values = [
+                        $EpiBegBal,
+                        $EpiCaBegBal,
+                        $EpiSJ,
+                        $EpiCs,
+                        $EpiFp,
+                        $EpiDp,
+                        $EpiInst,
+                        $EpiAdj,
+                        $EpiCaBalAmt,
+                        $EpiEndBal
+                    ];
+                    if (array_sum($values) != 0) {
                         $foundrecord++;
                         foreach ($areaarray as $rec) {
                             if ($rec["disarr"] == $xdisarr) {
@@ -5244,7 +5234,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         //-- To be printed
-
+        // return  ['areaarray' => $areaarray, 'myarray' => $myarray,];
         $header['draft'] = $draft;
         $header['title'] = 'CONTRACT RECEIVABLE MONITORING - EPI';
         $header['draft'] = $draft;

@@ -88,6 +88,8 @@
                                         'header' => $header,
                                     ])
                                     @endif
+
+                                    @if(isset($data))
                                     <tr>
                                         <td width=23mm align='center'>{{ $data['ContNumber'] }}</td>
                                         <td width=23mm align='center'>{{ $data['ContDate'] }}</td>
@@ -109,7 +111,7 @@
                                         <td align='right'>{{ $data['ContStatus'] ?? '' }}</td>
                                     </tr>
                                     @php $recordCounter++; @endphp
-
+                                    @endif
                                     @endforeach
 
                             @endif
