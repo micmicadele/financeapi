@@ -3490,6 +3490,8 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->orderBy('Others')
             ->get();
 
+
+
         if (count($areas) > 0) {
             foreach ($areas as $area) {
                 $disarr = trim(utf8_encode(str_replace("Ñ", "N", $area->AreaName))) . '^' . intval($area->Others) . '^' . floatval($area->DevCost);
@@ -3520,68 +3522,44 @@ class ContractReceivableMonitoringCtrl extends Controller
                     $foundrecord++;
                     $ContNumber = trim($data1->ContNumber);
                     $ContDate = date("Y-m-d", strtotime($data1->ContDate));
-                    $BegBal = (float) $data1->BegBal;
-                    if ($BegBal == 0) {
-                        $BegBal = '';
-                    }
-                    $CaBegBal = (float) $data1->CaBegBal;
-                    if ($CaBegBal == 0) {
-                        $CaBegBal = '';
-                    }
-                    $ReBegBal = (float) $data1->ReBegBal;
-                    if ($ReBegBal == 0) {
-                        $ReBegBal = '';
-                    }
-                    $TrBegBal = (float) $data1->TrBegBal;
-                    if ($TrBegBal == 0) {
-                        $TrBegBal = '';
-                    }
-                    $UpBegBal = (float) $data1->UpBegBal;
-                    if ($UpBegBal == 0) {
-                        $UpBegBal = '';
-                    }
-                    $DwBegBal = (float) $data1->DwBegBal;
-                    if ($DwBegBal == 0) {
-                        $DwBegBal = '';
-                    }
-                    $SJ = (float) $data1->SJ;
-                    if ($SJ == 0) {
-                        $SJ = '';
-                    }
-                    $CrjCs = (float) $data1->CrjCs;
-                    if ($CrjCs == 0) {
-                        $CrjCs = '';
-                    }
-                    $CrjFp = (float) $data1->CrjFp;
-                    if ($CrjFp == 0) {
-                        $CrjFp = '';
-                    }
-                    $CrjDp = (float) $data1->CrjDp;
-                    if ($CrjDp <= 0) {
-                        $CrjDp = '';
-                    }
-                    $CrjInst = (float) $data1->CrjInst;
-                    if ($CrjInst == 0) {
-                        $CrjInst = '';
-                    }
-                    $AdjEntry = (float) $data1->AdjEntry;
-                    if ($AdjEntry == 0) {
-                        $AdjEntry = '';
-                    }
-                    $CaBalAmt = (float) $data1->CaBalAmt;
-                    if ($CaBalAmt == 0) {
-                        $CaBalAmt = '';
-                    }
-                    $EndBal = (float) $data1->EndBal;
-                    if ($EndBal == 0) {
-                        $EndBal = '';
-                    }
+                    $BegBal = $this->balanceChecker($data1->BegBal);
+                    $CaBegBal = $this->balanceChecker($data1->CaBegBal);
+                    $ReBegBal = $this->balanceChecker($data1->ReBegBal);
+                    $TrBegBal = $this->balanceChecker($data1->TrBegBal);
+                    $UpBegBal = $this->balanceChecker($data1->UpBegBal);
+                    $DwBegBal = $this->balanceChecker($data1->DwBegBal);
+                    $SJ = $this->balanceChecker($data1->SJ);
+                    $CrjCs = $this->balanceChecker($data1->CrjCs);
+                    $CrjFp = $this->balanceChecker($data1->CrjFp);
+                    $CrjDp = ((float) $data1->CrjDp <= 0) ? '' : (float) $data1->CrjDp; // Special condition for CrjDp
+                    $CrjInst = $this->balanceChecker($data1->CrjInst);
+                    $AdjEntry = $this->balanceChecker($data1->AdjEntry);
+                    $CaBalAmt = $this->balanceChecker($data1->CaBalAmt);
+                    $EndBal = $this->balanceChecker($data1->EndBal);
                     $ContStatus = trim($data1->ContStatus);
                     $cContStatus = substr($ContStatus, 0, 11);
                     $Posted = intval($data1->Posted);
                     $recfound = 'no';
 
-                    if ($BegBal != 0 || $CaBegBal != 0 || $ReBegBal != 0 || $TrBegBal != 0 || $UpBegBal != 0 || $DwBegBal != 0 || $SJ != 0 || $CrjCs != 0 || $CrjFp != 0 || $CrjDp != 0 || $CrjInst != 0 || $AdjEntry != 0 || $CaBalAmt != 0 || $EndBal != 0) {
+                    $values = [
+                        $BegBal,
+                        $CaBegBal,
+                        $ReBegBal,
+                        $TrBegBal,
+                        $UpBegBal,
+                        $DwBegBal,
+                        $SJ,
+                        $CrjCs,
+                        $CrjFp,
+                        $CrjDp,
+                        $CrjInst,
+                        $AdjEntry,
+                        $CaBalAmt,
+                        $EndBal,
+
+                    ];
+
+                    if (array_sum($values) != 0) {
                         foreach ($areaarray as $rec) {
                             if ($rec["disarr"] == $xdisarr) {
                                 $recfound = 'yes';
@@ -3650,7 +3628,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
-
+        $header['title'] = 'CONTRACT RECEIVABLE MONITORING - EXPANSION';
         $header['draft'] = $draft;
         $header['footer_details']['draft'] = $footerremarks;
         $footer_details['draft'] = $footerremarks;
@@ -3662,7 +3640,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.CRMExpn.crm-expn',
-            ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray, $footer_details]
+            ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray, 'footer_details' => $footer_details]
         )->setPaper('folio', 'landscape');
         return $pdf->stream($pdfile);
     }
