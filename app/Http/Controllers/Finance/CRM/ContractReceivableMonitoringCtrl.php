@@ -2797,6 +2797,8 @@ class ContractReceivableMonitoringCtrl extends Controller
         $header['footer_details']['print_name'] = 'test';
         $header['footer_details']['covered_period'] = '1';
 
+        // return ['header' => $header, 'myarray' => $myarray];
+        // return $myarray;
 
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.CRMPrint1.crm-print-1',
@@ -4092,11 +4094,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                     }
                 }
             }
-            if ($foundrecord <= 0) {
-                return response()->json(['message' => 'No record found!'], 400);
-            }
+            // if ($foundrecord <= 0) {
+            //     return response()->json(['message' => 'No record found!'], 400);
+            // }
 
-            // return ['areaarray' => $areaarray, 'myarray' => $myarray];
 
             //-- To be printed
             //check mo nlng sa reference docs yung ipiprint na data
