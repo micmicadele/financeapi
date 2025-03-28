@@ -50,44 +50,7 @@
             'header' => $header,
         ])
 
-        <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:25mm; color:#222;">
-
-            @foreach ($arrsl as $row)
-                @php
-                    $contno = $row['contno'];
-                    $RunBal = $row['RunBal'];
-                    $RunBalTriv = $row['RunBalTriv'];
-                    $EndBal = $row['EndBal'];
-                    $TrivEndBal = $row['TrivEndBal'];
-                    $difflot = $row['difflot'];
-                    $diffplan = $row['diffplan'];
-                @endphp
-
-                @php
-                    $tRunBal += $RunBal;
-                    $tRunBalTriv += $RunBalTriv;
-                    $tEndBal += $EndBal;
-                    $tTrivEndBal += $TrivEndBal;
-                    $tdifflot += $difflot;
-                    $tdiffplan += $diffplan;
-                @endphp
-            @endforeach
-
-            <tr>
-                <td colspan="2">&nbsp;</td>
-                <td colspan="6">
-                    <hr />
-                </td>
-            </tr>
-            <tr>
-                <td width="80mm" align='right'><b>TOTAL</b></td>
-                <td width="30mm" align='right'><b>{{ $tRunBal ? number_format($tRunBal, 2) : '-' }}</b></td>
-                <td width="30mm" align='right'><b>{{ $tRunBalTriv ? number_format($tRunBalTriv, 2) : '-' }}</b></td>
-                <td width="30mm" align='right'><b>{{ $tEndBal ? number_format($tEndBal, 2) : '-' }}</b></td>
-                <td width="30mm" align='right'><b>{{ $tTrivEndBal ? number_format($tTrivEndBal, 2) : '-' }}</b></td>
-                <td width="30mm" align='right'><b>{{ $tdifflot ? number_format($tdifflot, 2) : '-' }}</b></td>
-                <td width="30mm" align='right'><b>{{ $tdiffplan ? number_format($tdiffplan, 2) : '-' }}</b></td>
-            </tr>
+        <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:9mm; color:#222; border:none; border-collapse:collapse;">
 
             @php
                 $parts = explode(':', $crjchk);
@@ -95,7 +58,7 @@
 
             <tr>
                 <td colspan="7">
-                    <hr />
+                    &nbsp;
                 </td>
             </tr>
             <tr>
@@ -110,7 +73,7 @@
             </tr>
         </table>
 
-        @include('Finance.components.page-footer', ['footer_details' => []])
+        @include('Finance.components.page-footer', ['footer_details' => $footer_details])
 
     </page>
 </body>

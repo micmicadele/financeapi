@@ -18,7 +18,7 @@
             top: -60px;
             left: 0px;
             right: 0px;
-            height: 50px;
+            height: 40px;
         }
 
         footer {

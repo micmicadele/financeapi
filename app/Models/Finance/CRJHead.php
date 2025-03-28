@@ -10,6 +10,7 @@ class CRJHead extends Model
     use HasFactory;
     protected $table = 'fin_tbl_crjhead';
     protected $connection = 'sqlsrv';
+    public $primaryKey = 'uid';
 
     public $timestamps = false;
 }

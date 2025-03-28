@@ -1,6 +1,6 @@
 </table>
 
-@include('Finance.components.page-footer', ['footer_details' => $header['footer_details']])
+@include('Finance.components.page-footer', ['footer_details' => $footer_details])
 
 <div style="page-break-after: always; "></div>
 

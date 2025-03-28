@@ -15,6 +15,8 @@
 
          @php
              // initialize
+             $rowcounter = 0;
+             $tempcontYear = '';
              $xType = '';
              $xCrjDp = $xCrjFp = $xCrjCs = 0;
              $xBegBal = $xCaBegBal = $xReBegBal = $xTrBegBal = $xUpBegBal = $xDwBegBal = $xSJ = $xCrjCs = $xCrjFp = $xCrjDp = $xCrjInst = $xAdjEntry = $xCaBalAmt = $xEndBal = 0;
