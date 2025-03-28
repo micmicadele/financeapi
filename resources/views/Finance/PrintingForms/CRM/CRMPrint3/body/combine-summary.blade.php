@@ -3,7 +3,7 @@
     @php
         // initialize
         $tempxdisAreaName = '';
-        $rowcounter = 0;
+        $rowcounter = 10;
         $CrjCs = 0;
         $tCombine_lot_CrjFp = 0;
         $tCombine_lot_CrjDp = 0;
@@ -19,9 +19,12 @@
         $tCombine_epi_BegBal = $tCombine_epi_CaBegBal = $tCombine_epi_ReBegBal = $tCombine_epi_TrBegBal = $tCombine_epi_UpBegBal = $tCombine_epi_DwBegBal = $tCombine_epi_SJ = $tCombine_epi_CrjCs = $tCombine_epi_CrjFp = $tCombine_epi_CrjDp = $tCombine_epi_CrjInst = $tCombine_epi_AdjEntry = $tCombine_epi_CaBalAmt = $tCombine_epi_EndBal = 0;
     @endphp
 
-    @include('Finance.PrintingForms.CRM.components.crm3-header-main', [
-        'header' => $header,
-    ])
+
+        @if ($rowcounter == 10 || ($rowcounter % 33 == 0 && $rowcounter >= 33))
+            @include('Finance.PrintingForms.CRM.components.crm3-header-main', [
+                'header' => $header,
+            ])
+        @endif
 
     <table style='font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:30mm;'>
         <tr>
@@ -132,7 +135,7 @@
                         $tCombine_epi_EndBal += $xEndBal;
                     }
 
-                    $rowcounter++;
+
                 @endphp
 
                 <tr>
@@ -160,6 +163,7 @@
                 </tr>
 
                 @php
+                  $rowcounter++;
                     $tempContractYear = $xdisContractYear;
                 @endphp
             @endforeach
@@ -354,32 +358,35 @@
                 <b>{{ $gCombine_EndBal ? number_format($gCombine_EndBal, 2) : '-' }}</b>
             </td>
         </tr>
+        @php
+
+        @endphp
         <tr>
             <td>&nbsp;</td>
         </tr>
         <tr>
             <td>&nbsp;</td>
         </tr>
-        <tr>
-            <td>&nbsp;</td>
-        </tr>
-        <tr>
-            <td>&nbsp;</td>
-        </tr>
+
         <tr>
             <td align="center"><b>PREPARED BY</b></td>
         </tr>
         <tr>
             <td>&nbsp;</td>
         </tr>
+
         <tr>
-            <td>&nbsp;</td>
+            @php
+            $employee_details = $header['employee_details'];
+
+            @endphp
+            <td align="center"><b><u>{{ $employee_details->cName }}</u></b></td>
         </tr>
         <tr>
-            <td align="center"><b><u>{{ $header['employee_details']->cName }}</u></b></td>
+            <td align="center" style="font-size: 8px"><i>{{ $employee_details->Positn }}</i></td>
         </tr>
-        <tr>
-            <td align="center" style="font-size: 8px"><i>{{ $header['employee_details']->Positn }}</i></td>
-        </tr>
+        @php
+
+      @endphp
     </table>
 @endif
