@@ -10,7 +10,7 @@
     <style>
         /** Define the margins of your page **/
         @page {
-            margin: 70px 25px;
+            margin: 80px 25px;
         }
 
         header {
@@ -50,7 +50,8 @@
             'header' => $header,
         ])
 
-        <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:9mm; color:#222; border:none; border-collapse:collapse;">
+        <table
+            style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:15mm; color:#222; border:none; border-collapse:collapse;">
 
             @php
                 $parts = explode(':', $crjchk);
