@@ -5,48 +5,42 @@
 <title>{{ $header['pdf_name'] }}</title>
 
 <head>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
+    @include('Finance.PrintingForms.CRM.components.crm-css')
 
     <style>
-        /** Define the margins of your page **/
         @page {
-            margin: 70px 25px;
+            margin: 150px 20px 70px;
+            font-family: Helvetica;
         }
 
         header {
             position: fixed;
-            top: -60px;
-            left: 0px;
-            right: 0px;
-            height: 40px;
+            top: -140px;
+            width: 100%;
         }
 
         footer {
             position: fixed;
-            bottom: -60px;
+            bottom: -80px;
             left: 0px;
             right: 0px;
             height: 50px;
-        }
-
-        .page-number:before {
-            content: "Page: " counter(page);
         }
     </style>
 </head>
 
 <body>
-    <page backtop="50mm" backbottom="5mm" backleft="1mm" backright="1mm">
+    @include('Finance.PrintingForms.CRM.components.crm3-header-main', [
+        'header' => $header,
+    ])
+    @include('Finance.components.page-footer', ['footer_details' => $header])
 
-        @include('Finance.PrintingForms.CRM.CRMPrint3.body.area-summary')
+    @include('Finance.PrintingForms.CRM.CRMPrint3.body.area-summary')
 
-        @include('Finance.PrintingForms.CRM.CRMPrint3.body.year-summary')
+    @include('Finance.PrintingForms.CRM.CRMPrint3.body.year-summary')
 
-        @include('Finance.PrintingForms.CRM.CRMPrint3.body.combine-summary')
+    @include('Finance.PrintingForms.CRM.CRMPrint3.body.combine-summary')
 
-        @include('Finance.components.page-footer', ['footer_details' => $header['footer_details']])
-
-    </page>
 </body>
 
 </html>
