@@ -3099,7 +3099,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $header['print_name'] = "CONTRACT RECEIVABLE MONITORING - SUMMARY";
         $draft = 'DRAFT ONLY';
         $footerremarks = 'Draft Date:';
-        $header['covered_period'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
+        $header['period_covered'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
 
         //-- Get Per AreaName
         $areas = CRM::select('AreaName as arname')
@@ -3478,6 +3478,8 @@ class ContractReceivableMonitoringCtrl extends Controller
             return response()->json(['message' => 'No record found!'], 400);
         }
 
+
+        $header['covered_period'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.CRM.CRMPrint3.crm-print-3',
             [
@@ -3486,6 +3488,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 'combinearray' => $combinearray,
                 'myarray1' => $myarray1,
                 'myarray3' => $myarray3,
+
             ] + $this->computeCRMYear($brcode, $date_from, $date_to)
         )->setPaper('folio', 'landscape');
 
