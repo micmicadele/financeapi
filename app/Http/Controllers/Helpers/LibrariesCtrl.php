@@ -35,6 +35,7 @@ class LibrariesCtrl extends Controller
         RTRIM(BrCode) as branch_code,
         RTRIM(BrLoc) as branch_location
         ')
+            ->whereIn('company', ['EGMPC'])
             ->whereIn('BrCode', $branch_access)
             ->get();
 

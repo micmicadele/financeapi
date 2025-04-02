@@ -2539,6 +2539,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $branch = LBBranch::select('brcode', 'brloc')
+        ->whereIn('company', ['EGMPC'])
             // ->where('brcode', $brcode)
             ->get();
         return checker($branch);
