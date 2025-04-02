@@ -10,20 +10,18 @@
     <style>
         /** Define the margins of your page **/
         @page {
-            margin: 70px 25px;
+            margin: 12mm 8mm 8mm;
         }
 
         header {
             position: fixed;
-            top: -60px;
-            left: 0px;
-            right: 0px;
-            height: 50px;
+            top: -15mm;
+            width: 100%;
         }
 
         footer {
             position: fixed;
-            bottom: -60px;
+            bottom: -15mm;
             left: 0px;
             right: 0px;
             height: 50px;
@@ -36,322 +34,300 @@
 </head>
 
 <body>
-    <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
-
-        @include('Finance.PrintingForms.CRM.components.crm1-header-main', [
-            'header' => $header,
-        ])
-
+    <page backtop="15mm" backbottom="5mm" backleft="1mm" backright="1mm">
         @php
-            // initialize
-            $tempArName = '';
-            $tempcontYear = '';
-            $t_BegBal = $t_CaBegBal = $t_ReBegBal = $t_TrBegBal = $t_UpBegBal = $t_DwBegBal = $t_SJ = $t_CrjCs = $t_CrjFp = $t_CrjDp = $t_CrjInst = $t_AdjEntry = $t_CaBalAmt = $t_EndBal = 0;
-            $g_BegBal = $g_CaBegBal = $g_ReBegBal = $g_TrBegBal = $g_UpBegBal = $g_DwBegBal = $g_SJ = $g_CrjCs = $g_CrjFp = $g_CrjDp = $g_CrjInst = $g_AdjEntry = $g_CaBalAmt = $g_EndBal = 0;
-            $rowcounter = 0;
-            $totalCtr = 0;
+            $recordCounter = 0; // Track number of rows printed on the current page
         @endphp
+        @include('Finance.components.page-footer', ['footer_details' => $header['footer_details']])
 
-        <table style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:25mm;">
-            @foreach ($areaarray as $rowarea)
-                @php
-                    $xdisarr = $rowarea['disarr'];
-                    $xarr = explode('^', $xdisarr);
-                    $xArName = $xarr[0];
-                    $xcontYear = $xarr[1];
-                    $xDevCost = $xarr[2];
-                    $ctr = 0;
-                    $disctr = !empty($myarray[$xdisarr]) ? count($myarray[$xdisarr]) : 0;
+        @if ($recordCounter == 0)
+            @include('Finance.PrintingForms.CRM.components.crm1-header-main', [
+                'header' => $header,
+            ])
+        @endif
 
-                    $sub_BegBal = $sub_CaBegBal = $sub_ReBegBal = $sub_TrBegBal = $sub_UpBegBal = $sub_DwBegBal = $sub_SJ = $sub_CrjCs = $sub_CrjFp = $sub_CrjDp = $sub_CrjInst = $sub_AdjEntry = $sub_CaBalAmt = $sub_EndBal = 0;
-                @endphp
+        <table style="font-size:10px; position:relative; width:100%; height:4mm; left:0mm; top:25mm;">
 
-                @if ($tempArName != $xArName && $totalCtr > 0)
+            @foreach ($myarray as $areaName => $contracts)
+                @if (!Str::contains($areaName, ['GRAND TOTAL', 'GROUP']))
                     <tr>
-                        <td colspan='2'></td>
-                        <td colspan='15'>
-                            <hr />
-                        </td>
+                        <td colspan="17"><u><b>{{ $areaName }}</b></u></td>
                     </tr>
-                    <tr>
-                        <td colspan='17'><b>{{ $tempArName }}</b></td>
-                    </tr>
-                    <tr>
-                        <td colspan="2"><b>GROUP AREA TOTAL</b></td>
-                        <td width="15mm" align='right'>{{ $t_BegBal ? number_format($t_BegBal, 2) : '-' }}</td>
-                        <td width="15mm" align='right'>{{ $t_CaBegBal ? number_format($t_CaBegBal, 2) : '-' }}</td>
-                        <td width="15mm" align='right'>{{ $t_ReBegBal ? number_format($t_ReBegBal, 2) : '-' }}</td>
-                        <td width="15mm" align='right'>{{ $t_TrBegBal ? number_format($t_TrBegBal, 2) : '-' }}</td>
-                        <td width="15mm" align='right'>{{ $t_UpBegBal ? number_format($t_UpBegBal, 2) : '-' }}</td>
-                        <td width="15mm" align='right'>{{ $t_DwBegBal ? number_format($t_DwBegBal, 2) : '-' }}</td>
-                        <td width="15mm" align='right'>{{ $t_SJ ? number_format($t_SJ, 2) : '-' }}</td>
-                        <td width="15mm" align='right'>{{ $t_CrjCs ? number_format($t_CrjCs, 2) : '-' }}</td>
-                        <td width="15mm" align='right'>{{ $t_CrjFp ? number_format($t_CrjFp, 2) : '-' }}</td>
-                        <td width="15mm" align='right'>{{ $t_CrjDp ? number_format($t_CrjDp, 2) : '-' }}</td>
-                        <td width="15mm" align='right'>{{ $t_CrjInst ? number_format($t_CrjInst, 2) : '-' }}</td>
-                        <td width="23mm" align='right'>{{ $t_AdjEntry ? number_format($t_AdjEntry, 2) : '-' }}</td>
-                        <td width="23mm" align='right'>{{ $t_CaBalAmt ? number_format($t_CaBalAmt, 2) : '-' }}</td>
-                        <td width="23mm" align='right'>{{ $t_EndBal ? number_format($t_EndBal, 2) : '-' }}</td>
-                        <td width="23mm" align='left'></td>
-                    </tr>
-                    <tr>
-                        <td colspan='2'></td>
-                        <td colspan='15'>
-                            <hr />
-                        </td>
-                    </tr>
-                    @php
-                        $t_BegBal = $t_CaBegBal = $t_ReBegBal = $t_TrBegBal = $t_UpBegBal = $t_DwBegBal = $t_SJ = $t_CrjCs = $t_CrjFp = $t_CrjDp = $t_CrjInst = $t_AdjEntry = $t_CaBalAmt = $t_EndBal = 0;
-                        $ctr += 7;
-                    @endphp
-
-                    @include('Finance.PrintingForms.CRM.components.crm1-header-page-cut', [
-                        'header' => $header,
-                    ])
-                    @php $ctr = 0 @endphp
+                    @php $recordCounter++; @endphp
                 @endif
 
-                @if ($tempArName != $xArName)
-                    @if ($rowcounter == 0)
-                        @php
-                            $tempArName = $xArName;
-                            $ctr += 1;
-                        @endphp
+                @foreach ($contracts as $contractYear => $contractData)
+                    @if (Str::contains($contractYear, 'Contract Year'))
                         <tr>
-                            <td colspan='17' width=300 align='left'><u><b>{{ $xArName }}</b></u></td>
+                            <td colspan='17'><b>{{ $contractYear }}</b></td>
                         </tr>
+                        @php $recordCounter += 2; @endphp
                     @endif
-                @endif
-
-                @if ($disctr > 0)
-                    @include('Finance.PrintingForms.CRM.components.expn-header-page-cut', [
-                        'header' => $header,
-                    ])
-                    <tr>
-                        <td colspan='17' width=300 align='left'>
-                            <b>CONTRACT YEAR: {{ $xcontYear }} | DEVELOPMENT COST:
-                                {{ number_format($xDevCost, 2) }}</b>
-                        </td>
-                    </tr>
-                    @php
-                        $ctr = 1;
-                    @endphp
-                @endif
-
-                @if (!empty($myarray[$xdisarr]))
-                    @foreach ($myarray[$xdisarr] as $rowcontract)
-                        @php
-                            $ctr++;
-                            $xContNumber = trim(substr($rowcontract['ContNumber'], 4, 8));
-                            $xContDate = $rowcontract['ContDate'];
-                            $xBegBal = floatval($rowcontract['BegBal']) ?? 0;
-                            $xCaBegBal = floatval($rowcontract['CaBegBal']) ?? 0;
-                            $xReBegBal = floatval($rowcontract['ReBegBal']) ?? 0;
-                            $xTrBegBal = floatval($rowcontract['TrBegBal']) ?? 0;
-                            $xUpBegBal = floatval($rowcontract['UpBegBal']) ?? 0;
-                            $xDwBegBal = floatval($rowcontract['DwBegBal']) ?? 0;
-                            $xSJ = floatval($rowcontract['SJ']) ?? 0;
-                            $xCrjCs = floatval($rowcontract['CrjCs']) ?? 0;
-                            $xCrjFp = floatval($rowcontract['CrjFp']) ?? 0;
-                            $xCrjDp = floatval($rowcontract['CrjDp']) ?? 0;
-                            $xCrjInst = floatval($rowcontract['CrjInst']) ?? 0;
-                            $xAdjEntry = floatval($rowcontract['AdjEntry']) ?? 0;
-                            $xCaBalAmt = floatval($rowcontract['CaBalAmt']) ?? 0;
-                            $xEndBal = floatval($rowcontract['EndBal']) ?? 0;
-                            $xContStatus = $rowcontract['ContStatus'] ?? '';
-
-                            $sub_BegBal += +$xBegBal;
-                            $sub_CaBegBal += +$xCaBegBal;
-                            $sub_ReBegBal += +$xReBegBal;
-                            $sub_TrBegBal += +$xTrBegBal;
-                            $sub_UpBegBal += +$xUpBegBal;
-                            $sub_DwBegBal += +$xDwBegBal;
-                            $sub_SJ += +$xSJ;
-                            $sub_CrjCs += +$xCrjCs;
-                            $sub_CrjFp += +$xCrjFp;
-                            $sub_CrjDp += +$xCrjDp;
-                            $sub_CrjInst += +$xCrjInst;
-                            $sub_AdjEntry += +$xAdjEntry;
-                            $sub_CaBalAmt += +$xCaBalAmt;
-                            $sub_EndBal += +$xEndBal;
-
-                            $t_BegBal += +$xBegBal;
-                            $t_CaBegBal += +$xCaBegBal;
-                            $t_ReBegBal += +$xReBegBal;
-                            $t_TrBegBal += +$xTrBegBal;
-                            $t_UpBegBal += +$xUpBegBal;
-                            $t_DwBegBal += +$xDwBegBal;
-                            $t_SJ += +$xSJ;
-                            $t_CrjCs += +$xCrjCs;
-                            $t_CrjFp += +$xCrjFp;
-                            $t_CrjDp += +$xCrjDp;
-                            $t_CrjInst += +$xCrjInst;
-                            $t_AdjEntry += +$xAdjEntry;
-                            $t_CaBalAmt += +$xCaBalAmt;
-                            $t_EndBal += +$xEndBal;
-
-                            $g_BegBal += +$xBegBal;
-                            $g_CaBegBal += +$xCaBegBal;
-                            $g_ReBegBal += +$xReBegBal;
-                            $g_TrBegBal += +$xTrBegBal;
-                            $g_UpBegBal += +$xUpBegBal;
-                            $g_DwBegBal += +$xDwBegBal;
-                            $g_SJ += +$xSJ;
-                            $g_CrjCs += +$xCrjCs;
-                            $g_CrjFp += +$xCrjFp;
-                            $g_CrjDp += +$xCrjDp;
-                            $g_CrjInst += +$xCrjInst;
-                            $g_AdjEntry += +$xAdjEntry;
-                            $g_CaBalAmt += +$xCaBalAmt;
-                            $g_EndBal += +$xEndBal;
-                        @endphp
-
-                        <tr>
-                            <td width=23mm align='center'>{{ $xContNumber }}</td>
-                            <td width=23mm align='center'>{{ $xContDate }}</td>
-                            <td width=15mm align='right'>{{ $xBegBal ? number_format($xBegBal, 2) : '-' }}</td>
-                            <td width=15mm align='right'>{{ $xCaBegBal ? number_format($xCaBegBal, 2) : '-' }}</td>
-                            <td width=15mm align='right'>{{ $xReBegBal ? number_format($xReBegBal, 2) : '-' }}</td>
-                            <td width=15mm align='right'>{{ $xTrBegBal ? number_format($xTrBegBal, 2) : '-' }}</td>
-                            <td width=15mm align='right'>{{ $xUpBegBal ? number_format($xUpBegBal, 2) : '-' }}</td>
-                            <td width=15mm align='right'>{{ $xDwBegBal ? number_format($xDwBegBal, 2) : '-' }}</td>
-                            <td width=15mm align='right'>{{ $xSJ ? number_format($xSJ, 2) : '-' }}</td>
-                            <td width=15mm align='right'>{{ $xCrjCs ? number_format($xCrjCs, 2) : '-' }}</td>
-                            <td width=15mm align='right'>{{ $xCrjFp ? number_format($xCrjFp, 2) : '-' }}</td>
-                            <td width=15mm align='right'>{{ $xCrjDp ? number_format($xCrjDp, 2) : '-' }}</td>
-                            <td width=15mm align='right'>{{ $xCrjInst ? number_format($xCrjInst, 2) : '-' }}</td>
-                            <td width=23mm align='right'>{{ $xAdjEntry ? number_format($xAdjEntry, 2) : '-' }}</td>
-                            <td width=23mm align='right'>{{ $xCaBalAmt ? number_format($xCaBalAmt, 2) : '-' }}</td>
-                            <td width=23mm align='right'>{{ $xEndBal ? number_format($xEndBal, 2) : '-' }}</td>
-                            <td width=23mm align='left'>{{ $xContStatus . $ctr }}</td>
-                        </tr>
-
-                        @if ($ctr > 30)
-                            @include('Finance.PrintingForms.CRM.components.crm1-header-page-cut', [
-                                'header' => $header,
-                            ])
-                            @php $ctr = 0 @endphp
-                        @endif
-
-                        @if ($ctr >= $disctr)
-                            <tr>
-                                <td colspan='2'></td>
-                                <td colspan='15'>
-                                    <hr />
-                                </td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">
-                                    <b>
-                                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;SUB TOTAL({{ $xcontYear }})
-                                    </b>
-                                </td>
-                                <td width="15mm" align='right'>
-                                    {{ $sub_BegBal ? number_format($sub_BegBal, 2) : '-' }}</td>
-                                <td width="15mm" align='right'>
-                                    {{ $sub_CaBegBal ? number_format($sub_CaBegBal, 2) : '-' }}</td>
-                                <td width="15mm" align='right'>
-                                    {{ $sub_ReBegBal ? number_format($sub_ReBegBal, 2) : '-' }}</td>
-                                <td width="15mm" align='right'>
-                                    {{ $sub_TrBegBal ? number_format($sub_TrBegBal, 2) : '-' }}</td>
-                                <td width="15mm" align='right'>
-                                    {{ $sub_UpBegBal ? number_format($sub_UpBegBal, 2) : '-' }}</td>
-                                <td width="15mm" align='right'>
-                                    {{ $sub_DwBegBal ? number_format($sub_DwBegBal, 2) : '-' }}</td>
-                                <td width="15mm" align='right'>{{ $sub_SJ ? number_format($sub_SJ, 2) : '-' }}</td>
-                                <td width="15mm" align='right'>{{ $sub_CrjCs ? number_format($sub_CrjCs, 2) : '-' }}
-                                </td>
-                                <td width="15mm" align='right'>{{ $sub_CrjFp ? number_format($sub_CrjFp, 2) : '-' }}
-                                </td>
-                                <td width="15mm" align='right'>{{ $sub_CrjDp ? number_format($sub_CrjDp, 2) : '-' }}
-                                </td>
-                                <td width="15mm" align='right'>
-                                    {{ $sub_CrjInst ? number_format($sub_CrjInst, 2) : '-' }}</td>
-                                <td width="15mm" align='right'>
-                                    {{ $sub_AdjEntry ? number_format($sub_AdjEntry, 2) : '-' }}</td>
-                                <td width="23mm" align='right'>
-                                    {{ $sub_CaBalAmt ? number_format($sub_CaBalAmt, 2) : '-' }}</td>
-                                <td width="23mm" align='right'>
-                                    {{ $sub_EndBal ? number_format($sub_EndBal, 2) : '-' }}</td>
-                                <td width="23mm" align='left'>&nbsp;</td>
-                            </tr>
+                    @if (isset($contractData) && is_array($contractData))
+                        @if (isset($contractData['data']))
                             @php
-                                $sub_BegBal = $sub_CaBegBal = $sub_ReBegBal = $sub_TrBegBal = $sub_UpBegBal = $sub_DwBegBal = $sub_SJ = $sub_CrjCs = $sub_CrjFp = $sub_CrjDp = $sub_CrjInst = $sub_AdjEntry = $sub_CaBalAmt = $sub_EndBal = 0;
-                                $ctr += 4;
+                                $records = $contractData['data'];
                             @endphp
+                            @foreach ($records as $data)
+                                @if ($recordCounter >= 42)
+                                    @php
+                                        $recordCounter = 0;
+                                    @endphp
+                                    <tr>
+                                        <td>
+                                            <div style="page-break-before: always;"></div>
+                                        </td>
+                                    </tr>
+                                    @include('Finance.PrintingForms.CRM.components.crm1-header-page-cut', [
+                                        'header' => $header,
+                                    ])
+                                @endif
+
+                                @if (isset($data))
+                                    <tr>
+                                        <td width=23mm align='center'>{{ $data['ContNumber'] }}
+                                        </td>
+                                        <td width=23mm align='center'>{{ $data['ContDate'] }}</td>
+                                        <td align='right'>
+                                            {{ $data['BegBal'] !== '' && $data['BegBal'] != 0 ? number_format((float) $data['BegBal'], 2, '.', ',') : $data['BegBal'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['CaBegBal'] !== '' && $data['CaBegBal'] != 0 ? number_format((float) $data['CaBegBal'], 2, '.', ',') : $data['CaBegBal'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['ReBegBal'] !== '' && $data['ReBegBal'] != 0 ? number_format((float) $data['ReBegBal'], 2, '.', ',') : $data['ReBegBal'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['TrBegBal'] !== '' && $data['TrBegBal'] != 0 ? number_format((float) $data['TrBegBal'], 2, '.', ',') : $data['TrBegBal'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['UpBegBal'] !== '' && $data['UpBegBal'] != 0 ? number_format((float) $data['UpBegBal'], 2, '.', ',') : $data['UpBegBal'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['DwBegBal'] !== '' && $data['DwBegBal'] != 0 ? number_format((float) $data['DwBegBal'], 2, '.', ',') : $data['DwBegBal'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['SJ'] !== '' && $data['SJ'] != 0 ? number_format((float) $data['SJ'], 2, '.', ',') : $data['SJ'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['CrjCs'] !== '' && $data['CrjCs'] != 0 ? number_format((float) $data['CrjCs'], 2, '.', ',') : $data['CrjCs'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['CrjFp'] !== '' && $data['CrjFp'] != 0 ? number_format((float) $data['CrjFp'], 2, '.', ',') : $data['CrjFp'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['CrjDp'] !== '' && $data['CrjDp'] != 0 ? number_format((float) $data['CrjDp'], 2, '.', ',') : $data['CrjDp'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['CrjInst'] !== '' && $data['CrjInst'] != 0 ? number_format((float) $data['CrjInst'], 2, '.', ',') : $data['CrjInst'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['AdjEntry'] !== '' && $data['AdjEntry'] != 0 ? number_format((float) $data['AdjEntry'], 2, '.', ',') : $data['AdjEntry'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['CaBalAmt'] !== '' && $data['CaBalAmt'] != 0 ? number_format((float) $data['CaBalAmt'], 2, '.', ',') : $data['CaBalAmt'] }}
+                                        </td>
+                                        <td align='right'>
+                                            {{ $data['EndBal'] !== '' && $data['EndBal'] != 0 ? number_format((float) $data['EndBal'], 2, '.', ',') : $data['EndBal'] }}
+                                        </td>
+
+                                        <td align='right'>{{ $data['ContStatus'] ?? '' }}</td>
+                                    </tr>
+                                    @php $recordCounter++; @endphp
+                                @endif
+                            @endforeach
                         @endif
+                    @endif
+
+                    @if (isset($contractData['subtotal']))
                         @php
-                            $tempcontYear = $xcontYear;
+                            $subtotal = $contractData['subtotal'];
+                            $contYear = $subtotal['contYear'];
+                            $sum = $subtotal['totals'];
                         @endphp
-                    @endforeach
+
+                        <tr style="height: 2px;"></tr>
+                        @php $recordCounter ++; @endphp
+                        <tr>
+                            <td colspan="2"></td>
+                            <td colspan="15" style="border-top: 2px solid black;"></td>
+                        </tr>
+                        @php $recordCounter ++; @endphp
+                        <tr style="">
+                            <td colspan="2">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>SUB TOTAL<b /></td>
+                            <td align='right' style="padding-top: 10px; padding-bottom: 10px;">
+                                {{ $sum['BegBal'] == 0 ? '0.00' : number_format($sum['BegBal'], 2, '.', ',') }}
+                            </td>
+                            <td align='right'>
+                                {{ $sum['CaBegBal'] == 0 ? '0.00' : number_format($sum['CaBegBal'] ?? 0, 2, '.', ',') }}
+                            </td>
+                            <td align='right'>
+                                {{ $sum['ReBegBal'] == 0 ? '0.00' : number_format($sum['ReBegBal'] ?? 0, 2, '.', ',') }}
+                            </td>
+                            <td align='right'>
+                                {{ $sum['TrBegBal'] == 0 ? '0.00' : number_format($sum['TrBegBal'] ?? 0, 2, '.', ',') }}
+                            </td>
+                            <td align='right'>
+                                {{ $sum['UpBegBal'] == 0 ? '0.00' : number_format($sum['UpBegBal'] ?? 0, 2, '.', ',') }}
+                            </td>
+                            <td align='right'>
+                                {{ $sum['DwBegBal'] == 0 ? '0.00' : number_format($sum['DwBegBal'] ?? 0, 2, '.', ',') }}
+                            </td>
+                            <td align='right'>
+                                {{ $sum['SJ'] == 0 ? '0.00' : number_format($sum['SJ'] ?? 0, 2, '.', ',') }}</td>
+                            <td align='right'>
+                                {{ $sum['CrjCs'] == 0 ? '0.00' : number_format($sum['CrjCs'] ?? 0, 2, '.', ',') }}</td>
+                            <td align='right'>
+                                {{ $sum['CrjFp'] == 0 ? '0.00' : number_format($sum['CrjFp'] ?? 0, 2, '.', ',') }}</td>
+                            <td align='right'>
+                                {{ $sum['CrjDp'] == 0 ? '0.00' : number_format($sum['CrjDp'] ?? 0, 2, '.', ',') }}</td>
+                            <td align='right'>
+                                {{ $sum['CrjInst'] == 0 ? '0.00' : number_format($sum['CrjInst'] ?? 0, 2, '.', ',') }}
+                            </td>
+                            <td align='right'>
+                                {{ $sum['AdjEntry'] == 0 ? '0.00' : number_format($sum['AdjEntry'] ?? 0, 2, '.', ',') }}
+                            </td>
+                            <td align='right'>
+                                {{ $sum['CaBalAmt'] == 0 ? '0.00' : number_format($sum['CaBalAmt'] ?? 0, 2, '.', ',') }}
+                            </td>
+                            <td align='right'>
+                                {{ $sum['EndBal'] == 0 ? '0.00' : number_format($sum['EndBal'] ?? 0, 2, '.', ',') }}
+                            </td>
+                            <td align='right'>{{ $sum['ContStatus'] ?? '' }}</td>
+                        </tr>
+                        @php $recordCounter ++; @endphp
+                        <tr style="height: 1px;"></tr>
+                        @php $recordCounter ++; @endphp
+                    @endif
+                @endforeach
+
+                @if (isset($myarray['GROUP AREA TOTAL'][$areaName]))
+                    @php
+                        $groupDetails = $myarray['GROUP AREA TOTAL'][$areaName];
+                        $groupSum = $groupDetails['groupTotal'];
+                    @endphp
+
+                    <tr style="height: 2px;"></tr>
+
+                    <tr>
+                        <td colspan="2"></td>
+                        <td colspan="15" style="border-top: 2px solid black;"></td>
+                    </tr>
+                    <tr>
+                        <td colspan='17'><u><b>{{ $areaName }}</b></u></td>
+                    </tr>
+                    <tr style="">
+                        <td colspan="2" style="padding-top: 10px; padding-bottom: 10px;"><b>GROUP AREA TOTAL</b></td>
+                        <td align='right' style="padding-top: 10px; padding-bottom: 10px;">
+                            {{ $groupSum['BegBal'] == 0 ? '0.00' : number_format($groupSum['BegBal'], 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['CaBegBal'] == 0 ? '0.00' : number_format($groupSum['CaBegBal'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['ReBegBal'] == 0 ? '0.00' : number_format($groupSum['ReBegBal'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['TrBegBal'] == 0 ? '0.00' : number_format($groupSum['TrBegBal'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['UpBegBal'] == 0 ? '0.00' : number_format($groupSum['UpBegBal'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['DwBegBal'] == 0 ? '0.00' : number_format($groupSum['DwBegBal'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['SJ'] == 0 ? '0.00' : number_format($groupSum['SJ'] ?? 0, 2, '.', ',') }}</td>
+                        <td align='right'>
+                            {{ $groupSum['CrjCs'] == 0 ? '0.00' : number_format($groupSum['CrjCs'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['CrjFp'] == 0 ? '0.00' : number_format($groupSum['CrjFp'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['CrjDp'] == 0 ? '0.00' : number_format($groupSum['CrjDp'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['CrjInst'] == 0 ? '0.00' : number_format($groupSum['CrjInst'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['AdjEntry'] == 0 ? '0.00' : number_format($groupSum['AdjEntry'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['CaBalAmt'] == 0 ? '0.00' : number_format($groupSum['CaBalAmt'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>
+                            {{ $groupSum['EndBal'] == 0 ? '0.00' : number_format($groupSum['EndBal'] ?? 0, 2, '.', ',') }}
+                        </td>
+                        <td align='right'>{{ $groupSum['ContStatus'] ?? '' }}</td>
+                    </tr>
+                    <tr style="height: 1px;"></tr>
+
+                    @php $recordCounter += 3; @endphp
                 @endif
-
-                @php
-                    $totalCtr++;
-                    $tempArName = $xArName;
-                @endphp
             @endforeach
+            @if (isset($myarray['GRAND TOTAL']))
+                @php
+                    $grandTotal = $myarray['GRAND TOTAL'];
+                @endphp
 
-            <tr>
-                <td colspan='2'></td>
-                <td colspan='15'>
-                    <hr />
-                </td>
-            </tr>
-            <tr>
-                <td colspan='17'><b>{{ $tempArName }}</b></td>
-            </tr>
-            <tr>
-                <td colspan="2"><b>GROUP AREA TOTAL</b></td>
-                <td width=15mm align='right'>{{ $t_BegBal ? number_format($t_BegBal, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_CaBegBal ? number_format($t_CaBegBal, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_ReBegBal ? number_format($t_ReBegBal, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_TrBegBal ? number_format($t_TrBegBal, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_UpBegBal ? number_format($t_UpBegBal, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_DwBegBal ? number_format($t_DwBegBal, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_SJ ? number_format($t_SJ, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_CrjCs ? number_format($t_CrjCs, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_CrjFp ? number_format($t_CrjFp, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_CrjDp ? number_format($t_CrjDp, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_CrjInst ? number_format($t_CrjInst, 2) : '-' }}</td>
-                <td width=15mm align='right'>{{ $t_AdjEntry ? number_format($t_AdjEntry, 2) : '-' }}</td>
-                <td width=23mm align='right'>{{ $t_CaBalAmt ? number_format($t_CaBalAmt, 2) : '-' }}</td>
-                <td width=23mm align='right'>{{ $t_EndBal ? number_format($t_EndBal, 2) : '-' }}</td>
-                <td width=23mm align='left'>&nbsp;</td>
-            </tr>
-            <tr>
-                <td colspan='2'></td>
-                <td colspan='15'>
-                    <hr />
-                </td>
-            </tr>
-            <tr>
-                <td colspan="2"><b>GRAND TOTAL</b></td>
-                <td width="15mm" align='right'> {{ $g_BegBal ? number_format($g_BegBal, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_CaBegBal ? number_format($g_CaBegBal, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_ReBegBal ? number_format($g_ReBegBal, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_TrBegBal ? number_format($g_TrBegBal, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_UpBegBal ? number_format($g_UpBegBal, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_DwBegBal ? number_format($g_DwBegBal, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_SJ ? number_format($g_SJ, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_CrjCs ? number_format($g_CrjCs, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_CrjFp ? number_format($g_CrjFp, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_CrjDp ? number_format($g_CrjDp, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_CrjInst ? number_format($g_CrjInst, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_AdjEntry ? number_format($g_AdjEntry, 2) : '-' }}</td>
-                <td width="15mm" align='right'> {{ $g_CaBalAmt ? number_format($g_CaBalAmt, 2) : '-' }}</td>
-                <td width="23mm" align='right'> {{ $g_EndBal ? number_format($g_EndBal, 2) : '-' }}</td>
-                <td width="23mm" align='left'>&nbsp;</td>
-            </tr>
-            <tr>
-                <td colspan="17">
-                    <hr>
-                </td>
-            </tr>
+                <tr style="height: 2px;"></tr>
+
+                <tr>
+                    <td colspan="2"></td>
+                    <td colspan="15" style="border-top: 2px solid black;"></td>
+                </tr>
+
+                <tr style="">
+                    <td colspan="2" style="padding-top: 10px; padding-bottom: 10px;"><b>GRAND TOTAL</b></td>
+                    <td align='right' style="padding-top: 10px; padding-bottom: 10px;">
+                        {{ $grandTotal['BegBal'] == 0 ? '0.00' : number_format($grandTotal['BegBal'], 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['CaBegBal'] == 0 ? '0.00' : number_format($grandTotal['CaBegBal'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['ReBegBal'] == 0 ? '0.00' : number_format($grandTotal['ReBegBal'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['TrBegBal'] == 0 ? '0.00' : number_format($grandTotal['TrBegBal'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['UpBegBal'] == 0 ? '0.00' : number_format($grandTotal['UpBegBal'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['DwBegBal'] == 0 ? '0.00' : number_format($grandTotal['DwBegBal'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['SJ'] == 0 ? '0.00' : number_format($grandTotal['SJ'] ?? 0, 2, '.', ',') }}</td>
+                    <td align='right'>
+                        {{ $grandTotal['CrjCs'] == 0 ? '0.00' : number_format($grandTotal['CrjCs'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['CrjFp'] == 0 ? '0.00' : number_format($grandTotal['CrjFp'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['CrjDp'] == 0 ? '0.00' : number_format($grandTotal['CrjDp'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['CrjInst'] == 0 ? '0.00' : number_format($grandTotal['CrjInst'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['AdjEntry'] == 0 ? '0.00' : number_format($grandTotal['AdjEntry'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['CaBalAmt'] == 0 ? '0.00' : number_format($grandTotal['CaBalAmt'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>
+                        {{ $grandTotal['EndBal'] == 0 ? '0.00' : number_format($grandTotal['EndBal'] ?? 0, 2, '.', ',') }}
+                    </td>
+                    <td align='right'>{{ $grandTotal['ContStatus'] ?? '' }}</td>
+                </tr>
+                <tr style="height: 1px;"></tr>
+            @endif
         </table>
 
-        @include('Finance.components.page-footer', ['footer_details' => []])
-
+        @include('Finance.components.page-footer', ['footer_details' => $header['footer_details']])
     </page>
 </body>
 

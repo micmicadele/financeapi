@@ -19,11 +19,7 @@
         $tCombine_epi_BegBal = $tCombine_epi_CaBegBal = $tCombine_epi_ReBegBal = $tCombine_epi_TrBegBal = $tCombine_epi_UpBegBal = $tCombine_epi_DwBegBal = $tCombine_epi_SJ = $tCombine_epi_CrjCs = $tCombine_epi_CrjFp = $tCombine_epi_CrjDp = $tCombine_epi_CrjInst = $tCombine_epi_AdjEntry = $tCombine_epi_CaBalAmt = $tCombine_epi_EndBal = 0;
     @endphp
 
-    @include('Finance.PrintingForms.CRM.components.crm3-header-main', [
-        'header' => $header,
-    ])
-
-    <table style='font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:30mm;'>
+    <table class="w-full border-spacing-none text-xs">
         <tr>
             <td colspan='16'><u><b>PER YEAR AND AREA</b></u></td>
         </tr>
@@ -143,20 +139,20 @@
                     @endif
 
                     <td width="20mm" align='left'>{{ $xType }}</td>
-                    <td width="15mm" align='right'>{{ $xBegBal ? number_format($xBegBal, 2) : '-' }}</td>
-                    <td width="15mm" align='right'>{{ $xCaBegBal ? number_format($xCaBegBal, 2) : '-' }}</td>
-                    <td width="15mm" align='right'>{{ $xReBegBal ? number_format($xReBegBal, 2) : '-' }}</td>
-                    <td width="15mm" align='right'>{{ $xTrBegBal ? number_format($xTrBegBal, 2) : '-' }}</td>
-                    <td width="15mm" align='right'>{{ $xUpBegBal ? number_format($xUpBegBal, 2) : '-' }}</td>
-                    <td width="15mm" align='right'>{{ $xDwBegBal ? number_format($xDwBegBal, 2) : '-' }}</td>
-                    <td width="15mm" align='right'>{{ $xSJ ? number_format($xSJ, 2) : '-' }}</td>
-                    <td width="15mm" align='right'>{{ $xCrjCs ? number_format($xCrjCs, 2) : '-' }}</td>
-                    <td width="15mm" align='right'>{{ $xCrjFp ? number_format($xCrjFp, 2) : '-' }}</td>
-                    <td width="15mm" align='right'>{{ $xCrjDp ? number_format($xCrjDp, 2) : '-' }}</td>
-                    <td width="15mm" align='right'>{{ $xCrjInst ? number_format($xCrjInst, 2) : '-' }}</td>
-                    <td width="20mm" align='right'>{{ $xAdjEntry ? number_format($xAdjEntry, 2) : '-' }}</td>
-                    <td width="20mm" align='right'>{{ $xCaBalAmt ? number_format($xCaBalAmt, 2) : '-' }}</td>
-                    <td width="20mm" align='right'>{{ $xEndBal ? number_format($xEndBal, 2) : '-' }}</td>
+                    <td width="15mm" align='right'>{{ $xBegBal ? number_format($xBegBal, 2) : '' }}</td>
+                    <td width="15mm" align='right'>{{ $xCaBegBal ? number_format($xCaBegBal, 2) : '' }}</td>
+                    <td width="15mm" align='right'>{{ $xReBegBal ? number_format($xReBegBal, 2) : '' }}</td>
+                    <td width="15mm" align='right'>{{ $xTrBegBal ? number_format($xTrBegBal, 2) : '' }}</td>
+                    <td width="15mm" align='right'>{{ $xUpBegBal ? number_format($xUpBegBal, 2) : '' }}</td>
+                    <td width="15mm" align='right'>{{ $xDwBegBal ? number_format($xDwBegBal, 2) : '' }}</td>
+                    <td width="15mm" align='right'>{{ $xSJ ? number_format($xSJ, 2) : '' }}</td>
+                    <td width="15mm" align='right'>{{ $xCrjCs ? number_format($xCrjCs, 2) : '' }}</td>
+                    <td width="15mm" align='right'>{{ $xCrjFp ? number_format($xCrjFp, 2) : '' }}</td>
+                    <td width="15mm" align='right'>{{ $xCrjDp ? number_format($xCrjDp, 2) : '' }}</td>
+                    <td width="15mm" align='right'>{{ $xCrjInst ? number_format($xCrjInst, 2) : '' }}</td>
+                    <td width="20mm" align='right'>{{ $xAdjEntry ? number_format($xAdjEntry, 2) : '' }}</td>
+                    <td width="20mm" align='right'>{{ $xCaBalAmt ? number_format($xCaBalAmt, 2) : '' }}</td>
+                    <td width="20mm" align='right'>{{ $xEndBal ? number_format($xEndBal, 2) : '' }}</td>
                 </tr>
 
                 @php
@@ -175,137 +171,138 @@
             <td width="50mm"><b>TOTAL LOT</b></td>
             <td width="20mm"><b>&nbsp;</b></td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_lot_BegBal ? number_format($tCombine_lot_BegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_BegBal ? number_format($tCombine_lot_BegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_lot_CaBegBal ? number_format($tCombine_lot_CaBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_CaBegBal ? number_format($tCombine_lot_CaBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_lot_ReBegBal ? number_format($tCombine_lot_ReBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_ReBegBal ? number_format($tCombine_lot_ReBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_lot_TrBegBal ? number_format($tCombine_lot_TrBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_TrBegBal ? number_format($tCombine_lot_TrBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_lot_UpBegBal ? number_format($tCombine_lot_UpBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_UpBegBal ? number_format($tCombine_lot_UpBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_lot_DwBegBal ? number_format($tCombine_lot_DwBegBal, 2) : '-' }}</b>
-            </td>
-            <td width="15mm" align='right'><b>{{ $tCombine_lot_SJ ? number_format($tCombine_lot_SJ, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_DwBegBal ? number_format($tCombine_lot_DwBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_lot_CrjCs ? number_format($tCombine_lot_CrjCs, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_SJ ? number_format($tCombine_lot_SJ, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_lot_CrjFp ? number_format($tCombine_lot_CrjFp, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_CrjCs ? number_format($tCombine_lot_CrjCs, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_lot_CrjDp ? number_format($tCombine_lot_CrjDp, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_CrjFp ? number_format($tCombine_lot_CrjFp, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_lot_CrjInst ? number_format($tCombine_lot_CrjInst, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_CrjDp ? number_format($tCombine_lot_CrjDp, 2) : '0.00' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $tCombine_lot_CrjInst ? number_format($tCombine_lot_CrjInst, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $tCombine_lot_AdjEntry ? number_format($tCombine_lot_AdjEntry, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_AdjEntry ? number_format($tCombine_lot_AdjEntry, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $tCombine_lot_CaBalAmt ? number_format($tCombine_lot_CaBalAmt, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_CaBalAmt ? number_format($tCombine_lot_CaBalAmt, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $tCombine_lot_EndBal ? number_format($tCombine_lot_EndBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_lot_EndBal ? number_format($tCombine_lot_EndBal, 2) : '0.00' }}</b>
             </td>
         </tr>
         <tr>
             <td width="50mm"><b>TOTAL PLAN</b></td>
             <td width="20mm"><b>&nbsp;</b></td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_BegBal ? number_format($tCombine_plan_BegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_BegBal ? number_format($tCombine_plan_BegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_CaBegBal ? number_format($tCombine_plan_CaBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_CaBegBal ? number_format($tCombine_plan_CaBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_ReBegBal ? number_format($tCombine_plan_ReBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_ReBegBal ? number_format($tCombine_plan_ReBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_TrBegBal ? number_format($tCombine_plan_TrBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_TrBegBal ? number_format($tCombine_plan_TrBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_UpBegBal ? number_format($tCombine_plan_UpBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_UpBegBal ? number_format($tCombine_plan_UpBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_DwBegBal ? number_format($tCombine_plan_DwBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_DwBegBal ? number_format($tCombine_plan_DwBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_SJ ? number_format($tCombine_plan_SJ, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_SJ ? number_format($tCombine_plan_SJ, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_CrjCs ? number_format($tCombine_plan_CrjCs, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_CrjCs ? number_format($tCombine_plan_CrjCs, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_CrjFp ? number_format($tCombine_plan_CrjFp, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_CrjFp ? number_format($tCombine_plan_CrjFp, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_CrjDp ? number_format($tCombine_plan_CrjDp, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_CrjDp ? number_format($tCombine_plan_CrjDp, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_plan_CrjInst ? number_format($tCombine_plan_CrjInst, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_CrjInst ? number_format($tCombine_plan_CrjInst, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $tCombine_plan_AdjEntry ? number_format($tCombine_plan_AdjEntry, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_AdjEntry ? number_format($tCombine_plan_AdjEntry, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $tCombine_plan_CaBalAmt ? number_format($tCombine_plan_CaBalAmt, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_CaBalAmt ? number_format($tCombine_plan_CaBalAmt, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $tCombine_plan_EndBal ? number_format($tCombine_plan_EndBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_plan_EndBal ? number_format($tCombine_plan_EndBal, 2) : '0.00' }}</b>
             </td>
         </tr>
         <tr>
             <td width="50mm"><b>TOTAL EPI</b></td>
             <td width="20mm"><b>&nbsp;</b></td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_BegBal ? number_format($tCombine_epi_BegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_BegBal ? number_format($tCombine_epi_BegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_CaBegBal ? number_format($tCombine_epi_CaBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_CaBegBal ? number_format($tCombine_epi_CaBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_ReBegBal ? number_format($tCombine_epi_ReBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_ReBegBal ? number_format($tCombine_epi_ReBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_TrBegBal ? number_format($tCombine_epi_TrBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_TrBegBal ? number_format($tCombine_epi_TrBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_UpBegBal ? number_format($tCombine_epi_UpBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_UpBegBal ? number_format($tCombine_epi_UpBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_DwBegBal ? number_format($tCombine_epi_DwBegBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_DwBegBal ? number_format($tCombine_epi_DwBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_SJ ? number_format($tCombine_epi_SJ, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_SJ ? number_format($tCombine_epi_SJ, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_CrjCs ? number_format($tCombine_epi_CrjCs, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_CrjCs ? number_format($tCombine_epi_CrjCs, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_CrjFp ? number_format($tCombine_epi_CrjFp, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_CrjFp ? number_format($tCombine_epi_CrjFp, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_CrjDp ? number_format($tCombine_epi_CrjDp, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_CrjDp ? number_format($tCombine_epi_CrjDp, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $tCombine_epi_CrjInst ? number_format($tCombine_epi_CrjInst, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_CrjInst ? number_format($tCombine_epi_CrjInst, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $tCombine_epi_AdjEntry ? number_format($tCombine_epi_AdjEntry, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_AdjEntry ? number_format($tCombine_epi_AdjEntry, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $tCombine_epi_CaBalAmt ? number_format($tCombine_epi_CaBalAmt, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_CaBalAmt ? number_format($tCombine_epi_CaBalAmt, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $tCombine_epi_EndBal ? number_format($tCombine_epi_EndBal, 2) : '-' }}</b>
+                <b>{{ $tCombine_epi_EndBal ? number_format($tCombine_epi_EndBal, 2) : '0.00' }}</b>
             </td>
         </tr>
         <tr>
@@ -317,41 +314,45 @@
         <tr>
             <td colspan="2" align="left"><b>GRAND TOTAL</b></td>
             <td width="15mm" align='right'>
-                <b>{{ $gCombine_BegBal ? number_format($gCombine_BegBal, 2) : '-' }}</b>
+                <b>{{ $gCombine_BegBal ? number_format($gCombine_BegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $gCombine_CaBegBal ? number_format($gCombine_CaBegBal, 2) : '-' }}</b>
+                <b>{{ $gCombine_CaBegBal ? number_format($gCombine_CaBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $gCombine_ReBegBal ? number_format($gCombine_ReBegBal, 2) : '-' }}</b>
+                <b>{{ $gCombine_ReBegBal ? number_format($gCombine_ReBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $gCombine_TrBegBal ? number_format($gCombine_TrBegBal, 2) : '-' }}</b>
+                <b>{{ $gCombine_TrBegBal ? number_format($gCombine_TrBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $gCombine_UpBegBal ? number_format($gCombine_UpBegBal, 2) : '-' }}</b>
+                <b>{{ $gCombine_UpBegBal ? number_format($gCombine_UpBegBal, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $gCombine_DwBegBal ? number_format($gCombine_DwBegBal, 2) : '-' }}</b>
+                <b>{{ $gCombine_DwBegBal ? number_format($gCombine_DwBegBal, 2) : '0.00' }}</b>
             </td>
-            <td width="15mm" align='right'><b>{{ $gCombine_SJ ? number_format($gCombine_SJ, 2) : '-' }}</b></td>
-            <td width="15mm" align='right'><b>{{ $gCombine_CrjCs ? number_format($gCombine_CrjCs, 2) : '-' }}</b>
-            </td>
-            <td width="15mm" align='right'><b>{{ $gCombine_CrjFp ? number_format($gCombine_CrjFp, 2) : '-' }}</b>
-            </td>
-            <td width="15mm" align='right'><b>{{ $gCombine_CrjDp ? number_format($gCombine_CrjDp, 2) : '-' }}</b>
+            <td width="15mm" align='right'><b>{{ $gCombine_SJ ? number_format($gCombine_SJ, 2) : '0.00' }}</b>
             </td>
             <td width="15mm" align='right'>
-                <b>{{ $gCombine_CrjInst ? number_format($gCombine_CrjInst, 2) : '-' }}</b>
+                <b>{{ $gCombine_CrjCs ? number_format($gCombine_CrjCs, 2) : '0.00' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $gCombine_CrjFp ? number_format($gCombine_CrjFp, 2) : '0.00' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $gCombine_CrjDp ? number_format($gCombine_CrjDp, 2) : '0.00' }}</b>
+            </td>
+            <td width="15mm" align='right'>
+                <b>{{ $gCombine_CrjInst ? number_format($gCombine_CrjInst, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $gCombine_AdjEntry ? number_format($gCombine_AdjEntry, 2) : '-' }}</b>
+                <b>{{ $gCombine_AdjEntry ? number_format($gCombine_AdjEntry, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $gCombine_CaBalAmt ? number_format($gCombine_CaBalAmt, 2) : '-' }}</b>
+                <b>{{ $gCombine_CaBalAmt ? number_format($gCombine_CaBalAmt, 2) : '0.00' }}</b>
             </td>
             <td width="20mm" align='right'>
-                <b>{{ $gCombine_EndBal ? number_format($gCombine_EndBal, 2) : '-' }}</b>
+                <b>{{ $gCombine_EndBal ? number_format($gCombine_EndBal, 2) : '0.00' }}</b>
             </td>
         </tr>
         <tr>

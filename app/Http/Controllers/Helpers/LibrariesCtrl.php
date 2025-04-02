@@ -72,7 +72,7 @@ class LibrariesCtrl extends Controller
 
     public function getEmployee($empid)
     {
-        $employee = Employee::selectRaw("RTRIM(FName) + ' ' + SUBSTRING(Mname, 1, 1) + '. ' + RTRIM(LName) + ' ' + RTRIM(Suffix) AS cName, Positn")
+        return Employee::selectRaw("RTRIM(FName) + ' ' + SUBSTRING(Mname, 1, 1) + '. ' + RTRIM(LName) + ' ' + RTRIM(Suffix) AS cName, Positn")
             ->where('empid', $empid)->first();
 
         return response()->json($employee);

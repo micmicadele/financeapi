@@ -986,6 +986,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
         $header = [
             'pdf_name' => 'LIABILITIES',
+            'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
             'covered_period' => $date_display1 . ' to ' . $date_display2,
@@ -1361,6 +1362,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
         $header = [
             'pdf_name' => 'LIABILITIES',
+            'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
             'covered_period' => $date_display1 . ' to ' . $date_display2,
@@ -1603,6 +1605,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
         $header = [
             'pdf_name' => 'LIABILITIES',
+            'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
             'covered_period' => $date_display1 . ' to ' . $date_display2,
@@ -1843,6 +1846,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
         $header = [
             'pdf_name' => 'LIABILITIES',
+            'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
             'covered_period' => $date_display1 . ' to ' . $date_display2,

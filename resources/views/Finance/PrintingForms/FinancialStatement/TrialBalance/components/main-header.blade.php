@@ -4,8 +4,8 @@
             <img src="eg_icon.png" width=70 height=70 />
         </td> --}}
         <td>
-            <div class="font-bold">{{ $header['branch_details'] }}</div>
-            <div class="uppercase">{{ $header['title'] }}</div>
+            <div class="font-bold uppercase">{{ $header['title'] }}</div>
+            <div class="uppercase">{{ $header['branch_details'] }}</div>
             <div style="font-style: italic;">{{ $header['period_covered'] }}</div>
         </td>
     </table>

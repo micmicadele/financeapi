@@ -1,10 +1,7 @@
  {{-- this myarray2 --}}
  @if (count($yeararray) > 0 && count($myarray2) > 0)
-     @include('Finance.PrintingForms.CRM.components.crm3-header-main', [
-         'header' => $header,
-     ])
 
-     <table style='font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:28mm;'>
+     <table class="w-full border-spacing-none text-xs">
 
          <tr>
              <td colspan='16'><u><b>PER YEAR</b></u></td>
@@ -15,7 +12,7 @@
 
          @php
              // initialize
-             $xType = '';
+             $xType = $tempcontYear = '';
              $xCrjDp = $xCrjFp = $xCrjCs = 0;
              $xBegBal = $xCaBegBal = $xReBegBal = $xTrBegBal = $xUpBegBal = $xDwBegBal = $xSJ = $xCrjCs = $xCrjFp = $xCrjDp = $xCrjInst = $xAdjEntry = $xCaBalAmt = $xEndBal = 0;
 
@@ -28,11 +25,10 @@
          @foreach ($yeararray as $rowyear)
              @php
                  // initialize
-                 $xcontYear = $rowyear['contYear'];
+                 $xcontYear = $rowyear['Others'];
              @endphp
 
              @if ($xcontYear && $myarray2)
-                 : '-'
                  @foreach ($myarray2[$xcontYear] as $rowcontract)
                      @php
                          $xType = $rowcontract['Type'] ?? '';
@@ -116,8 +112,6 @@
                              $tYear_epi_CaBalAmt += $xCaBalAmt;
                              $tYear_epi_EndBal += $xEndBal;
                          }
-
-                         $rowcounter++;
                      @endphp
 
                      <tr>
@@ -246,7 +240,7 @@
              <td width="15mm" align='right'>
                  <b>{{ $tYear_epi_DwBegBal ? number_format($tYear_epi_DwBegBal, 2) : '-' }}</b></td>
              <td width="15mm" align='right'><b>{{ $tYear_epi_SJ ? number_format($tYear_epi_SJ, 2) : '-' }}</b>
-             </td>
+            </td>
              <td width="15mm" align='right'>
                  <b>{{ $tYear_epi_CrjCs ? number_format($tYear_epi_CrjCs, 2) : '-' }}</b></td>
              <td width="15mm" align='right'>
@@ -271,32 +265,36 @@
          </tr>
          <tr>
              <td colspan="2"><b>GRAND TOTAL</b></td>
-             <td width="15mm" align='right'><b>{{ $gYear_BegBal ? number_format($gYear_BegBal, 2) : '-' }}</b>
-             </td>
-             <td width="15mm" align='right'><b>{{ $gYear_CaBegBal ? number_format($gYear_CaBegBal, 2) : '-' }}</b>
-             </td>
-             <td width="15mm" align='right'><b>{{ $gYear_ReBegBal ? number_format($gYear_ReBegBal, 2) : '-' }}</b>
-             </td>
-             <td width="15mm" align='right'><b>{{ $gYear_TrBegBal ? number_format($gYear_TrBegBal, 2) : '-' }}</b>
-             </td>
-             <td width="15mm" align='right'><b>{{ $gYear_UpBegBal ? number_format($gYear_UpBegBal, 2) : '-' }}</b>
-             </td>
-             <td width="15mm" align='right'><b>{{ $gYear_DwBegBal ? number_format($gYear_DwBegBal, 2) : '-' }}</b>
-             </td>
-             <td width="15mm" align='right'><b>{{ $gYear_SJ ? number_format($gYear_SJ, 2) : '-' }}</b></td>
-             <td width="15mm" align='right'><b>{{ $gYear_CrjCs ? number_format($gYear_CrjCs, 2) : '-' }}</b></td>
-             <td width="15mm" align='right'><b>{{ $gYear_CrjFp ? number_format($gYear_CrjFp, 2) : '-' }}</b></td>
-             <td width="15mm" align='right'><b>{{ $gYear_CrjDp ? number_format($gYear_CrjDp, 2) : '-' }}</b></td>
-             <td width="15mm" align='right'><b>{{ $gYear_CrjInst ? number_format($gYear_CrjInst, 2) : '-' }}</b>
-             </td>
-             <td width="20mm" align='right'><b>{{ $gYear_AdjEntry ? number_format($gYear_AdjEntry, 2) : '-' }}</b>
-             </td>
-             <td width="20mm" align='right'><b>{{ $gYear_CaBalAmt ? number_format($gYear_CaBalAmt, 2) : '-' }}</b>
-             </td>
-             <td width="20mm" align='right'><b>{{ $gYear_EndBal ? number_format($gYear_EndBal, 2) : '-' }}</b>
-             </td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_BegBal ? number_format($gYear_BegBal, 2) : '-' }}</b></td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_CaBegBal ? number_format($gYear_CaBegBal, 2) : '-' }}</b></td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_ReBegBal ? number_format($gYear_ReBegBal, 2) : '-' }}</b></td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_TrBegBal ? number_format($gYear_TrBegBal, 2) : '-' }}</b></td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_UpBegBal ? number_format($gYear_UpBegBal, 2) : '-' }}</b></td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_DwBegBal ? number_format($gYear_DwBegBal, 2) : '-' }}</b></td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_SJ ? number_format($gYear_SJ, 2) : '-' }}</b></td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_CrjCs ? number_format($gYear_CrjCs, 2) : '-' }}</b></td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_CrjFp ? number_format($gYear_CrjFp, 2) : '-' }}</b></td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_CrjDp ? number_format($gYear_CrjDp, 2) : '-' }}</b></td>
+             <td width="15mm" align='right'>
+                 <b>{{ $gYear_CrjInst ? number_format($gYear_CrjInst, 2) : '-' }}</b></td>
+             <td width="20mm" align='right'>
+                 <b>{{ $gYear_AdjEntry ? number_format($gYear_AdjEntry, 2) : '-' }}</b></td>
+             <td width="20mm" align='right'>
+                 <b>{{ $gYear_CaBalAmt ? number_format($gYear_CaBalAmt, 2) : '-' }}</b></td>
+             <td width="20mm" align='right'>
+                 <b>{{ $gYear_EndBal ? number_format($gYear_EndBal, 2) : '-' }}</b></td>
          </tr>
      </table>
 
-     <div style="page-break-after: always; "></div>
+     <div class="page_break"></div>
  @endif

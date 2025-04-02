@@ -43,6 +43,7 @@
         ])
 
         @php
+
             // initialize
             $ctr = 0;
             $totalCtr = 0;
@@ -53,13 +54,15 @@
 
         <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:28mm; color:#222;">
             @foreach ($areaarray as $rowarea)
+
                 @php
                     $xdisarr = $rowarea['disarr'];
                     $xarr = explode('^', $xdisarr);
                     $xArName = $xarr[0];
                     $xcontYear = $xarr[1];
                     $xDevCost = $xarr[2];
-                    $disctr = count($myarray[$xdisarr]);
+
+                    $disctr = array_key_exists($xdisarr, $myarray) ? count($myarray[$xdisarr]) : 0;
 
                     $sub_EpiBegBal = $sub_EpiCaBegBal = $sub_EpiSJ = $sub_EpiCs = $sub_EpiFp = $sub_EpiDp = $sub_EpiInst = $sub_EpiAdj = $sub_EpiCaBalAmt = $sub_EpiEndBal = 0;
                 @endphp
@@ -128,6 +131,7 @@
                     @endphp
                 @endif
 
+                @if(array_key_exists($xdisarr, $myarray))
                 @foreach ($myarray[$xdisarr] as $rowcontract)
                     @php
                         $ctr++;
@@ -241,11 +245,14 @@
                         $tempcontYear = $xcontYear;
                     @endphp
                 @endforeach
+                @endif
 
                 @php
                     $totalCtr++;
                     $tempArName = $xArName;
                 @endphp
+
+
             @endforeach
 
             <tr>
@@ -303,7 +310,7 @@
             </tr>
         </table>
 
-        @include('Finance.components.page-footer', ['footer_details' => []])
+        @include('Finance.components.page-footer', ['footer_details' => $footer_details])
     </page>
 </body>
 
