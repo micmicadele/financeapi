@@ -72,28 +72,13 @@ function my_number_format($num)
 
 <body>
     <header>
-        <div
-            style='position:absolute; width:15mm; height:9mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'>
-        </div>
-        <div
-            style='text-align:left;position:absolute; width:250mm; height:9mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;'>
-            &nbsp;&nbsp;&nbsp;<b>CASH RECEIPT JOURNAL</b></div>
-        <div style='position:absolute; width:100mm; height:12mm; left:2mm; top:8mm;'>
-            <img src="eg_logo.png" width=250 height=70 />
-        </div>
-        </div>
-        <br />
-        <div style='position:absolute; text-align:left; width:80mm; right:0mm; top:11mm; font-size:10px;'>
-            <b>{{ strtoupper($header->branch_location) }}</b>
-        </div>
-        <div style='position:absolute; text-align:left; width:80mm; right:0mm; top:15mm; font-size:8px;'>
-            {{ strtoupper($header->branch_address) }}
-        </div>
-        <div style='position:absolute; top:20mm; font-size:11px; right:0mm; text-align:left; width:80mm;'>
-            For the period <?php echo $header->date_from; ?> to <?php echo $header->date_to; ?>
-        </div>
-
-
+        <table style="font-size: 14px; border-bottom: solid 1px black; width: 100%;">
+            <td>
+                <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
+                <div style="text-transform: uppercase;">{{ $header['branch_details'] }}</div>
+                <div style="font-style: italic;">{{ $header['period_covered'] }}</div>
+            </td>
+        </table>
     </header>
 
     <footer>
@@ -164,7 +149,7 @@ function my_number_format($num)
 
         <table cellspacing='0' cellpadding='0.75'
             style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '>
-            @for ($i = 0; $i < count($exp);  $i++)
+            @for ($i = 0; $i < count($exp); $i++)
                 @php
                     $value = $exp[$i];
                     $ordate = $value->ordate;
@@ -189,58 +174,55 @@ function my_number_format($num)
                     $cntr += 1;
 
                     // Obtain next account code for comparing before break page
-                    $nextac = ($i < count($exp) - 1) ? $exp[$i + 1]->acctcode : [];
+                    $nextac = $i < count($exp) - 1 ? $exp[$i + 1]->acctcode : [];
                 @endphp
-                @if ($cntr % 2 == 1)
-                    <tr style='background-color:#EAEDED;'>
-                    @else
-                    <tr style='background-color:#F8F9F9;'>
-                @endif
-                <td width='20mm' align="center" style="vertical-align: top;">
-                    {{ $ordate }}
-                </td>
-                <td width='20mm' align="center" style="vertical-align: top;">
-                    {{ $ornum }}
-                </td>
-                <td width='20mm' align="center" style="vertical-align: top;">
-                    {{ $contnumprint }}
-                </td>
-                <td width='40mm' align="left" style="vertical-align: top;">
-                    {{ $payee }}
-                </td>
-                <td width='25mm' align="center" style="vertical-align: top;">
-                    @foreach ($paytype as $ac)
-                        {{ $ac }} </br>
-                    @endforeach
-                </td>
-                <td width='20mm' align="right" style="vertical-align: top;">
-                    @foreach ($principal as $ac)
-                        {{ my_number_format($ac, 2) }} </br>
-                    @endforeach
-                </td>
-                <td width='20mm' align="right" style="vertical-align: top;">
-                    @foreach ($interest as $ac)
-                        {{ my_number_format($ac, 2) }} </br>
-                    @endforeach
-                </td>
-                <td width='25mm' align="left" style="vertical-align: top;">
-                    @foreach ($acctcode as $ac)
-                        {{ trim($ac) }} </br>
-                    @endforeach
-                </td>
-                <td width='20mm' align="right" style="vertical-align: top;">
-                    @foreach ($debit as $ac)
-                        {{ my_number_format($ac) }} </br>
-                    @endforeach
-                </td>
-                <td width='20mm' align="right" style="vertical-align: top;">
-                    @foreach ($credit as $ac)
-                        {{ my_number_format($ac) }} </br>
-                    @endforeach
-                </td>
-                <td width='20mm' align="right" style="vertical-align: top;">
-                    {{ my_number_format($evat) }}
-                </td>
+
+                <tr>
+                    <td width='20mm' align="center" style="vertical-align: top;">
+                        {{ $ordate }}
+                    </td>
+                    <td width='20mm' align="center" style="vertical-align: top;">
+                        {{ $ornum }}
+                    </td>
+                    <td width='20mm' align="center" style="vertical-align: top;">
+                        {{ $contnumprint }}
+                    </td>
+                    <td width='40mm' align="left" style="vertical-align: top;">
+                        {{ $payee }}
+                    </td>
+                    <td width='25mm' align="center" style="vertical-align: top;">
+                        @foreach ($paytype as $ac)
+                            {{ $ac }} </br>
+                        @endforeach
+                    </td>
+                    <td width='20mm' align="right" style="vertical-align: top;">
+                        @foreach ($principal as $ac)
+                            {{ my_number_format($ac, 2) }} </br>
+                        @endforeach
+                    </td>
+                    <td width='20mm' align="right" style="vertical-align: top;">
+                        @foreach ($interest as $ac)
+                            {{ my_number_format($ac, 2) }} </br>
+                        @endforeach
+                    </td>
+                    <td width='25mm' align="left" style="vertical-align: top;">
+                        @foreach ($acctcode as $ac)
+                            {{ trim($ac) }} </br>
+                        @endforeach
+                    </td>
+                    <td width='20mm' align="right" style="vertical-align: top;">
+                        @foreach ($debit as $ac)
+                            {{ my_number_format($ac) }} </br>
+                        @endforeach
+                    </td>
+                    <td width='20mm' align="right" style="vertical-align: top;">
+                        @foreach ($credit as $ac)
+                            {{ my_number_format($ac) }} </br>
+                        @endforeach
+                    </td>
+                    <td width='20mm' align="right" style="vertical-align: top;">
+                        {{ my_number_format($evat) }}
+                    </td>
                 </tr>
 
                 @if ($i >= $discntr - 1)
@@ -266,9 +248,9 @@ function my_number_format($num)
 
                 {{-- ! fix this fix pagination cut --}}
                 @if ($lines + count($nextac) >= 35)
-                @php
-                    $lines = 0;
-                @endphp
+                    @php
+                        $lines = 0;
+                    @endphp
         </table>
 
         <div style="page-break-after: always; "></div>

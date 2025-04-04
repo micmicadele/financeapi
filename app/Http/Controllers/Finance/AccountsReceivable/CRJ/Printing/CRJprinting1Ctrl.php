@@ -31,14 +31,19 @@ class CRJprinting1Ctrl extends Controller
         // return $brcode;
         $libraries = new LibrariesCtrl();
         $date_helper = new DateHelperCtrl();
+        $helper = new UtilitiesCtrl();
 
         $advances = array();
 
         $branch_details = $libraries->getBranchDetails(trim($brcode));
 
         // $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $month, 'yr' => $year]);
+        $details = $helper->fetchDateDetails($date_from, $date_to);
 
-        $header = (object) [
+        $header = [
+            'title' => 'CASH RECEIPT JOURNAL',
+            'branch_details' => $branch_details->BrLoc,
+            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             'branch_code' => trim($brcode),
             'branch_location' => $branch_details->BrLoc,
             'branch_address' => $branch_details->BrAddress,
@@ -66,6 +71,7 @@ class CRJprinting1Ctrl extends Controller
 
         $header = (array)
         [
+            'title' => 'CASH RECEIPT JOURNAL',
             'branch_details' => $libraries->getBranchDetails($brcode),
             'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
         ];

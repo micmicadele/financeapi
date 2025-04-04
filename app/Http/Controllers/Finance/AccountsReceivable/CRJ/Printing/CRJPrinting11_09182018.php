@@ -561,12 +561,13 @@ class CRJPrinting11_09182018 extends Controller
             $jv3_summary = ['txonlot' => $txonlot, 'txonplan' => $txonplan,];
         }
 
-        $header = (object) [
-            'branch_name' => $branch_name,
-            'branch_address' => $branch_address,
+        $header = [
+            'title' => 'CASH RECEIPT JOURNAL - LOTS',
+            'branch_details' => $branch_details['branch_name'],
             'start_period' => $start_period,
             'end_period' => $end_period,
             'print_name' => "CASH RECEIPT JOURNAL - LOTS",
+            'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
             'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
             'draft' => '',
         ];
@@ -838,7 +839,7 @@ class CRJPrinting11_09182018 extends Controller
             ];
 
             array_push($entries, $data);
-            CRJjvEntry::create($data);
+            // CRJjvEntry::create($data);
         }
 
         if ($gpr_details->plan > 0) {
@@ -857,7 +858,7 @@ class CRJPrinting11_09182018 extends Controller
             ];
 
             array_push($entries, $data);
-            CRJjvEntry::create($data);
+            // CRJjvEntry::create($data);
         }
 
         if ($gpr_details->lot > 0 || $gpr_details->plan > 0) {
@@ -877,7 +878,7 @@ class CRJPrinting11_09182018 extends Controller
                 ];
 
                 array_push($entries, $data);
-                CRJjvEntry::create($data);
+                // CRJjvEntry::create($data);
             }
 
             if ($gpr_details->plan > 0) {
@@ -897,12 +898,12 @@ class CRJPrinting11_09182018 extends Controller
                 ];
 
                 array_push($entries, $data);
-                CRJjvEntry::create($data);
+                // CRJjvEntry::create($data);
             }
         }
 
         // JV #3 = ADJUSTMENTS ON REBATES AND DISCOUNTS
-        if ($ugp_details->output > 0 || $ugp_details->discount > 0) {
+        if ($summary_details->output > 0 || $summary_details->discount > 0) {
             if ($ugp_details->lot > 0) {
                 $data = [
                     'brcode' => $brcode,
@@ -915,14 +916,14 @@ class CRJPrinting11_09182018 extends Controller
                     'debit' => $ugp_details->lot,
                     'credit' => 0,
                     'expansion' => 0,
-                    'remarks' => (string) $ugp_details->vat_disc,
+                    'remarks' => (string) $summary_details->discount,
                 ];
 
                 array_push($entries, $data);
-                CRJjvEntry::create($data);
+                // CRJjvEntry::create($data);
             }
 
-            if ($gpr_details->ugp_plan > 0) {
+            if ($gpr_details->plan > 0) {
                 $data = [
                     'brcode' => $brcode,
                     'bookcode' => $brcode,
@@ -931,14 +932,14 @@ class CRJPrinting11_09182018 extends Controller
                     'jvno' => $jvno3,
                     'acctcode' => '200 400-02',
                     'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
-                    'debit' => $gpr_details->ugp_plan,
+                    'debit' => $gpr_details->plan,
                     'credit' => 0,
                     'expansion' => 0,
                     'remarks' => (string) $gpr_details->vat_disc,
                 ];
 
                 array_push($entries, $data);
-                CRJjvEntry::create($data);
+                // CRJjvEntry::create($data);
             }
         }
 
@@ -958,7 +959,7 @@ class CRJPrinting11_09182018 extends Controller
             ];
 
             array_push($entries, $data);
-            CRJjvEntry::create($data);
+            // CRJjvEntry::create($data);
         }
 
         if ($summary_details->output > 0) {
@@ -977,7 +978,7 @@ class CRJPrinting11_09182018 extends Controller
             ];
 
             array_push($entries, $data);
-            CRJjvEntry::create($data);
+            // CRJjvEntry::create($data);
         }
     }
 

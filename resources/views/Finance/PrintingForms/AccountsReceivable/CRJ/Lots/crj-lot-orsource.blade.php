@@ -62,50 +62,45 @@
                     $modulo = $rowcounter % 2;
                 @endphp
 
-                @if ($modulo == 0)
-                    <tr style='background-color:#ddd;'>
-                    @else
-                    <tr style='background-color:#fff;'>
-                @endif
-
-                <td width=60 align='center'>{{ $row['ordate'] }}</td>
-                <td width=60 align='center'>{{ $row['ornum'] }}</td>
-                <td width=70 align='center'>{{ $row['contnum'] }}</td>
-                <td width=160 align='center'>{{ $row['payee'] }}</td>
-                <td width=80>
-                    @foreach ($row['paytype'] as $val)
-                        {{ $val }}<br />
-                    @endforeach
-                </td>
-                <td width=80 align='right'>
-                    @foreach ($row['principal'] as $val)
-                        {{ $val }}<br />
-                    @endforeach
-                </td>
-                <td width=80 align='right'>
-                    @foreach ($row['interest'] as $val)
-                        {{ $val }}<br />
-                    @endforeach
-                </td>
-                <td width=10>&nbsp;</td>
-                <td width=90>
-                    @foreach ($row['acctcode'] as $val)
-                        {{ $val }}<br />
-                    @endforeach
-                </td>
-                <td width=60 align='right'>
-                    @foreach ($row['debit'] as $val)
-                        {{ $val }}<br />
-                    @endforeach
-                </td>
-                <td width=60 align='right'>
-                    @foreach ($row['credit'] as $val)
-                        {{ $val }}<br />
-                    @endforeach
-                </td>
-                <td width=60 align='right'>
-                    {{ $row['evat'] }} {{ $maincount }}
-                </td>
+                <tr>
+                    <td width=60 align='center'>{{ $row['ordate'] }}</td>
+                    <td width=60 align='center'>{{ $row['ornum'] }}</td>
+                    <td width=70 align='center'>{{ $row['contnum'] }}</td>
+                    <td width=160 align='center'>{{ $row['payee'] }}</td>
+                    <td width=80>
+                        @foreach ($row['paytype'] as $val)
+                            {{ $val }}<br />
+                        @endforeach
+                    </td>
+                    <td width=80 align='right'>
+                        @foreach ($row['principal'] as $val)
+                            {{ $val }}<br />
+                        @endforeach
+                    </td>
+                    <td width=80 align='right'>
+                        @foreach ($row['interest'] as $val)
+                            {{ $val }}<br />
+                        @endforeach
+                    </td>
+                    <td width=10>&nbsp;</td>
+                    <td width=90>
+                        @foreach ($row['acctcode'] as $val)
+                            {{ $val }}<br />
+                        @endforeach
+                    </td>
+                    <td width=60 align='right'>
+                        @foreach ($row['debit'] as $val)
+                            {{ $val }}<br />
+                        @endforeach
+                    </td>
+                    <td width=60 align='right'>
+                        @foreach ($row['credit'] as $val)
+                            {{ $val }}<br />
+                        @endforeach
+                    </td>
+                    <td width=60 align='right'>
+                        {{ $row['evat'] }} {{ $maincount }}
+                    </td>
                 </tr>
 
                 @if ($maincount > 31 && $sub_count != 34)

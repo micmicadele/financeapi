@@ -12,6 +12,7 @@ use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\LBBranch;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
 class CRJPrinting2Ctrl extends Controller
@@ -266,29 +267,30 @@ class CRJPrinting2Ctrl extends Controller
                         }
                     }
                 }
-            }
-            $data = [
-                "brcode" => $brcode,
-                "orsrc" => $orsource,
-                "ordate" => $ordate,
-                "ornum" => $ornumber,
-                "contnum" => $contnumber,
-                "payee" => $payee,
-                "amount" => $amount,
-                "paytype" => $coltype,
-                "principal" => $principal,
-                "interest" => $interest,
-                "acctcode" => $acctcode,
-                "debit" => $debit,
-                "credit" => $credit,
-                "uid" => $headuid,
-                "orstatus" => $orstatus,
-                "intvat" => $intvat,
-                "sunvat" => $sunvat,
-                "cntype" => $cntype
-            ];
 
-            array_push($crjdata, $data);
+                $data = [
+                    "brcode" => $brcode,
+                    "orsrc" => $orsource,
+                    "ordate" => $ordate,
+                    "ornum" => $ornumber,
+                    "contnum" => $contnumber,
+                    "payee" => $payee,
+                    "amount" => $amount,
+                    "paytype" => $coltype,
+                    "principal" => $principal,
+                    "interest" => $interest,
+                    "acctcode" => $acctcode,
+                    "debit" => $debit,
+                    "credit" => $credit,
+                    "uid" => $headuid,
+                    "orstatus" => $orstatus,
+                    "intvat" => $intvat,
+                    "sunvat" => $sunvat,
+                    "cntype" => $cntype
+                ];
+
+                array_push($crjdata, $data);
+            }
         }
 
         $orsrcs = array_unique(array_map(function ($i) {
@@ -472,6 +474,22 @@ class CRJPrinting2Ctrl extends Controller
                 $this->groosProfitComputationPlus($brcode, $areaid, $repyear, $contyear, $dis_source, $start_period, $end_period);
             }
         }
+
+        $header = [
+            'draft' => '',
+            'title' => 'CASH RECEIPT JOURNAL',
+            'print_name' => 'CASH RECEIPT JOURNAL',
+            'branch_details' => $branch_details['branch_name'],
+            'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
+            'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
+        ];
+
+        $pdf = Pdf::loadView(
+            'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
+            ['header' => $header, 'body' => [], 'jv_info' => []]
+        )->setPaper('folio', 'landscape');
+
+        return $pdf->stream('CRJ-LOTS_' . $end_period . ".pdf");
     }
 
     public function grossProfitComputationLot($brcode, $areaid, $start_period, $end_period, $dis_source, $repyear)
