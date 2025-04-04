@@ -128,10 +128,10 @@ class WorkingPaperCtrl extends Controller
 
         $Employees = $this->getEmployeeData($header);
 
-        if(count($Employees) == 0) {
-            return response()->json(['message' => 'No data found.'],400);
+        if (count($Employees) == 0) {
+            return response()->json(['message' => 'No data found.'], 400);
         }
-        
+
         //get advances of employees
         foreach ($Employees as $value) {
             if ($value['empid'] != '') {

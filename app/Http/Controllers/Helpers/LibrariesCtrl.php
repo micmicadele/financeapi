@@ -12,7 +12,6 @@ use Illuminate\Http\Request;
 
 class LibrariesCtrl extends Controller
 {
-
     public function getBranches()
     {
         $branches = LBBranch::selectRaw('

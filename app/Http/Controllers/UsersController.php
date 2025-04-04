@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\PIS\Employee;
+use App\Models\Libraries\PIS\LBBranch;
 use App\Models\MenuUser;
 use App\Models\UserAccess;
 use App\Models\Users;
@@ -41,10 +42,28 @@ class UsersController extends Controller
         return response()->json(['message' => 'User Not Found'], 400);
     }
 
-    public function getAccountantAccess($EmpID)
+    public function getAccountantAccess(string $EmpID)
     {
-        $branch_access = HoAcct::select('brcode')
+        $branch_access = HoAcct::selectRaw('RTRIM(brcode) as branch_code')
             ->where('empid', '=', $EmpID)
+            ->get();
+
+        return response()->json($branch_access);
+    }
+
+    public function getBranchAccess(string $company)
+    {
+        $company_name = (array) [
+            'EG'   => 'EGMPC',
+            'CREMATORY' => 'CREMATORY',
+            'CHAPELS' => 'MORTUARY',
+            'PLMI' => 'KIA',
+            'VENTURES' => 'VENTURES',
+            'PAW' => 'GARDEN PAWS'
+        ];
+
+        $branch_access = LBBranch::selectRaw('RTRIM(BrCode) as branch_code, RTRIM(BrLoc) as branch_location')
+            ->where('company', '=', $company_name[$company])
             ->get();
 
         return response()->json($branch_access);
@@ -55,6 +74,7 @@ class UsersController extends Controller
         $request->validate([
             'codes' => 'required',
             'Employee' => 'required',
+            'branches' => 'required',
         ]);
 
         UserAccess::updateOrCreate(
@@ -66,8 +86,32 @@ class UsersController extends Controller
             ]
         );
 
+        HoAcct::where('empid', '=', $request->Employee)->delete();
+        foreach ($request->branches as $branch) {
+            HoAcct::create([
+                'empid' => $request->Employee,
+                'brcode' => $branch,
+                'brname' => $this->getBranchName($branch),
+                'remarks' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
         return response()->json(['message' => 'You have successfully updated this user`s access.'], 200);
     }
+
+    public function getBranchName($branch_code)
+    {
+        $branch = LBBranch::select('BrLoc')
+            ->where('BrCode', '=', $branch_code)
+            ->first();
+
+        if (!empty($branch)) {
+            return trim($branch->BrLoc);
+        }
+
+        return null;
+    }
+
 
     public function UACShow(string $empid)
     {
