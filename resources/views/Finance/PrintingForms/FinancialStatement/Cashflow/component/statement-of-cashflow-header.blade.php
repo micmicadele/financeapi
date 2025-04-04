@@ -2,44 +2,49 @@
     <div style='text-align:left; position:absolute; width:285mm; height:3mm; left:0mm; top:0mm; border:solid 0px;'>
         <img style="margin: 2px;" src='Elogo.jpg' height=75 width=75 />
     </div>
-    <div style='text-align:left; position:absolute; width:285mm; height:3mm; left:25mm; top:0mm; border:solid 0px;'>
-        <b style="font-size:17px;">{{ strtoupper(strtolower($header->business_name)) }}</b> <br />
-        <b style="font-size:17px;">STATEMENT OF CASHFLOW</b><br />
-        <b style="margin-top:0mm; font-size:13px;">FOR THE PERIOD ENDING
-            {{ strtoupper(strtolower(date('F Y', strtotime($header->start_period)))) }}</b><br />
+    <div style='text-align:left; position:absolute; width:285mm; height:3mm; left:10mm; top:0mm; border:solid 0px;'>
+        <table style="font-size: 14px; border-bottom: solid 1px black; width: 100%;">
+            <td>
+                <div style="font-weight: bold; text-transform: uppercase;">STATEMENT OF CASHFLOW</div>
+                <div style="text-transform: uppercase;">{{ strtoupper(strtolower($header->business_name)) }}</div>
+                <div style="font-style: italic;">
+                    {{ strtoupper(strtolower(date('F Y', strtotime($header->start_period)))) }}</div>
+            </td>
+        </table>
+
     </div>
     <table style='width:100%; top:22mm; left:3mm; position:absolute;'>
         <tr>
             <th width="25%"
-                style="border-right: 1px solid #7e7e7e; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+                style="border-right: 1px solid; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 &nbsp;
             </th>
             <th width="10.7%"
-                style="border: 1px solid #7e7e7e;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+                style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>As of {{ date('F Y', strtotime($header->prev_end_period)) }}</b>
             </th>
             <th width="10.7%"
-                style="border: 1px solid #7e7e7e;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+                style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>DV</b>
             </th>
             <th width="10.7%"
-                style="border: 1px solid #7e7e7e; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+                style="border: 1px solid; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>CRJ</b>
             </th>
             <th width="10.7%"
-                style="border: 1px solid #7e7e7e;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+                style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>CRB</b>
             </th>
             <th width="10.7%"
-                style="border: 1px solid #7e7e7e; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+                style="border: 1px solid; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>J.V</b>
             </th>
             <th width="10.7%"
-                style="border: 1px solid #7e7e7e; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+                style="border: 1px solid; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>{{ date('F Y', strtotime($header->start_period)) }}</b>
             </th>
             <th width="10.7%"
-                style="border: 1px solid #7e7e7e; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+                style="border: 1px solid; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>As of {{ date('F Y', strtotime($header->start_period)) }}</b>
             </th>
         </tr>
