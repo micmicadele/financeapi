@@ -2539,7 +2539,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         $branch = LBBranch::select('brcode', 'brloc')
-        ->whereIn('company', ['EGMPC'])
+            ->whereIn('company', ['EGMPC'])
             // ->where('brcode', $brcode)
             ->get();
         return checker($branch);
@@ -2729,20 +2729,20 @@ class ContractReceivableMonitoringCtrl extends Controller
                             // 'AreaName'  => trim($data1->AreaName),
                             'ContNumber' => trim($ContNumber),
                             'ContDate'   => $ContDate,
-                            'BegBal'     => $BegBal,
-                            'CaBegBal'   => $CaBegBal,
-                            'ReBegBal'   => $ReBegBal,
-                            'TrBegBal'   => $TrBegBal,
-                            'UpBegBal'   => $UpBegBal,
-                            'DwBegBal'   => $DwBegBal,
-                            'SJ'         => $SJ,
-                            'CrjCs'      => $CrjCs,
-                            'CrjFp'      => $CrjFp,
-                            'CrjDp'      => $CrjDp,
-                            'CrjInst'    => $CrjInst,
-                            'AdjEntry'   => $AdjEntry,
-                            'CaBalAmt'   => $CaBalAmt,
-                            'EndBal'     => $EndBal,
+                            'BegBal'     => $BegBal ? number_format($BegBal, 2) : "",
+                            'CaBegBal'   => $CaBegBal ? number_format($CaBegBal, 2) : "",
+                            'ReBegBal'   => $ReBegBal ? number_format($ReBegBal, 2) : "",
+                            'TrBegBal'   => $TrBegBal ? number_format($TrBegBal, 2) : "",
+                            'UpBegBal'   => $UpBegBal ? number_format($UpBegBal, 2) : "",
+                            'DwBegBal'   => $DwBegBal ? number_format($DwBegBal, 2) : "",
+                            'SJ'         => $SJ ? number_format($SJ, 2) : "",
+                            'CrjCs'      => $CrjCs ? number_format($CrjCs, 2) : "",
+                            'CrjFp'      => $CrjFp ? number_format($CrjFp, 2) : "",
+                            'CrjDp'      => $CrjDp ? number_format($CrjDp, 2) : "",
+                            'CrjInst'    => $CrjInst ? number_format($CrjInst, 2) : "",
+                            'AdjEntry'   => $AdjEntry ? number_format($AdjEntry, 2) : "",
+                            'CaBalAmt'   => $CaBalAmt ? number_format($CaBalAmt, 2) : "",
+                            'EndBal'     => $EndBal ? number_format($EndBal, 2) : "",
                             'ContStatus' => substr($data1->ContStatus, 0, 11),
                             'Posted'     => $Posted,
                         ];
