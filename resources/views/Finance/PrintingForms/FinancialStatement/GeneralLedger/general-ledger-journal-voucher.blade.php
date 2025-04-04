@@ -22,13 +22,6 @@
             border: none;
         }
 
-        th,
-        td {
-            border: 1px solid #ccc;
-            padding: 8px;
-            text-align: left;
-            font-size: 11px;
-        }
 
         thead th {
             border: 1px solid #ccc;
@@ -143,10 +136,20 @@
 </head>
 
 <body>
+    @include('Finance.components.page-footer')
+
+    <header>
+        <table style="font-size: 14px; width: 100%;">
+            <tr>
+                <td>
+                    <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </header>
+
     <page backtop="50mm" height="8" backbottom="5mm" height="8" backleft="1mm" height="8" backright="1mm" height="8">
-        @include('Finance.PrintingForms.FinancialStatement.GeneralLedger.components.journal-voucher-header-main', [
-    'header' => $header,
-])
 
     @php
 $total_debit = 0;
@@ -154,7 +157,7 @@ $total_credit = 0;
 $row_count = 0;
 $var_total = 0;
     @endphp
-        <table style="font-size:9px; position:relative; width:101%;  left:0mm; top:60mm; color:#222;">
+        <table style="font-size:9px; position:relative; width:101%;  left:0mm; top:0mm;">
                     <tr>
                         <th>Account Code</th>
                         <th colspan="2" style="text-align: center;">Account Name</th>

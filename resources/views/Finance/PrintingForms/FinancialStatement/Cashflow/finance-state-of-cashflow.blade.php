@@ -152,8 +152,11 @@ function formatNumber($value)
                                     $sub_dv += $value['dv'];
                                     $sub_jv += $value['jv'];
 
-                                    if (strlen($value['account_name']) > 38) {
+                                    if (strlen($value['account_name']) >= 38) {
                                         $row_count += 2;
+                                        if(strlen($value['account_name']) >= 50) {
+                                            $row_count +=1;
+                                        }
                                     } else {
                                         $row_count++;
                                     }
@@ -251,7 +254,7 @@ function formatNumber($value)
                             {{ $total_current == 0 ? '-' : formatNumber($total_current) }}</td>
 
                         <td width="10.7%"
-                            style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
+                            style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">c
                             {{ $total_prev + $total_current == 0 ? '-' : formatNumber($total_prev + $total_current) }}
                         </td>
                     </tr>

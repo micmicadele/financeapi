@@ -1,32 +1,52 @@
 <!doctype html>
 <html lang="en">
-<meta charset="UTF-8">
-<title> {{ strtoupper($header['branch_details']->BrLoc) }} | GENERAL LEDGER ENTRY FORM
-    {{ strtoupper($header['cut_off_date']) }}
-</title>
 
 <head>
+    <meta charset="UTF-8">
+    <title>{{ strtoupper($header['branch_details']->BrLoc) }} | GENERAL LEDGER ENTRY FORM
+        {{ strtoupper($header['cut_off_date']) }}
+    </title>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
 
     <style>
         @page {
-            margin: 70px 25px;
+            margin: 70px 25px 0mm;
+              @top-center {
+        content: "Branch: {{ $header['branch_details']->BrLoc }} | Cut-off Date: {{ $header['cut_off_date'] }}";
+    }
         }
+
 
         header {
             position: fixed;
-            top: -60px;
-            left: 0px;
-            right: 0px;
+            top: -20px;
+            left: 0;
+            right: 0;
             height: 50px;
         }
 
+        thead tr th {
+            margin-bottom: 10mm;
+            border: 1px solid black;
+            text-align: center;
+            height: 8px;
+        }
+
+        tbody {
+            margin-bottom: 10mm;
+        }
+
         footer {
+            bottom: 0;
             position: fixed;
-            bottom: -60px;
-            left: 0px;
-            right: 0px;
+            left: 0;
+            right: 0;
             height: 50px;
+        }
+
+
+        body {
+            margin-bottom: 40px;
         }
 
         .page-number:before {
@@ -40,137 +60,140 @@
 </head>
 
 <body>
-    <page backtop="50mm" height="8" backbottom="5mm" height="8" backleft="1mm" height="8" backright="1mm"
-        height="8">
+    @include('Finance.components.page-footer')
 
-        @include('Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance', [
-    'header' => $header,
-])
+    <header>
+        <table style="font-size: 14px; width: 100%;">
+            <tr>
+                <td>
+                    <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </header>
+    @php
+        $tdebit = 0;
+        $tcredit = 0;
+        $row_count = 0;
+        $total_count = count($body);
+    @endphp
 
-        @php
-$tdebit = 0;
-$tcredit = 0;
-$row_count = 0;
-$total_count = count($body);
-        @endphp
+    <page backtop="50mm" backbottom="5mm" backleft="1mm" backright="1mm">
+        <div style="position: relative; max-width: 100%; overflow-y: auto;">
+            <table style="font-size: 14px; width: 100%; top: 0mm;">
+                <tr>
+                    <th>
+                        <div style="text-transform: uppercase; width: 100%;">{{ $header['branch_details']->BrLoc }}</div>
+                        <div style="font-style: italic; width: 100%;">{{ $header['cut_off_date'] }}</div>
 
-        <table style="font-size:11px; position:relative; width:80%; height:7mm; top:25mm; color:#222;">
-            @if (count($body) > 0)
+                    </th>
+                </tr>
+            </table>
+            <table style="font-size:12px; position: relative; width:100%; height: 7mm; color:#222; top: 0mm;">
+                <thead>
+                        <tr style="text-transform: uppercase; width: 100%;">{{ $header['branch_details']->BrLoc }}</tr>
+                        <tr style="font-style: italic; width: 100%;">{{ $header['cut_off_date'] }}</tr>
+
+                    <tr>
+                        <th style="width: 10mm;">No.</th>
+                        <th style="width: 20mm;">Account Code</th>
+                        <th style="width: 35mm;">Account Name</th>
+                        <th style="width: 15mm;">Debit</th>
+                        <th style="width: 15mm;">Credit</th>
+                    </tr>
+                </thead>
+
+                @if (count($body) > 0)
                                 @php
     $cntr = 1;
     $tdebit = 0;
     $tcredit = 0;
-    $row_count = 0;
-    $total_count = 0;
                                 @endphp
 
                                 @for ($i = 1; $i < 11; $i++)
-                                                        @php
+                                            @php
         $subdebit = 0;
         $subcredit = 0;
         $y = 0;
 
-        /// Count Transactions length
         $filteredTransactions = array_filter($body[$i], function ($transaction) {
-            $debit = $transaction['debit'] ?? 0;
-            $credit = $transaction['credit'] ?? 0;
-            return $debit != 0 || $credit != 0;
+            return ($transaction['debit'] ?? 0) != 0 || ($transaction['credit'] ?? 0) != 0;
         });
-        $transactionCount = count($filteredTransactions);
-                                                        @endphp
 
-                                                        @foreach ($body[$i] as $transaction)
-                                                            @php
+        $transactionCount = count($filteredTransactions);
+                                            @endphp
+
+                                            @foreach ($filteredTransactions as $transaction)
+                                                    @php
             $debit = $transaction['debit'] ?? 0;
             $credit = $transaction['credit'] ?? 0;
             $x = floatval($debit + $credit);
-                                                            @endphp
+                                                    @endphp
 
-                                                            @if ($x != 0)
-                                                                <tbody>
-                                                                    <tr>
-                                                                        <td width="15mm" style="text-align:center;">{{ $cntr }}</td>
-                                                                        <td width="25mm" style="text-align:left;">{{ $transaction['acctcode'] ?? '' }}
-                                                                        </td>
-                                                                        <td width="95mm" style="text-align:left;">{{ $transaction['acctname'] ?? '' }}
-                                                                        </td>
-                                                                        <td width="30mm" style="text-align:right;">
-                                                                            {{ number_format($transaction['debit'] ?? 0, 2) }}</td>
-                                                                        <td width="30mm" style="text-align:right;">
-                                                                            {{ number_format($transaction['credit'] ?? 0, 2) }}</td>
-                                                                    </tr>
-                                                                </tbody>
-                                                                @php
+                                                    @if ($x != 0)
+                                                        <tbody>
+                                                            <tr>
+                                                                <td style="text-align:center;">{{ $cntr }}</td>
+                                                                <td style="text-align:left;">{{ $transaction['acctcode'] ?? '' }}</td>
+                                                                <td style="text-align:left;">{{ $transaction['acctname'] ?? '' }}</td>
+                                                                <td style="text-align:right;">{{ number_format($debit, 2) }}</td>
+                                                                <td style="text-align:right;">{{ number_format($credit, 2) }}</td>
+                                                            </tr>
+                                                        </tbody>
+
+                                                        @php
                 $subdebit += $debit;
                 $subcredit += $credit;
                 $y += $x;
                 $cntr++;
                 $row_count++;
-                                                                @endphp
-                                                            @endif
+                                                        @endphp
+                                                    @endif
 
-                                                            @if ($row_count >= 48 && $row_count != 48)
-                                                                @include(
-                    'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
-                    ['header' => $header, 'transaction' => $transactionCount]
-                )
-                                                                @php                $row_count = 1;
-                                                                @endphp
-                                                            @endif
-                                                        @endforeach
-      @if ($y != 0)
-                                                            <tr>
-                                                                <td colspan="2">&nbsp;</td>
-                                                                <td align="right"><b>Sub Total:</b></td>
-                                                                <td align="right"><b>{{ number_format($subdebit, 2) }}</b></td>
-                                                                <td align="right"><b>{{ number_format($subcredit, 2) }}</b></td>
-                                                                @if ($row_count > 48 && $total_count)
-                                                                    @include(
-                    'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
-                    ['header' => $header, 'transaction' => $transactionCount]
-                )
-                                                                    @php
-                $row_count = 1;
-                                                                     @endphp
-                                                                @endif
-                                                            </tr>
+                                                    @if ($row_count >= 48)
+                                                        @php $row_count = 1; @endphp
+                                                    @endif
+                                            @endforeach
 
-                                                        @endif
-                                                        @php
+                                            @if ($y != 0)
+                                                {{-- Empty Row --}}
+                                                <tr>
+                                                    <th colspan="5"></th>
+                                                </tr>
+                                                <tr style="font-size: 11px;">
+                                                    <td colspan="2"></td>
+                                                    <th style=" text-align: right;">Sub Total:</th>
+                                                    <th style=" border-top: solid black 1px; text-align: right;">
+                                                        {{ number_format($subdebit, 2) }}
+                                                    </th>
+                                                    <th style=" border-top: solid black 1px; text-align: right;">
+                                                        {{ number_format($subcredit, 2) }}
+                                                    </th>
+                                                </tr>
+                                            @endif
+
+                                            @php
         $tdebit += $subdebit;
         $tcredit += $subcredit;
-                                                        @endphp
-                                    @php
-        echo "Subdebit: $subdebit, Subcredit: $subcredit<br>";
-        echo "Total Debit: $tdebit, Total Credit: $tcredit<br>";
-                                    @endphp
-
+                                            @endphp
                                 @endfor
-
-            @endif
-            <tr>
-                <td colspan="3" align="right"><b>Total:</b></td>
-                <td colspan="3" align="right">
-                <b style="margin-right: 20px;">{{ number_format($tdebit, 2) }}</b><b>{{ number_format($tcredit, 2) }}</b>
-                </td>
-            </tr>
-        </table>
-        @php
-$row_count = 1;
-        @endphp
-        <footer>
-    <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
-        <tr>
-            <td style='text-align: left; width: 50%; font-size:9px;'>
-                <b>{{ date('j-F Y h:i a') }}</b>
-            </td>
-            <td style="text-align: right; width: 50%; font-size:9px;">
-                <strong class="page-number"></strong>
-            </td>
-        </tr>
-    </table>
-</footer>
+                @endif
+                <tfoot>
+                    {{-- Empty Row --}}
+                    <tr>
+                        <th colspan="5"></th>
+                    </tr>
+                    <tr style="font-size: 11px;">
+                        <th style="text-align: right;" colspan="3">TOTAL:</th>
+                        <th style="text-align: right; border-top: solid black 1px;">{{ number_format($tdebit, 2) }}</th>
+                        <th style="text-align: right; border-top: solid black 1px">{{ number_format($tcredit, 2) }}</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
     </page>
+
 </body>
 
 </html>

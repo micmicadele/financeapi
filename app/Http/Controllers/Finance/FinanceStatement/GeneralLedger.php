@@ -620,7 +620,8 @@ class GeneralLedger extends Controller
 
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
         $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
-        // return  $header;
+        $header['title'] = 'GENERAL LEDGER BALANCE';
+        //  return $header;
         return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
             'header' => $header,
             'body' => $final_array,
@@ -959,7 +960,7 @@ class GeneralLedger extends Controller
         $cutoffdate = $body[0]['dateFrom'];
         $cutoffdate2 = $body[0]['dateTo'];
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
-        $header['branch_details'] = $libraries->getBranchDetails($body[0]['brcode']);
+        $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
 
         $pdf = PDF::loadView('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html-download', [
             'header' => $header,
@@ -1515,6 +1516,7 @@ class GeneralLedger extends Controller
                 $header['brloc'] = $brloc;
             }
             $header['address'] = $address;
+            $header['title'] = 'JOURNAL VOUCHER';
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-journal-voucher',
                 [
@@ -1921,6 +1923,7 @@ class GeneralLedger extends Controller
 
     public function printBal($brcode, $fromDate)
     {
+        set_time_limit(0);
         $libraries = new LibrariesCtrl();
         $cutoffdate = date('Y-m-d', strtotime($fromDate));
         $cutoffdate2 = Carbon::parse($fromDate)->startOfMonth()->toDateString();
@@ -1970,7 +1973,7 @@ class GeneralLedger extends Controller
         }
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
-
+        $header['title'] = 'GENERAL LEDGER ENTRY FORM';
         $pdf = Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-balance',
             ['header' => $header, 'body' => $disarray]
