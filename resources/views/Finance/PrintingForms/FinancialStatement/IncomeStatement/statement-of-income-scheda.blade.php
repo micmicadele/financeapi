@@ -10,14 +10,7 @@
 
     <style>
         @page {
-            margin: 40mm 8mm 5mm;
-            font-family: Helvetica;
-        }
-
-        header {
-            position: fixed;
-            top: -36mm;
-            width: 100%;
+            margin: 5mm 8mm;
         }
 
         footer {
@@ -170,10 +163,12 @@
 
             <tr>
                 <td class="text-right font-bold">NET INTERMENT INCOME</td>
-                <td class="text-right font-bold border-bottom-double">{{ number_format($totalIOMonth - $subgl_amount2, 2) }}</td>
+                <td class="text-right font-bold border-bottom-double">
+                    {{ number_format($totalIOMonth - $subgl_amount2, 2) }}</td>
                 <td class="text-right font-bold border-bottom-double">
                     {{ number_format((($totalIOMonth - $subgl_amount2) / $totalIOMonth) * 100, 2) }}</td>
-                <td class="text-right font-bold border-bottom-double">{{ number_format($totalIOYear - $subgl_amount2a, 2) }}</td>
+                <td class="text-right font-bold border-bottom-double">
+                    {{ number_format($totalIOYear - $subgl_amount2a, 2) }}</td>
                 <td class="text-right font-bold border-bottom-double">
                     {{ number_format((($totalIOYear - $subgl_amount2a) / $totalIOYear) * 100, 2) }}</td>
             </tr>

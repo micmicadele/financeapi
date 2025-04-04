@@ -10,14 +10,7 @@
 
     <style>
         @page {
-            margin: 45mm 8mm 8mm;
-            font-family: Helvetica;
-        }
-
-        header {
-            position: fixed;
-            top: -40mm;
-            width: 100%;
+            margin: 5mm 8mm;
         }
 
         footer {
@@ -31,11 +24,11 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => ''])
-    @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+    @include('Finance.components.page-footer', ['footer_details' => $footer])
 
     @php
         $count = 0;
+        $rowcount = 0;
         $tempname = '';
         $xacctname = '';
         $subbg_amount1 = $subgl_amount1 = $subbg_amount1a = $subgl_amount1a = $subgl_amount1b = $subgl_amount1c = $subpercentage1 = $subpercentage1a = $subvariance1 = $subvariance1a = 0;
@@ -44,6 +37,9 @@
     <table class="w-full border-spacing-none text-sm">
 
         @foreach ($array as $obj)
+            @if ($rowcount == 0)
+                @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+            @endif
             @php
                 $xacctcode = substr($obj['acctcode'], 0, 3);
                 $acctname = $obj['acctname'];
@@ -94,14 +90,32 @@
                         $tvariance1a += $subvariance1a;
                         $tpercentage1 += $subpercentage1;
                         $tpercentage1a += $subpercentage1a;
+                        $rowcount++;
                     }
                     $subbg_amount1 = $subgl_amount1 = $subbg_amount1a = $subgl_amount1a = $subgl_amount1b = $subgl_amount1c = $subpercentage1 = $subpercentage1a = $subvariance1 = $subvariance1a = 0;
                     $tempname = $xacctname;
+                    if ($rowcount >= 36) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $rowcount = 0;
+                    }
                     echo '<tr><td colspan="11" class="font-bold">' . $xacctname . '</td></tr>';
+                    $rowcount++;
+                    if ($rowcount >= 36) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $rowcount = 0;
+                    }
                     $count++;
                 }
             @endphp
 
+            @php
+                $str_len = intval(strlen($acctname) / 32);
+                $rowcount += $str_len;
+                if ($rowcount >= 36) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
+            @endphp
             <tr>
                 <td class="pl-sm" width="20%">{{ $acctname }}</td>
                 <td width="8%" class="text-right">{{ number_format($bg_amount, 2) }}</td>
@@ -117,6 +131,11 @@
             </tr>
 
             @php
+                $rowcount++;
+                if ($rowcount >= 36) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
                 $subbg_amount1 += $bg_amount;
                 $subgl_amount1 += $gl_amount;
 
@@ -151,6 +170,11 @@
             </td>
         </tr>
         @php
+            $rowcount++;
+            if ($rowcount >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
             $tvariance1 += $subvariance1;
             $tvariance1a += $subvariance1a;
             $tpercentage1 += $subpercentage1;

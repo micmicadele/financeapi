@@ -10,14 +10,7 @@
 
     <style>
         @page {
-            margin: 45mm 8mm 5mm;
-            font-family: Helvetica;
-        }
-
-        header {
-            position: fixed;
-            top: -42mm;
-            width: 100%;
+            margin: 5mm 8mm;
         }
 
         footer {
@@ -32,9 +25,10 @@
 
 <body>
     @include('Finance.components.page-footer', ['footer_details' => $footer])
-    @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
 
     @php
+        $count = 0;
+        $rowcount = 0;
         $subpercentage1 = $subpercentage1a = $subpercentage2 = $subpercentage2a = $subpercentage3 = $subpercentage3a = $subpercentage4 = $subpercentage4a = 0;
         $subbg_amount1 = $subgl_amount1 = $subbg_amount1a = $subgl_amount1a = $subgl_amount1b = $subgl_amount1c = 0;
         $subbg_amount2 = $subgl_amount2 = $subbg_amount2a = $subgl_amount2a = $subgl_amount2b = $subgl_amount2c = 0;
@@ -44,11 +38,14 @@
     @endphp
 
     <table class="w-full border-collapse border-spacing-none" style='font-size:11px;'>
-        <tr>
-            <td colspan="12" class="font-bold">REVENUE</td>
-        </tr>
         @foreach ($disarrayA as $itemA)
+            @if ($rowcount == 0)
+                @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+            @endif
             @php
+                if ($count == 0) {
+                    echo '<tr><td colspan="12" class="font-bold">REVENUE</td></tr>';
+                }
                 $acctname = $itemA['acctname'];
                 $bg_amount = $itemA['bg_amount'];
                 $gl_amount = $itemA['gl_amount'];
@@ -69,6 +66,12 @@
 
                 $subgl_amount1b += $gl_amount3;
                 $subgl_amount1c += $gl_amount4;
+                $count++;
+                $rowcount++;
+                if ($rowcount >= 40) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
             @endphp
 
             <tr>
@@ -91,6 +94,12 @@
             $subpercentage1 = $subvariance1 == 0 ? 0 : floatval(($subvariance1 / $subbg_amount1) * 100);
             $subvariance1a = floatval($subgl_amount1a - $subbg_amount1a);
             $subpercentage1a = $subvariance1a == 0 ? 0 : floatval(($subvariance1a / $subbg_amount1a) * 100);
+            $count++;
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
         @endphp
         <tr>
             <td colspan="2"></td>
@@ -98,6 +107,13 @@
                 <hr />
             </td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td colspan="2" class="text-right">Total Revenue</td>
             <td class="text-right">{{ number_format($subbg_amount1, 2) }}</td>
@@ -111,6 +127,13 @@
             <td class="text-right">{{ number_format($subgl_amount1b, 2) }}</td>
             <td class="text-right">{{ number_format($subgl_amount1c, 2) }}</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
 
         @if (count($disarrayB) > 0)
             <tr>
@@ -119,8 +142,18 @@
             <tr>
                 <td colspan="12" class="font-bold border-top-dashed">LESS: DIRECT COSTS</td>
             </tr>
+            @php
+                $rowcount++;
+                if ($rowcount >= 40) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
+            @endphp
 
             @foreach ($disarrayB as $itemB)
+                @if ($rowcount == 0)
+                    @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+                @endif
                 @php
                     $acctname = $itemB['acctname'];
                     $bg_amount = $itemB['bg_amount'];
@@ -142,6 +175,12 @@
 
                     $subgl_amount2b += $gl_amount3;
                     $subgl_amount2c += $gl_amount4;
+                    $count++;
+                    $rowcount++;
+                    if ($rowcount >= 40) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $rowcount = 0;
+                    }
                 @endphp
 
                 <tr>
@@ -164,6 +203,12 @@
                 $subpercentage2 = $subvariance2 == 0 ? 0 : floatval(($subvariance2 / $subbg_amount2) * 100);
                 $subvariance2a = floatval($subbg_amount2a - $subgl_amount2a);
                 $subpercentage2a = $subvariance2a == 0 ? 0 : floatval(($subvariance2a / $subbg_amount2a) * 100);
+                $count++;
+                $rowcount++;
+                if ($rowcount >= 40) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
             @endphp
 
             <tr>
@@ -172,6 +217,13 @@
                     <hr />
                 </td>
             </tr>
+            @php
+                $rowcount++;
+                if ($rowcount >= 40) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
+            @endphp
             <tr>
                 <td colspan="2" class="text-right">Total Direct Cost</td>
                 <td class="text-right">{{ number_format($subbg_amount2, 2) }}</td>
@@ -205,15 +257,38 @@
 
             $grossincome1b = floatval($subgl_amount1b - $subgl_amount2b);
             $grossincome1c = floatval($subgl_amount1c - $subgl_amount2c);
+            $count++;
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
         @endphp
         <tr>
             <td>&nbsp;</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td colspan="12" class="font-bold border-top-dashed">LESS: OPERATING EXPENSES</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
 
         @foreach ($disarrayC as $itemC)
+            @if ($rowcount == 0)
+                @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+            @endif
             @php
                 $acctname = $itemC['acctname'];
                 $bg_amount = $itemC['bg_amount'];
@@ -235,6 +310,12 @@
 
                 $subgl_amount3b += $gl_amount3;
                 $subgl_amount3c += $gl_amount4;
+                $count++;
+                $rowcount++;
+                if ($rowcount >= 40) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
             @endphp
 
             <tr>
@@ -257,6 +338,12 @@
             $subpercentage3 = $subvariance3 == 0 ? 0 : floatval(($subvariance3 / $subbg_amount3) * 100);
             $subvariance3a = floatval($subbg_amount3a - $subgl_amount3a);
             $subpercentage3a = $subvariance3a == 0 ? 0 : floatval(($subvariance3a / $subbg_amount3a) * 100);
+            $count++;
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
         @endphp
         <tr>
             <td colspan="2"></td>
@@ -264,6 +351,13 @@
                 <hr />
             </td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td colspan="2" class="text-right">Total Operating Expenses</td>
             <td class="text-right">{{ number_format($subbg_amount3, 2) }}</td>
@@ -277,6 +371,13 @@
             <td class="text-right">{{ number_format($subgl_amount3b, 2) }}</td>
             <td class="text-right">{{ number_format($subgl_amount3c, 2) }}</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
 
         @php
             $netfrmop_expense1 = floatval($grossincome1 - $subbg_amount3);
@@ -291,17 +392,33 @@
 
             $netfrmop_expense1b = floatval($grossincome1b - $subgl_amount3b);
             $netfrmop_expense1c = floatval($grossincome1c - $subgl_amount3c);
+            $count++;
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
         @endphp
 
         @if (count($disarrayD) > 0)
             <tr>
                 <td colspan="12">&nbsp;</td>
             </tr>
+            @php
+                $rowcount++;
+                if ($rowcount >= 40) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
+            @endphp
             <tr>
                 <td colspan="12" class="font-bold border-top-dashed">LESS: OTHER EXPENSES</td>
             </tr>
 
             @foreach ($disarrayD as $itemD)
+                @if ($rowcount == 0)
+                    @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+                @endif
                 @php
                     $acctname = $itemD['acctname'];
                     $bg_amount = $itemD['bg_amount'];
@@ -323,6 +440,12 @@
 
                     $subgl_amount4b += $gl_amount3;
                     $subgl_amount4c += $gl_amount4;
+                    $count++;
+                    $rowcount++;
+                    if ($rowcount >= 40) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $rowcount = 0;
+                    }
                 @endphp
 
                 <tr>
@@ -345,6 +468,12 @@
                 $subpercentage4 = $subvariance4 == 0 ? 0 : floatval(($subvariance4 / $subbg_amount4) * 100);
                 $subvariance4a = floatval($subbg_amount4a - $subgl_amount4a);
                 $subpercentage4a = $subvariance4a == 0 ? 0 : floatval(($subvariance4a / $subbg_amount4a) * 100);
+                $count++;
+                $rowcount++;
+                if ($rowcount >= 40) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
             @endphp
 
             <tr>
@@ -353,6 +482,13 @@
                     <hr />
                 </td>
             </tr>
+            @php
+                $rowcount++;
+                if ($rowcount >= 40) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
+            @endphp
             <tr>
                 <td colspan="2" class="text-right">Total Other Expenses</td>
                 <td class="text-right">{{ number_format($subbg_amount4, 2) }}</td>
@@ -366,6 +502,13 @@
                 <td class="text-right">{{ number_format($subgl_amount4b, 2) }}</td>
                 <td class="text-right">{{ number_format($subgl_amount4c, 2) }}</td>
             </tr>
+            @php
+                $rowcount++;
+                if ($rowcount >= 40) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
+            @endphp
         @endif
 
         @php
@@ -381,11 +524,24 @@
 
             $netbeftax1b = floatval($netfrmop_expense1b - $subgl_amount4b);
             $netbeftax1c = floatval($netfrmop_expense1c - $subgl_amount4c);
+            $count++;
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
         @endphp
 
         <tr>
             <td colspan="12">&nbsp;</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td colspan="2" class="font-bold">NET INCOME BEFORE TAX</td>
             <td class="text-right">{{ number_format($netbeftax1, 2) }}</td>
@@ -399,13 +555,30 @@
             <td class="text-right">{{ number_format($netbeftax1b, 2) }}</td>
             <td class="text-right">{{ number_format($netbeftax1c, 2) }}</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td colspan="12">&nbsp;</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td colspan="2" class="font-bold">LESS: PROVISION FOR INCOME TAX</td>
             @if (count($disarrayE) > 0)
                 @foreach ($disarrayE as $itemE)
+                    @if ($rowcount == 0)
+                        @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+                    @endif
                     @php
                         $subbg_amount5 = $itemE['bg_amount'];
                         $subgl_amount5 = $itemE['gl_amount'];
@@ -417,6 +590,12 @@
                         $subpercentage5a = $itemE['percentage2'];
                         $subgl_amount5b = $itemE['gl_amount3'];
                         $subgl_amount5c = $itemE['gl_amount4'];
+                        $count++;
+                        $rowcount++;
+                        if ($rowcount >= 40) {
+                            echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                            $rowcount = 0;
+                        }
                     @endphp
 
                     <td class="text-right">{{ $subbg_amount5 == 0 ? '' : number_format($subbg_amount5, 2) }}</td>
@@ -434,9 +613,23 @@
                 <td colspan="12"></td>
             @endif
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td colspan="12">&nbsp;</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         @php
             $netaftertax1 = floatval($netbeftax1 - $subbg_amount5);
             $netaftertax2 = floatval($netbeftax2 - $subgl_amount5);
@@ -464,6 +657,13 @@
             <td class="text-right border-bottom-double">{{ number_format($netaftertax1b, 2) }}</td>
             <td class="text-right border-bottom-double">{{ number_format($netaftertax1c, 2) }}</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
     </table>
 </body>
 

@@ -10,14 +10,7 @@
 
     <style>
         @page {
-            margin: 45mm 8mm 8mm;
-            font-family: Helvetica;
-        }
-
-        header {
-            position: fixed;
-            top: -40mm;
-            width: 100%;
+            margin: 5mm 8mm;
         }
 
         footer {
@@ -31,10 +24,11 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => ''])
-    @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+    @include('Finance.components.page-footer', ['footer_details' => $footer])
 
     @php
+        $count = 0;
+        $rowcount = 0;
         $subbg_amount1 = $subgl_amount1 = $subbg_amount1a = $subgl_amount1a = $subgl_amount1b = $subgl_amount1c = 0;
     @endphp
     <table class="w-full border-spacing-none text-sm">
@@ -70,7 +64,18 @@
                     $subvariance1a == 0 || $subbg_amount1a == 0
                         ? 0
                         : floatval(($subvariance1a / $subbg_amount1a) * 100);
+                $rowcount += intval(strlen($acctname) / 32) + 1;
+                if ($rowcount >= 40) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
             @endphp
+            @if ($rowcount == 0 || $count == 0)
+                @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+                @php
+                    $count++;
+                @endphp
+            @endif
 
             <tr>
                 <td class="pl-sm" width="20%">{{ $acctname }}</td>
@@ -86,14 +91,35 @@
                 <td width="8%" class="text-right">{{ number_format($gl_amount4, 2) }}</td>
             </tr>
         @endforeach
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td colspan="11">
                 <hr />
             </td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td colspan="11">&nbsp;</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 40) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td class="font-bold">TOTAL PROVISION FOR INCOME TAX</td>
             <td class="text-right border-bottom-double">{{ number_format($subbg_amount1, 2) }}</td>
