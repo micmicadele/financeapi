@@ -41,8 +41,6 @@
         @foreach ($body as $parent => $child)
             @foreach ($child as $child_key => $child_val)
                 @php
-                    $row_color = 0;
-                    $total_or = 0;
                     $orsource_row_counter = $account_row_counter = $gpc_row_counter = 0;
                 @endphp
 
@@ -55,10 +53,6 @@
                     <table
                         style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:26mm; color:#222;">
                         @foreach ($child_val['data'] as $row => $val)
-                            @php
-                                $modulo = $row_color % 2;
-                            @endphp
-
                             @php
                                 $orsource_row_counter += count($val['acctcode']);
                             @endphp
@@ -177,10 +171,6 @@
                     <table
                         style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:26mm; color:#222;">
                         @foreach ($child_val['data'] as $row => $val)
-                            @php
-                                $modulo = $row_color % 2;
-                            @endphp
-
                             @php $account_row_counter++; @endphp
 
                             @if ($account_row_counter > 27 && $total_account != 27)
@@ -498,7 +488,6 @@
 
                         @foreach ($jv['data'] as $val)
                             @php
-                                $modulo = $row_color % 2;
                                 $jv_row_counter++;
                             @endphp
 
