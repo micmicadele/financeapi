@@ -1,4 +1,4 @@
-<table border=1 style="font-size:10px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+<table border=1 style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
     @php
         $tempareaid = '';
         $ttotal = $ttotal1 = $ttotal2 = 0;
@@ -48,7 +48,7 @@
             <td width='60' height='20' align='right'>{{ $total2 }} {{ $row_count }}</td>
         </tr>
 
-        @if ($row_count > 24 && $body_count != 23)
+        @if ($row_count > 22 && $body_count != 21)
             @include(
                 'Finance.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
                 [

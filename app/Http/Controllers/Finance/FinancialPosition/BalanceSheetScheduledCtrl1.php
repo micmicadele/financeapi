@@ -81,17 +81,17 @@ class BalanceSheetScheduledCtrl1 extends Controller
         }
 
         $header  = [
+            'title' => 'STATEMENT OF FINANCIAL POSITION SCHEDULE - ' . $title . ' ' . $draft,
             'date_print1' => $date_print1,
             'date_print2' => $date_print2,
             'covered_period' => $date_print1 . ' to ' . $date_print2,
-            'branch_details' => $branch_details,
+            'branch_details' => $branch_details['BrLoc'],
             'comparativeenddate' => $comparativeenddate,
             'period_covered' => $date_print1 . ' - ' . $date_print2,
             'pdf_name' => 'STATEMENT OF FINANCIAL POSITION SCHEDULE - ' . $title . ' ' . $draft,
             'print_name' => 'FINANCIAL POSITION',
             'schedTitle' => $schedTitle,
             'draft' => $draft,
-            'title' => $title,
         ];
 
         foreach ($query as $data) {
