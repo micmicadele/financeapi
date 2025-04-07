@@ -1,19 +1,19 @@
 <?php
 
-use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\ForwardedBalanceCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting1Ctrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting2Ctrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrinting3Ctrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingChildCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiChildCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiMotherCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingExpsnCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\ForwardedBalanceCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting1Ctrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting2Ctrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting3Ctrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingChildCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiChildCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiMotherCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingExpsnCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 
 use Illuminate\Support\Facades\Route;
 
