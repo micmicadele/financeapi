@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 class CheckBook extends Model
 {
     use HasFactory;
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = 'tChckBook';
-
 }

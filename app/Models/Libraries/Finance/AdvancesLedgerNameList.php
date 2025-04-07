@@ -10,7 +10,7 @@ class AdvancesLedgerNameList extends Model
     use HasFactory;
     protected $table = "tAdvLedgerNameList";
     protected $primaryKey = 'tin';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     protected $fillable = [
         'empid',

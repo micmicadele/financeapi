@@ -9,7 +9,7 @@ class tgathered_or extends Model
 {
     use HasFactory;
     protected $table = 'tgathered_or';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

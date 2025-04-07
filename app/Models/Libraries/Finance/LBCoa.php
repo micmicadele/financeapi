@@ -9,7 +9,7 @@ class LBCoa extends Model
 {
     use HasFactory;
 
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = "lbCoA";
     protected $primaryKey = 'acctcode';
 

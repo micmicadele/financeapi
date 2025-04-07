@@ -9,7 +9,7 @@ class SalesJournalJv extends Model
 {
     use HasFactory;
     protected $table = 'fin_tbl_sjjvsum';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     protected $fillable = [
 

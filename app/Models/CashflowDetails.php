@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class CashflowDetails extends Model
 {
     use HasFactory;
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = "tCashflowDetails";
     public $primaryKey = "uid";
     public $fillable = [

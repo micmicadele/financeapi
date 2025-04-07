@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class UserAccess extends Model
 {
     use HasFactory;
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     protected $table = 'finance_user_access_menu';
     protected $primaryKey = 'emp_id';

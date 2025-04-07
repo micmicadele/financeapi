@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class CashflowHead extends Model
 {
     use HasFactory;
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = "tCashflowHead";
 
     public $primaryKey = "main_id";

@@ -9,7 +9,7 @@ class CRJSundries extends Model
 {
     use HasFactory;
     protected $table = 'fin_tbl_crjsundries';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

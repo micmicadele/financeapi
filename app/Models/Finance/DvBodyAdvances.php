@@ -9,6 +9,6 @@ class DvBodyAdvances extends Model
 {
     use HasFactory;
     protected $table = 'tDvBodyAdvances';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     public $timestamps = false;
 }

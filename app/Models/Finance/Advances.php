@@ -9,7 +9,7 @@ class Advances extends Model
 {
     use HasFactory;
     protected $table = 'tfin_advances';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $fillable = [
         'myuid',
         'brcode',
