@@ -10,5 +10,5 @@ class SJHead extends Model
     use HasFactory;
 
     protected $table = 'fin_tbl_sjhead';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

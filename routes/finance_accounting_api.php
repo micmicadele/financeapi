@@ -1,23 +1,23 @@
 <?php
 
-use App\Http\Controllers\Finance\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11_09182018;
-use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
-use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
-use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrinting2Ctrl;
-use App\Http\Controllers\Finance\AccountsReceivable\CRJ\Printing\CRJPrintingExpandCtrl;
-use App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\SalesJournalCtrl;
-use App\Http\Controllers\Finance\CRM\ContractReceivableMonitoringCtrl;
-use App\Http\Controllers\Finance\FinanceStatement\Cashflow\MainExtractionCtrl;
-use App\Http\Controllers\Finance\FinanceStatement\FinancialPositionCtr;
-use App\Http\Controllers\Finance\FinanceStatement\GeneralLedger;
-use App\Http\Controllers\Finance\FinanceStatement\StatementOfIncome;
-use App\Http\Controllers\Finance\FinanceStatement\UGPController;
-use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetScheduledCtrl1;
-use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetScheduledCtrl2;
-use App\Http\Controllers\Finance\TrialBalance\TrialBalanceCtrl;
-use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetLiabilitiesCtrl;
-use App\Http\Controllers\Finance\FinancialPosition\BalanceSheetScheduledCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting11_09182018;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting2Ctrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrintingExpandCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRM\ContractReceivableMonitoringCtrl;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\Cashflow\MainExtractionCtrl;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPositionCtr;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\GeneralLedger;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\StatementOfIncome;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\UGPController;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\BalanceSheetScheduledCtrl1;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\BalanceSheetScheduledCtrl2;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\TrialBalance\TrialBalanceCtrl;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\BalanceSheetLiabilitiesCtrl;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\BalanceSheetScheduledCtrl;
 use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 
@@ -204,15 +204,6 @@ Route::group(
                 Route::get('balsheet_scheduled/{brcode}/{cutoff}/{disacctcode}', [BalanceSheetScheduledCtrl::class, 'generateBalanceSheetSchedule']);
             }
         );
-    }
-);
-
-Route::group(
-    ['prefix' => 'menu'],
-    function () {
-        Route::get('/branch-access/{EmpID}', [UsersController::class, 'getAccountantAccess']);
-        Route::get('/user/{id}', [UsersController::class, 'UACShow']);
-        Route::post('/user/save', [UsersController::class, 'saveMenu']);
     }
 );
 

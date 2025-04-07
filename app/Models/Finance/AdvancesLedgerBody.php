@@ -9,7 +9,7 @@ class AdvancesLedgerBody extends Model
 {
     use HasFactory;
     protected $table = 'tAdvLedgerBody';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     protected $fillable = [
         "myuid",

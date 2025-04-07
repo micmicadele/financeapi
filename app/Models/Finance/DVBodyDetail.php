@@ -11,5 +11,5 @@ class DVBodyDetail extends Model
 
 
     protected $table = 'tDvBodyDetail';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

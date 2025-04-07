@@ -10,7 +10,7 @@ class SalesJournalEntry extends Model
     use HasFactory;
 
     protected $table = 'fin_tbl_sjsum';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     protected $fillable = [
 

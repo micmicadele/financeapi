@@ -9,7 +9,7 @@ class CRJHead extends Model
 {
     use HasFactory;
     protected $table = 'fin_tbl_crjhead';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     public $primaryKey = 'uid';
 
     public $timestamps = false;

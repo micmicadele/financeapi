@@ -9,7 +9,7 @@ class lbIAPSUsers extends Model
 {
     use HasFactory;
     protected $table = 'lbIAPSUsers';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

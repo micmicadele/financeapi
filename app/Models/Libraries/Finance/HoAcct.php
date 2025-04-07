@@ -9,7 +9,7 @@ class HoAcct extends Model
 {
     use HasFactory;
 
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = "tHoAcct";
     protected $primaryKey = 'uid';
 

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class TFINGeneralLedger extends Model
 {
     use HasFactory;
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = 'tfin_gl';
     public $fillable = [
         'brcode',
@@ -20,5 +20,4 @@ class TFINGeneralLedger extends Model
         'remarks',
     ];
     public $timestamps = false;
-
 }

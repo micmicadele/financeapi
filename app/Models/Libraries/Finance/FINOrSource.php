@@ -8,9 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 class FINOrSource extends Model
 {
     use HasFactory;
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = 'fin_tbl_orsource';
 
     public $timestamps = false;
-
 }

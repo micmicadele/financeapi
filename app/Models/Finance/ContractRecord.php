@@ -9,6 +9,8 @@ class ContractRecord extends Model
 {
     use HasFactory;
 
+    protected $connection = 'tfinance';
     protected $table = 'tfin_contrec';
-    protected $connection = 'sqlsrv';
+
+    public $timestamps = false;
 }
