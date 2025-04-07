@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::connection('sqlsrv')->create('menu_parent', function (Blueprint $table) {
+        Schema::connection('tfinance')->create('menu_parent', function (Blueprint $table) {
             $table->id();
             $table->string('parent_code', 255);
             $table->string('parent_name', 255);
@@ -25,6 +25,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection('sqlsrv')->dropIfExists('menu_parent');
+        Schema::connection('tfinance')->dropIfExists('menu_parent');
     }
 };

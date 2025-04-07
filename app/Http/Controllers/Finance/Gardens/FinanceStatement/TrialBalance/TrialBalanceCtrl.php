@@ -3058,7 +3058,7 @@ class TrialBalanceCtrl extends Controller
                 ->get();
 
             //-- CRB
-            $crb = DB::connection('sqlsrv')
+            $crb = DB::connection('tfinance')
                 ->table('tdvchkdata')
                 ->select('tdvchkdata.bank', 'checkdate', 'checknumber', 'checkamount', 'payee', 'acctcode', 'dvnumber', 'cancelledfrom', 'checkstatus')
                 ->leftJoin('tChckBook', function ($join) {
@@ -3490,7 +3490,7 @@ class TrialBalanceCtrl extends Controller
                 ->get();
 
             //-- CRB
-            $crb = DB::connection('sqlsrv')
+            $crb = DB::connection('tfinance')
                 ->table('tdvchkdata')
                 ->select('tdvchkdata.bank', 'checkdate', 'checknumber', 'checkamount', 'payee', 'acctcode', 'dvnumber', 'cancelledfrom', 'cancelledon', 'checkstatus')
                 ->leftJoin('tChckBook', function ($join) {
@@ -3835,7 +3835,7 @@ class TrialBalanceCtrl extends Controller
             } else {
                 try {
                     DB::transaction(function () use ($brcode, $nextcutoffdate, $cutoffdate) {
-                        // DB::connection('sqlsrv')
+                        // DB::connection('tfinance')
                         //     ->table('tfin_gl')
                         //     ->where('brcode', '=', $brcode)
                         //     ->where('cutoffdate', '=', $nextcutoffdate)
@@ -3843,7 +3843,7 @@ class TrialBalanceCtrl extends Controller
                         //         'remarks' => '',
                         //     ]);
 
-                        // DB::connection('sqlsrv')
+                        // DB::connection('tfinance')
                         //     ->table('tfin_gltrans')
                         //     ->where('brcode', '=', $brcode)
                         //     ->where('cutoffdate', '=', $cutoffdate)
@@ -3851,7 +3851,7 @@ class TrialBalanceCtrl extends Controller
                         //         'posted' => 0,
                         //     ]);
 
-                        // DB::connection('sqlsrv')
+                        // DB::connection('tfinance')
                         //     ->table('tfin_vp_sched')
                         //     ->where('brcode', '=', $brcode)
                         //     ->where('cutoffdate', '=', $cutoffdate)

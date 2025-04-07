@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::connection('sqlsrv')->create('users', function (Blueprint $table) {
+        Schema::connection('tfinance')->create('users', function (Blueprint $table) {
             $table->id();
             $table->integer('EmpId');
             $table->string('brcode');
@@ -30,6 +30,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection('sqlsrv')->dropIfExists('users');
+        Schema::connection('tfinance')->dropIfExists('users');
     }
 };
