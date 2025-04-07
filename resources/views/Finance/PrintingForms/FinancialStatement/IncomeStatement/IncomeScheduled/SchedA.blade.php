@@ -10,14 +10,7 @@
 
     <style>
         @page {
-            margin: 45mm 8mm 5mm;
-            font-family: Helvetica;
-        }
-
-        header {
-            position: fixed;
-            top: -42mm;
-            width: 100%;
+            margin: 5mm 8mm;
         }
 
         footer {
@@ -31,18 +24,22 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => ''])
-    @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+    @include('Finance.components.page-footer', ['footer_details' => $footer])
 
     @php
+        $count = 0;
+        $rowcount = 0;
         $subbg_amount1 = $subgl_amount1 = $subbg_amount1a = $subgl_amount1a = $subgl_amount1b = $subgl_amount1c = 0;
     @endphp
     <table class="w-full border-spacing-none text-sm">
-        <tr>
-            <td colspan="11" class="font-bold">SUMMARY OF REALIZED GROSS PROFIT</td>
-        </tr>
         @foreach ($array as $obj)
+            @if ($rowcount == 0)
+                @include('Finance.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
+            @endif
             @php
+                if ($count == 0) {
+                    echo '<tr><td colspan="11" class="font-bold">SUMMARY OF REALIZED GROSS PROFIT</td></tr>';
+                }
                 $acctname = $obj['acctname'];
                 $bg_amount = $obj['bg_amount'];
                 $gl_amount = $obj['gl_amount'];
@@ -69,6 +66,12 @@
 
                 $subvariance1a = floatval($subgl_amount1a - $subbg_amount1a);
                 $subpercentage1a = $subvariance1a == 0 ? 0 : floatval(($subvariance1a / $subbg_amount1a) * 100);
+                $count++;
+                $rowcount += intval(strlen($acctname) / 32) + 1;
+                if ($rowcount >= 36) {
+                    echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                    $rowcount = 0;
+                }
             @endphp
 
             <tr>
@@ -85,12 +88,26 @@
                 <td width="8%" class="text-right">{{ number_format($gl_amount4, 2) }}</td>
             </tr>
         @endforeach
+        @php
+            $rowcount++;
+            if ($rowcount >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td></td>
             <td colspan="10">
                 <hr />
             </td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td class="text-right font-bold">TOTAL</td>
             <td class="text-right">{{ number_format($subbg_amount1, 2) }}</td>
@@ -104,9 +121,23 @@
             <td class="text-right">{{ number_format($subgl_amount1b, 2) }}</td>
             <td class="text-right">{{ number_format($subgl_amount1c, 2) }}</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td colspan="11">&nbsp;</td>
         </tr>
+        @php
+            $rowcount++;
+            if ($rowcount >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $rowcount = 0;
+            }
+        @endphp
         <tr>
             <td class="font-bold">TOTAL REALIZED GROSS PROFIT</td>
             <td class="text-right border-bottom-double">{{ number_format($subbg_amount1, 2) }}</td>

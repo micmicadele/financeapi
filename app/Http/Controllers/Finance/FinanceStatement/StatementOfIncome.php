@@ -581,7 +581,7 @@ class StatementOfIncome extends Controller
             $disarray[$code][] = array("acctcode" => $acctcode, "acctname" => $acctname);
         }
         // return $disarray;
-        $header = (object) ["title" => "STATEMENT OF INCOME SCHEDULE - " . $title, "branch_location" => $branch->BusName, "busname" => $branch->BusName, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff];
+        $header = (object) ["title" => "STATEMENT OF INCOME SCHEDULE - " . $title, "branch_location" => $branch->BusName, "brloc" => $branch->BrLoc, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff];
         $loadview = "";
 
         switch ($xacctcode) {
@@ -823,11 +823,11 @@ class StatementOfIncome extends Controller
         }
 
         $branch = $this->getBranch($request->brcode);
-        $header = (object) ["branch_location" => $branch->BrLoc, "busname" => $branch->BusName, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff, "title" => "STATEMENT OF INCOME"];
+        $header = (object) ["branch_location" => $branch->BrLoc, "brloc" => $branch->BrLoc, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff, "title" => "STATEMENT OF INCOME"];
 
         $footer["draft"] = "Run Date: ";
         $footer["print_name"] = "Statment of Income";
-        $footer["covered_period"] = "";
+        $footer["covered_period"] = "For the period ended " . Carbon::parse($header->endcutoff)->format("F d,Y");
 
         return Pdf::loadView(
             'Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income-all',
