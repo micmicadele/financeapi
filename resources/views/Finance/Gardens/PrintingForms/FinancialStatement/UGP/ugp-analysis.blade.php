@@ -71,7 +71,7 @@
                         <td width='30mm' align="right">{{ $DataValue['GPR'] }}</td>
                         <td width='40mm' align="right">{{ $DataValue['UGP'] }}</td>
                     </tr>
-                    @if ($rowcounter1 >= 30)
+                    @if ($rowcounter1 >= 28)
                         <tr>
                             <td colspan="7">
                                 <div style="page-break-after: always;"></div>
