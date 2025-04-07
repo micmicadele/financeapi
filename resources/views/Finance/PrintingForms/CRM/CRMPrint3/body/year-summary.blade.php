@@ -2,17 +2,10 @@
  @if (count($yeararray) > 0 && count($myarray2) > 0)
 
      <table class="w-full border-spacing-none text-xs">
-
-         <tr>
-             <td colspan='16'><u><b>PER YEAR</b></u></td>
-         </tr>
-         <tr>
-             <td colspan='16'>&nbsp;</td>
-         </tr>
-
          @php
              // initialize
              $xType = $tempcontYear = '';
+             $row_count = 0;
              $xCrjDp = $xCrjFp = $xCrjCs = 0;
              $xBegBal = $xCaBegBal = $xReBegBal = $xTrBegBal = $xUpBegBal = $xDwBegBal = $xSJ = $xCrjCs = $xCrjFp = $xCrjDp = $xCrjInst = $xAdjEntry = $xCaBalAmt = $xEndBal = 0;
 
@@ -27,6 +20,20 @@
                  // initialize
                  $xcontYear = $rowyear['Others'];
              @endphp
+             @if ($row_count == 0 || $page_count == 0)
+                 @include('Finance.PrintingForms.CRM.components.crm3-header-main')
+                 @if ($row_count == 0)
+                     <tr>
+                         <td colspan='16'><u><b>PER YEAR</b></u></td>
+                     </tr>
+                     <tr>
+                         <td colspan='16'>&nbsp;</td>
+                     </tr>
+                 @endif
+                 @php
+                     $page_count++;
+                 @endphp
+             @endif
 
              @if ($xcontYear && $myarray2)
                  @foreach ($myarray2[$xcontYear] as $rowcontract)
@@ -112,6 +119,11 @@
                              $tYear_epi_CaBalAmt += $xCaBalAmt;
                              $tYear_epi_EndBal += $xEndBal;
                          }
+                         $row_count++;
+                         if ($row_count >= 28) {
+                             echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                             $row_count = 0;
+                         }
                      @endphp
 
                      <tr>
@@ -158,26 +170,46 @@
              @endif
          @endforeach
 
+         @php
+             $row_count++;
+             if ($row_count >= 28) {
+                 echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                 $row_count = 0;
+             }
+         @endphp
          <tr>
              <td colspan="2"></td>
              <td colspan="14">
                  <hr />
              </td>
          </tr>
+         @php
+             $row_count++;
+             if ($row_count >= 28) {
+                 echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                 $row_count = 0;
+             }
+         @endphp
          <tr>
              <td colspan="2"><b>TOTAL LOT</b></td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_lot_BegBal ? number_format($tYear_lot_BegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_lot_BegBal ? number_format($tYear_lot_BegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_lot_CaBegBal ? number_format($tYear_lot_CaBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_lot_CaBegBal ? number_format($tYear_lot_CaBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_lot_ReBegBal ? number_format($tYear_lot_ReBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_lot_ReBegBal ? number_format($tYear_lot_ReBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_lot_TrBegBal ? number_format($tYear_lot_TrBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_lot_TrBegBal ? number_format($tYear_lot_TrBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_lot_UpBegBal ? number_format($tYear_lot_UpBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_lot_UpBegBal ? number_format($tYear_lot_UpBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_lot_DwBegBal ? number_format($tYear_lot_DwBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_lot_DwBegBal ? number_format($tYear_lot_DwBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'><b>{{ $tYear_lot_SJ ? number_format($tYear_lot_SJ, 2) : '-' }}</b></td>
              <td width="15mm" align='right'><b>{{ $tYear_lot_CrjCs ? number_format($tYear_lot_CrjCs, 2) : '-' }}</b>
              </td>
@@ -186,113 +218,192 @@
              <td width="15mm" align='right'><b>{{ $tYear_lot_CrjDp ? number_format($tYear_lot_CrjDp, 2) : '-' }}</b>
              </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_lot_CrjInst ? number_format($tYear_lot_CrjInst, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_lot_CrjInst ? number_format($tYear_lot_CrjInst, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $tYear_lot_AdjEntry ? number_format($tYear_lot_AdjEntry, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_lot_AdjEntry ? number_format($tYear_lot_AdjEntry, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $tYear_lot_CaBalAmt ? number_format($tYear_lot_CaBalAmt, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_lot_CaBalAmt ? number_format($tYear_lot_CaBalAmt, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $tYear_lot_EndBal ? number_format($tYear_lot_EndBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_lot_EndBal ? number_format($tYear_lot_EndBal, 2) : '-' }}</b>
+             </td>
          </tr>
+         @php
+             $row_count++;
+             if ($row_count >= 28) {
+                 echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                 $row_count = 0;
+             }
+         @endphp
          <tr>
              <td colspan="2"><b>TOTAL PLAN</b></td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_plan_BegBal ? number_format($tYear_plan_BegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_BegBal ? number_format($tYear_plan_BegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_plan_CaBegBal ? number_format($tYear_plan_CaBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_CaBegBal ? number_format($tYear_plan_CaBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_plan_ReBegBal ? number_format($tYear_plan_ReBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_ReBegBal ? number_format($tYear_plan_ReBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_plan_TrBegBal ? number_format($tYear_plan_TrBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_TrBegBal ? number_format($tYear_plan_TrBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_plan_UpBegBal ? number_format($tYear_plan_UpBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_UpBegBal ? number_format($tYear_plan_UpBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_plan_DwBegBal ? number_format($tYear_plan_DwBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_DwBegBal ? number_format($tYear_plan_DwBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'><b>{{ $tYear_plan_SJ ? number_format($tYear_plan_SJ, 2) : '-' }}</b>
              </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_plan_CrjCs ? number_format($tYear_plan_CrjCs, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_CrjCs ? number_format($tYear_plan_CrjCs, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_plan_CrjFp ? number_format($tYear_plan_CrjFp, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_CrjFp ? number_format($tYear_plan_CrjFp, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_plan_CrjDp ? number_format($tYear_plan_CrjDp, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_CrjDp ? number_format($tYear_plan_CrjDp, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_plan_CrjInst ? number_format($tYear_plan_CrjInst, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_CrjInst ? number_format($tYear_plan_CrjInst, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $tYear_plan_AdjEntry ? number_format($tYear_plan_AdjEntry, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_AdjEntry ? number_format($tYear_plan_AdjEntry, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $tYear_plan_CaBalAmt ? number_format($tYear_plan_CaBalAmt, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_CaBalAmt ? number_format($tYear_plan_CaBalAmt, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $tYear_plan_EndBal ? number_format($tYear_plan_EndBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_plan_EndBal ? number_format($tYear_plan_EndBal, 2) : '-' }}</b>
+             </td>
          </tr>
+         @php
+             $row_count++;
+             if ($row_count >= 28) {
+                 echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                 $row_count = 0;
+             }
+         @endphp
          <tr>
              <td colspan="2"><b>TOTAL EPI</b></td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_epi_BegBal ? number_format($tYear_epi_BegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_BegBal ? number_format($tYear_epi_BegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_epi_CaBegBal ? number_format($tYear_epi_CaBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_CaBegBal ? number_format($tYear_epi_CaBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_epi_ReBegBal ? number_format($tYear_epi_ReBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_ReBegBal ? number_format($tYear_epi_ReBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_epi_TrBegBal ? number_format($tYear_epi_TrBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_TrBegBal ? number_format($tYear_epi_TrBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_epi_UpBegBal ? number_format($tYear_epi_UpBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_UpBegBal ? number_format($tYear_epi_UpBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_epi_DwBegBal ? number_format($tYear_epi_DwBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_DwBegBal ? number_format($tYear_epi_DwBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'><b>{{ $tYear_epi_SJ ? number_format($tYear_epi_SJ, 2) : '-' }}</b>
-            </td>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_epi_CrjCs ? number_format($tYear_epi_CrjCs, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_CrjCs ? number_format($tYear_epi_CrjCs, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_epi_CrjFp ? number_format($tYear_epi_CrjFp, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_CrjFp ? number_format($tYear_epi_CrjFp, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_epi_CrjDp ? number_format($tYear_epi_CrjDp, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_CrjDp ? number_format($tYear_epi_CrjDp, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $tYear_epi_CrjInst ? number_format($tYear_epi_CrjInst, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_CrjInst ? number_format($tYear_epi_CrjInst, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $tYear_epi_AdjEntry ? number_format($tYear_epi_AdjEntry, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_AdjEntry ? number_format($tYear_epi_AdjEntry, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $tYear_epi_CaBalAmt ? number_format($tYear_epi_CaBalAmt, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_CaBalAmt ? number_format($tYear_epi_CaBalAmt, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $tYear_epi_EndBal ? number_format($tYear_epi_EndBal, 2) : '-' }}</b></td>
+                 <b>{{ $tYear_epi_EndBal ? number_format($tYear_epi_EndBal, 2) : '-' }}</b>
+             </td>
          </tr>
+         @php
+             $row_count++;
+             if ($row_count >= 28) {
+                 echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                 $row_count = 0;
+             }
+         @endphp
          <tr>
              <td colspan="2"></td>
              <td colspan='14'>&nbsp;</td>
          </tr>
+         @php
+             $row_count++;
+             if ($row_count >= 28) {
+                 echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                 $row_count = 0;
+             }
+         @endphp
          <tr>
              <td colspan='16'>&nbsp;</td>
          </tr>
+         @php
+             $row_count++;
+             if ($row_count >= 28) {
+                 echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                 $row_count = 0;
+             }
+         @endphp
          <tr>
              <td colspan="2"><b>GRAND TOTAL</b></td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_BegBal ? number_format($gYear_BegBal, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_BegBal ? number_format($gYear_BegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_CaBegBal ? number_format($gYear_CaBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_CaBegBal ? number_format($gYear_CaBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_ReBegBal ? number_format($gYear_ReBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_ReBegBal ? number_format($gYear_ReBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_TrBegBal ? number_format($gYear_TrBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_TrBegBal ? number_format($gYear_TrBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_UpBegBal ? number_format($gYear_UpBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_UpBegBal ? number_format($gYear_UpBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_DwBegBal ? number_format($gYear_DwBegBal, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_DwBegBal ? number_format($gYear_DwBegBal, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_SJ ? number_format($gYear_SJ, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_SJ ? number_format($gYear_SJ, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_CrjCs ? number_format($gYear_CrjCs, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_CrjCs ? number_format($gYear_CrjCs, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_CrjFp ? number_format($gYear_CrjFp, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_CrjFp ? number_format($gYear_CrjFp, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_CrjDp ? number_format($gYear_CrjDp, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_CrjDp ? number_format($gYear_CrjDp, 2) : '-' }}</b>
+             </td>
              <td width="15mm" align='right'>
-                 <b>{{ $gYear_CrjInst ? number_format($gYear_CrjInst, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_CrjInst ? number_format($gYear_CrjInst, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $gYear_AdjEntry ? number_format($gYear_AdjEntry, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_AdjEntry ? number_format($gYear_AdjEntry, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $gYear_CaBalAmt ? number_format($gYear_CaBalAmt, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_CaBalAmt ? number_format($gYear_CaBalAmt, 2) : '-' }}</b>
+             </td>
              <td width="20mm" align='right'>
-                 <b>{{ $gYear_EndBal ? number_format($gYear_EndBal, 2) : '-' }}</b></td>
+                 <b>{{ $gYear_EndBal ? number_format($gYear_EndBal, 2) : '-' }}</b>
+             </td>
          </tr>
      </table>
 

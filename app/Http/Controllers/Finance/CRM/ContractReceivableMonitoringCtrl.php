@@ -2795,8 +2795,8 @@ class ContractReceivableMonitoringCtrl extends Controller
         // return $myarray;
         $header['draft'] = $draft;
         $header['footer_details']['draft'] = $footerremarks;
-        $header['footer_details']['print_name'] = 'test';
-        $header['footer_details']['covered_period'] = '1';
+        $header['footer_details']['print_name'] = 'CONTRACT RECEIVABLE MONITORING - LOT';
+        $header['footer_details']['covered_period'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
 
         // return ['header' => $header, 'myarray' => $myarray];
         // return $myarray;
@@ -2959,8 +2959,8 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $header['draft'] = $draft;
         $header['footer_details']['draft'] = $footerremarks;
-        $header['footer_details']['print_name'] = 'test';
-        $header['footer_details']['covered_period'] = '1';
+        $header['footer_details']['print_name'] = 'CONTRACT RECEIVABLE MONITORING - LOT';
+        $header['footer_details']['covered_period'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
 
 
         // return ['areaarray' => $areaarray, 'myarray' => $myarray];
