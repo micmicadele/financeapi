@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Deposits extends Model
 {
     use HasFactory;
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = "trea_tbl_deposits";
     public $primaryKey = "uid";
     public $timestamps = false;

@@ -10,7 +10,7 @@ class RecallContract extends Model
     use HasFactory;
 
     protected $table = 'fin_tbl_RecallContract';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     public $fillable = [
         'BrCode',
         'RecallDate',

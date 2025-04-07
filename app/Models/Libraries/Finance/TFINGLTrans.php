@@ -9,7 +9,7 @@ class TFINGLTrans extends Model
 {
     use HasFactory;
 
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     protected $table = 'tfin_gltrans';
 

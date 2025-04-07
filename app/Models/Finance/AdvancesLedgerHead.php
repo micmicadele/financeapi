@@ -9,7 +9,7 @@ class AdvancesLedgerHead extends Model
 {
     use HasFactory;
     protected $table = 'tAdvLedgerHead';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     protected $fillable = [
         'posted',

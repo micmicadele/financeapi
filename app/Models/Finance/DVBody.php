@@ -10,5 +10,5 @@ class DVBody extends Model
     use HasFactory;
 
     protected $table = 'tDVBody';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

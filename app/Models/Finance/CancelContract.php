@@ -10,7 +10,7 @@ class CancelContract extends Model
     use HasFactory;
 
     protected $table = 'fin_tbl_cancelContract';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     public $timestamps = false;
     public $fillable = [
         'brcode',

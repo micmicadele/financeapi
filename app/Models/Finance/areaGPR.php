@@ -9,5 +9,5 @@ class areaGPR extends Model
 {
     use HasFactory;
     protected $table = 'fin_tbl_areagpr';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

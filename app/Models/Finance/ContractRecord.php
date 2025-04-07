@@ -10,5 +10,5 @@ class ContractRecord extends Model
     use HasFactory;
 
     protected $table = 'tfin_contrec';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

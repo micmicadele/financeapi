@@ -9,7 +9,7 @@ class tCashSales extends Model
 {
     use HasFactory;
     protected $table = 'tCashSales';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

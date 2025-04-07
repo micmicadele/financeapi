@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\CRM;
+namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRM;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\LibrariesCtrl;

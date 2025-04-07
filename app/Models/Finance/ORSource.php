@@ -10,5 +10,5 @@ class ORSource extends Model
     use HasFactory;
 
     protected $table = 'fin_tbl_orsource';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

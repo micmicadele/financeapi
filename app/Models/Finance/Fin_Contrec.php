@@ -9,7 +9,7 @@ class Fin_Contrec extends Model
 {
     use HasFactory;
     protected $table = 'tfin_contrec';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
     public $fillable = [
