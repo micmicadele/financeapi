@@ -839,7 +839,7 @@ class CRJPrinting11_09182018 extends Controller
             ];
 
             array_push($entries, $data);
-            // CRJjvEntry::create($data);
+            CRJjvEntry::create($data);
         }
 
         if ($gpr_details->plan > 0) {
@@ -858,7 +858,7 @@ class CRJPrinting11_09182018 extends Controller
             ];
 
             array_push($entries, $data);
-            // CRJjvEntry::create($data);
+            CRJjvEntry::create($data);
         }
 
         if ($gpr_details->lot > 0 || $gpr_details->plan > 0) {
@@ -878,7 +878,7 @@ class CRJPrinting11_09182018 extends Controller
                 ];
 
                 array_push($entries, $data);
-                // CRJjvEntry::create($data);
+                CRJjvEntry::create($data);
             }
 
             if ($gpr_details->plan > 0) {
@@ -898,7 +898,7 @@ class CRJPrinting11_09182018 extends Controller
                 ];
 
                 array_push($entries, $data);
-                // CRJjvEntry::create($data);
+                CRJjvEntry::create($data);
             }
         }
 
@@ -920,7 +920,7 @@ class CRJPrinting11_09182018 extends Controller
                 ];
 
                 array_push($entries, $data);
-                // CRJjvEntry::create($data);
+                CRJjvEntry::create($data);
             }
 
             if ($gpr_details->plan > 0) {
@@ -939,7 +939,7 @@ class CRJPrinting11_09182018 extends Controller
                 ];
 
                 array_push($entries, $data);
-                // CRJjvEntry::create($data);
+                CRJjvEntry::create($data);
             }
         }
 
@@ -959,7 +959,7 @@ class CRJPrinting11_09182018 extends Controller
             ];
 
             array_push($entries, $data);
-            // CRJjvEntry::create($data);
+            CRJjvEntry::create($data);
         }
 
         if ($summary_details->output > 0) {
@@ -978,7 +978,7 @@ class CRJPrinting11_09182018 extends Controller
             ];
 
             array_push($entries, $data);
-            // CRJjvEntry::create($data);
+            CRJjvEntry::create($data);
         }
     }
 

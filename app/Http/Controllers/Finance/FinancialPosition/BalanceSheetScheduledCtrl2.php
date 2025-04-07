@@ -147,7 +147,6 @@ class BalanceSheetScheduledCtrl2 extends Controller
             ['header' => $header, 'disacctcode' => $disacctcode, 'disarray' => $disarray, 'disarray1' => $disarray1, 'disarray2' => $disarray2, 'disarray3' => $disarray3]
         )->setPaper('letter', 'portrait');
 
-        // TODO: CHANGE DATE
         return $pdf->stream('forwarded-balance_' . date('Y-m-d') . ".pdf");
     }
 
@@ -475,18 +474,17 @@ class BalanceSheetScheduledCtrl2 extends Controller
                             $mtotal = floatval($xbegbal + $xdvamount + $xoramount + $xjvamount);
 
                             if ($tempuid != $uid && $mtotal != 0) {
-                                // TODO: UNCOMMENT THIS
-                                // Advances::create([
-                                //     'myuid' => $uid,
-                                //     'brcode' => $brcode,
-                                //     'empid' => $empid,
-                                //     'empname' => $empname,
-                                //     'refno' => $refno,
-                                //     'particulars' => $particulars,
-                                //     'current_month' => $mtotal,
-                                //     'comparative' => 0,
-                                //     'cutoffdate' => $date_details['start_period']
-                                // ]);
+                                Advances::create([
+                                    'myuid' => $uid,
+                                    'brcode' => $brcode,
+                                    'empid' => $empid,
+                                    'empname' => $empname,
+                                    'refno' => $refno,
+                                    'particulars' => $particulars,
+                                    'current_month' => $mtotal,
+                                    'comparative' => 0,
+                                    'cutoffdate' => $date_details['start_period']
+                                ]);
                             }
 
                             $tempuid = $uid;
@@ -521,22 +519,20 @@ class BalanceSheetScheduledCtrl2 extends Controller
                                     ->first();
 
                                 if ($advances_uid) {
-                                    // TODO: UNCOMMENT THIS
-                                    // Advances::where('uid', $advances_uid->uid)
-                                    //     ->update(['comparative' => $mtotal1]);
+                                    Advances::where('uid', $advances_uid->uid)
+                                        ->update(['comparative' => $mtotal1]);
                                 } else {
-                                    // TODO: UNCOMMENT THIS
-                                    // Advances::create([
-                                    //     'myuid' => $myuid,
-                                    //     'brcode' => $brcode,
-                                    //     'empid' => $empid,
-                                    //     'empname' => $empname,
-                                    //     'refno' => $refno,
-                                    //     'particulars' => $particulars,
-                                    //     'current_month' => 0,
-                                    //     'comparative' => $mtotal1,
-                                    //     'cutoffdate' => $date_details['start_period']
-                                    // ]);
+                                    Advances::create([
+                                        'myuid' => $myuid,
+                                        'brcode' => $brcode,
+                                        'empid' => $empid,
+                                        'empname' => $empname,
+                                        'refno' => $refno,
+                                        'particulars' => $particulars,
+                                        'current_month' => 0,
+                                        'comparative' => $mtotal1,
+                                        'cutoffdate' => $date_details['start_period']
+                                    ]);
                                 }
                             }
 

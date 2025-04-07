@@ -22,7 +22,6 @@ class CRJPrinting2Ctrl extends Controller
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
-        // TODO: SAN GALING ANG WC EMPID AND BRCODE?
         $wc_empid = "";
         $wc_brcode = "";
 
@@ -462,7 +461,6 @@ class CRJPrinting2Ctrl extends Controller
 
             // SUMMARY HHERE
             $totaldr1 = $totalcr1 = $totaldr2 = $totalcr2 = $totaldr3 = $totalcr3 = $totaldr4 = $totalcr4 = 0;
-            // TODO:
             $contyear = date("Y");
 
             if ($mybr != "xxx") {
