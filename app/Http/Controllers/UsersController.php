@@ -24,6 +24,7 @@ class UsersController extends Controller
         if ($user) {
             return response()->json(['user' => $user]);
         }
+
         return response()->json(['message' => 'User Not Found'], 400);
     }
 
@@ -39,13 +40,25 @@ class UsersController extends Controller
         if (count($menu) > 0) {
             return response()->json($menu);
         }
+
         return response()->json(['message' => 'User Not Found'], 400);
     }
 
-    public function getAccountantAccess(string $EmpID)
+    public function getAccountantAccess(string $EmpID, string $company)
     {
-        $branch_access = HoAcct::selectRaw('RTRIM(brcode) as branch_code')
-            ->where('empid', '=', $EmpID)
+        $company_name = (array) [
+            'EG'   => 'EGMPC',
+            'CREMATORY' => 'CREMATORY',
+            'CHAPELS' => 'MORTUARY',
+            'PLMI' => 'KIA',
+            'VENTURES' => 'VENTURES',
+            'PAW' => 'GARDEN PAWS'
+        ];
+
+        $branch_access = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
+            ->leftJoin('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'tHoAcct.brcode')
+            ->where('tHoAcct.empid', '=', $EmpID)
+            ->where('LBBranch.company', '=', isset($company_name[$company]) ? $company_name[$company] : 'EGMPC')
             ->get();
 
         return response()->json($branch_access);
@@ -63,7 +76,7 @@ class UsersController extends Controller
         ];
 
         $branch_access = LBBranch::selectRaw('RTRIM(BrCode) as branch_code, RTRIM(BrLoc) as branch_location')
-            ->where('company', '=', $company_name[$company])
+            ->where('LBBranch.company', '=', isset($company_name[$company]) ? $company_name[$company] : 'EGMPC')
             ->get();
 
         return response()->json($branch_access);
@@ -87,6 +100,7 @@ class UsersController extends Controller
         );
 
         HoAcct::where('empid', '=', $request->Employee)->delete();
+
         foreach ($request->branches as $branch) {
             HoAcct::create([
                 'empid' => $request->Employee,
@@ -109,7 +123,7 @@ class UsersController extends Controller
             return trim($branch->BrLoc);
         }
 
-        return null;
+        return '';
     }
 
 
@@ -127,8 +141,6 @@ class UsersController extends Controller
             }
 
             array_push($array, ['code' => '000-01'], ['code' => '999-01']);
-
-            return response()->json($array);
         }
 
         return response()->json($array);
