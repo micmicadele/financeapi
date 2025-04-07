@@ -27,12 +27,12 @@ class SJPrinting1Ctrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array) 
-            [
-                'title' => 'SALES JOURNAL - DIFFERENT BOOK CODE',
-                'branch_details' => $libraries->getBranchDetails($branch_code),
-                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-            ];
+        $header = (array)
+        [
+            'title' => 'SALES JOURNAL - DIFFERENT BOOK CODE',
+            'branch_details' => $libraries->getBranchDetails($branch_code),
+            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+        ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
@@ -74,7 +74,7 @@ class SJPrinting1Ctrl extends Controller
 
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal1',
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal1',
             ['header' => $header, 'brcode' => $final_array]
         )->setPaper('letter', 'landscape');
 
@@ -204,13 +204,11 @@ class SJPrinting1Ctrl extends Controller
                 $branch_name = '';
                 $inst_lots = $this->getLots($details, $branch_code, $area_id, $sale_type);
 
-                $bookcode = areaGPR::
-                    where('brcode', '=', $branch_code)
+                $bookcode = areaGPR::where('brcode', '=', $branch_code)
                     ->where('areaid', $area_id)
                     ->select('bookcode')
                     ->first();
-                $branch_name = FINOrSource::
-                    select('sourcename')
+                $branch_name = FINOrSource::select('sourcename')
                     ->whereIn('sourcecode', $bookcode)
                     ->first();
 

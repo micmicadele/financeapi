@@ -1005,7 +1005,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         // ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
+            'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
             ['header' => $header, 'body1' => $disarray1, 'body2' => $disarray2, 'body3' => $disarray3, 'body4' => $disarray4, 'body5' => $disarray5]
         )->setPaper('letter', 'landscape');
 
@@ -1382,7 +1382,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         // ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
+            'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
             ['header' => $header, 'body1' => $disarray1, 'body2' => $disarray2, 'body3' => $disarray3, 'body4' => $disarray4, 'body5' => $disarray5]
         )->setPaper('letter', 'landscape');
 
@@ -1624,7 +1624,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         // ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
+            'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
             ['header' => $header, 'body1' => $disarray1, 'body2' => $disarray2, 'body3' => $disarray3, 'body4' => $disarray4, 'body5' => $disarray5]
         )->setPaper('letter', 'landscape');
 
@@ -1865,7 +1865,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         // ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
+            'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.balsheet-liabilities',
             ['header' => $header, 'body1' => $disarray1, 'body2' => $disarray2, 'body3' => $disarray3, 'body4' => $disarray4, 'body5' => $disarray5]
         )->setPaper('letter', 'landscape');
 

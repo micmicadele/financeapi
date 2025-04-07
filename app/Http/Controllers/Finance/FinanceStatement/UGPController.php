@@ -269,8 +269,8 @@ class UGPController extends Controller
                 ->get();
 
 
-            if (count($getData) == 0 ) {
-              return response()->json(["Message"=>"Current Record Empty!"],400);
+            if (count($getData) == 0) {
+                return response()->json(["Message" => "Current Record Empty!"], 400);
             }
 
             if (count($getData) > 0) {
@@ -280,7 +280,7 @@ class UGPController extends Controller
                     $xcontyr = trim($Data->contyr);
                     $xtlot = floatval($Data->tlot);
                     $xpcflot = floatval($Data->pcflot);
-                    $xnetofpcflot = floatval($xtlot-$xpcflot);
+                    $xnetofpcflot = floatval($xtlot - $xpcflot);
                     $xtplan = floatval($Data->tplan);
                     $xtplan_plus = floatval($Data->tplan_plus);
                     $xtplan_gold = floatval($Data->tplan_gold);
@@ -868,16 +868,16 @@ class UGPController extends Controller
             $head = (object) [
                 // 'draft' => $draft,
                 'branch_details' => $BusName,
-                'title'=> 'UNREALIZED GROSS PROFIT ANALYSIS',
+                'title' => 'UNREALIZED GROSS PROFIT ANALYSIS',
                 'period_covered' => Carbon::parse($date->start_period)->format("m/d/Y") . ' - ' . Carbon::parse($date->end_period)->format("m/d/Y"),
             ];
             $footer['draft'] = 'Run Date: ';
             $footer['print_name'] = "UNREALIZED GROSS PROFIT ANALYSIS";
-            $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($date->start_period)->format("m/d/Y") . ' - ' . Carbon::parse($date->end_period)->format("m/d/Y") ;
+            $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($date->start_period)->format("m/d/Y") . ' - ' . Carbon::parse($date->end_period)->format("m/d/Y");
             $pdfile = "UGP_ANALYSIS_" . date("MY", strtotime($date->start_period)) . ".pdf";
             $pdf = Pdf::loadView(
-                'Finance.PrintingForms.FinancialStatement.UGP.ugp-analysis',
-                ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals,'footer'=>$footer]
+                'Finance.Gardens.PrintingForms.FinancialStatement.UGP.ugp-analysis',
+                ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals, 'footer' => $footer]
             )->setPaper('Folio', 'landscape');
 
             return $pdf->stream($pdfile);

@@ -64,7 +64,7 @@ class GeneralLedger extends Controller
             }
 
             $glData = [];
-            $rsChart = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'), )
+            $rsChart = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
                 ->orderBy('acctcode')
                 ->distinct()
                 ->get();
@@ -621,7 +621,7 @@ class GeneralLedger extends Controller
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
         $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
         // return  $header;
-        return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
+        return view('Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
             'header' => $header,
             'body' => $final_array,
             'download' => 'false'
@@ -931,7 +931,7 @@ class GeneralLedger extends Controller
             ];
         }
 
-        $pdf = PDF::loadView('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-open-details', [
+        $pdf = PDF::loadView('Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-open-details', [
             'brcode' => $brcode,
             'refdoc' => $refno,
             'body' => $final_array
@@ -940,7 +940,7 @@ class GeneralLedger extends Controller
         // Return the generated PDF as a download
         $pdf->download('general-ledger.pdf');
         // return $final_array;
-        return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-open-details', [
+        return view('Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-open-details', [
             'brcode' => $brcode,
             'refdoc' => $refno,
             'body' => $final_array
@@ -961,12 +961,11 @@ class GeneralLedger extends Controller
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
         $header['branch_details'] = $libraries->getBranchDetails($body[0]['brcode']);
 
-        $pdf = PDF::loadView('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html-download', [
+        $pdf = PDF::loadView('Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html-download', [
             'header' => $header,
             'body' => $body,
             'download' => 'true'
-        ])->setPaper('folio', 'portrait');
-        ;
+        ])->setPaper('folio', 'portrait');;
 
         // Return PDF file for download
         return $pdf->stream('general-ledger-transaction.pdf');
@@ -1319,7 +1318,7 @@ class GeneralLedger extends Controller
 
 
             $pdf = Pdf::loadView(
-                'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-disbursement-voucher',
+                'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-disbursement-voucher',
                 [
                     'header' => $header,
                     'data' => $rowData,
@@ -1516,7 +1515,7 @@ class GeneralLedger extends Controller
             }
             $header['address'] = $address;
             $pdf = Pdf::loadView(
-                'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-journal-voucher',
+                'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-journal-voucher',
                 [
                     'header' => $header,
                     'data' => $rowData,
@@ -1912,7 +1911,7 @@ class GeneralLedger extends Controller
         // return ['header' => $header, 'body' => $disarray];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-main',
+            'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-main',
             ['header' => $header, 'body' => $disarray]
         )->setPaper('folio', 'portrait');
 
@@ -1972,7 +1971,7 @@ class GeneralLedger extends Controller
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-balance',
+            'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-balance',
             ['header' => $header, 'body' => $disarray]
         )->setPaper('folio', 'portrait');
 
@@ -2105,7 +2104,7 @@ class GeneralLedger extends Controller
         $header['draft'] = '';
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.GeneralLedger.annual-general-ledger',
+            'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.annual-general-ledger',
             ['header' => $header, 'body' => $disarray]
         )->setPaper('folio', 'portrait');
 

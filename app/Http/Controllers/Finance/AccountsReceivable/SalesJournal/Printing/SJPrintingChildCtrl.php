@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers\Finance\AccountsReceivable\SalesJournal\Printing;
 
 use App\Http\Controllers\Controller;
@@ -38,12 +39,12 @@ final class SJPrintingChildCtrl extends Controller
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
 
-        $header = (array) 
-            [
-                'title' => 'SALES JOURNAL',
-                'branch_details' => $libraries->getBranchDetails($branch_code),
-                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-            ];
+        $header = (array)
+        [
+            'title' => 'SALES JOURNAL',
+            'branch_details' => $libraries->getBranchDetails($branch_code),
+            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+        ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
@@ -75,8 +76,8 @@ final class SJPrintingChildCtrl extends Controller
 
         //-- COMPLETE
         //-- Lot
-        $this->fetchCompleteLots($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
-        $this->fetchCompleteLots($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete', );
+        $this->fetchCompleteLots($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete',);
+        $this->fetchCompleteLots($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete',);
 
         //-- COMPLETE
         //-- Trivantages
@@ -93,12 +94,11 @@ final class SJPrintingChildCtrl extends Controller
 
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal3',
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal3',
             ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_4_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
-
     }
     public function SJEntry($branch_code, $sale_type, $arr_jv, $arrnolots, $arrentry, $arrtrivplan, $details, $arrjvent, $trivtypes)
     {
@@ -248,7 +248,7 @@ final class SJPrintingChildCtrl extends Controller
 
 
                 if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-                    //TODO: insert fucntion 
+                    //TODO: insert fucntion
                     // SalesJournalEntry::insert([
                     //     'brcode' => $branch_code,
                     //     'bookcode' => $branch_code,
@@ -656,7 +656,6 @@ final class SJPrintingChildCtrl extends Controller
             $arrentry[] = ["contrec" => $inst_total_contrec, "docfee" => 0, "pcf" => 0, "sales" => $inst_total_sales, "type" => strtolower($array_key), "payfor" => "plan", "triv" => "$trivtypes"];
             $arrjvent[] = ["contrec" => $inst_total_contrec, "docfee" => 0, "pcf" => 0, "sales" => $inst_total_sales, "type" => strtolower($array_key), "payfor" => "plan", "triv" => "$trivtypes"];
         }
-
     }
     public function getLotsTriv($details, $branch_code, $sale_type)
     {
@@ -832,7 +831,7 @@ final class SJPrintingChildCtrl extends Controller
                         }
                     }
 
-                    //--Lots 
+                    //--Lots
                     $lot_details = $this->getCompleteLotDetails($area_id, $unique_id, $sale_type);
                     if (!empty($lot_details)) {
 
@@ -867,7 +866,6 @@ final class SJPrintingChildCtrl extends Controller
                 }
             }
         }
-
     }
     public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array, &$arrnolots, &$arrentry, $list = '')
     {
@@ -972,7 +970,7 @@ final class SJPrintingChildCtrl extends Controller
                         }
                     }
 
-                    //--Lots 
+                    //--Lots
                     $lot_details = $this->getLotDetails($area_id, $unique_id, $sale_type);
                     if (!empty($lot_details)) {
 
@@ -1026,7 +1024,6 @@ final class SJPrintingChildCtrl extends Controller
                 ];
             }
         }
-
     }
     public function getLotDetails($area_id, $head_uid, $sale_type)
     {
@@ -1168,7 +1165,6 @@ final class SJPrintingChildCtrl extends Controller
         } else {
             return [];
         }
-
     }
 
     public function checkDataPerType($details, $branch_code, $sale_type, $type, $array_key)
@@ -1293,6 +1289,4 @@ final class SJPrintingChildCtrl extends Controller
         }
         return $lot;
     }
-
 }
-

@@ -586,33 +586,33 @@ class StatementOfIncome extends Controller
 
         switch ($xacctcode) {
             case 400:
-                $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedA";
+                $loadview = "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedA";
                 break;
             case 500:
             case 501:
             case 502:
             case 503:
-                $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedB";
+                $loadview = "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedB";
                 break;
             case 600:
-                $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedC";
+                $loadview = "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedC";
                 break;
             case 700:
                 if ($acctcode != '700 460') {
-                    $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedD";
+                    $loadview = "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedD";
                 }
                 break;
             case 800:
-                $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedE";
+                $loadview = "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedE";
                 break;
             case 900:
-                $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedF";
+                $loadview = "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedF";
                 break;
             case 1000:
-                $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedG";
+                $loadview = "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedG";
                 break;
             case 1100:
-                $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedH";
+                $loadview = "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedH";
                 break;
         }
 
@@ -623,7 +623,7 @@ class StatementOfIncome extends Controller
             $array = $this->getDisarrayD($disarray, $xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 7);
         } else if ($acctcode == '700 460') {
             $array = $this->getDisarrayI($disarray, 700, $acctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
-            $loadview = "Finance.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedI";
+            $loadview = "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedI";
         }
         $footer = ['print_name' => $schedule, 'draft' => 'Run Date: ' . date('j-F Y h:i a'), 'covered_period' => 'For the period ended ' . Carbon::parse($endcutoff)->format("F d,Y")];
 
@@ -756,7 +756,7 @@ class StatementOfIncome extends Controller
         $footer["print_name"] = "Statment of Income Schedule A - Interment Income";
         $footer["covered_period"] = "";
 
-        return Pdf::loadView("Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income-scheda", ["header" => $header, "schedA" => $schedA, "schedB" => $schedB, "footer" => $footer])->setPaper('letter', 'portrait')->stream("interment_income_scheduled-A.pdf");
+        return Pdf::loadView("Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income-scheda", ["header" => $header, "schedA" => $schedA, "schedB" => $schedB, "footer" => $footer])->setPaper('letter', 'portrait')->stream("interment_income_scheduled-A.pdf");
     }
 
     public function getStatementOfIncomeData($brcode, $cutoff)
@@ -830,7 +830,7 @@ class StatementOfIncome extends Controller
         $footer["covered_period"] = "For the period ended " . Carbon::parse($header->endcutoff)->format("F d,Y");
 
         return Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income-all',
+            'Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income-all',
             ['header' => $header, "disarrayA" => $request->disarrayA ?? [], "disarrayB" => $request->disarrayB ?? [], "disarrayC" => $request->disarrayC ?? [], "disarrayD" => $request->disarrayD ?? [], "disarrayE" => $request->disarrayE ?? [], "footer" => $footer]
         )->setPaper('legal', 'landscape')->stream("incomestatement.pdf");
     }
@@ -1445,7 +1445,7 @@ class StatementOfIncome extends Controller
             // return ['header' => $head, 'body' => $disarray];
 
             $pdf = Pdf::loadView(
-                'Finance.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income',
+                'Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income',
                 ['header' => $head, 'body' => $disarray]
             )->setPaper('legal', 'landscape');
 

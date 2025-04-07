@@ -171,7 +171,7 @@ class WorkingPaperCtrl extends Controller
         }
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.workingpaper',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.workingpaper',
             ['header' => $header, 'body' => $advances]
         )->setPaper('legal', 'landscape');
 

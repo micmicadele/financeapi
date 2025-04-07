@@ -33,12 +33,12 @@ class SJPrinting3Ctrl extends Controller
         $dis_jvno = $details->jv_number = date("Y-m", strtotime($date_to)) . "-02";
 
         //report header
-        $header = (array) 
-            [
-                'title' => 'SALES JOURNAL',
-                'branch_details' => $libraries->getBranchDetails($branch_code),
-                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-            ];
+        $header = (array)
+        [
+            'title' => 'SALES JOURNAL',
+            'branch_details' => $libraries->getBranchDetails($branch_code),
+            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+        ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
@@ -114,12 +114,11 @@ class SJPrinting3Ctrl extends Controller
         }
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal',
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
             ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_3_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
-
     }
     public function checkSJHead(object $details, $branch_code)
     {
@@ -146,7 +145,6 @@ class SJPrinting3Ctrl extends Controller
                 return response()->json(['message' => "NOTICE: No data found!"], 400);
             }
         }
-
     }
 
     public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array, $list = '')
@@ -482,7 +480,6 @@ class SJPrinting3Ctrl extends Controller
                         $inst_total_sales += $new_sales;
 
                         $final_array['LOT'][$array_key][$area_name][] = $base_array;
-
                     }
                 }
             }
@@ -615,8 +612,7 @@ class SJPrinting3Ctrl extends Controller
     }
     public function getCompleteLots($details, $branch_code, $area_id, $sale_type)
     {
-        $sj_lot = SalesJournalLot::
-            where(DB::raw('CAST(areaid AS INT)'), '=', $area_id)
+        $sj_lot = SalesJournalLot::where(DB::raw('CAST(areaid AS INT)'), '=', $area_id)
             ->pluck('headuid')
             ->toArray();
 
@@ -804,7 +800,6 @@ class SJPrinting3Ctrl extends Controller
 
             $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
             $arrentry[] = ["contrec" => $inst_total_contrec, "docfee" => 0, "pcf" => 0, "sales" => $inst_total_sales, "type" => strtolower($array_key), "payfor" => "plan", "triv" => "$trivtypes"];
-
         }
     }
     public function fetchCompleteTrivantage($details, $branch_code, $sale_type, &$final_array, $list = '')
@@ -886,7 +881,6 @@ class SJPrinting3Ctrl extends Controller
 
             $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
             $arrentry[] = ["contrec" => $inst_total_contrec, "docfee" => 0, "pcf" => 0, "sales" => $inst_total_sales, "type" => strtolower($array_key), "payfor" => "plan", "triv" => "$trivtypes"];
-
         }
     }
 }

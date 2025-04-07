@@ -42,12 +42,12 @@ final class SJPrintingExpsnCtrl extends Controller
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
 
-        $header = (array) 
-            [
-                'title' => 'SALES JOURNAL',
-                'branch_details' => $libraries->getBranchDetails($branch_code),
-                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-            ];
+        $header = (array)
+        [
+            'title' => 'SALES JOURNAL',
+            'branch_details' => $libraries->getBranchDetails($branch_code),
+            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+        ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
@@ -63,7 +63,7 @@ final class SJPrintingExpsnCtrl extends Controller
 
         //-- Lots
         //-- Installment
-        $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, );
+        $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry,);
 
         //Trivantage
         //-- Installment
@@ -96,12 +96,11 @@ final class SJPrintingExpsnCtrl extends Controller
 
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal-exp',
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal-exp',
             ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_EPI_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
-
     }
     public function JVEntry($branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry)
     {
@@ -244,7 +243,6 @@ final class SJPrintingExpsnCtrl extends Controller
                 $sjentry->ccredit = $ccredit;
             }
         }
-
     }
     public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, &$arrentry, &$arrtrivplan, &$trivtypes, $list = '')
     {
@@ -286,12 +284,11 @@ final class SJPrintingExpsnCtrl extends Controller
                     continue;
                 }
 
-                //-- Plan  
+                //-- Plan
                 if ($array_key != 'COMPLETE') {
                     $plan_price = 0;
 
-                    $triv_plan_details = SalesJournalTrivantage::
-                        where('headuid', $head_uid)
+                    $triv_plan_details = SalesJournalTrivantage::where('headuid', $head_uid)
                         ->where('saletype', $sale_type)
                         ->get();
 
@@ -404,13 +401,11 @@ final class SJPrintingExpsnCtrl extends Controller
                 foreach ($arrsj as &$myrow) {
                     if ($trivtypes == "TRIVANTAGE GOLD") {
                         if (trim($myrow["acctcode"]) == "100 200-06") {
-                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
-                            ;
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);;
                         }
                     } else {
                         if (trim($myrow["acctcode"]) == "100 200-02") {
-                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
-                            ;
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);;
                         }
                     }
                     if (trim($myrow["acctcode"]) == "200 1400") {
@@ -611,7 +606,6 @@ final class SJPrintingExpsnCtrl extends Controller
                         }
                         if (!empty($sj_triv)) {
                             $results = $results->merge($sj_triv);
-
                         }
                     }
                 }
@@ -715,7 +709,7 @@ final class SJPrintingExpsnCtrl extends Controller
                             continue;
                         }
                     }
-                    //--Lots 
+                    //--Lots
 
                     $lot_details = $this->getLotDetails($area_id, $unique_id, $sale_type, $array_key);
                     if (!empty($lot_details)) {
@@ -774,7 +768,6 @@ final class SJPrintingExpsnCtrl extends Controller
                 ];
             }
         }
-
     }
     public function getLotDetails($area_id, $head_uid, $sale_type, $array_key)
     {
@@ -858,7 +851,6 @@ final class SJPrintingExpsnCtrl extends Controller
             }
         }
         return $results;
-
     }
     public function checkLotArea($branch_code, $details)
     {
@@ -916,7 +908,6 @@ final class SJPrintingExpsnCtrl extends Controller
             }
 
             return $results;
-
         } else {
             ///Complete
             $sjhead = SalesJournalHead::where('brcode', '<>', $branch_code)

@@ -40,12 +40,12 @@ final class SJPrintingEpiMotherCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array) 
-            [
-                'title' => 'SALES JOURNAL',
-                'branch_details' => $libraries->getBranchDetails($branch_code),
-                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-            ];
+        $header = (array)
+        [
+            'title' => 'SALES JOURNAL',
+            'branch_details' => $libraries->getBranchDetails($branch_code),
+            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+        ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
@@ -81,7 +81,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete');
 
         //complete list triv
-        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete', );
+        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete',);
 
         $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry);
 
@@ -94,7 +94,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
         $final_array;
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal',
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
             ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'landscape');
 
@@ -315,11 +315,10 @@ final class SJPrintingEpiMotherCtrl extends Controller
                     continue;
                 }
 
-                //-- Plan  
+                //-- Plan
                 if ($array_key != 'COMPLETE') {
                     $plan_price = 0;
-                    $triv_plan_details = SalesJournalTrivantage::
-                        where('headuid', $head_uid)
+                    $triv_plan_details = SalesJournalTrivantage::where('headuid', $head_uid)
                         ->where('saletype', $sale_type)
                         ->get();
 
@@ -376,9 +375,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
                     "triv" => $trivtypes,
                 ];
             }
-
         }
-
     }
     public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array, &$arrnolots, &$arrentry, $list = '')
     {
@@ -521,7 +518,6 @@ final class SJPrintingEpiMotherCtrl extends Controller
                                 "devcost" => $devcost,
                             ];
                         }
-
                     }
                     if ($array_key == 'COMPLETE') {
                         $arrentry[] = [
@@ -542,8 +538,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
     public function getLotsTriv($details, $branch_code, $sale_type)
     {
 
-        $sj_lot = SalesJournalLot::
-            pluck('headuid')
+        $sj_lot = SalesJournalLot::pluck('headuid')
             ->toArray();
 
 

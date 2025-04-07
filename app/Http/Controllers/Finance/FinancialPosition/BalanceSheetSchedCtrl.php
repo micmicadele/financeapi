@@ -147,7 +147,7 @@ class BalanceSheetSchedCtrl extends Controller
         ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.forwarded-balance.per-emp-forwarded-report',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.forwarded-balance.per-emp-forwarded-report',
             ['header' => $header, 'body' => $coa]
         )->setPaper('letter', 'portrait');
 
@@ -474,7 +474,7 @@ class BalanceSheetSchedCtrl extends Controller
             ];
 
             $pdf = Pdf::loadView(
-                'Finance.PrintingForms.AccountsReceivable.forwarded-balance.per-emp-forwarded-report',
+                'Finance.Gardens.PrintingForms.AccountsReceivable.forwarded-balance.per-emp-forwarded-report',
                 ['header' => $header, 'body' => $coa]
             )->setPaper('letter', 'portrait');
 

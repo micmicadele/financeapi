@@ -50,7 +50,7 @@ class CRJprinting1Ctrl extends Controller
         $data = $this->crjprint1_data($brcode, $date_from, $date_to);
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.CRJ.crj-exp',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-exp',
             ['header' => $header, 'data' => $data]
         )->setPaper('letter', 'landscape');
 

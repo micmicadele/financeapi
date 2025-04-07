@@ -39,12 +39,12 @@ final class SJPrintingMotherCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array) 
-            [
-                'title' => 'Sales Journal',
-                'branch_details' => $libraries->getBranchDetails($branch_code),
-                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-            ];
+        $header = (array)
+        [
+            'title' => 'Sales Journal',
+            'branch_details' => $libraries->getBranchDetails($branch_code),
+            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+        ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
@@ -76,7 +76,7 @@ final class SJPrintingMotherCtrl extends Controller
 
 
         //complete list lots
-        $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
+        $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete',);
         $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete');
 
         //complete list triv
@@ -94,7 +94,7 @@ final class SJPrintingMotherCtrl extends Controller
 
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal',
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
             ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'landscape');
 
@@ -121,7 +121,7 @@ final class SJPrintingMotherCtrl extends Controller
         //         if ($pedeinsert == 'yes') {
         //             if ($details->date1 == $begmonth && $details->date2 == $endmonth) {
 
-        //                 // TODO: insert fucntion 
+        //                 // TODO: insert fucntion
         //                 // SalesJournalJv::insert([
         //                 //     'jvnumber' => $dis_jvno,
         //                 //     'brcode' => branch_code,
@@ -319,7 +319,7 @@ final class SJPrintingMotherCtrl extends Controller
                 if ($pedeinsert == 'yes') {
                     if ($details->date1 == $details->beg_month && $details->date2 == $details->endmonth) {
 
-                        // insert function 
+                        // insert function
                         SalesJournalEntry::insert([
                             'brcode' => $branch_code,
                             'bookcode' => $branch_code,
@@ -333,7 +333,6 @@ final class SJPrintingMotherCtrl extends Controller
                         ]);
                         DB::commit();
                     }
-
                 }
             }
         }
@@ -487,7 +486,7 @@ final class SJPrintingMotherCtrl extends Controller
                     if ($details->date1 == $details->beg_month && $details->date2 == $details->endmonth) {
                         $dis_jvno = date("Y-m", strtotime($details->date1)) . "-02";
 
-                        // insert function 
+                        // insert function
                         SalesJournalJv::insert([
                             'jvnumber' => $dis_jvno,
                             'brcode' => $branch_code,
@@ -502,7 +501,6 @@ final class SJPrintingMotherCtrl extends Controller
                         ]);
                         DB::commit();
                     }
-
                 }
             }
         }
@@ -768,7 +766,7 @@ final class SJPrintingMotherCtrl extends Controller
             }
         }
     }
-    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, &$arrtrivplan, $list = '', )
+    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, &$arrtrivplan, $list = '',)
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 

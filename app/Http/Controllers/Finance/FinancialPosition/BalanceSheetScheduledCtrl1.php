@@ -144,7 +144,7 @@ class BalanceSheetScheduledCtrl1 extends Controller
         // ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.FinancialStatement.FinancialPosition.balsheet-schedule',
+            'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.balsheet-schedule',
             ['header' => $header, 'disacctcode' => $disacctcode, 'disarray' => $disarray, 'disarray1' => $disarray1, 'disarray2' => $disarray2, 'disarray3' => $disarray3]
         )->setPaper('letter', 'portrait');
 

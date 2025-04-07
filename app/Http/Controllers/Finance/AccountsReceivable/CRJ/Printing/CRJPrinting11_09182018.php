@@ -576,7 +576,7 @@ class CRJPrinting11_09182018 extends Controller
         // return $orsource_data;
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
             ['header' => $header, 'body' => $orsource_data, 'jv_info' => $jv_info]
         )->setPaper('folio', 'landscape');
 

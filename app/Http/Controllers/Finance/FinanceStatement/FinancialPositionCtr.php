@@ -364,7 +364,7 @@ class FinancialPositionCtr extends Controller
 
         $header = (object) ["branch_location" => $branch->BusName, "title" => "STATEMENT OF FINANCIAL POSITION", "cutoffdate" => $cutoffdate, "endcutoff" => $endcutoff, "previousyear" => $previousyear];
 
-        return Pdf::loadView('Finance.PrintingForms.FinancialStatement.FinancialPosition.AssetFinancialPosition', ["disarray1" => $disarray1, "disarray2" => $disarray2, "header" => $header])->setPaper('letter', 'landscape')->stream("bsasset.pdf");
+        return Pdf::loadView('Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.AssetFinancialPosition', ["disarray1" => $disarray1, "disarray2" => $disarray2, "header" => $header])->setPaper('letter', 'landscape')->stream("bsasset.pdf");
     }
 
     public function computeBankOverDraft($brcode, $cutoffdate, $mtotal, $acctcode)

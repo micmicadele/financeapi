@@ -965,7 +965,7 @@ class TrialBalanceCtrl extends Controller
         $footer['draft'] = 'Run Date: ';
         $footer['print_name'] = "Trial Balance";
         $footer['covered_period'] = 'Covered Period: ' . $date1 . ' - ' . $date2;
-        return Pdf::loadView('Finance.PrintingForms.FinancialStatement.TrialBalance.main-tb', ["data" => json_decode($form['data']), "header" => $header, "footer" => $footer])->setPaper("legal", "landscape")->stream("trialbalance.pdf");
+        return Pdf::loadView('Finance.Gardens.PrintingForms.FinancialStatement.TrialBalance.main-tb', ["data" => json_decode($form['data']), "header" => $header, "footer" => $footer])->setPaper("legal", "landscape")->stream("trialbalance.pdf");
     }
 
     public function EgmpcTrialBalance(Request $request)
@@ -4810,7 +4810,7 @@ class TrialBalanceCtrl extends Controller
         }
 
         $pdf = Pdf::loadView(
-            "Finance.PrintingForms.FinancialStatement.TrialBalance." . $print_form,
+            "Finance.Gardens.PrintingForms.FinancialStatement.TrialBalance." . $print_form,
             $data_to_print,
         )->setPaper('folio', 'landscape');
 

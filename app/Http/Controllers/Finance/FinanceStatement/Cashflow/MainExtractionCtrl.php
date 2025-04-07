@@ -396,7 +396,7 @@ class MainExtractionCtrl extends Controller
             }
         }
 
-        $pdf = Pdf::loadView('Finance.PrintingForms.FinancialStatement.Cashflow.finance-state-of-cashflow', ['data' => $final_arr, 'header' => $params])->setPaper('a4', 'landscape');
+        $pdf = Pdf::loadView('Finance.Gardens.PrintingForms.FinancialStatement.Cashflow.finance-state-of-cashflow', ['data' => $final_arr, 'header' => $params])->setPaper('a4', 'landscape');
         return $pdf->stream('STATEMENT_OF_CASHFLOW_' . $params->branch_code . '_' . $params->start_period . '_' . $params->end_period . ".pdf");
     }
 
