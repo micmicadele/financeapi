@@ -110,7 +110,8 @@ class OutstandingBalanceCtrl extends Controller
         $body = array();
 
         $branch_details = $libraries->getBranchDetails(trim($brcode));
-        $account_details = $libraries->getAccountDetails(trim($acctcode));
+
+        $account_details = $libraries->getAccountDetails(trim($acctcode))->getData();;
 
         $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $month, 'yr' => $year]);
 
@@ -119,7 +120,7 @@ class OutstandingBalanceCtrl extends Controller
             'branch_location' => $branch_details->BrLoc,
             'branch_address' => $branch_details->BrAddress,
             'acctcode' => trim($acctcode),
-            'account_name' => trim($account_details->acctname),
+            'account_name' => trim($account_details->acctname ? $account_details->acctname : ''),
             'cutoff' => $date_periods->end_period,
         ];
 
@@ -193,12 +194,13 @@ class OutstandingBalanceCtrl extends Controller
         $libraries = new LibrariesCtrl();
 
         $branch_details = $libraries->getBranchDetails(trim($brcode));
+
         $ledger_data = AdvancesLedgerNameList::select(DB::raw('RTRIM(disname) as disname'))
             ->where('empid', '=', trim($empid))
             ->where('tin', '=', trim($tin))
             ->first();
 
-        $account_details = $libraries->getAccountDetails(trim($acctcode));
+        $account_details = $libraries->getAccountDetails(trim($acctcode))->getData();;
 
 
         $header = (object) [
@@ -208,7 +210,7 @@ class OutstandingBalanceCtrl extends Controller
             'branch_location' => $branch_details->BrLoc,
             'branch_address' => $branch_details->BrAddress,
             'acctcode' => trim($acctcode),
-            'account_name' => trim($account_details->acctname),
+            'account_name' => trim($account_details->acctname ? $account_details->acctname : ''),
             'name' => trim($ledger_data->disname),
             'cutoff' => $month,
         ];
