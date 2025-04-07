@@ -27,25 +27,15 @@ class CRJPrinting2Ctrl extends Controller
 
         $myid = trim($wc_empid);
         $mybr = trim($wc_brcode);
-        $brname = "";
-        $braddr = "";
-        $otherbrname = "";
         $crjdata =
             $newcoa = array();
         $granddr = 0;
         $grandcr = 0;
-        $total_vat_disc = 0;
-        $total_vat_plan = 0;
 
         $jvno = date("Y-m", strtotime($start_period));
 
         $repyear = date("Y", strtotime($end_period));
         $curyear = date("Y");
-
-        $totalgprlot = 0;
-        $totalgprplan = 0;
-        $totaloutput = 0;
-        $totaldiscount = 0;
 
         $crj_details = CRJHead::select(
             'uid',
@@ -91,22 +81,25 @@ class CRJPrinting2Ctrl extends Controller
         }
 
         // ACCOUNT CODES
-        $coa = CRJSundries::select('acctcode')
+        $coa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->where('fin_tbl_crjsundries.brcode', '=', $brcode)
+            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
-            ->orderBy('acctcode')
+            ->where('fin_tbl_crjsundries.brcode', '=', $brcode)
+            ->orderBy('fin_tbl_crjsundries.acctcode')
             ->distinct()
             ->get();
 
+        if (count($coa) <= 0) {
+            return response()->json(['message' => 'Account Codes is not found.'], 400);
+        }
+
         foreach ($coa as $row) {
             $acctcode = $row['acctcode'];
-            $acctname = "";
+            $acctname = $row['acctname'];
 
-            $lbcoa = LBCoa::select('acctname')->where('acctcode', $acctcode)->first();
-
-            $acctname = is_null($lbcoa->acctname) ? "" :
-                trim(str_replace("Ñ", "N", $lbcoa->acctname));
+            $acctname = is_null($acctname) ? "" :
+                trim(str_replace("Ñ", "N", $acctname));
             $acctname = str_replace("'", "`", $acctname);
             $acctname = str_replace("/", "|", $acctname);
 
@@ -128,6 +121,7 @@ class CRJPrinting2Ctrl extends Controller
             ->get();
 
         if (count($gpr) <= 0) {
+            return response()->json(['message' => 'Area Gross Profit is not found.'], 400);
         }
 
         $bookcode = $gpr[0]->bookcode;
@@ -154,11 +148,11 @@ class CRJPrinting2Ctrl extends Controller
             $detailcr = 0;
 
             foreach ($crj_details as $details) {
-                $orsource = $row["orsource"];
-                $ornumber = $row["ornumber"];
-                $payee = str_replace("`", "'", ucwords(strtolower($row["payee"])));
-                $headuid = $row["uid"];
-                $orstatus = $row["orstatus"];
+                $orsource = $details["orsource"];
+                $ornumber = $details["ornumber"];
+                $payee = str_replace("`", "'", ucwords(strtolower($details["payee"])));
+                $headuid = $details["uid"];
+                $orstatus = $details["orstatus"];
 
                 $or_details = CRJHead::where('brcode', '=', $brcode)
                     ->where('orsource', '=', $orsource)
@@ -483,7 +477,7 @@ class CRJPrinting2Ctrl extends Controller
         ];
 
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
             ['header' => $header, 'body' => [], 'jv_info' => []]
         )->setPaper('folio', 'landscape');
 

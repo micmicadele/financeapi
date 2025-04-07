@@ -22,4 +22,5 @@ class CRJjvEntry extends Model
         'expansion',
     ];
     protected $connection = 'tfinance';
+    public $timestamps = false;
 }
