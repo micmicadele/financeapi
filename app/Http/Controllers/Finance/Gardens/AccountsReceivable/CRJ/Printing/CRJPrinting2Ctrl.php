@@ -12,6 +12,7 @@ use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\LBBranch;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
 class CRJPrinting2Ctrl extends Controller
@@ -21,31 +22,20 @@ class CRJPrinting2Ctrl extends Controller
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
-        // TODO: SAN GALING ANG WC EMPID AND BRCODE?
         $wc_empid = "";
         $wc_brcode = "";
 
         $myid = trim($wc_empid);
         $mybr = trim($wc_brcode);
-        $brname = "";
-        $braddr = "";
-        $otherbrname = "";
         $crjdata =
             $newcoa = array();
         $granddr = 0;
         $grandcr = 0;
-        $total_vat_disc = 0;
-        $total_vat_plan = 0;
 
         $jvno = date("Y-m", strtotime($start_period));
 
         $repyear = date("Y", strtotime($end_period));
         $curyear = date("Y");
-
-        $totalgprlot = 0;
-        $totalgprplan = 0;
-        $totaloutput = 0;
-        $totaldiscount = 0;
 
         $crj_details = CRJHead::select(
             'uid',
@@ -91,22 +81,25 @@ class CRJPrinting2Ctrl extends Controller
         }
 
         // ACCOUNT CODES
-        $coa = CRJSundries::select('acctcode')
+        $coa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->where('fin_tbl_crjsundries.brcode', '=', $brcode)
+            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
-            ->orderBy('acctcode')
+            ->where('fin_tbl_crjsundries.brcode', '=', $brcode)
+            ->orderBy('fin_tbl_crjsundries.acctcode')
             ->distinct()
             ->get();
 
+        if (count($coa) <= 0) {
+            return response()->json(['message' => 'Account Codes is not found.'], 400);
+        }
+
         foreach ($coa as $row) {
             $acctcode = $row['acctcode'];
-            $acctname = "";
+            $acctname = $row['acctname'];
 
-            $lbcoa = LBCoa::select('acctname')->where('acctcode', $acctcode)->first();
-
-            $acctname = is_null($lbcoa->acctname) ? "" :
-                trim(str_replace("Ñ", "N", $lbcoa->acctname));
+            $acctname = is_null($acctname) ? "" :
+                trim(str_replace("Ñ", "N", $acctname));
             $acctname = str_replace("'", "`", $acctname);
             $acctname = str_replace("/", "|", $acctname);
 
@@ -128,6 +121,7 @@ class CRJPrinting2Ctrl extends Controller
             ->get();
 
         if (count($gpr) <= 0) {
+            return response()->json(['message' => 'Area Gross Profit is not found.'], 400);
         }
 
         $bookcode = $gpr[0]->bookcode;
@@ -154,11 +148,11 @@ class CRJPrinting2Ctrl extends Controller
             $detailcr = 0;
 
             foreach ($crj_details as $details) {
-                $orsource = $row["orsource"];
-                $ornumber = $row["ornumber"];
-                $payee = str_replace("`", "'", ucwords(strtolower($row["payee"])));
-                $headuid = $row["uid"];
-                $orstatus = $row["orstatus"];
+                $orsource = $details["orsource"];
+                $ornumber = $details["ornumber"];
+                $payee = str_replace("`", "'", ucwords(strtolower($details["payee"])));
+                $headuid = $details["uid"];
+                $orstatus = $details["orstatus"];
 
                 $or_details = CRJHead::where('brcode', '=', $brcode)
                     ->where('orsource', '=', $orsource)
@@ -266,29 +260,30 @@ class CRJPrinting2Ctrl extends Controller
                         }
                     }
                 }
-            }
-            $data = [
-                "brcode" => $brcode,
-                "orsrc" => $orsource,
-                "ordate" => $ordate,
-                "ornum" => $ornumber,
-                "contnum" => $contnumber,
-                "payee" => $payee,
-                "amount" => $amount,
-                "paytype" => $coltype,
-                "principal" => $principal,
-                "interest" => $interest,
-                "acctcode" => $acctcode,
-                "debit" => $debit,
-                "credit" => $credit,
-                "uid" => $headuid,
-                "orstatus" => $orstatus,
-                "intvat" => $intvat,
-                "sunvat" => $sunvat,
-                "cntype" => $cntype
-            ];
 
-            array_push($crjdata, $data);
+                $data = [
+                    "brcode" => $brcode,
+                    "orsrc" => $orsource,
+                    "ordate" => $ordate,
+                    "ornum" => $ornumber,
+                    "contnum" => $contnumber,
+                    "payee" => $payee,
+                    "amount" => $amount,
+                    "paytype" => $coltype,
+                    "principal" => $principal,
+                    "interest" => $interest,
+                    "acctcode" => $acctcode,
+                    "debit" => $debit,
+                    "credit" => $credit,
+                    "uid" => $headuid,
+                    "orstatus" => $orstatus,
+                    "intvat" => $intvat,
+                    "sunvat" => $sunvat,
+                    "cntype" => $cntype
+                ];
+
+                array_push($crjdata, $data);
+            }
         }
 
         $orsrcs = array_unique(array_map(function ($i) {
@@ -304,7 +299,7 @@ class CRJPrinting2Ctrl extends Controller
                 ->first();
 
             if (!empty($source_name)) {
-                $dis_srcname = is_null($source_name->sourcename["sourcename"]) ? "" :
+                $dis_srcname = is_null($source_name->sourcename) ? "" :
                     strtoupper(trim($source_name->sourcename));
             }
 
@@ -430,6 +425,7 @@ class CRJPrinting2Ctrl extends Controller
             }
 
             $acde = array();
+            $accounts = array();
 
             foreach ($newcoa as $key => $row) {
                 $acde[$key] = $row["acctcode"];
@@ -460,7 +456,6 @@ class CRJPrinting2Ctrl extends Controller
 
             // SUMMARY HHERE
             $totaldr1 = $totalcr1 = $totaldr2 = $totalcr2 = $totaldr3 = $totalcr3 = $totaldr4 = $totalcr4 = 0;
-            // TODO:
             $contyear = date("Y");
 
             if ($mybr != "xxx") {
@@ -472,6 +467,22 @@ class CRJPrinting2Ctrl extends Controller
                 $this->groosProfitComputationPlus($brcode, $areaid, $repyear, $contyear, $dis_source, $start_period, $end_period);
             }
         }
+
+        $header = [
+            'draft' => '',
+            'title' => 'CASH RECEIPT JOURNAL',
+            'print_name' => 'CASH RECEIPT JOURNAL',
+            'branch_details' => $branch_details['branch_name'],
+            'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
+            'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
+        ];
+
+        $pdf = Pdf::loadView(
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
+            ['header' => $header, 'body' => [], 'jv_info' => []]
+        )->setPaper('folio', 'landscape');
+
+        return $pdf->stream('CRJ-LOTS_' . $end_period . ".pdf");
     }
 
     public function grossProfitComputationLot($brcode, $areaid, $start_period, $end_period, $dis_source, $repyear)
@@ -539,7 +550,7 @@ class CRJPrinting2Ctrl extends Controller
                 if ($prevareaid != $areaid) {
                     $prevareaid = $areaid;
                     if ($prevorsrc != $orsrc) $prevorsrc = $orsrc;
-                    $area_details = $orsrc - $areaname;
+                    $area_details = $orsrc . '-' . $areaname;
                 }
 
                 // GPR and DevCost

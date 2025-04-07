@@ -985,12 +985,13 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
 
         $header = [
+            'title' => 'STATEMENT OF FINANCIAL POSITION ' . $draft,
             'pdf_name' => 'LIABILITIES',
             'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
             'covered_period' => $date_display1 . ' to ' . $date_display2,
-            'branch_details' => $branch_details,
+            'branch_details' => $branch_details['BrLoc'],
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
         ];
@@ -1361,16 +1362,16 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         }
 
         $header = [
+            'title' => 'STATEMENT OF FINANCIAL POSITION ' .  $draft,
             'pdf_name' => 'LIABILITIES',
             'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
             'covered_period' => $date_display1 . ' to ' . $date_display2,
-            'branch_details' => $branch_details,
+            'branch_details' => $branch_details['BrLoc'],
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
         ];
-
 
         // return [
         //     'header' => $header,
@@ -1604,12 +1605,13 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         $this->computeStockHoldersEquityFromGL($brcode, $acctcode, $date_details, $coaarray3, $disarray4, $disarray5);
 
         $header = [
+            'title' => 'STATEMENT OF FINANCIAL POSITION ' . $draft,
             'pdf_name' => 'LIABILITIES',
             'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
             'covered_period' => $date_display1 . ' to ' . $date_display2,
-            'branch_details' => $branch_details,
+            'branch_details' => $branch_details['BrLoc'],
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
         ];
@@ -1638,7 +1640,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
         $start_period = date('Y-m-1', strtotime($cutoff));
         $end_period = date('Y-m-t', strtotime($cutoff));
-        $cutoffdate = date("Y-m-d", strtotime(date("Y", strtotime($_GET['cutoffdate'])) . "-" . date("m", strtotime($_GET['cutoffdate'])) . "-1"));
+        $cutoffdate = date("Y-m-d", strtotime(date("Y", strtotime($cutoff)) . "-" . date("m", strtotime($cutoff)) . "-1"));
         $nextcutoffdate = date('Y-m-d', strtotime('+1 month', strtotime($cutoffdate)));
         $enddate = date("Y-m-d", strtotime('-1 day', strtotime($nextcutoffdate)));
         $currentyear = date('Y', strtotime($cutoffdate));
@@ -1664,7 +1666,8 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             $disarray1 =
             $disarray2 =
             $disarray3 =
-            $disarray4 = array();
+            $disarray4 =
+            $disarray5 = array();
 
         $date_details = [
             'cutoffdate' => $start_period,
@@ -1673,6 +1676,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'comparative' => $comparative,
             'currentyear' => $currentyear,
             'previousyear' => $previousyear,
+            'currentmonth' => null,
         ];
 
         $branch_details = $this->getBranchDetails($brcode);
@@ -1845,12 +1849,13 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         $this->computeStockHoldersEquityFromGL($brcode, $acctcode, $date_details, $coaarray3, $disarray4, $disarray5);
 
         $header = [
+            'title' => 'STATEMENT OF FINANCIAL POSITION ' . $draft,
             'pdf_name' => 'LIABILITIES',
             'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
             'covered_period' => $date_display1 . ' to ' . $date_display2,
-            'branch_details' => $branch_details,
+            'branch_details' => $branch_details['BrLoc'],
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
         ];
