@@ -299,7 +299,7 @@ class CRJPrinting2Ctrl extends Controller
                 ->first();
 
             if (!empty($source_name)) {
-                $dis_srcname = is_null($source_name->sourcename["sourcename"]) ? "" :
+                $dis_srcname = is_null($source_name->sourcename) ? "" :
                     strtoupper(trim($source_name->sourcename));
             }
 
@@ -425,6 +425,7 @@ class CRJPrinting2Ctrl extends Controller
             }
 
             $acde = array();
+            $accounts = array();
 
             foreach ($newcoa as $key => $row) {
                 $acde[$key] = $row["acctcode"];
@@ -549,7 +550,7 @@ class CRJPrinting2Ctrl extends Controller
                 if ($prevareaid != $areaid) {
                     $prevareaid = $areaid;
                     if ($prevorsrc != $orsrc) $prevorsrc = $orsrc;
-                    $area_details = $orsrc - $areaname;
+                    $area_details = $orsrc . '-' . $areaname;
                 }
 
                 // GPR and DevCost
