@@ -957,10 +957,10 @@ class GeneralLedger extends Controller
             return response()->json(['message' => 'No data found...']);
         }
 
-        $cutoffdate = $body[0]['dateFrom'];
-        $cutoffdate2 = $body[0]['dateTo'];
-        $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
-        $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
+        $cutoffdate = date('Y-m-d', strtotime($body[0]['dateFrom']));
+        $cutoffdate2 = date('Y-m-d', strtotime($body[0]['dateTo']));
+        $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' to ' . $cutoffdate2;
+        $header['branch_details'] = $libraries->getBranchDetails($body[0]['brcode']);
 
         $pdf = PDF::loadView('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html-download', [
             'header' => $header,
@@ -976,7 +976,7 @@ class GeneralLedger extends Controller
     {
         ///Data Row
         $rowData = json_decode($request->input('rowdata'), true);
-
+        $libraries = new LibrariesCtrl();
         $brcode = $request->brcode;
         $refno = $request->refno;
         $refdoc = $request->refdoc;
@@ -987,9 +987,6 @@ class GeneralLedger extends Controller
         $brloc = $pis['BrLoc'];
         $busname = $pis['BusName'];
         $address = $pis['BrAddress'];
-        $logo_img = $pis['logo_img'];
-        $logo_size = $pis['logo_size'];
-
         if ($refdoc == 'VRB') {
             $vpfound = 'no';
             $pdf_file = $brcode . "_dv_" . $refdoc . ".pdf";
@@ -1317,8 +1314,10 @@ class GeneralLedger extends Controller
                 ->where('dvnumber', $dvnumber)
                 ->orderBy('uid')
                 ->get();
+            $header['title'] = 'DISBURSEMENT VOUCHER';
+            $header['branch_details'] = $libraries->getBranchDetails($brcode);
 
-
+            $header['cut_off_date'] = 'Cut-off Date: ' . date('Y-m-d', strtotime($request->refdate));
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-disbursement-voucher',
                 [
@@ -1440,7 +1439,7 @@ class GeneralLedger extends Controller
             }
 
             $bookdate = date('d-m-Y', strtotime($jvdvhead['bookdate']));
-            $jvdate = date('d-m-Y', strtotime($jvdvhead['jvdate']));
+            $jvdate = date('Y-m-d', strtotime($jvdvhead['jvdate']));
             $particulars = strtoupper(substr($jvdvhead['particulars'], 0, 1)) . substr($jvdvhead['particulars'], 1);
 
             $dvnumber = trim($jvdvhead['dvnumber']);
@@ -1515,7 +1514,9 @@ class GeneralLedger extends Controller
 
                 $header['brloc'] = $brloc;
             }
+            $header['branch_details'] = $libraries->getBranchDetails($brcode);
             $header['address'] = $address;
+            $header['cut_off_date'] = 'Cut-off Date: ' . $jvdate;
             $header['title'] = 'JOURNAL VOUCHER';
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-journal-voucher',
