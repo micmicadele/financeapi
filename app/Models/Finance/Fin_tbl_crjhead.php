@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Fin_tbl_crjhead extends Model
 {
     use HasFactory;
-    protected $connection = "sqlsrv";
+    protected $connection = "tfinance";
     protected $table = "fin_tbl_crjhead";
     public $timestamps = false;
 }

@@ -1980,6 +1980,8 @@ class GeneralLedger extends Controller
 
     public function viewAnnual(Request $request)
     {
+        set_time_limit(0);
+
         $libraries = new LibrariesCtrl();
         $brcode = $request->brcode;
         $year = $request->yearFrom;
