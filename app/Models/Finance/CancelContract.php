@@ -11,7 +11,6 @@ class CancelContract extends Model
 
     protected $table = 'fin_tbl_cancelContract';
     protected $connection = 'tfinance';
-    public $timestamps = false;
     public $fillable = [
         'brcode',
         'cancelDate',
@@ -21,4 +20,5 @@ class CancelContract extends Model
         'lot_bal',
         'triv_bal',
     ];
+    public $timestamps = false;
 }

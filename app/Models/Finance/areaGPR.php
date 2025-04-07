@@ -8,6 +8,23 @@ use Illuminate\Database\Eloquent\Model;
 class areaGPR extends Model
 {
     use HasFactory;
-    protected $table = 'fin_tbl_areagpr';
+
     protected $connection = 'tfinance';
+    protected $table = 'fin_tbl_areagpr';
+
+    protected $fillable = [
+        'brcode',
+        'bookcode',
+        'expansion',
+        'areaid',
+        'areaname',
+        'gpr',
+        'devcost',
+        'nyear',
+        'remarks',
+        'modifiedby',
+        'uid',
+    ];
+
+    public $timestamps = false;
 }
