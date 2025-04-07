@@ -867,14 +867,17 @@ class UGPController extends Controller
             //return $subTotals;
             $head = (object) [
                 // 'draft' => $draft,
-                'branch_location' => $BusName,
-                'date_from' => $date->start_period,
-                'date_to' => $date->end_period,
+                'branch_details' => $BusName,
+                'title'=> 'UNREALIZED GROSS PROFIT ANALYSIS',
+                'period_covered' => Carbon::parse($date->start_period)->format("m/d/Y") . ' - ' . Carbon::parse($date->end_period)->format("m/d/Y"),
             ];
+            $footer['draft'] = 'Run Date: ';
+            $footer['print_name'] = "UNREALIZED GROSS PROFIT ANALYSIS";
+            $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($date->start_period)->format("m/d/Y") . ' - ' . Carbon::parse($date->end_period)->format("m/d/Y") ;
             $pdfile = "UGP_ANALYSIS_" . date("MY", strtotime($date->start_period)) . ".pdf";
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.FinancialStatement.UGP.ugp-analysis',
-                ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals]
+                ['header' => $head, "Rows" => $addrow, "Totals" => $subTotals,'footer'=>$footer]
             )->setPaper('Folio', 'landscape');
 
             return $pdf->stream($pdfile);
