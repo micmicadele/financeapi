@@ -10,14 +10,7 @@
 
     <style>
         @page {
-            margin: 120px 20px 40px;
-            font-family: Helvetica;
-        }
-
-        header {
-            position: fixed;
-            top: -110px;
-            width: 100%;
+            margin: 5mm 20px 56px;
         }
 
         footer {
@@ -31,13 +24,12 @@
 </head>
 
 <body>
-    @include('Finance.PrintingForms.CRM.components.crm2-header-main', [
-        'header' => $header,
-    ])
     @include('Finance.components.page-footer', ['footer_remarks' => ''])
 
     @php
         // initialize
+        $page_count = 0;
+        $row_count = 0;
         $tempArName = '';
         $tempcontYear = '';
         $totalCtr = 0;
@@ -58,7 +50,15 @@
                 $disctr = !empty($myarray[$xdisarr]) ? count($myarray[$xdisarr]) : 0;
 
                 $sub_TrivBegBal = $sub_TrivCaBegBal = $sub_TrivSJ = $sub_TrivCs = $sub_TrivFp = $sub_TrivDp = $sub_TrivInst = $sub_TrivAdj = $sub_TrivCaBalAmt = $sub_TrivEndBal = 0;
+                $row_count++;
             @endphp
+
+            @if ($row_count == 0 || $page_count == 0)
+                @include('Finance.PrintingForms.CRM.components.crm2-header-main')
+                @php
+                    $page_count++;
+                @endphp
+            @endif
 
             @if ($tempArName != $xArName && $totalCtr > 0)
                 <tr>
@@ -68,9 +68,23 @@
                     </td>
                     <td>&nbsp;</td>
                 </tr>
+                @php
+                    $row_count++;
+                    if ($row_count >= 56) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $row_count = 0;
+                    }
+                @endphp
                 <tr>
                     <td colspan='13'><b>{{ $tempArName }}</b></td>
                 </tr>
+                @php
+                    $row_count++;
+                    if ($row_count >= 56) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $row_count = 0;
+                    }
+                @endphp
                 <tr>
                     <td colspan='2' width='24%'><b>GROUP AREA TOTAL</b></td>
                     <td width='6%' align='right'>{{ $t_TrivBegBal ? number_format($t_TrivBegBal, 2) : '0.00' }}
@@ -89,6 +103,13 @@
                     </td>
                     <td width='13%' align='left'>&nbsp;</td>
                 </tr>
+                @php
+                    $row_count++;
+                    if ($row_count >= 56) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $row_count = 0;
+                    }
+                @endphp
                 <tr>
                     <td colspan='2'></td>
                     <td colspan='10'>
@@ -96,14 +117,32 @@
                     </td>
                     <td>&nbsp;</td>
                 </tr>
-                <tr>
-                    <td colspan='13'>&nbsp;</td>
-                </tr>
-                <tr>
-                    <td colspan='13'>&nbsp;</td>
-                </tr>
-
                 @php
+                    $row_count++;
+                    if ($row_count >= 56) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $row_count = 0;
+                    }
+                @endphp
+                <tr>
+                    <td colspan='13'>&nbsp;</td>
+                </tr>
+                @php
+                    $row_count++;
+                    if ($row_count >= 56) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $row_count = 0;
+                    }
+                @endphp
+                <tr>
+                    <td colspan='13'>&nbsp;</td>
+                </tr>
+                @php
+                    $row_count++;
+                    if ($row_count >= 56) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $row_count = 0;
+                    }
                     $t_TrivBegBal = $t_TrivCaBegBal = $t_TrivSJ = $t_TrivCs = $t_TrivFp = $t_TrivDp = $t_TrivInst = $t_TrivAdj = $t_TrivCaBalAmt = $t_TrivEndBal = 0;
                 @endphp
             @endif
@@ -113,6 +152,13 @@
                 <tr>
                     <td colspan='13' align='left'><u><b>{{ $xArName }}</b></u></td>
                 </tr>
+                @php
+                    $row_count++;
+                    if ($row_count >= 56) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $row_count = 0;
+                    }
+                @endphp
             @endif
 
             @if ($disctr > 0)
@@ -122,6 +168,13 @@
                             {{ $xDevCost ? number_format($xDevCost, 2) : '-' }}</b>
                     </td>
                 </tr>
+                @php
+                    $row_count++;
+                    if ($row_count >= 56) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $row_count = 0;
+                    }
+                @endphp
             @endif
 
             @if (!empty($myarray[$xdisarr]))
@@ -178,6 +231,13 @@
                         $g_TrivEndBal += $xTrivEndBal;
                     @endphp
 
+                    @if ($row_count == 0)
+                        @include('Finance.PrintingForms.CRM.components.crm2-header-main')
+                        @php
+                            $page_count++;
+                        @endphp
+                    @endif
+
                     <tr>
                         <td width='12%' align='center'>{{ $xContNumber }}</td>
                         <td width='12%' align='center'>{{ $xContDate }}</td>
@@ -200,6 +260,13 @@
                         </td>
                         <td width='13%' align='left'>{{ $xContStatus }}</td>
                     </tr>
+                    @php
+                        $row_count++;
+                        if ($row_count >= 56) {
+                            echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                            $row_count = 0;
+                        }
+                    @endphp
 
                     @if ($disctr <= $ctr)
                         <tr>
@@ -209,6 +276,13 @@
                             </td>
                             <td>&nbsp;</td>
                         </tr>
+                        @php
+                            $row_count++;
+                            if ($row_count >= 56) {
+                                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                                $row_count = 0;
+                            }
+                        @endphp
                         <tr>
                             <td colspan='2'><b>SUB TOTAL</b></td>
                             <td width="6%" align='right'>
@@ -235,13 +309,32 @@
                                 {{ $sub_TrivEndBal ? number_format($sub_TrivEndBal, 2) : '0.00' }}</td>
                             <td width="7%" align='left'>&nbsp;</td>
                         </tr>
-                        <tr>
-                            <td colspan='13'>&nbsp;</td>
-                        </tr>
+                        @php
+                            $row_count++;
+                            if ($row_count >= 56) {
+                                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                                $row_count = 0;
+                            }
+                        @endphp
                         <tr>
                             <td colspan='13'>&nbsp;</td>
                         </tr>
                         @php
+                            $row_count++;
+                            if ($row_count >= 56) {
+                                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                                $row_count = 0;
+                            }
+                        @endphp
+                        <tr>
+                            <td colspan='13'>&nbsp;</td>
+                        </tr>
+                        @php
+                            $row_count++;
+                            if ($row_count >= 56) {
+                                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                                $row_count = 0;
+                            }
                             $sub_TrivBegBal = $sub_TrivCaBegBal = $sub_TrivSJ = $sub_TrivCs = $sub_TrivFp = $sub_TrivDp = $sub_TrivInst = $sub_TrivAdj = $sub_TrivCaBalAmt = $sub_TrivEndBal = 0;
                         @endphp
                     @endif
@@ -265,9 +358,23 @@
             </td>
             <td>&nbsp;</td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 56) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td colspan='13'><b>{{ $tempArName }}</b></td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 56) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td colspan='2'><b>GROUP AREA TOTAL</b></td>
             <td width="6%" align='right'>{{ $t_TrivBegBal ? number_format($t_TrivBegBal, 2) : '0' }}</td>
@@ -283,6 +390,13 @@
             <td width="7%" align='right'>{{ $t_TrivEndBal ? number_format($t_TrivEndBal, 2) : '0' }}</td>
             <td width="13%" align='left'>&nbsp;</td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 56) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td colspan='2'></td>
             <td colspan='10'>
@@ -290,12 +404,26 @@
             </td>
             <td>&nbsp;</td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 56) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td colspan='13'>&nbsp;</td>
         </tr>
         <tr>
             <td colspan='13'>&nbsp;</td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 56) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
 
         {{-- GRAND TOTAL --}}
         <tr>
@@ -314,6 +442,13 @@
             <td width="7%" align='right'>{{ $g_TrivEndBal ? number_format($g_TrivEndBal, 2) : '0.00' }}</td>
             <td width="13%" align='left'>&nbsp;</td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 56) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td colspan="2"></td>
             <td colspan="10">
@@ -321,6 +456,13 @@
             </td>
             <td>&nbsp;</td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 56) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
     </table>
 </body>
 

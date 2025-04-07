@@ -11,6 +11,10 @@
         background: #272727;
     }
 
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
     .border {
         border: solid 1px black;
     }
