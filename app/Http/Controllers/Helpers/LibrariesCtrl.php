@@ -40,14 +40,14 @@ class LibrariesCtrl extends Controller
     {
         $branch_details = LBBranch::find($br_code);
 
-        return $branch_details;
+        return $branch_details ? $branch_details : ['BrLoc' => '', 'BrAddress' => ''];
     }
 
     public function getAccountDetails(string $account_code)
     {
         $account_details = LBCoa::find($account_code);
 
-        return response()->json($account_details);
+        return response()->json($account_details ? $account_details : ['acctname' => '', 'acctcode' => '']);
     }
 
     public function getEmployee($empid)

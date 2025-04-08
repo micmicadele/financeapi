@@ -76,8 +76,8 @@ class SJPrintingCtrl extends Controller
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
-            ['headers' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'portrait');
+            ['header' => $header, 'body' => $final_array]
+        )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_1_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }

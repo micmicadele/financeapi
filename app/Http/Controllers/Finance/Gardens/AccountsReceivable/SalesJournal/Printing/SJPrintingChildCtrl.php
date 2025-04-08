@@ -46,7 +46,7 @@ class SJPrintingChildCtrl extends Controller
 
         $header = (array) 
             [
-                'title' => 'SALES JOURNAL - ORIGINAL LOTS',
+                'title' => 'SALES JOURNAL',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
@@ -81,9 +81,9 @@ class SJPrintingChildCtrl extends Controller
 
         //-- COMPLETE
         //-- Lot
-        $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete', );
-        $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
-        // return $arrjvent;
+        $this->fetchCompleteLots($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
+        $this->fetchCompleteLots($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete', );
+
         //-- COMPLETE
         //-- Trivantages
         $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete');
@@ -101,12 +101,11 @@ class SJPrintingChildCtrl extends Controller
 
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal3',
-            ['headers' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'portrait');
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal3',
+            ['header' => $header, 'body' => $final_array]
+        )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_4_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
-
     }
     public function checkSJLot($details, $branch_code)
     {
@@ -323,6 +322,7 @@ class SJPrintingChildCtrl extends Controller
             if ($debit != 0 || $credit != 0) {
 
                 if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
+                    //TODO: insert fucntion
                     // SalesJournalEntry::insert([
                     //     'brcode' => $branch_code,
                     //     'bookcode' => $branch_code,
@@ -883,7 +883,130 @@ class SJPrintingChildCtrl extends Controller
             $lot_areas = $this->checkLotArea($branch_code, $details, $sale_type, $array_key, 'lots');
 
             foreach ($lot_areas as $area) {
-                $area_id = str_pad($area->id, strlen($area->id) + 2, '0', STR_PAD_LEFT);
+                $area_id = trim($area->id);
+                $area_name = trim($area->name);
+                $inst_area_lot = 0;
+                $inst_area_contrec = 0;
+                $inst_area_docfee = 0;
+                $inst_area_pcf = 0;
+                $inst_area_sales = 0;
+
+                $inst_lots = $this->getCompleteLots($details, $branch_code, $area_id);
+
+                foreach ($inst_lots as $data) {
+                    $unique_id = $data->uid;
+                    $contract_date = substr($data->contdate, 0, 10);
+                    $contract_number = $data->contno;
+                    $buyer = trim($data->buyer);
+                    $previous_contract_number = $data->prevcn;
+                    $previous_lots = $data->prevlots == 0 ? '' : $data->prevlots;
+                    $previous_contract_price = $data->prevcp == 0 ? '' : $data->prevcp;
+                    $remarks = '';
+
+                    $base_array = (object) [
+                        'contract_date' => $contract_date,
+                        'contract_number' => $contract_number,
+                        'buyer' => $buyer,
+                        'no_of_lots' => '',
+                        'lot_price' => '',
+                        'doc_fee' => '',
+                        'pcf' => '',
+                        'sales' => '',
+                        'remarks' => '',
+                    ];
+
+                    if ($buyer == 'CANCELLED') {
+                        $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                        continue;
+                    }
+
+                    $appraisal = 0;
+                    $fromupg = "no";
+
+                    //Transaction Type If Upgraded or Transferred etc
+                    $lot_transaction_type = $this->getTransactionType($area_id, $unique_id);
+
+                    if (!empty($lot_transaction_type)) {
+                        $transaction_type = strtoupper(trim($lot_transaction_type->transtype));
+
+                        //check if upgraded or transferred
+
+                        if ($transaction_type == "UPGRADE" || $transaction_type == "UPGRADED") {
+                            $fromupg = "yes";
+                            //set appraisal
+                            $appraisal += round(floatval($lot_transaction_type->appraisal), 2);
+                            //change remarks
+                            $base_array->contract_date = '';
+                            $base_array->contract_number = $previous_contract_number;
+                            $base_array->no_of_lots = $previous_lots;
+                            $base_array->lot_price = $appraisal;
+                            $base_array->remarks = $transaction_type;
+
+                            $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                        }
+
+                        if ($transaction_type == "TRANSFER" || $transaction_type == "DOWNGRADE" || $transaction_type == "REINSTATE") {
+                            //change remarks
+                            $base_array->remarks = $transaction_type;
+
+                            $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                            continue;
+                        }
+                    }
+
+                    //--Lots
+                    $lot_details = $this->getCompleteLotDetails($area_id, $unique_id, $sale_type);
+                    if (!empty($lot_details)) {
+
+                        $no_of_lots = intval($lot_details->no_of_lots);
+                        $contract_price = round(floatval($lot_details->total_amount), 2);
+                        $document_fee = round(floatval($lot_details->document_fee), 2);
+                        $perpetual_care_fee = round(floatval($lot_details->perpetual_care_fee), 2);
+
+                        if ($base_array->remarks != '') {
+                            $no_of_lots -= $previous_lots;
+                            $contract_price -= $previous_contract_price + $appraisal;
+                            $perpetual_care_fee = round($contract_price * 0.1, 2);
+                        }
+
+                        $new_sales = ($contract_price - $perpetual_care_fee) + $document_fee;
+
+                        $base_array->no_of_lots = $no_of_lots;
+                        $base_array->lot_price = $contract_price;
+                        $base_array->doc_fee = $document_fee;
+                        $base_array->pcf = $perpetual_care_fee;
+                        $base_array->sales = $new_sales;
+
+
+                        $inst_total_lot += $no_of_lots;
+                        $inst_total_contrec += $contract_price;
+                        $inst_total_docfee += $document_fee;
+                        $inst_total_pcf += $perpetual_care_fee;
+                        $inst_total_sales += $new_sales;
+
+                        $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                    }
+                }
+            }
+        }
+    }
+    public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array, &$arrnolots, &$arrentry, $list = '')
+    {
+        $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
+
+        $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots', $array_key);
+
+        if (!empty($lots_installment)) {
+            $inst_total_lot = 0;
+            $inst_total_contrec = 0;
+            $inst_total_docfee = 0;
+            $inst_total_pcf = 0;
+            $inst_total_sales = 0;
+
+            //-- Per Area
+            $lot_areas = $this->checkLotArea($branch_code, $details, $sale_type, $array_key, 'lots');
+            foreach ($lot_areas as $area) {
+                $area_id = trim($area->id);
                 $area_name = trim($area->name);
                 $nyear = date("Y", strtotime($details->date1));
                 $inst_area_lot = 0;
@@ -1073,7 +1196,6 @@ class SJPrintingChildCtrl extends Controller
                 $arrentry[] = array("contrec" => $inst_total_contrec, "docfee" => $inst_total_docfee, "pcf" => $inst_total_pcf, "sales" => $inst_total_sales, "type" => $saletype, "payfor" => "lot", "triv" => "");
             }
         }
-
     }
     public function getLotDetails($area_id, $head_uid, $sale_type)
     {
@@ -1188,7 +1310,6 @@ class SJPrintingChildCtrl extends Controller
         } else {
             return [];
         }
-
     }
     public function checkDataPerType($details, $branch_code, $sale_type, $type, $list)
     {
@@ -1305,5 +1426,4 @@ class SJPrintingChildCtrl extends Controller
         }
         return $lot;
     }
-
 }

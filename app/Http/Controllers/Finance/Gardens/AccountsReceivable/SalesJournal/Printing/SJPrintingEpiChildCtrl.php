@@ -44,7 +44,7 @@ class SJPrintingEpiChildCtrl extends Controller
         //report header
         $header = (array) 
             [
-                'title' => 'SALES JOURNAL - EPI',
+                'title' => 'SALES JOURNAL',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
@@ -93,12 +93,11 @@ class SJPrintingEpiChildCtrl extends Controller
         // $final_array;
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal',
-            ['headers' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'portrait');
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
+            ['header' => $header, 'body' => $final_array]
+        )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_EPI_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
-
     }
     public function JVEntry($details, $branch_code, $sale_type, $arr_jv, $arrnolots, $arrtrivplan, $arrentry)
     {
@@ -386,8 +385,7 @@ class SJPrintingEpiChildCtrl extends Controller
     public function getLotsTriv($details, $branch_code, $sale_type)
     {
 
-        $sj_lot = SalesJournalLot::
-            pluck('headuid')
+        $sj_lot = SalesJournalLot::pluck('headuid')
             ->toArray();
 
         $chunkSize = 2000;

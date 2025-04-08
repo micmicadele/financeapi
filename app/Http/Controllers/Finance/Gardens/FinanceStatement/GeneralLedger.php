@@ -620,9 +620,8 @@ class GeneralLedger extends Controller
 
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
         $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
-        $header['title'] = 'GENERAL LEDGER BALANCE';
-        //  return $header;
-        return view('Finance.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
+        // return  $header;
+        return view('Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
             'header' => $header,
             'body' => $final_array,
             'download' => 'false'
@@ -1985,6 +1984,8 @@ class GeneralLedger extends Controller
 
     public function viewAnnual(Request $request)
     {
+        set_time_limit(0);
+
         $libraries = new LibrariesCtrl();
         $brcode = $request->brcode;
         $year = $request->yearFrom;

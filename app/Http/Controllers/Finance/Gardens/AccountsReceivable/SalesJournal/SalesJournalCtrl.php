@@ -203,32 +203,11 @@ class SalesJournalCtrl extends Controller
                     continue;
                 }
                 //--OP
-                $rsop = TopModified::select(
-                    'totalamount',
-                    'atneed',
-                    'spotcash as cashsale',
-                    'promoamt as discount',
-                    DB::raw('(contprice - trivantage )as contractprice'),
-                    'saleid',
-                    'terms',
-                    'mi as amortization',
-                    DB::raw('TotalDocFee as docfee'),
-                    'tab1.transsale',
-                    'tab1.interestrate',
-                    'tab1.remarks as prevcn',
-                    'tab1.jl'
-                )
-                    ->leftJoin(
-                        DB::raw('(SELECT transsale, opnumber, tslhead.interestrate, tslhead.remarks, tPNPA.jl FROM tslhead LEFT JOIN tPNPA ON tslhead.contractnumber = tPNPA.contractnumber) as tab1'),
-                        'tOP_Modified.opnumber',
-                        '=',
-                        'tab1.opnumber'
-                    )
-                    ->where('tOP_Modified.opnumber', $op_number)
-                    ->first();
-
-                if (!$rsop) {
-                    $rsop = OrderPayment::select(
+                $rsop = DB::connection($database)
+                    ->table('top_modified')
+                    ->select(
+                        DB::raw('contractprice - trivantage as contractprice'),
+                        DB::raw('(TotalDocFee) as docfee'),
                         'totalamount',
                         'atneed',
                         'cashsale',
@@ -243,351 +222,463 @@ class SalesJournalCtrl extends Controller
                         'tab1.remarks as prevcn',
                         'tab1.jl'
                     )
-                        ->leftJoin(
-                            DB::raw('(SELECT transsale, opnumber, tslhead.interestrate, tslhead.remarks, tpnpa.jl
+                    ->leftJoin(
+                        DB::raw('(SELECT transsale, opnumber, tslhead.interestrate, tslhead.remarks, tpnpa.jl
                                       FROM tslhead
                                       LEFT JOIN tpnpa ON tslhead.contractnumber = tpnpa.contractnumber) as tab1'),
-                            'tOrderPayment.opnumber',
-                            '=',
-                            'tab1.opnumber'
-                        )
-                        ->where('tOrderPayment.opnumber', $op_number)
-                        ->first();
-                }
-                if (!$rsop) {
-                    $rsop = PNPA::select(
-                        'tPNPA.ContractPrice as totalamount',
-                        'tPNPA.Cancelled as atneed',
-                        'tPNPA.Cancelled as cashsale',
-                        'tPNPA.Cancelled as discount',
-                        'tPNPA.ContractPrice as contractprice',
-                        'tPNPA.Printed as saleid',
-                        'tPNPA.Cancelled as terms',
-                        'tPNPA.Cancelled as amortization',
-                        'tPNPA.Cancelled as docfee',
-                        'tSlHead.TransSale as transsale',
-                        'tSlHead.InterestRate as interestrate',
-                        'tSlHead.remarks as prevcn',
-                        'tPNPA.jl'
+                        'tOrderPayment.opnumber',
+                        '=',
+                        'tab1.opnumber'
                     )
-                        ->leftJoin('tSlHead', 'tSlHead.ContractNumber', '=', 'tPNPA.ContractNumber')
-                        ->where('tPNPA.OPNumber', $op_number)
-                        ->first();
-                }
+                    ->where('tOrderPayment.opnumber', $op_number)
+                    ->first();
+            }
+            if (!$rsop) {
+                $rsop = PNPA::select(
+                    'tPNPA.ContractPrice as totalamount',
+                    'tPNPA.Cancelled as atneed',
+                    'tPNPA.Cancelled as cashsale',
+                    'tPNPA.Cancelled as discount',
+                    'tPNPA.ContractPrice as contractprice',
+                    'tPNPA.Printed as saleid',
+                    'tPNPA.Cancelled as terms',
+                    'tPNPA.Cancelled as amortization',
+                    'tPNPA.Cancelled as docfee',
+                    'tSlHead.TransSale as transsale',
+                    'tSlHead.InterestRate as interestrate',
+                    'tSlHead.remarks as prevcn',
+                    'tPNPA.jl'
+                )
+                    ->leftJoin('tSlHead', 'tSlHead.ContractNumber', '=', 'tPNPA.ContractNumber')
+                    ->where('tPNPA.OPNumber', $op_number)
+                    ->first();
+            }
 
-                if ($rsop) {
-                    $appinc = 0;
-                    $totalamt = round(floatval($rsop->totalamount ?? 0), 2);
-                    $atneed = round(floatval($rsop->atneed ?? 0), 2);
-                    $cash = round(floatval($rsop->cashsale ?? 0), 2);
-                    $trans = $rsop->transsale ? strtoupper(trim($rsop->transsale)) : '';
-                    $jl = intval($rsop->jl ?? 0);
-                    $jlamt = 0;
-                    $prevcn = trim($rsop->prevcn ?? '');
-                    $prevcp = 0;
-                    $prevlots = 0;
-                    $contprice = round(floatval($rsop->contractprice ?? 0), 2);
-                    $saleid = intval($rsop->saleid ?? 0);
-                    $terms = intval($rsop->terms ?? 0);
-                    $mi = round(floatval($rsop->amortization ?? 0), 2);
-                    $intrate = isset($rsop->interestrate) ? intval(str_replace("%", "", $rsop->interestrate)) / 100 : 0;
-                    $docfee = ceil(round(floatval($rsop->docfee ?? 0), 2));
-                    ///Note For Testing only
-                    // if ($buyers_code === '004-020537') {
-                    // $docfee = 4000;
-                    // }
-                    $netprice = $contprice - $docfee;
-                    $dis_pcf = round($netprice * 0.1, 2);
-                    $dis_vat = $netprice - round($netprice / 1.12, 2);
-                    $dis_sales = $contprice - $dis_pcf;
+            if ($rsop) {
+                $appinc = 0;
+                $totalamt = round(floatval($rsop->totalamount ?? 0), 2);
+                $atneed = round(floatval($rsop->atneed ?? 0), 2);
+                $cash = round(floatval($rsop->cashsale ?? 0), 2);
+                $trans = $rsop->transsale ? strtoupper(trim($rsop->transsale)) : '';
+                $jl = intval($rsop->jl ?? 0);
+                $jlamt = 0;
+                $prevcn = trim($rsop->prevcn ?? '');
+                $prevcp = 0;
+                $prevlots = 0;
+                $contprice = round(floatval($rsop->contractprice ?? 0), 2);
+                $saleid = intval($rsop->saleid ?? 0);
+                $terms = intval($rsop->terms ?? 0);
+                $mi = round(floatval($rsop->amortization ?? 0), 2);
+                $intrate = isset($rsop->interestrate) ? intval(str_replace("%", "", $rsop->interestrate)) / 100 : 0;
+                $docfee = ceil(round(floatval($rsop->docfee ?? 0), 2));
+                ///Note For Testing only
+                // if ($buyers_code === '004-020537') {
+                // $docfee = 4000;
+                // }
+                $netprice = $contprice - $docfee;
+                $dis_pcf = round($netprice * 0.1, 2);
+                $dis_vat = $netprice - round($netprice / 1.12, 2);
+                $dis_sales = $contprice - $dis_pcf;
 
-                    $rsjl = JuansLife::where('contract', $contract_number)
-                        ->first();
+                $rsjl = JuansLife::where('contract', $contract_number)
+                    ->first();
 
-                    $jl = $rsjl ? 1 : 0;
+                $jl = $rsjl ? 1 : 0;
 
-                    if ($trans == "UPGRADE" || $trans == "UPGRADED") {
-                        if ($prevcn != "") {
+                if ($trans == "UPGRADE" || $trans == "UPGRADED") {
+                    if ($prevcn != "") {
 
-                            $rsprevcn = SLHead::select('contractprice')
-                                ->where('contractnumber', $prevcn)->first();
-                            $prevcp = $rsprevcn ? round($rsprevcn->contractprice, 2) : 0;
+                        $rsprevcn = SLHead::select('contractprice')
+                            ->where('contractnumber', $prevcn)->first();
+                        $prevcp = $rsprevcn ? round($rsprevcn->contractprice, 2) : 0;
 
-                            $rsprevcn = SlLots::select('lots')
-                                ->where('contractnumber', $prevcn)->first();
+                        $rsprevcn = SlLots::select('lots')
+                            ->where('contractnumber', $prevcn)->first();
 
-                            if ($rsprevcn) {
-                                $dislots = $rsprevcn->lots ?? "1";
-                                $dislotsarray = explode("-", $dislots);
-                                $prevlots = count($dislotsarray) > 1 ? intval($dislotsarray[1]) - intval($dislotsarray[0]) : 1;
-                            } else {
-                                $prevlots = 1;
-                            }
+                        if ($rsprevcn) {
+                            $dislots = $rsprevcn->lots ?? "1";
+                            $dislotsarray = explode("-", $dislots);
+                            $prevlots = count($dislotsarray) > 1 ? intval($dislotsarray[1]) - intval($dislotsarray[0]) : 1;
+                        } else {
+                            $prevlots = 1;
+                        }
 
-                            //--Appraisal increase
-                            $prev_lot_from_buy_body = PNPA::pluck('buyerscode')
-                                ->where('contractnumber', $prevcn)
-                                ->toArray();
+                        //--Appraisal increase
+                        $prev_lot_from_buy_body = PNPA::pluck('buyerscode')
+                            ->where('contractnumber', $prevcn)
+                            ->toArray();
 
-                            $previousLots = LotBuyBody::select('lotid', 'totalprice')
-                                ->whereIn('buyerscode', $prev_lot_from_buy_body)
-                                ->get();
+                        $previousLots = LotBuyBody::select('lotid', 'totalprice')
+                            ->whereIn('buyerscode', $prev_lot_from_buy_body)
+                            ->get();
 
-                            if ($previousLots) {
-                                foreach ($previousLots->lots as $plot) {
-                                    $dis_lotid = $plot->lotid;
-                                    $dis_tprice = $plot->totalprice;
-                                    $dis_nprice = 0;
+                        if ($previousLots) {
+                            foreach ($previousLots->lots as $plot) {
+                                $dis_lotid = $plot->lotid;
+                                $dis_tprice = $plot->totalprice;
+                                $dis_nprice = 0;
 
-                                    $lot = Lots::selectRaw('(lotend - lotstart + 1) as nolots, blk, areaid, sectid, lotclass')
-                                        ->where('lotid', $dis_lotid)
+                                $lot = Lots::selectRaw('(lotend - lotstart + 1) as nolots, blk, areaid, sectid, lotclass')
+                                    ->where('lotid', $dis_lotid)
+                                    ->first();
+
+                                if ($lot) {
+                                    $dis_nolots = $lot->nolots;
+                                    $dis_blk = $lot->blk;
+                                    $dis_area = $lot->areaid;
+                                    $dis_sect = $lot->sectid;
+                                    $dis_class = $lot->lotclass;
+                                    $dis_perlot = 0;
+
+                                    $lotPrice = LotPrice::where('areaid', $dis_area)
+                                        ->where('sectid', $dis_sect)
+                                        ->where(function ($query) use ($dis_blk) {
+                                            $query->where('blk', $dis_blk)->orWhere('blk', 'ALL');
+                                        })
+                                        ->where('lotclass', $dis_class)
+                                        ->orderBy('blk')
                                         ->first();
 
-                                    if ($lot) {
-                                        $dis_nolots = $lot->nolots;
-                                        $dis_blk = $lot->blk;
-                                        $dis_area = $lot->areaid;
-                                        $dis_sect = $lot->sectid;
-                                        $dis_class = $lot->lotclass;
-                                        $dis_perlot = 0;
-
-                                        $lotPrice = LotPrice::where('areaid', $dis_area)
-                                            ->where('sectid', $dis_sect)
-                                            ->where(function ($query) use ($dis_blk) {
-                                                $query->where('blk', $dis_blk)->orWhere('blk', 'ALL');
-                                            })
-                                            ->where('lotclass', $dis_class)
-                                            ->orderBy('blk')
-                                            ->first();
-
-                                        if ($lotPrice) {
-                                            $dis_perlot = $lotPrice->perlot;
-                                            $dis_nprice += $dis_nolots * $dis_perlot;
-                                        }
+                                    if ($lotPrice) {
+                                        $dis_perlot = $lotPrice->perlot;
+                                        $dis_nprice += $dis_nolots * $dis_perlot;
                                     }
+                                }
 
-                                    $old_lot_llp = round($dis_tprice * 0.78, 2);
-                                    $new_lot_llp = round($dis_nprice * 0.78, 2);
-                                    $diff1 = $new_lot_llp - $old_lot_llp;
+                                $old_lot_llp = round($dis_tprice * 0.78, 2);
+                                $new_lot_llp = round($dis_nprice * 0.78, 2);
+                                $diff1 = $new_lot_llp - $old_lot_llp;
 
-                                    if ($diff1 > 0) {
-                                        $appinc += round($diff1 * 0.5, 2);
-                                    }
+                                if ($diff1 > 0) {
+                                    $appinc += round($diff1 * 0.5, 2);
                                 }
                             }
                         }
                     }
+                }
 
-                    if ($jl == 1) {
-                        $jlamt = 60;
+                if ($jl == 1) {
+                    $jlamt = 60;
+                }
+
+                SalesJournalHead::where('uid', $head_uid)->update([
+                    'term' => $terms,
+                    'intrate' => $intrate,
+                    'instamt' => $mi,
+                    'juanslife' => $jlamt,
+                    'prevcn' => $prevcn,
+                    'prevcp' => $prevcp,
+                    'prevlots' => $prevlots,
+                    'epi' => $epi,
+                ]);
+
+                $dis_sales -= $appinc;
+                $netprice += $addtolot;
+
+                $rs_fp = SlBody::where('ContractNumber', $contract_number)
+                    ->where('RunBal', 0)
+                    ->whereBetween(DB::raw('CAST(RefDate AS DATE)'), [$details['date1'], $details['date2']])
+                    ->orderByDesc('UniqueId')
+                    ->select('acctcode', 'debit')
+                    ->first();
+
+                if (!empty($rs_fp) && $saleid == 2) {
+                    $acde_1 = preg_split('/\r/', $rs_fp->acctcode);
+                    $dr_1 = preg_split('/\r/', $rs_fp->debit);
+                    $cashdiscount = 0;
+
+                    for ($i = 0; $i < count($acde_1); $i++) {
+                        $tmpacde = trim($acde_1[$i]);
+                        if ($tmpacde == "502 210") {
+                            $cashdiscount = round(floatval(str_replace(",", "", $dr_1[$i])), 2);
+                            break;
+                        }
                     }
 
-                    SalesJournalHead::where('uid', $head_uid)->update([
-                        'term' => $terms,
-                        'intrate' => $intrate,
-                        'instamt' => $mi,
-                        'juanslife' => $jlamt,
-                        'prevcn' => $prevcn,
-                        'prevcp' => $prevcp,
-                        'prevlots' => $prevlots,
-                        'epi' => $epi,
-                    ]);
+                    $netprice -= $cashdiscount;
+                    $dis_pcf = round($netprice * 0.1, 2);
+                    $dis_vat = $netprice - round($netprice / 1.12, 2);
+                    $dis_sales = $netprice - $dis_pcf;
 
                     $dis_sales -= $appinc;
                     $netprice += $addtolot;
 
-                    $rs_fp = SlBody::where('ContractNumber', $contract_number)
-                        ->where('RunBal', 0)
-                        ->whereBetween(DB::raw('CAST(RefDate AS DATE)'), [$details['date1'], $details['date2']])
-                        ->orderByDesc('UniqueId')
-                        ->select('acctcode', 'debit')
-                        ->first();
+                    SalesJournalLot::where('headuid', $head_uid)->update([
+                        'saletype' => 1,
+                        'amount' => $netprice,
+                        'pcf' => $dis_pcf,
+                        'docfee' => $docfee,
+                        'markup' => 0,
+                        'vat' => $dis_vat,
+                        'sales' => $dis_sales,
+                        'transtype' => $trans,
+                        'appraisal' => $appinc,
+                    ]);
 
-                    if (!empty($rs_fp) && $saleid == 2) {
-                        $acde_1 = preg_split('/\r/', $rs_fp->acctcode);
-                        $dr_1 = preg_split('/\r/', $rs_fp->debit);
-                        $cashdiscount = 0;
-
-                        for ($i = 0; $i < count($acde_1); $i++) {
-                            $tmpacde = trim($acde_1[$i]);
-                            if ($tmpacde == "502 210") {
-                                $cashdiscount = round(floatval(str_replace(",", "", $dr_1[$i])), 2);
-                                break;
-                            }
-                        }
-
-                        $netprice -= $cashdiscount;
-                        $dis_pcf = round($netprice * 0.1, 2);
-                        $dis_vat = $netprice - round($netprice / 1.12, 2);
-                        $dis_sales = $netprice - $dis_pcf;
-
-                        $dis_sales -= $appinc;
-                        $netprice += $addtolot;
-
-                        SalesJournalLot::where('headuid', $head_uid)->update([
-                            'saletype' => 1,
-                            'amount' => $netprice,
-                            'pcf' => $dis_pcf,
-                            'docfee' => $docfee,
-                            'markup' => 0,
-                            'vat' => $dis_vat,
-                            'sales' => $dis_sales,
-                            'transtype' => $trans,
-                            'appraisal' => $appinc,
-                        ]);
-
-                        SalesJournalTrivantage::where('headuid', $head_uid)->update(['saletype' => 1]);
-                    } else {
-                        if ($saleid == 0 || $saleid > 2) {
-                            $saleid = 2;
-                        }
-
-                        SalesJournalLot::where('headuid', $head_uid)->update([
-                            'saletype' => $saleid,
-                            'amount' => $netprice,
-                            'pcf' => $dis_pcf,
-                            'docfee' => $docfee,
-                            'markup' => 0,
-                            'vat' => $dis_vat,
-                            'sales' => $dis_sales,
-                            'transtype' => $trans,
-                            'appraisal' => $appinc,
-                        ]);
-
-                        SalesJournalTrivantage::where('headuid', $head_uid)->update(['saletype' => $saleid]);
+                    SalesJournalTrivantage::where('headuid', $head_uid)->update(['saletype' => 1]);
+                } else {
+                    if ($saleid == 0 || $saleid > 2) {
+                        $saleid = 2;
                     }
 
-                    //-- Unique ID
-                    $finTblSjhead = SalesJournalHead::where('brcode', $details['branch_code'])
-                        ->where('contno', $contract_number)
-                        ->first();
+                    SalesJournalLot::where('headuid', $head_uid)->update([
+                        'saletype' => $saleid,
+                        'amount' => $netprice,
+                        'pcf' => $dis_pcf,
+                        'docfee' => $docfee,
+                        'markup' => 0,
+                        'vat' => $dis_vat,
+                        'sales' => $dis_sales,
+                        'transtype' => $trans,
+                        'appraisal' => $appinc,
+                    ]);
 
-                    if ($finTblSjhead) {
-                        $headuid = $finTblSjhead->uid;
-                        $mydocfee = $docfee;
-                        $mypcf = $dis_pcf;
+                    SalesJournalTrivantage::where('headuid', $head_uid)->update(['saletype' => $saleid]);
+                }
 
-                        //-- Lot
-                        $results = LotBuyBody::leftJoin('tlots', 'tlotbuybody.lotid', '=', 'tlots.lotid')
-                            ->leftJoin('lbBranchLotArea', 'tlots.areaid', '=', 'lbBranchLotArea.areaid')
-                            ->where('tlotbuybody.buyerscode', $buyers_code)
-                            ->select(
+                //-- Unique ID
+                $finTblSjhead = SalesJournalHead::where('brcode', $details['branch_code'])
+                    ->where('contno', $contract_number)
+                    ->first();
+
+                if ($finTblSjhead) {
+                    $headuid = $finTblSjhead->uid;
+                    $mydocfee = $docfee;
+                    $mypcf = $dis_pcf;
+
+                    //-- Lot
+                    $results = LotBuyBody::leftJoin('tlots', 'tlotbuybody.lotid', '=', 'tlots.lotid')
+                        ->leftJoin('lbBranchLotArea', 'tlots.areaid', '=', 'lbBranchLotArea.areaid')
+                        ->where('tlotbuybody.buyerscode', $buyers_code)
+                        ->select(
+                            'tlotbuybody.lotid',
+                            'tlotbuybody.lotprice',
+                            'lbBranchLotArea.areaname',
+                            'tlots.areaid',
+                            DB::raw('(tlots.lotend - tlots.lotstart + 1) as nolots'),
+                            'tlots.lotstart',
+                            'tlots.lotend'
+                        )
+                        ->get();
+
+                    $howmanyloops = 0;
+                    $noofloops = 0;
+                    $totalnetprices = 0;
+                    foreach ($results as $lot) {
+                        $howmanyloops++;
+                    }
+
+                    foreach ($results as $lot) {
+                        $noofloops++;
+                        $var1 = $lot->lotid;
+                        $var2 = round(floatval($lot->lotprice), 2);
+                        $var3 = $var2 / $dis_totalcontprice1;
+                        $var4 = round($netprice * $var3, 2);
+                        $var5 = ceil(round($dis_pcf * $var3, 2));
+                        $var6 = ceil(round($docfee * $var3, 2));
+                        $var7 = round($dis_vat * $var3, 2);
+                        $var8 = round($dis_sales * $var3, 2);
+
+                        if ($noofloops == $howmanyloops) {
+                            $var4 = $netprice - $totalnetprices;
+                        } else {
+                            $totalnetprices += $var4;
+                        }
+
+                        $var6 = min($var6, $mydocfee);
+                        $mydocfee -= $var6;
+
+                        $var5 = min($var5, $mypcf);
+                        $mypcf -= $var5;
+
+                        SalesJournalLot::where('headuid', $headuid)
+                            ->where('lotid', $var1)
+                            ->update([
+                                'amount' => $var4,
+                                'pcf' => $var5,
+                                'docfee' => $var6,
+                                'vat' => $var7,
+                                'sales' => $var8,
+                            ]);
+                    }
+                }
+
+                //--AT NEED
+                if ($atneed > 0) {
+                    $getAtNeed = AtNeed::leftJoinSub(
+                        DB::connection($database)
+                            ->table('tLotBuyBody')
+                            ->select('lotid', 'lotprice', 'totalprice')
+                            ->where('buyerscode', $buyers_code),
+                        'tab1',
+                        'tAtNeed.lotid',
+                        '=',
+                        'tab1.lotid'
+                    )
+                        ->leftJoin('tlots', 'tAtNeed.lotid', '=', 'tlots.lotid')
+                        ->where('tAtNeed.opnumber', $op_number)
+                        ->select([
+                            'tAtNeed.lotid',
+                            'tAtNeed.lotprice',
+                            'tAtNeed.atneed',
+                            DB::raw('tab1.lotprice AS origprice'),
+                            DB::raw('tab1.totalprice AS origtotalprice'),
+                            DB::raw('tAtNeed.lotprice - tab1.lotprice AS docfee'),
+                            DB::raw('tAtNeed.atneed - tab1.lotprice AS markup'),
+                            DB::raw('lotend - lotstart + 1 AS nolots'),
+                        ])
+                        ->get();
+
+                    if ($getAtNeed->count() > 0) {
+                        $record = $getAtNeed->first();
+
+                        $totallotprice = round(floatval($record->origtotalprice), 2);
+                        $lotid = trim($record->lotid);
+                        $nolots = $record->nolots;
+                        $amount = round(floatval($record->origprice), 2);
+                        $pcf = round($amount * 0.1, 2);
+                        $docfee = ceil(round(floatval($record->docfee), 2));
+                        $markup = round(floatval($record->markup), 2);
+                        $vat = $amount - round($amount / 1.12, 2);
+                        $sales = $amount + $docfee - $pcf;
+
+                        $totallotprice = max($totallotprice, 1);
+
+                        $howmanylots = $nolots * ($amount / $totallotprice);
+                        $remainlots = $nolots - $howmanylots;
+
+                        if ($nolots == 1) {
+                            SalesJournalLot::where('headuid', $headuid)
+                                ->where('lotid', $lotid)
+                                ->update([
+                                    'saletype' => 1,
+                                    'amount' => $amount,
+                                    'pcf' => $pcf,
+                                    'docfee' => $docfee,
+                                    'markup' => $markup,
+                                    'vat' => $vat,
+                                    'sales' => $sales,
+                                ]);
+                        } else {
+                            SalesJournalLot::where('headuid', $headuid)
+                                ->where('lotid', $lotid)
+                                ->update([
+                                    'nolots' => $remainlots,
+                                ]);
+
+                            $resultsAtneed = LotBuyBody::select(
                                 'tlotbuybody.lotid',
                                 'tlotbuybody.lotprice',
-                                'lbBranchLotArea.areaname',
-                                'tlots.areaid',
-                                DB::raw('(tlots.lotend - tlots.lotstart + 1) as nolots'),
-                                'tlots.lotstart',
-                                'tlots.lotend'
+                                'tab1.areaname',
+                                'tab1.areaid',
+                                DB::raw('(tab1.lotend - tab1.lotstart + 1) as nolots'),
+                                'tab1.lotstart',
+                                'tab1.lotend'
                             )
-                            ->get();
+                                ->leftJoin(
+                                    DB::raw('(SELECT tlots.lotid, lbbranchlotarea.areaname, tlots.areaid, tlots.lotstart, tlots.lotend
+                                                  FROM tlots
+                                                  LEFT JOIN lbbranchlotarea ON tlots.areaid = lbbranchlotarea.areaid) as tab1'),
+                                    'tlotbuybody.lotid',
+                                    '=',
+                                    'tab1.lotid'
+                                )
+                                ->where('tlotbuybody.buyerscode', $buyers_code)
+                                ->where('tlotbuybody.lotid', $lotid)
+                                ->get();
 
-                        $howmanyloops = 0;
-                        $noofloops = 0;
-                        $totalnetprices = 0;
-                        foreach ($results as $lot) {
-                            $howmanyloops++;
-                        }
 
-                        foreach ($results as $lot) {
-                            $noofloops++;
-                            $var1 = $lot->lotid;
-                            $var2 = round(floatval($lot->lotprice), 2);
-                            $var3 = $var2 / $dis_totalcontprice1;
-                            $var4 = round($netprice * $var3, 2);
-                            $var5 = ceil(round($dis_pcf * $var3, 2));
-                            $var6 = ceil(round($docfee * $var3, 2));
-                            $var7 = round($dis_vat * $var3, 2);
-                            $var8 = round($dis_sales * $var3, 2);
 
-                            if ($noofloops == $howmanyloops) {
-                                $var4 = $netprice - $totalnetprices;
-                            } else {
-                                $totalnetprices += $var4;
-                            }
+                            foreach ($resultsAtneed as $lot) {
+                                $var1 = $lot->lotid;
+                                $var2 = round(floatval($lot->lotprice), 2);
+                                $var3 = $lot->areaid;
+                                $var4 = $lot->areaname;
+                                $var5 = $lot->nolots;
+                                $var6 = $lot->lotstart;
+                                $var7 = $lot->lotend;
 
-                            $var6 = min($var6, $mydocfee);
-                            $mydocfee -= $var6;
-
-                            $var5 = min($var5, $mypcf);
-                            $mypcf -= $var5;
-
-                            SalesJournalLot::where('headuid', $headuid)
-                                ->where('lotid', $var1)
-                                ->update([
-                                    'amount' => $var4,
-                                    'pcf' => $var5,
-                                    'docfee' => $var6,
-                                    'vat' => $var7,
-                                    'sales' => $var8,
+                                SalesJournalLot::create([
+                                    'headuid' => $headuid,
+                                    'lotid' => $var1,
+                                    'areaid' => $var3,
+                                    'areaname' => $var4,
+                                    'lotprice' => $var2,
+                                    'lotstart' => $var6,
+                                    'lotend' => $var7,
+                                    'nolots' => $howmanylots,
+                                    'saletype' => 1,
+                                    'amount' => $amount,
+                                    'pcf' => $pcf,
+                                    'docfee' => $docfee,
+                                    'markup' => $markup,
+                                    'vat' => $vat,
+                                    'sales' => $sales,
+                                    'transtype' => $trans,
                                 ]);
+                            }
                         }
                     }
+                }
 
-                    //--AT NEED
-                    if ($atneed > 0) {
-                        $getAtNeed = AtNeed::leftJoinSub(
-                            DB::connection($database)
-                                ->table('tLotBuyBody')
-                                ->select('lotid', 'lotprice', 'totalprice')
-                                ->where('buyerscode', $buyers_code),
-                            'tab1',
-                            'tAtNeed.lotid',
-                            '=',
-                            'tab1.lotid'
-                        )
-                            ->leftJoin('tlots', 'tAtNeed.lotid', '=', 'tlots.lotid')
-                            ->where('tAtNeed.opnumber', $op_number)
-                            ->select([
-                                'tAtNeed.lotid',
-                                'tAtNeed.lotprice',
-                                'tAtNeed.atneed',
-                                DB::raw('tab1.lotprice AS origprice'),
-                                DB::raw('tab1.totalprice AS origtotalprice'),
-                                DB::raw('tAtNeed.lotprice - tab1.lotprice AS docfee'),
-                                DB::raw('tAtNeed.atneed - tab1.lotprice AS markup'),
-                                DB::raw('lotend - lotstart + 1 AS nolots'),
-                            ])
-                            ->get();
+                //--CASH
+                if ($cash > 0) {
+                    $resultsCash = CashSales::select(
+                        'tcashsales.lotid',
+                        'tcashsales.lotprice',
+                        'tcashsales.cashsale',
+                        'tcashsales.qty',
+                        'tcashsales.docfee',
+                        'tab1.lotprice as origprice',
+                        'tab1.totalprice as origtotalprice',
+                        DB::raw('tcashsales.totallotprice - tcashsales.cashsale as discount'),
+                        DB::raw('lotend - lotstart + 1 as nolots')
+                    )
+                        ->leftJoin(DB::raw("(SELECT lotid, lotprice, totalprice FROM tlotbuybody WHERE buyerscode='$buyers_code') as tab1"), 'tcashsales.lotid', '=', 'tab1.lotid')
+                        ->leftJoin('tlots', 'tcashsales.lotid', '=', 'tlots.lotid')
+                        ->where('tcashsales.opnumber', $op_number)
+                        ->get();
 
-                        if ($getAtNeed->count() > 0) {
-                            $record = $getAtNeed->first();
+                    if ($resultsCash->count() > 0) {
+                        $recordCash = $resultsCash->first();
 
-                            $totallotprice = round(floatval($record->origtotalprice), 2);
-                            $lotid = trim($record->lotid);
-                            $nolots = $record->nolots;
-                            $amount = round(floatval($record->origprice), 2);
-                            $pcf = round($amount * 0.1, 2);
-                            $docfee = ceil(round(floatval($record->docfee), 2));
-                            $markup = round(floatval($record->markup), 2);
-                            $vat = $amount - round($amount / 1.12, 2);
-                            $sales = $amount + $docfee - $pcf;
+                        $totallotprice = round(floatval($recordCash->origtotalprice), 2);
+                        $lotid = trim($recordCash->lotid);
+                        $nolots = $recordCash->nolots;
+                        $amount = round(floatval($recordCash->cashsale), 2);
+                        $pcf = round($amount * 0.1, 2);
+                        $docfee = ceil(round(floatval($recordCash->docfee), 2));
+                        $vat = $amount - round($amount / 1.12, 2);
+                        $sales = $amount + $docfee - $pcf;
 
-                            $totallotprice = max($totallotprice, 1);
+                        $howmanylots = intval($recordCash->qty);
+                        $remainlots = $nolots - $howmanylots;
 
-                            $howmanylots = $nolots * ($amount / $totallotprice);
-                            $remainlots = $nolots - $howmanylots;
+                        if ($nolots == 1) {
+                            SalesJournalLot::where('headuid', $headuid)
+                                ->where('lotid', $lotid)
+                                ->update([
+                                    'saletype' => 1,
+                                    'amount' => $amount,
+                                    'pcf' => $pcf,
+                                    'docfee' => $docfee,
+                                    'vat' => $vat,
+                                    'sales' => $sales,
+                                ]);
+                        } else {
+                            SalesJournalLot::where('headuid', $headuid)
+                                ->where('lotid', $lotid)
+                                ->update([
+                                    'nolots' => $remainlots,
+                                ]);
 
-                            if ($nolots == 1) {
-                                SalesJournalLot::where('headuid', $headuid)
-                                    ->where('lotid', $lotid)
-                                    ->update([
-                                        'saletype' => 1,
-                                        'amount' => $amount,
-                                        'pcf' => $pcf,
-                                        'docfee' => $docfee,
-                                        'markup' => $markup,
-                                        'vat' => $vat,
-                                        'sales' => $sales,
-                                    ]);
-                            } else {
-                                SalesJournalLot::where('headuid', $headuid)
-                                    ->where('lotid', $lotid)
-                                    ->update([
-                                        'nolots' => $remainlots,
-                                    ]);
-
-                                $resultsAtneed = LotBuyBody::select(
+                            $resultsLot = LotBuyBody::leftJoin(
+                                DB::raw('(SELECT tlots.lotid, lbbranchlotarea.areaname, tlots.areaid, tlots.lotstart, tlots.lotend FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid = lbbranchlotarea.areaid) AS tab1'),
+                                'tlotbuybody.lotid',
+                                '=',
+                                'tab1.lotid'
+                            )
+                                ->select(
                                     'tlotbuybody.lotid',
                                     'tlotbuybody.lotprice',
                                     'tab1.areaname',
@@ -596,156 +687,44 @@ class SalesJournalCtrl extends Controller
                                     'tab1.lotstart',
                                     'tab1.lotend'
                                 )
-                                    ->leftJoin(
-                                        DB::raw('(SELECT tlots.lotid, lbbranchlotarea.areaname, tlots.areaid, tlots.lotstart, tlots.lotend
-                                                  FROM tlots
-                                                  LEFT JOIN lbbranchlotarea ON tlots.areaid = lbbranchlotarea.areaid) as tab1'),
-                                        'tlotbuybody.lotid',
-                                        '=',
-                                        'tab1.lotid'
-                                    )
-                                    ->where('tlotbuybody.buyerscode', $buyers_code)
-                                    ->where('tlotbuybody.lotid', $lotid)
-                                    ->get();
+                                ->where('tlotbuybody.buyerscode', '=', $buyers_code)
+                                ->where('tlotbuybody.lotid', '=', $lotid)
+                                ->get();
 
 
+                            foreach ($resultsLot as $lot) {
+                                $var1 = $lot->lotid;
+                                $var2 = round(floatval($lot->lotprice), 2);
+                                $var3 = $lot->areaid;
+                                $var4 = $lot->areaname;
+                                $var5 = $lot->nolots;
+                                $var6 = $lot->lotstart;
+                                $var7 = $lot->lotend;
 
-                                foreach ($resultsAtneed as $lot) {
-                                    $var1 = $lot->lotid;
-                                    $var2 = round(floatval($lot->lotprice), 2);
-                                    $var3 = $lot->areaid;
-                                    $var4 = $lot->areaname;
-                                    $var5 = $lot->nolots;
-                                    $var6 = $lot->lotstart;
-                                    $var7 = $lot->lotend;
-
-                                    SalesJournalLot::create([
-                                        'headuid' => $headuid,
-                                        'lotid' => $var1,
-                                        'areaid' => $var3,
-                                        'areaname' => $var4,
-                                        'lotprice' => $var2,
-                                        'lotstart' => $var6,
-                                        'lotend' => $var7,
-                                        'nolots' => $howmanylots,
-                                        'saletype' => 1,
-                                        'amount' => $amount,
-                                        'pcf' => $pcf,
-                                        'docfee' => $docfee,
-                                        'markup' => $markup,
-                                        'vat' => $vat,
-                                        'sales' => $sales,
-                                        'transtype' => $trans,
-                                    ]);
-                                }
-                            }
-                        }
-                    }
-
-                    //--CASH
-                    if ($cash > 0) {
-                        $resultsCash = CashSales::select(
-                            'tcashsales.lotid',
-                            'tcashsales.lotprice',
-                            'tcashsales.cashsale',
-                            'tcashsales.qty',
-                            'tcashsales.docfee',
-                            'tab1.lotprice as origprice',
-                            'tab1.totalprice as origtotalprice',
-                            DB::raw('tcashsales.totallotprice - tcashsales.cashsale as discount'),
-                            DB::raw('lotend - lotstart + 1 as nolots')
-                        )
-                            ->leftJoin(DB::raw("(SELECT lotid, lotprice, totalprice FROM tlotbuybody WHERE buyerscode='$buyers_code') as tab1"), 'tcashsales.lotid', '=', 'tab1.lotid')
-                            ->leftJoin('tlots', 'tcashsales.lotid', '=', 'tlots.lotid')
-                            ->where('tcashsales.opnumber', $op_number)
-                            ->get();
-
-                        if ($resultsCash->count() > 0) {
-                            $recordCash = $resultsCash->first();
-
-                            $totallotprice = round(floatval($recordCash->origtotalprice), 2);
-                            $lotid = trim($recordCash->lotid);
-                            $nolots = $recordCash->nolots;
-                            $amount = round(floatval($recordCash->cashsale), 2);
-                            $pcf = round($amount * 0.1, 2);
-                            $docfee = ceil(round(floatval($recordCash->docfee), 2));
-                            $vat = $amount - round($amount / 1.12, 2);
-                            $sales = $amount + $docfee - $pcf;
-
-                            $howmanylots = intval($recordCash->qty);
-                            $remainlots = $nolots - $howmanylots;
-
-                            if ($nolots == 1) {
-                                SalesJournalLot::where('headuid', $headuid)
-                                    ->where('lotid', $lotid)
-                                    ->update([
-                                        'saletype' => 1,
-                                        'amount' => $amount,
-                                        'pcf' => $pcf,
-                                        'docfee' => $docfee,
-                                        'vat' => $vat,
-                                        'sales' => $sales,
-                                    ]);
-                            } else {
-                                SalesJournalLot::where('headuid', $headuid)
-                                    ->where('lotid', $lotid)
-                                    ->update([
-                                        'nolots' => $remainlots,
-                                    ]);
-
-                                $resultsLot = LotBuyBody::leftJoin(
-                                    DB::raw('(SELECT tlots.lotid, lbbranchlotarea.areaname, tlots.areaid, tlots.lotstart, tlots.lotend FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid = lbbranchlotarea.areaid) AS tab1'),
-                                    'tlotbuybody.lotid',
-                                    '=',
-                                    'tab1.lotid'
-                                )
-                                    ->select(
-                                        'tlotbuybody.lotid',
-                                        'tlotbuybody.lotprice',
-                                        'tab1.areaname',
-                                        'tab1.areaid',
-                                        DB::raw('(tab1.lotend - tab1.lotstart + 1) as nolots'),
-                                        'tab1.lotstart',
-                                        'tab1.lotend'
-                                    )
-                                    ->where('tlotbuybody.buyerscode', '=', $buyers_code)
-                                    ->where('tlotbuybody.lotid', '=', $lotid)
-                                    ->get();
-
-
-                                foreach ($resultsLot as $lot) {
-                                    $var1 = $lot->lotid;
-                                    $var2 = round(floatval($lot->lotprice), 2);
-                                    $var3 = $lot->areaid;
-                                    $var4 = $lot->areaname;
-                                    $var5 = $lot->nolots;
-                                    $var6 = $lot->lotstart;
-                                    $var7 = $lot->lotend;
-
-                                    SalesJournalLot::create([
-                                        'headuid' => $headuid,
-                                        'lotid' => $var1,
-                                        'areaid' => $var3,
-                                        'areaname' => $var4,
-                                        'lotprice' => $var2,
-                                        'lotstart' => $var6,
-                                        'lotend' => $var7,
-                                        'nolots' => $howmanylots,
-                                        'saletype' => 1,
-                                        'amount' => $amount,
-                                        'pcf' => $pcf,
-                                        'docfee' => $docfee,
-                                        'markup' => 0,
-                                        'vat' => $vat,
-                                        'sales' => $sales,
-                                        'transtype' => $trans,
-                                    ]);
-                                }
+                                SalesJournalLot::create([
+                                    'headuid' => $headuid,
+                                    'lotid' => $var1,
+                                    'areaid' => $var3,
+                                    'areaname' => $var4,
+                                    'lotprice' => $var2,
+                                    'lotstart' => $var6,
+                                    'lotend' => $var7,
+                                    'nolots' => $howmanylots,
+                                    'saletype' => 1,
+                                    'amount' => $amount,
+                                    'pcf' => $pcf,
+                                    'docfee' => $docfee,
+                                    'markup' => 0,
+                                    'vat' => $vat,
+                                    'sales' => $sales,
+                                    'transtype' => $trans,
+                                ]);
                             }
                         }
                     }
                 }
             }
+
             DB::commit();
             return response()
                 ->json([

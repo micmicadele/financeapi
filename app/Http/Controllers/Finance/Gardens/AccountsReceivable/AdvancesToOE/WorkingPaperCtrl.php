@@ -113,7 +113,7 @@ class WorkingPaperCtrl extends Controller
         $advances = array();
 
         $branch_details = $libraries->getBranchDetails(trim($brcode));
-        $account_details = $libraries->getAccountDetails(trim($acctcode));
+        $account_details = $libraries->getAccountDetails(trim($acctcode))->getData();
 
         $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $month, 'yr' => $year]);
 
@@ -122,7 +122,7 @@ class WorkingPaperCtrl extends Controller
             'branch_location' => $branch_details->BrLoc,
             'branch_address' => $branch_details->BrAddress,
             'acctcode' => trim($acctcode),
-            'account_name' => trim($account_details->acctname),
+            'account_name' => trim($account_details->acctname ? $account_details->acctname : ''),
             'cutoff' => $date_periods->end_period,
         ];
 

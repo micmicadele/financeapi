@@ -44,7 +44,7 @@ class SJPrintingMotherCtrl extends Controller
         //report header
         $header = (array) 
             [
-                'title' => 'Sales Journal - ORIGINAL LOTS',
+                'title' => 'Sales Journal',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
@@ -80,6 +80,7 @@ class SJPrintingMotherCtrl extends Controller
 
 
         //complete list lots
+        $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
         $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete');
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
 
@@ -99,11 +100,52 @@ class SJPrintingMotherCtrl extends Controller
 
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal3',
-            ['headers' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'portrait');
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
+            ['header' => $header, 'body' => $final_array]
+        )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_4_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
+
+        //CLOSING ENTRY
+
+        // $totaldebit = 0;
+        // $totalcredit = 0;
+        // $credit;
+        // foreach ($arr_jv as $row) {
+        //     $acctcode = $row['acctcode'];
+        //     $acctname = str_replace("Ñ", "N", utf8_encode($row['acctname']));
+        //     $debit = round(floatval($row['debit']), 2);
+        //     $credit = round(floatval($row['credit']), 2);
+        //     $totaldebit += $debit;
+        //     $totalcredit += $credit;
+
+        //     $cdebit = $debit == 0 ? '' : number_format($debit, 2);
+        //     $ccredit = $credit == 0 ? '' : number_format($credit, 2);
+
+
+        //     if ($debit != 0 || $credit != 0) {
+        //         if ($pedeinsert == 'yes') {
+        //             if ($details->date1 == $begmonth && $details->date2 == $endmonth) {
+
+        //                 // TODO: insert fucntion
+        //                 // SalesJournalJv::insert([
+        //                 //     'jvnumber' => $dis_jvno,
+        //                 //     'brcode' => branch_code,
+        //                 //     'bookcode' => $branch_code,
+        //                 //     'acctcode' => $acctcode,
+        //                 //     'acctname' => $acctname,
+        //                 //     'debit' => $debit,
+        //                 //     'credit' => $credit,
+        //                 //     'date1' => $date1,
+        //                 //     'date2' => $date2,
+        //                 //     'posted' => 1
+        //                 // ]);
+        //                 DB::commit();
+        //             }
+
+        //         }
+        //     }
+        // }
     }
     public function checkSalesJournalLot($details, $branch_code)
     {
@@ -320,20 +362,23 @@ class SJPrintingMotherCtrl extends Controller
             }
 
             if ($debit != 0 || $credit != 0) {
-                if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-                    // Uncomment to insert data if needed
-                    // SalesJournalEntry::insert([
-                    //     'brcode' => $branch_code,
-                    //     'bookcode' => $branch_code,
-                    //     'acctcode' => $acctcode,
-                    //     'acctname' => $acctname,
-                    //     'debit' => $debit,
-                    //     'credit' => $credit,
-                    //     'date1' => $details->date1,
-                    //     'date2' => $details->date2,
-                    //     'posted' => 1
-                    // ]);
-                    // DB::commit();
+                if ($pedeinsert == 'yes') {
+                    if ($details->date1 == $details->beg_month && $details->date2 == $details->endmonth) {
+
+                        // insert function
+                        SalesJournalEntry::insert([
+                            'brcode' => $branch_code,
+                            'bookcode' => $branch_code,
+                            'acctcode' => $acctcode,
+                            'acctname' => $acctname,
+                            'debit' => $debit,
+                            'credit' => $credit,
+                            'date1' => $date1,
+                            'date2' => $date2,
+                            'posted' => 1
+                        ]);
+                        DB::commit();
+                    }
                 }
 
                 $base_array = (object) [
@@ -500,23 +545,25 @@ class SJPrintingMotherCtrl extends Controller
             }
 
             if ($debit != 0 || $credit != 0) {
-                if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-                    $dis_jvno = date("Y-m", strtotime($details->date1)) . "-02";
+                if ($pedeinsert == 'yes') {
+                    if ($details->date1 == $details->beg_month && $details->date2 == $details->endmonth) {
+                        $dis_jvno = date("Y-m", strtotime($details->date1)) . "-02";
 
-                    // insert function
-                    // SalesJournalJv::insert([
-                    //     'jvnumber' => $dis_jvno,
-                    //     'brcode' => $branch_code,
-                    //     'bookcode' => $branch_code,
-                    //     'acctcode' => $acctcode,
-                    //     'acctname' => $acctname,
-                    //     'debit' => $debit,
-                    //     'credit' => $credit,
-                    //     'date1' => $details->date1,
-                    //     'date2' => $details->date2,
-                    //     'posted' => 1
-                    // ]);
-                    // DB::commit();
+                        // insert function
+                        SalesJournalJv::insert([
+                            'jvnumber' => $dis_jvno,
+                            'brcode' => $branch_code,
+                            'bookcode' => $branch_code,
+                            'acctcode' => $acctcode,
+                            'acctname' => $acctname,
+                            'debit' => $debit,
+                            'credit' => $credit,
+                            'date1' => $details->date1,
+                            'date2' => $details->date2,
+                            'posted' => 1
+                        ]);
+                        DB::commit();
+                    }
                 }
                 $base_array = (object) [
                     'account_code' => $acctcode,

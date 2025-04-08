@@ -140,7 +140,7 @@ class BalanceSheetSchedCtrl extends Controller
         $this->getAccountQuery(1, $acctcode, $title, $sub_title, $coa);
 
         $header = [
-            'title' => $title,
+            'title' => 'STATEMENT OF FINANCIAL POSITION SCHEDULE - ' . $title,
             'date_print1' => $date_print1,
             'date_print2' => $date_print2,
             'BusName' => $branch_details->BusName

@@ -9,21 +9,21 @@ use App\Models\Finance\areaGPR;
 use App\Models\Finance\SalesJournalHead;
 use App\Models\Finance\SalesJournalLot;
 use App\Models\Finance\SalesJournalTrivantage;
-use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Libraries\Finance\FINOrSource;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
 
 class SJPrinting1Ctrl extends Controller
 {
-    public function SJPrint($date_from, $date_to, $brcode, $userid)
+    public function SJPrint($date_from, $date_to, )
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
+        $user = Auth::user();
 
-
-        $UserID = $userid;
-        $branch_code = $brcode;
+        $UserID = $user->UserId;
+        $branch_code = trim($user->BrCode);
 
         //declare arrays
         $final_array = [];
@@ -40,7 +40,7 @@ class SJPrinting1Ctrl extends Controller
         $details = $helper->fetchDateDetails($date_from, $date_to);
 
         //report header
-        $header = (array) 
+        $header = (array)
             [
                 'title' => 'SALES JOURNAL - DIFFERENT BOOK CODE',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -96,8 +96,8 @@ class SJPrinting1Ctrl extends Controller
 
         // Print
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal1',
-            ['headers' => $header, 'body' => $final_array]
+            'Finance.PrintingForms.SalesJournal.sales-journal1',
+            ['header' => $header, 'body' => $final_array]
         )->setPaper('letter', 'portrait');
 
         return $pdf->stream('SALES-JOURNAL_1_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
@@ -115,6 +115,21 @@ class SJPrinting1Ctrl extends Controller
             ->distinct()
             ->pluck('areaid')
             ->toArray();
+
+        if (empty($areaid)) {
+
+            $areaid = DB::connection('TFINANCE')
+                ->table('fin_tbl_areagpr')
+                ->where('brcode', $branch_code)
+                ->where('bookcode', '<>', $branch_code)
+                ->distinct()
+                ->pluck('areaid')
+                ->toArray();
+
+            if (empty($areaid)) {
+                return response()->json(['message' => "NOTICE: areaGPR has no data!"], 400);
+            }
+        }
 
         $lot = SalesJournalLot::whereIn('headuid', $sjhead)
             ->whereIn('areaid', $areaid)
@@ -137,6 +152,16 @@ class SJPrinting1Ctrl extends Controller
             ->distinct()
             ->pluck('areaid')
             ->toArray();
+
+        if (empty($areaid)) {
+            $areaid = DB::connection('TFINANCE')
+                ->table('fin_tbl_areagpr')
+                ->where('brcode', $branch_code)
+                ->where('bookcode', "<>", $branch_code)
+                ->distinct()
+                ->pluck('areaid')
+                ->toArray();
+        }
 
         $lots = SalesJournalLot::select('headuid')
             ->whereIn('headuid', $sj_head)
@@ -250,6 +275,15 @@ class SJPrinting1Ctrl extends Controller
             ->distinct()
             ->pluck('areaid')
             ->toArray();
+        if (empty($areaid)) {
+            $areaid = DB::connection('TFINANCE')
+                ->table('fin_tbl_areagpr')
+                ->where('brcode', $branch_code)
+                ->where('bookcode', "<>", $branch_code)
+                ->distinct()
+                ->pluck('areaid')
+                ->toArray();
+        }
         if (!empty($areaid)) {
             return $areaid;
         } else {
@@ -293,16 +327,25 @@ class SJPrinting1Ctrl extends Controller
                     ->select('devcost')
                     ->where('nyear', $details->year)
                     ->first();
+                if (empty($devcost)) {
+                    $devcost = DB::connection('TFINANCE')
+                        ->table('fin_tbl_areagpr')
+                        ->where('brcode', $branch_code)
+                        ->where('areaid', $area_id)
+                        ->where('nyear', $details->year)
+                        ->select('devcost')
+                        ->first();
+                }
+
 
                 if (!empty($devcost)) {
                     $devcost = round(floatval($devcost->devcost), 2);
 
                 }
 
-                $branch = LBBranch::select('BrLoc')
-                    ->where('BrCode', '=', $branch_code)
+                $branch = Source::select(DB::raw('SourceName AS branch_name'))->where('BrCode', $branch_code)
                     ->first();
-                $br_name = trim($branch->BrLoc);
+                $br_name = trim($branch->branch_name);
 
                 $sjlot = SalesJournalLot::where('areaid', $area_id)
                     ->where('saletype', $sale_type)
@@ -466,10 +509,9 @@ class SJPrinting1Ctrl extends Controller
                 $contract_number = $triv->contract_number;
                 $remarks = '';
 
-                $branch = LBBranch::select('BrLoc')
-                    ->where('BrCode', '=', $branch_code)
+                $branch = Source::select(DB::raw('SourceName AS branch_name'))->where('BrCode', $branch_code)
                     ->first();
-                $br_name = trim($branch->BrLoc);
+                $br_name = trim($branch->branch_name);
 
                 $base_array = (object) [
                     'contract_date' => $contract_date,
@@ -849,6 +891,15 @@ class SJPrinting1Ctrl extends Controller
             ->distinct()
             ->pluck('areaid')
             ->toArray();
+        if (empty($areaGpr)) {
+            $areaGpr = DB::connection('TFINANCE')
+                ->table('fin_tbl_areagpr')
+                ->where('brcode', $branch_code)
+                ->where('bookcode', '<>', $branch_code)
+                ->distinct()
+                ->pluck('areaid')
+                ->toArray();
+        }
 
         $sj_lot = SalesJournalLot::whereIn('areaid', $areaGpr)
             ->pluck('headuid')
@@ -869,6 +920,15 @@ class SJPrinting1Ctrl extends Controller
             ->pluck('areaid')
             ->toArray();
 
+        if (empty($areaGpr)) {
+            $areaGpr = DB::connection('TFINANCE')
+                ->table('fin_tbl_areagpr')
+                ->where('brcode', $branch_code)
+                ->where('bookcode', '<>', $branch_code)
+                ->distinct()
+                ->pluck('areaid')
+                ->toArray();
+        }
         $sj_lot = SalesJournalLot::whereIn('areaid', $areaGpr)
             ->pluck('headuid')
             ->toArray();

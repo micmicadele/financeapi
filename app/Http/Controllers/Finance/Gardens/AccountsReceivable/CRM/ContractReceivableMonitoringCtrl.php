@@ -36,7 +36,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $to = $request->date_to;
         $datex = date("m/Y", strtotime($from));
         $datey = date("m/Y", strtotime($to));
-        $brcode = $request->brcode;
+        $brcode = $request->branch_code;
         $previousdate1 = date('Y-m-d', strtotime('-1 month', strtotime($from)));
         $date3 = date("Y", strtotime($to)) . '-' . date("m", strtotime($to));
 
@@ -2142,7 +2142,7 @@ class ContractReceivableMonitoringCtrl extends Controller
     {
         $from = $request->date_from;
         $to = $request->date_to;
-        $brcode = $request->brcode;
+        $brcode = $request->branch_code;
         $contract_no = $request->contract_no;
 
         $arrcn = explode("-", $contract_no);
@@ -2205,7 +2205,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $to = $request->date_to;
         $datex = date("m/Y", strtotime($from));
         $datey = date("m/Y", strtotime($to));
-        $brcode = $request->brcode;
+        $brcode = $request->branch_code;
         $previousdate1 = date('Y-m-d', strtotime('-1 month', strtotime($from)));
 
         if ($datex != $datey) {
@@ -2280,7 +2280,7 @@ class ContractReceivableMonitoringCtrl extends Controller
     {
         $from = $request->date_from;
         $to = $request->date_to;
-        $brcode = $request->brcode;
+        $brcode = $request->branch_code;
 
         try {
             DB::transaction(function () use ($from, $to, $brcode) {
@@ -2312,7 +2312,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $contract_no = $request->contract_no;
         $from = $request->date_from;
         $to = $request->date_to;
-        $brcode = $request->brcode;
+        $brcode = $request->branch_code;
 
         //-- Check if previously posted else tag contract as cancelled
         $posted = CRM::where("BrCode", '=', $brcode)
@@ -2365,7 +2365,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $contract_no = $request->contract_no;
         $from = $request->date_from;
         $to = $request->date_to;
-        $brcode = $request->brcode;
+        $brcode = $request->branch_code;
 
         // return response()->json($request->all());
         if ($request->action == "add") {
@@ -2416,8 +2416,8 @@ class ContractReceivableMonitoringCtrl extends Controller
     {
 
         $areaname = CRM::select('AreaName', 'Others', 'DevCost')
-            ->where('brcode', $request->brcode)
-            ->where('BookCode', '!=', $request->brcode)
+            ->where('brcode', $request->branch_code)
+            ->where('BookCode', '!=', $request->branch_code)
             ->whereDate('DateFrom', '>=', $request->date_from)
             ->whereDate('DateTo', '<=', $request->date_to)
             ->groupBy('AreaName', 'Others', 'DevCost')
@@ -2428,7 +2428,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         return response()->json($areaname);
 
         $branch = LBBranch::select('BusName')
-            ->where('brcode', '=', $request->brcode)
+            ->where('brcode', '=', $request->branch_code)
             ->get();
 
         if (count($branch) > 0) {
@@ -2442,7 +2442,7 @@ class ContractReceivableMonitoringCtrl extends Controller
     {
         $from = $request->date_from;
         $to = $request->date_to;
-        $brcode = $request->brcode;
+        $brcode = $request->branch_code;
 
         $update = CRM::where('bookcode', $brcode)
             ->where('datefrom', $from)

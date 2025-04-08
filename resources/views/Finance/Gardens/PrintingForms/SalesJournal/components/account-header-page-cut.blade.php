@@ -1,5 +1,5 @@
 {{-- add footer --}}
-@include('Finance.components.page-footer', ['footer_remarks' => ''])
+@include('Finance.components.page-footer', ['footer_details' => []])
 
 <div style="page-break-after: always; "></div>
 
@@ -9,18 +9,18 @@
 
 <div
     style="text-align:left; position:absolute; width:250mm; height:8mm; left:16mm; top:-15mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:20px;">
-    &nbsp;&nbsp;&nbsp;<b> {{ $headers['title'] }}</b>
+    &nbsp;&nbsp;&nbsp;<b> {{ $header['title'] }}</b>
 </div>
 
 <br />
 
 <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:-5mm; font-size:12px;">
-    <b>{{ strtoupper($headers['branch_details']->BrLoc) }}</b> <br />
-    <p style="font-size:8px!important;">{{ strtoupper($headers['branch_details']->BrAddress) }}</p>
+    <b>{{ strtoupper($header['branch_details']->BrLoc) }}</b> <br />
+    <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
 </div>
 
 <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:5mm; top:5mm; font-size:12px;">
-    <b>{{ $headers['period_covered'] }}</b>
+    <b>{{ $header['period_covered'] }}</b>
 </div>
 
 <div style=" position:relative; width:255mm; left:0mm; top:8mm; height:7mm; font-size:11px;">

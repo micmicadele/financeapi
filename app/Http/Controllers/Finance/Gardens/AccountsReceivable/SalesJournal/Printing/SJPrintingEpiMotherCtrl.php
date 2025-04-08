@@ -45,7 +45,7 @@ class SJPrintingEpiMotherCtrl extends Controller
         //report header
         $header = (array) 
             [
-                'title' => 'SALES JOURNAL - EPI',
+                'title' => 'SALES JOURNAL',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
@@ -94,9 +94,9 @@ class SJPrintingEpiMotherCtrl extends Controller
         // $final_array;
         // Print
         $pdf = Pdf::loadView(
-            'Finance.PrintingForms.SalesJournal.sales-journal',
-            ['headers' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'portrait');
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
+            ['header' => $header, 'body' => $final_array]
+        )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_EPI_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
@@ -318,8 +318,7 @@ class SJPrintingEpiMotherCtrl extends Controller
                 //-- Plan
                 if ($array_key != 'COMPLETE') {
                     $plan_price = 0;
-                    $triv_plan_details = SalesJournalTrivantage::
-                        where('headuid', $head_uid)
+                    $triv_plan_details = SalesJournalTrivantage::where('headuid', $head_uid)
                         ->where('saletype', $sale_type)
                         ->get();
 
@@ -376,9 +375,7 @@ class SJPrintingEpiMotherCtrl extends Controller
                     "triv" => $trivtypes,
                 ];
             }
-
         }
-
     }
     public function fetchLotsByType($details, $branch_code, $sale_type, &$final_array, &$arrnolots, &$arrentry, $list = '')
     {
@@ -522,7 +519,6 @@ class SJPrintingEpiMotherCtrl extends Controller
                                 "devcost" => $devcost,
                             ];
                         }
-
                     }
                     if ($array_key == 'COMPLETE') {
                         $arrentry[] = [
@@ -543,8 +539,7 @@ class SJPrintingEpiMotherCtrl extends Controller
     public function getLotsTriv($details, $branch_code, $sale_type)
     {
 
-        $sj_lot = SalesJournalLot::
-            pluck('headuid')
+        $sj_lot = SalesJournalLot::pluck('headuid')
             ->toArray();
 
         $chunkSize = 2000;

@@ -41,78 +41,66 @@
         <!-- Define header and footer blocks before your content -->
         <header>
             <div
-                style="position:absolute; width:15mm; height:9mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
-            </div>
-            <div
-                style="text-align:center;position:absolute; width:328mm; height:9mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;">
-                &nbsp;&nbsp;&nbsp;<b>WORKING PAPER</b>
-            </div>
-            <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:6mm;">
-                <img src="eg_logo.png" width=250 height=70 />
-            </div>
-            </div>
-            <br />
-            <div
-                style="position:absolute; width:80mm; height:5mm; text-align:left; right:0mm; top:11mm; font-size:10px;">
-                <b>{{ strtoupper($header->branch_location) }}</b>
-            </div>
-            <div
-                style="position:absolute; width:80mm; height:5mm; text-align:left; right:0mm; top:14mm; font-size:8px;">
-                {{ strtoupper($header->branch_address) }}
+                style='text-align:left; position:absolute; width:340mm; height:3mm; left:0mm; top:0mm; border:solid 0px;'>
+                <table style="font-size: 14px; border-bottom: solid 1px black; width: 100%;">
+                    <td>
+                        <div style="font-weight: bold; text-transform: uppercase;">WORKING PAPER</div>
+                        <div style="text-transform: uppercase;">{{ strtoupper(strtolower($header->branch_location)) }}
+                        </div>
+                        <div> <b>{{ $header->acctcode }} - {{ $header->account_name }}</b></div>
+                        <div style="font-style: italic;">
+                            As of {{ strtoupper(strtolower(date('F Y', strtotime($header->cutoff)))) }}</div>
+                    </td>
+                </table>
+
             </div>
 
-            <div style="position:absolute; left:5mm; top:26mm; font-size:11px">
-                <b>{{ $header->acctcode }} - {{ $header->account_name }}</b>
-            </div>
-            <div style="position:absolute; left:5mm; top:30mm; font-size:11px">
-                <b>As of {{ $header->cutoff }}</b>
-            </div>
 
-            <div style="position:absolute; width:328mm; height:7mm; left:0mm; top:36mm;">
+            <div style="position:absolute; width:340mm; height:7mm; left:0mm; top:27mm;">
 
                 <table border="1" style="font-size:11px;">
                     <tr>
-                        <th width="150" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="150" rowspan="2" style="text-align:center">
                             Name</th>
-                        <th width="212" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="212" rowspan="2" style="text-align:center">
                             Particulars
                         </th>
-                        <th width="65" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="65" rowspan="2" style="text-align:center">
                             Reference<br />Date
                         </th>
-                        <th width="65" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="65" rowspan="2" style="text-align:center">
                             Reference<br />Number</th>
-                        <th width="50" height="15" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="50" height="15" rowspan="2" style="text-align:center">
                             Beginning<br />Balance</th>
-                        <th height="15" colspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                        <th height="15" colspan="2" style="text-align:center">
                             Voucher
                             Register<br />Book</th>
-                        <th width="50" height="15" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="50" height="15" rowspan="2" style="text-align:center">
                             Cash Receipts<br />Journal</th>
-                        <th height="15" colspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                        <th height="15" colspan="2" style="text-align:center">
                             Journal
                             Voucher</th>
-                        <th height="15" colspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                        <th height="15" colspan="2" style="text-align:center">
                             Total Balance
                         </th>
-                        <th width="50" height="15" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="50" height="15" rowspan="2" style="text-align:center">
                             Ending<br />Balance</th>
                     </tr>
 
                     <tr>
-                        <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="50" height="15" style="text-align:center">
                             Debit</th>
-                        <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="50" height="15" style="text-align:center">
                             Credit</th>
-                        <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="50" height="15" style="text-align:center">
                             Debit</th>
-                        <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="50" height="15" style="text-align:center">
                             Credit
                         </th>
-                        <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">
+                        <th width="50" height="15" style="text-align:center">
                             Debit
                         </th>
-                        <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">Credit
+                        <th width="50" height="15" style="text-align:center">Credit
                         </th>
                     </tr>
                 </table>
@@ -120,10 +108,7 @@
         </header>
 
 
-
-
-
-        <table style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:38mm;">
+        <table style="font-size:9px; position:relative; width:328mm; height:7mm; left:0mm; top:35mm;">
             @php
                 $tempempname = '';
                 $one_page = true;
@@ -147,9 +132,14 @@
                 @foreach ($row['merged_details'] as $col)
                     @php
                         $i += 1;
+
                         $date = $col['refdates'];
-                        $dateTime = DateTime::createFromFormat('Y-m-d', $date);
-                        $formattedDate = $dateTime->format('m-d-Y');
+
+                        if (isset($col['refdates']) && $col['refdates'] != null) {
+                            $date = date('m-d-Y', strtotime($col['refdates']));
+                        } else {
+                            $date = '';
+                        }
 
                         $debit_tbalance = floatval(
                             $col['beginning_balance'] + $col['debit_dv'] + $col['debit_crj'] + $col['debit_jv'],
@@ -182,7 +172,7 @@
                             <td width="150" align="left">&nbsp;</td>
                         @endif
                         <td width="212" align="left"> {{ $col['particulars'] }} </td>
-                        <td width="65" align="center"> {{ $formattedDate }}</td>
+                        <td width="65" align="center"> {{ $date }}</td>
                         <td width="65" align="center"> {{ $col['refno'] }} </td>
                         <td width="50" align="right">
                             {{ $col['beginning_balance'] != 0 ? number_format($col['beginning_balance'], 2) : '' }}
@@ -225,59 +215,62 @@
         <div style="bottom:0mm; position:fixed; height:6mm; width:340mm;">
             <table style="width: 100%; border-top: solid 1px #000;">
                 <tr>
-                    <td style="text-align: left; width: 50%; font-size:9px;"><b>Runs date:<?php echo date('j-F Y h:i a'); ?></b></td>
-                    <td style="text-align: right; width: 50%; font-size:9px;"><strong class="page-number"></strong>
+                    <td style='text-align: left; width: 95%; font-size:9px;'><b> Finance V2 | Run
+                            date:<?php echo date('j-F Y h:i a'); ?> | Working Paper ({{ $header->branch_location }}) -
+                            {{ date('F Y', strtotime($header->cutoff)) }}</b></td>
+                    <td style='text-align: right; width: 5%; font-size:9px;'><strong class="page-number"></strong>
                     </td>
-                </tr>
+
+
                 </tr>
             </table>
         </div>
 
         <div style="page-break-after: always; "></div>
 
-        <table style="left:0mm; top:0mm; font-size:9px; position:relative; width:328mm; height:7mm;">
+        <table style="left:0mm; top:0mm; font-size:9px; position:relative; width:340mm; height:7mm;">
             <tr>
-                <th width="150" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="150" rowspan="2" style="text-align:center">
                     Name</th>
-                <th width="212" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="212" rowspan="2" style="text-align:center">
                     Particulars
                 </th>
-                <th width="65" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="65" rowspan="2" style="text-align:center">
                     Reference<br />Date
                 </th>
-                <th width="65" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="65" rowspan="2" style="text-align:center">
                     Reference<br />Number</th>
-                <th width="50" height="15" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="50" height="15" rowspan="2" style="text-align:center">
                     Beginning<br />Balance</th>
-                <th height="15" colspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                <th height="15" colspan="2" style="text-align:center">
                     Voucher
                     Register<br />Book</th>
-                <th width="50" height="15" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="50" height="15" rowspan="2" style="text-align:center">
                     Cash Receipts<br />Journal</th>
-                <th height="15" colspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                <th height="15" colspan="2" style="text-align:center">
                     Journal
                     Voucher</th>
-                <th height="15" colspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                <th height="15" colspan="2" style="text-align:center">
                     Total Balance
                 </th>
-                <th width="50" height="15" rowspan="2" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="50" height="15" rowspan="2" style="text-align:center">
                     Ending<br />Balance</th>
             </tr>
 
             <tr>
-                <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="50" height="15" style="text-align:center">
                     Debit</th>
-                <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="50" height="15" style="text-align:center">
                     Credit</th>
-                <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="50" height="15" style="text-align:center">
                     Debit</th>
-                <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="50" height="15" style="text-align:center">
                     Credit
                 </th>
-                <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">
+                <th width="50" height="15" style="text-align:center">
                     Debit
                 </th>
-                <th width="50" height="15" style="text-align:center" bgcolor="#C0C0C0">Credit
+                <th width="50" height="15" style="text-align:center">Credit
                 </th>
             </tr>
             @endif
@@ -294,10 +287,11 @@
         @if (count($body) > 0)
             <tr>
                 <td colspan="13">
-                    <hr  style=" position: relative;
+                    <hr
+                        style=" position: relative;
                     border: none;
                     height: 3px;
-                    background: black;"/>
+                    background: black;" />
                 </td>
             </tr>
             <tr>
@@ -337,14 +331,14 @@
         <footer>
             <table style="width:340mm; border-top: solid 1px #000;">
                 <tr>
-                    <td style="text-align: left; width: 50%; font-size:9px;">
-                        <b>Run date:<?php echo date('j-F Y h:i a'); ?></b>
+                    <td style='text-align: left; width: 95%; font-size:9px;'><b> Finance V2 | Run
+                            date:<?php echo date('j-F Y h:i a'); ?> | Working Paper ({{ $header->branch_location }}) -
+                            {{ date('F Y', strtotime($header->cutoff)) }}</b></td>
+                    <td style='text-align: right; width: 5%; font-size:9px;'><strong class="page-number"></strong>
                     </td>
-                    <td style="text-align: right; width: 50%; font-size:9px;">
-                        <strong class="page-number"></strong>
-                    </td>
+
                 </tr>
-                </tr>
+
             </table>
         </footer>
 

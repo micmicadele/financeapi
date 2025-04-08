@@ -44,71 +44,116 @@
 
         <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:15mm; color:#222;">
             @foreach ($Rows as $RowKeys => $RowData)
-                @php
-                    $totalRows = count($RowData);
-                    $rowcounter = 0;
-
-                @endphp
-
-                <tr>
-                    <td colspan="7" style="font-size:11px; border-bottom:1px dashed #222;">
-                        <b><i>{{ $RowKeys }}</i></b>
-                    </td>
-                </tr>
-
-                @foreach ($RowData as $DataKey => $DataValue)
-                    <tr>
                         @php
-                            $rowcounter++;
-                            $rowcounter1++;
-
-                        @endphp
-                        <td width='80mm'>{{ $DataValue['AREA'] }}</td>
-                        <td width='25mm' align="center">{{ $DataValue['YEAR'] }}</td>
-                        <td width='30mm' align="right">{{ $DataValue['CRM'] }}</td>
-                        <td width='30mm' align="right">{{ $DataValue['PCF'] }}</td>
-                        <td width='30mm' align="right">{{ $DataValue['NETOFPCF'] }}</td>
-                        <td width='30mm' align="right">{{ $DataValue['GPR'] }}</td>
-                        <td width='40mm' align="right">{{ $DataValue['UGP'] }}</td>
-                    </tr>
-                    @if ($rowcounter1 >= 30)
-                        <tr>
-                            <td colspan="7">
-                                <div style="page-break-after: always;"></div>
-                            </td>
-                        </tr>
-                        @php
+                            $totalRows = count($RowData);
                             $rowcounter = 0;
-                            $rowcounter1 = 0;
-                        @endphp
-                    @endif
 
-                    @if ($totalRows == $rowcounter)
-                        @php
-                            $rowcounter++;
                         @endphp
+
                         <tr>
-                            @php
-                                $rowcounter1++;
-                            @endphp
-                            <td colspan="2"></td>
-                            <td colspan="5">
-                                <hr />
+                            <td colspan="7" style="font-size:11px; border-bottom:1px dashed #222;">
+                                <b><i>{{ $RowKeys }}</i></b>
                             </td>
                         </tr>
-                        <tr>
-                            @php
-                                $rowcounter1++;
-                            @endphp
-                            <td align="right" colspan="2"><b><i>SUB TOTAL</i></b></td>
-                            <td width='30mm' align="right">{{ $Totals[$RowKeys]['CRM'] }} </td>
-                            <td width='30mm' align="right"> {{ $Totals[$RowKeys]['PCF'] }}</td>
-                            <td width='30mm'align="right">{{ $Totals[$RowKeys]['NETOFPCF'] }}</td>
-                            <td width='30mm'><span></span></td>
-                            <td width='40mm' align="right">{{ $Totals[$RowKeys]['UGP'] }}</td>
-                        </tr>
-                    @endif
-                    @if ($rowcounter1 >= 30)
+
+                        @foreach ($RowData as $DataKey => $DataValue)
+                                @php
+                                    $rowcounter++;
+                                    $rowcounter1++;
+
+                                @endphp
+                                @if ($rowcounter1 >= 30)
+                                    <tr>
+                                        <td colspan="7">
+                                            <div style="page-break-after: always;"></div>
+                                        </td>
+                                    </tr>
+                                    @php
+                                        $rowcounter = 0;
+                                        $rowcounter1 = 0;
+                                    @endphp
+                                @endif
+                                <tr>
+
+                                    <td width='80mm'>{{ $DataValue['AREA'] }}</td>
+                                    <td width='25mm' align="center">{{ $DataValue['YEAR'] }}</td>
+                                    <td width='30mm' align="right">{{ $DataValue['CRM'] }}</td>
+                                    <td width='30mm' align="right">{{ $DataValue['PCF'] }}</td>
+                                    <td width='30mm' align="right">{{ $DataValue['NETOFPCF'] }}</td>
+                                    <td width='30mm' align="right">{{ $DataValue['GPR'] }}</td>
+                                    <td width='40mm' align="right">{{ $DataValue['UGP'] }}</td>
+                                </tr>
+
+                                @if ($totalRows == $rowcounter)
+                                    @php
+                                        $rowcounter++;
+                                    @endphp
+                                    <tr>
+                                        @php
+                                            $rowcounter1++;
+                                        @endphp
+                                        <td colspan="2"></td>
+                                        <td colspan="5">
+                                            <hr />
+                                        </td>
+                                    </tr>
+                                    @if ($rowcounter1 >= 30)
+                                        <tr>
+                                            <td colspan="7">
+                                                <div style="page-break-after: always; "></div>
+                                            </td>
+                                        </tr>
+
+                                        @php
+                                            $rowcounter = 0;
+                                            $rowcounter1 = 0;
+                                        @endphp
+                                    @endif
+                                    <tr>
+                                        @php
+                                            $rowcounter1++;
+                                        @endphp
+                                        <td align="right" colspan="2"><b><i>SUB TOTAL</i></b></td>
+                                        <td width='30mm' align="right">{{ $Totals[$RowKeys]['CRM'] }} </td>
+                                        <td width='30mm' align="right"> {{ $Totals[$RowKeys]['PCF'] }}</td>
+                                        <td width='30mm' align="right">{{ $Totals[$RowKeys]['NETOFPCF'] }}</td>
+                                        <td width='30mm'><span></span></td>
+                                        <td width='40mm' align="right">{{ $Totals[$RowKeys]['UGP'] }}</td>
+                                    </tr>
+                                @endif
+                                @if ($rowcounter1 >= 30)
+                                    <tr>
+                                        <td colspan="7">
+                                            <div style="page-break-after: always; "></div>
+                                        </td>
+                                    </tr>
+
+                                    @php
+                                        $rowcounter = 0;
+                                        $rowcounter1 = 0;
+                                    @endphp
+                                @endif
+                        @endforeach {{-- End of RowData --}}
+                        @php
+                            $rowcounter1++;
+                        @endphp
+                        @if ($rowcounter1 >= 30)
+                                <tr>
+                                    <td colspan="7">
+                                        <div style="page-break-after: always; "></div>
+                                    </td>
+                                </tr>
+
+                                @php
+                                    $rowcounter = 0;
+                                    $rowcounter1 = 0;
+                                @endphp
+                        @endif
+            @endforeach{{-- End of RowKey --}}
+            @php
+                $rowcounter1 += 2;
+            @endphp
+            @if ($rowcounter1 >= 30)
                         <tr>
                             <td colspan="7">
                                 <div style="page-break-after: always; "></div>
@@ -119,13 +164,7 @@
                             $rowcounter = 0;
                             $rowcounter1 = 0;
                         @endphp
-                    @endif
-                @endforeach {{-- End of RowData --}}
-                @php
-                    $rowcounter1++;
-                @endphp
-            @endforeach{{-- End of RowKey --}}
-
+            @endif
             <tr>
                 <td colspan="2"></td>
                 <td colspan="5">
