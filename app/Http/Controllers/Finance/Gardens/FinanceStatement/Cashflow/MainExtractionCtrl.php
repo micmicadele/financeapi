@@ -53,7 +53,7 @@ class MainExtractionCtrl extends Controller
             'branch_code' => trim($request->brcode),
             'start_period' => date('Y-m-01', strtotime($request->date_from)),
             'end_period' => date('Y-m-t', strtotime($request->date_from)),
-            'prev_start_period' => date('Y-01-01', strtotime($request->date_from)),
+            'prev_start_period' => date('Y-01-01', strtotime('-1 month', strtotime($request->date_from))),
             'prev_end_period' => date('Y-m-t', strtotime('-1 month', strtotime($request->date_from))),
         ];
 
@@ -65,6 +65,10 @@ class MainExtractionCtrl extends Controller
         if (!empty($is_posted) && $is_posted->posted == 1) {
             //end data
             return response()->json(['message' => 'This period has already been posted, opening print out now...']);
+        }
+
+        if (!empty($is_posted) && $request->re_extract == 0) {
+            return response()->json(['message' => 'This period has already been extracted']);
         }
 
         //
@@ -102,6 +106,7 @@ class MainExtractionCtrl extends Controller
             $ignored_accounts = array_merge($dv_details['current']['ignored_accounts'], $dv_details['previous']['ignored_accounts']);
 
             $data['dv'] = ['current' => $dv_details['current']['data'], 'previous' => $dv_details['previous']['data']];
+            return $data;
             $data['jv'] = $this->jv->getData($params->branch_code, $params, $coa_list, $cash_accounts);
             $data['crb'] = $this->crb->getData($params->branch_code, $params, $coa_list, $cash_accounts, $ignored_accounts);
             $data['crj'] = $this->crj->getData($params->branch_code, $params, $coa_list, $cash_accounts);
@@ -225,8 +230,8 @@ class MainExtractionCtrl extends Controller
                                 if ($found == "yes") break;
                             }
                         }
-                        //end defined codes
 
+                        //end defined codes
                         if ($found == "no") {
                             if ($credit != 0) {
                                 $cf_group = "r-nor";
@@ -283,6 +288,7 @@ class MainExtractionCtrl extends Controller
                     $summed_data[$key]['crj_prev'] += floatval($value['crj_prev']);
                 }
             }
+
 
             foreach ($summed_data as $value) {
                 $array_for_details = (array) [

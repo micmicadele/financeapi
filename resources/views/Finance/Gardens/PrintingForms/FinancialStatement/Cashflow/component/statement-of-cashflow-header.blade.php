@@ -51,11 +51,11 @@
 <footer class="signatory-footer">
     <table class='page_footer' style='width: 100%; font-size:12px; '>
         <tr style="border-top: solid 1px #A7A7A7;">
-            <td style='text-align: left; width: 75%; font-size:9px;'><b> Finance V2 | Run
+            <td style='text-align: left; width: 95%; font-size:9px;'><b> Finance V2 | Run
                     date:<?php echo date('j-F Y h:i a'); ?> | Statement of Cashflow ({{ $header->branch_code }}) -
                     {{ date('F Y', strtotime($header->start_period)) }}</b>
             </td>
-            <td style='text-align: right; width: 25%; font-size:9px;'><strong class="page-number"></strong>
+            <td style='text-align: right; width: 5%; font-size:9px;'><strong class="page-number"></strong>
             </td>
         </tr>
     </table>
