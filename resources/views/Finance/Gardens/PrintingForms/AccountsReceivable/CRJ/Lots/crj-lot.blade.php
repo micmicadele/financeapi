@@ -120,7 +120,6 @@
                                 @php $orsource_row_counter = 0;  @endphp
                             @endif
 
-                            @php $row_color++; @endphp
                         @endforeach
 
                         <tr>
@@ -203,7 +202,6 @@
                                 @php $account_row_counter = 0;  @endphp
                             @endif
 
-                            @php $row_color++; @endphp
                         @endforeach
 
                         <tr>
@@ -355,7 +353,6 @@
                                                     @php $gpc_row_counter = 0;  @endphp
                                                 @endif
 
-                                                @php $row_color++; @endphp
                                             @endforeach
                                         @endif
 
@@ -502,7 +499,6 @@
                                 </td>
                             </tr>
 
-                            @php $row_color++; @endphp
                         @endforeach
 
                         <tr>
