@@ -2,10 +2,8 @@
 </div>
 <div style="page-break-after: always;"></div>
 <header>
+
     <div style='text-align:left; position:absolute; width:285mm; height:3mm; left:0mm; top:0mm; border:solid 0px;'>
-        <img style="margin: 2px;" src='Elogo.jpg' height=75 width=75 />
-    </div>
-    <div style='text-align:left; position:absolute; width:285mm; height:3mm; left:10mm; top:0mm; border:solid 0px;'>
         <table style="font-size: 14px; border-bottom: solid 1px black; width: 100%;">
             <td>
                 <div style="font-weight: bold; text-transform: uppercase;">STATEMENT OF CASHFLOW</div>
@@ -13,18 +11,16 @@
         </table>
 
     </div>
-    <table style='width:100%; top:22mm; left:3mm; position:absolute;'>
+    <table style='width:100%; top:10mm; left:3mm; position:absolute;'>
         <tr>
             <th width="25%"
                 style="border-right: 1px solid; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 &nbsp;
             </th>
-            <th width="10.7%"
-                style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+            <th width="10.7%" style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>As of {{ date('F Y', strtotime($header->prev_end_period)) }}</b>
             </th>
-            <th width="10.7%"
-                style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+            <th width="10.7%" style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>DV</b>
             </th>
             <th width="10.7%"
@@ -65,5 +61,5 @@
     </table>
 </footer>
 
-<div id="table-container" style="position: relative; top:16mm; bottom:0mm; width:285mm; ">
+<div id="table-container" style="position: relative; top:0mm; bottom:0mm; width:285mm; ">
     <table style='width:100%;'>

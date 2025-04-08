@@ -61,6 +61,8 @@ function formatNumber($value)
 
     return $formatted_val;
 }
+
+$page_count = 1;
 ?>
 
 <body>
@@ -152,7 +154,7 @@ function formatNumber($value)
                                     $sub_dv += $value['dv'];
                                     $sub_jv += $value['jv'];
 
-                                    if (strlen($value['account_name']) > 38) {
+                                    if (strlen($value['account_name']) > 41) {
                                         $row_count += 2;
                                     } else {
                                         $row_count++;
@@ -160,9 +162,10 @@ function formatNumber($value)
 
                                 @endphp
 
-                                @if ($row_count > 33)
+                                @if ($row_count > ($page_count == 1 ? 33 : 37))
                                     @php
                                         $row_count = 1;
+                                        $page_count++;
                                     @endphp
 
                                     @include('Finance.Gardens.PrintingForms.FinancialStatement.Cashflow.component.breaker')
@@ -211,9 +214,10 @@ function formatNumber($value)
                                 $total_dv += $sub_dv;
                                 $total_jv += $sub_jv;
                             @endphp
-                            @if ($row_count > 33)
+                            @if ($row_count > ($page_count == 1 ? 33 : 37))
                                 @php
                                     $row_count = 1;
+                                    $page_count++;
                                 @endphp
 
                                 @include('Finance.Gardens.PrintingForms.FinancialStatement.Cashflow.component.breaker')
@@ -258,9 +262,10 @@ function formatNumber($value)
                     @php
                         $row_count += 2;
                     @endphp
-                    @if ($row_count > 33)
+                    @if ($row_count > ($page_count == 1 ? 33 : 37))
                         @php
                             $row_count = 1;
+                            $page_count++;
                         @endphp
 
                         @include('Finance.Gardens.PrintingForms.FinancialStatement.Cashflow.component.breaker')
