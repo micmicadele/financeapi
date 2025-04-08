@@ -9,7 +9,7 @@ class tOP_Modified extends Model
 {
     use HasFactory;
     protected $table = 'tOP_Modified';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

@@ -10,7 +10,7 @@ class JVDvAr extends Model
     use HasFactory;
 
     protected $table = 'tJvDvAr';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

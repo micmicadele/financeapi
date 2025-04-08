@@ -9,7 +9,7 @@ class tExpand extends Model
 {
     use HasFactory;
     protected $table = 'tExpand';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

@@ -10,6 +10,6 @@ class DVChkVarious extends Model
     use HasFactory;
 
     protected $table = 'tDvChkVarious';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     public $timestamps = false;
 }

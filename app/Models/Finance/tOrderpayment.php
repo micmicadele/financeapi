@@ -9,7 +9,7 @@ class tOrderpayment extends Model
 {
     use HasFactory;
     protected $table = 'tOrderpayment';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

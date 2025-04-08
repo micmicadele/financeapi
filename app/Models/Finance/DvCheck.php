@@ -10,7 +10,6 @@ class DvCheck extends Model
     use HasFactory;
 
     protected $table = 'tDvCheck';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     public $timestamps = false;
 }
-

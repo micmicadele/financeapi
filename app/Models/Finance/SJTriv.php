@@ -10,5 +10,5 @@ class SJTriv extends Model
     use HasFactory;
 
     protected $table = 'fin_tbl_sjtriv';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

@@ -1,24 +1,11 @@
 <header>
-    <div
-        style='position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'>
-    </div>
-    <div
-        style='position:absolute; width:252mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;'>
-        <b>CASH RECEIPTS JOURNAL</b>
-    </div>
-    <div style='position:absolute; width:80mm; height:12mm; left:2mm; top:5mm;'>
-        <img src='../../images/eglogo.png' width=250 height=70 />
-    </div>
-    <br />
-    <div style='position:absolute; width:80mm; height:5mm; left:200mm; top:11mm; font-size:11px;'>
-        <b>{{ $brname }}</b>
-    </div>
-    <div style='position:absolute; width:60mm; height:5mm; left:200mm; top:14mm; font-size:8px;'>{{ $braddr }}
-    </div>
-
-    <div style='position:absolute; width:100mm; height:5mm; left:200mm; top:23mm; font-size:12px;'>
-        For the period
-        {{ date('m/d/Y', strtotime($date1)) }} to {{ date('m/d/Y', strtotime($date2)) }}</div>
+    <table style="font-size: 14px; border-bottom: solid 1px black; width: 100%;">
+        <td>
+            <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
+            <div style="text-transform: uppercase;">{{ $header['branch_details'] }}</div>
+            <div style="font-style: italic;">{{ $header['period_covered'] }}</div>
+        </td>
+    </table>
 </header>
 
 <page backtop='45mm' backbottom='5mm' backleft='0mm' backright='0mm'>
@@ -40,7 +27,7 @@
             <tr>
                 <td colspan=4>JV # $jvno1</td>
             </tr>
-            <tr style='background-color:#00f; color:#fff; font-size:13px; font-weight:800; text-align:center;'>
+            <tr style='color:#fff; font-size:13px; font-weight:800; text-align:center;'>
                 <td width=100>ACCOUNT CODE</td>
                 <td width=350>ACCOUNT NAME</td>
                 <td width=120>DEBIT</td>
@@ -125,7 +112,7 @@
             <tr>
                 <td colspan=4>JV # $jvno2</td>
             </tr>
-            <tr style='background-color:#00f; color:#fff; font-size:13px; font-weight:800; text-align:center;'>
+            <tr style='color:#fff; font-size:13px; font-weight:800; text-align:center;'>
                 <td width=100>ACCOUNT CODE</td>
                 <td width=350>ACCOUNT NAME</td>
                 <td width=120>DEBIT</td>
@@ -221,10 +208,10 @@
 
         <header>
             <div
-                style='position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;'>
+                style='position:absolute; width:15mm; height:7mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; font-size:20px;'>
             </div>
             <div
-                style='position:absolute; width:252mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:22px;'>
+                style='position:absolute; width:252mm; height:7mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; font-size:22px;'>
                 <b>CASH RECEIPTS JOURNAL</b>
             </div>
             <div style='position:absolute; width:80mm; height:12mm; left:2mm; top:5mm;'>
@@ -250,7 +237,7 @@
             <tr>
                 <td colspan=4>JV # {{ $jvno1 }} UNREALIZED GROSS PROFIT - BREAKDOWN</td>
             </tr>
-            <tr style='background-color:#00f; color:#fff; font-size:13px; font-weight:800; text-align:center;'>
+            <tr style='color:#fff; font-size:13px; font-weight:800; text-align:center;'>
                 <td width=100>YEAR</td>
                 <td width=120>LOT</td>
                 <td width=120>PLAN</td>

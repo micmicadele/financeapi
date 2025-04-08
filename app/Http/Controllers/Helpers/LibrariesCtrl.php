@@ -12,33 +12,14 @@ use Illuminate\Http\Request;
 
 class LibrariesCtrl extends Controller
 {
-    public function getBranches()
-    {
-        $branches = LBBranch::selectRaw('
-        RTRIM(BrCode) as branch_code,
-        RTRIM(BrLoc) as branch_location
-        ')
-            ->whereIn('company', ['EGMPC'])
-            ->get();
 
-        return response()->json($branches);
-    }
-
-    public function getBranchAccess(string $EmpID)
+    public function getBranchAccess(string $EmpID, $company)
     {
         $userCtrl = new UsersController();
 
-        $branch_access = $userCtrl->getAccountantAccess($EmpID)->getData();
+        $branch_access = $userCtrl->getAccountantAccess($EmpID, $company)->getData();
 
-        $branches = LBBranch::selectRaw('
-        RTRIM(BrCode) as branch_code,
-        RTRIM(BrLoc) as branch_location
-        ')
-            ->whereIn('company', ['EGMPC'])
-            ->whereIn('BrCode', $branch_access)
-            ->get();
-
-        return response()->json($branches);
+        return response()->json($branch_access);
     }
 
     public function getEmployees()
@@ -59,21 +40,22 @@ class LibrariesCtrl extends Controller
     {
         $branch_details = LBBranch::find($br_code);
 
-        return $branch_details;
+        return $branch_details ? $branch_details : ['BrLoc' => '', 'BrAddress' => ''];
     }
 
     public function getAccountDetails(string $account_code)
     {
         $account_details = LBCoa::find($account_code);
 
-        return response()->json($account_details);
+        return response()->json($account_details ? $account_details : ['acctname' => '', 'acctcode' => '']);
     }
 
     public function getEmployee($empid)
     {
-        return Employee::selectRaw("RTRIM(FName) + ' ' + SUBSTRING(Mname, 1, 1) + '. ' + RTRIM(LName) + ' ' + RTRIM(Suffix) AS cName, Positn")
-            ->where('empid', $empid)->first();
+        $emp_details = Employee::selectRaw("RTRIM(FName) + ' ' + SUBSTRING(Mname, 1, 1) + '. ' + RTRIM(LName) + ' ' + RTRIM(Suffix) AS cName, RTRIM(Positn) as Positn")
+            ->where('empid', $empid)
+            ->first();
 
-        return response()->json($employee);
+        return response()->json($emp_details ? $emp_details : ['cName' => '', 'Positn' => '']);
     }
 }

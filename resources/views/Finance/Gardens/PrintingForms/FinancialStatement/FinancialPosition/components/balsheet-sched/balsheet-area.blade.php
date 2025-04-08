@@ -12,7 +12,7 @@
 @endphp
 
 {{-- REVOLVING AND OPERATING FUND --}}
-<table border=1 style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+<table border=1 style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
     <tr>
         <td colspan=4>&nbsp;<b>REVOLVING AND OPERATING FUND</b></td>
     </tr>
@@ -69,7 +69,7 @@
             <td width='100' align='right'>{{ $total2 }} </td>
         </tr>
 
-        @if ($row_count > 35 && $body_count != 34)
+        @if ($row_count > 33 && $body_count != 32)
             @include(
                 'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
                 [
@@ -142,7 +142,7 @@
             <td width='100' align='right'> {{ $total2 }}</td>
         </tr>
 
-        @if ($row_count > 35 && $body_count != 34)
+        @if ($row_count > 33 && $body_count != 32)
             @include(
                 'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
                 [
@@ -292,7 +292,7 @@
             <td width='100' align='right'> {{ $total2 }}</td>
         </tr>
 
-        @if ($row_count > 35 && $body_count != 34)
+        @if ($row_count > 33 && $body_count != 32)
             @include(
                 'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
                 [

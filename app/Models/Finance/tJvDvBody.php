@@ -9,7 +9,7 @@ class tJvDvBody extends Model
 {
     use HasFactory;
     protected $table = 'tjvdvbody';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $fillable = ["brcode", "jvnumber", "acctcode", "acctname", "debit", "credit", "uniqueid", "remarks"];
     public $timestamps = false;
 }

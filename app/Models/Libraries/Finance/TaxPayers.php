@@ -10,7 +10,7 @@ class TaxPayers extends Model
     use HasFactory;
     protected $table = "tTaxPayer";
     protected $primaryKey = 'tin';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     protected $fillable = [
         'TIN',

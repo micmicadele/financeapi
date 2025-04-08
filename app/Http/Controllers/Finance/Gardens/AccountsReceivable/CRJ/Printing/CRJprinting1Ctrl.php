@@ -31,14 +31,19 @@ class CRJprinting1Ctrl extends Controller
         // return $brcode;
         $libraries = new LibrariesCtrl();
         $date_helper = new DateHelperCtrl();
+        $helper = new UtilitiesCtrl();
 
         $advances = array();
 
         $branch_details = $libraries->getBranchDetails(trim($brcode));
 
         // $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $month, 'yr' => $year]);
+        $details = $helper->fetchDateDetails($date_from, $date_to);
 
-        $header = (object) [
+        $header = [
+            'title' => 'CASH RECEIPT JOURNAL',
+            'branch_details' => $branch_details->BrLoc,
+            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             'branch_code' => trim($brcode),
             'branch_location' => $branch_details->BrLoc,
             'branch_address' => $branch_details->BrAddress,
@@ -66,6 +71,7 @@ class CRJprinting1Ctrl extends Controller
 
         $header = (array)
         [
+            'title' => 'CASH RECEIPT JOURNAL',
             'branch_details' => $libraries->getBranchDetails($brcode),
             'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
         ];
@@ -98,7 +104,7 @@ class CRJprinting1Ctrl extends Controller
         //-- CRJ Data
 
         //SELECT DISTINCT TOP (100) PERCENT fin_tbl_crjhead_1.uid FROM fin_tbl_crjhead AS fin_tbl_crjhead_1 LEFT OUTER JOIN fin_tbl_areagpr ON fin_tbl_crjhead_1.areaid = fin_tbl_areagpr.areaid WHERE (fin_tbl_areagpr.bookcode<>'$brcode') AND (fin_tbl_crjhead_1.brcode='$brcode') OR (fin_tbl_crjhead_1.brcode='$brcode') AND (fin_tbl_areagpr.expansion = 1) ORDER BY fin_tbl_crjhead_1.uid)
-        // $uids = DB::connection('sqlsrv')
+        // $uids = DB::connection('tfinance')
         //     ->table('fin_tbl_crjhead')
         //     ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead.areaid', '=', 'fin_tbl_areagpr.areaid')
         //     ->where(function ($query) use ($brcode) {
@@ -843,7 +849,7 @@ class CRJprinting1Ctrl extends Controller
         $date1 = $details->date1;
         $date2 = $details->date2;
         //-- Gross profit computation - LOT
-        // $rs = DB::connection('sqlsrv')
+        // $rs = DB::connection('tfinance')
         //     ->table('fin_tbl_crjlot_detail')
         //     ->distinct()
         //     ->select(
@@ -1064,7 +1070,7 @@ class CRJprinting1Ctrl extends Controller
                 //     $temp = $temp->merge($partialResults);
                 // }
 
-                // $temp DB::connection('sqlsrv')
+                // $temp DB::connection('tfinance')
                 //     ->table('fin_tbl_crjhead')
                 //     ->select('uid')
                 //     ->where('brcode', $brcode)
@@ -1106,7 +1112,7 @@ class CRJprinting1Ctrl extends Controller
                 //-- Discount
                 $disc = $this->totalDiscount($details, $brcode, $orsrc, $areaid, $contyear);
 
-                // $temp = DB::connection('sqlsrv')
+                // $temp = DB::connection('tfinance')
                 //     ->table('fin_tbl_crjhead')
                 //     ->select('uid')
                 //     ->where('brcode', $brcode)
@@ -1337,7 +1343,7 @@ class CRJprinting1Ctrl extends Controller
 
         $rsornya = collect();
 
-        // $temp = DB::connection('sqlsrv')
+        // $temp = DB::connection('tfinance')
         //     ->table('fin_tbl_crjhead')
         //     ->select('uid')
         //     ->where('brcode', $brcode)
@@ -1391,7 +1397,7 @@ class CRJprinting1Ctrl extends Controller
 
     private function fetchUIDS($details, $brcode, $orsrc)
     {
-        $temp = DB::connection('sqlsrv')
+        $temp = DB::connection('tfinance')
             ->table('fin_tbl_crjhead')
             ->select('uid')
             ->where('brcode', $brcode)

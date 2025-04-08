@@ -9,7 +9,7 @@ class tJuansLife extends Model
 {
     use HasFactory;
     protected $table = 'tJuansLife';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

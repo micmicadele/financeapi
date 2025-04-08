@@ -27,6 +27,10 @@
             right: 0px;
             height: 50px;
         }
+
+        .page-number:before {
+            content: "Page: " counter(page);
+        }
     </style>
 </head>
 
@@ -57,20 +61,11 @@
                 </tr>
 
                 @foreach ($RowData as $DataKey => $DataValue)
-                    <tr>
-                        @php
-                            $rowcounter++;
-                            $rowcounter1++;
+                    @php
+                        $rowcounter++;
+                        $rowcounter1++;
 
-                        @endphp
-                        <td width='80mm'>{{ $DataValue['AREA'] }}</td>
-                        <td width='25mm' align="center">{{ $DataValue['YEAR'] }}</td>
-                        <td width='30mm' align="right">{{ $DataValue['CRM'] }}</td>
-                        <td width='30mm' align="right">{{ $DataValue['PCF'] }}</td>
-                        <td width='30mm' align="right">{{ $DataValue['NETOFPCF'] }}</td>
-                        <td width='30mm' align="right">{{ $DataValue['GPR'] }}</td>
-                        <td width='40mm' align="right">{{ $DataValue['UGP'] }}</td>
-                    </tr>
+                    @endphp
                     @if ($rowcounter1 >= 30)
                         <tr>
                             <td colspan="7">
@@ -82,6 +77,17 @@
                             $rowcounter1 = 0;
                         @endphp
                     @endif
+                    <tr>
+
+                        <td width='80mm'>{{ $DataValue['AREA'] }}</td>
+                        <td width='25mm' align="center">{{ $DataValue['YEAR'] }}</td>
+                        <td width='30mm' align="right">{{ $DataValue['CRM'] }}</td>
+                        <td width='30mm' align="right">{{ $DataValue['PCF'] }}</td>
+                        <td width='30mm' align="right">{{ $DataValue['NETOFPCF'] }}</td>
+                        <td width='30mm' align="right">{{ $DataValue['GPR'] }}</td>
+                        <td width='40mm' align="right">{{ $DataValue['UGP'] }}</td>
+                    </tr>
+
 
                     @if ($totalRows == $rowcounter)
                         @php
@@ -96,6 +102,18 @@
                                 <hr />
                             </td>
                         </tr>
+                        @if ($rowcounter1 >= 30)
+                            <tr>
+                                <td colspan="7">
+                                    <div style="page-break-after: always; "></div>
+                                </td>
+                            </tr>
+
+                            @php
+                                $rowcounter = 0;
+                                $rowcounter1 = 0;
+                            @endphp
+                        @endif
                         <tr>
                             @php
                                 $rowcounter1++;
@@ -124,8 +142,34 @@
                 @php
                     $rowcounter1++;
                 @endphp
-            @endforeach{{-- End of RowKey --}}
+                @if ($rowcounter1 >= 30)
+                    <tr>
+                        <td colspan="7">
+                            <div style="page-break-after: always; "></div>
+                        </td>
+                    </tr>
 
+                    @php
+                        $rowcounter = 0;
+                        $rowcounter1 = 0;
+                    @endphp
+                @endif
+            @endforeach{{-- End of RowKey --}}
+            @php
+                $rowcounter1 += 2;
+            @endphp
+            @if ($rowcounter1 >= 30)
+                <tr>
+                    <td colspan="7">
+                        <div style="page-break-after: always; "></div>
+                    </td>
+                </tr>
+
+                @php
+                    $rowcounter = 0;
+                    $rowcounter1 = 0;
+                @endphp
+            @endif
             <tr>
                 <td colspan="2"></td>
                 <td colspan="5">

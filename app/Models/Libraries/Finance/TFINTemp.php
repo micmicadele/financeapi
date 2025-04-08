@@ -11,5 +11,5 @@ class TFINTemp extends Model
 
     protected $table = 'tfin_gl_temp';
 
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

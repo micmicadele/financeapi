@@ -81,17 +81,17 @@ class BalanceSheetScheduledCtrl1 extends Controller
         }
 
         $header  = [
+            'title' => 'STATEMENT OF FINANCIAL POSITION SCHEDULE - ' . $title . ' ' . $draft,
             'date_print1' => $date_print1,
             'date_print2' => $date_print2,
             'covered_period' => $date_print1 . ' to ' . $date_print2,
-            'branch_details' => $branch_details,
+            'branch_details' => $branch_details['BrLoc'],
             'comparativeenddate' => $comparativeenddate,
             'period_covered' => $date_print1 . ' - ' . $date_print2,
             'pdf_name' => 'STATEMENT OF FINANCIAL POSITION SCHEDULE - ' . $title . ' ' . $draft,
             'print_name' => 'FINANCIAL POSITION',
             'schedTitle' => $schedTitle,
             'draft' => $draft,
-            'title' => $title,
         ];
 
         foreach ($query as $data) {
@@ -148,7 +148,6 @@ class BalanceSheetScheduledCtrl1 extends Controller
             ['header' => $header, 'disacctcode' => $disacctcode, 'disarray' => $disarray, 'disarray1' => $disarray1, 'disarray2' => $disarray2, 'disarray3' => $disarray3]
         )->setPaper('letter', 'portrait');
 
-        // TODO: CHANGE DATE
         return $pdf->stream('forwarded-balance_' . date('Y-m-d') . ".pdf");
     }
 
@@ -168,14 +167,13 @@ class BalanceSheetScheduledCtrl1 extends Controller
             ->first();
 
         if (intval($is_posted->posted) == 0) {
-            // TODO: UNCOMMENT THIS
-            // Advances::where('brcode', $brcode)
-            //     ->whereDate('cutoffdate', $date_details['start_period'])
-            //     ->delete();
+            Advances::where('brcode', $brcode)
+                ->whereDate('cutoffdate', $start_period)
+                ->delete();
 
-            // FinVpSched::where('brcode', $BrCode)
-            //     ->whereDate('cutoffdate', $date_details['start_period'])
-            //     ->delete();
+            FinVpSched::where('brcode', $brcode)
+                ->whereDate('cutoffdate', $start_period)
+                ->delete();
 
             $draft = '(DRAFT ONLY)';
         }
@@ -493,18 +491,17 @@ class BalanceSheetScheduledCtrl1 extends Controller
                                 $mtotal = floatval($xbegbal + $xdvamount + $xoramount + $xjvamount);
 
                                 if ($tempuid != $uid && $mtotal != 0) {
-                                    // TODO: UNCOMMENT THIS
-                                    // Advances::create([
-                                    //     'myuid' => $uid,
-                                    //     'brcode' => $brcode,
-                                    //     'empid' => $empid,
-                                    //     'empname' => $empname,
-                                    //     'refno' => $refno,
-                                    //     'particulars' => $particulars,
-                                    //     'current_month' => $mtotal,
-                                    //     'comparative' => 0,
-                                    //     'cutoffdate' => $date_details['start_period']
-                                    // ]);
+                                    Advances::create([
+                                        'myuid' => $uid,
+                                        'brcode' => $brcode,
+                                        'empid' => $empid,
+                                        'empname' => $empname,
+                                        'refno' => $refno,
+                                        'particulars' => $particulars,
+                                        'current_month' => $mtotal,
+                                        'comparative' => 0,
+                                        'cutoffdate' => $date_details['start_period']
+                                    ]);
                                 }
 
                                 $tempuid = $uid;
@@ -538,21 +535,19 @@ class BalanceSheetScheduledCtrl1 extends Controller
                                         ->first();
 
                                     if ($check_advances) {
-                                        // TODO: UNCOMMENT THIS
-                                        // $check_advances->update(['comparative' => $mtotal1]);
+                                        $check_advances->update(['comparative' => $mtotal1]);
                                     } else {
-                                        // TODO: UNCOMMENT THIS
-                                        // Advances::create([
-                                        //     'myuid' => $myuid,
-                                        //     'brcode' => $brcode,
-                                        //     'empid' => $empid,
-                                        //     'empname' => $empname,
-                                        //     'refno' => $refno,
-                                        //     'particulars' => $particulars,
-                                        //     'current_month' => 0,
-                                        //     'comparative' => $mtotal1,
-                                        //     'cutoffdate' => $date_details['start_period']
-                                        // ]);
+                                        Advances::create([
+                                            'myuid' => $myuid,
+                                            'brcode' => $brcode,
+                                            'empid' => $empid,
+                                            'empname' => $empname,
+                                            'refno' => $refno,
+                                            'particulars' => $particulars,
+                                            'current_month' => 0,
+                                            'comparative' => $mtotal1,
+                                            'cutoffdate' => $date_details['start_period']
+                                        ]);
                                     }
                                 }
 
@@ -1004,16 +999,15 @@ class BalanceSheetScheduledCtrl1 extends Controller
                     $total = floatval($row['credit1']);
                     $total1 = floatval($row['credit2']);
 
-                    // TODO: UNCOMMENT THIS
-                    // FinVpSched::create([
-                    //     'brcode' => $brcode,
-                    //     'dvdate' => $dvdate,
-                    //     'dvnumber' => $dvnumber,
-                    //     'payee' => $payee,
-                    //     'current_month' => $total,
-                    //     'comparative' => $total1,
-                    //     'cutoffdate' => $date_details['start_period'],
-                    // ]);
+                    FinVpSched::create([
+                        'brcode' => $brcode,
+                        'dvdate' => $dvdate,
+                        'dvnumber' => $dvnumber,
+                        'payee' => $payee,
+                        'current_month' => $total,
+                        'comparative' => $total1,
+                        'cutoffdate' => $date_details['start_period'],
+                    ]);
                 }
 
                 $get_vpsched = FinVpSched::select(

@@ -6,11 +6,12 @@ use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 
 
-
 Route::group(
-    ['prefix' => 'branch'],
+    ['prefix' => 'menu'],
     function () {
-        Route::get('/', [BranchController::class, 'getBranches']);
+        Route::get('/branch-access/{EmpID}/{company}', [UsersController::class, 'getAccountantAccess']);
+        Route::get('/user/{id}', [UsersController::class, 'UACShow']);
+        Route::post('/user/save', [UsersController::class, 'saveMenu']);
     }
 );
 
@@ -18,7 +19,6 @@ Route::group(
 Route::group(
     ['prefix' => 'utilities'],
     function () {
-
         //libraries
         Route::group(
             ['prefix' => '/libraries'],
@@ -26,13 +26,10 @@ Route::group(
                 Route::get('/find-account/{account_code}', [LibrariesCtrl::class, 'getAccountDetails']);
                 Route::get('/find-employee/{empid}', [LibrariesCtrl::class, 'getAccountDetails']);
                 Route::get('/find-branch/{br_code}', [LibrariesCtrl::class, 'getBranchDetails']);
-                Route::get('/all-employees', [LibrariesCtrl::class, 'getEmployees']);
-                Route::get('/all-branches', [LibrariesCtrl::class, 'getBranches']);
                 Route::get('/branches/{company}', [UsersController::class, 'getBranchAccess']);
+                Route::get('/all-employees', [LibrariesCtrl::class, 'getEmployees']);
             }
         );
-
-
         // others
     }
 );

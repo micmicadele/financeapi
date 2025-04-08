@@ -9,7 +9,7 @@ class fin_tbl_crjlot_detail extends Model
 {
     use HasFactory;
     protected $table = 'fin_tbl_crjlot_detail';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

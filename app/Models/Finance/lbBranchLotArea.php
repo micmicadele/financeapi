@@ -9,7 +9,7 @@ class lbBranchLotArea extends Model
 {
     use HasFactory;
     protected $table = 'lbbranchlotarea';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

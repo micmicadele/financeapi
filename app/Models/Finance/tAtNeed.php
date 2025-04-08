@@ -9,7 +9,7 @@ class tAtNeed extends Model
 {
     use HasFactory;
     protected $table = 'tAtNeed';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

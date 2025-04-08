@@ -9,7 +9,7 @@ class FundTransfer extends Model
 {
     use HasFactory;
 
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = "trea_tbl_fund_transfers";
     public $primaryKey = "id";
 

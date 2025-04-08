@@ -21,5 +21,6 @@ class CRJjvEntry extends Model
         'credit',
         'expansion',
     ];
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
+    public $timestamps = false;
 }

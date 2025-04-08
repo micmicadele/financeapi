@@ -9,7 +9,7 @@ class tSlHead extends Model
 {
     use HasFactory;
     protected $table = 'tSlHead';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }
