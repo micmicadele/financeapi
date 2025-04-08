@@ -24,7 +24,6 @@ class SalesJournalCtrl extends Controller
     {
         $helper = new DateHelperCtrl();
         $database = 'sqlsrv';
-        $user = Auth::user();
 
         $details = (array) [
             'branch_code' => trim($user->BrCode),
@@ -748,7 +747,6 @@ class SalesJournalCtrl extends Controller
     //--Posting
     public function postSJ(Request $request)
     {
-        $user = Auth::user();
         $helper = new DateHelperCtrl();
         $current_month = $helper->dateRangeHandler((object) ['yr' => $request->year, 'mnth' => $request->month]);
         $today = date('Y-m-d');

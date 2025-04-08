@@ -13,7 +13,6 @@ use App\Models\Finance\SalesJournalJv;
 use App\Models\Finance\SalesJournalLot;
 use App\Models\Finance\SalesJournalTrivantage;
 use App\Models\Libraries\PIS\LBBranch;
-use App\Models\Finance\Source;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +27,7 @@ class SJPrintingMotherCtrl extends Controller
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
+
 
         $branch_code = $brcode;
         $UserID = $userid;
@@ -44,7 +44,7 @@ class SJPrintingMotherCtrl extends Controller
         //report header
         $header = (array) 
             [
-                'title' => 'Sales Journal',
+                'title' => 'Sales Journal - ORIGINAL LOTS',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
@@ -55,7 +55,7 @@ class SJPrintingMotherCtrl extends Controller
             $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
-        // $no_data = $this->checkSalesJournalLot($details, $branch_code);
+        // $no_data = $this->checkSJLot($details, $branch_code);
 
         // if ($no_data) {
         //     return $no_data;
@@ -80,7 +80,6 @@ class SJPrintingMotherCtrl extends Controller
 
 
         //complete list lots
-        $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
         $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete');
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
 
@@ -100,54 +99,13 @@ class SJPrintingMotherCtrl extends Controller
 
         // Print
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal3',
             ['header' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'landscape');
+        )->setPaper('letter', 'portrait');
 
         return $pdf->stream('SALES-JOURNAL_4_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
-
-        //CLOSING ENTRY
-
-        // $totaldebit = 0;
-        // $totalcredit = 0;
-        // $credit;
-        // foreach ($arr_jv as $row) {
-        //     $acctcode = $row['acctcode'];
-        //     $acctname = str_replace("Ñ", "N", utf8_encode($row['acctname']));
-        //     $debit = round(floatval($row['debit']), 2);
-        //     $credit = round(floatval($row['credit']), 2);
-        //     $totaldebit += $debit;
-        //     $totalcredit += $credit;
-
-        //     $cdebit = $debit == 0 ? '' : number_format($debit, 2);
-        //     $ccredit = $credit == 0 ? '' : number_format($credit, 2);
-
-
-        //     if ($debit != 0 || $credit != 0) {
-        //         if ($pedeinsert == 'yes') {
-        //             if ($details->date1 == $begmonth && $details->date2 == $endmonth) {
-
-        //                 // TODO: insert fucntion
-        //                 // SalesJournalJv::insert([
-        //                 //     'jvnumber' => $dis_jvno,
-        //                 //     'brcode' => branch_code,
-        //                 //     'bookcode' => $branch_code,
-        //                 //     'acctcode' => $acctcode,
-        //                 //     'acctname' => $acctname,
-        //                 //     'debit' => $debit,
-        //                 //     'credit' => $credit,
-        //                 //     'date1' => $date1,
-        //                 //     'date2' => $date2,
-        //                 //     'posted' => 1
-        //                 // ]);
-        //                 DB::commit();
-        //             }
-
-        //         }
-        //     }
-        // }
     }
-    public function checkSalesJournalLot($details, $branch_code)
+    public function checkSJLot($details, $branch_code)
     {
         $sjhead = SalesJournalHead::where('brcode', $branch_code)
             ->whereBetween('contdate', [$details->date1, $details->date2])
@@ -161,14 +119,10 @@ class SJPrintingMotherCtrl extends Controller
             ->pluck('areaid')
             ->toArray();
 
-
         $areaid1 = areaGPR::where('brcode', $branch_code)
             ->where('bookcode', '<>', $branch_code)
             ->pluck('areaid')
             ->toArray();
-
-
-
 
         $lot = SalesJournalLot::whereIn('headuid', $sjhead)
             ->whereNotIn('areaid', $areaid)
@@ -180,7 +134,6 @@ class SJPrintingMotherCtrl extends Controller
 
             return response()->json(['message' => "NOTICE: No data found!"], 400);
         }
-
     }
     public function SJEntry($details, $branch_code, &$arrsj, &$arrentry, &$final_array)
     {
@@ -197,7 +150,7 @@ class SJPrintingMotherCtrl extends Controller
             ->where('epi', 0)
             ->whereIn('uid', function ($query) use ($branch_code) {
                 $query->select('headuid')
-                    ->from('fin_tbl_SalesJournalLot')
+                    ->from('fin_tbl_sjlot')
                     ->whereNotIn('areaid', function ($innerQuery) use ($branch_code) {
                         $innerQuery->select('areaid')
                             ->from('fin_tbl_areagpr')
@@ -362,23 +315,20 @@ class SJPrintingMotherCtrl extends Controller
             }
 
             if ($debit != 0 || $credit != 0) {
-                if ($pedeinsert == 'yes') {
-                    if ($details->date1 == $details->beg_month && $details->date2 == $details->endmonth) {
-
-                        // insert function
-                        SalesJournalEntry::insert([
-                            'brcode' => $branch_code,
-                            'bookcode' => $branch_code,
-                            'acctcode' => $acctcode,
-                            'acctname' => $acctname,
-                            'debit' => $debit,
-                            'credit' => $credit,
-                            'date1' => $date1,
-                            'date2' => $date2,
-                            'posted' => 1
-                        ]);
-                        DB::commit();
-                    }
+                if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
+                    // Uncomment to insert data if needed
+                    // SalesJournalEntry::insert([
+                    //     'brcode' => $branch_code,
+                    //     'bookcode' => $branch_code,
+                    //     'acctcode' => $acctcode,
+                    //     'acctname' => $acctname,
+                    //     'debit' => $debit,
+                    //     'credit' => $credit,
+                    //     'date1' => $details->date1,
+                    //     'date2' => $details->date2,
+                    //     'posted' => 1
+                    // ]);
+                    // DB::commit();
                 }
 
                 $base_array = (object) [
@@ -545,25 +495,23 @@ class SJPrintingMotherCtrl extends Controller
             }
 
             if ($debit != 0 || $credit != 0) {
-                if ($pedeinsert == 'yes') {
-                    if ($details->date1 == $details->beg_month && $details->date2 == $details->endmonth) {
-                        $dis_jvno = date("Y-m", strtotime($details->date1)) . "-02";
+                if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
+                    $dis_jvno = date("Y-m", strtotime($details->date1)) . "-02";
 
-                        // insert function
-                        SalesJournalJv::insert([
-                            'jvnumber' => $dis_jvno,
-                            'brcode' => $branch_code,
-                            'bookcode' => $branch_code,
-                            'acctcode' => $acctcode,
-                            'acctname' => $acctname,
-                            'debit' => $debit,
-                            'credit' => $credit,
-                            'date1' => $details->date1,
-                            'date2' => $details->date2,
-                            'posted' => 1
-                        ]);
-                        DB::commit();
-                    }
+                    // insert function
+                    // SalesJournalJv::insert([
+                    //     'jvnumber' => $dis_jvno,
+                    //     'brcode' => $branch_code,
+                    //     'bookcode' => $branch_code,
+                    //     'acctcode' => $acctcode,
+                    //     'acctname' => $acctname,
+                    //     'debit' => $debit,
+                    //     'credit' => $credit,
+                    //     'date1' => $details->date1,
+                    //     'date2' => $details->date2,
+                    //     'posted' => 1
+                    // ]);
+                    // DB::commit();
                 }
                 $base_array = (object) [
                     'account_code' => $acctcode,
@@ -598,9 +546,10 @@ class SJPrintingMotherCtrl extends Controller
                     : str_pad($area->id, strlen($area->id) + 2, '0', STR_PAD_LEFT);
 
                 $area_name = trim($area->name);
-                $branch = Source::select(DB::raw('SourceName AS branch_name'))->where('BrCode', $branch_code)
+                $branch = LBBranch::select('BrLoc')
+                    ->where('BrCode', '=', $branch_code)
                     ->first();
-                $br_name = trim($branch->branch_name);
+                $br_name = trim($branch->BrLoc);
                 $inst_area_lot = 0;
                 $inst_total_contrec = 0;
                 $inst_total_docfee = 0;

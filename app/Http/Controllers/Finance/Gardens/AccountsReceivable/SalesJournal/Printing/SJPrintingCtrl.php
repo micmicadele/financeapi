@@ -35,18 +35,18 @@ class SJPrintingCtrl extends Controller
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
-
+        // return $header;
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
         if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
             $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
-        $no_data = $helper->checkSJHead($details, $branch_code);
+        // $no_data = $helper->checkSJHead($details, $branch_code);
 
-        if ($no_data) {
-            return $no_data;
-        }
+        // if ($no_data) {
+        //     return $no_data;
+        // }
 
         //installment lots
         $this->fetchLotsByType($details, $branch_code, 2, $final_array);
@@ -76,8 +76,8 @@ class SJPrintingCtrl extends Controller
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
-            ['header' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'landscape');
+            ['header' => $header, 'body' => $final_array,]
+        )->setPaper('letter', 'portrait');
 
         return $pdf->stream('SALES-JOURNAL_1_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }

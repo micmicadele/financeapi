@@ -1,5 +1,5 @@
 {{-- add footer --}}
-@include('Finance.components.page-footer', ['footer_details' => []])
+@include('Finance.components.page-footer')
 
 <div style="page-break-after: always; "></div>
 
