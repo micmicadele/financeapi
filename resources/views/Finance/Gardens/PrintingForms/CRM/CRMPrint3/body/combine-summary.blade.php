@@ -3,7 +3,7 @@
     @php
         // initialize
         $tempxdisAreaName = '';
-        $rowcounter = 0;
+        $row_count = 0;
         $CrjCs = 0;
         $tCombine_lot_CrjFp = 0;
         $tCombine_lot_CrjDp = 0;
@@ -20,12 +20,6 @@
     @endphp
 
     <table class="w-full border-spacing-none text-xs">
-        <tr>
-            <td colspan='16'><u><b>PER YEAR AND AREA</b></u></td>
-        </tr>
-        <tr>
-            <td colspan='16'>&nbsp;</td>
-        </tr>
 
         @foreach ($combinearray as $rowc)
             @php
@@ -36,6 +30,21 @@
                 $ctr = 0;
                 $disctr = count($myarray3[$xdisarr]);
             @endphp
+
+            @if ($row_count == 0 || $page_count == 0)
+                @include('Finance.PrintingForms.CRM.components.crm3-header-main')
+                @if ($row_count == 0)
+                    <tr>
+                        <td colspan='16'><u><b>PER YEAR AND AREA</b></u></td>
+                    </tr>
+                    <tr>
+                        <td colspan='16'>&nbsp;</td>
+                    </tr>
+                @endif
+                @php
+                    $page_count++;
+                @endphp
+            @endif
 
             @if ($tempContractYear != $xdisContractYear)
                 <tr>
@@ -128,7 +137,11 @@
                         $tCombine_epi_EndBal += $xEndBal;
                     }
 
-                    $rowcounter++;
+                    $row_count++;
+                    if ($row_count >= 36) {
+                        echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                        $row_count = 0;
+                    }
                 @endphp
 
                 <tr>
@@ -161,12 +174,26 @@
             @endforeach
         @endforeach
 
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td colspan="2"></td>
             <td colspan="14">
                 <hr />
             </td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td width="50mm"><b>TOTAL LOT</b></td>
             <td width="20mm"><b>&nbsp;</b></td>
@@ -213,6 +240,13 @@
                 <b>{{ $tCombine_lot_EndBal ? number_format($tCombine_lot_EndBal, 2) : '0.00' }}</b>
             </td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td width="50mm"><b>TOTAL PLAN</b></td>
             <td width="20mm"><b>&nbsp;</b></td>
@@ -259,6 +293,13 @@
                 <b>{{ $tCombine_plan_EndBal ? number_format($tCombine_plan_EndBal, 2) : '0.00' }}</b>
             </td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td width="50mm"><b>TOTAL EPI</b></td>
             <td width="20mm"><b>&nbsp;</b></td>
@@ -305,12 +346,26 @@
                 <b>{{ $tCombine_epi_EndBal ? number_format($tCombine_epi_EndBal, 2) : '0.00' }}</b>
             </td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td colspan='2'>&nbsp;</td>
             <td colspan='14'>
                 <hr />
             </td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td colspan="2" align="left"><b>GRAND TOTAL</b></td>
             <td width="15mm" align='right'>
@@ -355,30 +410,66 @@
                 <b>{{ $gCombine_EndBal ? number_format($gCombine_EndBal, 2) : '0.00' }}</b>
             </td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td>&nbsp;</td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td>&nbsp;</td>
         </tr>
-        <tr>
-            <td>&nbsp;</td>
-        </tr>
-        <tr>
-            <td>&nbsp;</td>
-        </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td align="center"><b>PREPARED BY</b></td>
         </tr>
         <tr>
             <td>&nbsp;</td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td>&nbsp;</td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td align="center"><b><u>{{ $header['employee_details']->cName }}</u></b></td>
         </tr>
+        @php
+            $row_count++;
+            if ($row_count >= 36) {
+                echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+                $row_count = 0;
+            }
+        @endphp
         <tr>
             <td align="center" style="font-size: 8px"><i>{{ $header['employee_details']->Positn }}</i></td>
         </tr>

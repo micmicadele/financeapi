@@ -9,19 +9,12 @@
 
     <style>
         @page {
-            margin: 150px 20px 70px;
-            font-family: Helvetica;
-        }
-
-        header {
-            position: fixed;
-            top: -140px;
-            width: 100%;
+            margin: 5mm 20px 56px;
         }
 
         footer {
             position: fixed;
-            bottom: -80px;
+            bottom: -60px;
             left: 0px;
             right: 0px;
             height: 50px;
@@ -30,16 +23,27 @@
 </head>
 
 <body>
-    @include('Finance.Gardens.PrintingForms.CRM.components.crm3-header-main', [
-        'header' => $header,
-    ])
     @include('Finance.components.page-footer', ['footer_details' => $header])
+    @php
+        $page_count = 0;
+    @endphp
 
-    @include('Finance.Gardens.PrintingForms.CRM.CRMPrint3.body.area-summary')
+    @include('Finance.Gardens.PrintingForms.CRM.CRMPrint3.body.area-summary', ['page_count' => $page_count])
+    @php
+        if (count($areaarray) > 0 && count($myarray1) > 0) {
+            $page_count++;
+        }
+    @endphp
 
-    @include('Finance.Gardens.PrintingForms.CRM.CRMPrint3.body.year-summary')
+    @include('Finance.Gardens.PrintingForms.CRM.CRMPrint3.body.year-summary', ['page_count' => $page_count])
 
-    @include('Finance.Gardens.PrintingForms.CRM.CRMPrint3.body.combine-summary')
+    @php
+        if (count($yeararray) > 0 && count($myarray2) > 0) {
+            $page_count++;
+        }
+    @endphp
+
+    @include('Finance.Gardens.PrintingForms.CRM.CRMPrint3.body.combine-summary', ['page_count' => $page_count])
 
 </body>
 
