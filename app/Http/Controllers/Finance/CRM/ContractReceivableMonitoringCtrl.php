@@ -21,6 +21,7 @@ use App\Models\Finance\SJTriv;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -87,26 +88,77 @@ class ContractReceivableMonitoringCtrl extends Controller
     {
         return is_null($data) ? 0 : floatval($data);
     }
+    public function roundOffFloat($data, $precision = 2)
+    {
+        return is_null($data) ? 0 : round(floatval($data), $precision);
+    }
 
-    public function extractContract(Request $request)
+    public function roundSum($a, $b, $precision = 2)
+    {
+        return round(floatval($a) + floatval($b), $precision);
+    }
+
+    public function amountChecker($data, $precision = 2)
+    {
+        return is_null($data) || empty($data) ? 0 : round(floatval($data), $precision);
+    }
+
+    function getTrimmedSubstr($string, $length)
+    {
+        return trim(substr($string, 0, $length));
+    }
+
+
+    public function mergeData($filledData)
+    {
+        $resultArry = [];
+        foreach ($filledData as $item) {
+            $mergedData = array_merge($this->templateData(), $item);
+            $resultArry[] = $mergedData;
+        }
+        return $resultArry;
+    }
+
+    public function arrayAmountCheker($data)
+    {
+        $xValues = [];
+        $fields = [
+            "BegBal",
+            "CaBegBal",
+            "ReBegBal",
+            "TrBegBal",
+            "UpBegBal",
+            "DwBegBal",
+            "TrivBegBal",
+            "TrivCaBegBal",
+            "SJ",
+            "TrivSJ",
+            "CrjCs",
+            "TrivCs",
+            "CrjDp",
+            "TrivDp",
+            "CrjFp",
+            "TrivFp",
+            "CrjInst",
+            "TrivInst",
+            "AdjEntry",
+            "TrivAdj"
+        ];
+
+
+        foreach ($fields as $field) {
+            $key = 'x' . $field;
+            $xValues[$key] = $this->amountChecker($data[$field] ?? null);
+        }
+
+        return $xValues;
+    }
+
+
+    public function getCRM($brcode, $from, $to, $previousdate1, $brcode1)
     {
 
-
-        set_time_limit(0);
-        $from = $request->date_from;
-        $to = $request->date_to;
-        $datex = date("m/Y", strtotime($from));
-        $datey = date("m/Y", strtotime($to));
-        $brcode = $request->brcode;
-        $previousdate1 = date('Y-m-d', strtotime('-1 month', strtotime($from)));
-        $date3 = date("Y", strtotime($to)) . '-' . date("m", strtotime($to));
-
-
-
-        // if ($datex != $datey) {
-        //     return response()->json(['message' => "Invalid date range!"], 400);
-        // }
-
+        $filledData = [];
         //-- Check previous month if posted
         $previous = CRM::where('BookCode', $brcode)
             ->where('Posted', 1)
@@ -148,19 +200,6 @@ class ContractReceivableMonitoringCtrl extends Controller
         // }
 
 
-
-        // try {
-        //     DB::transaction(function () use ($from, $to, $brcode, $previousdate1, $date3) {
-
-        $arrayData = [];
-        if ($brcode == '018') {
-            $brcode1 = "IARS";
-        } else {
-            $brcode1 = "IARS_" . $brcode;
-        }
-
-
-
         //-- Gather data from previous month
         $crm = CRM::select('BrCode', 'BookCode', 'ContNumber', 'ContDate', 'Mi', 'PayMode', 'EndBal', 'TrivBegBal', 'EpiEndBal', 'AreaId', 'AreaName', 'Others', 'DevCost')
             ->where('BookCode', $brcode)
@@ -192,10 +231,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                 if ($AreaId == "ORIG") {
 
                     $area = "SELECT TOP (1) fin_tbl_areagpr.areaid, fin_tbl_areagpr.areaname
-                    FROM $brcode1.dbo.tSlLots
-                    LEFT JOIN fin_tbl_areagpr ON (tSlLots.LotArea = fin_tbl_areagpr.areaname)
-                    WHERE fin_tbl_areagpr.brcode = '$brcode'
-                    AND tSlLots.ContractNumber = '$ContNumber'";
+                   FROM $brcode1.dbo.tSlLots
+                   LEFT JOIN fin_tbl_areagpr ON (tSlLots.LotArea = fin_tbl_areagpr.areaname)
+                   WHERE fin_tbl_areagpr.brcode = '$brcode'
+                   AND tSlLots.ContractNumber = '$ContNumber'";
 
                     $result = DB::select(DB::raw($area));
 
@@ -209,8 +248,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 }
 
                 //-- Setting up beginning balances from previous month
-                // arrayData
-                $filledData = [
+                $filledData[] = [
                     "BrCode" => $code,
                     "BookCode" => $BookCode,
                     "ContNumber" => $ContNumber,
@@ -224,25 +262,18 @@ class ContractReceivableMonitoringCtrl extends Controller
                     "AreaName" => $AreaName,
                     "ContYear" => $ContYear,
                 ];
-
-                $mergedData  = array_merge($this->templateData(), $filledData);
-                array_push($arrayData, $mergedData);
             }
         }
 
+        return $filledData;
+    }
 
+    public function getSJHead($brcode, $from, $to, $brcode1, $arrayData)
+    {
+        $filledData = [];
+        $tempArray = $arrayData;
+        // $arrayData = collect($arrayData);
         //-- Gather data from SJ
-        // $sjHead = SJHead::query()
-        //     ->selectRaw("DISTINCT(fin_tbl_sjhead.uid) as uid, contno, contdate, instamt, prevcp, prevcn, fin_tbl_sjlot.areaid, fin_tbl_sjlot.areaname, transtype, fin_tbl_areagpr.brcode, epi")
-        //     ->leftJoin('fin_tbl_sjlot', 'fin_tbl_sjhead.uid', '=', 'fin_tbl_sjlot.headuid')
-        //     ->join('fin_tbl_areagpr', 'fin_tbl_sjlot.areaid', '=', 'fin_tbl_areagpr.areaid')
-        //     ->where('fin_tbl_areagpr.brcode', $brcode)
-        //     ->whereBetween('contdate', [$from, $to])
-        //     ->orderBy('contno')
-        //     ->get();
-
-
-
         $sjHead = SJHead::query()
             ->selectRaw("DISTINCT(fin_tbl_sjhead.uid) as uid, contno, contdate, instamt, prevcp, prevcn, fin_tbl_sjlot.areaid, fin_tbl_sjlot.areaname, transtype, agpr.brcode,bookcode, epi")
             ->leftJoin('fin_tbl_sjlot', 'fin_tbl_sjhead.uid', '=', 'fin_tbl_sjlot.headuid')
@@ -253,7 +284,6 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->whereBetween('contdate', [$from, $to])
             ->orderBy('contno')
             ->get();
-
 
         if (count($sjHead) > 0) {
             foreach ($sjHead as $data) {
@@ -301,7 +331,8 @@ class ContractReceivableMonitoringCtrl extends Controller
                     $sj3 = $contprice3;
 
 
-                    $filledData = [
+
+                    $record =  [
                         "BrCode" => $brcode,
                         "BookCode" => $bookcode,
                         "ContNumber" => $contno,
@@ -314,9 +345,12 @@ class ContractReceivableMonitoringCtrl extends Controller
                         "AreaName" => $areaname,
                         "ContYear" => $contyear,
                     ];
+                    $filledData[] = $record;
+                    $tempArray[] =  $record;
+                    // $tempArray  = array_merge($this->templateData(), $filledData);
 
-                    $mergedData  = array_merge($this->templateData(), $filledData);
-                    array_push($arrayData, $mergedData);
+
+                    // array_push($arrayData, $mergedData);
                 }
 
                 if ($trans == "REINSTATED" || $trans == "REINSTATEMENT") {
@@ -334,33 +368,32 @@ class ContractReceivableMonitoringCtrl extends Controller
                         $EpiReBegBal = 0;
                         $ReBegBal = 0;
 
-                        $filledData = [
+                        $record =  [
                             "BrCode" => $brcode,
                             "BookCode" => $bookcode,
                             "ContNumber" => $contno,
                             "ContDate" => $contdate,
                             "Mi" => $mi,
-                            // "PayMode" => $PayMode, no data soruce
-                            'PayMode' => '',
+                            // "PayMode" => $PayMode,
+                            "PayMode" => '',
                             "TrivCaBegBal" => $TrivReBegBal,
                             "EpiCaBegBal" => $EpiReBegBal,
                             "ReBegBal" => $ReBegBal,
                             "AreaId" => $areaid,
                             "AreaName" => $areaname,
                             "ContYear" => $contyear,
-                            "ContStatus" => "Reinstate from " . $prevcontno,
+                            "DevCost" => "0",
+                            "ContStatus" => "Reinstate from " . $prevcontno
                         ];
-
-                        $mergedData  = array_merge($this->templateData(), $filledData);
-                        array_push($arrayData, $mergedData);
+                        $filledData[] = $record;
+                        $tempArray[] =  $record;
                     }
                 }
 
                 if ($trans == "TRANSFER" || $trans == "TRANSFERRED") {
                     $forwardbal = $RunBal = $RunBalTriv = 0;
 
-                    foreach ($arrayData as $chk) {
-
+                    foreach ($tempArray as &$chk) {
                         if (trim($chk['ContNumber']) == $prevcontno) {
                             $total = DB::table("$brcode1.dbo.tSlBody")
                                 ->where('ContractNumber', $prevcontno)
@@ -376,11 +409,15 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 $RunBal = 0;
                                 $RunBalTriv = 0;
                             }
+
+                            $contyear = $chk["ContYear"];
+                            $chk["ContStatus"] = "Transferred to " . $contno;
+                            break;
                         }
                     }
+                    unset($chk);
 
-
-                    $filledData = [
+                    $record =  [
                         "BrCode" => $brcode,
                         "BookCode" => $bookcode,
                         "ContNumber" => $contno,
@@ -391,17 +428,15 @@ class ContractReceivableMonitoringCtrl extends Controller
                         "AreaId" => $areaid,
                         "AreaName" => $areaname,
                         "ContYear" => $contyear,
-                        "DevCost" => "0",
-                        "ContStatus" => "Transferred From " . $prevcontno,
+                        "ContStatus" => "Transferred From " . $prevcontno
                     ];
-
-                    $mergedData  = array_merge($this->templateData(), $filledData);
-                    array_push($arrayData, $mergedData);
+                    $filledData[] = $record;
+                    $tempArray[] =  $record;
                 }
 
                 if ($trans == "DOWNGRADE" || $trans == "DOWNGRADED") {
                     $forwardbal = $RunBal = $RunBalTriv = 0;
-                    foreach ($arrayData as $chk) {
+                    foreach ($tempArray as &$chk) {
                         if (trim($chk['ContNumber']) == $prevcontno) {
 
                             $chk["ContStatus"] = "Downgraded to " . $contno;
@@ -425,35 +460,38 @@ class ContractReceivableMonitoringCtrl extends Controller
                             $chk["ContStatus"] = "Downgraded to " . $contno;
                             break;
                         }
-
-
-                        $filledData = [
-                            "BrCode" => $brcode,
-                            "BookCode" => $bookcode,
-                            "ContNumber" => $contno,
-                            "ContDate" => $contdate,
-                            "Mi" => $mi,
-                            "AreaId" => $areaid,
-                            "AreaName" => $areaname,
-                            "ContYear" => $contyear,
-                            "ContStatus" => "Downgraded From " . $prevcontno,
-                        ];
-
-                        $mergedData  = array_merge($this->templateData(), $filledData);
-                        array_push($arrayData, $mergedData);
                     }
+                    unset($chk);
+
+                    $record =  [
+                        "BrCode" => $brcode,
+                        "BookCode" => $bookcode,
+                        "ContNumber" => $contno,
+                        "ContDate" => $contdate,
+                        "Mi" => $mi,
+                        "AreaId" => $areaid,
+                        "AreaName" => $areaname,
+                        "ContYear" => $contyear,
+                        "ContStatus" => "Downgraded From " . $prevcontno
+                    ];
+                    $filledData[] = $record;
+                    $tempArray[] =  $record;
+
+                    // $mergedData  = array_merge($this->templateData(), $filledData);
+                    // array_push($arrayData, $mergedData);
                 }
 
                 if ($trans == "UPGRADE" || $trans == "UPGRADED") {
                     $forwardbal = 0;
 
-                    foreach ($arrayData as $chk) {
+                    foreach ($tempArray as &$chk) {
                         if (trim($chk['ContNumber']) == $prevcontno) {
                             //Removed na daw kasi nakasama na sa SJ yung previous balance
                             $chk["ContStatus"] = "Upgraded to " . $contno;
                             break;
                         }
                     }
+                    unset($chk);
                     //NOTE: balance from old contract will be the beginning balance of upgrading column.
                     $result = SJLot::where('ContractNumber', $prevcontno)
                         ->whereDate('RefDate', '<=', $to)
@@ -468,7 +506,8 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                         if ($sj != 0) {
 
-                            $filledData = [
+
+                            $record =  [
                                 "BrCode" => $brcode,
                                 "BookCode" => $bookcode,
                                 "ContNumber" => $contno,
@@ -478,23 +517,24 @@ class ContractReceivableMonitoringCtrl extends Controller
                                 "AreaId" => $areaid,
                                 "AreaName" => $areaname,
                                 "ContYear" => $contyear,
-                                "ContStatus" => "Upgraded From " . $prevcontno,
+                                "DevCost" => "0",
+                                "ContStatus" => "Upgraded From " . $prevcontno
                             ];
-
-                            $mergedData  = array_merge($this->templateData(), $filledData);
-                            array_push($arrayData, $mergedData);
+                            $filledData[] = $record;
+                            $tempArray[] =  $record;
                         }
                     }
                 }
 
                 //-- Double Checking Reinstated Contracts
                 $recordFound = 'no';
-                foreach ($arrayData as $chk) {
+                foreach ($arrayData as &$chk) {
                     if (trim($chk['ContNumber']) == $prevcontno) {
                         $recordFound = 'yes';
                         break;
                     }
                 }
+                unset($chk);
 
                 if ($recordFound == 'no' && $prevcontno != '') {
                     //Reinstate - kapag may new contract number (sa SJ) and with appraisal ang amount mangagaling sa JV
@@ -510,48 +550,41 @@ class ContractReceivableMonitoringCtrl extends Controller
                         $ReBegBal = $TrivReBegBal = 0;
 
 
-                        $filledData = [
+                        $record =  [
                             "BrCode" => $brcode,
                             "BookCode" => $bookcode,
                             "ContNumber" => $contno,
                             "ContDate" => $contdate,
                             "Mi" => $mi,
                             // "PayMode" => $PayMode,
-                            'PayMode' => '',
+                            "PayMode" => '',
                             "TrivCaBegBal" => $TrivReBegBal,
                             "ReBegBal" => $ReBegBal,
                             "AreaId" => $areaid,
                             "AreaName" => $areaname,
                             "ContYear" => $contyear,
-                            "ContStatus" => "Reinstate from " . $prevcontno,
+                            "ContStatus" => "Reinstate from " . $prevcontno
                         ];
-
-                        $mergedData  = array_merge($this->templateData(), $filledData);
-                        array_push($arrayData, $mergedData);
+                        $filledData[] = $record;
+                        $tempArray[] =  $record;
                     }
                 }
             }
         } else {
-            return response()->json(['message' => "No SJ data found!"], 404);
+            return response()->json([]);
         }
 
+        return $filledData;
+    }
 
-
-
-
-        //checked ^
-
-        // $crj = CRJHead::distinct('fin_tbl_crjhead.contractnumber', 'fin_tbl_crjhead.brcode')
-        //     ->join('fin_tbl_areagpr', 'fin_tbl_crjhead.areaid', '=', 'fin_tbl_areagpr.areaid')
-        //     ->where('fin_tbl_areagpr.bookcode', '=', $brcode)
-        //     ->where('fin_tbl_crjhead.contractnumber', '!=', '')
-        //     ->whereBetween('fin_tbl_crjhead.ordate', [$from, $to])
-        //     ->where('fin_tbl_crjhead.orstatus', '=', 'GOOD')
-        //     ->orderBy('fin_tbl_crjhead.contractnumber')
-        //     ->get();
-
-
+    public function getCRJ($brcode, $from, $to, $brcode1, $previousdate1, $arrayData)
+    {
         //-- Gather data from CRJ
+
+        $filledData = [];
+        $tempArray = $arrayData;
+
+
         $crj = CRJHead::query()
             ->select(DB::raw('DISTINCT fin_tbl_crjhead.contractnumber, fin_tbl_crjhead.brcode'))
             ->join(DB::raw('TFINANCE.dbo.fin_tbl_areagpr as agpr'), function ($join) {
@@ -566,8 +599,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
 
         if (count($crj) > 0) {
-
-
             foreach ($crj as $data1) {
 
                 $discontno = trim($data1['contractnumber']);
@@ -581,11 +612,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                 foreach ($arrayData as $chk) {
                     if (trim($chk['ContNumber']) == $discontno) {
                         $recordFound = 'yes';
-
-                        break; // Break out of the loop once a match is found
+                        break;
                     }
                 }
-                // return $recordFound;
+
 
                 if ($recordFound == 'no') {
 
@@ -597,7 +627,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                         ->first();
 
                     if ($recall) {
-
                         $recordFound = 'yes';
                         $BrCode = trim($recall->BrCode);
                         $BookCode = trim($recall->BookCode);
@@ -634,7 +663,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                             }
                         }
 
-                        $filledData = [
+                        $record = [
                             "BrCode" => $BrCode,
                             "BookCode" => $BookCode,
                             "ContNumber" => $ContNumber,
@@ -649,9 +678,9 @@ class ContractReceivableMonitoringCtrl extends Controller
                             "ContYear" => $ContYear,
                             "ContStatus" => "Recall",
                         ];
+                        $record = array_merge($this->templateData(), $record);
 
-                        $mergedData  = array_merge($this->templateData(), $filledData);
-                        array_push($arrayData, $mergedData);
+                        $tempArray[] =  $record;
                     } else {
                         //NOTE: Special Cases Recall with letter
                         $recall = RecallContract::where('BrCode', $brcode)
@@ -704,7 +733,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     }
 
 
-                                    $filledData = [
+                                    $record = [
                                         "BrCode" => $BrCode,
                                         "BookCode" => $BookCode,
                                         "ContNumber" => $ContNumber,
@@ -719,9 +748,9 @@ class ContractReceivableMonitoringCtrl extends Controller
                                         "ContYear" => $ContYear,
 
                                     ];
+                                    $record = array_merge($this->templateData(), $record);
 
-                                    $mergedData  = array_merge($this->templateData(), $filledData);
-                                    array_push($arrayData, $mergedData);
+                                    $tempArray[] =  $record;
                                 }
                             } else if ($BegBal <= 0 && $recordFound == 'no') {
                                 //- INSERT CRJ ZERO ENDING BALANCE FROM PREVIOUS LOT
@@ -777,7 +806,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                                             }
 
 
-                                            $filledData = [
+                                            $record = [
                                                 "BrCode" => $BrCode,
                                                 "BookCode" => $BookCode,
                                                 "ContNumber" => $ContNumber,
@@ -790,12 +819,9 @@ class ContractReceivableMonitoringCtrl extends Controller
                                                 "AreaId" => $AreaId,
                                                 "AreaName" => $AreaName,
                                                 "ContYear" => $ContYear,
-                                                "ContStatus" => "",
-
                                             ];
-
-                                            $mergedData  = array_merge($this->templateData(), $filledData);
-                                            array_push($arrayData, $mergedData);
+                                            $record = array_merge($this->templateData(), $record);
+                                            $tempArray[] =  $record;
                                         }
                                     }
                                 }
@@ -837,28 +863,27 @@ class ContractReceivableMonitoringCtrl extends Controller
                         $prin = is_null($lot->principal) ? 0 : round(floatval($lot->principal), 2);
 
                         if ($discontno != "" && $prin != 0) {
-                            foreach ($arrayData as $data2) {
+                            foreach ($tempArray as &$data2) {
 
                                 $contno1 = trim($data2['ContNumber']);
                                 if ($contno1 == $discontno) {
 
-                                    $crjcs = is_null($data2["CrjCs"]) ? 0 : round(floatval($data2["CrjCs"]), 2);
-                                    $crjdp = is_null($data2["CrjDp"]) ? 0 : round(floatval($data2["CrjDp"]), 2);
-                                    $crjfp = is_null($data2["CrjFp"]) ? 0 : round(floatval($data2["CrjFp"]), 2);
-                                    $crjinst = is_null($data2["CrjInst"]) ? 0 : round(floatval($data2["CrjInst"]), 2);
+                                    $crjcs   = $this->roundOffFloat($data2["CrjCs"]);
+                                    $crjdp   = $this->roundOffFloat($data2["CrjDp"]);
+                                    $crjfp   = $this->roundOffFloat($data2["CrjFp"]);
+                                    $crjinst = $this->roundOffFloat($data2["CrjInst"]);
 
                                     if ($epitag == 0) {
                                         //-- LOT
                                         if ($paytype == "cash") {
-                                            $data2["CrjCs"] = round($crjcs + $prin, 2);
+                                            $data2["CrjCs"] = $this->roundSum($crjcs, $prin);
                                         } else if ($paytype == "dp") {
-                                            $data2["CrjDp"] = round($crjdp + $prin, 2);
+                                            $data2["CrjDp"] = $this->roundSum($crjdp, $prin);
                                         } else if ($paytype == "fp") {
-                                            $data2["CrjFp"] = round($crjfp + $prin, 2);
-                                        } else if ($paytype == "installment") {
-                                            $data2["CrjInst"] = round($crjinst + $prin, 2);
+                                            $data2["CrjFp"] = $this->roundSum($crjfp, $prin);
                                         } else {
-                                            $data2["CrjInst"] = round($crjinst + $prin, 2);
+                                            // Covers both "installment" and any other fallback
+                                            $data2["CrjInst"] = $this->roundSum($crjinst, $prin);
                                         }
                                     } else if ($epitag == 1) {
                                         //-- EPI
@@ -868,26 +893,25 @@ class ContractReceivableMonitoringCtrl extends Controller
                                         $data2["CrjInst"] = 0;
 
                                         if ($paytype == "cash") {
-                                            $data2["EpiCs"] = round($crjcs + $prin, 2);
+                                            $data2["EpiCs"] = $this->roundSum($crjcs, $prin);
                                         } else if ($paytype == "dp") {
-                                            $data2["EpiDp"] = round($crjdp + $prin, 2);
+                                            $data2["EpiDp"] = $this->roundSum($crjdp, $prin);
                                         } else if ($paytype == "fp") {
-                                            $data2["EpiFp"] = round($crjfp + $prin, 2);
-                                        } else if ($paytype == "installment") {
-                                            $data2["EpiInst"] = round($crjinst + $prin, 2);
+                                            $data2["EpiFp"] = $this->roundSum($crjfp, $prin);
                                         } else {
-                                            $data2["EpiInst"] = round($crjinst + $prin, 2);
+                                            // Covers "installment" and anything else
+                                            $data2["EpiInst"] = $this->roundSum($crjinst, $prin);
                                         }
                                     }
                                     break;
                                 }
                             }
+                            unset($data2);
                         }
                     }
                 }
 
                 //-- Payments (plan)
-                //please check this
                 $payments = CRJSundries::selectRaw('credit - debit AS payment, headuid')
                     ->whereIn('headuid', function ($query) use ($brcode, $discontno, $from, $to) {
                         $query->select('fin_tbl_crjhead.uid')
@@ -907,7 +931,6 @@ class ContractReceivableMonitoringCtrl extends Controller
 
 
                 if (count($payments) > 0) {
-
                     foreach ($payments as $data3) {
                         $prin = is_null($data3->payment) ? 0 : round(floatval($data3->payment), 2);
                         $muid = trim($data3->headuid);
@@ -922,7 +945,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                         }
 
                         if ($discontno != "" && $prin != 0) {
-                            foreach ($arrayData as $data4) {
+                            foreach ($tempArray as &$data4) {
                                 $contno1 = trim($data4["ContNumber"]);
                                 if ($contno1 == $discontno) {
                                     $TrivCaBegBal = is_null($data4["TrivSJ"]) ? 0 : round(floatval($data4["TrivCaBegBal"]), 2);
@@ -940,12 +963,14 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     } else if ($paytype == "installment") {
                                         $data4["TrivInst"] = round($crjinst1 + $prin, 2);
                                     } else {
+                                        // Default case when paytype doesn't match any condition
                                         $data4["TrivInst"] = round($crjinst1 + $prin, 2);
                                     }
 
                                     break;
                                 }
                             }
+                            unset($data4);
                         }
                     }
                 }
@@ -956,16 +981,62 @@ class ContractReceivableMonitoringCtrl extends Controller
             ], 404);
         }
 
+        return $tempArray;
+    }
 
-        //Checked ^
+
+    public function extractContract(Request $request)
+    {
+
+
+        set_time_limit(0);
+        $from = $request->date_from;
+        $to = $request->date_to;
+        $datex = date("m/Y", strtotime($from));
+        $datey = date("m/Y", strtotime($to));
+        $brcode = $request->brcode;
+        $previousdate1 = date('Y-m-d', strtotime('-1 month', strtotime($from)));
+        $date3 = date("Y", strtotime($to)) . '-' . date("m", strtotime($to));
+        // if ($datex != $datey) {
+        //     return response()->json(['message' => "Invalid date range!"], 400);
+        // }
+
+
+        $arrayData = [];
+        if ($brcode == '018') {
+            $brcode1 = "IARS";
+        } else {
+            $brcode1 = "IARS_" . $brcode;
+        }
+
+
+
+        //fetching crm data
+        $filledData = $this->getCRM($brcode, $from, $to, $previousdate1, $brcode1);
+        $arrayData = array_merge($arrayData, $this->mergeData($filledData));
+
+        //fetching sj data
+        $filledData = $this->getSJHead($brcode, $from, $to, $brcode1, $arrayData);
+        if (count($filledData) == 0) {
+            return response(['message' => 'No SJ data found!'], 400);
+        }
+        $arrayData = array_merge($arrayData, $this->mergeData($filledData));
+
+        //inside the CRJ function I merged the previous $arrayData values then returned the updated version from CRJ
+        $arrayData = $this->getCRJ($brcode, $from, $to, $brcode1, $previousdate1, $arrayData);
+
+        // return $arrayData;
+
+
 
         //-- Adjustments (lot)
-        $adjustment = JVLot::select('brcode', 'contractnumber', 'jvnumber', 'principal', 'interest', DB::raw('COUNT(*) AS doble'))
+        $adjustment = JVLot::select('brcode', 'contractnumber', 'jvnumber', 'principal', 'interest', 'paytype', DB::raw('COUNT(*) AS doble'))
             ->where('brcode', $brcode)
             ->whereBetween('bookdate', [$from, $to])
-            ->groupBy('brcode', 'contractnumber', 'jvnumber', 'principal', 'interest')
+            ->groupBy('brcode', 'contractnumber', 'jvnumber', 'principal', 'interest', 'paytype')
             ->havingRaw('COUNT(*) > 1')  // Use COUNT(*) directly in the havingRaw clause
             ->get();
+
 
         if (count($adjustment) > 0) {
             foreach ($adjustment as $data5) {
@@ -994,12 +1065,15 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->delete();
             }
         }
+
+
         $results = JVLot::select('brcode', 'contractnumber', DB::raw("SUBSTRING(jvnumber, 9, 4) AS jv"), 'principal')
             ->where('brcode', $brcode)
             ->whereBetween('bookdate', [$from, $to])
             ->where('principal', '!=', 0)
             ->orderBy('contractnumber')
             ->get();
+
 
         if (count($results) > 0) {
             foreach ($results as $data6) {
@@ -1011,7 +1085,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $prin = is_null($data6->principal) ? 0 : round(floatval($data6->principal), 2);
 
                 if ($contno != "" && $prin != 0) {
-                    foreach ($arrayData as $array1) {
+                    foreach ($arrayData as &$array1) {
                         $contno1 = trim($array1["ContNumber"]);
                         if ($contno1 == $contno) {
                             $found = 'yes';
@@ -1047,7 +1121,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     ->select('areaid', 'areaname')
                                     ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr', 'tSlLots.LotArea', '=', 'fin_tbl_areagpr.areaname') // Directly using the TFINANCE.dbo schema
                                     ->where('fin_tbl_areagpr.brcode', $brcode)
-                                    ->where('tSlLots.ContractNumber', $ContNumber)
+                                    ->where('tSlLots.ContractNumber', $crm->ContNumber)
                                     ->orderBy('fin_tbl_areagpr.areaname')
                                     ->first();
 
@@ -1086,6 +1160,7 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->havingRaw('COUNT(*) > 1')
             ->get();
 
+
         if (count($adjustment) > 0) {
             foreach ($adjustment as $data7) {
                 $cn = trim($data7->contractnumber);
@@ -1116,6 +1191,8 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->delete();
             }
         }
+
+
         $jv = JVSundries::select('brcode', 'contractnumber', DB::raw("SUBSTRING(jvnumber, 9, 4) AS jv"), 'credit', 'debit')
             ->whereBetween('bookdate', [$from, $to])
             ->whereIn('acctcode', ['100 200-02', '100 200-03', '100 200-06'])
@@ -1125,12 +1202,11 @@ class ContractReceivableMonitoringCtrl extends Controller
         if (count($jv) > 0) {
             foreach ($jv as $data8) {
                 $found = 'no';
-                $disbrcode = is_null($data8->brcode) ? "" : trim($data8->brcode);
-                $contno = is_null($data8->contractnumber) ? "" : trim($data8->contractnumber);
-                $jvnumber = is_null($data8->jv) ? "" : trim($data8->jv);
-                $lncredit = is_null($data8->credit) ? 0 : round(floatval($data8->credit), 2);
-                $lndebit = is_null($data8->debit) ? 0 : round(floatval($data8->debit), 2);
-
+                $disbrcode = $this->trimData($data8->brcode);
+                $contno =  $this->trimData($data8->contractnumber);
+                $jvnumber =  $this->trimData($data8->jv);
+                $lncredit =  $this->roundOffFloat($data8->credit);
+                $lndebit =  $this->roundOffFloat($data8->debit);
                 $prin = $lndebit;
 
                 if ($lncredit != 0) {
@@ -1147,9 +1223,11 @@ class ContractReceivableMonitoringCtrl extends Controller
                             $adj2 = is_null($rec["TrivAdj"]) || empty($rec["TrivAdj"]) ? 0 : round(floatval($rec["TrivAdj"]), 2);
                             $newadjentry = round(floatval($adj2 + $prin), 2);
                             $rec["TrivAdj"] = $newadjentry;
+
                             break;
                         }
                     }
+                    unset($rec);
 
                     if ($found == 'no') {
 
@@ -1195,11 +1273,6 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
         //checked ^
         //-- Adjustments Not in SL/DM/Recall
-        if ($brcode == "018") {
-            $db1 = "IARS";
-        } else {
-            $db1 = "IARS_" . $brcode;
-        }
 
         $jv = JVDvAr::select('contractnumber', DB::raw("SUBSTRING(jvnumber, 9, 4) AS jv"), 'acctcode', DB::raw('(credit-debit) as adjamount'))
             ->where('brcode', $brcode)
@@ -1245,7 +1318,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $xadjamount = $adjamount;
 
                 if ($contno != "") {
-                    foreach ($arrayData as $array) {
+                    foreach ($arrayData as &$array) {
                         $contno1 = trim($array["ContNumber"]);
 
                         $RecallBegBal = !isset($array["CaBegBal"]) ? 0 : round(floatval($array["CaBegBal"]), 2);
@@ -1314,6 +1387,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                         $array["ContStatus"] = $contstat;
                         break;
                     }
+                    unset($array);
                 }
             }
         }
@@ -1336,7 +1410,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $trivplanadj = is_null($data10->trivplan) ? 0 : round(floatval($data10->trivplan), 2);
 
                 if ($contno != "") {
-                    foreach ($arrayData as $array) {
+                    foreach ($arrayData as &$array) {
                         $contno1 = trim($array["ContNumber"]);
 
                         if ($contno1 == $contno) {
@@ -1344,17 +1418,21 @@ class ContractReceivableMonitoringCtrl extends Controller
                             $adj2 = is_null($array["TrivAdj"]) || empty($array["TrivAdj"]) ? 0 : round(floatval($array["TrivAdj"]), 2);
                             $contstat = is_null($array["ContStatus"]) || empty($array["ContStatus"]) ? "DM#" . $dmnumber : trim($array["ContStatus"] . " DM#" . $dmnumber);
 
-                            $newadjentry = round(floatval($adj1 + $lotadj), 2);
-                            $newtrivadj = round(floatval($adj2 + $trivplanadj), 2);
+                            $newadjentry =  $this->roundSum($adj1, $lotadj);
+                            $newtrivadj = $this->roundSum($adj2, $trivplanadj);
                             $array["AdjEntry"] = $newadjentry;
                             $array["TrivAdj"] = $newtrivadj;
                             $array["ContStatus"] = $contstat;
                             break;
                         }
                     }
+                    unset($array);
                 }
             }
         }
+
+
+
         //-- Double checking of adjustment if JV are all captured from TFINANCE.tJvDvAr
         $sum = JVDvAr::select('contractnumber', 'acctcode', DB::raw('SUM(credit-debit) as adjamount'))
             ->where('brcode', $brcode)
@@ -1368,10 +1446,12 @@ class ContractReceivableMonitoringCtrl extends Controller
         if (count($sum) > 0) {
 
             foreach ($sum as $data11) {
+
+
                 $found = 'no';
-                $contno = is_null($data11->contractnumber) ? "" : trim($data11->contractnumber);
-                $acctcode = is_null($data11->acctcode) ? "" : trim($data11->acctcode);
-                $adjamount = is_null($data11->adjamount) ? 0 : round(floatval($data11->adjamount), 2);
+                $contno = $this->trimData($data11->contractnumber);
+                $acctcode = $this->trimData($data11->acctcode);
+                $adjamount = $this->roundOffFloat($data11->adjamount);
                 $xadjamount = $adjamount;
                 $jvnumber = "";
 
@@ -1390,7 +1470,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                         }
                     }
 
-                    foreach ($arrayData as $data11) {
+                    foreach ($arrayData as &$data11) {
                         $contno1 = trim($data11["ContNumber"]);
 
                         if ($contno1 == $contno) {
@@ -1416,7 +1496,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                                         $adjamount = 0;
                                     }
 
-                                    $newadjentry1 = round(floatval($adj1 + $adjamount), 2);
+                                    $newadjentry1 = $this->roundSum($adj1, $adjamount);
                                     if ($adj1 == 0) {
                                         $data11["AdjEntry"] = $newadjentry1;
                                     } elseif ($adj1 !== $adjamount) {
@@ -1433,7 +1513,8 @@ class ContractReceivableMonitoringCtrl extends Controller
                                         $adjamount = 0;
                                     }
                                 }
-                                $newadjentry2 = round(floatval($adj2 + $adjamount), 2);
+
+                                $newadjentry2 =       $this->roundSum($adj2, $adjamount);
                                 if ($adj2 == 0) {
                                     $data11["TrivAdj"] = $newadjentry2;
                                 } elseif ($adj2 !== $adjamount) {
@@ -1463,9 +1544,10 @@ class ContractReceivableMonitoringCtrl extends Controller
                             break;
                         }
                     }
+                    unset($data11);
 
                     if ($found == 'no') {
-                        $crm = CRM::where('BookCode', $bookcode)
+                        $crm = CRM::where('BookCode', $brcode)
                             ->where('ContNumber', $contno)
                             ->whereDate('DateFrom', '<', $from)
                             ->orderBy('DateFrom', 'DESC')
@@ -1539,16 +1621,11 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         //Gather cancelled contract
-        if ($brcode == "018") {
-            $db1 = "IARS";
-        } else {
-            $db1 = "IARS_" . $brcode;
-        }
 
         $cancel = CancelContract::select('contractnumber', 'ContractDate', 'ContractYear', 'lot_bal', 'triv_bal')
             ->whereBetween('canceldate', [$from, $to])
             ->get();
-        //LAST CHECKED HERE!!!!!!
+
         if (count($cancel) > 0) {
 
             foreach ($cancel as $data12) {
@@ -1573,12 +1650,13 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
 
         //-- Checking Final Record Before Saving
-        foreach ($arrayData as $array) {
+        foreach ($arrayData as &$array) {
             $cContNumber = $array["ContNumber"];
-            $cContStatus = trim(substr($array["ContStatus"], 0, 9));
-            $ContStatus = trim(substr($array["ContStatus"], 0, 13));
-            $rContStatus = trim(substr($array["ContStatus"], 0, 14));
-            $uContStatus = trim(substr($array["ContStatus"], 0, 11));
+            $statusData = $array["ContStatus"];
+            $cContStatus = $this->getTrimmedSubstr($statusData, 9);
+            $ContStatus = $this->getTrimmedSubstr($statusData, 13);
+            $rContStatus = $this->getTrimmedSubstr($statusData, 14);
+            $uContStatus = $this->getTrimmedSubstr($statusData, 11);
 
             if ($rContStatus == 'Reinstate from') {
                 $xAdjEntry = is_null($array["AdjEntry"]) || empty($array["AdjEntry"]) ? 0 : round(floatval($array["AdjEntry"]), 2);
@@ -1590,33 +1668,21 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                 $disCont = trim(substr($array["ContStatus"], 15, 11));
 
-                foreach ($arrayData as $data13) {
+                foreach ($arrayData as &$data13) {
                     if (trim($data13["ContNumber"]) == $disCont) {
-                        $xBegBal = is_null($data13["BegBal"]) || empty($data13["BegBal"]) ? 0 : round(floatval($data13["BegBal"]), 2);
-                        $xCaBegBal = is_null($data13["CaBegBal"]) || empty($data13["CaBegBal"]) ? 0 : round(floatval($data13["CaBegBal"]), 2);
-                        $xReBegBal = is_null($data13["ReBegBal"]) || empty($data13["ReBegBal"]) ? 0 : round(floatval($data13["ReBegBal"]), 2);
-                        $xTrBegBal = is_null($data13["TrBegBal"]) || empty($data13["TrBegBal"]) ? 0 : round(floatval($data13["TrBegBal"]), 2);
-                        $xUpBegBal = is_null($data13["UpBegBal"]) || empty($data13["UpBegBal"]) ? 0 : round(floatval($data13["UpBegBal"]), 2);
-                        $xDwBegBal = is_null($data13["DwBegBal"]) || empty($data13["DwBegBal"]) ? 0 : round(floatval($data13["DwBegBal"]), 2);
-                        $xTrivBegBal = is_null($data13["TrivBegBal"]) || empty($data13["TrivBegBal"]) ? 0 : round(floatval($data13["TrivBegBal"]), 2);
-                        $xTrivCaBegBal = is_null($data13["TrivCaBegBal"]) || empty($data13["TrivCaBegBal"]) ? 0 : round(floatval($data13["TrivCaBegBal"]), 2);
-                        $xSJ = is_null($data13["SJ"]) || empty($data13["SJ"]) ? 0 : round(floatval($data13["SJ"]), 2);
-                        $xTrivSJ = is_null($data13["TrivSJ"]) || empty($data13["TrivSJ"]) ? 0 : round(floatval($data13["TrivSJ"]), 2);
-                        $xCrjCs = is_null($data13["CrjCs"]) || empty($data13["CrjCs"]) ? 0 : round(floatval($data13["CrjCs"]), 2);
-                        $xTrivCs = is_null($data13["TrivCs"]) || empty($data13["TrivCs"]) ? 0 : round(floatval($data13["TrivCs"]), 2);
-                        $xCrjDp = is_null($data13["CrjDp"]) || empty($data13["CrjDp"]) ? 0 : round(floatval($data13["CrjDp"]), 2);
-                        $xTrivDp = is_null($data13["TrivDp"]) || empty($data13["TrivDp"]) ? 0 : round(floatval($data13["TrivDp"]), 2);
-                        $xCrjFp = is_null($data13["CrjFp"]) || empty($data13["CrjFp"]) ? 0 : round(floatval($data13["CrjFp"]), 2);
-                        $xTrivFp = is_null($data13["TrivFp"]) || empty($data13["TrivFp"]) ? 0 : round(floatval($data13["TrivFp"]), 2);
-                        $xCrjInst = is_null($data13["CrjInst"]) || empty($data13["CrjInst"]) ? 0 : round(floatval($data13["CrjInst"]), 2);
-                        $xTrivInst = is_null($data13["TrivInst"]) || empty($data13["TrivInst"]) ? 0 : round(floatval($data13["TrivInst"]), 2);
-                        $xAdjEntry = is_null($data13["AdjEntry"]) || empty($data13["AdjEntry"]) ? 0 : round(floatval($data13["AdjEntry"]), 2);
-                        $xTrivAdj = is_null($data13["TrivAdj"]) || empty($data13["TrivAdj"]) ? 0 : round(floatval($data13["TrivAdj"]), 2);
-                        //$xContStatus = is_null($data13["ContStatus"]) || empty($data13["ContStatus"])?"Reinstate to ".$cContNumber:trim($data13["ContStatus"]." Reinstate to ".$cContNumber);
-                        $xContStatus = "Reinstate to " . $cContNumber;
 
-                        $xCaBalAmt = round(floatval(($xBegBal + $xCaBegBal + $xReBegBal + $xTrBegBal + $xUpBegBal + $xDwBegBal + $xSJ) - ($xCrjCs + $xCrjDp + $xCrjFp + $xCrjInst + $xAdjEntry)), 2);
-                        $xTrivCaBalAmt = round(floatval(($xTrivBegBal + $xTrivCaBegBal + $xTrivSJ) - ($xTrivCs + $xTrivDp + $xTrivFp + $xTrivInst + $xTrivAdj)), 2);
+
+                        $xValues =  $this->arrayAmountCheker($data13);
+
+                        // Calculation using the associative array
+                        $xCaBalAmt = round(floatval(($xValues['xBegBal'] + $xValues['xCaBegBal'] + $xValues['xReBegBal'] + $xValues['xTrBegBal'] +
+                            $xValues['xUpBegBal'] + $xValues['xDwBegBal'] + $xValues['xSJ']) -
+                            ($xValues['xCrjCs'] + $xValues['xCrjDp'] + $xValues['xCrjFp'] + $xValues['xCrjInst'] + $xValues['xAdjEntry'])), 2);
+
+                        $xTrivCaBalAmt = round(floatval(($xValues['xTrivBegBal'] + $xValues['xTrivCaBegBal'] + $xValues['xTrivSJ']) -
+                            ($xValues['xTrivCs'] + $xValues['xTrivDp'] + $xValues['xTrivFp'] + $xValues['xTrivInst'] + $xValues['xTrivAdj'])), 2);
+
+                        $xContStatus = "Reinstate to " . $cContNumber;
                         $data13["CaBalAmt"] = $xCaBalAmt;
                         $data13["TrivCaBalAmt"] = $xTrivCaBalAmt;
                         $data13["ContStatus"] = $xContStatus;
@@ -1624,6 +1690,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                         break;
                     }
                 }
+                unset($data13);
             }
 
             if ($ContStatus == 'Transferred t') {
@@ -1631,70 +1698,78 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                 foreach ($arrayData as $data14) {
                     if (trim($data14["ContNumber"]) == $cContNumber) {
-                        $xBegBal = is_null($data14["BegBal"]) || empty($data14["BegBal"]) ? 0 : round(floatval($data14["BegBal"]), 2);
-                        $xCaBegBal = is_null($data14["CaBegBal"]) || empty($data14["CaBegBal"]) ? 0 : round(floatval($data14["CaBegBal"]), 2);
-                        $xReBegBal = is_null($data14["ReBegBal"]) || empty($data14["ReBegBal"]) ? 0 : round(floatval($data14["ReBegBal"]), 2);
-                        $xTrBegBal = is_null($data14["TrBegBal"]) || empty($data14["TrBegBal"]) ? 0 : round(floatval($data14["TrBegBal"]), 2);
-                        $xUpBegBal = is_null($data14["UpBegBal"]) || empty($data14["UpBegBal"]) ? 0 : round(floatval($data14["UpBegBal"]), 2);
-                        $xDwBegBal = is_null($data14["DwBegBal"]) || empty($data14["DwBegBal"]) ? 0 : round(floatval($data14["DwBegBal"]), 2);
-                        $xTrivBegBal = is_null($data14["TrivBegBal"]) || empty($data14["TrivBegBal"]) ? 0 : round(floatval($data14["TrivBegBal"]), 2);
-                        $xTrivCaBegBal = is_null($data14["TrivCaBegBal"]) || empty($data14["TrivCaBegBal"]) ? 0 : round(floatval($data14["TrivCaBegBal"]), 2);
-                        $xSJ = is_null($data14["SJ"]) || empty($data14["SJ"]) ? 0 : round(floatval($data14["SJ"]), 2);
-                        $xTrivSJ = is_null($data14["TrivSJ"]) || empty($data14["TrivSJ"]) ? 0 : round(floatval($data14["TrivSJ"]), 2);
-                        $xCrjCs = is_null($data14["CrjCs"]) || empty($data14["CrjCs"]) ? 0 : round(floatval($data14["CrjCs"]), 2);
-                        $xTrivCs = is_null($data14["TrivCs"]) || empty($data14["TrivCs"]) ? 0 : round(floatval($data14["TrivCs"]), 2);
-                        $xCrjDp = is_null($data14["CrjDp"]) || empty($data14["CrjDp"]) ? 0 : round(floatval($data14["CrjDp"]), 2);
-                        $xTrivDp = is_null($data14["TrivDp"]) || empty($data14["TrivDp"]) ? 0 : round(floatval($data14["TrivDp"]), 2);
-                        $xCrjFp = is_null($data14["CrjFp"]) || empty($data14["CrjFp"]) ? 0 : round(floatval($data14["CrjFp"]), 2);
-                        $xTrivFp = is_null($data14["TrivFp"]) || empty($data14["TrivFp"]) ? 0 : round(floatval($data14["TrivFp"]), 2);
-                        $xCrjInst = is_null($data14["CrjInst"]) || empty($data14["CrjInst"]) ? 0 : round(floatval($data14["CrjInst"]), 2);
-                        $xTrivInst = is_null($data14["TrivInst"]) || empty($data14["TrivInst"]) ? 0 : round(floatval($data14["TrivInst"]), 2);
-                        $xAdjEntry = is_null($data14["AdjEntry"]) || empty($data14["AdjEntry"]) ? 0 : round(floatval($data14["AdjEntry"]), 2);
-                        $xTrivAdj = is_null($data14["TrivAdj"]) || empty($data14["TrivAdj"]) ? 0 : round(floatval($data14["TrivAdj"]), 2);
+
+                        $xValues = $this->arrayAmountCheker($data14);
+
+                        $xBegBal = $xValues['xBegBal'];
+                        $xCaBegBal = $xValues['xCaBegBal'];
+                        $xReBegBal = $xValues['xReBegBal'];
+                        $xTrBegBal = $xValues['xTrBegBal'];
+                        $xUpBegBal = $xValues['xUpBegBal'];
+                        $xDwBegBal = $xValues['xDwBegBal'];
+                        $xTrivBegBal = $xValues['xTrivBegBal'];
+                        $xTrivCaBegBal = $xValues['xTrivCaBegBal'];
+                        $xSJ = $xValues['xSJ'];
+                        $xTrivSJ = $xValues['xTrivSJ'];
+                        $xCrjCs = $xValues['xCrjCs'];
+                        $xTrivCs = $xValues['xTrivCs'];
+                        $xCrjDp = $xValues['xCrjDp'];
+                        $xTrivDp = $xValues['xTrivDp'];
+                        $xCrjFp = $xValues['xCrjFp'];
+                        $xTrivFp = $xValues['xTrivFp'];
+                        $xCrjInst = $xValues['xCrjInst'];
+                        $xTrivInst = $xValues['xTrivInst'];
+                        $xAdjEntry = $xValues['xAdjEntry'];
+                        $xTrivAdj = $xValues['xTrivAdj'];
+
 
                         $xCaBalAmt = round(floatval(($xBegBal + $xCaBegBal + $xReBegBal + $xTrBegBal + $xUpBegBal + $xDwBegBal + $xSJ) - ($xCrjCs + $xCrjDp + $xCrjFp + $xCrjInst + $xAdjEntry)), 2);
                         $xTrivCaBalAmt = round(floatval(($xTrivBegBal + $xTrivCaBegBal + $xTrivSJ) - ($xTrivCs + $xTrivDp + $xTrivFp + $xTrivInst + $xTrivAdj)), 2);
-                        $rec["CaBalAmt"] = $xCaBalAmt;
-                        $rec["TrivCaBalAmt"] = $xTrivCaBalAmt;
+                        $data14["CaBalAmt"] = $xCaBalAmt;
+                        $data14["TrivCaBalAmt"] = $xTrivCaBalAmt;
 
                         if (($xCaBalAmt + $xTrivCaBalAmt) > 0) {
-                            foreach ($arrayData as $rectransfer) {
+                            foreach ($arrayData as &$rectransfer) {
                                 if (trim($rectransfer["ContNumber"]) == $disCont) {
                                     $rectransfer["TrBegBal"] = $xCaBalAmt + $xTrivCaBalAmt;
                                     break;
                                 }
                             }
+                            unset($rectransfer);
                         }
 
                         break;
                     }
                 }
+                unset($data14);
             }
 
             if ($uContStatus == 'Upgraded to') {
                 $disCont = trim(substr($array["ContStatus"], 12, 11));
-                foreach ($arrayData as $data15) {
+                foreach ($arrayData as &$data15) {
                     if (trim($data15["ContNumber"]) == $cContNumber) {
-                        $xBegBal = is_null($data15["BegBal"]) || empty($data15["BegBal"]) ? 0 : round(floatval($data15["BegBal"]), 2);
-                        $xCaBegBal = is_null($data15["CaBegBal"]) || empty($data15["CaBegBal"]) ? 0 : round(floatval($data15["CaBegBal"]), 2);
-                        $xReBegBal = is_null($data15["ReBegBal"]) || empty($data15["ReBegBal"]) ? 0 : round(floatval($data15["ReBegBal"]), 2);
-                        $xTrBegBal = is_null($data15["TrBegBal"]) || empty($data15["TrBegBal"]) ? 0 : round(floatval($data15["TrBegBal"]), 2);
-                        $xUpBegBal = is_null($data15["UpBegBal"]) || empty($data15["UpBegBal"]) ? 0 : round(floatval($data15["UpBegBal"]), 2);
-                        $xDwBegBal = is_null($data15["DwBegBal"]) || empty($data15["DwBegBal"]) ? 0 : round(floatval($data15["DwBegBal"]), 2);
-                        $xTrivBegBal = is_null($data15["TrivBegBal"]) || empty($data15["TrivBegBal"]) ? 0 : round(floatval($data15["TrivBegBal"]), 2);
-                        $xTrivCaBegBal = is_null($data15["TrivCaBegBal"]) || empty($data15["TrivCaBegBal"]) ? 0 : round(floatval($data15["TrivCaBegBal"]), 2);
-                        $xSJ = is_null($data15["SJ"]) || empty($data15["SJ"]) ? 0 : round(floatval($data15["SJ"]), 2);
-                        $xTrivSJ = is_null($data15["TrivSJ"]) || empty($data15["TrivSJ"]) ? 0 : round(floatval($data15["TrivSJ"]), 2);
-                        $xCrjCs = is_null($data15["CrjCs"]) || empty($data15["CrjCs"]) ? 0 : round(floatval($data15["CrjCs"]), 2);
-                        $xTrivCs = is_null($data15["TrivCs"]) || empty($data15["TrivCs"]) ? 0 : round(floatval($data15["TrivCs"]), 2);
-                        $xCrjDp = is_null($data15["CrjDp"]) || empty($data15["CrjDp"]) ? 0 : round(floatval($data15["CrjDp"]), 2);
-                        $xTrivDp = is_null($data15["TrivDp"]) || empty($data15["TrivDp"]) ? 0 : round(floatval($data15["TrivDp"]), 2);
-                        $xCrjFp = is_null($data15["CrjFp"]) || empty($data15["CrjFp"]) ? 0 : round(floatval($data15["CrjFp"]), 2);
-                        $xTrivFp = is_null($data15["TrivFp"]) || empty($data15["TrivFp"]) ? 0 : round(floatval($data15["TrivFp"]), 2);
-                        $xCrjInst = is_null($data15["CrjInst"]) || empty($data15["CrjInst"]) ? 0 : round(floatval($data15["CrjInst"]), 2);
-                        $xTrivInst = is_null($data15["TrivInst"]) || empty($data15["TrivInst"]) ? 0 : round(floatval($data15["TrivInst"]), 2);
-                        $xAdjEntry = is_null($data15["AdjEntry"]) || empty($data15["AdjEntry"]) ? 0 : round(floatval($data15["AdjEntry"]), 2);
-                        $xTrivAdj = is_null($data15["TrivAdj"]) || empty($data15["TrivAdj"]) ? 0 : round(floatval($data15["TrivAdj"]), 2);
+                        $xValues = $this->arrayAmountCheker($data15);
+
+                        $xBegBal = $xValues['xBegBal'];
+                        $xCaBegBal = $xValues['xCaBegBal'];
+                        $xReBegBal = $xValues['xReBegBal'];
+                        $xTrBegBal = $xValues['xTrBegBal'];
+                        $xUpBegBal = $xValues['xUpBegBal'];
+                        $xDwBegBal = $xValues['xDwBegBal'];
+                        $xTrivBegBal = $xValues['xTrivBegBal'];
+                        $xTrivCaBegBal = $xValues['xTrivCaBegBal'];
+                        $xSJ = $xValues['xSJ'];
+                        $xTrivSJ = $xValues['xTrivSJ'];
+                        $xCrjCs = $xValues['xCrjCs'];
+                        $xTrivCs = $xValues['xTrivCs'];
+                        $xCrjDp = $xValues['xCrjDp'];
+                        $xTrivDp = $xValues['xTrivDp'];
+                        $xCrjFp = $xValues['xCrjFp'];
+                        $xTrivFp = $xValues['xTrivFp'];
+                        $xCrjInst = $xValues['xCrjInst'];
+                        $xTrivInst = $xValues['xTrivInst'];
+                        $xAdjEntry = $xValues['xAdjEntry'];
+                        $xTrivAdj = $xValues['xTrivAdj'];
 
                         $xCaBalAmt = round(floatval(($xBegBal + $xCaBegBal + $xReBegBal + $xTrBegBal + $xUpBegBal + $xDwBegBal + $xSJ) - ($xCrjCs + $xCrjDp + $xCrjFp + $xCrjInst + $xAdjEntry)), 2);
                         $xTrivCaBalAmt = round(floatval(($xTrivBegBal + $xTrivCaBegBal + $xTrivSJ) - ($xTrivCs + $xTrivDp + $xTrivFp + $xTrivInst + $xTrivAdj)), 2);
@@ -1708,47 +1783,49 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     break;
                                 }
                             }
+                            unset($datrecupgradea15);
                         }
 
                         break;
                     }
                 }
+                unset($data15);
             }
 
             if ($cContStatus == 'Cancelled') {
-                foreach ($arrayData as $data16) {
+                foreach ($arrayData as &$data16) {
                     if (trim($data16["ContNumber"]) == $cContNumber) {
-                        $xBegBal = is_null($data16["BegBal"]) || empty($data16["BegBal"]) ? 0 : round(floatval($data16["BegBal"]), 2);
-                        $xTrivBegBal = is_null($data16["TrivBegBal"]) || empty($data16["TrivBegBal"]) ? 0 : round(floatval($data16["TrivBegBal"]), 2);
-                        $xEpiBegBal = is_null($data16["EpiBegBal"]) || empty($data16["EpiBegBal"]) ? 0 : round(floatval($data16["EpiBegBal"]), 2);
-                        $xCaBegBal = is_null($data16["CaBegBal"]) || empty($data16["CaBegBal"]) ? 0 : round(floatval($data16["CaBegBal"]), 2);
-                        $xTrivCaBegBal = is_null($data16["TrivCaBegBal"]) || empty($data16["TrivCaBegBal"]) ? 0 : round(floatval($data16["TrivCaBegBal"]), 2);
-                        $xEpiCaBegBal = is_null($data16["EpiCaBegBal"]) || empty($data16["EpiCaBegBal"]) ? 0 : round(floatval($data16["EpiCaBegBal"]), 2);
-                        $xReBegBal = is_null($data16["ReBegBal"]) || empty($data16["ReBegBal"]) ? 0 : round(floatval($data16["ReBegBal"]), 2);
-                        $xTrBegBal = is_null($data16["TrBegBal"]) || empty($data16["TrBegBal"]) ? 0 : round(floatval($data16["TrBegBal"]), 2);
-                        $xUpBegBal = is_null($data16["UpBegBal"]) || empty($data16["UpBegBal"]) ? 0 : round(floatval($data16["UpBegBal"]), 2);
-                        $xDwBegBal = is_null($data16["DwBegBal"]) || empty($data16["DwBegBal"]) ? 0 : round(floatval($data16["DwBegBal"]), 2);
-                        $xSJ = is_null($data16["SJ"]) || empty($data16["SJ"]) ? 0 : round(floatval($data16["SJ"]), 2);
-                        $xTrivSJ = is_null($data16["TrivSJ"]) || empty($data16["TrivSJ"]) ? 0 : round(floatval($data16["TrivSJ"]), 2);
-                        $xEpiSJ = is_null($data16["EpiSJ"]) || empty($data16["EpiSJ"]) ? 0 : round(floatval($data16["EpiSJ"]), 2);
-                        $xCrjCs = is_null($data16["CrjCs"]) || empty($data16["CrjCs"]) ? 0 : round(floatval($data16["CrjCs"]), 2);
-                        $xTrivCs = is_null($data16["TrivCs"]) || empty($data16["TrivCs"]) ? 0 : round(floatval($data16["TrivCs"]), 2);
-                        $xEpiCs = is_null($data16["EpiCs"]) || empty($data16["EpiCs"]) ? 0 : round(floatval($data16["EpiCs"]), 2);
-                        $xCrjDp = is_null($data16["CrjDp"]) || empty($data16["CrjDp"]) ? 0 : round(floatval($data16["CrjDp"]), 2);
-                        $xTrivDp = is_null($data16["TrivDp"]) || empty($data16["TrivDp"]) ? 0 : round(floatval($data16["TrivDp"]), 2);
-                        $xEpiDp = is_null($data16["EpiDp"]) || empty($data16["EpiDp"]) ? 0 : round(floatval($data16["EpiDp"]), 2);
-                        $xCrjFp = is_null($data16["CrjFp"]) || empty($data16["CrjFp"]) ? 0 : round(floatval($data16["CrjFp"]), 2);
-                        $xTrivFp = is_null($data16["TrivFp"]) || empty($data16["TrivFp"]) ? 0 : round(floatval($data16["TrivFp"]), 2);
-                        $xEpiFp = is_null($data16["EpiFp"]) || empty($data16["EpiFp"]) ? 0 : round(floatval($data16["EpiFp"]), 2);
-                        $xCrjInst = is_null($data16["CrjInst"]) || empty($data16["CrjInst"]) ? 0 : round(floatval($data16["CrjInst"]), 2);
-                        $xTrivInst = is_null($data16["TrivInst"]) || empty($data16["TrivInst"]) ? 0 : round(floatval($data16["TrivInst"]), 2);
-                        $xEpiInst = is_null($data16["EpiInst"]) || empty($data16["EpiInst"]) ? 0 : round(floatval($data16["EpiInst"]), 2);
-                        $xAdjEntry = is_null($data16["AdjEntry"]) || empty($data16["AdjEntry"]) ? 0 : round(floatval($data16["AdjEntry"]), 2);
-                        $xTrivAdj = is_null($data16["TrivAdj"]) || empty($data16["TrivAdj"]) ? 0 : round(floatval($data16["TrivAdj"]), 2);
-                        $xEpiAdj = is_null($data16["EpiAdj"]) || empty($data16["EpiAdj"]) ? 0 : round(floatval($data16["EpiAdj"]), 2);
-                        $xCaBalAmt = is_null($data16["CaBalAmt"]) || empty($data16["CaBalAmt"]) ? 0 : round(floatval($data16["CaBalAmt"]), 2);
-                        $xTrivCaBalAmt = is_null($data16["TrivCaBalAmt"]) || empty($data16["TrivCaBalAmt"]) ? 0 : round(floatval($data16["TrivCaBalAmt"]), 2);
-                        $xEpiCaBalAmt = is_null($data16["EpiCaBalAmt"]) || empty($data16["EpiCaBalAmt"]) ? 0 : round(floatval($data16["EpiCaBalAmt"]), 2);
+                        $xBegBal = $this->amountChecker($data16["BegBal"]);
+                        $xTrivBegBal = $this->amountChecker($data16["TrivBegBal"]);
+                        $xEpiBegBal = $this->amountChecker($data16["EpiBegBal"]);
+                        $xCaBegBal = $this->amountChecker($data16["CaBegBal"]);
+                        $xTrivCaBegBal = $this->amountChecker($data16["TrivCaBegBal"]);
+                        $xEpiCaBegBal = $this->amountChecker($data16["EpiCaBegBal"]);
+                        $xReBegBal = $this->amountChecker($data16["ReBegBal"]);
+                        $xTrBegBal = $this->amountChecker($data16["TrBegBal"]);
+                        $xUpBegBal = $this->amountChecker($data16["UpBegBal"]);
+                        $xDwBegBal = $this->amountChecker($data16["DwBegBal"]);
+                        $xSJ = $this->amountChecker($data16["SJ"]);
+                        $xTrivSJ = $this->amountChecker($data16["TrivSJ"]);
+                        $xEpiSJ = $this->amountChecker($data16["EpiSJ"]);
+                        $xCrjCs = $this->amountChecker($data16["CrjCs"]);
+                        $xTrivCs = $this->amountChecker($data16["TrivCs"]);
+                        $xEpiCs = $this->amountChecker($data16["EpiCs"]);
+                        $xCrjDp = $this->amountChecker($data16["CrjDp"]);
+                        $xTrivDp = $this->amountChecker($data16["TrivDp"]);
+                        $xEpiDp = $this->amountChecker($data16["EpiDp"]);
+                        $xCrjFp = $this->amountChecker($data16["CrjFp"]);
+                        $xTrivFp = $this->amountChecker($data16["TrivFp"]);
+                        $xEpiFp = $this->amountChecker($data16["EpiFp"]);
+                        $xCrjInst = $this->amountChecker($data16["CrjInst"]);
+                        $xTrivInst = $this->amountChecker($data16["TrivInst"]);
+                        $xEpiInst = $this->amountChecker($data16["EpiInst"]);
+                        $xAdjEntry = $this->amountChecker($data16["AdjEntry"]);
+                        $xTrivAdj = $this->amountChecker($data16["TrivAdj"]);
+                        $xEpiAdj = $this->amountChecker($data16["EpiAdj"]);
+                        $xCaBalAmt = $this->amountChecker($data16["CaBalAmt"]);
+                        $xTrivCaBalAmt = $this->amountChecker($data16["TrivCaBalAmt"]);
+                        $xEpiCaBalAmt = $this->amountChecker($data16["EpiCaBalAmt"]);
 
                         $nCaBalAmt = round(floatval(($xBegBal + $xCaBegBal + $xReBegBal + $xTrBegBal + $xUpBegBal + $xDwBegBal + $xSJ) - ($xCrjCs + $xCrjDp + $xCrjFp + $xCrjInst + $xAdjEntry)), 2);
                         $nTrivCaBalAmt = round(floatval(($xTrivBegBal + $xTrivCaBegBal + $xTrivSJ) - ($xTrivCs + $xTrivDp + $xTrivFp + $xTrivInst + $xTrivAdj)), 2);
@@ -1779,11 +1856,13 @@ class ContractReceivableMonitoringCtrl extends Controller
                         break;
                     }
                 }
+                unset($data16);
             }
         }
+        unset($array);
 
 
-
+        return $arrayData;
         //-- Saving Extracted Record
         foreach ($arrayData as $row) {
             $xBrCode = $row["BrCode"];
@@ -1874,7 +1953,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                         $this->convertToFloat($xEpiCaBalAmt))
             ), 2);
 
-            return $arrayData;
+
             //INSERT NEW DATA
             // $insert = CRM::create([
             //     'BrCode' => $xBrCode,
