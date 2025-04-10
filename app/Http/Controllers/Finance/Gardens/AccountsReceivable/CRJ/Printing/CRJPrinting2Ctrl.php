@@ -526,10 +526,10 @@ class CRJPrinting2Ctrl extends Controller
                 $this->getDiscount($brcode, $areaid, $start_period, $end_period, $repyear, $contyear, $total_vat_disc, $totaldiscount, $dis_source, $discount_data);
 
                 $gpc = [
-                    'lots' => $lot_data,
-                    'plan' => $plan_data,
-                    'plus' => $plus_data
+                    'lots' => $lot_data
                 ];
+                if (count($plan_data['data']) > 0) array_push($gpc, ['plan' => $plan_data]);
+                if (count($plus_data['data']) > 0) array_push($gpc, ['plus' => $plus_data]);
 
                 $orsource_data[$dis_source . '^' . $dis_srcname]['orsource'] = $orsourcee;
                 $orsource_data[$dis_source . '^' . $dis_srcname]['accounts'] = $accounts;
@@ -558,7 +558,7 @@ class CRJPrinting2Ctrl extends Controller
             'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
         ];
 
-        return $orsource_data;
+        // return $orsource_data;
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
@@ -939,7 +939,7 @@ class CRJPrinting2Ctrl extends Controller
                 $cashlot = 0;
 
                 foreach ($rscount as $rslote) {
-                    $dis_lotid = explode("-", $rslote["lotid"]);
+                    $dis_lotid = explode(0, $rslote["lotid"]);
                     if (count($dis_lotid) > 3) {
                         $pernolots = intval($dis_lotid[3]) - intval($dis_lotid[2]) + 1;
                         $perlot50 = round(floatval($rslote["lotprice"]) * 0.775, 2);
@@ -1082,18 +1082,18 @@ class CRJPrinting2Ctrl extends Controller
                 $inst_vat = ($dp + $fp + $inst - $disc) - round(($dp + $fp + $inst - $disc) / 1.12, 2);
                 $inst_grossprofit = round((($dp + $fp + $inst - $disc) - ($inst_pcf + $inst_vat)) * $gpr, 2);
 
-                $col1 = $cash == 0 ? "-" : round($cash, 2);
-                $col2 = ($cash_pcf + $cash_vat) == 0 ? "-" : round($cash_pcf + $cash_vat, 2);
-                $col3 = $cash_dev == 0 ? "-" : round($cash_dev, 2);
-                $col4 = $cash_grossprofit == 0 ? "-" : round($cash_grossprofit, 2);
-                $col5 = $dp == 0 ? "-" : round($dp, 2);
-                $col6 = $fp == 0 ? "-" : round($fp, 2);
-                $col7 = $inst == 0 ? "-" : round($inst, 2);
-                $col8 = ($inst_pcf + $inst_vat) == 0 ? "-" : round($inst_pcf + $inst_vat, 2);
-                $col9a = ($dp + $fp + $inst) == 0 ? "-" : round($dp + $fp + $inst, 2);
-                $coldisc = $disc == 0 ? "-" : round($disc, 2);
-                $col9 = $gpr == 0 ? "-" : round($gpr, 4);
-                $col10 = $inst_grossprofit == 0 ? "-" : round($inst_grossprofit, 2);
+                $col1 = $cash == 0 ? 0 : round($cash, 2);
+                $col2 = ($cash_pcf + $cash_vat) == 0 ? 0 : round($cash_pcf + $cash_vat, 2);
+                $col3 = $cash_dev == 0 ? 0 : round($cash_dev, 2);
+                $col4 = $cash_grossprofit == 0 ? 0 : round($cash_grossprofit, 2);
+                $col5 = $dp == 0 ? 0 : round($dp, 2);
+                $col6 = $fp == 0 ? 0 : round($fp, 2);
+                $col7 = $inst == 0 ? 0 : round($inst, 2);
+                $col8 = ($inst_pcf + $inst_vat) == 0 ? 0 : round($inst_pcf + $inst_vat, 2);
+                $col9a = ($dp + $fp + $inst) == 0 ? 0 : round($dp + $fp + $inst, 2);
+                $coldisc = $disc == 0 ? 0 : round($disc, 2);
+                $col9 = $gpr == 0 ? 0 : round($gpr, 4);
+                $col10 = $inst_grossprofit == 0 ? 0 : round($inst_grossprofit, 2);
 
                 $col11 += $cash;
                 $col21 += ($cash_pcf + $cash_vat);
@@ -1185,6 +1185,9 @@ class CRJPrinting2Ctrl extends Controller
 
     public function grossProfitComputationPlan($brcode, $repyear, $contyear, $start_period, $end_period, $areaid, $dis_source, &$plan_data, &$totaloutput, &$totalgprplan, &$total_vat_plan)
     {
+        if (!isset($plan_data['data']))
+            $plan_data['data'] = $plan_data['summary'] = array();
+
         $disyr = date("Y");
 
         $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = 0;
@@ -1257,27 +1260,27 @@ class CRJPrinting2Ctrl extends Controller
                 $cash_profit = ($totalcr1 - $totaldr1) - ($cash_vat + $cash_cost);
                 $total_vat_plan += $cash_vat;
 
-                $col1 = ($totalcr1 - $totaldr1) == 0 ? "-" : round($totalcr1 - $totaldr1, 2);
-                $col2 = $cash_vat == 0 ? "-" : round($cash_vat, 2);
-                if (($totalcr1 - $totaldr1) > 0) $col3 = $cash_cost == 0 ? "-" : round($cash_cost, 2);
-                else $col3 = "-";
-                if (($totalcr1 - $totaldr1) > 0) $col4 = $cash_profit == 0 ? "-" : round($cash_profit, 2);
-                else $col4 = "-";
+                $col1 = ($totalcr1 - $totaldr1) == 0 ? 0 : round($totalcr1 - $totaldr1, 2);
+                $col2 = $cash_vat == 0 ? 0 : round($cash_vat, 2);
+                if (($totalcr1 - $totaldr1) > 0) $col3 = $cash_cost == 0 ? 0 : round($cash_cost, 2);
+                else $col3 = 0;
+                if (($totalcr1 - $totaldr1) > 0) $col4 = $cash_profit == 0 ? 0 : round($cash_profit, 2);
+                else $col4 = 0;
 
-                $col5 = ($totalcr2 - $totaldr2) == 0 ? "-" : round($totalcr2 - $totaldr2, 2);
-                $col6 = ($totalcr3 - $totaldr3) == 0 ? "-" : round($totalcr3 - $totaldr3, 2);
-                $col7 = ($totalcr4 - $totaldr4) == 0 ? "-" : round($totalcr4 - $totaldr4, 2);
+                $col5 = ($totalcr2 - $totaldr2) == 0 ? 0 : round($totalcr2 - $totaldr2, 2);
+                $col6 = ($totalcr3 - $totaldr3) == 0 ? 0 : round($totalcr3 - $totaldr3, 2);
+                $col7 = ($totalcr4 - $totaldr4) == 0 ? 0 : round($totalcr4 - $totaldr4, 2);
 
                 $col7a1 = ($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4);
-                $col7a = $col7a1 == 0 ? "-" : round($col7a1, 2);
+                $col7a = $col7a1 == 0 ? 0 : round($col7a1, 2);
 
                 $inst_vat = (($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) - round((($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) / 1.12, 2);
                 $inst_gpr = $gpr_triv;
                 $inst_profit = round(((($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) - $inst_vat) * $inst_gpr, 2);
 
-                $col8 = $inst_vat == 0 ? "-" : round($inst_vat, 2);
-                $col9 = $inst_gpr == 0 ? "-" : round($inst_gpr, 4);
-                $col10 = $inst_profit == 0 ? "-" : round($inst_profit, 2);
+                $col8 = $inst_vat == 0 ? 0 : round($inst_vat, 2);
+                $col9 = $inst_gpr == 0 ? 0 : round($inst_gpr, 4);
+                $col10 = $inst_profit == 0 ? 0 : round($inst_profit, 2);
 
                 $col11 += ($totalcr1 - $totaldr1);
                 $col21 += $cash_vat;
@@ -1323,29 +1326,35 @@ class CRJPrinting2Ctrl extends Controller
                         'col10' => $col10,
                     ];
 
-                    array_push($plan_data, $data);
+                    array_push($plan_data['data'], $data);
                 }
             }
-
-            $data = [
-                'col11' => $col11,
-                'col21' => $col21,
-                'col31' => $col31,
-                'col41' => $col41,
-                'col51' => $col51,
-                'col61' => $col61,
-                'col71' => $col71,
-                'col81' => $col81,
-                'col91' => $col91,
-                'col101' => $col101,
-            ];
-
-            array_push($plan_data, $data);
         }
+
+        if (count($plan_data['data']) <= 0) {
+            return [];
+        }
+
+        $data = [
+            'col11' => $col11,
+            'col21' => $col21,
+            'col31' => $col31,
+            'col41' => $col41,
+            'col51' => $col51,
+            'col61' => $col61,
+            'col71' => $col71,
+            'col81' => $col81,
+            'col91' => $col91,
+            'col101' => $col101,
+        ];
+
+        array_push($plan_data['summary'], $data);
     }
 
     public function groosProfitComputationPlus($brcode, $areaid, $repyear, $contyear, $dis_source, $start_period, $end_period, &$plus_data, $plan_data)
     {
+        if (!isset($plus_data['data']))
+            $plus_data['data'] = $plus_data['summary'] = array();
 
         $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = $gcolx1 = 0;
         $total_vat_plan = $totaloutput = $totalgprplan = 0;
@@ -1420,27 +1429,27 @@ class CRJPrinting2Ctrl extends Controller
                 $cash_profit = ($totalcr1 - $totaldr1) - ($cash_vat + $cash_cost);
                 $total_vat_plan += $cash_vat;
 
-                $col1 = ($totalcr1 - $totaldr1) == 0 ? "-" : round($totalcr1 - $totaldr1, 2);
-                $col2 = $cash_vat == 0 ? "-" : round($cash_vat, 2);
-                if (($totalcr1 - $totaldr1) > 0) $col3 = $cash_cost == 0 ? "-" : round($cash_cost, 2);
-                else $col3 = "-";
-                if (($totalcr1 - $totaldr1) > 0) $col4 = $cash_profit == 0 ? "-" : round($cash_profit, 2);
-                else $col4 = "-";
+                $col1 = ($totalcr1 - $totaldr1) == 0 ? 0 : round($totalcr1 - $totaldr1, 2);
+                $col2 = $cash_vat == 0 ? 0 : round($cash_vat, 2);
+                if (($totalcr1 - $totaldr1) > 0) $col3 = $cash_cost == 0 ? 0 : round($cash_cost, 2);
+                else $col3 = 0;
+                if (($totalcr1 - $totaldr1) > 0) $col4 = $cash_profit == 0 ? 0 : round($cash_profit, 2);
+                else $col4 = 0;
 
-                $col5 = ($totalcr2 - $totaldr2) == 0 ? "-" : round($totalcr2 - $totaldr2, 2);
-                $col6 = ($totalcr3 - $totaldr3) == 0 ? "-" : round($totalcr3 - $totaldr3, 2);
-                $col7 = ($totalcr4 - $totaldr4) == 0 ? "-" : round($totalcr4 - $totaldr4, 2);
+                $col5 = ($totalcr2 - $totaldr2) == 0 ? 0 : round($totalcr2 - $totaldr2, 2);
+                $col6 = ($totalcr3 - $totaldr3) == 0 ? 0 : round($totalcr3 - $totaldr3, 2);
+                $col7 = ($totalcr4 - $totaldr4) == 0 ? 0 : round($totalcr4 - $totaldr4, 2);
 
                 $col7a1 = ($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4);
-                $col7a = $col7a1 == 0 ? "-" : round($col7a1, 2);
+                $col7a = $col7a1 == 0 ? 0 : round($col7a1, 2);
 
                 $inst_vat = (($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) - round((($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) / 1.12, 2);
                 $inst_gpr = $gpr_plus;
                 $inst_profit = round(((($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) - $inst_vat) * $inst_gpr, 2);
 
-                $col8 = $inst_vat == 0 ? "-" : round($inst_vat, 2);
-                $col9 = $inst_gpr == 0 ? "-" : round($inst_gpr, 4);
-                $col10 = $inst_profit == 0 ? "-" : round($inst_profit, 2);
+                $col8 = $inst_vat == 0 ? 0 : round($inst_vat, 2);
+                $col9 = $inst_gpr == 0 ? 0 : round($inst_gpr, 4);
+                $col10 = $inst_profit == 0 ? 0 : round($inst_profit, 2);
 
                 $col11 += ($totalcr1 - $totaldr1);
                 $col21 += $cash_vat;
@@ -1472,7 +1481,7 @@ class CRJPrinting2Ctrl extends Controller
                 $totaloutput += $cash_vat + $inst_vat;
 
                 if ($yr >= 1976) {
-                    array_push($plus_data, [
+                    array_push($plus_data['data'], [
                         'col1' => $col1,
                         'col2' => $col2,
                         'col3' => $col3,
@@ -1489,7 +1498,11 @@ class CRJPrinting2Ctrl extends Controller
             }
         }
 
-        array_push($plus_data, [
+        if ($plus_data['data'] > 0) {
+            return [];
+        }
+
+        array_push($plus_data['summary'], [
             'col11' => $col11,
             'col21' => $col21,
             'col31' => $col31,
@@ -1502,8 +1515,8 @@ class CRJPrinting2Ctrl extends Controller
             'col101' => $col101
         ]);
 
-        if ($plan_data != "" || $plus_data != "") {
-            array_push($plus_data, [
+        if (count($plan_data['data']) > 0  || $plus_data['data'] > 0) {
+            array_push($plus_data['summary'], [
                 'col11' => $col11,
                 'col21' => $col21,
                 'col31' => $col31,
@@ -1668,12 +1681,12 @@ class CRJPrinting2Ctrl extends Controller
                     $total_vat_disc += $disc_vat;
                     $totaldiscount += $disc_gpr;
 
-                    $col1 = $discyear == 0 ? "-" : round($discyear, 2);
-                    $col2 = ($disc_pcf + $disc_vat) == 0 ? "-" : round($disc_pcf + $disc_vat, 2);
-                    $col3 = $disc_netofpcfvat == 0 ? "-" : round($disc_netofpcfvat, 2);
-                    $col4 = $gpr == 0 ? "-" : round($gpr, 4);
-                    $col5 = $disc_gpr == 0 ? "-" : round($disc_gpr, 2);
-                    $col6 = $disc_netdisc == 0 ? "-" : round($disc_netdisc, 2);
+                    $col1 = $discyear == 0 ? 0 : round($discyear, 2);
+                    $col2 = ($disc_pcf + $disc_vat) == 0 ? 0 : round($disc_pcf + $disc_vat, 2);
+                    $col3 = $disc_netofpcfvat == 0 ? 0 : round($disc_netofpcfvat, 2);
+                    $col4 = $gpr == 0 ? 0 : round($gpr, 4);
+                    $col5 = $disc_gpr == 0 ? 0 : round($disc_gpr, 2);
+                    $col6 = $disc_netdisc == 0 ? 0 : round($disc_netdisc, 2);
 
                     $col11 += $discyear;
                     $col21 += ($disc_pcf + $disc_vat);

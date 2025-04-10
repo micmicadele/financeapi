@@ -363,7 +363,9 @@
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td align='right'><b>SUB - TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
+                                            <td align='right' style="font-size:9px;">
+                                                <b>SUB - TOTAL</b>&nbsp;&nbsp;&nbsp;
+                                            </td>
                                             <td align='right'>
                                                 <b>{{ $col11 != 0 ? number_format($col11, 2) : '-' }}</b>
                                             </td>
@@ -405,7 +407,7 @@
 
                                     @if ($counter == count($child_val))
                                         <tr>
-                                            <td align='right'><b>GRAND TOTAL</b></td>
+                                            <td align='right' style="font-size:9px;"><b>GRANDS TOTAL</b></td>
                                             <td align='right'>&nbsp;</td>
                                             <td align='right'>
                                                 <b>{{ $gcol21 != 0 ? number_format($gcol21, 2) : '-' }}</b>
