@@ -9,7 +9,7 @@ class JVSundries extends Model
 {
     use HasFactory;
     protected $table = 'fin_tbl_jvsundries';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

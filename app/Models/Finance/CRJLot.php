@@ -9,5 +9,5 @@ class CRJLot extends Model
 {
     use HasFactory;
     protected $table = 'fin_tbl_crjlot';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

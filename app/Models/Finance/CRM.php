@@ -9,7 +9,7 @@ class CRM extends Model
 {
     use HasFactory;
     protected $table = 'tcrm';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $primaryKey = 'UniqueId';
 
     public $fillable = [

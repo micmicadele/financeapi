@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class DVCheckData extends Model
 {
     use HasFactory;
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = "tDvChkData";
     public $primaryKey = "uid";
 
@@ -19,5 +19,4 @@ class DVCheckData extends Model
         'updated_date',
 
     ];
-
 }

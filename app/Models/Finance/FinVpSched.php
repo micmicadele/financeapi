@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class FinVpSched extends Model
 {
     use HasFactory;
-    protected $connection = "sqlsrv";
+    protected $connection = "tfinance";
     protected $table = "tfin_vp_sched";
     protected $fillable = [
         "brcode",

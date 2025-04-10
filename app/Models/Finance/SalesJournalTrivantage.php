@@ -10,7 +10,7 @@ class SalesJournalTrivantage extends Model
     use HasFactory;
 
     protected $table = 'fin_tbl_sjtriv';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     protected $fillable = [
 
@@ -28,6 +28,6 @@ class SalesJournalTrivantage extends Model
     {
         return $this->belongsTo(SalesJournalLot::class, 'headuid');
     }
-    
+
     public $timestamps = false;
 }

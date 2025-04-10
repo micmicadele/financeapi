@@ -11,7 +11,9 @@ class BranchController extends Controller
     //
     public function getBranches()
     {
-        $branches = LBBranch::select('lbBranch.*', DB::raw("LTRIM(RTRIM(BrCode)) AS BrCode"))->get();
+        $branches = LBBranch::select('lbBranch.*', DB::raw("LTRIM(RTRIM(BrCode)) AS BrCode"))
+        ->whereIn('company', ['EGMPC'])
+        ->get();
 
         if (count($branches) > 0) {
             return response()->json($branches);

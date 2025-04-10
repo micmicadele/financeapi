@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\PIS\Employee;
+use App\Models\Libraries\PIS\LBBranch;
 use App\Models\MenuUser;
 use App\Models\UserAccess;
 use App\Models\Users;
@@ -23,6 +24,7 @@ class UsersController extends Controller
         if ($user) {
             return response()->json(['user' => $user]);
         }
+
         return response()->json(['message' => 'User Not Found'], 400);
     }
 
@@ -38,13 +40,43 @@ class UsersController extends Controller
         if (count($menu) > 0) {
             return response()->json($menu);
         }
+
         return response()->json(['message' => 'User Not Found'], 400);
     }
 
-    public function getAccountantAccess($EmpID)
+    public function getAccountantAccess(string $EmpID, string $company)
     {
-        $branch_access = HoAcct::select('brcode')
-            ->where('empid', '=', $EmpID)
+        $company_name = (array) [
+            'EG'   => 'EGMPC',
+            'CREMATORY' => 'CREMATORY',
+            'CHAPELS' => 'MORTUARY',
+            'PLMI' => 'KIA',
+            'VENTURES' => 'VENTURES',
+            'PAW' => 'GARDEN PAWS'
+        ];
+
+        $branch_access = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
+            ->leftJoin('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'tHoAcct.brcode')
+            ->where('tHoAcct.empid', '=', $EmpID)
+            ->where('LBBranch.company', '=', isset($company_name[$company]) ? $company_name[$company] : 'EGMPC')
+            ->get();
+
+        return response()->json($branch_access);
+    }
+
+    public function getBranchAccess(string $company)
+    {
+        $company_name = (array) [
+            'EG'   => 'EGMPC',
+            'CREMATORY' => 'CREMATORY',
+            'CHAPELS' => 'MORTUARY',
+            'PLMI' => 'KIA',
+            'VENTURES' => 'VENTURES',
+            'PAW' => 'GARDEN PAWS'
+        ];
+
+        $branch_access = LBBranch::selectRaw('RTRIM(BrCode) as branch_code, RTRIM(BrLoc) as branch_location')
+            ->where('LBBranch.company', '=', isset($company_name[$company]) ? $company_name[$company] : 'EGMPC')
             ->get();
 
         return response()->json($branch_access);
@@ -55,6 +87,7 @@ class UsersController extends Controller
         $request->validate([
             'codes' => 'required',
             'Employee' => 'required',
+            'branches' => 'required',
         ]);
 
         UserAccess::updateOrCreate(
@@ -66,8 +99,33 @@ class UsersController extends Controller
             ]
         );
 
+        HoAcct::where('empid', '=', $request->Employee)->delete();
+
+        foreach ($request->branches as $branch) {
+            HoAcct::create([
+                'empid' => $request->Employee,
+                'brcode' => $branch,
+                'brname' => $this->getBranchName($branch),
+                'remarks' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
         return response()->json(['message' => 'You have successfully updated this user`s access.'], 200);
     }
+
+    public function getBranchName($branch_code)
+    {
+        $branch = LBBranch::select('BrLoc')
+            ->where('BrCode', '=', $branch_code)
+            ->first();
+
+        if (!empty($branch)) {
+            return trim($branch->BrLoc);
+        }
+
+        return '';
+    }
+
 
     public function UACShow(string $empid)
     {
@@ -83,8 +141,6 @@ class UsersController extends Controller
             }
 
             array_push($array, ['code' => '000-01'], ['code' => '999-01']);
-
-            return response()->json($array);
         }
 
         return response()->json($array);

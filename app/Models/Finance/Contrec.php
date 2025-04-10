@@ -8,6 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 class Contrec extends Model
 {
     use HasFactory;
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = 'tfin_contrec';
 }

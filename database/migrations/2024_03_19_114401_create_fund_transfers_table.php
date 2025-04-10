@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::connection('sqlsrv')->create('trea_tbl_fund_transfers', function (Blueprint $table) {
+        Schema::connection('tfinance')->create('trea_tbl_fund_transfers', function (Blueprint $table) {
             $table->id();
             $table->string('accountnumber_from');
             $table->string('accountnumber_to');
@@ -25,7 +25,6 @@ return new class extends Migration
             $table->string('bankname_from');
             $table->string('bankname_to');
             $table->timestamps();
-
         });
     }
 

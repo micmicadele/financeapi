@@ -9,7 +9,7 @@ class tJvDvAr extends Model
 {
     use HasFactory;
     protected $table = 'tjvdvar';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

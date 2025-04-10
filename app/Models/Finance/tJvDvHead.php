@@ -9,7 +9,7 @@ class tJvDvHead extends Model
 {
     use HasFactory;
     protected $table = 'tjvdvhead';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $fillable = [
         "brcode",
         "jvnumber",

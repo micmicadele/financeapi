@@ -9,7 +9,7 @@ class AdvancesLedgerNameList extends Model
 {
     use HasFactory;
     protected $table = 'tAdvLedgerNameList';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

@@ -11,5 +11,5 @@ class Tdvbodydetail extends Model
     use HasFactory;
 
     protected $table = 'tdvbodydetail';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

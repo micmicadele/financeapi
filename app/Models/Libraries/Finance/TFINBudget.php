@@ -11,9 +11,7 @@ class TFINBudget extends Model
 
     protected $table = "tfin_budget";
 
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
-
-
 }

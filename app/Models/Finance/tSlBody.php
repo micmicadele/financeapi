@@ -9,7 +9,7 @@ class tSlBody extends Model
 {
     use HasFactory;
     protected $table = 'tSlBody';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

@@ -10,5 +10,5 @@ class SJLot extends Model
     use HasFactory;
 
     protected $table = 'fin_tbl_sjlot';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 }

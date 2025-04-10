@@ -9,7 +9,7 @@ class tSlLots extends Model
 {
     use HasFactory;
     protected $table = 'tSlLots';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

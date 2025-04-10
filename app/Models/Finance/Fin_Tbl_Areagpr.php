@@ -9,7 +9,7 @@ class Fin_Tbl_Areagpr extends Model
 {
     use HasFactory;
     protected $table = 'fin_tbl_areagpr';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }

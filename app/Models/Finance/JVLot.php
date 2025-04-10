@@ -9,7 +9,7 @@ class JVLot extends Model
 {
     use HasFactory;
     protected $table = 'fin_tbl_jvlot';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }
