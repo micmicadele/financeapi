@@ -9,7 +9,7 @@ class tFin_Gl extends Model
 {
     use HasFactory;
 
-    protected $connection = 'tfinance';
+    protected $connection = 'sqlsrv';
     protected $table = 'tfin_gl';
     protected $fillable = [
         "brcode",
