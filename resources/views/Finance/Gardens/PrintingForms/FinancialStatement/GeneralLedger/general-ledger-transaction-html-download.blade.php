@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>General Ledger</title>
     <style>
+        @page {
+            margin: 50px 25px 0px;
+        }
         body {
             font-family: Arial, sans-serif;
             margin: 10px;
@@ -18,11 +21,6 @@
             margin-bottom: 20px;
         }
 
-        th,
-        td {
-            padding: 12px;
-            border: 1px solid #ddd;
-        }
 
         th {
             text-align: center;
@@ -59,7 +57,7 @@
         .header-info {
             margin: 0;
             padding: 0;
-            text-align: center;
+            text-align: left;
         }
 
         .header-info h4 {
@@ -82,11 +80,6 @@
                 font-size: 9px;
             }
 
-            th,
-            td {
-                padding: 8px;
-            }
-
             .page-break {
                 display: block;
                 margin-top: 50px;
@@ -97,14 +90,6 @@
                 page-break-inside: auto;
             }
 
-            th {
-                text-align: center;
-                background-color: #f2f2f2;
-            }
-
-            td {
-                text-align: right;
-            }
         }
 
         th {
@@ -119,11 +104,6 @@
             content: "Page: " counter(page);
         }
 
-        th.balance-column,
-        td.balance-column {
-            min-width: 80px;
-            text-align: right;
-        }
     </style>
 </head>
 
@@ -180,6 +160,7 @@
     @endif
 
     <div class="header-info">
+        <h4>GENERAL LEDGER TRANSACTION</h4>
         <h4>{{ $header['branch_details']['BrLoc'] }}</h4>
         <h4>{{ $header['cut_off_date'] }}</h4>
     </div>
@@ -201,7 +182,7 @@
                 </tbody>
                 </table>
 
-                @if ($rowCount >= 3)
+                @if ($rowCount >= 4)
                     <div style="page-break-after: always"></div>
                     @php
                         $rowCount = 0;
@@ -228,12 +209,12 @@
                     </tr>
 
                     <tr style="font-size: 12px;">
-                        <th>Date</th>
-                        <th>Ref. No.</th>
-                        <th>Description</th>
-                        <th>Debit</th>
-                        <th>Credit</th>
-                        <th class="balance-column">Balance</th>
+                        <th style="border: solid black 1px;">Date</th>
+                        <th style="border: solid black 1px;">Ref. No.</th>
+                        <th style="border: solid black 1px;">Description</th>
+                        <th style="border: solid black 1px;">Debit</th>
+                        <th style="border: solid black 1px;">Credit</th>
+                        <th style="border: solid black 1px;">Balance</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -290,7 +271,7 @@
 
             <!-- Add final totals -->
             <tr class="totals-row">
-                <td colspan="3" class="text-right">TOTAL</td>
+                <td colspan="3" class="no-border">TOTAL</td>
                 <td>{{ number_format($totalDebit, 2) }}</td>
                 <td>{{ number_format($totalCredit, 2) }}</td>
                 <td>&nbsp;</td>

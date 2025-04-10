@@ -58,7 +58,6 @@
             {{-- TOTAL LOTS (FOR PAGE BREAK) --}}
             @php
                 $current_key = $child_key;
-
                 $total_group_lots = 0;
                 $total_group_lot_price = 0;
                 $total_group_doc_fee_price = 0;
@@ -77,6 +76,7 @@
                 @if ($mother_key == 'LOT')
                     @include('Finance.Gardens.PrintingForms.SalesJournal.components.lot-header-main', [
                         'header' => $header,
+                        'child_key' => $child_key,
                     ])
                 @else
                     @include('Finance.Gardens.PrintingForms.SalesJournal.components.triv-header-main', [
@@ -259,7 +259,7 @@
     </table>
 
     {{-- Footer --}}
-    @include('Finance.components.page-footer', ['footer_details' => []])
+    @include('Finance.components.page-footer')
 
     </page>
     @php
