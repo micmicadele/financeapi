@@ -23,7 +23,7 @@ class SalesJournalCtrl extends Controller
     public function getAllData(Request $request)
     {
         $helper = new DateHelperCtrl();
-        $database = 'sqlsrv';
+        // $database = 'sqlsrv';
 
         $details = (array) [
             'branch_code' => trim($user->BrCode),

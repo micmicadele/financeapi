@@ -12,12 +12,12 @@
     <style>
         /** Define the margins of your page **/
         @page {
-            margin: 70px 25px;
+            margin: 50px 25px;
         }
 
         header {
             position: fixed;
-            top: -60px;
+            top: -10px;
             left: 0px;
             right: 0px;
             height: 50px;
@@ -25,7 +25,7 @@
 
         hr {
             border: none;
-            height: 2px;
+            height: 1px;
             background-color: black;
         }
 
@@ -96,6 +96,7 @@
                                 'type' => 'BOOK',
                                 'brname' => $br_name,
                                 'areacount' => $area_count,
+                                'child_key' => $child_key,
                             ])
                         @elseif ($mother_key == 'ACCOUNT')
                             @include('Finance.Gardens.PrintingForms.SalesJournal.components.account-header-main', [
@@ -111,7 +112,7 @@
                             ])
                         @endif
 
-                        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:27mm;">
+                        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:35mm;">
                             @if ($child_key != $previous_child_key && $child_key !== 'ENTRY')
                                 <tr>
                                     <td colspan="9" align='center'
@@ -227,7 +228,7 @@
                                     @endforeach
                                 <tr>
                                     <td colspan="3">&nbsp;</td>
-                                    <td style='border-top: 2px solid black;' colspan="5">
+                                    <td style='border-top: 1px solid black;' colspan="5">
                                         &nbsp;
                                     </td>
                                 </tr>

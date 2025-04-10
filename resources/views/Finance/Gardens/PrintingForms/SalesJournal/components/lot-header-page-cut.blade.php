@@ -2,11 +2,9 @@
 @include('Finance.components.page-footer', ['footer_remarks' => ''])
 
 <div style="page-break-after: always; "></div>
-
-<div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
-<div style="text-transform: uppercase;">{{ $header['branch_details']->BrLoc }}</div>
-<div style="font-style: italic;">{{ $header['period_covered'] }}</div>
-<hr>
+<header>
+    <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
+</header>
 
 <div style=" position:relative; width:100%; left:0mm; top:29px; height:7mm; font-size:11px;">
 

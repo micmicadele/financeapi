@@ -106,7 +106,6 @@ class MainExtractionCtrl extends Controller
             $ignored_accounts = array_merge($dv_details['current']['ignored_accounts'], $dv_details['previous']['ignored_accounts']);
 
             $data['dv'] = ['current' => $dv_details['current']['data'], 'previous' => $dv_details['previous']['data']];
-            return $data;
             $data['jv'] = $this->jv->getData($params->branch_code, $params, $coa_list, $cash_accounts);
             $data['crb'] = $this->crb->getData($params->branch_code, $params, $coa_list, $cash_accounts, $ignored_accounts);
             $data['crj'] = $this->crj->getData($params->branch_code, $params, $coa_list, $cash_accounts);

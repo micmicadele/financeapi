@@ -76,6 +76,7 @@
                 @if ($mother_key == 'LOT')
                     @include('Finance.Gardens.PrintingForms.SalesJournal.components.lot-header-main', [
                         'header' => $header,
+                        'child_key' => $child_key,
                     ])
                 @else
                     @include('Finance.Gardens.PrintingForms.SalesJournal.components.triv-header-main', [

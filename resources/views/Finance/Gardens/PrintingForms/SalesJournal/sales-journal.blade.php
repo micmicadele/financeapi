@@ -12,12 +12,12 @@
     <style>
         /** Define the margins of your page **/
         @page {
-            margin: 70px 25px 0px;
+            margin: 50px 25px;
         }
 
         header {
             position: fixed;
-            top: -60px;
+            top: -10px;
             left: 0px;
             right: 0px;
             height: 50px;
@@ -38,6 +38,7 @@
         }
 
         .page-number:before {
+            /* content: "Page " counter(page) " of " counter(pages); */
             content: "Page " counter(page) "
 
         }
@@ -50,7 +51,7 @@
     </style>
 
 </head>
-        @include('Finance.components.page-footer')
+
 <body>
 
     @php
@@ -86,8 +87,8 @@ $next_key = '';
                                     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
                                         @if ($child_key != $previous_child_key && $previous_key != '' && $area_key)
                                             @php
-                    $row_count = 1;
-                    $area_count = 0;
+                                                $row_count = 1;
+                                                $area_count = 0;
                                             @endphp
                                             <div style="page-break-after:always;"></div>
                                         @endif
@@ -98,8 +99,9 @@ $next_key = '';
                         'type' => '',
                         'brname' => $br_name,
                         'areacount' => $area_count,
+                        'child_key' => $child_key,
                     ])
-                                        @elseif ($mother_key == 'ACCOUNT')
+                                        @elseif ($mother_key == 'ACCOUNT' && $previous_key != 'LOT')
                                             @include('Finance.Gardens..PrintingForms.SalesJournal.components.account-header-main', [
                         'header' => $header,
                         'type' => '',
@@ -112,7 +114,7 @@ $next_key = '';
                     ])
                                         @endif
 
-                                        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:27mm;">
+                                        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:35mm;">
                                             @if ($child_key != $previous_child_key)
                                                 <tr>
                                                     <td colspan="9" align="center"
@@ -241,7 +243,7 @@ $next_key = '';
                                                     @endforeach
                                                 <tr>
                                                     <td colspan="3">&nbsp;</td>
-                                                    <td style='border-top: 2px solid black;' colspan="5">
+                                                    <td style='border-top: 1px solid black;' colspan="5">
                                                     </td>
                                                 </tr>
                                                 <tr>
@@ -304,7 +306,7 @@ $next_key = '';
                                         @if ($mother_key != 'ACCOUNT' && $area_count == $total_area_count)
                                             <tr>
                                                 <td colspan="3"></td>
-                                                <td style='border-top: 2px solid black;' colspan="5">
+                                                <td style='border-top: 1px solid black;' colspan="5">
                                                     &nbsp;
                                                 </td>
                                             </tr>
@@ -343,6 +345,7 @@ $next_key = '';
                                         @endif
                                         {{-- Footer --}}
                                         </table>
+                                         @include('Finance.components.page-footer', ['footer_remarks' => ''])
                                     </page>
                                     @php
                 $previous_area = $area_key;

@@ -17,7 +17,7 @@
 
         header {
             position: fixed;
-            top: 0px;
+            top: -10px;
             left: 0px;
             right: 0px;
             height: 50px;
@@ -25,7 +25,7 @@
 
         hr {
             border: none;
-            height: 1px;
+            height: 2px;
             background-color: black;
         }
 
@@ -55,10 +55,10 @@
 <body>
 
     @php
-        $row_count = 0;
+$row_count = 0;
 
-        $previous_key = '';
-        $previous_area = '';
+$previous_key = '';
+$previous_area = '';
     @endphp
     @foreach ($body as $mother_key => $mother_array)
         {{-- TOTAL LOTS (FOR PAGE BREAK) --}}
@@ -67,35 +67,35 @@
         @foreach ($mother_array as $child_key => $child_array)
             {{-- TOTAL LOTS (FOR PAGE BREAK) --}}
             @php
-                $current_key = $child_key;
-                $previous_child_key = '';
-                $total_group_lots = 0;
-                $total_group_lot_price = 0;
-                $total_group_doc_fee_price = 0;
-                $total_group_pcf = 0;
-                $total_group_sales = 0;
-                $area_count = 0;
+        $current_key = $child_key;
+        $previous_child_key = '';
+        $total_group_lots = 0;
+        $total_group_lot_price = 0;
+        $total_group_doc_fee_price = 0;
+        $total_group_pcf = 0;
+        $total_group_sales = 0;
+        $area_count = 0;
             @endphp
             @foreach ($child_array as $br_name => $lot)
                 @php
-                    $total_area_count = count($lot);
-                    $area_count_per_page = 0;
-                    $row_count_per_area = 1;
+            $total_area_count = count($lot);
+            $area_count_per_page = 0;
+            $row_count_per_area = 1;
                 @endphp
 
                 @foreach ($lot as $area_key => $lots)
                     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
                         @if ($child_key !== $previous_child_key && $previous_key !== '' && !in_array($area_key, ['CLOSING ENTRY']))
                             @php
-                                $row_count = 1;
-                                $area_count = 0;
+                    $row_count = 1;
+                    $area_count = 0;
                             @endphp
                             <div style="page-break-after:always;"></div>
 
                         @elseif ($area_key !== $previous_area && $previous_area !== '' && !in_array($area_key, ['CLOSING ENTRY']))
                             @php
-                                $row_count = 1;
-                                $area_count = 0;
+                    $row_count = 1;
+                    $area_count = 0;
                             @endphp
                             <div style="page-break-after:always;"></div>
 
@@ -104,26 +104,27 @@
                         @if ($mother_key == 'LOT')
 
                             @include('Finance.Gardens.PrintingForms.SalesJournal.components.lot-header-main', [
-                                'header' => $header,
-                                'type' => 'EXPANSION',
-                                'brname' => $br_name,
-                                'areacount' => $area_count,
-                            ])
+                        'header' => $header,
+                        'type' => 'EXPANSION',
+                        'brname' => $br_name,
+                        'areacount' => $area_count,
+                        'child_key' => $child_key,
+                    ])
                         @elseif ($mother_key == 'ACCOUNT')
                             @include('Finance.Gardens.PrintingForms.SalesJournal.components.account-header-main', [
-                                'header' => $header,
-                                'type' => 'EXPANSION',
-                                'brname' => $br_name,
-                            ])
+                        'header' => $header,
+                        'type' => 'EXPANSION',
+                        'brname' => $br_name,
+                    ])
                         @else
                             @include('Finance.Gardens.PrintingForms.SalesJournal.components.triv-header-main', [
-                                'header' => $header,
-                                'type' => 'EXPANSION',
-                                'brname' => $br_name,
-                            ])
+                        'header' => $header,
+                        'type' => 'EXPANSION',
+                        'brname' => $br_name,
+                    ])
                         @endif
 
-                        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:40mm;">
+                        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:35mm;">
 
                             @if ($child_key != $previous_child_key && $child_key !== 'ENTRY')
                                 <tr>
@@ -136,8 +137,8 @@
                             @if ($mother_key != 'ACCOUNT')
                                 @if ($area_key != $previous_key)
                                     @php
-                                        $area_count += 1;
-                                        $area_count_per_page += 1;
+                        $area_count += 1;
+                        $area_count_per_page += 1;
                                     @endphp
                                 @endif
 
@@ -155,15 +156,15 @@
                             @endif
                             {{-- lot loop --}}
                             @php
-                                $total_lots = 0;
-                                $total_lot_price = 0;
-                                $total_doc_fee = 0;
-                                $total_pcf = 0;
-                                $total_sales = 0;
+                $total_lots = 0;
+                $total_lot_price = 0;
+                $total_doc_fee = 0;
+                $total_pcf = 0;
+                $total_sales = 0;
 
-                                $total_debit = 0;
-                                $total_credit = 0;
-                                $total_rows = count($lots);
+                $total_debit = 0;
+                $total_credit = 0;
+                $total_rows = count($lots);
                             @endphp
 
                             @if ($mother_key != 'ACCOUNT')
@@ -206,27 +207,27 @@
                                             </tr>
                                             @php
 
-                                                $total_lots += $lot->no_of_lots > 0 ? $lot->no_of_lots : 0;
-                                                $total_lot_price += $lot->lot_price > 0 ? $lot->lot_price : 0;
-                                                $total_doc_fee += $lot->doc_fee > 0 ? $lot->doc_fee : 0;
-                                                $total_pcf += $lot->pcf > 0 ? $lot->pcf : 0;
-                                                $total_sales += $lot->sales > 0 ? $lot->sales : 0;
-                                                $previous_child_key = $child_key;
-                                                // total rows
-                                                $row_count += 1;
-                                                if ($area_key != $previous_area && $previous_area) {
-                                                    $row_count_per_area += 1;
-                                                } else {
-                                                    $row_count_per_area = 1;
-                                                }
+                        $total_lots += $lot->no_of_lots > 0 ? $lot->no_of_lots : 0;
+                        $total_lot_price += $lot->lot_price > 0 ? $lot->lot_price : 0;
+                        $total_doc_fee += $lot->doc_fee > 0 ? $lot->doc_fee : 0;
+                        $total_pcf += $lot->pcf > 0 ? $lot->pcf : 0;
+                        $total_sales += $lot->sales > 0 ? $lot->sales : 0;
+                        $previous_child_key = $child_key;
+                        // total rows
+                        $row_count += 1;
+                        if ($area_key != $previous_area && $previous_area) {
+                            $row_count_per_area += 1;
+                        } else {
+                            $row_count_per_area = 1;
+                        }
 
-                                                $counts_per_row = ($area_count_per_page && $area_count_per_page != 1) ? 36 : 46;
+                        $counts_per_row = ($area_count_per_page && $area_count_per_page != 1) ? 36 : 46;
 
                                             @endphp
 
                                             @if (($area_count_per_page > 7 || ($row_count > $counts_per_row && $total_rows != $counts_per_row)))
                                                     @php
-                                                        $row_count = 1;
+                            $row_count = 1;
                                                     @endphp
 
                                                     {{-- end table --}}
@@ -234,15 +235,15 @@
                                                 @if ($mother_key == 'LOT')
                                                     {{-- Footer --}}
                                                     @include('Finance.Gardens.PrintingForms.SalesJournal.components.lot-header-page-cut', [
-                                                        'header' => $header,
-                                                        'mother_key' => $mother_key,
-                                                    ])
+                                    'header' => $header,
+                                    'mother_key' => $mother_key,
+                                ])
                                                 @else
                                                     {{-- Footer --}}
                                                     @include('Finance.Gardens.PrintingForms.SalesJournal.components.triv-header-page-cut', [
-                                                        'header' => $header,
-                                                        'mother_key' => $mother_key,
-                                                    ])
+                                    'header' => $header,
+                                    'mother_key' => $mother_key,
+                                ])
                                                 @endif
                                             @endif
 
@@ -250,7 +251,7 @@
                                     @endforeach
                                 <tr>
                                     <td colspan="3">&nbsp;</td>
-                                    <td style='border-top: 2px solid black;' colspan="5">
+                                    <td style='border-top: 1px solid black;' colspan="5">
                                         &nbsp;
                                     </td>
                                 </tr>
@@ -279,11 +280,11 @@
                                     </tr>
                                     @php
 
-                                        $total_debit += $lot->cdebit;
-                                        $total_credit += $lot->ccredit;
+                        $total_debit += $lot->cdebit;
+                        $total_credit += $lot->ccredit;
 
-                                        // total rows
-                                        $row_count += 1;
+                        // total rows
+                        $row_count += 1;
                                     @endphp
                                 @endforeach
                                 <tr>
@@ -300,15 +301,15 @@
                                 </tr>
                             @endif
                         @php
-                            // total rows
+                // total rows
 
-                            $total_group_lots += $total_lots;
-                            $total_group_lot_price += $total_lot_price;
-                            $total_group_doc_fee_price += $total_doc_fee;
-                            $total_group_pcf += $total_pcf;
-                            $total_group_sales += $total_sales;
+                $total_group_lots += $total_lots;
+                $total_group_lot_price += $total_lot_price;
+                $total_group_doc_fee_price += $total_doc_fee;
+                $total_group_pcf += $total_pcf;
+                $total_group_sales += $total_sales;
 
-                            $row_count += 1;
+                $row_count += 1;
 
                         @endphp
                         {{-- end area loop --}}
@@ -316,7 +317,7 @@
                         @if ($mother_key != 'ACCOUNT' && $area_count == $total_area_count)
                             <tr>
                                 <td colspan="3"></td>
-                                <td style='border-top: 2px solid black;' colspan="5">
+                                <td style='border-top: 1px solid black;' colspan="5">
                                     &nbsp;
                                 </td>
                             </tr>
@@ -356,18 +357,18 @@
                         @include('Finance.components.page-footer', ['footer_remarks' => ''])
                     </page>
                     @php
-                        $previous_area = $area_key;
+                $previous_area = $area_key;
                     @endphp
                 @endforeach
             @endforeach
             @php
-                $row_count += 1;
-                $previous_key = $current_key;
+        $row_count += 1;
+        $previous_key = $current_key;
             @endphp
             {{-- end transaction type loop --}}
         @endforeach
         @php
-            $row_count = 0;
+    $row_count = 0;
         @endphp
         {{-- end all transaction loops --}}
     @endforeach
