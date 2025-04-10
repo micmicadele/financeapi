@@ -528,7 +528,6 @@ class CRJPrinting2Ctrl extends Controller
                 $gpc = [
                     'lots' => $lot_data
                 ];
-                if (count($lot_data) > 0) array_push($gpc, []);
                 if (count($plan_data['data']) > 0) array_push($gpc, ['plan' => $plan_data]);
                 if (count($plus_data['data']) > 0) array_push($gpc, ['plus' => $plus_data]);
 
