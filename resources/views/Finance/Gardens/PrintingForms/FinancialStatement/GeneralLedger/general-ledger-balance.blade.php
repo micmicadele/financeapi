@@ -90,7 +90,7 @@
                     </th>
                 </tr>
             </table>
-            <table style="font-size:12px; position: relative; width:100%; height: 7mm; color:#222; top: 0mm;">
+            <table style="font-size:12px; position: relative; width:100%; height: 7mm; color:#222; top: 5mm;">
                 <thead>
                         <tr style="text-transform: uppercase; width: 100%;">{{ $header['branch_details']->BrLoc }}</tr>
                         <tr style="font-style: italic; width: 100%;">{{ $header['cut_off_date'] }}</tr>

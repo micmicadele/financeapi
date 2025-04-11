@@ -1490,7 +1490,7 @@ class GeneralLedger extends Controller
 
 
             $rowData = [
-                'bookdate' => $bookdate,
+                'bookdate' => date(('Y-m-d'), strtotime($bookdate)),
                 'jvdate' => $jvdate,
                 'particulars' => $particulars,
                 'jvnumber' => $jvnumber,
