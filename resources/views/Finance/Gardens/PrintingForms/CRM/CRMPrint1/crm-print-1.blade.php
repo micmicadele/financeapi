@@ -32,7 +32,7 @@
     <table class="w-full border-spacing-none text-xs">
         @foreach ($myarray as $areaName => $contracts)
             @if ($row_count == 0 || $page_count == 0)
-                @include('Finance.PrintingForms.CRM.components.crm1-header-main')
+                @include('Finance.Gardens.PrintingForms.CRM.components.crm1-header-main')
                 @php
                     $page_count++;
                 @endphp
@@ -52,7 +52,7 @@
 
             @foreach ($contracts as $contractYear => $contractData)
                 @if ($row_count == 0 || $page_count == 0)
-                    @include('Finance.PrintingForms.CRM.components.crm1-header-main')
+                       @include('Finance.Gardens.PrintingForms.CRM.components.crm1-header-main')
                     @php
                         $page_count++;
                     @endphp
@@ -72,7 +72,7 @@
                 @if (isset($contractData) && is_array($contractData) && isset($contractData['data']))
                     @foreach ($contractData['data'] as $data)
                         @if ($row_count == 0 || $page_count == 0)
-                            @include('Finance.PrintingForms.CRM.components.crm1-header-main')
+                               @include('Finance.Gardens.PrintingForms.CRM.components.crm1-header-main')
                             @php
                                 $page_count++;
                             @endphp
