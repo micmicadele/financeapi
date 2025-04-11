@@ -2963,8 +2963,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $header['branch_details'] = $libraries->getBranchDetails($brcode)->BrLoc;
         //-- Prepared by
-        $header['employee_details'] = $libraries->getEmployee($empid);
-
+        $header['employee_details'] = $libraries->getEmployee($empid)->getData();
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
 
@@ -4402,7 +4401,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
         //-- Prepared by
-        $header['employee_details'] = $libraries->getEmployee($empid);
+        $header['employee_details'] = $libraries->getEmployee($empid)->getData();
 
         $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
         $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
