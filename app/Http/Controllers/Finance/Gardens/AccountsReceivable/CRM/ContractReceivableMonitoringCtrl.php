@@ -186,18 +186,18 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->first();
 
         //for testing purposes
-        // if ($check) {
-        //     return response()->json(['message' => "Record previously posted!"], 400);
-        // } else {
+        if ($check) {
+            return response()->json(['message' => "Record previously posted!"], 400);
+        } else {
 
-        //     $deleteRecord = ContractRecord::where('brcode', $brcode)
-        //         ->whereDate('cutoffdate', '>=', $from)
-        //         ->delete();
+            $deleteRecord = ContractRecord::where('brcode', $brcode)
+                ->whereDate('cutoffdate', '>=', $from)
+                ->delete();
 
-        //     $deleteCRM = CRM::where('BookCode', $brcode)
-        //         ->whereDate('DateFrom', '>=', $from)
-        //         ->delete();
-        // }
+            $deleteCRM = CRM::where('BookCode', $brcode)
+                ->whereDate('DateFrom', '>=', $from)
+                ->delete();
+        }
 
 
         //-- Gather data from previous month
@@ -1862,7 +1862,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         unset($array);
 
 
-        return $arrayData;
+        // return $arrayData;
         //-- Saving Extracted Record
         foreach ($arrayData as $row) {
             $xBrCode = $row["BrCode"];
@@ -1955,60 +1955,60 @@ class ContractReceivableMonitoringCtrl extends Controller
 
 
             //INSERT NEW DATA
-            // $insert = CRM::create([
-            //     'BrCode' => $xBrCode,
-            //     'BookCode' => $xBookCode,
-            //     'ContNumber' => $xContNumber,
-            //     'ContDate' => $xContDate,
-            //     'Mi' => $xMi,
-            //     'PayMode' => $xPayMode,
-            //     'BegBal' => $xBegBal,
-            //     'TrivBegBal' => $xTrivBegBal,
-            //     'EpiBegBal' => $xEpiBegBal,
-            //     'CaBegBal' => $xCaBegBal,
-            //     'TrivCaBegBal' => $xTrivCaBegBal,
-            //     'EpiCaBegBal' => $xEpiCaBegBal,
-            //     'ReBegBal' => $xReBegBal,
-            //     'TrBegBal' => $xTrBegBal,
-            //     'UpBegBal' => $xUpBegBal,
-            //     'DwBegBal' => $xDwBegBal,
-            //     'SJ' => $xSJ,
-            //     'TrivSJ' => $xTrivSJ,
-            //     'EpiSJ' => $xEpiSJ,
-            //     'CrjCs' => $xCrjCs,
-            //     'TrivCs' => $xTrivCs,
-            //     'EpiCs' => $xEpiCs,
-            //     'CrjDp' => $xCrjDp,
-            //     'TrivDp' => $xTrivDp,
-            //     'EpiDp' => $xEpiDp,
-            //     'CrjFp' => $xCrjFp,
-            //     'TrivFp' => $xTrivFp,
-            //     'EpiFp' => $xEpiFp,
-            //     'CrjInst' => $xCrjInst,
-            //     'TrivInst' => $xTrivInst,
-            //     'EpiInst' => $xEpiInst,
-            //     'AdjEntry' => $xAdjEntry,
-            //     'TrivAdj' => $xTrivAdj,
-            //     'EpiAdj' => $xEpiAdj,
-            //     'CaBalAmt' => $xCaBalAmt,
-            //     'TrivCaBalAmt' => $xTrivCaBalAmt,
-            //     'EpiCaBalAmt' => $xEpiCaBalAmt,
-            //     'EndBal' => $xEndBal,
-            //     'TrivEndBal' => $xTrivEndBal,
-            //     'EpiEndBal' => $xEpiEndBal,
-            //     'ContStatus' => $xContStatus,
-            //     'DateFrom' => $from,
-            //     'DateTo' => $to,
-            //     'AreaId' => $xAreaId,
-            //     'AreaName' => $xAreaName,
-            //     'Others' => $xContYear,
-            //     'Posted' => 0,
-            //     'DevCost' => $xDevCost,
-            // ]);
+            $insert = CRM::create([
+                'BrCode' => $xBrCode,
+                'BookCode' => $xBookCode,
+                'ContNumber' => $xContNumber,
+                'ContDate' => $xContDate,
+                'Mi' => $xMi,
+                'PayMode' => $xPayMode,
+                'BegBal' => $xBegBal,
+                'TrivBegBal' => $xTrivBegBal,
+                'EpiBegBal' => $xEpiBegBal,
+                'CaBegBal' => $xCaBegBal,
+                'TrivCaBegBal' => $xTrivCaBegBal,
+                'EpiCaBegBal' => $xEpiCaBegBal,
+                'ReBegBal' => $xReBegBal,
+                'TrBegBal' => $xTrBegBal,
+                'UpBegBal' => $xUpBegBal,
+                'DwBegBal' => $xDwBegBal,
+                'SJ' => $xSJ,
+                'TrivSJ' => $xTrivSJ,
+                'EpiSJ' => $xEpiSJ,
+                'CrjCs' => $xCrjCs,
+                'TrivCs' => $xTrivCs,
+                'EpiCs' => $xEpiCs,
+                'CrjDp' => $xCrjDp,
+                'TrivDp' => $xTrivDp,
+                'EpiDp' => $xEpiDp,
+                'CrjFp' => $xCrjFp,
+                'TrivFp' => $xTrivFp,
+                'EpiFp' => $xEpiFp,
+                'CrjInst' => $xCrjInst,
+                'TrivInst' => $xTrivInst,
+                'EpiInst' => $xEpiInst,
+                'AdjEntry' => $xAdjEntry,
+                'TrivAdj' => $xTrivAdj,
+                'EpiAdj' => $xEpiAdj,
+                'CaBalAmt' => $xCaBalAmt,
+                'TrivCaBalAmt' => $xTrivCaBalAmt,
+                'EpiCaBalAmt' => $xEpiCaBalAmt,
+                'EndBal' => $xEndBal,
+                'TrivEndBal' => $xTrivEndBal,
+                'EpiEndBal' => $xEpiEndBal,
+                'ContStatus' => $xContStatus,
+                'DateFrom' => $from,
+                'DateTo' => $to,
+                'AreaId' => $xAreaId,
+                'AreaName' => $xAreaName,
+                'Others' => $xContYear,
+                'Posted' => 0,
+                'DevCost' => $xDevCost,
+            ]);
         }
         // });
 
-        return response()->json(['message' => 'Extraction Success!']);
+        return response()->json(['message' => 'Extraction Success!', 'result' => $arrayData]);
         // } catch (\Exception $e) {
         //     return response()->json(['message' => $e->getMessage()], 400);
         // }
