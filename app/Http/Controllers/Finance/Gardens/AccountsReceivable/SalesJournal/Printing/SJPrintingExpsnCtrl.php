@@ -21,14 +21,16 @@ use PHPUnit\Framework\MockObject\Stub\ReturnStub;
 
 
 
-final class SJPrintingExpsnCtrl extends Controller
+class SJPrintingExpsnCtrl extends Controller
 {
-    public function SJPrint($date_from, $date_to, $branch_code, $UserID)
+    public function SJPrint($date_from, $date_to, $brcode, $userid)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
 
+        $branch_code = $brcode;
+        $UserID = $userid;
         //declare arrays
         $final_array = array();
         $arrsj = array();
@@ -42,12 +44,12 @@ final class SJPrintingExpsnCtrl extends Controller
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
 
-        $header = (array)
-        [
-            'title' => 'SALES JOURNAL',
-            'branch_details' => $libraries->getBranchDetails($branch_code),
-            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-        ];
+        $header = (array) 
+            [
+                'title' => 'SALES JOURNAL',
+                'branch_details' => $libraries->getBranchDetails($branch_code),
+                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+            ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
@@ -55,15 +57,14 @@ final class SJPrintingExpsnCtrl extends Controller
             $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
-        $no_data = $helper->checkSJLot($details, $branch_code);
-        if ($no_data) {
-            return $no_data;
-        }
-
+        // $no_data = $helper->checkSJLot($details, $branch_code);
+        // if ($no_data) {
+        //     return $no_data;
+        // }
 
         //-- Lots
         //-- Installment
-        $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry,);
+        $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, );
 
         //Trivantage
         //-- Installment
@@ -118,7 +119,7 @@ final class SJPrintingExpsnCtrl extends Controller
             ["acctcode" => "200 400-02", "acctname" => "UNREALIZED GROSS PROFIT PLAN", "debit" => 0, "credit" => 0],
             ["acctcode" => "200 400-03", "acctname" => "UNREALIZED GROSS PROFIT PLUS", "debit" => 0, "credit" => 0],
             ["acctcode" => "200 400-04", "acctname" => "UNREALIZED GROSS PROFIT CRYPT", "debit" => 0, "credit" => 0],
-            ["acctcode" => "200 400-05", "acctname" => "UNREALIZED GROSS PROFIT ENTOMBMENT", "debit" => 0, "credit" => 0]
+            ["acctcode" => "200 400-05", "acctname" => "UNREALIZED GROSS PROFIT ENTOMBMENT", "debit" => 0, "credit" => 0],
         ];
 
         $totaldevcost = 0;
@@ -178,8 +179,10 @@ final class SJPrintingExpsnCtrl extends Controller
 
         $dis_trivgold = 0;
         foreach ($arrtrivplan as $row) {
-            if (trim(strtoupper($row["trivtype"])) == "TRIVANTAGE GOLD")
+            if (trim(strtoupper($row["trivtype"])) == "TRIVANTAGE GOLD") {
                 $dis_trivgold += round(floatval($row["sales"]), 2);
+            }
+
         }
         if ($dis_trivgold > 0) {
             $arr_jv[] = array("acctcode" => "200 600-31", "acctname" => "DUE TO ETERNAL PLANS INC - TRIVANTAGE GOLD", "debit" => 0, "credit" => $dis_trivgold);
@@ -345,7 +348,7 @@ final class SJPrintingExpsnCtrl extends Controller
             }
         }
     }
-    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry, &$trivtypes, &$sjentry)
+    public function SJEntry($details, $branch_code, $sale_type, &$arrsj, &$arrentry, &$trivtypes, &$sjentry, )
     {
         $juanslife = $this->juansLife($branch_code, $details);
         $juanscount = $this->juansCounts($branch_code, $details);
@@ -401,11 +404,13 @@ final class SJPrintingExpsnCtrl extends Controller
                 foreach ($arrsj as &$myrow) {
                     if ($trivtypes == "TRIVANTAGE GOLD") {
                         if (trim($myrow["acctcode"]) == "100 200-06") {
-                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);;
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
+                            ;
                         }
                     } else {
                         if (trim($myrow["acctcode"]) == "100 200-02") {
-                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);;
+                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
+                            ;
                         }
                     }
                     if (trim($myrow["acctcode"]) == "200 1400") {
@@ -478,16 +483,13 @@ final class SJPrintingExpsnCtrl extends Controller
             ->pluck('areaid')
             ->toArray();
 
-
         $sj_lot = SalesJournalLot::whereIn('areaid', $areaGpr)
             ->pluck('headuid')
             ->toArray();
 
-
         $chunkSize = 2000;
         $chunks = array_chunk($sj_lot, $chunkSize);
         $totalJlCount = 0;
-
 
         foreach ($chunks as $chunk) {
             $jlCount = SalesJournalHead::where('brcode', $branch_code)
@@ -541,7 +543,6 @@ final class SJPrintingExpsnCtrl extends Controller
             ->pluck('headuid')
             ->toArray();
 
-
         $chunkSize = 2000;
         $chunks = array_chunk($sj_lot, $chunkSize);
 
@@ -570,7 +571,6 @@ final class SJPrintingExpsnCtrl extends Controller
             ->pluck('uid')
             ->toArray();
 
-
         $areaGpr = areaGPR::where('brcode', '<>', $branch_code)
             ->where('bookcode', $branch_code)
             ->pluck('areaid')
@@ -578,7 +578,6 @@ final class SJPrintingExpsnCtrl extends Controller
 
         $results = collect();
         $chunkSize = 2000;
-
 
         if (!empty($sj_head_uids)) {
             $sj_head_chunks = array_chunk($sj_head_uids, $chunkSize);
@@ -629,14 +628,13 @@ final class SJPrintingExpsnCtrl extends Controller
             $inst_total_docfee = 0;
             $inst_total_pcf = 0;
             $inst_total_sales = 0;
-
+            $base_array[] = [];
             //-- Per Area
             $rs_area = $this->checkLotArea($branch_code, $details);
             foreach ($rs_area as $area) {
                 $area_id = trim($area->areaid);
                 $area_name = trim($area->areaname);
                 $nyear = date("Y", strtotime($details->date1));
-
 
                 if ($array_key != 'COMPLETE') {
                     $devcost = 0;
@@ -647,13 +645,13 @@ final class SJPrintingExpsnCtrl extends Controller
                         ->where('areaid', $area_id)
                         ->where('nyear', $nyear)
                         ->first();
+
                     if ($rsdc != null) {
                         foreach ($rsdc as $row) {
                             $devcost == round(floatval($row), 2);
                         }
                     }
                 }
-
 
                 $inst_lots = $this->getLots($details, $branch_code, $area_id, $sale_type, $array_key);
 
@@ -737,7 +735,6 @@ final class SJPrintingExpsnCtrl extends Controller
                         $base_array->pcf = $perpetual_care_fee;
                         $base_array->sales = $new_sales;
 
-
                         $inst_total_lot += $no_of_lots;
                         $inst_total_contrec += $contract_price;
                         $inst_total_docfee += $document_fee;
@@ -756,17 +753,15 @@ final class SJPrintingExpsnCtrl extends Controller
                     ];
                 }
             }
-            if ($base_array->remarks != '' && $array_key != 'COMPLETE') {
-                $arrentry[] = [
-                    "contrec" => $inst_total_contrec,
-                    "docfee" => $inst_total_docfee,
-                    "pcf" => $inst_total_pcf,
-                    "sales" => $inst_total_sales,
-                    "type" => strtolower($array_key),
-                    "payfor" => "lot",
-                    "triv" => ""
-                ];
-            }
+            $arrentry[] = [
+                "contrec" => $inst_total_contrec,
+                "docfee" => $inst_total_docfee,
+                "pcf" => $inst_total_pcf,
+                "sales" => $inst_total_sales,
+                "type" => strtolower($array_key),
+                "payfor" => "lot",
+                "triv" => "",
+            ];
         }
     }
     public function getLotDetails($area_id, $head_uid, $sale_type, $array_key)
@@ -893,6 +888,7 @@ final class SJPrintingExpsnCtrl extends Controller
                 ->pluck('areaid')
                 ->toArray();
 
+
             $chunkSize = 2000;
             $chunks = array_chunk($sjhead, $chunkSize);
 
@@ -916,7 +912,6 @@ final class SJPrintingExpsnCtrl extends Controller
                 ->pluck('uid')
 
                 ->toArray();
-
 
             $areagpr = areaGPR::where('brcode', '<>', $branch_code)
                 ->where('bookcode', $branch_code)

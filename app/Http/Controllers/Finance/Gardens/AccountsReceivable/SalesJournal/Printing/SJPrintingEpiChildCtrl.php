@@ -20,15 +20,17 @@ use PHPUnit\Framework\MockObject\Stub\ReturnReference;
 use PHPUnit\Framework\MockObject\Stub\ReturnStub;
 
 
-final class SJPrintingEpiChildCtrl extends Controller
+class SJPrintingEpiChildCtrl extends Controller
 {
 
-    public function SJPrint($date_from, $date_to, $branch_code, $UserID)
+    public function SJPrint($date_from, $date_to, $brcode, $userid)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
 
+        $branch_code = $brcode;
+        $UserID = $userid;
         //declare arrays
         $final_array = array();
         $arrsj = array();
@@ -40,12 +42,12 @@ final class SJPrintingEpiChildCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array)
-        [
-            'title' => 'SALES JOURNAL',
-            'branch_details' => $libraries->getBranchDetails($branch_code),
-            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-        ];
+        $header = (array) 
+            [
+                'title' => 'SALES JOURNAL',
+                'branch_details' => $libraries->getBranchDetails($branch_code),
+                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+            ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
@@ -70,7 +72,6 @@ final class SJPrintingEpiChildCtrl extends Controller
         //-- Cash
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry);
 
-
         //-- Triv
         //-- CASH
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan);
@@ -79,7 +80,7 @@ final class SJPrintingEpiChildCtrl extends Controller
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete');
 
         //-- Complete list triv
-        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete',);
+        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete', );
 
         //-- SJ Entry
         $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry);
@@ -89,7 +90,7 @@ final class SJPrintingEpiChildCtrl extends Controller
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-        $final_array;
+        // $final_array;
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
@@ -241,8 +242,9 @@ final class SJPrintingEpiChildCtrl extends Controller
             $totalcredit += $credit;
             if ($debit == 0) {
                 $cdebit = "";
-            } else
+            } else {
                 $cdebit = number_format($debit, 2);
+            }
 
             if ($credit == 0) {
                 $ccredit = "";
@@ -286,7 +288,6 @@ final class SJPrintingEpiChildCtrl extends Controller
             $inst_total_contrec = 0;
             $inst_total_sales = 0;
             $trivtypes = "";
-
 
             $triv_data = $this->getLotsTriv($details, $branch_code, $sale_type);
 
@@ -387,7 +388,6 @@ final class SJPrintingEpiChildCtrl extends Controller
         $sj_lot = SalesJournalLot::pluck('headuid')
             ->toArray();
 
-
         $chunkSize = 2000;
         $chunks = array_chunk($sj_lot, $chunkSize);
 
@@ -423,7 +423,6 @@ final class SJPrintingEpiChildCtrl extends Controller
                 $chunkSize = 2000;
                 $chunks = array_chunk($sj_lot, $chunkSize);
                 $results = collect();
-
 
                 if ($array_key !== 'COMPLETE') {
                     foreach ($chunks as $chunk) {
@@ -474,7 +473,15 @@ final class SJPrintingEpiChildCtrl extends Controller
                 if ($array_key != 'COMPLETE') {
                     $devcost = 0;
                 }
+                $rsbrname = areaGPR::leftJoin('fin_tbl_orsource', 'fin_tbl_areagpr.bookcode', '=', 'fin_tbl_orsource.sourcecode')
+                    ->where('bookcode', '=', $branch_code)
+                    ->where('areaid', $area_id)
+                    ->select('sourcename', 'sourcecode')
+                    ->first();
 
+                $brname = $rsbrname->sourcename;
+                $bookcode = $rsbrname->sourcecode;
+                $rsbrname = '';
                 $rslot = $this->checkRsLot($branch_code, $details, $area_id, $sale_type, $array_key);
 
                 if (!empty($rslot)) {
@@ -589,7 +596,7 @@ final class SJPrintingEpiChildCtrl extends Controller
             }
         }
     }
-    public function getLotDetails($area_id, $head_uid, $sale_type, $array_key,)
+    public function getLotDetails($area_id, $head_uid, $sale_type, $array_key, )
     {
         $lot_data = [];
         if ($array_key != 'COMPLETE') {

@@ -119,7 +119,6 @@
 
                                 @php $orsource_row_counter = 0;  @endphp
                             @endif
-
                         @endforeach
 
                         <tr>
@@ -201,7 +200,6 @@
                                 )
                                 @php $account_row_counter = 0;  @endphp
                             @endif
-
                         @endforeach
 
                         <tr>
@@ -352,7 +350,6 @@
                                                     )
                                                     @php $gpc_row_counter = 0;  @endphp
                                                 @endif
-
                                             @endforeach
                                         @endif
 
@@ -366,7 +363,8 @@
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td align='right'><b>SUB - TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
+                                            <td align='right' style="font-size:9px;"><b>SUB -
+                                                    TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
                                             <td align='right'>
                                                 <b>{{ $col11 != 0 ? number_format($col11, 2) : '-' }}</b>
                                             </td>
@@ -408,7 +406,7 @@
 
                                     @if ($counter == count($child_val))
                                         <tr>
-                                            <td align='right'><b>GRAND TOTAL</b></td>
+                                            <td align='right' style="font-size:8px;"><b>GRAND TOTAL</b></td>
                                             <td align='right'>&nbsp;</td>
                                             <td align='right'>
                                                 <b>{{ $gcol21 != 0 ? number_format($gcol21, 2) : '-' }}</b>
@@ -498,7 +496,6 @@
                                     {{ $val['credit'] != 0 ? number_format($val['credit'], 2) : '-' }}
                                 </td>
                             </tr>
-
                         @endforeach
 
                         <tr>

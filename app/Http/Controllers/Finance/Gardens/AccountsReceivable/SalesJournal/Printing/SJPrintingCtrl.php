@@ -8,16 +8,20 @@ use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\SalesJournalHead;
 use App\Models\Finance\SalesJournalLot;
 use App\Models\Finance\SalesJournalTrivantage;
+use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
 
 class SJPrintingCtrl extends Controller
 {
-    public function SJPrint($date_from, $date_to, $branch_code, $UserID)
+    public function SJPrint($date_from, $date_to, $brcode, $userid)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
+
+        $branch_code = $brcode;
+        $UserID = $userid;
 
         //declare arrays
         $final_array = array();
@@ -25,24 +29,24 @@ class SJPrintingCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array)
-        [
-            'title' => 'SALES JOURNAL',
-            'branch_details' => $libraries->getBranchDetails($branch_code),
-            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-        ];
-
+        $header = (array) 
+            [
+                'title' => 'SALES JOURNAL ',
+                'branch_details' => $libraries->getBranchDetails($branch_code),
+                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+            ];
+        // return $header;
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
         if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-            $header['period_covered'] = 'For the month of ' .  $details->month;
+            $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
-        $no_data = $helper->checkSJHead($details, $branch_code);
+        // $no_data = $helper->checkSJHead($details, $branch_code);
 
-        if ($no_data) {
-            return $no_data;
-        }
+        // if ($no_data) {
+        //     return $no_data;
+        // }
 
         //installment lots
         $this->fetchLotsByType($details, $branch_code, 2, $final_array);
@@ -57,24 +61,23 @@ class SJPrintingCtrl extends Controller
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array);
 
         //complete list lots
-        $this->fetchLotsByType($details, $branch_code, 1, $final_array, 'complete');
         $this->fetchLotsByType($details, $branch_code, 2, $final_array, 'complete');
+        $this->fetchLotsByType($details, $branch_code, 1, $final_array, 'complete');
 
         //complete list triv
-        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, 'complete');
         $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, 'complete');
+        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, 'complete');
 
-
+        // return $final_array;
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
 
-
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
-            ['header' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'landscape');
+            ['header' => $header, 'body' => $final_array,]
+        )->setPaper('letter', 'portrait');
 
         return $pdf->stream('SALES-JOURNAL_1_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
@@ -140,7 +143,7 @@ class SJPrintingCtrl extends Controller
             DB::raw('SUM(amount) as total_amount'),
             DB::raw('SUM(docfee) as document_fee'),
             DB::raw('SUM(pcf) as perpetual_care_fee'),
-            DB::raw('SUM((amount - pcf) - docfee) as net_amount'),
+            DB::raw('SUM((amount - pcf) + docfee) as net_amount'),
         )
             ->where('headuid', $head_uid)
             ->where(DB::raw('cast(areaid as int)'), '=', $area_id)
@@ -169,8 +172,14 @@ class SJPrintingCtrl extends Controller
             foreach ($lot_areas as $area) {
                 $area_id = trim($area->id);
                 $area_name = trim($area->name);
+                $branch = LBBranch::select('BrLoc')
+                    ->where('BrCode', '=', $branch_code)
+                    ->first();
+                $br_name = trim($branch->BrLoc);
 
                 $inst_lots = $this->getLots($details, $branch_code, $area_id, $sale_type);
+                $lot_row_count = count($inst_lots);
+
 
                 foreach ($inst_lots as $data) {
                     $unique_id = $data->uid;
@@ -195,7 +204,7 @@ class SJPrintingCtrl extends Controller
                     ];
 
                     if ($buyer == 'CANCELLED') {
-                        $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                        $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                         continue;
                     }
 
@@ -227,7 +236,7 @@ class SJPrintingCtrl extends Controller
                             //change remarks
                             $base_array->remarks = $transaction_type;
 
-                            $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                            $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                             continue;
                         }
                     }
@@ -254,8 +263,7 @@ class SJPrintingCtrl extends Controller
                         $base_array->doc_fee = $document_fee;
                         $base_array->pcf = $perpetual_care_fee;
                         $base_array->sales = $new_sales;
-
-                        $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                        $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                     }
                 }
             }
@@ -287,6 +295,11 @@ class SJPrintingCtrl extends Controller
                 $contract_date = $triv->contract_date;
                 $contract_number = $triv->contract_number;
                 $remarks = '';
+
+                $branch = LBBranch::select('BrLoc')
+                    ->where('BrCode', '=', $branch_code)
+                    ->first();
+                $br_name = trim($branch->BrLoc);
 
                 $base_array = (object) [
                     'contract_date' => $contract_date,
@@ -321,7 +334,7 @@ class SJPrintingCtrl extends Controller
                     $base_array->doc_fee = $plan_price;
                     $base_array->sales = $sales;
 
-                    $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
+                    $final_array['TRIVANTAGE'][$array_key][$br_name]['DETAILS'][] = $base_array;
                 }
             }
         }

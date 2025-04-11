@@ -20,15 +20,18 @@ use PHPUnit\Framework\MockObject\Stub\ReturnReference;
 use PHPUnit\Framework\MockObject\Stub\ReturnStub;
 
 
-final class SJPrintingEpiMotherCtrl extends Controller
+class SJPrintingEpiMotherCtrl extends Controller
 {
+    //
     // --SJ PRINT 4
-    public function SJPrint($date_from, $date_to, $branch_code, $UserID)
+    public function SJPrint($date_from, $date_to, $brcode, $userid)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
 
+        $branch_code = $brcode;
+        $UserID = $userid;
         //declare arrays
         $final_array = array();
         $arrsj = array();
@@ -40,12 +43,12 @@ final class SJPrintingEpiMotherCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array)
-        [
-            'title' => 'SALES JOURNAL',
-            'branch_details' => $libraries->getBranchDetails($branch_code),
-            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-        ];
+        $header = (array) 
+            [
+                'title' => 'SALES JOURNAL',
+                'branch_details' => $libraries->getBranchDetails($branch_code),
+                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+            ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
@@ -53,7 +56,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
             $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
-        $no_data = $helper->checkSJHeadEpi($details, $branch_code);
+        $no_data = $helper->checkSJLot($details, $branch_code);
 
         if ($no_data) {
             return $no_data;
@@ -67,7 +70,6 @@ final class SJPrintingEpiMotherCtrl extends Controller
         //-- Installment
         $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, $arrentry, $arrtrivplan);
 
-
         //-- Lots
         //-- CASH
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry);
@@ -76,22 +78,20 @@ final class SJPrintingEpiMotherCtrl extends Controller
         //-- CASH
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan);
 
-
         //complete list lots
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete');
 
         //complete list triv
-        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete',);
+        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete', );
 
         $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry);
 
         $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrtrivplan, $arrentry);
 
-
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-        $final_array;
+        // $final_array;
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
@@ -137,15 +137,15 @@ final class SJPrintingEpiMotherCtrl extends Controller
         }
 
         if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-            $rs = SalesJournalEntry::where('brcode', $branch_code)
-                ->where('bookcode', $branch_code)
-                ->where('epi', 1)
-                ->where('date1', $details->date1)
-                ->where('date2', $details->date2)
-                ->first();
+            // $rs = SalesJournalEntry::where('brcode', $branch_code)
+            //     ->where('bookcode', $branch_code)
+            //     ->where('epi', 1)
+            //     ->where('date1', $details->date1)
+            //     ->where('date2', $details->date2)
+            //     ->first();
 
-            $rs->delete();
-            DB::commit();
+            // $rs->delete();
+            // DB::commit();
         }
     }
     public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry)
@@ -157,7 +157,6 @@ final class SJPrintingEpiMotherCtrl extends Controller
         $arrsj[] = ["acctcode" => "400 400-03", "acctname" => "MISCELLANEOUS INCOME - DOCUMENTATION FEE", "debit" => 0, "credit" => 0];
         $arrsj[] = ["acctcode" => "400 400-33", "acctname" => "MISCELLANEOUS INCOME - CRYPT SALE", "debit" => 0, "credit" => 0];
         $arrsj[] = ["acctcode" => "200 600-35", "acctname" => "DUE TO ETERNAL PLANS, INC. - CRYPT", "debit" => 0, "credit" => 0];
-
 
         foreach ($arrentry as $row) {
             if (trim($row['payfor']) == 'crypt') {
@@ -212,25 +211,25 @@ final class SJPrintingEpiMotherCtrl extends Controller
         $totalcredit = 0;
 
         if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-            $rs = SalesJournalEntry::where('brcode', $branch_code)
-                ->where('bookcode', $branch_code)
-                ->where('epi', 1)
-                ->where('date1', $details->beg_month)
-                ->where('date2', $details->end_month)
-                ->where('posted', 1)
-                ->first();
-            if (empty($rs)) {
-                $rs = SalesJournalEntry::where('brcode', $branch_code)
-                    ->where('bookcode', $branch_code)
-                    ->where('epi', 1)
-                    ->where('date1', $details->beg_month)
-                    ->where('date2', $details->end_month)
-                    ->where('posted', 0)
-                    ->first();
-                if ($rs) {
-                    $rs->delete();
-                }
-            }
+            // $rs = SalesJournalEntry::where('brcode', $branch_code)
+            //     ->where('bookcode', $branch_code)
+            //     ->where('epi', 1)
+            //     ->where('date1', $details->beg_month)
+            //     ->where('date2', $details->end_month)
+            //     ->where('posted', 1)
+            //     ->first();
+            // if (empty($rs)) {
+            //     $rs = SalesJournalEntry::where('brcode', $branch_code)
+            //         ->where('bookcode', $branch_code)
+            //         ->where('epi', 1)
+            //         ->where('date1', $details->beg_month)
+            //         ->where('date2', $details->end_month)
+            //         ->where('posted', 0)
+            //         ->first();
+            //     if ($rs) {
+            //         $rs->delete();
+            //     }
+            // }
         }
 
         foreach ($arrsj as $row) {
@@ -244,8 +243,9 @@ final class SJPrintingEpiMotherCtrl extends Controller
 
             if ($debit == 0) {
                 $cdebit = "";
-            } else
+            } else {
                 $cdebit = number_format($debit, 2);
+            }
 
             if ($credit == 0) {
                 $ccredit = "";
@@ -254,21 +254,21 @@ final class SJPrintingEpiMotherCtrl extends Controller
             }
             if ($debit != 0 || $credit != 0) {
                 if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-                    SalesJournalEntry::insert(
-                        [
-                            'brcode' => $branch_code,
-                            'bookcode' => $branch_code,
-                            'acctcode' => $acctcode,
-                            'acctname' => $acctname,
-                            'debit' => $debit,
-                            'credit' => $credit,
-                            'date1' => $details->date1,
-                            'date2' => $details->date2,
-                            'epi' => 1,
-                            'posted' => 0,
-                        ]
-                    );
-                    DB::commit();
+                    // SalesJournalEntry::insert(
+                    //     [
+                    //         'brcode' => $branch_code,
+                    //         'bookcode' => $branch_code,
+                    //         'acctcode' => $acctcode,
+                    //         'acctname' => $acctname,
+                    //         'debit' => $debit,
+                    //         'credit' => $credit,
+                    //         'date1' => $details->date1,
+                    //         'date2' => $details->date2,
+                    //         'epi' => 1,
+                    //         'posted' => 0,
+                    //     ]
+                    // );
+                    // DB::commit();
                 }
             }
         }
@@ -448,6 +448,7 @@ final class SJPrintingEpiMotherCtrl extends Controller
                         }
 
                         //-- Transtype
+                        $appraisal = 0;
                         $lot_transaction_type = $this->getTransactionType($area_id, $unique_id);
                         if (!empty($rsupg)) {
                             $transaction_type = strtoupper(trim($lot_transaction_type->transtype));
@@ -541,7 +542,6 @@ final class SJPrintingEpiMotherCtrl extends Controller
         $sj_lot = SalesJournalLot::pluck('headuid')
             ->toArray();
 
-
         $chunkSize = 2000;
         $chunks = array_chunk($sj_lot, $chunkSize);
 
@@ -577,7 +577,6 @@ final class SJPrintingEpiMotherCtrl extends Controller
                 $chunkSize = 2000;
                 $chunks = array_chunk($sj_lot, $chunkSize);
                 $results = collect();
-
 
                 if ($array_key !== 'COMPLETE') {
                     foreach ($chunks as $chunk) {
