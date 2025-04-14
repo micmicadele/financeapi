@@ -23,9 +23,11 @@
             left: 0;
             right: 0;
             height: 50px;
+            margin-bottom: 10mm;
         }
 
         thead tr th {
+            margin-top: 10mm;
             margin-bottom: 10mm;
             border: 1px solid black;
             text-align: center;
@@ -81,15 +83,11 @@
 
     <page backtop="50mm" backbottom="5mm" backleft="1mm" backright="1mm">
         <div style="position: relative; max-width: 100%; overflow-y: auto;">
-            <table style="font-size: 14px; width: 100%; top: 0mm;">
-                <tr>
-                    <th>
-                        <div style="text-transform: uppercase; width: 100%;">{{ $header['branch_details']->BrLoc }}</div>
-                        <div style="font-style: italic; width: 100%;">{{ $header['cut_off_date'] }}</div>
+            <div style="font-size: 14px; width: 100%; margin-bottom: 10px;">
+                <div style="text-transform: uppercase; width: 100%;">{{ $header['branch_details']->BrLoc }}</div>
+                <div style="font-style: italic; width: 100%;">{{ $header['cut_off_date'] }}</div>
+            </div>
 
-                    </th>
-                </tr>
-            </table>
             <table style="font-size:12px; position: relative; width:100%; height: 7mm; color:#222; top: 0mm;">
                 <thead>
                         <tr style="text-transform: uppercase; width: 100%;">{{ $header['branch_details']->BrLoc }}</tr>

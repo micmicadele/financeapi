@@ -15,26 +15,14 @@
 
 <div style="page-break-after: always; "></div>
 <div style=" position:absolute; width:100%; height:6mm; top: -15mm">
+    <header>
+        <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
+    </header>
     <table border='1' style='font-size:11px; color:#222;'>
         <tr>
             <td colspan="4" class="no-border">
                 <!-- Header Section -->
-                <div>
-                    <h2 class="highlight-header"><b>JOURNAL VOUCHER</b></h2>
-                    <div class="header-logo">
-                        <img src="eg_logo.png" alt="Logo" />
-                    </div>
-                    <div class="header-refno">
-                        <h2><strong>No. {{ $data['jvnumber'] }}</strong></h2>
-                    </div>
 
-                    <div style="position:absolute; top: 81px; left: 241px; font-size: 24px; color:black;">
-                        <b><strong>{{ strtoupper($header['brloc']) }}</strong></b><br />
-                    </div>
-                    <div style="position:absolute; top: 101px; left: 50px;  font-size: 24px;">
-                        <p class="branch-address">{{ strtoupper($header['address']) }}</p>
-                    </div>
-                </div>
 
                 <!-- Header Details -->
                 <table
