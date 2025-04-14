@@ -46,43 +46,43 @@
 <table cellspacing='0' cellpadding='0' border='1'
     style='font-size:11px; border-style: solid; border-width: thin; border-color: black; top:18mm; position: relative; width:100%; height:8mm;'>
     <tr>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             YEAR
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             CASH SALES
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             PCF / VAT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             DEV COST
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             GROSS PROFIT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             DP
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             FP
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             MI
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             TOTAL
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             DISC
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             PCF / VAT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             GPR
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             GROSS PROFIT
         </th>
     </tr>
@@ -246,43 +246,43 @@
 <table cellspacing='0' cellpadding='0' border='1'
     style='font-size:11px; border-style: solid; border-width: thin; border-color: black; top:18mm; position: relative; width:100%; height:8mm;'>
     <tr>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             YEAR
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             CASH SALES
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             PCF / VAT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             DEV COST
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             GROSS PROFIT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             DP
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             FP
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             MI
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             TOTAL
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             DISC
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             PCF / VAT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             GPR
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             GROSS PROFIT
         </th>
     </tr>
