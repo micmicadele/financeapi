@@ -310,9 +310,9 @@ class CRJPrinting11_09182018 extends Controller
                 $total_vat_disc += $discount_details['total_vat_disc'];
 
                 $gpc = [
-                    'lots' => $lots['lot_gpr_data'],
-                    'plan' => $plan['plan_gpr_data'],
-                    'plus' => $plus['plus_gpr_data']
+                    'lots' => $lot_details['lot_gpr_data'],
+                    'plan' => $plan_details['plan_gpr_data'],
+                    'plus' => $plus_details['plus_gpr_data']
                 ];
             }
 
