@@ -98,7 +98,7 @@ $var_total = 0;
 
         <div class="payment-received">
             <table>
-                @if (count($various) > 0 && count($various) < 11)
+                @if (count($various) > 0 && count($various) < 19)
                     <tr>
                         <th colspan="2" style="border: 1px solid #fff; text-align: center; background-color: #ccc;"><b>NAME ON CHECK</b></th>
                         <th style="border: 1px solid #fff; text-align: center; background-color: #ccc;"><b>TIN</b></th>
@@ -120,6 +120,7 @@ $var_total = 0;
 
                 <tfoot>
                   <tr>
+                    @if ($row_count > 28)
                     <td colspan="4" class="no-border">
                         <table
                             style="font-size:11px; position:relative; top: 45mm; height:70mm; left:0mm; color:#222; width: 100%; border-collapse: collapse; ">
@@ -156,13 +157,14 @@ $var_total = 0;
                             </tr>
                         </table>
                     </td>
+                     @endif
                 </tr>
                 <tr>
                     <th style="border: none; font-size: 8px; width: 100%; text-align: left;">Check Name: {{ $data['payee'] }}</th>
                 </tr>
                 <tr>
-                    <th colspan="2" style="border: 1px solid black; width: 30mm;">PAYMENT RECEIVED BY</th>
-                    <th style="border: 1px solid black;">CHECK DATE</th>
+                    <th colspan="2" style="border: 1px solid black;">PAYMENT RECEIVED BY</th>
+                    <th style="border: 1px solid black; width: 25mm">CHECK DATE</th>
                     <th style="border: 1px solid black;">BANK NAME</th>
                     <th style="border: 1px solid black;">CHECK NUMBER</th>
                 </tr>
@@ -176,10 +178,10 @@ $var_total = 0;
                 </tr>
                 <tr>
                     <th style="border: 1px solid black;">PREPARED BY</th>
-                    <th style="border: 1px solid black;">CHECKED BY</th>
-                    <th style="border: 1px solid black;">AUDITED BY</th>
-                    <th style="border: 1px solid black;">RECOMMENDING APPROVAL</th>
-                    <th style="border: 1px solid black;">APPROVED BY</th>
+                    <th style="border: 1px solid black; width: 25mm">CHECKED BY</th>
+                    <th style="border: 1px solid black; width: 25mm">AUDITED BY</th>
+                    <th style="border: 1px solid black; width: 25mm">RECOMMENDING APPROVAL</th>
+                    <th style="border: 1px solid black; width: 25mm">APPROVED BY</th>
                 </tr>
                 <tr>
                     <th  style="height: 13mm; font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid black ">{{ $data['sign1'] }}</th>

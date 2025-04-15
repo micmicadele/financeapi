@@ -36,7 +36,7 @@
                         </tr>
                         <tr>
                             <td
-                                style="padding-right: 20px;border: none; border-bottom: 1px solid black; padding-left: 10px; text-align: left; word-wrap: break-word; ">
+                                style="padding-right: 20px;border: none; border-bottom: 1px solid black; text-align: left; word-wrap: break-word; ">
                                 <b>PARTICULARS:</b>
                                 < {{ $data['particulars'] }}
                             </td>

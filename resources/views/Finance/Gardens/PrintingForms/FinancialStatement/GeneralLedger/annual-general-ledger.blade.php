@@ -10,7 +10,7 @@
 
     <style>
         @page {
-            margin: 70px 25px;
+            margin: 70px 25px 10px;
         }
 
         header {
@@ -23,7 +23,7 @@
 
         footer {
             position: fixed;
-            bottom: -60px;
+            bottom: -20px;
             left: 0px;
             right: 0px;
             height: 50px;
@@ -35,6 +35,9 @@
 
         .page-break {
             page-break-after: always;
+        }
+        body {
+            margin-bottom: 15mm;
         }
     </style>
 </head>
@@ -57,7 +60,7 @@
             $total_count = count($body);
         @endphp
 
-        <table style="font-size:11px; position:relative; width:80%; height:7mm; top:33mm; color:#222;">
+        <table style="font-size:11px; position:relative; width:80%; height:7mm; top:28mm;">
             @if (count($body) > 0)
                 @php
                     $cntr = 1;
@@ -109,10 +112,15 @@
                                 $y += $x;
                                 $cntr++;
                                 $row_count++;
+
+                                $acctname = $transaction['acctname'] ?? '';
+                                $extraRows = strlen($acctname) > 50 ? 1 : 0;
+                                $row_count += $extraRows;
                             @endphp
                         @endif
 
-                        @if ($row_count >= 50 && $row_count != 49)
+                        @if ($row_count >= 47 && $row_count != 48)
+
                             @include(
                                 'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
                                 ['header' => $header, 'transaction' => $transactionCount]
@@ -132,6 +140,7 @@
                             )
                             @php
                                 $row_count = 1;
+                                $row_count += 1;
                             @endphp
                         @endif
                     </tr>

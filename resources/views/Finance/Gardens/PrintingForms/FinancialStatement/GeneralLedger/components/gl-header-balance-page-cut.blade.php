@@ -14,8 +14,9 @@
 </footer>
 
 <div style="page-break-after: always; "></div>
+<div style="font-weight: bold; text-transform: uppercase; margin-bottom: 5mm;">{{ $header['title'] }}</div>
 <div style=" position:absolute; width:100%; height:6mm; ">
-    <table border='1' style='font-size:11px; color:#222;'>
+    <table border='1' style='font-size:11px;'>
         <tr>
             <th width='15mm' height='8' style='text-align:center; ' bgcolor='#f2f2f2'>No.</th>
             <th width='25mm' height='8' style='text-align:center; ' bgcolor='#f2f2f2'>Account Code</th>
@@ -26,4 +27,4 @@
     </table>
 </div>
 
-<table style="font-size:11px; position:relative; width:80%; height:6mm; top:8mm; color:#222;">
+<table style="font-size:11px; position:relative; width:80%; height:6mm; top:8mm;">

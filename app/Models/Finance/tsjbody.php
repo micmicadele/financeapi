@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class tSjBody extends Model
 {
     protected $table = 'tsjbody';
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
 
     public $timestamps = false;
 }
