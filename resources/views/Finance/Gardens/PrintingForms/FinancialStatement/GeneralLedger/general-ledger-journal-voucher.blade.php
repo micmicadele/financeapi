@@ -89,7 +89,7 @@
                         $row_count += 1;
                     @endphp
 
-                    @if ($row_count > 23 && $row_count != 23)
+                    @if ($row_count > 28 && $row_count != 28)
                         @include(
                             'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.journal-voucher-page-cut',
                             ['header' => $header]
@@ -148,7 +148,6 @@
                         </td>
                     </tr>
                 </table>
-
             </div>
             <footer>
                 <table style='width: 100%; border-top: solid 1px #000;'>

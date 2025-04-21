@@ -18,7 +18,7 @@
     <header>
         <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
     </header>
-    <table border='1' style='font-size:11px; color:#222;'>
+    <table border='1' style='font-size:12px; color:#222;'>
         <tr>
             <td colspan="4" class="no-border">
                 <!-- Header Section -->
@@ -50,10 +50,10 @@
     </table>
 </div>
 
-<table style="font-size:9px; position:relative; width:101%;  left:0mm; top:60mm; color:#222;">
+<table style="font-size:12px; position:relative; width:100%;  left:0mm; top:50mm; color:#222;">
     <tr>
-        <th>Account Code</th>
-        <th colspan="2" style="text-align: center;">Account Name</th>
-        <th style="text-align: center;">Debit</th>
-        <th style="text-align: center;">Credit</th>
+        <th style="text-align: center; border: solid black 1px">Account Code</th>
+        <th colspan="2" style="text-align: center; border: solid black 1px">Account Name</th>
+        <th style="text-align: center; border: solid black 1px">Debit</th>
+        <th style="text-align: center; border: solid black 1px">Credit</th>
     </tr>
