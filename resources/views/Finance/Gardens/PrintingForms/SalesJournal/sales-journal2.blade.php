@@ -12,12 +12,20 @@
     <style>
         /** Define the margins of your page **/
         @page {
-            margin: 50px 25px;
+            margin: 30px 25px;
+        }
+
+        .cut-header {
+            position: fixed;
+            top: 0mm;
+            left: 0px;
+            right: 0px;
+            height: 50px;
         }
 
         header {
             position: fixed;
-            top: -10px;
+            top: -20mm;
             left: 0px;
             right: 0px;
             height: 50px;
@@ -53,7 +61,7 @@
 </head>
 
 <body>
-
+@include('Finance.components.page-footer', ['footer_remarks' => ''])
     @php
 $row_count = 0;
 
@@ -85,6 +93,7 @@ $previous_area = '';
 
                 @foreach ($lot as $area_key => $lots)
                     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
+                         <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:15mm;">
                         @if ($child_key !== $previous_child_key && $previous_key !== '' && !in_array($area_key, ['CLOSING ENTRY']))
                             @php
                     $row_count = 1;
@@ -124,12 +133,17 @@ $previous_area = '';
                     ])
                         @endif
 
-                        <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:35mm;">
-
                             @if ($child_key != $previous_child_key && $child_key !== 'ENTRY')
                                 <tr>
                                     <td colspan="9" align="center"
-                                        style="padding-top: 10px; padding-bottom: 10; font-size: 13px; letter-spacing: 3px; text-align: center;">
+                                        style="
+                                            padding-bottom: 10px;
+                                            font-size: 13px;
+                                            letter-spacing: 3px;
+                                            text-align: center;
+                                            position: relative;
+                                            {{ $child_key == 'INSTALLMENT' ? 'padding-top: 40px;' : 'padding-top: 10px;' }}
+                                                        ">
                                         <b><u>{{ strtoupper($child_key) }}</u></b>
                                     </td>
                                 </tr>
@@ -354,7 +368,6 @@ $previous_area = '';
                         @endif
                         {{-- Footer --}}
                         </table>
-                        @include('Finance.components.page-footer', ['footer_remarks' => ''])
                     </page>
                     @php
                 $previous_area = $area_key;

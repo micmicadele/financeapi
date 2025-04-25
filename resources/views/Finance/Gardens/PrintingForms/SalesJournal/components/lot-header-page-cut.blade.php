@@ -1,8 +1,5 @@
-{{-- add footer --}}
-@include('Finance.components.page-footer', ['footer_remarks' => ''])
-
 <div style="page-break-after: always; "></div>
-<header>
+<header class="cut-header">
     <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
 </header>
 

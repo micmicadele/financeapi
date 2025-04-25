@@ -1,19 +1,24 @@
 <!-- Define header and footer blocks before your content -->
 <header>
-
-    <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
-
     @if ($areacount == 0)
-        <div style="position:relative; width:100%; left:0mm; top:0mm; height:7mm; font-size:11px;">
-
-            <table width="100%" cellspacing='0' style=' border-top-style:none; margin-bottom: 15px;'>
-                @if ($child_key == 'INSTALLMENT')
+        @if ($child_key != 'INSTALLMENT')
+            <div style="position:relative; width:100%; left:0mm;  height:7mm; font-size:14px; font-weight: bold;">
+                <table width="100%" cellspacing='0' style=' border-top-style:none;'>
+                    <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
+                </table>
+            </div>
+        @endif
+        <div style="position:relative; width:100%; left:0mm; height:7mm; font-size:11px;">
+            @if ($child_key == 'INSTALLMENT')
+                <table width="100%" cellspacing=' 0' style=' border-top-style:none;'>
+                    <div style="font-weight: bold; text-transform: uppercase; font-size: 14;">{{ $header['title'] }}</div>
                     <div style="text-transform: uppercase;">{{ $header['branch_details']->BrLoc }}</div>
                     <div style="font-style: italic;">{{ $header['period_covered'] }}</div>
-                @endif
-            </table>
+                </table>
+            @endif
 
-            <table width="100%" cellspacing='0' border='1' bordercolor='#333333' style='border-top-style:none'>
+            <table width="100%" cellspacing='0' border='1' bordercolor='#333333'
+                style='border-top-style:none; position: relative;'>
                 <tr>
                     <th width="20mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
                         Date
@@ -49,7 +54,7 @@
                         Doc Fee
                     </th>
                 </tr>
-            </table>
+                </tabl>
         </div>
     @endif
 </header>
