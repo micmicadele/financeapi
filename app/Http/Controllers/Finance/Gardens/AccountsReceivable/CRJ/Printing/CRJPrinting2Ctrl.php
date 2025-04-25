@@ -549,6 +549,9 @@ class CRJPrinting2Ctrl extends Controller
             }
         }
 
+        $jv_info[$jvno . '-1'] = $jv1_info;
+        $jv_info[$jvno . '-3'] = $jv3_info;
+
         $header = [
             'draft' => '',
             'title' => 'CASH RECEIPT JOURNAL',
@@ -561,8 +564,8 @@ class CRJPrinting2Ctrl extends Controller
         // return $orsource_data;
 
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
-            ['header' => $header, 'body' => $orsource_data, 'jv_info' => []]
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
+            ['header' => $header, 'body' => $orsource_data, 'jv_info' => $jv_info]
         )->setPaper('folio', 'landscape');
 
         return $pdf->stream('CRJ-LOTS_' . $end_period . ".pdf");
@@ -576,12 +579,12 @@ class CRJPrinting2Ctrl extends Controller
         $jv1_data = $jv3_data = array();
         $jv_info[$jvno . '-1'] = $jv_info[$jvno . '-3'] = array();
 
-        // CRJjvEntry::where('brcode', $brcode)
-        //     ->where('bookcode', $brcode)
-        //     ->where('expansion', 1)
-        //     ->where('date1', $start_period)
-        //     ->where('date2', $end_period)
-        //     ->delete();
+        CRJjvEntry::where('brcode', $brcode)
+            ->where('bookcode', $brcode)
+            ->where('expansion', 1)
+            ->where('date1', $start_period)
+            ->where('date2', $end_period)
+            ->delete();
 
         $jvno1 = $jvno . "-01";
         $rem = '';
@@ -600,7 +603,7 @@ class CRJPrinting2Ctrl extends Controller
                 'expansion' => 1,
                 'remarks'   => $rem
             ];
-            // CRJjvEntry::create($jv_data);
+            CRJjvEntry::create($jv_data);
 
             array_push($jv1_data, $data = [
                 'acctcode' => '200 400-01',
@@ -624,7 +627,7 @@ class CRJPrinting2Ctrl extends Controller
                 'expansion' => 1,
                 'remarks' => $rem,
             ];
-            // CRJjvEntry::create($jv_data);
+            CRJjvEntry::create($jv_data);
 
             array_push($jv1_data, [
                 'acctcode' => '200 400-02',
@@ -649,7 +652,7 @@ class CRJPrinting2Ctrl extends Controller
                     'expansion' => 1,
                     'remarks' => $rem,
                 ];
-                // CRJjvEntry::create($jv_data);
+                CRJjvEntry::create($jv_data);
 
                 array_push($jv1_data, [
                     'acctcode' => '400 100-09',
@@ -672,7 +675,7 @@ class CRJPrinting2Ctrl extends Controller
                     'expansion' => 1,
                     'remarks' => $rem,
                 ];
-                // CRJjvEntry::create($jv_data);
+                CRJjvEntry::create($jv_data);
 
                 array_push($jv1_data, [
                     'acctcode' => '400 100-11',
@@ -711,7 +714,7 @@ class CRJPrinting2Ctrl extends Controller
                     'expansion' => 1,
                     'remarks' => $total_data->total_vat_disc,
                 ];
-                // CRJjvEntry::create($jv_data);
+                CRJjvEntry::create($jv_data);
 
                 array_push($jv3_data, [
                     'acctcode' => '200 400-01',
@@ -735,7 +738,7 @@ class CRJPrinting2Ctrl extends Controller
                     'expansion' => 1,
                     'remarks' => $total_data->total_vat_disc,
                 ];
-                // CRJjvEntry::create($jv_data);
+                CRJjvEntry::create($jv_data);
 
                 array_push($jv3_data, [
                     'acctcode' => '200 400-02',
@@ -760,7 +763,7 @@ class CRJPrinting2Ctrl extends Controller
                 'expansion' => 1,
                 'remarks' => $rem,
             ];
-            // CRJjvEntry::create($jv_data);
+            CRJjvEntry::create($jv_data);
 
             array_push($jv3_data,  [
                 'acctcode' => '502 210',
@@ -784,7 +787,7 @@ class CRJPrinting2Ctrl extends Controller
                 'expansion' => 1,
                 'remarks' => $rem,
             ];
-            // CRJjvEntry::create($jv_data);
+            CRJjvEntry::create($jv_data);
 
 
             array_push($jv3_data, [

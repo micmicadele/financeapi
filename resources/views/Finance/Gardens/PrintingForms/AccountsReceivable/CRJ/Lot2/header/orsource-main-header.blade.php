@@ -5,14 +5,7 @@
 @endphp
 
 <header>
-    <table style="font-size: 14px; border-bottom: solid 1px black; width: 100%;">
-        <td>
-            <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
-            <div style="text-transform: uppercase;">{{ $header['branch_details'] }}</div>
-            <div style="font-style: italic;">{{ $header['period_covered'] }}a</div>
-        </td>
-    </table>
-    <div style="position:absolute; width:100%; height:7mm; left:0mm; top:27mm;">
+    <div style="position:absolute; width:100%; height:7mm; left:0mm; top:20mm;">
         <table width="100%">
             <tr>
                 <td align='left'><b style='font-size:10px;'>ORIGINAL LOTS</b></td>
