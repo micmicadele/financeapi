@@ -155,6 +155,8 @@ Route::group(
         Route::post('/crjprint', [CashReceiptsJournalCtrl::class, 'crjprint']);
 
         Route::get('/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_data']); //crjprint1
+        // check datas of crj before printing
+        Route::get('/check-datas/{company_code}/{brcode}/{date_from}/{date_to}', [CashReceiptsJournalCtrl::class, 'checkDatas']);
 
         Route::group(
             ['prefix' => 'print'],

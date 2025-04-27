@@ -55,8 +55,6 @@ class CRJPrinting11_09182018 extends Controller
 
         $this->getCRJData($brcode, $start_period, $end_period, $newcoa, $crj_data);
 
-
-
         // OR SOURCES
         $orsource = CRJHead::select('orsource')
             ->where('brcode', $brcode)
@@ -65,7 +63,7 @@ class CRJPrinting11_09182018 extends Controller
             ->distinct()
             ->get();
 
-        if (count($orsource) <= 0) return;
+        // if (count($orsource) <= 0) return;
 
 
         $orsource_data = $or_source_data = array();
@@ -614,7 +612,7 @@ class CRJPrinting11_09182018 extends Controller
             ->orderBy('ornumber')
             ->get();
 
-        if (count($crj_details) <= 0) return;
+        // if (count($crj_details) <= 0) return;
 
         // LOOP THROUGH CRJ DATA
         foreach ($crj_details as $row) {

@@ -1970,55 +1970,9 @@ class CashReceiptsJournalCtrl extends Controller
 
 
     // TODO: Check if this function is still needed
-    public function checkDatas($company_brcode, $brcode, $start_period, $end_period)
+    public function checkDatas($company_code, $brcode, $start_period, $end_period)
     {
-
-        $lot_area_gpr = areaGPR::select('bookcode', 'areaid', 'areaname')
-            ->where('brcode', $brcode)
-            // ->where('bookcode', '<>', $brcode)
-            ->where('areaid', '<>', '')
-            ->where('areaname', '<>', '')
-            ->where('expansion', '1')
-            ->orderBy('areaid')
-            ->distinct()
-            ->get();
-
-        if (count($lot_area_gpr) <= 0) {
-            return response()->json(['message' => 'Sorry, we couldn’t retrieve any Area GPR records for CRJ Lot.'], 400);
-        }
-
-        $exp_area_gpr = areaGPR::select('areaid', 'areaname', 'bookcode')
-            ->where('brcode', '=', $brcode)
-            ->where('expansion', '=', 1)
-            ->distinct()
-            ->get();
-
-        if (count($exp_area_gpr) <= 0) {
-            return response()->json(['message' => 'Sorry, we couldn’t retrieve any Area GPR records for CRJ Expand.'], 400);
-        }
-
-        $crj_details = CRJHead::select('uid')
-            ->where('brcode', $brcode)
-            ->whereNotIn('uid', function ($query) use ($brcode) {
-                $query->select('fin_tbl_crjhead_1.uid')
-                    ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
-                    ->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
-                    ->where('fin_tbl_crjhead_1.brcode', '=', $brcode)
-                    ->orWhere(function ($query) use ($brcode) {
-                        $query->where('fin_tbl_crjhead_1.brcode', '=', $brcode)
-                            ->where('fin_tbl_areagpr.expansion', '=', 1);
-                    });
-            })
-            ->whereBetween('ordate', [$start_period, $end_period])
-            ->orderBy('fin_tbl_crjhead.orsource')
-            ->orderBy('fin_tbl_crjhead.ornumber')
-            ->get();
-
-        if (count($crj_details) <= 0) {
-            return response()->json(['message' => 'Sorry, we couldn’t retrieve any CRJ records.'], 400);
-        }
-
+        // LAHAT MERON NETO SA PRINTING
         $coa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
@@ -2029,7 +1983,7 @@ class CashReceiptsJournalCtrl extends Controller
             ->get();
 
         if (count($coa) <= 0) {
-            return response()->json(['message' => 'Sorry, we couldn’t retrieve any account records.'], 400);
+            return response()->json(['message' => 'Sorry, we could not retrieve any account records.'], 400);
         }
 
         if ($brcode == "002" || $brcode == "004" || $brcode == "011") {
@@ -2069,8 +2023,71 @@ class CashReceiptsJournalCtrl extends Controller
                 ->get();
 
             if (count($crj_details) <= 0) {
-                return response()->json(['message' => 'Sorry, we couldn’t retrieve any CRJ records.'], 400);
+                return response()->json(['message' => 'Sorry, we couldn not retrieve any CRJ records.'], 400);
+            }
+        } else {
+            // validate data for crjprint1_pdf and CRJPrinting2
+            $crj_details = CRJHead::select('uid')
+                ->where('brcode', $brcode)
+                ->whereNotIn('uid', function ($query) use ($brcode) {
+                    $query->select('fin_tbl_crjhead_1.uid')
+                        ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
+                        ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
+                        ->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
+                        ->where('fin_tbl_crjhead_1.brcode', '=', $brcode)
+                        ->orWhere(function ($query) use ($brcode) {
+                            $query->where('fin_tbl_crjhead_1.brcode', '=', $brcode)
+                                ->where('fin_tbl_areagpr.expansion', '=', 1);
+                        });
+                })
+                ->whereBetween('ordate', [$start_period, $end_period])
+                ->orderBy('fin_tbl_crjhead.orsource')
+                ->orderBy('fin_tbl_crjhead.ornumber')
+                ->get();
+
+            if (count($crj_details) <= 0) {
+                return response()->json(['message' => 'Sorry, we could not retrieve any CRJ records.'], 400);
+            }
+
+            // validate data for crjprint1_pdf
+            $lot_area_gpr = areaGPR::select('bookcode', 'areaid', 'areaname')
+                ->where('brcode', $brcode)
+                // ->where('bookcode', '<>', $brcode)
+                ->where('areaid', '<>', '')
+                ->where('areaname', '<>', '')
+                ->where('expansion', '1')
+                ->orderBy('areaid')
+                ->distinct()
+                ->get();
+
+            if (count($lot_area_gpr) <= 0) {
+                return response()->json(['message' => 'Sorry, we couldn not retrieve any Area GPR records for CRJ Lot.'], 400);
+            }
+
+            // validate data for CRJPrinting2
+            $exp_area_gpr = areaGPR::select('areaid', 'areaname', 'bookcode')
+                ->where('brcode', '=', $brcode)
+                ->where('expansion', '=', 1)
+                ->distinct()
+                ->get();
+
+            if (count($exp_area_gpr) <= 0) {
+                return response()->json(['message' => 'Sorry, we couldn not retrieve any Area GPR records for CRJ Expand.'], 400);
+            }
+
+            // validate data for CRJPrinting11_09182018
+            $orsource = CRJHead::select('orsource')
+                ->where('brcode', $brcode)
+                ->whereBetween('ordate', [$start_period, $end_period])
+                ->orderBy('orsource')
+                ->distinct()
+                ->get();
+
+            if (count($orsource) <= 0) {
+                return response()->json(['message' => 'Sorry, we couldn not retrieve any OR Source records.'], 400);
             }
         }
+
+        return response()->json(['message' => 'Loading... Please wait...'], 200);
     }
 }

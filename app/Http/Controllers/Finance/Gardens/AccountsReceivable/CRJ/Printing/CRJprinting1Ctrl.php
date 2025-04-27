@@ -209,8 +209,6 @@ class CRJprinting1Ctrl extends Controller
 
         // return $rsiba;
 
-        // may checker na sa CashReceiptJournalCtrl
-        // name checkDatas(); -krbs
         // if ($rsiba->count() <= 0) {
         //     return response()->json(['message' => 'No record found!'], 400);
         // }
