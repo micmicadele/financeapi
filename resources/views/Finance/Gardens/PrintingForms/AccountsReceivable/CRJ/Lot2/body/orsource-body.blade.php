@@ -106,7 +106,7 @@
 
     @include('Finance.components.page-footer', ['footer_details' => (array) $header])
 
-    @if (count($child['accounts']['data']) > 0)
+    @if (isset($child['accounts']['data']) && count($child['accounts']['data']) > 0)
         <div style="page-break-after: always; "></div>
     @endif
 @endif

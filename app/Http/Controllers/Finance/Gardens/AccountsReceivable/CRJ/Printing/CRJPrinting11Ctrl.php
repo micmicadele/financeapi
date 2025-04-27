@@ -550,7 +550,7 @@ class CRJPrinting11Ctrl extends Controller
 
             array_multisort($acde, SORT_ASC, $newcoa);
 
-            $accounts_data = $summary_accounts = array();
+            $accounts = $accounts_data = $summary_accounts = array();
 
             if (!isset($accounts_data)) $accounts_data[$or_name] = array();
 

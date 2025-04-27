@@ -1,4 +1,4 @@
-@if ($child_key == 'accounts' && count($child['accounts']['data']) > 0)
+@if ($child_key == 'accounts' && isset($child['accounts']['data']) && count($child['accounts']['data']) > 0)
     @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.accounts-header', [
         'header' => $header,
         'branch' => $parent,
@@ -63,7 +63,7 @@
 
     @include('Finance.components.page-footer', ['footer_details' => (array) $header])
 
-    @if (count($child['gpc']) > 0)
+    @if (isset($child['gpc']) && count($child['gpc']) > 0)
         <div style="page-break-after: always; "></div>
     @endif
 @endif
