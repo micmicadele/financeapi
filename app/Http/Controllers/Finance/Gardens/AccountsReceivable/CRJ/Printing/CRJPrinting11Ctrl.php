@@ -20,17 +20,13 @@ use Illuminate\Support\Facades\DB;
 
 class CRJPrinting11Ctrl extends Controller
 {
-    public function CRJPrinting11($brcode, $start_period, $end_period)
+
+
+    public function CRJPrinting11($company_code, $brcode, $start_period, $end_period, $UserId)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
-        $wc_empid = "";
-        $wc_brcode = "";
-
-        $brcode = trim($brcode);
-        $myid = trim($wc_empid);
-        $mybr = trim($wc_brcode);
         $branch_name = "";
         $branch_address = "";
         $crj_data = array();
@@ -47,9 +43,9 @@ class CRJPrinting11Ctrl extends Controller
         $database = "tFinance";
         $database1 = "IARS";
 
-        if ($brcode == "001") {
-            return response()->json(['message' => 'Error: Head Office?'], 400);
-        }
+        // if ($brcode == "001") {
+        //     return response()->json(['message' => 'Error: Head Office?'], 400);
+        // }
         if ($brcode != "018") $database1 = "IARS_" . $brcode;
 
         // CRYPTS AND ENTOMBMENTS 09192018
@@ -75,10 +71,20 @@ class CRJPrinting11Ctrl extends Controller
         $total_evat_entombment = 0; // 09192018
         $total_evat_plan = 0; // 09192018
 
-        $remarks = trim($wc_empid) . " [" . date("mdYHi") . "]";
+        $remarks = trim($UserId) . " [" . date("mdYHi") . "]";
 
         // CRJ DATA
-        $crj_details = CRJHead::where('brcode', $brcode)
+        $crj_details = CRJHead::select(
+            'uid',
+            'orsource',
+            'ornumber',
+            'ordate',
+            'contractnumber',
+            'payee',
+            'amount',
+            'orstatus'
+        )
+            ->where('brcode', $brcode)
             ->whereNotIn('uid', function ($query) use ($brcode) {
                 $query->select('fin_tbl_crjhead_1.uid')
                     ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
@@ -95,26 +101,29 @@ class CRJPrinting11Ctrl extends Controller
             ->orderBy('fin_tbl_crjhead.ornumber')
             ->get();
 
-        if (count($crj_details) <= 0) {
-            return response()->json(['message' => 'Cash Receipt Journal is not found.'], 400);
-        }
+        // if (count($crj_details) <= 0) {
+        //     return response()->json(['message' => 'Cash Receipt Journal is not found.'], 400);
+        // }
 
         // ACCOUNT CODES
-        $coa = CRJSundries::select('acctcode')
+        $coa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
             ->where('fin_tbl_crjhead.brcode', $brcode)
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
-            ->where('acctcode', '!=', '100 200-01')
-            ->orderBy('acctcode')
+            ->where('fin_tbl_crjsundries.acctcode', '!=', '100 200-01')
+            ->orderBy('fin_tbl_crjsundries.acctcode')
             ->distinct()
             ->get();
 
+        // if (!$coa) {
+        //     return response()->json(['message' => 'Error: No account codes found.'], 400);
+        // }
+
         foreach ($coa as $row) {
             $acctcode = $row['acctcode'];
-            $acctname = "";
-            $lbcoa = LBCoa::select('acctname')->where('acctcode', $acctcode)->first();
-            $acctname = is_null($lbcoa->acctname) ? "" :
-                trim(str_replace("Ñ", "N", $lbcoa->acctname));
+            $acctname = $row['acctname'];
+
             $acctname = str_replace("'", "`", $acctname);
             $acctname = str_replace("/", "|", $acctname);
 
@@ -160,12 +169,12 @@ class CRJPrinting11Ctrl extends Controller
             // CHECK IF LOT OR ANYTHING ELSE 09192018
             if ($lot_type != "epi") {
 
-                $areas = CRJLotDetail::select('areaid')
+                $lot_detail = CRJLotDetail::select('areaid')
                     ->where('headuid', $uid)
                     ->first();
 
-                if (!empty($areas)) {
-                    $my_areaid = trim($areas->areaid);
+                if (!empty($lot_detail)) {
+                    $my_areaid = trim($lot_detail->AreaId);
 
                     foreach ($lot_types as $val) {
                         $comp_areaid = trim($val->AreaId);
@@ -179,24 +188,24 @@ class CRJPrinting11Ctrl extends Controller
                 }
             }
 
-            $result = CRJHead::where('brcode', $brcode)
+            $check_crj_head = CRJHead::where('brcode', $brcode)
                 ->where('orsource', $orsource)
                 ->where('ornumber', $ornumber)
                 ->where('uid', $uid)
                 ->get();
 
-            if (count($result) > 0) {
+            if (count($check_crj_head) > 0) {
 
-                $result_2 = CRJLot::where('brcode', $brcode)
+                $crl_lot = CRJLot::where('brcode', $brcode)
                     ->where('orsource', $orsource)
                     ->where('ornumber', $ornumber)
                     ->where('headuid', $uid)
                     ->where('paytype', '<>', 'reserve')
                     ->get();
 
-                if (count($result_2) > 0) {
+                if (count($crl_lot) > 0) {
 
-                    foreach ($result_2 as $row2) {
+                    foreach ($crl_lot as $row2) {
                         array_push($coltype, $row2['paytype']);
                         if (floatval($row2['principal']) == 0) $p1 = "";
                         else $p1 = floatval($row2['principal']);
@@ -214,14 +223,14 @@ class CRJPrinting11Ctrl extends Controller
                     }
                 }
 
-                $result_3 = CRJSundries::where('brcode', $brcode)
+                $crj_sundries = CRJSundries::where('brcode', $brcode)
                     ->where('orsource', $orsource)
                     ->where('ornumber', $ornumber)
                     ->where('headuid', $uid)
                     ->get();
 
-                if (count($result_3) > 0) {
-                    foreach ($result_3 as $row3) {
+                if (count($crj_sundries) > 0) {
+                    foreach ($crj_sundries as $row3) {
                         $dis_acde = trim($row3['acctcode']);
                         $dis_debit = floatval($row3['debit']);
                         $dis_credit = floatval($row3['credit']);
@@ -281,12 +290,10 @@ class CRJPrinting11Ctrl extends Controller
         }
 
         // BRANCH
-        $branch_details = LBBranch::select('brloc', 'braddress')->where('brcode', $brcode)->first();
+        $branch_details = $this->getBranch($brcode);
 
         $or_source_data = array();
         $orsource_data = array();
-        $branch_name = str_replace("Ñ", "N", $branch_details->brloc);
-        $branch_address = str_replace("Ñ", "N", $branch_details->braddress);
 
         // OR SOURCES
         $or_sources = CRJHead::select('orsource')
@@ -321,6 +328,19 @@ class CRJPrinting11Ctrl extends Controller
             $total_interest = 0;
             $summary_orsource = array();
 
+            $sumtotal_crypt = 0;
+            $sumtotal_epi_crypt = 0;
+            $sumtotal_entomb = 0;
+            $sumtotal_icrypt = 0;
+            $sumtotal_epi_icrypt = 0;
+            $sumtotal_ientomb = 0;
+            $sumtotalprin = 0;
+            $sumtotalinte = 0;
+            $sumtotalvat = 0;
+            $sumtotaldr = 0;
+            $sumtotalcr = 0;
+
+
             // ORIGINAL LOTS STARTS
             foreach ($crj_data as $row) {
 
@@ -330,6 +350,54 @@ class CRJPrinting11Ctrl extends Controller
 
                     if (trim($row['orstatus']) == "CANCELLED") $contnumprint = $row['orstatus'];
                     else $contnumprint = $row['contnum'];
+
+                    // TODO: FROM BOTTOM TO HERE, SAME LOOP NAMAN - krbs
+                    $dis_ltype = trim($row["ltype"]); // 09192018
+
+                    foreach ($row['principal'] as $x1) {
+                        if ($dis_ltype == "lot") $sumtotalprin += floatval(str_replace(",", "", $x1)); //09192018
+                        if ($dis_ltype == "crypt") $sumtotal_crypt += floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "epi") $sumtotal_epi_crypt += floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "entombment") $sumtotalprin += floatval(str_replace(",", "", $x1));
+                        $sumtotalcr += floatval(str_replace(",", "", $x1));
+                    }
+                    foreach ($row['interest'] as $x1) {
+                        if ($dis_ltype == "lot") $sumtotalinte += floatval(str_replace(",", "", $x1)); //09192018
+                        if ($dis_ltype == "crypt") $sumtotal_icrypt += floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "epi") $sumtotal_epi_icrypt += floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "entombment") $sumtotalinte += floatval(str_replace(",", "", $x1));
+                        $sumtotalcr += floatval(str_replace(",", "", $x1));
+                    }
+                    foreach ($row['intvat'] as $x1) {
+                        if ($dis_ltype == "lot") $sumtotalinte -= floatval(str_replace(",", "", $x1)); //09192018
+                        if ($dis_ltype == "crypt") $sumtotal_icrypt -= floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "epi") $sumtotal_epi_icrypt -= floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "entombment") $sumtotalinte -= floatval(str_replace(",", "", $x1));
+                        $sumtotalvat += floatval(str_replace(",", "", $x1));
+                    }
+                    for ($h = 0; $h < count($row['acctcode']); $h++) {
+                        $suma_acde = trim($row['acctcode'][$h]);
+                        $suma_dr =  floatval(str_replace(",", "", $row['debit'][$h]));
+                        $suma_cr =  floatval(str_replace(",", "", $row['credit'][$h]));
+                        $suma_vat = floatval(str_replace(",", "", $row['sunvat'][$h]));
+                        $sumtotalcr += $suma_cr;
+                        $sumtotaldr += $suma_dr;
+
+                        $suma_cr -= $suma_vat;
+                        $sumtotalvat += $suma_vat;
+
+                        foreach ($newcoa as &$nc) {
+                            $comp_acde = trim($nc["acctcode"]);
+
+                            if ($comp_acde == $suma_acde) {
+                                $newdr = floatval(str_replace(",", "", $nc["debit"])) + $suma_dr;
+                                $newcr = floatval(str_replace(",", "", $nc["credit"])) + $suma_cr;
+                                $nc["debit"] = $newdr;
+                                $nc["credit"] = $newcr;
+                                break;
+                            }
+                        }
+                    }
                 }
 
                 foreach ($row['intvat'] as $x1) {
@@ -410,57 +478,57 @@ class CRJPrinting11Ctrl extends Controller
             $sumtotaldr = 0;
             $sumtotalcr = 0;
 
-            foreach ($crj_data as $row) {
+            // foreach ($crj_data as $row) {
 
-                if (trim($row["orsource"]) == $or_code) {
-                    $dis_ltype = trim($row["ltype"]); // 09192018
+            //     if (trim($row["orsource"]) == $or_code) {
+            //         $dis_ltype = trim($row["ltype"]); // 09192018
 
-                    foreach ($row['principal'] as $x1) {
-                        if ($dis_ltype == "lot") $sumtotalprin += floatval(str_replace(",", "", $x1)); //09192018
-                        if ($dis_ltype == "crypt") $sumtotal_crypt += floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "epi") $sumtotal_epi_crypt += floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "entombment") $sumtotalprin += floatval(str_replace(",", "", $x1));
-                        $sumtotalcr += floatval(str_replace(",", "", $x1));
-                    }
-                    foreach ($row['interest'] as $x1) {
-                        if ($dis_ltype == "lot") $sumtotalinte += floatval(str_replace(",", "", $x1)); //09192018
-                        if ($dis_ltype == "crypt") $sumtotal_icrypt += floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "epi") $sumtotal_epi_icrypt += floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "entombment") $sumtotalinte += floatval(str_replace(",", "", $x1));
-                        $sumtotalcr += floatval(str_replace(",", "", $x1));
-                    }
-                    foreach ($row['intvat'] as $x1) {
-                        if ($dis_ltype == "lot") $sumtotalinte -= floatval(str_replace(",", "", $x1)); //09192018
-                        if ($dis_ltype == "crypt") $sumtotal_icrypt -= floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "epi") $sumtotal_epi_icrypt -= floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "entombment") $sumtotalinte -= floatval(str_replace(",", "", $x1));
-                        $sumtotalvat += floatval(str_replace(",", "", $x1));
-                    }
-                    for ($h = 0; $h < count($row['acctcode']); $h++) {
-                        $suma_acde = trim($row['acctcode'][$h]);
-                        $suma_dr =  floatval(str_replace(",", "", $row['debit'][$h]));
-                        $suma_cr =  floatval(str_replace(",", "", $row['credit'][$h]));
-                        $suma_vat = floatval(str_replace(",", "", $row['sunvat'][$h]));
-                        $sumtotalcr += $suma_cr;
-                        $sumtotaldr += $suma_dr;
+            //         foreach ($row['principal'] as $x1) {
+            //             if ($dis_ltype == "lot") $sumtotalprin += floatval(str_replace(",", "", $x1)); //09192018
+            //             if ($dis_ltype == "crypt") $sumtotal_crypt += floatval(str_replace(",", "", $x1));
+            //             if ($dis_ltype == "epi") $sumtotal_epi_crypt += floatval(str_replace(",", "", $x1));
+            //             if ($dis_ltype == "entombment") $sumtotalprin += floatval(str_replace(",", "", $x1));
+            //             $sumtotalcr += floatval(str_replace(",", "", $x1));
+            //         }
+            //         foreach ($row['interest'] as $x1) {
+            //             if ($dis_ltype == "lot") $sumtotalinte += floatval(str_replace(",", "", $x1)); //09192018
+            //             if ($dis_ltype == "crypt") $sumtotal_icrypt += floatval(str_replace(",", "", $x1));
+            //             if ($dis_ltype == "epi") $sumtotal_epi_icrypt += floatval(str_replace(",", "", $x1));
+            //             if ($dis_ltype == "entombment") $sumtotalinte += floatval(str_replace(",", "", $x1));
+            //             $sumtotalcr += floatval(str_replace(",", "", $x1));
+            //         }
+            //         foreach ($row['intvat'] as $x1) {
+            //             if ($dis_ltype == "lot") $sumtotalinte -= floatval(str_replace(",", "", $x1)); //09192018
+            //             if ($dis_ltype == "crypt") $sumtotal_icrypt -= floatval(str_replace(",", "", $x1));
+            //             if ($dis_ltype == "epi") $sumtotal_epi_icrypt -= floatval(str_replace(",", "", $x1));
+            //             if ($dis_ltype == "entombment") $sumtotalinte -= floatval(str_replace(",", "", $x1));
+            //             $sumtotalvat += floatval(str_replace(",", "", $x1));
+            //         }
+            //         for ($h = 0; $h < count($row['acctcode']); $h++) {
+            //             $suma_acde = trim($row['acctcode'][$h]);
+            //             $suma_dr =  floatval(str_replace(",", "", $row['debit'][$h]));
+            //             $suma_cr =  floatval(str_replace(",", "", $row['credit'][$h]));
+            //             $suma_vat = floatval(str_replace(",", "", $row['sunvat'][$h]));
+            //             $sumtotalcr += $suma_cr;
+            //             $sumtotaldr += $suma_dr;
 
-                        $suma_cr -= $suma_vat;
-                        $sumtotalvat += $suma_vat;
+            //             $suma_cr -= $suma_vat;
+            //             $sumtotalvat += $suma_vat;
 
-                        foreach ($newcoa as &$nc) {
-                            $comp_acde = trim($nc["acctcode"]);
+            //             foreach ($newcoa as &$nc) {
+            //                 $comp_acde = trim($nc["acctcode"]);
 
-                            if ($comp_acde == $suma_acde) {
-                                $newdr = floatval(str_replace(",", "", $nc["debit"])) + $suma_dr;
-                                $newcr = floatval(str_replace(",", "", $nc["credit"])) + $suma_cr;
-                                $nc["debit"] = $newdr;
-                                $nc["credit"] = $newcr;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
+            //                 if ($comp_acde == $suma_acde) {
+            //                     $newdr = floatval(str_replace(",", "", $nc["debit"])) + $suma_dr;
+            //                     $newcr = floatval(str_replace(",", "", $nc["credit"])) + $suma_cr;
+            //                     $nc["debit"] = $newdr;
+            //                     $nc["credit"] = $newcr;
+            //                     break;
+            //                 }
+            //             }
+            //         }
+            //     }
+            // }
 
             foreach ($newcoa as &$nc) {
                 $comp_acde = trim($nc["acctcode"]);
@@ -482,7 +550,7 @@ class CRJPrinting11Ctrl extends Controller
 
             array_multisort($acde, SORT_ASC, $newcoa);
 
-            $accounts_data = $summary_accounts = array();
+            $accounts = $accounts_data = $summary_accounts = array();
 
             if (!isset($accounts_data)) $accounts_data[$or_name] = array();
 
@@ -498,14 +566,12 @@ class CRJPrinting11Ctrl extends Controller
                 else $pcr = $credit;
 
                 if ($pdr != 0 || $pcr != 0) {
-                    $data = [
+                    array_push($accounts_data, [
                         'acctcode' => $acctcode,
                         'acctname' => $acctname,
                         'pdr' => $pdr,
                         'pcr' => $pcr,
-                    ];
-
-                    array_push($accounts_data, $data);
+                    ]);
                 }
             }
 
@@ -523,7 +589,7 @@ class CRJPrinting11Ctrl extends Controller
             $lot_details = $plan_details = $plus_details = $discount_details = array();
             $lots = $plan = $plus = array();
 
-            if ($mybr != "xxx") {
+            if ($company_code != "xxx") {
 
                 // GROSS PROFIT COMPUTATION - LOT
                 $lot_details = $this->lotGrossProfitComputation($brcode, $year, $start_period, $end_period, $or_code, $lot_types, $jv1_details);
@@ -582,7 +648,7 @@ class CRJPrinting11Ctrl extends Controller
         $jv1_info = $jv2_info = array();
         $jv_info[$jvno . '-1'] = $jv_info[$jvno . '-3'] = array();
 
-        // FOR TESTING - JV DATA LAYOUT AND CREATION
+        // JV DATA LAYOUT AND CREATION
         if ($total_gpr_lot > 0 || $total_gpr_plan > 0 || $total_gpr_crypt > 0 || $total_gpr_entombment > 0 || $total_output > 0 || $total_discount > 0) {
 
             $grp_details = (object) [
@@ -803,14 +869,13 @@ class CRJPrinting11Ctrl extends Controller
             $summary_jv = ['txonlot' => (float) $txonlot, 'txonplan' => (float) $txonplan];
         }
 
-        $header = (object) [
-            'branch_name' => $branch_name,
-            'branch_address' => $branch_address,
-            'start_period' => $start_period,
-            'end_period' => $end_period,
-            'print_name' => "CASH RECEIPT JOURNAL - LOTS",
-            'covered_period' => 'Covered Period ' . date('F Y', strtotime($start_period)),
+        $header = [
             'draft' => '',
+            'title' => 'CASH RECEIPT JOURNAL',
+            'print_name' => "CASH RECEIPT JOURNAL - LOTS",
+            'branch_details' => $branch_details['branch_name'],
+            'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
+            'covered_period' => 'Covered Period ' . date('F Y', strtotime($start_period)),
         ];
 
 
@@ -820,12 +885,8 @@ class CRJPrinting11Ctrl extends Controller
         // return $jv_info;
 
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
-            [
-                'header' => $header,
-                'body' => $orsource_data,
-                'jv_info' => $jv_info,
-            ]
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
+            ['header' => $header, 'body' => $orsource_data, 'jv_info' => $jv_info,]
         )->setPaper('folio', 'landscape');
 
         return $pdf->stream('CRJ-LOTS_' . $end_period . ".pdf");
@@ -2207,5 +2268,21 @@ class CRJPrinting11Ctrl extends Controller
         }
 
         return ['gpr' => $gpr, 'devcost' => $devcost];
+    }
+
+
+    public function getBranch($brcode)
+    {
+        $branch_detail = LBBranch::select('brloc', 'braddress')
+            ->where('brcode', $brcode)
+            ->first();
+
+        $branch_name = trim($branch_detail->brloc);
+        $branch_address = trim($branch_detail->braddress);
+
+        $branch_name = str_replace("Ñ", "N", $branch_name);
+        $branch_address = str_replace("Ñ", "N", $branch_address);
+
+        return ['branch_name' => $branch_name, 'branch_address' => $branch_address];
     }
 }
