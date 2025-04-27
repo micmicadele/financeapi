@@ -552,7 +552,7 @@ class CRJPrintingExpandCtrl extends Controller
             'draft' => '',
         ];
 
-        return $orsource_data;
+        // return $orsource_data;
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.crj-expand',
