@@ -6,13 +6,13 @@
 @endphp
 
 {{-- subheader --}}
-<div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
+<div style='position:absolute; top:5mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
     JV # <?php echo $jv_01_head['jv_no']; ?>
 </div>
 {{-- subheader --}}
 
 <table cellspacing='0' cellpadding='0' border='1'
-    style='font-size:11px; border-style: solid; border-width: thin; border-color: black; top:18mm; position: relative; width:100%; height:8mm;'>
+    style='font-size:11px; border-style: solid; border-width: thin; border-color: black; top:10mm; position: relative; width:100%; height:8mm;'>
     <tr>
         <th width='20mm' style="text-align:center">
             ACCOUNT CODE
@@ -32,7 +32,7 @@
 {{-- </div> --}}
 
 <table cellspacing='0' cellpadding='0.75'
-    style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '>
+    style='font-size:11px;  top:10mm; left:0mm; position:relative; width:100%; height:8mm; '>
 
     @php
         $cntr = 0;
@@ -70,10 +70,7 @@
         @if ($cntr >= $discntr)
             <tr>
                 <td width='100%' colspan="4">
-                    <hr style=" position: relative;
-border: none;
-height: 3px;
-background: black;" />
+                    <hr style=" position: relative; border: none; height: 3px; background: black;" />
                 </td>
             </tr>
             <tr style="page-break-after: never;">
@@ -114,7 +111,7 @@ background: black;" />
 {{-- </div> --}}
 
 <table cellspacing='0' cellpadding='0.75'
-    style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '>
+    style='font-size:11px;  top:18mm; left:0mm; position:relative; width:100%; height:8mm; '>
 
     @php
         $cntr = 0;
@@ -152,10 +149,7 @@ background: black;" />
         @if ($cntr >= $discntr)
             <tr>
                 <td width='100%' colspan="4">
-                    <hr style=" position: relative;
-border: none;
-height: 3px;
-background: black;" />
+                    <hr style=" position: relative; border: none; height: 3px; background: black;" />
                 </td>
             </tr>
             <tr style="page-break-after: never;">

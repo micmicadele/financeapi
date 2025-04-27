@@ -72,7 +72,7 @@
                     <td width=160 align='center'>{{ $row['payee'] }}</td>
                     <td width=80>
                         @foreach ($row['paytype'] as $val)
-                            {{ $val }}<br />
+                            {{ strtoupper($val) }}<br />
                         @endforeach
                     </td>
                     <td width=80 align='right'>

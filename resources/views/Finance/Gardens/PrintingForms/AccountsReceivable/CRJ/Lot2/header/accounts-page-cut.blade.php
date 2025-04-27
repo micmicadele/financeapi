@@ -10,7 +10,7 @@
     $or_brname = $source_details[1];
 @endphp
 
-<div style="position:relative; width:100%; left:0mm; top:8mm; height:7mm; font-size:11px;">
+<div style="position:relative; width:100%; left:0mm; top:5mm; height:7mm; font-size:11px;">
 
     <table width="100%">
         <tr>
