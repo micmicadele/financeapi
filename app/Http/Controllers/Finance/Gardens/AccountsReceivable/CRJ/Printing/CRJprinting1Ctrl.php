@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 
 class CRJprinting1Ctrl extends Controller
 {
-    public function crjprint1_pdf($brcode, $date_from, $date_to)
+    public function crjprint1_pdf($company_code, $brcode, $date_from, $date_to)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
@@ -52,7 +52,7 @@ class CRJprinting1Ctrl extends Controller
             'date_to' => $date_to,
         ];
 
-        $data = $this->crjprint1_data($brcode, $date_from, $date_to);
+        $data = $this->crjprint1_data($company_code, $brcode, $date_from, $date_to);
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-exp',
@@ -62,7 +62,7 @@ class CRJprinting1Ctrl extends Controller
         return $pdf->stream('crj_' . $date_to . ".pdf");
     }
 
-    public function crjprint1_data($brcode, $date_from, $date_to)
+    public function crjprint1_data($company_code, $brcode, $date_from, $date_to)
     {
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
@@ -80,7 +80,7 @@ class CRJprinting1Ctrl extends Controller
             $header['period_covered'] = 'For the month of ' .  $details->month;
         }
 
-        $mybr = $brcode;
+        $mybr = $company_code;
         $otherbrname = "";
         $date1 = $date_from;
         $date2 = $date_to;
@@ -209,9 +209,11 @@ class CRJprinting1Ctrl extends Controller
 
         // return $rsiba;
 
-        if ($rsiba->count() <= 0) {
-            return response()->json(['message' => 'No record found!'], 400);
-        }
+        // may checker na sa CashReceiptJournalCtrl
+        // name checkDatas(); -krbs
+        // if ($rsiba->count() <= 0) {
+        //     return response()->json(['message' => 'No record found!'], 400);
+        // }
 
         $bookcode = $rsiba[0]["bookcode"];
 

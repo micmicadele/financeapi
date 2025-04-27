@@ -1967,4 +1967,110 @@ class CashReceiptsJournalCtrl extends Controller
 
         return $result;
     }
+
+
+    // TODO: Check if this function is still needed
+    public function checkDatas($company_brcode, $brcode, $start_period, $end_period)
+    {
+
+        $lot_area_gpr = areaGPR::select('bookcode', 'areaid', 'areaname')
+            ->where('brcode', $brcode)
+            // ->where('bookcode', '<>', $brcode)
+            ->where('areaid', '<>', '')
+            ->where('areaname', '<>', '')
+            ->where('expansion', '1')
+            ->orderBy('areaid')
+            ->distinct()
+            ->get();
+
+        if (count($lot_area_gpr) <= 0) {
+            return response()->json(['message' => 'Sorry, we couldn’t retrieve any Area GPR records for CRJ Lot.'], 400);
+        }
+
+        $exp_area_gpr = areaGPR::select('areaid', 'areaname', 'bookcode')
+            ->where('brcode', '=', $brcode)
+            ->where('expansion', '=', 1)
+            ->distinct()
+            ->get();
+
+        if (count($exp_area_gpr) <= 0) {
+            return response()->json(['message' => 'Sorry, we couldn’t retrieve any Area GPR records for CRJ Expand.'], 400);
+        }
+
+        $crj_details = CRJHead::select('uid')
+            ->where('brcode', $brcode)
+            ->whereNotIn('uid', function ($query) use ($brcode) {
+                $query->select('fin_tbl_crjhead_1.uid')
+                    ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
+                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
+                    ->where('fin_tbl_crjhead_1.brcode', '=', $brcode)
+                    ->orWhere(function ($query) use ($brcode) {
+                        $query->where('fin_tbl_crjhead_1.brcode', '=', $brcode)
+                            ->where('fin_tbl_areagpr.expansion', '=', 1);
+                    });
+            })
+            ->whereBetween('ordate', [$start_period, $end_period])
+            ->orderBy('fin_tbl_crjhead.orsource')
+            ->orderBy('fin_tbl_crjhead.ornumber')
+            ->get();
+
+        if (count($crj_details) <= 0) {
+            return response()->json(['message' => 'Sorry, we couldn’t retrieve any CRJ records.'], 400);
+        }
+
+        $coa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
+            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
+            ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->where('fin_tbl_crjsundries.brcode', '=', $brcode)
+            ->orderBy('fin_tbl_crjsundries.acctcode')
+            ->distinct()
+            ->get();
+
+        if (count($coa) <= 0) {
+            return response()->json(['message' => 'Sorry, we couldn’t retrieve any account records.'], 400);
+        }
+
+        if ($brcode == "002" || $brcode == "004" || $brcode == "011") {
+            if ($brcode == "001") {
+                return response()->json(['message' => 'Head Office?'], 400);
+            }
+
+            $ctrbr = 0;
+            $bookcode_area_gpr = areaGPR::where('brcode', '<>', $brcode)
+                ->where('bookcode', $brcode)
+                ->select('brcode', 'areaid', 'areaname')
+                ->groupBy('brcode', 'areaid', 'areaname')
+                ->get();
+
+            foreach ($bookcode_area_gpr as $gpr) {
+                if ($ctrbr == 0) array_push($otherbrcode, trim($gpr["brcode"]));
+                else array_push($otherbrcode, trim($gpr["brcode"]));
+                $ctrbr++;
+            }
+
+            // CRJ DATA
+            $crj_details = CRJHead::whereIn('brcode', $otherbrcode)
+                ->whereNotIn('uid', function ($query) use ($otherbrcode, $brcode) {
+                    $query->select('headuid')
+                        ->distinct()
+                        ->from('fin_tbl_crjlot_detail')
+                        ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                        ->whereIn('fin_tbl_crjlot_detail.brcode', $otherbrcode)
+                        ->where(function ($query) use ($brcode) {
+                            $query->where('fin_tbl_areagpr.bookcode', $brcode)
+                                ->orWhere('fin_tbl_areagpr.expansion', 1);
+                        });
+                })
+                ->whereBetween('ordate', [$start_period, $end_period])
+                ->orderBy('fin_tbl_crjhead.orsource')
+                ->orderBy('fin_tbl_crjhead.ornumber')
+                ->get();
+
+            if (count($crj_details) <= 0) {
+                return response()->json(['message' => 'Sorry, we couldn’t retrieve any CRJ records.'], 400);
+            }
+        }
+    }
 }

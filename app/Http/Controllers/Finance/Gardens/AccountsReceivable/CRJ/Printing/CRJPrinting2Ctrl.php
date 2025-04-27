@@ -18,14 +18,11 @@ use Illuminate\Http\Request;
 
 class CRJPrinting2Ctrl extends Controller
 {
-    public function CRJPrinting2($brcode, $start_period, $end_period)
+    public function CRJPrinting2($company_code, $brcode, $start_period, $end_period)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
-        $wc_brcode = ""; // TODO: where is this from?
-
-        $mybr = trim($wc_brcode);
         $granddr = 0;
         $grandcr = 0;
         $total_vat_disc = 0;
@@ -78,9 +75,9 @@ class CRJPrinting2Ctrl extends Controller
             ->orderBy('ornumber')
             ->get();
 
-        if (count($crj_details) <= 0) {
-            return response()->json(['message' => 'Cash Receipt Journal is not found.'], 400);
-        }
+        // if (count($crj_details) <= 0) {
+        //     return response()->json(['message' => 'Cash Receipt Journal is not found.'], 400);
+        // }
 
         // ACCOUNT CODES
         $newcoa = array();
@@ -94,9 +91,9 @@ class CRJPrinting2Ctrl extends Controller
             ->distinct()
             ->get();
 
-        if (count($coa) <= 0) {
-            return response()->json(['message' => 'Account Codes is not found.'], 400);
-        }
+        // if (count($coa) <= 0) {
+        //     return response()->json(['message' => 'Account Codes is not found.'], 400);
+        // }
 
         foreach ($coa as $row) {
             $acctcode = $row['acctcode'];
@@ -123,9 +120,9 @@ class CRJPrinting2Ctrl extends Controller
             ->distinct()
             ->get();
 
-        if (count($gpr) <= 0) {
-            return response()->json(['message' => 'Area Gross Profit is not found.'], 400);
-        }
+        // if (count($gpr) <= 0) {
+        //     return response()->json(['message' => 'Area Gross Profit is not found.'], 400);
+        // }
 
         $bookcode = $gpr[0]->bookcode;
 
@@ -515,7 +512,7 @@ class CRJPrinting2Ctrl extends Controller
             $contyear = date("Y");
             $gpc = array();
 
-            if ($mybr != "xxx") {
+            if ($company_code != "xxx") {
                 // GROSS PROFIT COMPUTATION - LOT
                 $this->grossProfitComputationLot($brcode, $areaid, $start_period, $end_period, $dis_source, $repyear, $lot_data, $totalgprlot, $totaloutput);
                 // GROSS PROFIT COMPUTATION - PLAN
@@ -1116,7 +1113,7 @@ class CRJPrinting2Ctrl extends Controller
                 ->where('brcode', $brcode)
                 ->where('areaname', 'TRIVANTAGE')
                 ->where('nyear', $yr)
-                ->get();
+                ->first();
 
             if (!empty($gpr_details)) {
                 $gpr_triv = empty($gpr_details->gpr) ? 0 : round(floatval($gpr_details->gpr), 4);
@@ -1131,7 +1128,7 @@ class CRJPrinting2Ctrl extends Controller
                         ->where('brcode', $brcode)
                         ->where('areaname', 'TRIVANTAGE')
                         ->where('nyear', $myprevyear)
-                        ->get();
+                        ->first();
 
                     if (!empty($gpr_details2)) {
                         $gpr_triv = round(floatval($gpr_details2->gpr), 4);

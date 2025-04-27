@@ -18,16 +18,11 @@ use Illuminate\Support\Facades\DB;
 
 class CRJPrinting11_09182018 extends Controller
 {
-    public function CRJPrinting11_09182018($brcode, $start_period, $end_period)
+    public function CRJPrinting11_09182018($company_code, $brcode, $start_period, $end_period, $UserId)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
-        $wc_empid = "";
-        $wc_brcode = "";
-
-        $myid = trim($wc_empid);
-        $mybr = trim($wc_brcode);
         $crj_data = array();
         $newcoa = array();
         $jv1_details = array();
@@ -47,7 +42,7 @@ class CRJPrinting11_09182018 extends Controller
         $total_output = 0;
         $total_discount = 0;
 
-        $remarks = trim($myid) . " [" . date("mdYHi") . "]";
+        $remarks = trim($UserId) . " [" . date("mdYHi") . "]";
 
         // GET BRANCH DETAILS
         $branch_details = $this->getBranch($brcode);
@@ -261,7 +256,7 @@ class CRJPrinting11_09182018 extends Controller
             $gpc = array();
             $lot_details = $plan_details = $plus_details = $discount_details = array();
 
-            if ($mybr != "xxx") {
+            if ($company_code != "xxx") {
 
                 // GROSS PROFIT COMPUTATION - LOT
                 $lot_details = $this->getGrossProfitComputationLot($brcode, $start_period, $end_period, $dis_source, $repyear, $jv1_details, $total_output, $total_gpr_lot);
@@ -569,7 +564,7 @@ class CRJPrinting11_09182018 extends Controller
         // return $orsource_data;
 
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lots.crj-lot',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
             ['header' => $header, 'body' => $orsource_data, 'jv_info' => $jv_info]
         )->setPaper('folio', 'landscape');
 
