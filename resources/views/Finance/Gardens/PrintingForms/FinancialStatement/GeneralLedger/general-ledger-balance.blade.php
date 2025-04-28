@@ -10,10 +10,7 @@
 
     <style>
         @page {
-            margin: 70px 25px 0mm;
-              @top-center {
-        content: "Branch: {{ $header['branch_details']->BrLoc }} | Cut-off Date: {{ $header['cut_off_date'] }}";
-    }
+            margin: 30px 25px;
         }
 
 
@@ -37,7 +34,7 @@
         }
 
         footer {
-            bottom: 0;
+            bottom: -60px;
             position: fixed;
             left: 0;
             right: 0;
@@ -46,7 +43,7 @@
 
 
         body {
-            margin-bottom: 40px;
+            margin-bottom: -20px;
         }
 
         .page-number:before {
@@ -73,10 +70,11 @@
         </table>
     </header>
     @php
-        $tdebit = 0;
-        $tcredit = 0;
-        $row_count = 0;
-        $total_count = count($body);
+$tdebit = 0;
+$tcredit = 0;
+$row_count = 0;
+$total_count = count($body);
+$is_first_page = true;
     @endphp
 
     <page backtop="50mm" backbottom="5mm" backleft="1mm" backright="1mm">
@@ -90,7 +88,7 @@
                     </th>
                 </tr>
             </table>
-            <table style="font-size:12px; position: relative; width:100%; height: 7mm; color:#222; top: 5mm;">
+            <table style="font-size:12px; position: relative; width:100%; height: 7mm; color:#222; top: 1mm;">
                 <thead>
                         <tr style="text-transform: uppercase; width: 100%;">{{ $header['branch_details']->BrLoc }}</tr>
                         <tr style="font-style: italic; width: 100%;">{{ $header['cut_off_date'] }}</tr>
@@ -176,6 +174,7 @@
                                             @php
         $tdebit += $subdebit;
         $tcredit += $subcredit;
+        $is_first_page = false;
                                             @endphp
                                 @endfor
                 @endif

@@ -60,10 +60,11 @@
 <body>
                 @include('Finance.components.page-footer', ['footer_remarks' => ''])
     @php
-$row_count = 0;
-$previous_key = '';
-$previous_area = '';
-$next_key = '';
+        $row_count = 0;
+        $previous_key = '';
+        $previous_area = '';
+        $next_key = '';
+        $is_first_page = true;
     @endphp
     @foreach ($body as $mother_key => $mother_array)
             {{-- TOTAL LOTS (FOR PAGE BREAK) --}}
@@ -105,7 +106,7 @@ $next_key = '';
                         'type' => '',
                         'brname' => $br_name,
                         'areacount' => $area_count,
-                        'child_key' => $child_key,
+                        'first' => $is_first_page,
                     ])
                                         @elseif ($mother_key == 'ACCOUNT' && $previous_key != 'LOT')
                                             @include('Finance.Gardens..PrintingForms.SalesJournal.components.account-header-main', [
@@ -130,18 +131,15 @@ $next_key = '';
                                                             letter-spacing: 3px;
                                                             text-align: center;
                                                             position: relative;
-                                                            {{ $child_key == 'INSTALLMENT' ? 'padding-top: 40px;' : 'padding-top: 10px;' }}
+                                                            {{ $is_first_page ? 'padding-top: 40px;' : 'padding-top: 10px;' }}
                                                         ">
                                                         <b><u>{{ strtoupper($child_key) }}</u></b>
                                                     </td>
                                                 </tr>
                                                 @php
-                                                $row_count += 2;
+                                                $row_count += 5;
                                                 @endphp
                                             @endif
-
-
-pphphp
                                             @if ($mother_key != 'ACCOUNT')
                                                 @if ($area_key != $previous_key)
                                                     @php
@@ -355,6 +353,7 @@ pphphp
                                     </page>
                                     @php
                 $previous_area = $area_key;
+                   $is_first_page = false;
                                     @endphp
                             @endforeach
                     @endforeach

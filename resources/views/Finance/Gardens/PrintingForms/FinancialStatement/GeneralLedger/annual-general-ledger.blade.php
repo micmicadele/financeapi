@@ -10,12 +10,12 @@
 
     <style>
         @page {
-            margin: 70px 25px 10px;
+            margin: 30px 25px 10px;
         }
 
         header {
             position: fixed;
-            top: -60px;
+            top: -20px;
             left: 0px;
             right: 0px;
             height: 50px;
@@ -46,21 +46,22 @@
     <page backtop="50mm" height="8" backbottom="5mm" height="8" backleft="1mm" height="8" backright="1mm"
         height="8">
 
-        @include(
-            'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.annual-gl-header-main',
-            [
-                'header' => $header,
-            ]
-        )
-
         @php
             $tdebit = 0;
             $tcredit = 0;
             $row_count = 0;
             $total_count = count($body);
+            $is_first_page = true;
         @endphp
 
-        <table style="font-size:11px; position:relative; width:80%; height:7mm; top:28mm;">
+            @include(
+            'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.annual-gl-header-main',
+            [
+                'header' => $header,
+                'first' => $is_first_page,
+            ]
+        )
+        <table style="font-size:11px; position:relative; width:80%; height:7mm; top:23mm;">
             @if (count($body) > 0)
                 @php
                     $cntr = 1;
@@ -114,12 +115,12 @@
                                 $row_count++;
 
                                 $acctname = $transaction['acctname'] ?? '';
-                                $extraRows = strlen($acctname) > 50 ? 1 : 0;
+                                $extraRows = strlen($acctname) > 55 ? 1 : 0;
                                 $row_count += $extraRows;
                             @endphp
                         @endif
 
-                        @if ($row_count >= 47 && $row_count != 48)
+                        @if ($row_count >= 50 && $row_count != 50)
 
                             @include(
                                 'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
@@ -131,15 +132,14 @@
                     <tr>
                         <td colspan="2">&nbsp;</td>
                         <td align="right"><b>Sub Total:</b></td>
-                        <td align="right"><b>{{ number_format($subdebit, 2) }}</b></td>
-                        <td align="right"><b>{{ number_format($subcredit, 2) }}</b></td>
+                        <td align="right" style='border-top: solid black 1px'><b>{{ number_format($subdebit, 2) }}</b></td>
+                        <td align="right" style='border-top: solid black 1px'<b>{{ number_format($subcredit, 2) }}</b></td>
                         @if ($row_count > 48 && $total_count)
                             @include(
                                 'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
                                 ['header' => $header, 'transaction' => $transactionCount]
                             )
                             @php
-                                $row_count = 1;
                                 $row_count += 1;
                             @endphp
                         @endif
@@ -147,13 +147,8 @@
                     @php
                         $tdebit += $subdebit;
                         $tcredit += $subcredit;
+                        $row_count += 1;
                     @endphp
-
-                    @if ($y != 0)
-                        <tr>
-                            <td colspan="3">&nbsp;</td>
-                        <tr>
-                    @endif
                 @endfor
             @endif
             <tr>
@@ -166,6 +161,7 @@
         </table>
         @php
             $row_count = 1;
+            $is_first_page = false;
         @endphp
         <footer>
             <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>

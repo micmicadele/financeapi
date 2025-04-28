@@ -83,23 +83,22 @@ class SJPrintingEpiChildCtrl extends Controller
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete', );
 
         //-- SJ Entry
-        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry);
+        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $final_array);
         //-- JV Entry
-        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrtrivplan, $arrentry);
-
+        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-
+        // return $final_array;
         // Print
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal-epi',
             ['header' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'landscape');
+        )->setPaper('letter', 'portrait');
 
         return $pdf->stream('SALES-JOURNAL_EPI_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
-    public function JVEntry($details, $branch_code, $sale_type, $arr_jv, $arrnolots, $arrtrivplan, $arrentry)
+    public function JVEntry($details, $branch_code, $sale_type, $arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$final_array)
     {
 
         $arr_jv[] = ["acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE  EPI CRYPT", "debit" => 0, "credit" => 0];
@@ -138,6 +137,41 @@ class SJPrintingEpiChildCtrl extends Controller
                 }
             }
         }
+
+        $totaldebit = 0;
+        $totalcredit = 0;
+        //-- Closing Entry
+
+        foreach ($arr_jv as $row) {
+            $acctcode = $row["acctcode"];
+            $acctname = str_replace("Ñ", "N", utf8_encode($row["acctname"]));
+            $debit = round(floatval($row["debit"]), 2);
+            $credit = round(floatval($row["credit"]), 2);
+
+            $totaldebit += $debit;
+            $totalcredit += $credit;
+
+            $sjentry = (object) [
+                'account_code' => '',
+                'account_name' => '',
+                'cdebit' => 0,
+                'ccredit' => 0,
+            ];
+
+            $cdebit = $debit == 0 ? 0 : round(floatval($debit));
+            $ccredit = $credit == 0 ? 0 : round(floatval($credit));
+
+
+            if ($debit != 0 || $credit != 0) {
+                $sjentry->account_code = $acctcode;
+                $sjentry->account_name = $acctname;
+                $sjentry->cdebit = $cdebit;
+                $sjentry->ccredit = $ccredit;
+
+                $final_array['ACCOUNT']['ENTRY']['']['CLOSING ENTRY'][] = $sjentry;
+            }
+
+        }
         // if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
         //     $rs = SalesJournalJv::where('brcode', $branch_code)
         //         ->where('bookcode', $branch_code)
@@ -150,7 +184,7 @@ class SJPrintingEpiChildCtrl extends Controller
         //     DB::commit();
         // }
     }
-    public function SJEntry($details, $branch_code, $sale_type, $arrsj, &$arrentry)
+    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry, &$trivtypes, &$sjentry, &$final_array)
     {
         $sjentry = "";
         $arrsj = [
@@ -241,6 +275,27 @@ class SJPrintingEpiChildCtrl extends Controller
 
             $totaldebit += $debit;
             $totalcredit += $credit;
+
+            $sjentry = (object) [
+                'account_code' => '',
+                'account_name' => '',
+                'cdebit' => 0,
+                'ccredit' => 0,
+            ];
+
+
+            $cdebit = $debit == 0 ? 0 : round(floatval($debit));
+            $ccredit = $credit == 0 ? 0 : round(floatval($credit));
+
+            if ($debit != 0 || $credit != 0) {
+                $sjentry->account_code = $acctcode;
+                $sjentry->account_name = $acctname;
+                $sjentry->cdebit = $cdebit;
+                $sjentry->ccredit = $ccredit;
+
+                $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
+            }
+
             if ($debit == 0) {
                 $cdebit = "";
             } else {
@@ -514,7 +569,7 @@ class SJPrintingEpiChildCtrl extends Controller
                         ];
 
                         if ($buyer == 'CANCELLED') {
-                            $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                            $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                             continue;
                         }
 
