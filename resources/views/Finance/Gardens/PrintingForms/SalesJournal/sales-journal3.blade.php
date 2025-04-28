@@ -33,7 +33,7 @@
 
         hr {
             border: none;
-            height: 2px;
+            height: 1px;
             background-color: black;
         }
 
@@ -63,10 +63,11 @@
 <body>
 @include('Finance.components.page-footer')
     @php
-$row_count = 0;
+        $row_count = 0;
 
-$previous_key = '';
-$previous_area = '';
+        $previous_key = '';
+        $previous_area = '';
+        $is_first_page = true;
     @endphp
     @foreach ($body as $mother_key => $mother_array)
             {{-- TOTAL LOTS (FOR PAGE BREAK) --}}
@@ -75,40 +76,43 @@ $previous_area = '';
             @foreach ($mother_array as $child_key => $child_array)
                     {{-- TOTAL LOTS (FOR PAGE BREAK) --}}
                     @php
-                $current_key = $child_key;
-                $previous_child_key = '';
-                $total_group_lots = 0;
-                $total_group_lot_price = 0;
-                $total_group_doc_fee_price = 0;
-                $total_group_pcf = 0;
-                $total_group_sales = 0;
-                $area_count = 0;
+                        $current_key = $child_key;
+                        $previous_child_key = '';
+                        $total_group_lots = 0;
+                        $total_group_lot_price = 0;
+                        $total_group_doc_fee_price = 0;
+                        $total_group_pcf = 0;
+                        $total_group_sales = 0;
+                        $area_count = 0;
+                        $mother_count = 0;
                     @endphp
                     @foreach ($child_array as $br_name => $lot)
 
                             @php
-                        $total_area_count = count($lot);
+                                $total_area_count = count($lot);
+                                $area_count_per_page = 0;
+                                $row_count_per_area = 1;
                             @endphp
 
                             @foreach ($lot as $area_key => $lots)
                                     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
                                          <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:15mm;">
-
                                                  @if ($child_key !== $previous_child_key && $previous_key !== '' && !in_array($area_key, ['CLOSING ENTRY']))
-                                            @php
-                                    $row_count = 1;
-                                    $area_count = 0;
-                                            @endphp
-                                            <div style="page-break-after:always;"></div>
-                                        @endif
+                                                    @php
+                                                        $row_count = 1;
+                                                        $area_count = 0;
+                                                        $mother_count = count($mother_array);
+                                                    @endphp
+                                                    <div style="page-break-after:always;"></div>
+                                                @endif
                                         @if ($mother_key == 'LOT')
                                             @include('Finance.Gardens.PrintingForms.SalesJournal.components.lot-header-main', [
-                                        'header' => $header,
-                                        'type' => 'BOOK',
-                                        'brname' => $br_name,
-                                        'areacount' => $area_count,
-                                        'child_key' => $child_key,
-                                    ])
+                                                'header' => $header,
+                                                'type' => 'BOOK',
+                                                'brname' => $br_name,
+                                                'areacount' => $area_count,
+                                                'first' => $is_first_page,
+                                            ])
                                         @elseif ($mother_key == 'ACCOUNT')
                                             @include('Finance.Gardens.PrintingForms.SalesJournal.components.account-header-main', [
                                         'header' => $header,
@@ -132,18 +136,19 @@ $previous_area = '';
                                                                             letter-spacing: 3px;
                                                                             text-align: center;
                                                                             position: relative;
-                                                                            {{ $child_key == 'INSTALLMENT' ? 'padding-top: 40px;' : 'padding-top: 10px;' }}
+                                                                            {{ $is_first_page ? 'padding-top: 40px;' : 'padding-top: 10px;' }}
                                                                         ">
                                                         <b><u>{{ strtoupper($child_key) }}</u></b>
                                                 </tr>
                                                 @php
-                                                    $row_count = 2;
+                                                    $row_count = 5;
                                                 @endphp
                                             @endif
                                             @if ($mother_key != 'ACCOUNT')
                                                 @if ($area_key != $previous_key)
                                                     @php
                                         $area_count += 1;
+                                        $area_count_per_page += 1;
                                                     @endphp
                                                 @endif
 
@@ -220,11 +225,17 @@ $previous_area = '';
                                         $previous_child_key = $child_key;
                                         // total rows
                                         $row_count += 1;
+                                          if ($area_key != $previous_area && $previous_area) {
+                                            $row_count_per_area += 1;
+                                        } else {
+                                            $row_count_per_area = 1;
+                                        }
                                                             @endphp
 
-                                                            @if ($row_count > 57 && $total_rows != 57)
+                                                             @if (($area_count_per_page > 7 || ($row_count > 58 && $total_rows != 58)))
                                                                     @php
-                                            $row_count = 1;
+                                                                        $row_count = 1;
+                                                                        $area_count_per_page = 0;
                                                                     @endphp
 
                                                                     {{-- end table --}}
@@ -246,24 +257,21 @@ $previous_area = '';
 
                                                         {{-- end lot loop --}}
                                                     @endforeach
-                                                <tr>
-                                                    <td colspan="3">&nbsp;</td>
-                                                    <td style='border-top: 1px solid black;' colspan="5">
-                                                        &nbsp;
-                                                    </td>
-                                                </tr>
-                                                <tr>
+                                                      <tr>
                                                     <td align='right' colspan="3"><b>SUB-TOTAL</b></td>
-                                                    <td align='center'>{{ $total_lots }}</td>
-                                                    <td align='right'>
+                                                    <td align='center' style="border-top: 1px solid black;">{{ $total_lots }}</td>
+                                                    <td align='right' style="border-top: 1px solid black;">
                                                         {{ $total_lot_price > 0 ? number_format($total_lot_price, 2) : '0.0' }}
                                                     </td>
-                                                    <td align='right'>{{ $total_doc_fee > 0 ? number_format($total_doc_fee, 2) : '0.0' }}</td>
-                                                    <td align='right'>
+                                                    <td align='right' style="border-top: 1px solid black;">
+                                                        {{ $total_doc_fee > 0 ? number_format($total_doc_fee, 2) : '0.0' }}
+                                                    </td>
+                                                    <td align='right' style="border-top: 1px solid black;">
                                                         {{ $total_pcf > 0 ? number_format($total_pcf, 2) : '0.0' }}
                                                     </td>
-                                                    <td align='right'>{{ $total_sales > 0 ? number_format($total_sales, 2) : '0.0' }}</td>
-                                                    <td>&nbsp; </td>
+                                                    <td align='right' style="border-top: 1px solid black;">
+                                                        {{ $total_sales > 0 ? number_format($total_sales, 2) : '0.0' }}
+                                                    </td>
                                                 </tr>
                                             @else
                                                 @foreach ($lots as $lot)
@@ -312,24 +320,18 @@ $previous_area = '';
                                         @endphp
                                         {{-- end area loop --}}
 
+
                                         @if ($mother_key != 'ACCOUNT' && $area_count == $total_area_count)
                                             <tr>
-                                                <td colspan="3">&nbsp;</td>
-                                                <td colspan="5">
-                                                    <hr />
-                                                </td>
-                                                <td>&nbsp; </td>
-                                            </tr>
-                                            <tr>
                                                 <td align='right' colspan="3"><b>TOTAL</b></td>
-                                                <td align='center'>
+                                                <td align='center' style='border-top: 1px solid black;'>
                                                     @if ($mother_key == 'LOT')
                                                         {{ $total_group_lots }}
                                                     @else
                                                         &nbsp;
                                                     @endif
                                                 </td>
-                                                <td align='right'>
+                                                <td align='right' style='border-top: 1px solid black;'>
                                                     @if ($mother_key == 'LOT')
                                                         {{ $total_group_lot_price > 0 ? number_format($total_group_lot_price, 2) : '0.0' }}
                                                     @else
@@ -337,17 +339,18 @@ $previous_area = '';
                                                     @endif
 
                                                 </td>
-                                                <td align='right'>
+                                                <td align='right' style='border-top: 1px solid black;'>
                                                     {{ $total_group_doc_fee_price > 0 ? number_format($total_group_doc_fee_price, 2) : '0.0' }}
                                                 </td>
-                                                <td align='right'>
+                                                <td align='right' style='border-top: 1px solid black;'>
                                                     @if ($mother_key == 'LOT')
                                                         {{ $total_group_pcf > 0 ? number_format($total_group_pcf, 2) : '0.0' }}
                                                     @else
                                                         &nbsp;
                                                     @endif
                                                 </td>
-                                                <td align='right'>{{ $total_group_sales > 0 ? number_format($total_group_sales, 2) : '0.0' }}</td>
+                                                <td align='right' style='border-top: 1px solid black;'>
+                                                {{ $total_group_sales > 0 ? number_format($total_group_sales, 2) : '0.0' }}</td>
                                                 <td>&nbsp; </td>
                                             </tr>
                                         @endif
@@ -355,7 +358,8 @@ $previous_area = '';
                                         </table>
                                     </page>
                                     @php
-                                $previous_area = $area_key;
+                                        $previous_area = $area_key;
+                                        $is_first_page = false;
                                     @endphp
                             @endforeach
                     @endforeach
