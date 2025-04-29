@@ -12,7 +12,7 @@
 
                     <!-- Header Details -->
                     <table
-                        style="font-size:11px; position:absolute; top: 20mm; height:70mm; left:0mm; color:black; width: 100%; border-collapse: collapse;">
+                        style="font-size:11px; position:absolute; top: 15mm; height:70mm; left:0mm; color:black; width: 100%; border-collapse: collapse;">
                         <tr>
                             <td style="width:240px; border: none; border-bottom: 1px solid black;">
                                 <b>Date Prepared:</b> {{$data['dvdate']}}

@@ -960,7 +960,7 @@ class GeneralLedger extends Controller
         $cutoffdate2 = date('Y-m-d', strtotime($body[0]['dateTo']));
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' to ' . $cutoffdate2;
         $header['branch_details'] = $libraries->getBranchDetails($body[0]['brcode']);
-
+        $header['title'] = 'GENERAL LEDGER TRANSACTION';
         $pdf = PDF::loadView('Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html-download', [
             'header' => $header,
             'body' => $body,
