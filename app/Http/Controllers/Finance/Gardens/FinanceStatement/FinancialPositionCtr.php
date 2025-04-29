@@ -362,7 +362,18 @@ class FinancialPositionCtr extends Controller
         }
         $branch = $soi->getBranch($brcode);
 
-        $header = (object) ["branch_location" => $branch->BusName, "title" => "STATEMENT OF FINANCIAL POSITION", "cutoffdate" => $cutoffdate, "endcutoff" => $endcutoff, "previousyear" => $previousyear];
+        $covered_period = strtoupper(date('F Y', strtotime($cutoffdate)) . ' - ' . date('F Y', strtotime($endcutoff)));
+
+        $header =  [
+            "branch_location" => $branch->BusName,
+            "title" => "STATEMENT OF FINANCIAL POSITION",
+            "cutoffdate" => $cutoffdate,
+            "endcutoff" => $endcutoff,
+            "previousyear" => $previousyear,
+            "draft" => '',
+            'print_name' => 'FINANCIAL POSITION',
+            'covered_period' => $covered_period,
+        ];
 
         return Pdf::loadView('Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.AssetFinancialPosition', ["disarray1" => $disarray1, "disarray2" => $disarray2, "header" => $header])->setPaper('letter', 'landscape')->stream("bsasset.pdf");
     }
