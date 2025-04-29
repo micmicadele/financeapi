@@ -92,6 +92,7 @@ class BalanceSheetScheduledCtrl2 extends Controller
             'print_name' => 'FINANCIAL POSITION',
             'schedTitle' => $schedTitle,
             'draft' => $draft,
+            'covered_period' => $date_print1 . ' - ' . $date_print2,
         ];
 
         foreach ($query as $data) {
