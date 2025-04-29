@@ -27,7 +27,8 @@
                 style="border: 1px solid; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>CRJ</b>
             </th>
-            <th width="10.7%" style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+            <th width="10.7%"
+                style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>CRB</b>
             </th>
             <th width="10.7%"
