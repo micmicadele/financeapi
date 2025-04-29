@@ -86,7 +86,6 @@ class SJPrinting1Ctrl extends Controller
         //-- JV Entry
         $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
         //    return $arrentry;
-        // return $final_array;
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
@@ -282,7 +281,7 @@ class SJPrinting1Ctrl extends Controller
                 $area_name = trim($area->name);
                 $br_name = '';
                 $devcost = 3000;
-
+                $sourceName = '';
                 //-- Dev cost
                 $devcost = areaGPR::select('devcost')
                     ->where('brcode', $branch_code)
@@ -295,6 +294,14 @@ class SJPrinting1Ctrl extends Controller
                     $devcost = round(floatval($devcost->devcost), 2);
 
                 }
+
+                $rsDetails = areaGPR::leftJoin('fin_tbl_orsource', 'fin_tbl_areagpr.bookcode', '=', 'fin_tbl_orsource.sourcecode')
+                    ->select('sourcename', 'sourcecode')
+                    ->where('brcode', $branch_code)
+                    ->where('areaid', $area_id)
+                    ->first();
+
+                $sourceName = trim($rsDetails->sourcename);
 
                 $branch = LBBranch::select('BrLoc')
                     ->where('BrCode', '=', $branch_code)
@@ -337,7 +344,7 @@ class SJPrinting1Ctrl extends Controller
                         ];
 
                         if ($buyer == 'CANCELLED') {
-                            $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
+                            $final_array['LOT'][$array_key][$sourceName][$area_name][] = $base_array;
                             continue;
                         }
 
@@ -361,14 +368,14 @@ class SJPrinting1Ctrl extends Controller
                                 $base_array->lot_price = $appraisal;
                                 $base_array->remarks = $transaction_type;
 
-                                $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
+                                $final_array['LOT'][$array_key][$sourceName][$area_name][] = $base_array;
                             }
 
                             if ($transaction_type == "TRANSFER" || $transaction_type == "DOWNGRADE" || $transaction_type == "REINSTATE" || $transaction_type == "REINSTATEMENT" || $transaction_type == "RESTRUCTURE") {
                                 //change remarks
                                 $base_array->remarks = $transaction_type;
 
-                                $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
+                                $final_array['LOT'][$array_key][$sourceName][$area_name][] = $base_array;
                                 continue;
                             }
                         }
@@ -404,7 +411,7 @@ class SJPrinting1Ctrl extends Controller
                             $inst_total_pcf += $perpetual_care_fee;
                             $inst_total_sales += $new_sales;
 
-                            $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
+                            $final_array['LOT'][$array_key][$sourceName][$area_name][] = $base_array;
                         }
                     }
                     $saletype = $sale_type == 2 ? 'installment' : 'cash';

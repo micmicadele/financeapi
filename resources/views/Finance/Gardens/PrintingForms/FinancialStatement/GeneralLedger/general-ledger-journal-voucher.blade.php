@@ -7,7 +7,7 @@
         <title>Journal Voucher</title>
         <style>
             @page {
-                margin: 70px 25px;
+                margin: 30px 25px;
             }
             body {
                 font-family: Arial, sans-serif;
@@ -27,13 +27,19 @@
             /* Footer Styles */
             footer {
                 position: fixed;
-                bottom: -55px;
+                bottom: -45px;
                 left: 0px;
                 right: 0px;
                 border: none;
 
             }
-
+            header {
+                position: fixed;
+                top: 10mm;
+                left: 0px;
+                right: 0px;
+                height: 50px;
+            }
 
             .page-number:before {
                 content: "Page: " counter(page);
@@ -54,22 +60,25 @@
     </head>
 
     <body>
+    {{-- Footer --}}
+    @include('Finance.components.page-footer', ['footer_remarks' => ''])
+
         <page backtop="50mm" height="8" backbottom="5mm" height="8" backleft="1mm" height="8" backright="1mm"
             height="8">
             @include(
-                'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.journal-voucher-header-main',
-                [
-                    'header' => $header,
-                ]
-            )
+    'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.journal-voucher-header-main',
+    [
+        'header' => $header,
+    ]
+)
 
             @php
-                $total_debit = 0;
-                $total_credit = 0;
-                $row_count = 0;
-                $var_total = 0;
+$total_debit = 0;
+$total_credit = 0;
+$row_count = 0;
+$var_total = 0;
             @endphp
-            <table style="font-size:12px; position:relative; width:100%;  left:0mm; top:35mm; color:#222;">
+            <table style="font-size:12px; position:relative; width:100%;  left:0mm; top:25mm; color:#222;">
                 <tr>
                     <th  style="text-align: center; border: solid black 1px">Account Code</th>
                     <th colspan="2" style="text-align: center; border: solid black 1px">Account Name</th>
@@ -80,22 +89,22 @@
                     <tr>
                         <td>{{ $row['acctcode'] ?? '-' }}</td>
                         <td colspan="2">{{ $row['acctname'] ?? '-' }}</td>
-                        <td class="text-right">{{ isset($row['debit']) ? number_format($row['debit'], 2) : '-' }}</td>
-                        <td class="text-right">{{ isset($row['credit']) ? number_format($row['credit'], 2) : '-' }}</td>
+                        <td style='text-align: right'>{{ isset($row['debit']) ? number_format($row['debit'], 2) : '-' }}</td>
+                        <td style='text-align: right'>{{ isset($row['credit']) ? number_format($row['credit'], 2) : '-' }}</td>
                     </tr>
                     @php
-                        $total_debit += $row['debit'] ?? 0;
-                        $total_credit += $row['credit'] ?? 0;
-                        $row_count += 1;
+    $total_debit += $row['debit'] ?? 0;
+    $total_credit += $row['credit'] ?? 0;
+    $row_count += 1;
                     @endphp
 
-                    @if ($row_count > 28 && $row_count != 28)
+                    @if ($row_count > 41 && $row_count != 41)
                         @include(
-                            'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.journal-voucher-page-cut',
-                            ['header' => $header]
-                        )
+            'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.journal-voucher-page-cut',
+            ['header' => $header]
+        )
                         @php
-                            $row_count = 1;
+        $row_count = 1;
                         @endphp
                     @endif
                 @endforeach
@@ -149,18 +158,6 @@
                     </tr>
                 </table>
             </div>
-            <footer>
-                <table style='width: 100%; border-top: solid 1px #000;'>
-                    <tr>
-                        <td style='text-align: left; width: 50%; font-size:9px;'>
-                            <b>{{ date('j-F Y h:i a') }}</b>
-                        </td>
-                        <td style="text-align: right; width: 50%; font-size:9px;">
-                            <strong class="page-number"></strong>
-                        </td>
-                    </tr>
-                </table>
-            </footer>
     </body>
 
     </html>

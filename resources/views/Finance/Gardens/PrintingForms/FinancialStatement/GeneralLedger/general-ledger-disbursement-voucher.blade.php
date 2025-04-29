@@ -7,7 +7,7 @@
     <title>Disbursement Voucher</title>
     <style>
         @page {
-            margin: 70px 25px;
+            margin: 30px 25px;
         }
 
         body {
@@ -26,9 +26,17 @@
             border: none;
         }
 
+         header {
+                position: fixed;
+                top: 10mm;
+                left: 0px;
+                right: 0px;
+                height: 50px;
+            }
+
         footer {
             position: fixed;
-            bottom: -55px;
+            bottom: -40px;
             left: 0;
             right: 0;
             border: none;
@@ -65,7 +73,7 @@ $row_count = 0;
 $var_total = 0;
         @endphp
 
-        <table style="font-size:12px; position:relative; top:35mm; color:#222;">
+        <table style="font-size:12px; position:relative; top:32mm; color:#222;">
             <thead>
                 <tr>
                     <th style="text-align: center; border: solid black 1px">Account Code</th>
@@ -120,7 +128,7 @@ $var_total = 0;
 
                 <tfoot>
                   <tr>
-                    @if ($row_count > 28)
+                    @if ($row_count > 41)
                     <td colspan="4" class="no-border">
                         <table
                             style="font-size:11px; position:relative; top: 45mm; height:70mm; left:0mm; color:#222; width: 100%; border-collapse: collapse; ">
