@@ -39,25 +39,25 @@
 </head>
 
 <body>
-    <!-- @include('Finance.components.page-footer', ['footer_remarks' => '']) -->
+    @include('Finance.components.page-footer', ['footer_details' => $header])
     <page backtop="50mm" height="8" backbottom="5mm" height="8" backleft="1mm" height="8" backright="1mm"
         height="8">
 
         @include(
-    'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-main',
-    [
-        'header' => $header,
-    ]
-)
+            'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-main',
+            [
+                'header' => $header,
+            ]
+        )
 
         @php
-// initialize
-$chars = 0;
-$row_count = 0;
-$tempcode = '';
-$tbalance = 0;
-$crbdebit = 0;
-$total_count = count($body);
+            // initialize
+            $chars = 0;
+            $row_count = 0;
+            $tempcode = '';
+            $tbalance = 0;
+            $crbdebit = 0;
+            $total_count = count($body);
         @endphp
 
         <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:25mm; color:#222;">
@@ -65,31 +65,31 @@ $total_count = count($body);
             @if (count($body) > 0)
                 @foreach ($body as $row2)
                     @php
-        $refno = $row2['refno'];
-        $refdate = $row2['refdate'];
-        $acctcode = $row2['acctcode'];
-        $acctname = $row2['acctname'];
-        $particulars = $row2['particulars'];
-        $debit = 200;
-        $credit = $row2['credit'] != '-' ? floatval($row2['credit']) : 0;
-        $begbalance = $row2['begbalance'] != '-' ? floatval($row2['begbalance']) : 0;
+                        $refno = $row2['refno'];
+                        $refdate = $row2['refdate'];
+                        $acctcode = $row2['acctcode'];
+                        $acctname = $row2['acctname'];
+                        $particulars = $row2['particulars'];
+                        $debit = 200;
+                        $credit = $row2['credit'] != '-' ? floatval($row2['credit']) : 0;
+                        $begbalance = $row2['begbalance'] != '-' ? floatval($row2['begbalance']) : 0;
 
-        $chars = strlen($particulars);
+                        $chars = strlen($particulars);
 
-        if ($begbalance == 0 && $debit == 0) {
-            $balance = $credit;
-        }
-        if ($tempcode != $acctcode) {
-            $xbegbalance = $begbalance;
-        }
-        if (substr($acctcode, 0, 3) >= '200' && substr($acctcode, 0, 3) <= '400') {
-            $balance = floatval($xbegbalance + $credit - $debit);
-        } else {
-            $balance = floatval($debit + $xbegbalance - $credit);
-        }
-        $xbegbalance = $balance;
+                        if ($begbalance == 0 && $debit == 0) {
+                            $balance = $credit;
+                        }
+                        if ($tempcode != $acctcode) {
+                            $xbegbalance = $begbalance;
+                        }
+                        if (substr($acctcode, 0, 3) >= '200' && substr($acctcode, 0, 3) <= '400') {
+                            $balance = floatval($xbegbalance + $credit - $debit);
+                        } else {
+                            $balance = floatval($debit + $xbegbalance - $credit);
+                        }
+                        $xbegbalance = $balance;
 
-        // insert upon printing, check legacy
+                        // insert upon printing, check legacy
 
                     @endphp
 
@@ -105,8 +105,8 @@ $total_count = count($body);
                     @if ($particulars == 'ENDING BALANCE')
                         @if ($acctcode == '200 100' && $crbdebit > 0)
                             @php
-                $balance = floatval($balance - $crbdebit);
-                $crbdebit = floatval($crbdebit);
+                                $balance = floatval($balance - $crbdebit);
+                                $crbdebit = floatval($crbdebit);
                             @endphp
 
                             <tr>
@@ -174,26 +174,26 @@ $total_count = count($body);
 
                     @if ($row_count > 48 && $total_count != 48)
                         @include(
-                'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-page-cut',
-                ['header' => $header]
-            )
+                            'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-page-cut',
+                            ['header' => $header]
+                        )
 
                         @php
-            $row_count = 0;
+                            $row_count = 0;
                         @endphp
                     @endif
 
                     @php
-        $tbalance += floatval($balance);
-        $tempcode = $acctcode;
+                        $tbalance += floatval($balance);
+                        $tempcode = $acctcode;
 
-        if ($chars > 60) {
-            $row_count += 2;
-        } elseif ($chars > 30) {
-            $row_count += 1;
-        }
+                        if ($chars > 60) {
+                            $row_count += 2;
+                        } elseif ($chars > 30) {
+                            $row_count += 1;
+                        }
 
-        $row_count++;
+                        $row_count++;
                     @endphp
                 @endforeach
             @endif
