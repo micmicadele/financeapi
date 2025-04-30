@@ -10,7 +10,7 @@ class tSjHead extends Model
     use HasFactory;
 
     protected $table = 'tsjhead';
-    protected $connection = 'tfinance';
+    protected $connection = 'sqlsrv';
 
     public $timestamps = false;
 }

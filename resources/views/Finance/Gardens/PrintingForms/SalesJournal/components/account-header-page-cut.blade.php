@@ -6,17 +6,17 @@
 
 <div
     style="text-align:left; position:absolute; width:100%; height:8mm; left:16mm; top:-15mm; border:solid 0px #E3E3E3;  font-size:20px;">
-    &nbsp;&nbsp;&nbsp;<b> {{ $header['title'] }}</b>
+    &nbsp;&nbsp;&nbsp;<b> {{ strtoupper($header['title']) }}</b>
 </div>
 
 <br />
 
 <div style="position:absolute; width:100%; height:5mm; text-align:right; right:5mm; top:-5mm; font-size:12px;">
-    <b>{{ strtoupper($header['branch_details']->BrLoc) }}</b> <br />
+    <b>{{ strtoupper(strtoupper($header['branch_details']->BrLoc)) }}</b> <br />
 </div>
 
 <div style="position:absolute; width:100%; height:5mm; text-align:right; right:5mm; top:5mm; font-size:12px;">
-    <b>{{ $header['period_covered'] }}</b>
+    <b>{{ strtoupper($header['period_covered']) }}</b>
 </div>
 
 <div style=" position:relative; width:100%; left:0mm; top:8mm; height:7mm; font-size:11px;">

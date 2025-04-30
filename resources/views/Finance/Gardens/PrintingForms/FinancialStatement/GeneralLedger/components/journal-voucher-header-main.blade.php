@@ -5,9 +5,9 @@
             <tr>
                 <td colspan="4" class="no-border">
                     <!-- Header Section -->
-                    <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
-                    <div style="text-transform: uppercase;">{{ $header['branch_details']->BrLoc }}</div>
-                    <div style="font-style: italic;">{{ $header['cut_off_date'] }}</div>
+                    <div style="font-weight: bold; text-transform: uppercase;">{{ strtoupper($header['title']) }}</div>
+                    <div style="text-transform: uppercase;">{{ strtoupper($header['branch_details']->BrLoc) }}</div>
+                    <div style="font-style: italic;">{{ strtoupper($header['cut_off_date']) }}</div>
 
                     <!-- Header Details -->
                     <table

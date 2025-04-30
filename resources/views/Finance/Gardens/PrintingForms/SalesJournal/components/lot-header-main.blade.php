@@ -4,9 +4,9 @@
         <div style="position:relative; width:100%; left:0mm; height:7mm; font-size:11px;">
             @if ($first)
                 <table width="100%" cellspacing=' 0' style=' border-top-style:none;'>
-                    <div style="font-weight: bold; text-transform: uppercase; font-size: 14;">{{ $header['title'] }}</div>
-                    <div style="text-transform: uppercase;">{{ $header['branch_details']->BrLoc }}</div>
-                    <div style="font-style: italic;">{{ $header['period_covered'] }}</div>
+                    <div style="font-weight: bold; text-transform: uppercase; font-size: 14;">{{ strtoupper($header['title']) }}</div>
+                    <div style="text-transform: uppercase;">{{ strtoupper($header['branch_details']->BrLoc) }}</div>
+                    <div style="font-style: italic;">{{ strtoupper($header['period_covered']) }}</div>
                 </table>
             @else
                 <table width="100%" cellspacing=' 0' style=' border-top-style:none;'>

@@ -1,9 +1,9 @@
 <!-- Define header and footer blocks before your content -->
 <header>
 
-    <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
-    <div style="text-transform: uppercase;">{{ $header['branch_details']->BrLoc }}</div>
-    <div style="font-style: italic;">{{ $header['cut_off_date'] }}</div>
+    <div style="font-weight: bold; text-transform: uppercase;">{{ strtoupper($header['title']) }}</div>
+    <div style="text-transform: uppercase;">{{ strtoupper($header['branch_details']->BrLoc) }}</div>
+    <div style="font-style: italic;">{{ strtoupper($header['cut_off_date']) }}</div>
 
     <div style="position:relative; width:100%; height:7mm; top:13mm;">
         <table border='1' style='font-size:11px; color:#222;'>
