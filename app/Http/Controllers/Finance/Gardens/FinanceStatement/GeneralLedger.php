@@ -2109,7 +2109,7 @@ class GeneralLedger extends Controller
         $header['unposted'] = $unposted;
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
         $header['title'] = 'ANNUAL GENERAL LEDGER';
-        $header['cut_off_date'] = 'Cut-off Date: ' . $dateFrom . 'to' . $dateTo;
+        $header['cut_off_date'] = 'Cut-off Date: ' . $dateFrom . ' to ' . $dateTo;
         $header['draft'] = '';
 
         $pdf = Pdf::loadView(

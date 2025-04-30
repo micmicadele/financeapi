@@ -1,10 +1,10 @@
 <!-- Define header and footer blocks before your content -->
 <header>
     <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
-    <div style="text-transform: uppercase;">{{ $header['branch_details']->BrLoc }}</div>
-    <div style="font-style: italic;">{{ $header['cut_off_date'] }}</div>
-    <div style="position:relative; width:100%; height:7mm; top:-5mm;">
-        <b style="width:100mm; height:5mm; text-align:right; right:5mm; font-size:12px;">{{ $header['unposted'] }}</b>
+    <div style="text-transform: uppercase; font-size: 11px;">{{ $header['branch_details']->BrLoc }}</div>
+    <div style="font-style: italic; font-size: 11px;">{{ $header['cut_off_date'] }}</div>
+    <div style="position:relative; width:100%; height:7mm; top:-1mm;">
+        <b style="width:100mm; height:5mm; text-align:right; right:5mm; font-size:11px;">{{ $header['unposted'] }}</b>
         <br />
         <table border='1' style='font-size:11px;'>
             <tr>
