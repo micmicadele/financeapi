@@ -64,7 +64,7 @@ class GeneralLedger extends Controller
             }
 
             $glData = [];
-            $rsChart = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'), )
+            $rsChart = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
                 ->orderBy('acctcode')
                 ->distinct()
                 ->get();
@@ -965,8 +965,7 @@ class GeneralLedger extends Controller
             'header' => $header,
             'body' => $body,
             'download' => 'true'
-        ])->setPaper('A4', 'portrait');
-        ;
+        ])->setPaper('A4', 'portrait');;
 
         // Return PDF file for download
         return $pdf->stream('general-ledger-transaction.pdf');
@@ -1911,7 +1910,9 @@ class GeneralLedger extends Controller
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
         $header['branch_details'] = $libraries->getBranchDetails($BrCode);
 
-        // return ['header' => $header, 'body' => $disarray];
+        $header['print_name'] = 'GENERAL LEDGER TRANSACTIONS';
+        $header['covered_period'] = 'Cut-off Date: ' . $cutoffdate;
+        $header['draft'] = false;
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-main',
@@ -1975,6 +1976,11 @@ class GeneralLedger extends Controller
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
         $header['title'] = 'GENERAL LEDGER ENTRY FORM';
+
+        $header['print_name'] = 'GENERAL LEDGER ENTRY FORM';
+        $header['covered_period'] = 'Cut-off Date: ' . $cutoffdate;
+        $header['draft'] = false;
+
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-balance',
             ['header' => $header, 'body' => $disarray]

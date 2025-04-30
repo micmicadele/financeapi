@@ -98,23 +98,28 @@
                     <th style="text-align: center; border: solid black 1px; width: 25mm;">Credit</th>
                 </tr>
 
-                @foreach($body as $row)
-                                <tr>
-                                    <td>{{ $row['acctcode'] ?? '-' }}</td>
-                                    <td colspan="2">{{ $row['acctname'] ?? '-' }}</td>
-                                    <td style="text-align: right;">{{ isset($row['debit']) ? number_format($row['debit'], 2) : '-' }}</td>
-                                    <td style="text-align: right;">{{ isset($row['credit']) ? number_format($row['credit'], 2) : '-' }}</td>
-                                </tr>
-                                @php
-                                    $total_debit += $row['debit'] ?? 0;
-                                    $total_credit += $row['credit'] ?? 0;
-                                    $row_count += 1;
-                                @endphp
+                @foreach ($body as $row)
+                    <tr>
+                        <td>{{ $row['acctcode'] ?? '-' }}</td>
+                        <td colspan="2">{{ $row['acctname'] ?? '-' }}</td>
+                        <td style="text-align: right;">
+                            {{ isset($row['debit']) ? number_format($row['debit'], 2) : '-' }}</td>
+                        <td style="text-align: right;">
+                            {{ isset($row['credit']) ? number_format($row['credit'], 2) : '-' }}</td>
+                    </tr>
+                    @php
+                        $total_debit += $row['debit'] ?? 0;
+                        $total_credit += $row['credit'] ?? 0;
+                        $row_count += 1;
+                    @endphp
 
-                                @if ($row_count > 23 && $row_count != 23)
-                                    @include('Finance.PrintingForms.FinancialStatement.GeneralLedger.components.journal-voucher-page-cut', ['header' => $header])
-                                    @php $row_count = 1; @endphp
-                                @endif
+                    @if ($row_count > 23 && $row_count != 23)
+                        @include(
+                            'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.journal-voucher-page-cut',
+                            ['header' => $header]
+                        )
+                        @php $row_count = 1; @endphp
+                    @endif
                 @endforeach
                 <tfoot>
                     <tr>
@@ -152,15 +157,15 @@
                     <tr>
                         <td
                             style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none; height: 12mm;">
-                            <b>{{$data['sign1']}}</b>
+                            <b>{{ $data['sign1'] }}</b>
                         </td>
                         <td
                             style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;  height: 12mm;">
-                            <b>{{$data['sign2']}}</b>
+                            <b>{{ $data['sign2'] }}</b>
                         </td>
                         <td
                             style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;  height: 12mm;">
-                            <b>{{$data['sign3']}}</b>
+                            <b>{{ $data['sign3'] }}</b>
                         </td>
                     </tr>
                 </table>
