@@ -41,8 +41,6 @@
         @foreach ($body as $parent => $child)
             @foreach ($child as $child_key => $child_val)
                 @php
-                    $row_color = 0;
-                    $total_or = 0;
                     $orsource_row_counter = $account_row_counter = $gpc_row_counter = 0;
                 @endphp
 
@@ -55,10 +53,6 @@
                     <table
                         style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:26mm; color:#222;">
                         @foreach ($child_val['data'] as $row => $val)
-                            @php
-                                $modulo = $row_color % 2;
-                            @endphp
-
                             @php
                                 $orsource_row_counter += count($val['acctcode']);
                             @endphp
@@ -75,50 +69,45 @@
                                 @endphp
                             @endif
 
-                            @if ($modulo == 0)
-                                <tr style='background-color:#f0f0f0;'>
-                                @else
-                                <tr style='background-color:#fff;'>
-                            @endif
-
-                            <td width=60 align='center'>{{ $val['ordate'] }}</td>
-                            <td width=60 align='center'>{{ $val['ornum'] }}</td>
-                            <td width=70 align='center'>{{ $val['contnum'] ?? '' }}</td>
-                            <td width=160 align='center'>{{ $val['payee'] }}</td>
-                            <td width=70>
-                                @foreach ($val['paytype'] as $paytype)
-                                    {{ $paytype }} <br />
-                                @endforeach
-                            </td>
-                            <td width=70 align='right'>
-                                @foreach ($val['principal'] as $principal)
-                                    {{ !empty($principal) ? number_format($principal, 2) : '-' }} <br />
-                                @endforeach
-                            </td>
-                            <td width=70 align='right'>
-                                @foreach ($val['interest'] as $interest)
-                                    {{ !empty($interest) ? number_format($interest, 2) : '-' }} <br />
-                                @endforeach
-                            </td>
-                            <td width=10>&nbsp;</td>
-                            <td width=80>
-                                @foreach ($val['acctcode'] as $acctcode)
-                                    {{ $acctcode }} <br />
-                                @endforeach
-                            </td>
-                            <td width=70 align='right'>
-                                @foreach ($val['debit'] as $debit)
-                                    {{ !empty($debit) ? number_format($debit, 2) : '-' }}<br />
-                                @endforeach
-                            </td>
-                            <td width=70 align='right'>
-                                @foreach ($val['credit'] as $credit)
-                                    {{ !empty($credit) ? number_format($credit, 2) : '-' }}<br />
-                                @endforeach
-                            </td>
-                            <td width=70 align='right'>
-                                {{ !empty($val['evat']) ? number_format($val['evat'], 2) : '-' }}
-                            </td>
+                            <tr>
+                                <td width=60 align='center'>{{ $val['ordate'] }}</td>
+                                <td width=60 align='center'>{{ $val['ornum'] }}</td>
+                                <td width=70 align='center'>{{ $val['contnum'] ?? '' }}</td>
+                                <td width=160 align='center'>{{ $val['payee'] }}</td>
+                                <td width=70>
+                                    @foreach ($val['paytype'] as $paytype)
+                                        {{ $paytype }} <br />
+                                    @endforeach
+                                </td>
+                                <td width=70 align='right'>
+                                    @foreach ($val['principal'] as $principal)
+                                        {{ !empty($principal) ? number_format($principal, 2) : '-' }} <br />
+                                    @endforeach
+                                </td>
+                                <td width=70 align='right'>
+                                    @foreach ($val['interest'] as $interest)
+                                        {{ !empty($interest) ? number_format($interest, 2) : '-' }} <br />
+                                    @endforeach
+                                </td>
+                                <td width=10>&nbsp;</td>
+                                <td width=80>
+                                    @foreach ($val['acctcode'] as $acctcode)
+                                        {{ $acctcode }} <br />
+                                    @endforeach
+                                </td>
+                                <td width=70 align='right'>
+                                    @foreach ($val['debit'] as $debit)
+                                        {{ !empty($debit) ? number_format($debit, 2) : '-' }}<br />
+                                    @endforeach
+                                </td>
+                                <td width=70 align='right'>
+                                    @foreach ($val['credit'] as $credit)
+                                        {{ !empty($credit) ? number_format($credit, 2) : '-' }}<br />
+                                    @endforeach
+                                </td>
+                                <td width=70 align='right'>
+                                    {{ !empty($val['evat']) ? number_format($val['evat'], 2) : '-' }}
+                                </td>
                             </tr>
 
                             @if ($orsource_row_counter > 32)
@@ -129,8 +118,6 @@
 
                                 @php $orsource_row_counter = 0;  @endphp
                             @endif
-
-                            @php $row_color++; @endphp
                         @endforeach
 
                         <tr>
@@ -181,10 +168,6 @@
                     <table
                         style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:26mm; color:#222;">
                         @foreach ($child_val['data'] as $row => $val)
-                            @php
-                                $modulo = $row_color % 2;
-                            @endphp
-
                             @php $account_row_counter++; @endphp
 
                             @if ($account_row_counter > 27 && $total_account != 27)
@@ -198,20 +181,16 @@
                                 @endphp
                             @endif
 
-                            @if ($modulo == 0)
-                                <tr style='background-color:#f0f0f0;'>
-                                @else
-                                <tr style='background-color:#fff;'>
-                            @endif
+                            <tr>
 
-                            <td width=90 align='left'>{{ $val['acctcode'] }}</td>
-                            <td width=230 align='left'>{{ $val['acctname'] }}</td>
-                            <td width=100 align='right'>
-                                {{ $val['pdr'] != 0 ? number_format($val['pdr'], 2) : '-' }}
-                            </td>
-                            <td width=100 align='right'>
-                                {{ $val['pcr'] != 0 ? number_format($val['pcr'], 2) : '-' }}
-                            </td>
+                                <td width=90 align='left'>{{ $val['acctcode'] }}</td>
+                                <td width=230 align='left'>{{ $val['acctname'] }}</td>
+                                <td width=100 align='right'>
+                                    {{ $val['pdr'] != 0 ? number_format($val['pdr'], 2) : '-' }}
+                                </td>
+                                <td width=100 align='right'>
+                                    {{ $val['pcr'] != 0 ? number_format($val['pcr'], 2) : '-' }}
+                                </td>
                             </tr>
 
                             @if ($account_row_counter > 32)
@@ -221,8 +200,6 @@
                                 )
                                 @php $account_row_counter = 0;  @endphp
                             @endif
-
-                            @php $row_color++; @endphp
                         @endforeach
 
                         <tr>
@@ -280,7 +257,7 @@
 
                                             <tr>
                                                 <td colspan="13" height="6"
-                                                    style="font-size: 12px; padding-left:4px; background-color:#f0f0f0;">
+                                                    style="font-size: 12px; padding-left:4px; ">
                                                     <b><i>{{ $area }}</i></b>
                                                 </td>
                                             </tr>
@@ -373,8 +350,6 @@
                                                     )
                                                     @php $gpc_row_counter = 0;  @endphp
                                                 @endif
-
-                                                @php $row_color++; @endphp
                                             @endforeach
                                         @endif
 
@@ -388,7 +363,9 @@
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td align='right'><b>SUB - TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
+                                            <td align='right' style="font-size:9px;">
+                                                <b>SUB - TOTAL</b>&nbsp;&nbsp;&nbsp;
+                                            </td>
                                             <td align='right'>
                                                 <b>{{ $col11 != 0 ? number_format($col11, 2) : '-' }}</b>
                                             </td>
@@ -430,7 +407,7 @@
 
                                     @if ($counter == count($child_val))
                                         <tr>
-                                            <td align='right'><b>GRAND TOTAL</b></td>
+                                            <td align='right' style="font-size:9px;"><b>GRANDS TOTAL</b></td>
                                             <td align='right'>&nbsp;</td>
                                             <td align='right'>
                                                 <b>{{ $gcol21 != 0 ? number_format($gcol21, 2) : '-' }}</b>
@@ -507,27 +484,21 @@
 
                         @foreach ($jv['data'] as $val)
                             @php
-                                $modulo = $row_color % 2;
                                 $jv_row_counter++;
                             @endphp
 
-                            @if ($modulo == 0)
-                                <tr style='background-color:#f0f0f0;'>
-                                @else
-                                <tr style='background-color:#fff;'>
-                            @endif
+                            <tr>
 
-                            <td width=90 align="left">{{ $val['acctcode'] }}</td>
-                            <td width=230 align="center">{{ $val['acctname'] }}</td>
-                            <td width=100 align="right">
-                                {{ $val['debit'] != 0 ? number_format($val['debit'], 2) : '-' }}
-                            </td>
-                            <td width=100 align="right">
-                                {{ $val['credit'] != 0 ? number_format($val['credit'], 2) : '-' }}
-                            </td>
+
+                                <td width=90 align="left">{{ $val['acctcode'] }}</td>
+                                <td width=230 align="center">{{ $val['acctname'] }}</td>
+                                <td width=100 align="right">
+                                    {{ $val['debit'] != 0 ? number_format($val['debit'], 2) : '-' }}
+                                </td>
+                                <td width=100 align="right">
+                                    {{ $val['credit'] != 0 ? number_format($val['credit'], 2) : '-' }}
+                                </td>
                             </tr>
-
-                            @php $row_color++; @endphp
                         @endforeach
 
                         <tr>

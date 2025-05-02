@@ -956,16 +956,16 @@ class GeneralLedger extends Controller
             return response()->json(['message' => 'No data found...']);
         }
 
-        $cutoffdate = $body[0]['dateFrom'];
-        $cutoffdate2 = $body[0]['dateTo'];
-        $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
+        $cutoffdate = date('Y-m-d', strtotime($body[0]['dateFrom']));
+        $cutoffdate2 = date('Y-m-d', strtotime($body[0]['dateTo']));
+        $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' to ' . $cutoffdate2;
         $header['branch_details'] = $libraries->getBranchDetails($body[0]['brcode']);
-
+        $header['title'] = 'GENERAL LEDGER TRANSACTION';
         $pdf = PDF::loadView('Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html-download', [
             'header' => $header,
             'body' => $body,
             'download' => 'true'
-        ])->setPaper('folio', 'portrait');;
+        ])->setPaper('A4', 'portrait');;
 
         // Return PDF file for download
         return $pdf->stream('general-ledger-transaction.pdf');
@@ -974,7 +974,7 @@ class GeneralLedger extends Controller
     {
         ///Data Row
         $rowData = json_decode($request->input('rowdata'), true);
-
+        $libraries = new LibrariesCtrl();
         $brcode = $request->brcode;
         $refno = $request->refno;
         $refdoc = $request->refdoc;
@@ -985,9 +985,6 @@ class GeneralLedger extends Controller
         $brloc = $pis['BrLoc'];
         $busname = $pis['BusName'];
         $address = $pis['BrAddress'];
-        $logo_img = $pis['logo_img'];
-        $logo_size = $pis['logo_size'];
-
         if ($refdoc == 'VRB') {
             $vpfound = 'no';
             $pdf_file = $brcode . "_dv_" . $refdoc . ".pdf";
@@ -1315,8 +1312,10 @@ class GeneralLedger extends Controller
                 ->where('dvnumber', $dvnumber)
                 ->orderBy('uid')
                 ->get();
+            $header['title'] = 'DISBURSEMENT VOUCHER';
+            $header['branch_details'] = $libraries->getBranchDetails($brcode);
 
-
+            $header['cut_off_date'] = 'Cut-off Date: ' . date('Y-m-d', strtotime($request->refdate));
             $pdf = Pdf::loadView(
                 'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-disbursement-voucher',
                 [
@@ -1325,7 +1324,7 @@ class GeneralLedger extends Controller
                     'details' => $dvDetails,
                     'various' => $various,
                 ]
-            )->setPaper('folio', 'portrait');
+            )->setPaper('A4', 'portrait');
 
             return $pdf->stream($pdf_file);
         }
@@ -1438,7 +1437,7 @@ class GeneralLedger extends Controller
             }
 
             $bookdate = date('d-m-Y', strtotime($jvdvhead['bookdate']));
-            $jvdate = date('d-m-Y', strtotime($jvdvhead['jvdate']));
+            $jvdate = date('Y-m-d', strtotime($jvdvhead['jvdate']));
             $particulars = strtoupper(substr($jvdvhead['particulars'], 0, 1)) . substr($jvdvhead['particulars'], 1);
 
             $dvnumber = trim($jvdvhead['dvnumber']);
@@ -1490,7 +1489,7 @@ class GeneralLedger extends Controller
 
 
             $rowData = [
-                'bookdate' => $bookdate,
+                'bookdate' => date(('Y-m-d'), strtotime($bookdate)),
                 'jvdate' => $jvdate,
                 'particulars' => $particulars,
                 'jvnumber' => $jvnumber,
@@ -1513,7 +1512,10 @@ class GeneralLedger extends Controller
 
                 $header['brloc'] = $brloc;
             }
+            $header['branch_details'] = $libraries->getBranchDetails($brcode);
             $header['address'] = $address;
+            $header['cut_off_date'] = 'Cut-off Date: ' . $jvdate;
+            $header['title'] = 'JOURNAL VOUCHER';
             $pdf = Pdf::loadView(
                 'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-journal-voucher',
                 [
@@ -1521,7 +1523,7 @@ class GeneralLedger extends Controller
                     'data' => $rowData,
                     'body' => $jvdvbody,
                 ]
-            )->setPaper('folio', 'portrait');
+            )->setPaper('A4', 'portrait');
 
             return $pdf->stream($pdf_file);
         }
@@ -1908,18 +1910,21 @@ class GeneralLedger extends Controller
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
         $header['branch_details'] = $libraries->getBranchDetails($BrCode);
 
-        // return ['header' => $header, 'body' => $disarray];
+        $header['print_name'] = 'GENERAL LEDGER TRANSACTIONS';
+        $header['covered_period'] = 'Cut-off Date: ' . $cutoffdate;
+        $header['draft'] = false;
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-main',
             ['header' => $header, 'body' => $disarray]
-        )->setPaper('folio', 'portrait');
+        )->setPaper('A4', 'portrait');
 
         return $pdf->stream('general-ledger_' . $cutoffdate . ".pdf");
     }
 
     public function printBal($brcode, $fromDate)
     {
+        set_time_limit(0);
         $libraries = new LibrariesCtrl();
         $cutoffdate = date('Y-m-d', strtotime($fromDate));
         $cutoffdate2 = Carbon::parse($fromDate)->startOfMonth()->toDateString();
@@ -1967,13 +1972,19 @@ class GeneralLedger extends Controller
                 $disarray[10][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
             }
         }
+        // return $disarray;
         $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
+        $header['title'] = 'GENERAL LEDGER ENTRY FORM';
+
+        $header['print_name'] = 'GENERAL LEDGER ENTRY FORM';
+        $header['covered_period'] = 'Cut-off Date: ' . $cutoffdate;
+        $header['draft'] = false;
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-balance',
             ['header' => $header, 'body' => $disarray]
-        )->setPaper('folio', 'portrait');
+        )->setPaper('A4', 'portrait');
 
         return $pdf->stream('general-ledger_' . $cutoffdate . ".pdf");
     }
@@ -2103,12 +2114,14 @@ class GeneralLedger extends Controller
         $header['dateTo'] = 'Date To: ' . $dateTo;
         $header['unposted'] = $unposted;
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
+        $header['title'] = 'ANNUAL GENERAL LEDGER';
+        $header['cut_off_date'] = 'Cut-off Date: ' . $dateFrom . ' to ' . $dateTo;
         $header['draft'] = '';
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.annual-general-ledger',
             ['header' => $header, 'body' => $disarray]
-        )->setPaper('folio', 'portrait');
+        )->setPaper('A4', 'portrait');
 
         return $pdf->stream('annual-general-ledger-year_' . $request->yearFrom . ".pdf");
     }

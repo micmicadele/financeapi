@@ -6,7 +6,8 @@
                 <div style="font-weight: bold; text-transform: uppercase;">STATEMENT OF CASHFLOW</div>
                 <div style="text-transform: uppercase;">{{ strtoupper(strtolower($header->business_name)) }}</div>
                 <div style="font-style: italic;">
-                    {{ strtoupper(strtolower(date('F Y', strtotime($header->start_period)))) }}</div>
+                    {{ strtoupper(strtolower(date('F Y', strtotime($header->start_period)))) }}
+                </div>
             </td>
         </table>
 
@@ -20,16 +21,14 @@
             <th width="10.7%" style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>As of {{ date('F Y', strtotime($header->prev_end_period)) }}</b>
             </th>
-            <th width="10.7%"
-                style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+            <th width="10.7%" style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>DV</b>
             </th>
             <th width="10.7%"
                 style="border: 1px solid; height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>CRJ</b>
             </th>
-            <th width="10.7%"
-                style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
+            <th width="10.7%" style="border: 1px solid;height:2mm; text-align:center; color:#222222;  font-size: 11px;">
                 <b>CRB</b>
             </th>
             <th width="10.7%"

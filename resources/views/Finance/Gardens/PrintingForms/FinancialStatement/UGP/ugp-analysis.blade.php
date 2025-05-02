@@ -88,7 +88,6 @@
                         <td width='40mm' align="right">{{ $DataValue['UGP'] }}</td>
                     </tr>
 
-
                     @if ($totalRows == $rowcounter)
                         @php
                             $rowcounter++;
@@ -121,7 +120,7 @@
                             <td align="right" colspan="2"><b><i>SUB TOTAL</i></b></td>
                             <td width='30mm' align="right">{{ $Totals[$RowKeys]['CRM'] }} </td>
                             <td width='30mm' align="right"> {{ $Totals[$RowKeys]['PCF'] }}</td>
-                            <td width='30mm'align="right">{{ $Totals[$RowKeys]['NETOFPCF'] }}</td>
+                            <td width='30mm' align="right">{{ $Totals[$RowKeys]['NETOFPCF'] }}</td>
                             <td width='30mm'><span></span></td>
                             <td width='40mm' align="right">{{ $Totals[$RowKeys]['UGP'] }}</td>
                         </tr>

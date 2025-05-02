@@ -61,7 +61,7 @@ function my_number_format($num)
             bottom: -60px;
             left: 0px;
             right: 0px;
-            height: 50px;
+            height: 30px;
         }
 
         .page-number:before {
@@ -96,59 +96,58 @@ function my_number_format($num)
 
     <page backtop='35mm' backbottom='5mm' backleft='1mm' backright='1mm'>
         {{-- subheader --}}
-        <div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
+        <div style='position:absolute; top:5mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
             AREA: <?php echo $exp_header['area_name']; ?> [EXPANSION]
         </div>
 
-        <div style='position:absolute; top:12mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
+        <div style='position:absolute; top:5mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
             <b>OR SOURCE: <?php echo $exp_header['source_name']; ?></b>
         </div>
         {{-- subheader --}}
 
-        <table cellspacing='0' cellpadding='0' border='1'
-            style='font-size:11px; border-style: solid; border-width: thin; border-color: black; top:18mm; position: relative; width:100%; height:8mm;'>
+        <table cellspacing='0' cellpadding='0'
+            style='font-size:11px; top:10mm; position: relative; width:100%; height:8mm;'>
             <tr>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center; border: 1px solid black;">
                     OR Date
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center; border: 1px solid black;">
                     OR No.
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center; border: 1px solid black;">
                     Contract No.
                 </th>
-                <th width='40mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='40mm' style="text-align:center; border: 1px solid black;">
                     Payee
                 </th>
-                <th width='25mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='25mm' style="text-align:center; border: 1px solid black;">
                     Pay For
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center; border: 1px solid black;">
                     Principal
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center; border: 1px solid black;">
                     Interest
                 </th>
-                <th width='25mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='25mm' style="text-align:center; border: 1px solid black;">
                     Acct Code
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center; border: 1px solid black;">
                     Debit
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center; border: 1px solid black;">
                     Credit
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center; border: 1px solid black;">
                     EVAT
                 </th>
             </tr>
 
 
-        </table>
-        {{-- </div> --}}
+            {{-- </table>
 
         <table cellspacing='0' cellpadding='0.75'
-            style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '>
+            style='font-size:11px;  top:10mm; left:0mm; position:relative; width:100%; height:8mm; '> --}}
             @for ($i = 0; $i < count($exp); $i++)
                 @php
                     $value = $exp[$i];
@@ -187,40 +186,40 @@ function my_number_format($num)
                     <td width='20mm' align="center" style="vertical-align: top;">
                         {{ $contnumprint }}
                     </td>
-                    <td width='40mm' align="left" style="vertical-align: top;">
+                    <td width='40mm' align="left" style="vertical-align: top; padding-left: 1mm;">
                         {{ $payee }}
                     </td>
                     <td width='25mm' align="center" style="vertical-align: top;">
                         @foreach ($paytype as $ac)
-                            {{ $ac }} </br>
+                            {{ strtoupper($ac) }} </br>
                         @endforeach
                     </td>
-                    <td width='20mm' align="right" style="vertical-align: top;">
+                    <td width='20mm' align="right" style="vertical-align: top; padding-right: 1mm;">
                         @foreach ($principal as $ac)
                             {{ my_number_format($ac, 2) }} </br>
                         @endforeach
                     </td>
-                    <td width='20mm' align="right" style="vertical-align: top;">
+                    <td width='20mm' align="right" style="vertical-align: top; padding-right: 1mm;">
                         @foreach ($interest as $ac)
                             {{ my_number_format($ac, 2) }} </br>
                         @endforeach
                     </td>
-                    <td width='25mm' align="left" style="vertical-align: top;">
+                    <td width='25mm' align="left" style="vertical-align: top; padding-left: 1mm;">
                         @foreach ($acctcode as $ac)
                             {{ trim($ac) }} </br>
                         @endforeach
                     </td>
-                    <td width='20mm' align="right" style="vertical-align: top;">
+                    <td width='20mm' align="right" style="vertical-align: top; padding-right: 1mm;">
                         @foreach ($debit as $ac)
                             {{ my_number_format($ac) }} </br>
                         @endforeach
                     </td>
-                    <td width='20mm' align="right" style="vertical-align: top;">
+                    <td width='20mm' align="right" style="vertical-align: top; padding-right: 1mm;">
                         @foreach ($credit as $ac)
                             {{ my_number_format($ac) }} </br>
                         @endforeach
                     </td>
-                    <td width='20mm' align="right" style="vertical-align: top;">
+                    <td width='20mm' align="right" style="vertical-align: top; padding-right: 1mm;">
                         {{ my_number_format($evat) }}
                     </td>
                 </tr>
@@ -228,11 +227,7 @@ function my_number_format($num)
                 @if ($i >= $discntr - 1)
                     <tr>
                         <td width='140mm' colspan="11">
-                            <hr
-                                style=" position: relative;
-                border: none;
-                height: 3px;
-                background: black;" />
+                            <hr style=" position: relative; border: none; height: 3px; background: black;" />
                         </td>
                     </tr>
                     <tr style="page-break-after: never;">
@@ -268,37 +263,37 @@ function my_number_format($num)
         <table cellspacing='0' cellpadding='0' border='1'
             style='font-size:11px; border-style: solid; border-width: thin; border-color: black; top:18mm; position: relative; width:100%; height:8mm;'>
             <tr>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center">
                     OR Date
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center">
                     OR No.
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center">
                     Contract No.
                 </th>
-                <th width='40mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='40mm' style="text-align:center">
                     Payee
                 </th>
-                <th width='25mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='25mm' style="text-align:center">
                     Pay For
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center">
                     Principal
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center">
                     Interest
                 </th>
-                <th width='25mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='25mm' style="text-align:center">
                     Acct Code
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center">
                     Debit
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center">
                     Credit
                 </th>
-                <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+                <th width='20mm' style="text-align:center">
                     EVAT
                 </th>
             </tr>

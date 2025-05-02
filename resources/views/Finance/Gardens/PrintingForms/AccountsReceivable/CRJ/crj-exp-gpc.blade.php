@@ -31,68 +31,66 @@
 @endphp
 
 {{-- subheader --}}
-<div style='position:absolute; top:8mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
+<div style='position:absolute; top:5mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
     AREA: <?php echo $exp_header['area_name']; ?> [EXPANSION]
 </div>
-<div style='position:absolute; top:12mm; font-size:11px; left:0mm; text-align:left; width:80mm;'>
+<div style='position:absolute; top:10mm; font-size:11px; left:0mm; text-align:left; width:80mm;'>
     <b>GROSS PROFIT COMPUTATION - LOT</b>
 </div>
 
-<div style='position:absolute; top:12mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
+<div style='position:absolute; top:10mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
     <b>OR SOURCE: <?php echo $exp_header['source_name']; ?></b>
 </div>
 {{-- subheader --}}
 
-<table cellspacing='0' cellpadding='0' border='1'
-    style='font-size:11px; border-style: solid; border-width: thin; border-color: black; top:18mm; position: relative; width:100%; height:8mm;'>
+<table cellspacing='0' cellpadding='0' style='font-size:11px; top:15mm; position: relative; width:100%; height:8mm;'>
     <tr>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             YEAR
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             CASH SALES
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             PCF / VAT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             DEV COST
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             GROSS PROFIT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             DP
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             FP
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             MI
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             TOTAL
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             DISC
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             PCF / VAT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             GPR
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             GROSS PROFIT
         </th>
     </tr>
 
 
-</table>
-{{-- </div> --}}
+    {{-- </table>
 
 <table cellspacing='0' cellpadding='0.75'
-    style='font-size:11px;  top:22mm; left:0mm; position:relative; width:100%; height:8mm; '>
+    style='font-size:11px;  top:22mm; left:0mm; position:relative; width:100%; height:8mm; '> --}}
 
     @php
         $cntr = 0;
@@ -148,40 +146,40 @@
             <td width='20mm' align="center" style="vertical-align: top;">
                 {{ $contyear }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col1) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col2) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col3) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col4) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col5) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col6) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col7) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col9a) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($coldisc) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col8) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col9) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 0.5mm;">
                 {{ my_number_format($col10) }}
             </td>
         </tr>
@@ -243,56 +241,54 @@
 </div>
 {{-- subheader --}}
 
-<table cellspacing='0' cellpadding='0' border='1'
-    style='font-size:11px; border-style: solid; border-width: thin; border-color: black; top:18mm; position: relative; width:100%; height:8mm;'>
+<table cellspacing='0' cellpadding='0' style='font-size:11px; top:18mm; position: relative; width:100%; height:8mm;'>
     <tr>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center; border:1px solid black;">
             YEAR
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             CASH SALES
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             PCF / VAT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             DEV COST
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             GROSS PROFIT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             DP
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             FP
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             MI
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             TOTAL
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             DISC
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             PCF / VAT
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             GPR
         </th>
-        <th width='20mm' style="text-align:center" bgcolor='#C0C0C0'>
+        <th width='20mm' style="text-align:center">
             GROSS PROFIT
         </th>
     </tr>
 
 
-</table>
-{{-- </div> --}}
+    {{-- </table>
 
-<table cellspacing='0' cellpadding='0.75'
-    style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '>
+<table cellspacing='0' cellpadding='0'
+    style='font-size:11px;  top:15mm; left:0mm; position:relative; width:100%; height:8mm; '> --}}
     @endif
     @endforeach
 

@@ -20,15 +20,17 @@ use PHPUnit\Framework\MockObject\Stub\ReturnReference;
 use PHPUnit\Framework\MockObject\Stub\ReturnStub;
 
 
-final class SJPrintingEpiChildCtrl extends Controller
+class SJPrintingEpiChildCtrl extends Controller
 {
 
-    public function SJPrint($date_from, $date_to, $branch_code, $UserID)
+    public function SJPrint($date_from, $date_to, $brcode, $userid)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
 
+        $branch_code = $brcode;
+        $UserID = $userid;
         //declare arrays
         $final_array = array();
         $arrsj = array();
@@ -40,12 +42,12 @@ final class SJPrintingEpiChildCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array)
-        [
-            'title' => 'SALES JOURNAL',
-            'branch_details' => $libraries->getBranchDetails($branch_code),
-            'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
-        ];
+        $header = (array) 
+            [
+                'title' => 'SALES JOURNAL',
+                'branch_details' => $libraries->getBranchDetails($branch_code),
+                'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
+            ];
 
         $remarks = trim($UserID) . " [" . date("mdYHi") . "]";
 
@@ -70,7 +72,6 @@ final class SJPrintingEpiChildCtrl extends Controller
         //-- Cash
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry);
 
-
         //-- Triv
         //-- CASH
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan);
@@ -79,26 +80,25 @@ final class SJPrintingEpiChildCtrl extends Controller
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete');
 
         //-- Complete list triv
-        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete',);
+        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete', );
 
         //-- SJ Entry
-        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry);
+        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $final_array);
         //-- JV Entry
-        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrtrivplan, $arrentry);
-
+        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-        $final_array;
+        // return $final_array;
         // Print
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
+            'Finance.Gardens.PrintingForms.SalesJournal.sales-journal-epi',
             ['header' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'landscape');
+        )->setPaper('letter', 'portrait');
 
         return $pdf->stream('SALES-JOURNAL_EPI_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
-    public function JVEntry($details, $branch_code, $sale_type, $arr_jv, $arrnolots, $arrtrivplan, $arrentry)
+    public function JVEntry($details, $branch_code, $sale_type, $arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$final_array)
     {
 
         $arr_jv[] = ["acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE  EPI CRYPT", "debit" => 0, "credit" => 0];
@@ -137,27 +137,63 @@ final class SJPrintingEpiChildCtrl extends Controller
                 }
             }
         }
-        if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-            $rs = SalesJournalJv::where('brcode', $branch_code)
-                ->where('bookcode', $branch_code)
-                ->where('epi', 1)
-                ->where('date1', $details->date1)
-                ->where('date2', $details->date2)
-                ->first();
 
-            $rs->delete();
-            DB::commit();
+        $totaldebit = 0;
+        $totalcredit = 0;
+        //-- Closing Entry
+
+        foreach ($arr_jv as $row) {
+            $acctcode = $row["acctcode"];
+            $acctname = str_replace("Ñ", "N", utf8_encode($row["acctname"]));
+            $debit = round(floatval($row["debit"]), 2);
+            $credit = round(floatval($row["credit"]), 2);
+
+            $totaldebit += $debit;
+            $totalcredit += $credit;
+
+            $sjentry = (object) [
+                'account_code' => '',
+                'account_name' => '',
+                'cdebit' => 0,
+                'ccredit' => 0,
+            ];
+
+            $cdebit = $debit == 0 ? 0 : round(floatval($debit));
+            $ccredit = $credit == 0 ? 0 : round(floatval($credit));
+
+
+            if ($debit != 0 || $credit != 0) {
+                $sjentry->account_code = $acctcode;
+                $sjentry->account_name = $acctname;
+                $sjentry->cdebit = $cdebit;
+                $sjentry->ccredit = $ccredit;
+
+                $final_array['ACCOUNT']['ENTRY']['']['CLOSING ENTRY'][] = $sjentry;
+            }
+
         }
+        // if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
+        //     $rs = SalesJournalJv::where('brcode', $branch_code)
+        //         ->where('bookcode', $branch_code)
+        //         ->where('epi', 1)
+        //         ->where('date1', $details->date1)
+        //         ->where('date2', $details->date2)
+        //         ->first();
+
+        //     $rs->delete();
+        //     DB::commit();
+        // }
     }
-    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry)
+    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry, &$trivtypes, &$sjentry, &$final_array)
     {
         $sjentry = "";
-        $arrsj = [];
-        $arrsj[] = ["acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE  EPI CRYPT", "debit" => 0, "credit" => 0];
-        $arrsj[] = ["acctcode" => "200 1400", "acctname" => "RESERVE FOR PERPETUAL CARE FUND", "debit" => 0, "credit" => 0];
-        $arrsj[] = ["acctcode" => "400 400-03", "acctname" => "MISCELLANEOUS INCOME - DOCUMENTATION FEE", "debit" => 0, "credit" => 0];
-        $arrsj[] = ["acctcode" => "400 400-33", "acctname" => "MISCELLANEOUS INCOME - CRYPT SALE", "debit" => 0, "credit" => 0];
-        $arrsj[] = ["acctcode" => "200 600-35", "acctname" => "DUE TO ETERNAL PLANS, INC. - CRYPT", "debit" => 0, "credit" => 0];
+        $arrsj = [
+            ["acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE  EPI CRYPT", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 1400", "acctname" => "RESERVE FOR PERPETUAL CARE FUND", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 400-03", "acctname" => "MISCELLANEOUS INCOME - DOCUMENTATION FEE", "debit" => 0, "credit" => 0],
+            ["acctcode" => "400 400-33", "acctname" => "MISCELLANEOUS INCOME - CRYPT SALE", "debit" => 0, "credit" => 0],
+            ["acctcode" => "200 600-35", "acctname" => "DUE TO ETERNAL PLANS, INC. - CRYPT", "debit" => 0, "credit" => 0]
+        ];
 
         foreach ($arrentry as $row) {
             if (trim($row["payfor"]) == "crypt") {
@@ -218,18 +254,18 @@ final class SJPrintingEpiChildCtrl extends Controller
                 ->where('date2', $details->end_month)
                 ->where('posted', 1)
                 ->first();
-            if (empty($rs)) {
-                $rs = SalesJournalEntry::where('brcode', $branch_code)
-                    ->where('bookcode', $branch_code)
-                    ->where('epi', 1)
-                    ->where('date1', $details->beg_month)
-                    ->where('date2', $details->end_month)
-                    ->where('posted', 0)
-                    ->first();
-                if ($rs) {
-                    $rs->delete();
-                }
-            }
+            // if (empty($rs)) {
+            //     $rs = SalesJournalEntry::where('brcode', $branch_code)
+            //         ->where('bookcode', $branch_code)
+            //         ->where('epi', 1)
+            //         ->where('date1', $details->beg_month)
+            //         ->where('date2', $details->end_month)
+            //         ->where('posted', 0)
+            //         ->first();
+            //     if ($rs) {
+            //         $rs->delete();
+            //     }
+            // }
         }
         foreach ($arrsj as $row) {
             $acctcode = $row["acctcode"];
@@ -239,10 +275,32 @@ final class SJPrintingEpiChildCtrl extends Controller
 
             $totaldebit += $debit;
             $totalcredit += $credit;
+
+            $sjentry = (object) [
+                'account_code' => '',
+                'account_name' => '',
+                'cdebit' => 0,
+                'ccredit' => 0,
+            ];
+
+
+            $cdebit = $debit == 0 ? 0 : round(floatval($debit));
+            $ccredit = $credit == 0 ? 0 : round(floatval($credit));
+
+            if ($debit != 0 || $credit != 0) {
+                $sjentry->account_code = $acctcode;
+                $sjentry->account_name = $acctname;
+                $sjentry->cdebit = $cdebit;
+                $sjentry->ccredit = $ccredit;
+
+                $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
+            }
+
             if ($debit == 0) {
                 $cdebit = "";
-            } else
+            } else {
                 $cdebit = number_format($debit, 2);
+            }
 
             if ($credit == 0) {
                 $ccredit = "";
@@ -286,7 +344,6 @@ final class SJPrintingEpiChildCtrl extends Controller
             $inst_total_contrec = 0;
             $inst_total_sales = 0;
             $trivtypes = "";
-
 
             $triv_data = $this->getLotsTriv($details, $branch_code, $sale_type);
 
@@ -387,7 +444,6 @@ final class SJPrintingEpiChildCtrl extends Controller
         $sj_lot = SalesJournalLot::pluck('headuid')
             ->toArray();
 
-
         $chunkSize = 2000;
         $chunks = array_chunk($sj_lot, $chunkSize);
 
@@ -423,7 +479,6 @@ final class SJPrintingEpiChildCtrl extends Controller
                 $chunkSize = 2000;
                 $chunks = array_chunk($sj_lot, $chunkSize);
                 $results = collect();
-
 
                 if ($array_key !== 'COMPLETE') {
                     foreach ($chunks as $chunk) {
@@ -474,7 +529,15 @@ final class SJPrintingEpiChildCtrl extends Controller
                 if ($array_key != 'COMPLETE') {
                     $devcost = 0;
                 }
+                $rsbrname = areaGPR::leftJoin('fin_tbl_orsource', 'fin_tbl_areagpr.bookcode', '=', 'fin_tbl_orsource.sourcecode')
+                    ->where('bookcode', '=', $branch_code)
+                    ->where('areaid', $area_id)
+                    ->select('sourcename', 'sourcecode')
+                    ->first();
 
+                $brname = $rsbrname->sourcename;
+                $bookcode = $rsbrname->sourcecode;
+                $rsbrname = '';
                 $rslot = $this->checkRsLot($branch_code, $details, $area_id, $sale_type, $array_key);
 
                 if (!empty($rslot)) {
@@ -487,6 +550,10 @@ final class SJPrintingEpiChildCtrl extends Controller
                         $previous_lots = $data->prevlots == 0 ? '' : $data->prevlots;
                         $previous_contract_price = $data->prevcp == 0 ? '' : $data->prevcp;
                         $remarks = '';
+                        $branch = LBBranch::select('BrLoc')
+                            ->where('BrCode', '=', $branch_code)
+                            ->first();
+                        $br_name = trim($branch->BrLoc);
 
                         $base_array = (object) [
                             'contract_date' => $contract_date,
@@ -502,7 +569,7 @@ final class SJPrintingEpiChildCtrl extends Controller
                         ];
 
                         if ($buyer == 'CANCELLED') {
-                            $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                            $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                             continue;
                         }
 
@@ -522,13 +589,13 @@ final class SJPrintingEpiChildCtrl extends Controller
                                 $base_array->lot_price = $apprinc;
                                 $base_array->remarks = $transaction_type;
 
-                                $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                                $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                             }
                             if ($transaction_type == "TRANSFER" || $transaction_type == "DOWNGRADE" || $transaction_type == "REINSTATE" || $transaction_type == "REINSTATEMENT") {
                                 //change remarks
                                 $base_array->remarks = $transaction_type;
 
-                                $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                                $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                             }
                         }
 
@@ -563,7 +630,7 @@ final class SJPrintingEpiChildCtrl extends Controller
                         $base_array->lot_price = $contract_price;
                         $base_array->doc_fee = $document_fee;
                         $base_array->buyer = $buyer;
-                        $base_array->category = $newcategory;
+                        $base_array->category = $rscategory;
                         $base_array->pcf = $perpetual_care_fee;
                         $base_array->sales = $new_sales;
                         $base_array->inst_area_misc = $new_miscincome;
@@ -577,7 +644,7 @@ final class SJPrintingEpiChildCtrl extends Controller
                         $inst_total_sales += $new_sales;
 
                         $rsdetails = null;
-                        $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                        $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                     }
                 }
                 if ($array_key != "COMPLETE") {
@@ -589,7 +656,7 @@ final class SJPrintingEpiChildCtrl extends Controller
             }
         }
     }
-    public function getLotDetails($area_id, $head_uid, $sale_type, $array_key,)
+    public function getLotDetails($area_id, $head_uid, $sale_type, $array_key, )
     {
         $lot_data = [];
         if ($array_key != 'COMPLETE') {

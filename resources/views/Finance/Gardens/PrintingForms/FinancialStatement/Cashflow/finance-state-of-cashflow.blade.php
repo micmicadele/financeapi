@@ -156,6 +156,9 @@ $page_count = 1;
 
                                     if (strlen($value['account_name']) > 41) {
                                         $row_count += 2;
+                                        if (strlen($value['account_name']) >= 50) {
+                                            $row_count += 1;
+                                        }
                                     } else {
                                         $row_count++;
                                     }
@@ -256,6 +259,7 @@ $page_count = 1;
 
                         <td width="10.7%"
                             style="text-align:right; font-size: 10px; font-weight:bold; margin-top:0mm; margin-bottom:0mm;">
+                            c
                             {{ $total_prev + $total_current == 0 ? '-' : formatNumber($total_prev + $total_current) }}
                         </td>
                     </tr>
