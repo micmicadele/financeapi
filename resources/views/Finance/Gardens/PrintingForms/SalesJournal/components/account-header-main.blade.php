@@ -3,7 +3,7 @@
 
     <div style="position:absolute; width:100%; left:0mm; top: 5mm; height:7mm; font-size:12px;">
         <table width="100%" cellspacing='0' style=' border-top-style:none;'>
-            <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
+            <div style="font-weight: bold; text-transform: uppercase;">{{ strtoupper($header['title']) }}</div>
         </table>
 
         <table width="100%" cellspacing='0' border='1' bordercolor='#333333' style='border-top-style:none'>

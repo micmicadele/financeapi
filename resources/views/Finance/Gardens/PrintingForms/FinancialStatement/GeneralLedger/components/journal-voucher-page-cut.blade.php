@@ -5,7 +5,7 @@
 <div style="page-break-after: always; "></div>
 <div style=" position:absolute; width:100%; height:6mm; top: -15mm">
     <header>
-        <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
+        <div style="font-weight: bold; text-transform: uppercase;">{{ strtoupper($header['title']) }}</div>
     </header>
     <table border='1' style='font-size:12px; color:#222;'>
         <tr>

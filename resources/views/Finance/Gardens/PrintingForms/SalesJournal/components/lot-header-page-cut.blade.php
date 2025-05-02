@@ -1,6 +1,6 @@
 <div style="page-break-after: always; "></div>
 <header class="cut-header">
-    <div style="font-weight: bold; text-transform: uppercase;">{{ $header['title'] }}</div>
+    <div style="font-weight: bold; text-transform: uppercase;">{{ strtoupper($header['title']) }}</div>
 </header>
 
 <div style=" position:relative; width:100%; left:0mm; top:29px; height:7mm; font-size:11px;">
