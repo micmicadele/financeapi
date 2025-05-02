@@ -1,7 +1,9 @@
 @php
 
     if (isset($footer_details)) {
-        $is_draft = $footer_details['draft'] ? $footer_details['draft'] . date('j-F Y h:i a') : '';
+        $is_draft = $footer_details['draft']
+            ? $footer_details['draft'] . date('j-F Y h:i a')
+            : 'Run Date: ' . date('j-F Y h:i a');
         $print_name = $footer_details['print_name'];
         $covered_period = $footer_details['covered_period'];
         $content = 'Finance v2 | ' . $is_draft . ' | ' . $print_name . ' | ' . $covered_period;

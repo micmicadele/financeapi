@@ -160,7 +160,7 @@ class OutstandingBalanceCtrl extends Controller
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.outstanding-balance.outstanding-balance',
             ['header' => $header, 'body' => $body]
-        )->setPaper('a4', 'portrait');
+        )->setPaper('letter', 'portrait');
 
         return $pdf->stream('outstanding-balance_' . $brcode . '_' . $acctcode . '_' . $date_periods->end_period . ".pdf");
     }
