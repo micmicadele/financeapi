@@ -50,8 +50,48 @@
             'header' => $header,
         ])
 
+<table cellspacing='0' cellpadding='0' style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222; border-collapse: collapse;" border='1'>
+
+    <tr>
+        <th rowspan='2' width='180' height='20' style="text-align:center; vertical-align:middle;">CONTRACT NUMBER</th>
+        <th colspan='2' width='180' height='20' style="text-align:center; vertical-align:middle;">SL</th>
+        <th colspan='2' width='180' height='20' style="text-align:center; vertical-align:middle;">CRM</th>
+        <th colspan='2' width='180' height='20' style="text-align:center; vertical-align:middle;">DIFFERENCE</th>
+    </tr>
+    <tr>
+        <th width='68' height='16' style="text-align:center; vertical-align:middle;">LOT / EPI</th>
+        <th width='68' height='16' style="text-align:center; vertical-align:middle;">PLAN</th>
+        <th width='68' height='16' style="text-align:center; vertical-align:middle;">LOT / EPI</th>
+        <th width='68' height='16' style="text-align:center; vertical-align:middle;">PLAN</th>
+        <th width='68' height='16' style="text-align:center; vertical-align:middle;">LOT / EPI</th>
+        <th width='68' height='16' style="text-align:center; vertical-align:middle;">PLAN</th>
+    </tr>
+        @foreach ($arrsl as $row)
+        <tr>
+            @php
+                $contno = $row["contno"];
+                $RunBal = $row["RunBal"];
+                $RunBalTriv = $row["RunBalTriv"];
+                $EndBal = $row["EndBal"];
+                $TrivEndBal = $row["TrivEndBal"];
+                $difflot = $row["difflot"];
+                $diffplan = $row["diffplan"];
+            @endphp
+            <td width=88 align='left'>{{ $contno }}</td>
+            <td width=88 align='right'>{{ number_format($RunBal, 2) }}</td>
+            <td width=88 align='right'>{{ number_format($RunBalTriv, 2) }}</td>
+            <td width=88 align='right'>{{ number_format($EndBal, 2) }}</td>
+            <td width=88 align='right'>{{ number_format($TrivEndBal, 2) }}</td>
+            <td width=88 align='right'><b>{{ number_format($difflot, 2) }}</b></td>
+            <td width=88 align='right'><b>{{ number_format($diffplan, 2) }}</b></td>
+        </tr>
+        @endforeach
+
+</table>
+
+
         <table
-            style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:15mm; color:#222; border:none; border-collapse:collapse;">
+            style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222; border:none; border-collapse:collapse;">
 
             @php
                 $parts = explode(':', $crjchk);

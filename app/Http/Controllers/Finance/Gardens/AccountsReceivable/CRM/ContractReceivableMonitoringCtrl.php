@@ -3598,6 +3598,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         $arrsl = array();
         $arrcrj = array();
         $foundrecord = 0;
+        $crjchkExist = false;
 
         if ($disyear < 2020) {
             return response()->json(['message' => 'Please selecct year above 2019!'], 400);
@@ -3646,8 +3647,9 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->whereDate('DateTo', '<=', $to)
                     ->orderBy('UniqueId', 'DESC')
                     ->first();
-
+                // return $result;
                 if ($result) {
+
                     // return $result;
                     $EndBal = round(floatval($result->EndBal), 2) + round(floatval($result->EpiEndBal), 2);
                     $TrivEndBal = round(floatval($result->TrivEndBal), 2);
@@ -3743,6 +3745,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                     ->orderByDesc('UniqueId')
                     ->first();
 
+
                 $tsl = ($cancel) ? 0 : $tsl;
 
                 if ($tsl != $tcrm) {
@@ -3770,6 +3773,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         if (($tdifflot + $tdiffplan) == 0) {
             $foundrecord = 0;
         }
+
         //- COMPARING OF CRM AND CRJ
         $cashTotal = CRJHead::leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', '=', 'fin_tbl_crjlot.headuid')
             ->where('fin_tbl_crjhead.brcode', $brcode)
@@ -3859,14 +3863,12 @@ class ContractReceivableMonitoringCtrl extends Controller
             }
         }
 
+
         if ($foundrecord <= 0) {
-            if ($tcrj == $tcrj1) {
-                $crjchkExist = true;
-            }
-        } else {
-            //show this on prinint @kerbs
-            $crjchkExist = true;
+            return response()->json(['message' => 'No record found!'], 400);
         }
+
+        // return $arrsl;
 
         $header['draft'] = $draft;
         $header['title'] = 'CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER';
@@ -3878,7 +3880,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.CRM.CRMPrint4.crm-print-4',
-            ['header' => $header, 'crjchk' => $crjchkExist == true ? $crjchk : '', 'arrsl' => $arrsl, 'footer_details' => $footer_details]
+            ['header' => $header, 'crjchk' => $crjchk, 'arrsl' => $arrsl, 'footer_details' => $footer_details]
         )->setPaper('letter', 'landscape');
         return $pdf->stream($pdfile);
     }

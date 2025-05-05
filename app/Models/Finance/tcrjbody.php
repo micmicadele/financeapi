@@ -9,7 +9,7 @@ class tCrjBody extends Model
 {
     use HasFactory;
     protected $table = 'tcrjbody';
-    protected $connection = 'tfinance';
+    protected $connection = 'sqlsrv';
 
     public $timestamps = false;
 }
