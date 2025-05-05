@@ -1013,10 +1013,14 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         //fetching crm data
         $filledData = $this->getCRM($brcode, $from, $to, $previousdate1, $brcode1);
-        $arrayData = array_merge($arrayData, $this->mergeData($filledData));
 
+        return $filledData;
+        $arrayData = array_merge($arrayData, $this->mergeData($filledData));
+        // return count($arrayData);
         //fetching sj data
         $filledData = $this->getSJHead($brcode, $from, $to, $brcode1, $arrayData);
+
+
         if (count($filledData) == 0) {
             return response(['message' => 'No SJ data found!'], 400);
         }
@@ -1862,7 +1866,7 @@ class ContractReceivableMonitoringCtrl extends Controller
         unset($array);
 
 
-        // return $arrayData;
+        // return count($arrayData);
         //-- Saving Extracted Record
         foreach ($arrayData as $row) {
             $xBrCode = $row["BrCode"];
