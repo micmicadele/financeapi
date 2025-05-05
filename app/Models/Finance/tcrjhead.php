@@ -11,7 +11,7 @@ class tCrjHead extends Model
 
     protected $table = 'tcrjhead';
 
-    protected $connection = 'tfinance';
+    protected $connection = 'sqlsrv';
 
     public $timestamps = false;
 }
