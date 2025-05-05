@@ -36,6 +36,7 @@
         .page-break {
             page-break-after: always;
         }
+
         body {
             margin-bottom: 15mm;
         }
@@ -43,55 +44,62 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_remarks' => ''])
+    @include('Finance.components.page-footer', [
+        'footer_details' => [
+            'print_name' => 'Annual General Ledger',
+            'covered_period' => strtoupper($header['cut_off_date']),
+            'draft' => false,
+        ],
+    ]);
+
     <page backtop="50mm" height="8" backbottom="5mm" height="8" backleft="1mm" height="8" backright="1mm"
         height="8">
 
         @php
-$tdebit = 0;
-$tcredit = 0;
-$row_count = 0;
-$total_count = count($body);
-$is_first_page = true;
+            $tdebit = 0;
+            $tcredit = 0;
+            $row_count = 0;
+            $total_count = count($body);
+            $is_first_page = true;
         @endphp
 
-            @include(
-    'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.annual-gl-header-main',
-    [
-        'header' => $header,
-        'first' => $is_first_page,
-    ]
-)
+        @include(
+            'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.annual-gl-header-main',
+            [
+                'header' => $header,
+                'first' => $is_first_page,
+            ]
+        )
         <table style="font-size:11px; position:relative; width:80%; height:7mm; top:23mm;">
             @if (count($body) > 0)
                 @php
-    $cntr = 1;
-    $tdebit = 0;
-    $tcredit = 0;
-    $row_count = 0;
-    $total_count = 0;
+                    $cntr = 1;
+                    $tdebit = 0;
+                    $tcredit = 0;
+                    $row_count = 0;
+                    $total_count = 0;
                 @endphp
 
                 @for ($i = 1; $i < 11; $i++)
                     @php
-        $subdebit = 0;
-        $subcredit = 0;
-        $y = 0;
+                        $subdebit = 0;
+                        $subcredit = 0;
+                        $y = 0;
 
-        /// Count Transactions length
-        $filteredTransactions = array_filter($body[$i], function ($transaction) {
-            $debit = $transaction['debit'] ?? 0;
-            $credit = $transaction['credit'] ?? 0;
-            return $debit != 0 || $credit != 0;
-        });
-        $transactionCount = count($filteredTransactions);
+                        /// Count Transactions length
+                        $filteredTransactions = array_filter($body[$i], function ($transaction) {
+                            $debit = $transaction['debit'] ?? 0;
+                            $credit = $transaction['credit'] ?? 0;
+                            return $debit != 0 || $credit != 0;
+                        });
+                        $transactionCount = count($filteredTransactions);
                     @endphp
 
                     @foreach ($body[$i] as $transaction)
                         @php
-            $debit = $transaction['debit'] ?? 0;
-            $credit = $transaction['credit'] ?? 0;
-            $x = floatval($debit + $credit);
+                            $debit = $transaction['debit'] ?? 0;
+                            $credit = $transaction['credit'] ?? 0;
+                            $x = floatval($debit + $credit);
                         @endphp
 
                         @if ($x != 0)
@@ -109,46 +117,47 @@ $is_first_page = true;
                                 </tr>
                             </tbody>
                             @php
-                $subdebit += $debit;
-                $subcredit += $credit;
-                $y += $x;
-                $cntr++;
-                $row_count++;
+                                $subdebit += $debit;
+                                $subcredit += $credit;
+                                $y += $x;
+                                $cntr++;
+                                $row_count++;
 
-                $acctname = $transaction['acctname'] ?? '';
-                $extraRows = strlen($acctname) > 55 ? 1 : 0;
-                $row_count += $extraRows;
+                                $acctname = $transaction['acctname'] ?? '';
+                                $extraRows = strlen($acctname) >= 55 ? 1 : 0;
+                                $row_count += $extraRows;
                             @endphp
                         @endif
 
-                        @if ($row_count >= 50 && $row_count != 50)
-
+                        @if ($row_count >= 48 && $row_count != 48)
                             @include(
-                    'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
-                    ['header' => $header, 'transaction' => $transactionCount]
-                )
+                                'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
+                                ['header' => $header, 'transaction' => $transactionCount]
+                            )
                             @php $row_count = 1; @endphp
                         @endif
                     @endforeach
                     <tr>
                         <td colspan="2">&nbsp;</td>
                         <td align="right"><b>Sub Total:</b></td>
-                        <td align="right" style='border-top: solid black 1px'><b>{{ number_format($subdebit, 2) }}</b></td>
-                        <td align="right" style='border-top: solid black 1px'<b>{{ number_format($subcredit, 2) }}</b></td>
+                        <td align="right" style='border-top: solid black 1px'><b>{{ number_format($subdebit, 2) }}</b>
+                        </td>
+                        <td align="right" style='border-top: solid black 1px'<b>{{ number_format($subcredit, 2) }}</b>
+                        </td>
                         @if ($row_count > 48 && $total_count)
                             @include(
-                'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
-                ['header' => $header, 'transaction' => $transactionCount]
-            )
+                                'Finance.Gardens.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-balance-page-cut',
+                                ['header' => $header, 'transaction' => $transactionCount]
+                            )
                             @php
-            $row_count += 1;
+                                $row_count += 1;
                             @endphp
                         @endif
                     </tr>
                     @php
-        $tdebit += $subdebit;
-        $tcredit += $subcredit;
-        $row_count += 1;
+                        $tdebit += $subdebit;
+                        $tcredit += $subcredit;
+                        $row_count += 1;
                     @endphp
                 @endfor
             @endif
@@ -161,8 +170,8 @@ $is_first_page = true;
             </tr>
         </table>
         @php
-$row_count = 1;
-$is_first_page = false;
+            $row_count = 1;
+            $is_first_page = false;
         @endphp
     </page>
 </body>
