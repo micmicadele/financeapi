@@ -119,8 +119,8 @@ class WorkingPaperCtrl extends Controller
 
         $header = (object) [
             'branch_code' => trim($brcode),
-            'branch_location' => $branch_details->BrLoc,
-            'branch_address' => $branch_details->BrAddress,
+            'branch_location' => trim($branch_details->BusName),
+            'branch_address' => trim($branch_details->BrAddress),
             'acctcode' => trim($acctcode),
             'account_name' => trim($account_details->acctname ? $account_details->acctname : ''),
             'cutoff' => $date_periods->end_period,

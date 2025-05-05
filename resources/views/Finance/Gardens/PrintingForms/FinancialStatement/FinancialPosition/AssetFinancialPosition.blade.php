@@ -31,7 +31,7 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => null])
+    @include('Finance.components.page-footer', ['footer_details' => $header])
     @include('Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.components.asset-header')
 
     @php

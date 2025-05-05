@@ -88,7 +88,7 @@ class SJPrinting2Ctrl extends Controller
 
         //-- JV Entry
         $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
-
+        // return $final_array;
         //return $final_array;
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);

@@ -9,6 +9,5 @@ class Source extends Model
 {
     use HasFactory;
     protected $table = "tSource";
-    protected $connection = 'sqlsrv';
-
+    protected $connection = 'tfinance';
 }

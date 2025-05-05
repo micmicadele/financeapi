@@ -10,6 +10,7 @@ class Users extends Model
     use HasFactory;
     protected $connection = 'tfinance';
     protected $table = "users";
+    protected $primaryKey = 'EmpId';
     public $fillable = [
         'EmpId',
         'first_name',

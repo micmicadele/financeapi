@@ -990,7 +990,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
-            'covered_period' => $date_display1 . ' to ' . $date_display2,
+            'covered_period' => $date_display1 . ' - ' . $date_display2,
             'branch_details' => $branch_details['BrLoc'],
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
@@ -1367,7 +1367,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
-            'covered_period' => $date_display1 . ' to ' . $date_display2,
+            'covered_period' => $date_display1 . ' - ' . $date_display2,
             'branch_details' => $branch_details['BrLoc'],
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
@@ -1610,7 +1610,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
-            'covered_period' => $date_display1 . ' to ' . $date_display2,
+            'covered_period' => $date_display1 . ' - ' . $date_display2,
             'branch_details' => $branch_details['BrLoc'],
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft
@@ -1854,7 +1854,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'print_name' => 'FINANCIAL POSITION',
             'start_period' => $date_display1,
             'end_period' => $date_display2,
-            'covered_period' => $date_display1 . ' to ' . $date_display2,
+            'covered_period' => $date_display1 . ' - ' . $date_display2,
             'branch_details' => $branch_details['BrLoc'],
             'period_covered' => date('F', strtotime($start_period)),
             'draft' => $draft

@@ -6,6 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>General Ledger</title>
     <style>
+        @page {
+            margin: 30px 25px;
+        }
+
         body {
             font-family: Arial, sans-serif;
             margin: 20px;
@@ -69,19 +73,18 @@
             text-align: center;
         }
 
-        @media print {
-            body {
-                margin: 0;
-            }
-
-            .page-break {
-                display: block;
-            }
+        footer {
+            position: fixed;
+            bottom: 0mm;
+            left: 10px;
+            right: 10px;
+            height: 50px;
         }
     </style>
 </head>
 
 <body>
+    @include('Finance.components.page-footer', ['footer_remarks' => ''])
     <button type="button" class="back-button" onclick="window.history.back()"
         style="border: none; background: none; color: #007bff; cursor: pointer;">
         Back to Main
@@ -180,18 +183,6 @@
 
         </tbody>
     </table>
-    <footer>
-        <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
-            <tr>
-                <td style='text-align: left; width: 50%; font-size:9px;'>
-                    <b>{{ date('j-F Y h:i a') }}</b>
-                </td>
-                <td style="text-align: right; width: 50%; font-size:9px;">
-                    <strong class="page-number"></strong>
-                </td>
-            </tr>
-        </table>
-    </footer>
 </body>
 
 </html>

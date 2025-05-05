@@ -99,6 +99,24 @@ class UsersController extends Controller
             ]
         );
 
+        $users_info = Employee::select('tEmployee.Fname', 'tEmployee.Mname', 'tEmployee.Lname', 'tEmployee.Suffix', 'lbBranch.BrCode')
+            ->leftJoin('lbBranch', 'tEmployee.Division', '=', 'lbBranch.BrLoc')
+            ->where('tEmployee.EmpID', '=', $request->Employee)
+            ->first();
+
+        Users::updateOrCreate(
+            ['EmpId' => $request->Employee],
+            [
+                'brcode' => $users_info?->BrCode,
+                'first_name' => $users_info?->Fname,
+                'middle_name' => $users_info?->Mname,
+                'last_name' => $users_info?->Lname,
+                'suffix' => $users_info?->Suffix,
+                'role' => 'finance',
+                'status' => 1
+            ]
+        );
+
         HoAcct::where('empid', '=', $request->Employee)->delete();
 
         foreach ($request->branches as $branch) {

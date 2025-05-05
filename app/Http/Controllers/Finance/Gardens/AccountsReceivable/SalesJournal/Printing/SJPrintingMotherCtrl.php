@@ -520,7 +520,7 @@ class SJPrintingMotherCtrl extends Controller
                     'ccredit' => $ccredit,
                 ];
 
-                $final_array['ACCOUNT']['']['']['CLOSING ENTRY'][] = $base_array;
+                $final_array['ACCOUNT']['ENTRY']['']['CLOSING ENTRY'][] = $base_array;
             }
         }
     }

@@ -437,11 +437,11 @@ class ForwardedBalanceCtrl extends Controller
 
         $head = (object) [
             'branch_code' => trim($brcode),
-            'branch_location' => $branch_details->BrLoc,
+            'branch_location' => $branch_details->BusName,
             'branch_address' => $branch_details->BrAddress,
             'employee_name' => $employee_details->disname,
             'acctcode' => trim($acctcode),
-            'account_name' => trim($account_details->acctname),
+            'account_name' => trim($account_details?->acctname),
             'tin_number' => $tin_number,
             'employee_id' => $employee_id,
             'cutoff' => $period,

@@ -1,12 +1,10 @@
-</table>
-
-<div style="page-break-after: always; "></div>
+<!-- <div style="page-break-after: always; "></div>
 <div style=" position:absolute; width:100%; height:6mm; top: -15mm">
     <table border='1' style='font-size:9px; color:#222;'>
         <tr>
             <td colspan="4" class="no-border">
                 <table
-                    style="font-size:11px; position:absolute; top: 38mm; height:70mm; left:0mm; color:#222; width: 100%; border-collapse: collapse; ">
+                    style="font-size:11px; position:relative; top: 60mm; height:70mm; left:0mm; color:#222; width: 100%; border-collapse: collapse; ">
                     <tr>
                         <th style="text-align: left; border: none; border-bottom: 1px solid #ccc;">
                             <strong>No. {{ $data['dvnumber'] }}</strong>
@@ -42,4 +40,4 @@
             </td>
         </tr>
     </table>
-</div>
+</div> -->

@@ -2967,8 +2967,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $header['branch_details'] = $libraries->getBranchDetails($brcode)->BrLoc;
         //-- Prepared by
-        $header['employee_details'] = $libraries->getEmployee($empid);
-
+        $header['employee_details'] = $libraries->getEmployee($empid)->getData();
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
 
@@ -4406,7 +4405,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
         $header['branch_details'] = $libraries->getBranchDetails($brcode);
         //-- Prepared by
-        $header['employee_details'] = $libraries->getEmployee($empid);
+        $header['employee_details'] = $libraries->getEmployee($empid)->getData();
 
         $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
         $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
@@ -5093,19 +5092,16 @@ class ContractReceivableMonitoringCtrl extends Controller
             return response()->json(['message' => 'No record found!'], 400);
         }
 
-        //-- To be printed
-        // return  ['areaarray' => $areaarray, 'myarray' => $myarray,];
         $header['draft'] = $draft;
         $header['title'] = 'CONTRACT RECEIVABLE MONITORING - EPI';
         $header['draft'] = $draft;
         $header['footer_details']['draft'] = $footerremarks;
-        $header['footer_details']['print_name'] = '';
-        $header['footer_details']['covered_period'] = '';
+        $header['footer_details']['print_name'] = 'CONTRACT RECEIVABLE MONITORING - EPI';
+        $header['footer_details']['covered_period'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
 
         $footer_details['draft'] = $footerremarks;
         $footer_details['print_name'] = '';
         $footer_details['covered_period'] = '';
-
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.CRM.CRMEPI.crm-epi',

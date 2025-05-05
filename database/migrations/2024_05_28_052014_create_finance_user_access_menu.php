@@ -12,14 +12,15 @@ return new class extends Migration
     public function up(): void
     {
         // PABAGO NALANG PAR - KERBS
-        Schema::create('finance_user_access_menu', function (Blueprint $table) {
-            $table->integer('empid');
-            $table->string('menu_id');
-            $table->string('access_level')->nullable();
-            $table->string('modified_by')->nullable();
-            $table->string('created_at')->nullable();
-            $table->string('updated_at')->nullable();
-        });
+        Schema::connection('tfinance')
+            ->create('finance_user_access_menu', function (Blueprint $table) {
+                $table->integer('emp_id');
+                $table->string('menu_id');
+                $table->string('access_level')->nullable();
+                $table->string('modified_by')->nullable();
+                $table->string('created_at')->nullable();
+                $table->string('updated_at')->nullable();
+            });
     }
 
     /**

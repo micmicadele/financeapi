@@ -117,10 +117,10 @@
 
     <page backtop="50mm" backbottom="5mm" backleft="1mm" backright="1mm">
         @php
-$total_debit = 0;
-$total_credit = 0;
-$row_count = 0;
-$var_total = 0;
+            $total_debit = 0;
+            $total_credit = 0;
+            $row_count = 0;
+            $var_total = 0;
         @endphp
         <table style="font-size:12px; position:relative; width:100%; left:0mm; top:15mm; color:#222;">
             <tr>
@@ -129,18 +129,20 @@ $var_total = 0;
                 <th style="text-align: center; border: solid black 1px; width: 25mm;">Debit</th>
                 <th style="text-align: center; border: solid black 1px; width: 25mm;">Credit</th>
             </tr>
-            @foreach($details as $row)
-                        <tr>
-                            <td>{{ $row['acctcode'] ?? '-' }}</td>
-                            <td colspan="2">{{ $row['acctname'] ?? '-' }}</td>
-                            <td style="text-align: right;">{{ isset($row['debit']) ? number_format($row['debit'], 2) : '-' }}</td>
-                            <td style="text-align: right;">{{ isset($row['credit']) ? number_format($row['credit'], 2) : '-' }}</td>
-                        </tr>
-                        @php
-    $total_debit += $row['debit'] ?? 0;
-    $total_credit += $row['credit'] ?? 0;
-    $row_count += 1;
-                        @endphp
+            @foreach ($details as $row)
+                <tr>
+                    <td>{{ $row['acctcode'] ?? '-' }}</td>
+                    <td colspan="2">{{ $row['acctname'] ?? '-' }}</td>
+                    <td style="text-align: right;">{{ isset($row['debit']) ? number_format($row['debit'], 2) : '-' }}
+                    </td>
+                    <td style="text-align: right;">{{ isset($row['credit']) ? number_format($row['credit'], 2) : '-' }}
+                    </td>
+                </tr>
+                @php
+                    $total_debit += $row['debit'] ?? 0;
+                    $total_credit += $row['credit'] ?? 0;
+                    $row_count += 1;
+                @endphp
             @endforeach
             <!-- Total Row after all the data rows -->
             <tfoot>
@@ -153,7 +155,10 @@ $var_total = 0;
                     </td>
                 </tr>
 
-                @include('Finance.PrintingForms.FinancialStatement.GeneralLedger.components.disbursement-voucher-page-cut', ['header' => $header])
+                @include(
+                    'Finance.PrintingForms.FinancialStatement.GeneralLedger.components.disbursement-voucher-page-cut',
+                    ['header' => $header]
+                )
             </tfoot>
         </table>
 
@@ -161,34 +166,35 @@ $var_total = 0;
         <div class="payment-received">
             <table style="border-collapse: collapse; width: 100%;">
                 @if (count($various) > 0 && count($various) < 11)
-                            <tr style="border: none;">
-                                <th colspan='2' style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;">
-                                    <b>NAME ON CHECK</b>
-                                </th>
-                                <th style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;">
-                                    <b>TIN</b>
-                                </th>
-                                <th style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;">
-                                    <b>AMOUNT</b>
-                                </th>
-                            </tr>
-                            @foreach ($various as $row)
-                                        <tr>
-                                            <td colspan='2' style="border: none;">{{ $row['payee'] }}</td>
-                                            <td style="border: none; text-align: center;">{{ $row['tin'] }}</td>
-                                            <td style="border: none; text-align: right;">{{ number_format($row['amount'], 2) }}</td>
-                                        </tr>
-                                        @php
-        $var_total += $row['amount'] ?? 0;
-                                        @endphp
-                            @endforeach
-                            <tr>
-                                <td colspan='4' style='text-align: right; border: none;'>
-                                    <b>Total: {{ number_format($var_total) }}</b>
-                                </td>
-                            </tr>
+                    <tr style="border: none;">
+                        <th colspan='2'
+                            style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;">
+                            <b>NAME ON CHECK</b>
+                        </th>
+                        <th style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;">
+                            <b>TIN</b>
+                        </th>
+                        <th style="border: 1px solid #ffffff; text-align: center; background-color: #cccccc;">
+                            <b>AMOUNT</b>
+                        </th>
+                    </tr>
+                    @foreach ($various as $row)
+                        <tr>
+                            <td colspan='2' style="border: none;">{{ $row['payee'] }}</td>
+                            <td style="border: none; text-align: center;">{{ $row['tin'] }}</td>
+                            <td style="border: none; text-align: right;">{{ number_format($row['amount'], 2) }}</td>
+                        </tr>
+                        @php
+                            $var_total += $row['amount'] ?? 0;
+                        @endphp
+                    @endforeach
+                    <tr>
+                        <td colspan='4' style='text-align: right; border: none;'>
+                            <b>Total: {{ number_format($var_total) }}</b>
+                        </td>
+                    </tr>
                 @else
-                    <th style="border: none; font-size: 8px">Check Name: {{$data['payee']}}</th>
+                    <th style="border: none; font-size: 8px">Check Name: {{ $data['payee'] }}</th>
                 @endif
 
                 <tr>
@@ -225,27 +231,27 @@ $var_total = 0;
                     <th style="border: 1px solid #000;">APPROVED BY</th>
                 </tr>
                 <tr>
-                        <td
-                            style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none; height: 12mm;">
-                            <b>{{$data['sign1']}}</b>
-                        </td>
-                        <td
-                            style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none; height: 12mm;">
-                            <b>{{$data['sign2']}}</b>
-                        </td>
-                          <td
-                            style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none; height: 12mm;">
-                            <b>{{$data['sign3']}}</b>
-                        </td>
-                        <td
-                            style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;  height: 12mm;">
-                            <b>{{$data['sign4']}}</b>
-                        </td>
-                        <td
-                            style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;  height: 12mm;">
-                            <b>{{$data['sign5']}}</b>
-                        </td>
-                    </tr>
+                    <td
+                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none; height: 12mm;">
+                        <b>{{ $data['sign1'] }}</b>
+                    </td>
+                    <td
+                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none; height: 12mm;">
+                        <b>{{ $data['sign2'] }}</b>
+                    </td>
+                    <td
+                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none; height: 12mm;">
+                        <b>{{ $data['sign3'] }}</b>
+                    </td>
+                    <td
+                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;  height: 12mm;">
+                        <b>{{ $data['sign4'] }}</b>
+                    </td>
+                    <td
+                        style="font-size: 6px; text-align: center; vertical-align: bottom; border: 1px solid #000; border-top: none;  height: 12mm;">
+                        <b>{{ $data['sign5'] }}</b>
+                    </td>
+                </tr>
             </table>
         </div>
     </page>

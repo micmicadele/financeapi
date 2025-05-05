@@ -18,12 +18,11 @@ use Illuminate\Support\Facades\DB;
 
 class CRJPrintingExpandCtrl extends Controller
 {
-    public function CRJPrintingExpand($brcode, $date1, $date2)
+    public function CRJPrintingExpand($company_code, $brcode, $start_period, $end_period)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
-        $mybr = trim($brcode);
         $crjdata = array();
         $newcoa = array();
         $granddr = 0;
@@ -33,8 +32,8 @@ class CRJPrintingExpandCtrl extends Controller
         $total_vat_disc2 = 0;
         $total_vat_plan = 0;
 
-        $jvno = date("Y-m", strtotime($date1));
-        $repyear = date("Y", strtotime($date2));
+        $jvno = date("Y-m", strtotime($start_period));
+        $repyear = date("Y", strtotime($end_period));
         $curyear = date("Y");
 
         $totalgprlot = 0;
@@ -58,7 +57,8 @@ class CRJPrintingExpandCtrl extends Controller
             ->get();
 
         if (count($area_gpr) <= 0) {
-            return;
+            // TODO:
+            return "No data found!";
         }
 
         $ctrbr = 0;
@@ -83,34 +83,32 @@ class CRJPrintingExpandCtrl extends Controller
                             ->orWhere('fin_tbl_areagpr.expansion', 1);
                     });
             })
-            ->whereBetween('ordate', [$date1, $date2])
-            ->orderBy('orsource')
-            ->orderBy('ornumber')
+            ->whereBetween('ordate', [$start_period, $end_period])
+            ->orderBy('fin_tbl_crjhead.orsource')
+            ->orderBy('fin_tbl_crjhead.ornumber')
             ->get();
 
         // MEANS NOT EXTRACTED YET..
         if (count($crj_data) <= 0) {
-            return;
+            return "NO DATA FOUND!";
         }
 
         // ACCOUNT CODES
-        $coa = CRJSundries::distinct()
+        $coa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
             ->whereIn('fin_tbl_crjsundries.brcode', $otherbrcode)
-            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
-            ->orderBy('acctcode')
-            ->select('fin_tbl_crjsundries.acctcode')
+            ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->orderBy('fin_tbl_crjsundries.acctcode')
+            ->distinct()
             ->get();
 
         foreach ($coa as $row) {
             $acctcode = $row["acctcode"];
-            $acctname = "";
+            $acctname = $row["acctname"];
 
-            $sql = LBCoa::selecT('acctname')
-                ->where('acctcode', $acctcode)
-                ->first();
-            $acctname = is_null($sql->acctname) ? "" :
-                trim(str_replace("Ñ", "N", $sql->acctname));
+            $acctname = is_null($acctname) ? "" :
+                trim(str_replace("Ñ", "N", $acctname));
             $acctname = str_replace("'", "`", $acctname);
             $acctname = str_replace("/", "|", $acctname);
 
@@ -142,8 +140,8 @@ class CRJPrintingExpandCtrl extends Controller
             // Other branch
             $other_branch_details = $this->getBranch($otherbrcode);
 
-            $or_source = CRJHead::whereBetween('ordate', [$date1, $date2])
-                ->select('orsource', 'ornumber', 'uid', 'orstatus', 'payee')
+            $or_source = CRJHead::select('orsource', 'ornumber', 'uid', 'orstatus', 'payee')
+                ->whereBetween('ordate', [$start_period, $end_period])
                 ->where('brcode', $otherbrcode)
                 ->where('areaid', $areaid)
                 ->orderBy('orsource')
@@ -190,10 +188,11 @@ class CRJPrintingExpandCtrl extends Controller
 
                     if ($otherbrcode != "018") $db1 = "IARS_" . $otherbrcode;
 
-                    $ltype = DB::table($db1 . '.dbo.tLots')
+                    $ltype = DB::connection($db1)
+                        ->table('tLots')
+                        ->select('AreaId', 'LotType')
                         ->whereIn('LotType', ['entombment', 'crypt'])
                         ->where('AreaId', $areaid)
-                        ->select('AreaId', 'LotType')
                         ->distinct()
                         ->get();
 
@@ -515,15 +514,15 @@ class CRJPrintingExpandCtrl extends Controller
                     'dis_source' => $dis_source,
                     'lottype' => $lottype,
                     'areaid' => $areaid,
-                    'date1' => $date1,
-                    'date2' => $date2,
+                    'date1' => $start_period,
+                    'date2' => $end_period,
                     'repyear' => $repyear,
                 ];
 
                 $contyear = 0;
                 $gpc = array();
 
-                if ($mybr != "xxx") {
+                if ($company_code != "xxx") {
                     // GROSS PROFIT COMPUTATION - LOT
                     $lot_data = $this->lotGrossProfitComputation($details, $totalgprcrypt, $totalevat_crypt, $totaloutput, $totalgprlot, $contyear);
                     // GROSS PROFIT COMPUTATION - PLAN
@@ -537,7 +536,7 @@ class CRJPrintingExpandCtrl extends Controller
                 $orsource_data[$dis_source . '^' . $dis_srcname]['gpc'] = $gpc;
             }
 
-            if ($mybr == "001") {
+            if ($company_code == "001") {
                 // GROSS PROFIT COMPUTATION - DISCOUNT
                 $discount_data = $this->discountGrossProfitComputation($details, $totaldiscount, $total_vat_disc, $totaldisc_crypt, $total_vat_disc1);
             }
@@ -546,10 +545,10 @@ class CRJPrintingExpandCtrl extends Controller
         $header = (object) [
             'branch_name' => $branch_details->branch_name,
             'branch_address' => $branch_details->branch_address,
-            'start_period' => $date1,
-            'end_period' => $date2,
+            'start_period' => $start_period,
+            'end_period' => $end_period,
             'print_name' => "CASH RECEIPT JOURNAL - EXPANSION",
-            'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($date1)),
+            'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
             'draft' => '',
         ];
 
@@ -560,7 +559,7 @@ class CRJPrintingExpandCtrl extends Controller
             ['header' => $header, 'body' => $orsource_data, 'jv_info' => [], 'gpc' => []]
         )->setPaper('folio', 'landscape');
 
-        return $pdf->stream('CRJ-LOTS_' . $date2 . ".pdf");
+        return $pdf->stream('CRJ-LOTS_' . $end_period . ".pdf");
     }
 
     public function lotGrossProfitComputation($details, &$totalgprcrypt, &$totalevat_crypt, &$totaloutput, &$totalgprlot, &$contyear)
@@ -1374,13 +1373,16 @@ class CRJPrintingExpandCtrl extends Controller
                 $db1 = "IARS";
                 if ($otherbrcode != "018") $db1 = "IARS_" . $otherbrcode;
 
-                $area_gpr = areaGPR::distinct()
+                $area_gpr = DB::connection($db1)
+                    ->table('tLots')
                     ->select('AreaId', 'LotType')
                     ->whereIn('LotType', ['entombment', 'crypt'])
                     ->where('AreaId', $areaid)
-                    ->first();
+                    ->distinct()
+                    ->get();
 
-                $lottype = ($area_gpr) ? trim($area_gpr->LotType) : "lot";
+                $lottype = !empty($area_gpr) ? trim($area_gpr->LotType) : "lot";
+
                 if ($header > 0) {
                     if ($prevareaid != $areaid) {
                         // SUBTOTAL
