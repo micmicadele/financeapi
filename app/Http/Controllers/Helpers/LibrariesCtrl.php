@@ -47,7 +47,7 @@ class LibrariesCtrl extends Controller
     {
         $account_details = LBCoa::find($account_code);
 
-        return response()->json($account_details ? $account_details : ['acctname' => '', 'acctcode' => '']);
+        return response()->json($account_details ? $account_details : (object) ['acctname' => '', 'acctcode' => '']);
     }
 
     public function getEmployee($empid)

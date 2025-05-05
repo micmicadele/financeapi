@@ -45,7 +45,7 @@ class CRJprinting1Ctrl extends Controller
             'branch_details' => $branch_details->BrLoc,
             'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             'branch_code' => trim($brcode),
-            'branch_location' => $branch_details->BrLoc,
+            'branch_location' => $branch_details->BusName,
             'branch_address' => $branch_details->BrAddress,
             'cutoff' => $date_to,
             'date_from' => $date_from,

@@ -117,7 +117,7 @@ class OutstandingBalanceCtrl extends Controller
 
         $header = (object) [
             'branch_code' => trim($brcode),
-            'branch_location' => $branch_details->BrLoc,
+            'branch_location' => $branch_details->BusName,
             'branch_address' => $branch_details->BrAddress,
             'acctcode' => trim($acctcode),
             'account_name' => trim($account_details->acctname ? $account_details->acctname : ''),
@@ -129,6 +129,7 @@ class OutstandingBalanceCtrl extends Controller
         //total
         $total_balance = 0;
         $row_number = 1;
+
         foreach ($Employees as $value) {
 
             $data = (array) [
@@ -202,12 +203,11 @@ class OutstandingBalanceCtrl extends Controller
 
         $account_details = $libraries->getAccountDetails(trim($acctcode))->getData();;
 
-
         $header = (object) [
             'empid' => trim($empid),
             'tin' => trim($tin),
             'branch_code' => trim($brcode),
-            'branch_location' => $branch_details->BrLoc,
+            'branch_location' => $branch_details->BusName,
             'branch_address' => $branch_details->BrAddress,
             'acctcode' => trim($acctcode),
             'account_name' => trim($account_details->acctname ? $account_details->acctname : ''),

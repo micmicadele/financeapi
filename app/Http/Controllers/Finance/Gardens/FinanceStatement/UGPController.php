@@ -17,7 +17,7 @@ class UGPController extends Controller
 {
     public function getUGP($brcode, $month, $year)
     {
-
+        set_time_limit(0);
         $helper = new DateHelperCtrl();
         $date = $helper->dateRangeHandler((object) ['yr' => $year, 'mnth' => $month]);
         $nextcutoffdate = Carbon::parse($date->start_period)->addMonth(1)->toDateString();

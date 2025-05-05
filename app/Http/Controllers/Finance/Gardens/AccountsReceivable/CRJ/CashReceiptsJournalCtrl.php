@@ -1972,6 +1972,8 @@ class CashReceiptsJournalCtrl extends Controller
     // TODO: Check if this function is still needed
     public function checkDatas($company_code, $brcode, $start_period, $end_period)
     {
+        $otherbrcode = [];
+
         // LAHAT MERON NETO SA PRINTING
         $coa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
