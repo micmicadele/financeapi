@@ -12,6 +12,7 @@ use App\Models\Finance\SalesJournalHead;
 use App\Models\Finance\SalesJournalJv;
 use App\Models\Finance\SalesJournalLot;
 use App\Models\Finance\SalesJournalTrivantage;
+use App\Models\Finance\Source;
 use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -67,7 +68,7 @@ class SJPrintingMotherCtrl extends Controller
 
         //Trivantage
         //-- Installment
-        $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, $arrtrivplan);
+        $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, $arrtrivplan, $arrentry);
 
 
         //-- Lots
@@ -76,7 +77,7 @@ class SJPrintingMotherCtrl extends Controller
 
         //-- Triv
         //-- CASH
-        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrtrivplan);
+        $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrtrivplan, $arrentry);
 
 
         //complete list lots
@@ -84,8 +85,8 @@ class SJPrintingMotherCtrl extends Controller
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
 
         //complete list triv
-        $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete', $arrtrivplan);
-        $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete', $arrtrivplan);
+        $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete', $arrtrivplan, $arrentry);
+        $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete', $arrtrivplan, $arrentry);
 
         // return $arrnolots;
         $this->SJEntry($details, $branch_code, $arrsj, $arrentry, $final_array);
@@ -239,7 +240,8 @@ class SJPrintingMotherCtrl extends Controller
                         if (trim($myrow["acctcode"]) == "100 200-06") {
                             $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
                         }
-                    } else {
+                    }
+                    if ($trivtypes == "TRIVANTAGE PLAN") {
                         if (trim($myrow["acctcode"]) == "100 200-02") {
                             $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
                         }
@@ -250,10 +252,16 @@ class SJPrintingMotherCtrl extends Controller
                 }
                 if (trim($row["type"]) == "installment") {
                     foreach ($arrsj as &$myrow) {
-                        if (trim($myrow["acctcode"]) == "400 100-03") {
-                            $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
-                            break;
+                        if ($trivtypes == "TRIVANTAGE PLUS") {
+                            if (trim($myrow["acctcode"]) == "100 200-03") {
+                                $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["contrec"]), 2) + round(floatval($row["docfee"]), 2);
+                            }
+                            if (trim($myrow["acctcode"]) == "400 100-03") {
+                                $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
+                                break;
+                            }
                         }
+
                     }
                 }
                 if (trim($row["type"]) == "cash") {
@@ -742,7 +750,7 @@ class SJPrintingMotherCtrl extends Controller
 
         return $lot_data;
     }
-    public function fetchCompleteTrivantage($details, $branch_code, $sale_type, &$final_array, $list = '', $arrtrivplan)
+    public function fetchCompleteTrivantage($details, $branch_code, $sale_type, &$final_array, $list = '', $arrtrivplan, $arrentry)
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
@@ -760,7 +768,11 @@ class SJPrintingMotherCtrl extends Controller
                 ->whereBetween('contdate', [$details->date1, $details->date2])
                 ->orderBy('contno')
                 ->get();
+            $branch = LBBranch::select('BrLoc')
+                ->where('BrCode', '=', $branch_code)
+                ->first();
 
+            $br_name = trim($branch->BrLoc);
             foreach ($triv_data as $triv) {
                 $head_uid = $triv->id;
                 $buyer = $triv->buyer;
@@ -809,17 +821,19 @@ class SJPrintingMotherCtrl extends Controller
 
                     $base_array->doc_fee = $plan_price;
                     $base_array->sales = $sales;
-                    $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
+                    $final_array['TRIVANTAGE'][$array_key][$br_name]['DETAILS'][] = $base_array;
                 }
             }
         }
     }
-    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, &$arrtrivplan, $list = '', )
+    public function fetchTrivantageByType($details, $branch_code, $sale_type, &$final_array, &$arrtrivplan, &$arrentry, $list = '', )
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
         $triv_installment = $this->fetchTrivantageData($details, $branch_code, $sale_type, $final_array, $list = '', $array_key);
-
+        $inst_total_contrec = 0;
+        $inst_total_sales = 0;
+        $trivtype = '';
         if (!empty($triv_installment)) {
             $triv_data = SalesJournalHead::select(
                 'uid as id',
@@ -832,6 +846,11 @@ class SJPrintingMotherCtrl extends Controller
                 ->whereBetween('contdate', [$details->date1, $details->date2])
                 ->orderBy('contno')
                 ->get();
+            $branch = LBBranch::select('BrLoc')
+                ->where('BrCode', '=', $branch_code)
+                ->first();
+
+            $br_name = trim($branch->BrLoc);
 
             foreach ($triv_data as $triv) {
                 $head_uid = $triv->id;
@@ -871,18 +890,29 @@ class SJPrintingMotherCtrl extends Controller
                 $plan_price = is_null($triv_plan_details->plan_price) ? 0 : round(floatval($triv_plan_details->plan_price), 2);
                 if (!$rs11->isEmpty()) {
                     foreach ($rs11 as $row11) {
+                        $trivtype = $row11->trivtype;
                         $arrtrivplan[] = ["trivtype" => $row11->trivtype, "planprice" => $row11->planprice, "vat" => $row11->vat, "sales" => $row11->sales, "saletype" => $row11->saletype];
                     }
                 }
 
-                if (!empty($plan_price)) {
-                    $plan_price = round(floatval($triv_plan_details->plan_price), 2);
-                    $sales = round(floatval($triv_plan_details->sales), 2);
-
-                    $base_array->doc_fee = $plan_price;
-                    $base_array->sales = $sales;
-                    $final_array['TRIVANTAGE'][$array_key]['DETAILS'][] = $base_array;
-                }
+                $plan_price = is_null($triv_plan_details->plan_price) ? 0 : round((float) $triv_plan_details->plan_price, 2);
+                $sales = is_null($triv_plan_details->sales) ? 0 : round((float) $triv_plan_details->sales, 2);
+                $base_array->doc_fee = $plan_price;
+                $base_array->sales = $sales;
+                $final_array['TRIVANTAGE'][$array_key][$br_name]['DETAILS'][] = $base_array;
+                $inst_total_contrec += $plan_price;
+                $inst_total_sales += $sales;
+            }
+            if ($inst_total_contrec > 0 || $inst_total_sales > 0) {
+                $arrentry[] = [
+                    "contrec" => $inst_total_contrec,
+                    "docfee" => 0,
+                    "pcf" => 0,
+                    "sales" => $inst_total_sales,
+                    "type" => strtolower($array_key),
+                    "payfor" => "plan",
+                    "triv" => $trivtype
+                ];
             }
         }
     }

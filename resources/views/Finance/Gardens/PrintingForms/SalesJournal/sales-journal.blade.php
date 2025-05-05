@@ -113,11 +113,15 @@
                         'header' => $header,
                         'type' => '',
                         'brname' => $br_name,
+                        'areacount' => $area_count,
+                        'first' => $is_first_page,
                     ])
                                         @else
                                             @include('Finance.Gardens..PrintingForms.SalesJournal.components.triv-header-main', [
                         'header' => $header,
                         'brname' => $br_name,
+                        'areacount' => $area_count,
+                        'first' => $is_first_page,
                     ])
                                         @endif
 
