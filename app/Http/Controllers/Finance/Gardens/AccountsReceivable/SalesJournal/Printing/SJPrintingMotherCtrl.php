@@ -750,7 +750,7 @@ class SJPrintingMotherCtrl extends Controller
 
         return $lot_data;
     }
-    public function fetchCompleteTrivantage($details, $branch_code, $sale_type, &$final_array, $list = '', $arrtrivplan, $arrentry)
+    public function fetchCompleteTrivantage($details, $branch_code, $sale_type, &$final_array, $list = '', &$arrtrivplan, &$arrentry)
     {
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
@@ -894,14 +894,16 @@ class SJPrintingMotherCtrl extends Controller
                         $arrtrivplan[] = ["trivtype" => $row11->trivtype, "planprice" => $row11->planprice, "vat" => $row11->vat, "sales" => $row11->sales, "saletype" => $row11->saletype];
                     }
                 }
+                if (!empty($plan_price)) {
+                    $plan_price = is_null($triv_plan_details->plan_price) ? 0 : round((float) $triv_plan_details->plan_price, 2);
+                    $sales = is_null($triv_plan_details->sales) ? 0 : round((float) $triv_plan_details->sales, 2);
+                    $base_array->doc_fee = $plan_price;
+                    $base_array->sales = $sales;
+                    $final_array['TRIVANTAGE'][$array_key][$br_name]['DETAILS'][] = $base_array;
+                    $inst_total_contrec += $plan_price;
+                    $inst_total_sales += $sales;
+                }
 
-                $plan_price = is_null($triv_plan_details->plan_price) ? 0 : round((float) $triv_plan_details->plan_price, 2);
-                $sales = is_null($triv_plan_details->sales) ? 0 : round((float) $triv_plan_details->sales, 2);
-                $base_array->doc_fee = $plan_price;
-                $base_array->sales = $sales;
-                $final_array['TRIVANTAGE'][$array_key][$br_name]['DETAILS'][] = $base_array;
-                $inst_total_contrec += $plan_price;
-                $inst_total_sales += $sales;
             }
             if ($inst_total_contrec > 0 || $inst_total_sales > 0) {
                 $arrentry[] = [

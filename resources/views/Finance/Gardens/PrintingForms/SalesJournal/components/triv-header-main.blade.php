@@ -7,7 +7,7 @@
 <!-- Define header and footer blocks before your content -->
 <header>
     @if ($areacount == 0)
-        <div style="position:relative; width:100%; left:0mm; height:7mm; font-size:11px;">
+        <div style="position:relative; width:100%; left:0mm; height:7mm; font-size:11px; top: 7mm;">
             @if ($first)
                 <table width="100%" cellspacing=' 0' style=' border-top-style:none;'>
                     <div style="font-weight: bold; text-transform: uppercase; font-size: 14;">{{ $header['title'] }}</div>

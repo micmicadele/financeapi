@@ -286,7 +286,7 @@
                                                                         <td align='right' width="30mm">
                                                                                 {{ $lot->doc_fee > 0 ? number_format($lot->doc_fee, 2) : '-' }}
                                                                         </td>
-                                                                        <td align='right' width="30mm">
+                                                                        <td align='right' width="33mm">
                                                                             {{ $lot->sales > 0 ? number_format($lot->sales, 2) : '-' }}
                                                                         </td>
                                                                         <td align='right' width="30mm">{{ $lot->remarks }}</td>
@@ -326,20 +326,6 @@
                                                                 {{-- end lot loop --}}
                                                             @endforeach
                                                       <tr>
-                                                    <td align='right' colspan="3"><b>SUB-TOTAL</b></td>
-                                                    <td align='center' style="border-top: 1px solid black;">{{ $total_lots }}</td>
-                                                    <td align='right' style="border-top: 1px solid black;">
-                                                        {{ $total_lot_price > 0 ? number_format($total_lot_price, 2) : '0.0' }}
-                                                    </td>
-                                                    <td align='right' style="border-top: 1px solid black;">
-                                                        {{ $total_doc_fee > 0 ? number_format($total_doc_fee, 2) : '0.0' }}
-                                                    </td>
-                                                    <td align='right' style="border-top: 1px solid black;">
-                                                        {{ $total_pcf > 0 ? number_format($total_pcf, 2) : '0.0' }}
-                                                    </td>
-                                                    <td align='right' style="border-top: 1px solid black;">
-                                                        {{ $total_sales > 0 ? number_format($total_sales, 2) : '0.0' }}
-                                                    </td>
                                                 </tr>
                                             @else
                                                 @foreach ($lots as $lot)
@@ -389,7 +375,7 @@
                                         {{-- end area loop --}}
 
 
-                                        @if ($mother_key != 'ACCOUNT' && $area_count == $total_area_count)
+                                        @if ($mother_key == 'LOT' && $area_count == $total_area_count)
                                             <tr>
                                                 <td align='right' colspan="3"><b>TOTAL</b></td>
                                                 <td align='center' style='border-top: 1px solid black;'>
@@ -421,6 +407,15 @@
                                                 {{ $total_group_sales > 0 ? number_format($total_group_sales, 2) : '0.0' }}</td>
                                                 <td>&nbsp; </td>
                                             </tr>
+                                        @elseif ($mother_key == 'TRIVANTAGE')
+                                               <tr>
+                                                    <td align='right' colspan="3"><b>TOTAL</b></td>
+                                                    <td align='right' style='border-top: 1px solid black;'>
+                                                            {{ $total_group_doc_fee_price > 0 ? number_format($total_group_doc_fee_price, 2) : '0.0' }}
+                                                    </td>
+                                                    <td align='right' style='border-top: 1px solid black;'>
+                                                    {{ $total_group_sales > 0 ? number_format($total_group_sales, 2) : '0.0' }}</td>
+                                                </tr>
                                         @endif
                                         {{-- Footer --}}
                                         </table>
