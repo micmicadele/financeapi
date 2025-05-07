@@ -3874,8 +3874,8 @@ class ContractReceivableMonitoringCtrl extends Controller
         $header['title'] = 'CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER';
         $header['footer_details']['draft'] = $footerremarks;
         $header['period_covered'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
-        $footer_details['print_name'] = '';
-        $footer_details['covered_period'] = '';
+        $footer_details['print_name'] = 'CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER';
+        $footer_details['covered_period'] = 'Period from ' . date('F j, Y', strtotime($date_from)) . " to " . date('F j, Y', strtotime($date_to));
         $footer_details['draft'] = $footerremarks;
 
         $pdf = Pdf::loadView(

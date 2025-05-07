@@ -19,6 +19,10 @@
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     }
 
+    .border-collapse {
+        border-collapse: collapse;
+    }
+
     .border-bottom {
         border-bottom: solid 1px black
     }
