@@ -244,19 +244,11 @@
 
                                                                     {{-- end table --}}
                                                                 </table>
-                                                                @if ($mother_key == 'LOT')
                                                                     {{-- Footer --}}
                                                                     @include('Finance.Gardens.PrintingForms.SalesJournal.components.lot-header-page-cut', [
                                                                         'header' => $header,
                                                                         'mother_key' => $mother_key,
                                                                     ])
-                                                                @else
-                                                                    {{-- Footer --}}
-                                                                    @include('Finance.Gardens.PrintingForms.SalesJournal.components.triv-header-page-cut', [
-                                                                        'header' => $header,
-                                                                        'mother_key' => $mother_key,
-                                                                    ])
-                                                                @endif
                                                             @endif
 
                                                         {{-- end lot loop --}}
@@ -379,29 +371,16 @@
                                             <tr>
                                                 <td align='right' colspan="3"><b>TOTAL</b></td>
                                                 <td align='center' style='border-top: 1px solid black;'>
-                                                    @if ($mother_key == 'LOT')
                                                         {{ $total_group_lots }}
-                                                    @else
-                                                        &nbsp;
-                                                    @endif
                                                 </td>
                                                 <td align='right' style='border-top: 1px solid black;'>
-                                                    @if ($mother_key == 'LOT')
                                                         {{ $total_group_lot_price > 0 ? number_format($total_group_lot_price, 2) : '0.0' }}
-                                                    @else
-                                                        &nbsp;
-                                                    @endif
-
                                                 </td>
                                                 <td align='right' style='border-top: 1px solid black;'>
                                                     {{ $total_group_doc_fee_price > 0 ? number_format($total_group_doc_fee_price, 2) : '0.0' }}
                                                 </td>
                                                 <td align='right' style='border-top: 1px solid black;'>
-                                                    @if ($mother_key == 'LOT')
                                                         {{ $total_group_pcf > 0 ? number_format($total_group_pcf, 2) : '0.0' }}
-                                                    @else
-                                                        &nbsp;
-                                                    @endif
                                                 </td>
                                                 <td align='right' style='border-top: 1px solid black;'>
                                                 {{ $total_group_sales > 0 ? number_format($total_group_sales, 2) : '0.0' }}</td>
