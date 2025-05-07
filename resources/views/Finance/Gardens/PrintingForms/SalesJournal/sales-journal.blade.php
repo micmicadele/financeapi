@@ -113,11 +113,15 @@
                         'header' => $header,
                         'type' => '',
                         'brname' => $br_name,
+                        'areacount' => $area_count,
+                        'first' => $is_first_page,
                     ])
                                         @else
                                             @include('Finance.Gardens..PrintingForms.SalesJournal.components.triv-header-main', [
                         'header' => $header,
                         'brname' => $br_name,
+                        'areacount' => $area_count,
+                        'first' => $is_first_page,
                     ])
                                         @endif
 
@@ -173,7 +177,7 @@
                 $total_rows = count($lots);
                                             @endphp
 
-                                            @if ($mother_key != 'ACCOUNT')
+                                            @if ($mother_key == 'LOT')
                                                     @foreach ($lots as $lot)
                                                             <tr>
                                                                 <td width="20mm" align='center'>{{ $lot->contract_date }}</td>
@@ -270,7 +274,56 @@
                                                         {{ $total_sales > 0 ? number_format($total_sales, 2) : '0.0' }}
                                                     </td>
                                                 </tr>
+                                            @elseif ($mother_key == 'TRIVANTAGE')
+                                                             @foreach ($lots as $lot)
+                                                                    <tr>
+                                                                        <td align='center' width="20mm">{{ $lot->contract_date }}</td>
+                                                                        <td align='center' width="30mm">{{ $lot->contract_number }}</td>
+                                                                        <td align='left' width="55mm">{{ $lot->buyer }}</td>
+                                                                        <td align='right' width="30mm">
+                                                                                {{ $lot->doc_fee > 0 ? number_format($lot->doc_fee, 2) : '-' }}
+                                                                        </td>
+                                                                        <td align='right' width="33mm">
+                                                                            {{ $lot->sales > 0 ? number_format($lot->sales, 2) : '-' }}
+                                                                        </td>
+                                                                        <td align='right' width="30mm">{{ $lot->remarks }}</td>
+                                                                    </tr>
+                                                                    @php
 
+                                                                        $total_lots += $lot->no_of_lots > 0 ? $lot->no_of_lots : 0;
+                                                                        $total_lot_price += $lot->lot_price > 0 ? $lot->lot_price : 0;
+                                                                        $total_doc_fee += $lot->doc_fee > 0 ? $lot->doc_fee : 0;
+                                                                        $total_pcf += $lot->pcf > 0 ? $lot->pcf : 0;
+                                                                        $total_sales += $lot->sales > 0 ? $lot->sales : 0;
+                                                                        $previous_child_key = $child_key;
+                                                                        // total rows
+                                                                        $row_count += 1;
+                                                                        if ($area_key != $previous_area && $previous_area) {
+                                                                            $row_count_per_area += 1;
+                                                                        } else {
+                                                                            $row_count_per_area = 1;
+                                                                        }
+                                                                    @endphp
+
+                                                                     @if (($area_count_per_page > 7 || ($row_count > 58 && $total_rows != 58)))
+                                                                            @php
+                                                                                $row_count = 1;
+                                                                                $area_count_per_page = 0;
+                                                                            @endphp
+
+                                                                            {{-- end table --}}
+                                                                        </table>
+                                                                            {{-- Footer --}}
+                                                                            @include('Finance.Gardens.PrintingForms.SalesJournal.components.triv-header-page-cut', [
+                                                                                'header' => $header,
+                                                                                'mother_key' => $mother_key,
+                                                                            ])
+                                                                    @endif
+
+                                                                {{-- end lot loop --}}
+                                                            @endforeach
+                                                      <tr>
+                                                </tr>
                                             @else
                                                 @foreach ($lots as $lot)
                                                     <tr>
@@ -316,7 +369,7 @@
                                         @endphp
                                         {{-- end area loop --}}
 
-                                        @if ($mother_key != 'ACCOUNT' && $area_count == $total_area_count)
+                                        @if ($mother_key == 'LOT' && $area_count == $total_area_count)
                                             <tr>
                                                 <td align='right' colspan="3"><b>TOTAL</b></td>
                                                 <td align='center' style='border-top: 1px solid black;'>
@@ -347,6 +400,15 @@
                                                 <td align='right' style='border-top: 1px solid black;'>
                                                 {{ $total_group_sales > 0 ? number_format($total_group_sales, 2) : '0.0' }}</td>
                                                 <td>&nbsp; </td>
+                                            </tr>
+                                        @elseif ($mother_key == 'TRIVANTAGE')
+                                           <tr>
+                                                <td align='right' colspan="3"><b>TOTAL</b></td>
+                                                <td align='right' style='border-top: 1px solid black;'>
+                                                        {{ $total_group_doc_fee_price > 0 ? number_format($total_group_doc_fee_price, 2) : '0.0' }}
+                                                </td>
+                                                <td align='right' style='border-top: 1px solid black;'>
+                                                {{ $total_group_sales > 0 ? number_format($total_group_sales, 2) : '0.0' }}</td>
                                             </tr>
                                         @endif
                                         </table>
