@@ -86,6 +86,8 @@ class SJPrinting2Ctrl extends Controller
         //-- SJ Entries
         $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $final_array);
 
+        ///REmove SJ Entry
+        $this->removeSJEntry($details, $branch_code);
         //-- JV Entry
         $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
         // return $final_array;
@@ -361,26 +363,6 @@ class SJPrinting2Ctrl extends Controller
             }
         }
 
-        // Remove
-        if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
-            // $rsCheck = SalesJournalEntry::where('brcode', $branch_code)
-            //     ->where('bookcode', $branch_code)
-            //     ->where('expansion', 1)
-            //     ->where('posted', 1)
-            //     ->where('date1', $details->date1)
-            //     ->where('date2', $details->date2)
-            //     ->first();
-            // if (!empty($rsCheck)) {
-            //     SalesJournalEntry::where('brcode', $branch_code)
-            //         ->where('bookcode', $branch_code)
-            //         ->where('expansion', 1)
-            //         ->where('date1', $details->date1)
-            //         ->where('date2', $details->date2)
-            //         ->delete();
-            //     DB::commit();
-            // }
-        }
-
         $totaldebit = 0;
         $totalcredit = 0;
 
@@ -413,7 +395,29 @@ class SJPrinting2Ctrl extends Controller
             }
         }
     }
+    public function removeSJEntry($details, $branch_code)
+    {
 
+        // Remove
+        if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
+            $rsCheck = SalesJournalEntry::where('brcode', $branch_code)
+                ->where('bookcode', $branch_code)
+                ->where('expansion', 1)
+                ->where('posted', 1)
+                ->where('date1', $details->date1)
+                ->where('date2', $details->date2)
+                ->first();
+            if (!empty($rsCheck)) {
+                SalesJournalEntry::where('brcode', $branch_code)
+                    ->where('bookcode', $branch_code)
+                    ->where('expansion', 1)
+                    ->where('date1', $details->date1)
+                    ->where('date2', $details->date2)
+                    ->delete();
+                DB::commit();
+            }
+        }
+    }
     public function checkSJHead(object $details, $branch_code)
     {
         $sj_head = SalesJournalHead::where('brcode', $branch_code)

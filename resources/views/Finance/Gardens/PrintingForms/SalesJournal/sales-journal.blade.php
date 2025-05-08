@@ -241,21 +241,12 @@
 
                                                                     {{-- end table --}}
                                                                 </table>
-                                                                @if ($mother_key == 'LOT')
                                                                     {{-- Footer --}}
                                                                     @include('Finance.Gardens.PrintingForms.SalesJournal.components.lot-header-page-cut', [
                                     'header' => $header,
                                     'mother_key' => $mother_key,
                                 ])
-                                                                @else
-                                                                    {{-- Footer --}}
-                                                                    @include('Finance.Gardens.PrintingForms.SalesJournal.components.triv-header-page-cut', [
-                                    'header' => $header,
-                                    'mother_key' => $mother_key,
-                                ])
-                                                                @endif
                                                             @endif
-
                                                         {{-- end lot loop --}}
                                                     @endforeach
                                                 <tr>
