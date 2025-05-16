@@ -956,7 +956,7 @@ class TrialBalanceCtrl extends Controller
         $libraries = new LibrariesCtrl();
 
         $form = cache()->get("tb_data");
-        $brcode = trim($request->brcode['branch_code']);
+        $brcode = trim($request->brcode);
         ["date_from" => $date1, "date_to" => $date2] = $this->getDates($request->datefrom, $request->dateto);
         $branch = $libraries->getBranchDetails($brcode);
         $header['branch_details'] = $branch->BusName;
@@ -975,7 +975,7 @@ class TrialBalanceCtrl extends Controller
         // AJAX 09262018
 
         // Passed data
-        $brcode = trim($request->brcode['branch_code']);
+        $brcode = trim($request->brcode);
         $eoy = trim($request->eoy);
         ["date_from" => $date1, "date_to" => $date2, "last_month" => $date3, "curr_month" => $month, "curr_year" => $year, "prev_year" => $prev_year] = $this->getDates($request->datefrom, $request->dateto);
         $exclude_jv = "";
