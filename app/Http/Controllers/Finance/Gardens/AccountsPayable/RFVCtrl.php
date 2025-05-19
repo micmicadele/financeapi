@@ -121,7 +121,7 @@ class RFVCtrl extends Controller
 
             $query_body = DB::connection('tfinance')
                 ->table($table_to_use)
-                ->select('acctcode', DB::raw("COALESCE(debit,0) + COALESCE(credit,0) as total"), 'credit', 'debit')
+                ->select('acctcode', DB::raw("COALESCE(SUM(debit),0) + COALESCE(SUM(credit),0) as total"), DB::raw('SUM(credit) as credit'), DB::raw('SUM(debit) as debit'))
                 ->where($column_to_use, '=', $number_to_use);
 
             $rfv_head->details = $query_body->where('brcode', '=', $branch_code)
@@ -137,10 +137,13 @@ class RFVCtrl extends Controller
                     $subQuery->select(DB::raw('DISTINCT acctcode'))
                         ->from('tCashAccts');
                 })
-                ->distinct('acctcode')
+                ->groupBy('acctcode')
                 ->get();
 
+
+            $rfv_head->rfvamount = 0;
             foreach ($rfv_head->details as $codes) {
+                $rfv_head->rfvamount += $codes->total;
                 $account_codes[$codes->acctcode][] = (object) ['credit' => $codes->credit, 'debit' => $codes->debit];
             }
         }

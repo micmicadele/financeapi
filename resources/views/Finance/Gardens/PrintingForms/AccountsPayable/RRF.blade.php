@@ -13,8 +13,6 @@
             margin: 15px 25px;
         }
 
-
-
         footer {
             position: fixed;
             bottom: 0px;
@@ -40,6 +38,13 @@
 
 
         <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
+            @include('Finance.components.page-footer', [
+                'footer_details' => [
+                    'print_name' => 'Revolving Fund Voucher',
+                    'covered_period' => 'RFV # ' . trim($header->rrf_number),
+                    'draft' => false,
+                ],
+            ])
             <table style="font-size:12px; text-align:center;">
                 <tr>
                     <td colspan="6">
@@ -65,38 +70,68 @@
                     $total_vp = 0;
                 @endphp
                 @foreach ($body as $rfv_head)
-                    <tr>
-                        <td width="20" align="center">{{ $rfv_head->rfvnum }}</td>
-                        <td width="18mm" align="right" style="padding-right:2mm;">
-                            {{ number_format(floatval($rfv_head->rfvamount), 2) }}</td>
-                        <td width="48mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->payee) }}</td>
-                        <td width="118mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->remarks) }}</td>
-                        @php
-                            $total_vp += floatval($rfv_head->rfvamount);
-                        @endphp
-                        {{-- if no data --}}
-                        @if (count($rfv_head->details) == 0)
-                            <td width="50mm" colspan="2">&nbsp;</td>
-                        @else
-                            {{-- if with data --}}
-                            @php
-                                $body_row = 0;
-                            @endphp
-                            @foreach ($rfv_head->details as $rfv_body)
-                                @if ($body_row > 0)
-                    </tr>
-                    <tr>
-                        <td colspan="4">&nbsp;</td>
+                    @php
+                        // count row
+                        $row_count +=
+                            round(strlen(trim($rfv_head->remarks)) / 87) > round(strlen(trim($rfv_head->payee)) / 24)
+                                ? round(strlen(trim($rfv_head->remarks)) / 87)
+                                : round(strlen(trim($rfv_head->payee)) / 24);
+                    @endphp
+                    {{-- BREAK START --}}
+                    @if ($row_count >= 28)
+            </table>
+        </div>
+
+        <div style="page-break-after: always;"></div>
+        @include('Finance.components.page-footer', [
+            'footer_details' => [
+                'print_name' => 'Revolving Fund Voucher',
+                'covered_period' => 'RFV # ' . trim($header->rrf_number),
+                'draft' => false,
+            ],
+        ])
+
+        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
+            <table style="font-size:12px; text-align:center;">
+                @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header');
                 @endif
+                {{-- BREAK END --}}
+                <tr>
+                    <td width="20" align="center">{{ $rfv_head->rfvnum }} # {{ $row_count }}</td>
+                    <td width="18mm" align="right" style="padding-right:2mm;">
+                        {{ number_format(floatval($rfv_head->rfvamount), 2) }}</td>
+                    <td width="48mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->payee) }}</td>
+                    <td width="118mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->remarks) }}</td>
+                    @php
+                        $total_vp += floatval($rfv_head->rfvamount);
+                    @endphp
+                    {{-- if no data --}}
+                    @if (count($rfv_head->details) == 0)
+                        <td width="50mm" colspan="2">&nbsp;</td>
+                    @else
+                        {{-- if with data --}}
+                        @php
+                            $body_row = 0;
+                        @endphp
+                        @foreach ($rfv_head->details as $key => $rfv_body)
+                            @if ($body_row > 0)
+                </tr>
+                <tr>
+                    <td colspan="4">&nbsp;</td>
+                    @endif
 
-                <td width="23mm" align="left" style="padding-left:2mm;">
-                    {{ trim($rfv_body->acctcode) }}
-                </td>
-                <td width="23mm" align="right" style="padding-right:2mm;">{{ number_format($rfv_body->total, 2) }}
-                </td>
+                    @php
+                        $row_count += $key == 0 && $row_count > 1 ? 0 : 1;
+                    @endphp
+                    <td width="23mm" align="left" style="padding-left:2mm;">
+                        {{ trim($rfv_body->acctcode) }}
+                    </td>
+                    <td width="23mm" align="right" style="padding-right:2mm;">
+                        {{ number_format($rfv_body->total, 2) }}
+                    </td>
 
-                @if ($body_row > 0)
-                    </tr>
+                    @if ($body_row > 0)
+                </tr>
                 @endif
                 @php
                     $body_row++;
@@ -108,6 +143,7 @@
                 @endforeach
                 {{-- end data --}}
             </table>
+
             <div style="page-break-after: always;"></div>
             <div style="position:absolute; width:240mm; height:7mm; left:0mm; top:5mm;">
                 <table style="font-size:12px; text-align:center;">
@@ -147,9 +183,8 @@
                             $total_credit += floatval($summary['credit']);
                         @endphp
                     @endforeach
-
                     @php
-                        $total_credit += floatval($total_vp);
+                        $total_vp = $total_debit - $total_credit;
                     @endphp
                     <tr>
                         <td width="48mm" align="left" style="padding-left:2mm;">200 100</td>
@@ -158,6 +193,9 @@
                         <td width="23mm" align="right" style="padding-right:2mm;">
                             {{ floatval($total_vp) > 0 ? number_format($total_vp, 2) : '' }}</td>
                     </tr>
+                    @php
+                        $total_credit += $total_vp;
+                    @endphp
                     <tr style="border-top:1px solid black;">
                         <td width="48mm" align="left" style="padding-left:2mm;">&nbsp;</td>
                         <td width="158mm" align="left" style="padding-left:2mm;">TOTAL</td>
