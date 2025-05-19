@@ -78,7 +78,7 @@
                                 : round(strlen(trim($rfv_head->payee)) / 24);
                     @endphp
                     {{-- BREAK START --}}
-                    @if ($row_count >= 28)
+                    @if ($row_count >= 25)
             </table>
         </div>
 
