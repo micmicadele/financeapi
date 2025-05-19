@@ -94,6 +94,9 @@
         <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
             <table style="font-size:12px; text-align:center;">
                 @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header');
+                @php
+                    $row_count = 0;
+                @endphp
                 @endif
                 {{-- BREAK END --}}
                 <tr>
