@@ -103,6 +103,7 @@ class RFVCtrl extends Controller
             $rfv_head->credit = floatval($credit_sum->credit);
 
             if (!empty($credit_sum) && $credit_sum->credit > 0) {
+                $rfv_head->rfvamount = floatval($credit_sum->credit);
                 RFVHead::where('rfvnum', '=', $rfv_head->rfvnum)
                     ->where('brcode', '=', $branch_code)
                     ->update(['rfvamount' => floatval($credit_sum->credit)]);
@@ -117,6 +118,28 @@ class RFVCtrl extends Controller
                 $table_to_use = 'tJvBody';
                 $number_to_use = $rfv_head->jvnum;
                 $column_to_use = 'jvnum';
+
+                // jv reference
+                $rfvAmountFromJV = DB::connection('tfinance')
+                    ->table($table_to_use)
+                    ->selectRaw("SUM(debit-credit) AS totalamount")
+                    ->where('jvnum', '=', $rfv_head->jvnum)
+                    ->where('brcode', '=', $branch_code)
+                    ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
+                        $query->where('debit', '<>', 0)
+                            ->whereNotIn('acctcode', function ($subquery) {
+                                $subquery->select('acctcode')
+                                    ->from('lbcashaccts');
+                            })
+                            ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
+                                $query->where('acctcode', '<>', $wtax)
+                                    ->orWhere('acctcode', '<>', $advsupplier)
+                                    ->orWhere('acctcode', '<>', $advconstructor);
+                            });
+                    })
+                    ->first();
+
+                $rfv_head->rfvamount = floatval($rfvAmountFromJV->totalamount);
             }
 
             $query_body = DB::connection('tfinance')
@@ -140,10 +163,7 @@ class RFVCtrl extends Controller
                 ->groupBy('acctcode')
                 ->get();
 
-
-            $rfv_head->rfvamount = 0;
             foreach ($rfv_head->details as $codes) {
-                $rfv_head->rfvamount += $codes->total;
                 $account_codes[$codes->acctcode][] = (object) ['credit' => $codes->credit, 'debit' => $codes->debit];
             }
         }

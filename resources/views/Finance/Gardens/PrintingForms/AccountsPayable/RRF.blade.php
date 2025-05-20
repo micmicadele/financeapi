@@ -180,14 +180,14 @@
                             <td width="23mm" align="right" style="padding-right:2mm;">
                                 {{ floatval($summary['credit']) > 0 ? number_format($summary['credit'], 2) : '' }}</td>
                         </tr>
-
                         @php
                             $total_debit += floatval($summary['debit']);
                             $total_credit += floatval($summary['credit']);
                         @endphp
                     @endforeach
+
                     @php
-                        $total_vp = $total_debit - $total_credit;
+                        $total_credit += floatval($total_vp);
                     @endphp
                     <tr>
                         <td width="48mm" align="left" style="padding-left:2mm;">200 100</td>
@@ -196,9 +196,6 @@
                         <td width="23mm" align="right" style="padding-right:2mm;">
                             {{ floatval($total_vp) > 0 ? number_format($total_vp, 2) : '' }}</td>
                     </tr>
-                    @php
-                        $total_credit += $total_vp;
-                    @endphp
                     <tr style="border-top:1px solid black;">
                         <td width="48mm" align="left" style="padding-left:2mm;">&nbsp;</td>
                         <td width="158mm" align="left" style="padding-left:2mm;">TOTAL</td>
