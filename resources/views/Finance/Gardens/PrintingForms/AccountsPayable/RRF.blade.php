@@ -205,8 +205,37 @@
                             {{ floatval($total_credit) > 0 ? number_format($total_credit, 2) : '' }}</td>
                     </tr>
                 </table>
+
+
+
+
+
             </div>
+
+
         </div>
+        {{-- Signatories --}}
+        <table border="1" width="100%"
+            style="position:fixed; font-size:12px; text-align:center;  top: 175mm!important;">
+            <tr>
+                <th width="80mm">Prepared By</th>
+
+                <th width="80mm">Checked By</th>
+
+                <th width="80mm">Noted By</th>
+            </tr>
+            <tr>
+                <td width="80mm" style="horizontal-align: 0; height:20mm;"> {{ $signatories->rrfpreparedby }}
+                </td>
+                </td>
+
+                <td width="80mm" style="horizontal-align: 0; height:20mm;">{{ $signatories->rrfcheckedby }}
+                </td>
+
+                <td width="80mm" style="horizontal-align: 0; height:20mm;">{{ $signatories->rrfnotedby }}
+                </td>
+            </tr>
+        </table>
 
         @include('Finance.components.page-footer', [
             'footer_details' => [
