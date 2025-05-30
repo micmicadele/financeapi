@@ -968,6 +968,93 @@ class TrialBalanceCtrl extends Controller
         return Pdf::loadView('Finance.Gardens.PrintingForms.FinancialStatement.TrialBalance.main-tb', ["data" => json_decode($form['data']), "header" => $header, "footer" => $footer])->setPaper("legal", "landscape")->stream("trialbalance.pdf");
     }
 
+    public function getBegBal($obj, $brcode, $month, $date1, $prev_year)
+    {
+        $acctcode = trim($obj->acctcode);
+        $acctname = trim($obj->acctname);
+
+        $select = "SUM(debit) As dr, SUM(credit) As cr";
+        $chckcoa = tFin_Gl::selectRaw($select)->where("brcode", $brcode)->whereDate("cutoffdate", $date1)->where("acctcode", $acctcode)->first();
+        $debit = $credit = 0;
+
+        if ($chckcoa) {
+            $debit = is_null($chckcoa->dr) ? 0 : round(floatval($chckcoa->dr), 2);
+            $credit = is_null($chckcoa->cr) ? 0 : round(floatval($chckcoa->cr), 2);
+            if ($month == 1) {
+                $xacctcode = trim(substr($acctcode, 0, 2));
+                $yacctcode = trim(substr($acctcode, 0, 4));
+                $aacctcode = trim(substr($acctcode, 0, 7));
+                $bacctcode = trim(substr($acctcode, 0, 8));
+
+                $myjv = $prev_year . "-12";
+                $date3 = $prev_year . "-12-1";
+                $initial_query = tJvDvBody::selectRaw($select)->where("brcode", $brcode)->where("acctcode", $aacctcode);
+
+                if ($aacctcode == '100 900' || $bacctcode == '200 1000') {
+                    $jv = $prev_year . "-12-204";
+                    $adv = $initial_query->where("jvnumber", $jv)->first();
+                    if ($adv) {
+                        $debit += is_null($adv->dr) ? 0 : round(floatval($adv->dr), 2);
+                        $credit += is_null($adv->cr) ? 0 : round(floatval($adv->cr), 2);
+                    }
+                    $adv = null;
+                } else if ($xacctcode >= 40 || ($yacctcode >= 1000 && $yacctcode < 1200)) {
+                    $debit = $credit = 0;
+                } else if ($aacctcode == "300 700") {
+                    $jv = $prev_year . "-12-203";
+                    $jv2 = $prev_year . "-12-204";
+
+                    if ($brcode == "004" || $brcode == "002" || $brcode == "011") {
+                        $adv = tFin_Gl::selectRaw("SUM(debit-credit) As tcumulative1")->where("brcode", $brcode)->where("acctcode", "300 700")->whereDate("cutoffdate", $date3)->first();
+                        $tc1 = $tc2 = 0;
+                        if ($adv) {
+                            $tc1 = is_null($adv->tcumulative1) ? 0 : round(floatval($adv->tcumulative1), 2);
+                        }
+
+                        $adv2 = tJvDvBody::selectRaw("SUM(debit-credit) As tcumulative1")->where("brcode", $brcode)->where(DB::raw("LEFT(jvnumber, 7)"), $myjv)->where("acctcode", "300 700")->first();
+
+                        if ($adv2) {
+                            $tc2 = is_null($adv2->tcumulative1) ? 0 : round(floatval($adv2->tcumulative1), 2);
+                        }
+
+                        $cumulative =  round($tc1 + $tc2, 2);
+
+                        if ($cumulative > 0) {
+                            $debit = $cumulative;
+                            $credit = 0;
+                        } else {
+                            $debit = 0;
+                            $credit = floatval($cumulative * -1);
+                        }
+                    } else {
+                        if ($brcode == "018" || $brcode == "019") {
+                            $adv = $initial_query->whereIn("jvnumber", [$jv, $jv2])->first();
+                            if ($adv) {
+                                $dr = is_null($adv->dr) ? 0 : round(floatval($adv->dr), 2);
+                                $cr = is_null($adv->cr) ? 0 : round(floatval($adv->cr), 2);
+                                $dr -= $cr;
+                            }
+                        } else {
+                            $adv = $initial_query->where("jvnumber", $jv)->first();
+                            if ($adv) {
+                                $dr = is_null($adv->dr) ? 0 : round(floatval($adv->dr), 2);
+                                $cr = is_null($adv->cr) ? 0 : round(floatval($adv->cr), 2);
+                                if ($dr > 0) {
+                                    $cr -= $dr;
+                                    $dr = 0;
+                                }
+                                $debit += $dr;
+                                $credit += $cr;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return ["acctcode" => $acctcode, "acctname" => $acctname, "coa_debit" => $debit, "coa_credit" => $credit];
+    }
+
     public function EgmpcTrialBalance(Request $request)
     {
         set_time_limit(0);
@@ -1004,59 +1091,13 @@ class TrialBalanceCtrl extends Controller
 
         //-- Chart of Accounts
         $coa = LBCoa::selectRaw("DISTINCT acctcode, acctname")->orderBy("acctcode")->get();
+        $totald = $totalc = 0;
         foreach ($coa as $obj) {
-            $acctcode = trim($obj->acctcode);
-            $acctname = trim($obj->acctname);
-
-            $select = "SUM(debit) As dr, SUM(credit) As cr";
-            $chckcoa = tFin_Gl::selectRaw($select)->where("brcode", $brcode)->whereDate("cutoffdate", $date1)->where("acctcode", $acctcode)->first();
-            $debit = $credit = 0;
-
-            if ($chckcoa) {
-                $debit = is_null($chckcoa->dr) ? 0 : round(floatval($chckcoa->dr), 2);
-                $credit = is_null($chckcoa->cr) ? 0 : round(floatval($chckcoa->cr), 2);
-                if ($month == 1) {
-                    $aacctcode = trim(substr($acctcode, 0, 7));
-                    $bacctcode = trim(substr($acctcode, 0, 8));
-                    $initial_query = tJvDvBody::selectRaw($select)->where("brcode", $brcode)->where("acctcode", $aacctcode);
-                    $adv = null;
-
-                    if ($aacctcode == '100 900' || $bacctcode == '200 1000') {
-                        $jv = $prev_year . "-12-204";
-                        $adv = $initial_query->where("jvnumber", $jv)->first();
-                        if ($adv) {
-                            $debit += is_null($adv->dr) ? 0 : round(floatval($adv->dr), 2);
-                            $credit += is_null($adv->cr) ? 0 : round(floatval($adv->cr), 2);
-                        }
-                    } else if ($acctcode == "300 700") {
-                        $jv = $prev_year . "-12-203";
-                        $jv2 = $prev_year . "-12-204";
-
-                        if ($brcode == "018" || $brcode == "002" || $brcode == "019") {
-                            $adv = $initial_query->whereIn("jvnumber", [$jv, $jv2])->first();
-                            if ($adv) {
-                                $dr = is_null($adv->dr) ? 0 : round(floatval($adv->dr), 2);
-                                $cr = is_null($adv->cr) ? 0 : round(floatval($adv->cr), 2);
-                                $dr -= $cr;
-                            }
-                        } else {
-                            $adv = $initial_query->where("jvnumber", $jv)->first();
-                            if ($adv) {
-                                $dr = is_null($adv->dr) ? 0 : round(floatval($adv->dr), 2);
-                                $cr = is_null($adv->cr) ? 0 : round(floatval($adv->cr), 2);
-                                if ($dr > 0) {
-                                    $cr -= $dr;
-                                    $dr = 0;
-                                }
-                                $debit += $dr;
-                                $credit += $cr;
-                            }
-                        }
-                    }
-                }
-            }
+            ["acctcode" => $acctcode, "acctname" => $acctname, "coa_debit" => $debit, "coa_credit" => $credit] = $this->getBegBal($obj, $brcode, $month, $date1, $prev_year);
 
             if ($debit != 0 || $credit != 0) {
+                $totald += $debit;
+                $totalc += $credit;
                 $coaarr[] = array("acctcode" => $acctcode, "acctname" => $acctname, "coa_debit" => $debit, "coa_credit" => $credit);
             }
         }
@@ -1303,26 +1344,6 @@ class TrialBalanceCtrl extends Controller
 
         //-- 2
         $arrjv2 = [];
-        // $jvdv2 =  tJvDvHead::selectRaw("acctcode, acctname, sum(debit) as debit, sum(credit) as credit")
-        //     ->leftJoin("tJvDvBodyDetail", function ($query) {
-        //         $query->on("tJvDvBodyDetail.brcode", "=", "tJvDvHead.brcode")
-        //             ->on("tJvDvBodyDetail.jvnumber", "=", "tJvDvHead.jvnumber");
-        //     })
-        //     ->where("tJvDvHead.cancelled", 0)
-        //     ->where('tJvDvHead.brcode', $brcode)
-        //     ->whereBetween('tJvDvHead.bookdate', [$date1, $date2])
-        //     ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
-        //     ->where(function ($query) {
-        //         $query->whereNotNull("tJvDvHead.jvnumber")
-        //             ->orWhere("tJvDvHead.jvnumber", "!=", "");
-        //     })
-        //     ->where(function ($query) {
-        //         $query->whereNotNull("acctcode")
-        //             ->orWhere("acctcode", "!=", "");
-        //     })
-        //     ->groupBy("acctcode", "acctname")
-        //     ->orderBy("acctcode")
-        //     ->get();
 
         $jvdv2 = tJvDvHead::selectRaw("acctcode, acctname, sum(debit) as debit, sum(credit) as credit")
             ->leftJoin("tJvDvBodyDetail", function ($query) {
