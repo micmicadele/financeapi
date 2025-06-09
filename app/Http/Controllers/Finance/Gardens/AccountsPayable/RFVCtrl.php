@@ -132,7 +132,7 @@ class RFVCtrl extends Controller
                     ->where('brcode', '=', $branch_code)
                     ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
                         $query->where('debit', '<>', 0)
-                            ->whereNotIn('acctcode', function ($subquery) {
+                            ->orWhereNotIn('acctcode', function ($subquery) {
                                 $subquery->select('acctcode')
                                     ->from('lbcashaccts');
                             })
@@ -142,9 +142,11 @@ class RFVCtrl extends Controller
                                     ->orWhere('acctcode', '<>', $advconstructor);
                             });
                     })
-                    ->first();
-
-                $rfv_head->rfvamount = floatval($rfvAmountFromJV->totalamount);
+                    ->toRawSql();
+                if ($rfv_head->rfvnum == 12712) {
+                    return $rfvAmountFromJV;
+                }
+                // $rfv_head->rfvamount = floatval($rfvAmountFromJV->totalamount);
             }
 
             $query_body = DB::connection('tfinance')
