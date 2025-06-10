@@ -142,11 +142,9 @@ class RFVCtrl extends Controller
                                     ->orWhere('acctcode', '<>', $advconstructor);
                             });
                     })
-                    ->toRawSql();
-                if ($rfv_head->rfvnum == 12712) {
-                    return $rfvAmountFromJV;
-                }
-                // $rfv_head->rfvamount = floatval($rfvAmountFromJV->totalamount);
+                    ->first();
+
+                $rfv_head->rfvamount = floatval($rfvAmountFromJV->totalamount);
             }
 
             $query_body = DB::connection('tfinance')
