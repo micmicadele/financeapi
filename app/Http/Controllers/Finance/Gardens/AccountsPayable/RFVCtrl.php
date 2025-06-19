@@ -223,7 +223,7 @@ class RFVCtrl extends Controller
         switch (strtoupper($company)) {
             case 'CREMATORY':
                 return 'CREMATORY';
-            case 'CHAPELS':
+            case 'MORTUARY':
                 return 'Mortuary';
             case 'VENTURES':
                 return 'BCGT';
