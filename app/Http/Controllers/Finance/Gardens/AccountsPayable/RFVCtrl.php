@@ -7,6 +7,7 @@ use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Finance\tJvDvBody;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\LBCoa;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -74,6 +75,7 @@ class RFVCtrl extends Controller
             ->get();
 
         $account_codes = [];
+
         foreach ($get_all_rfv as &$rfv_head) {
             //update
             RFVBody::where('rfvnum', '=', $rfv_head->rfvnum)
@@ -184,12 +186,26 @@ class RFVCtrl extends Controller
                 $total_debit += $val->debit;
             }
 
-            $account = DB::connection('tfinance')
-                ->table('lb_central_coa')
-                ->select('acctname')
+            $account = CentralCOA::select('acctname')
                 ->where('acctcode', '=', $key)
                 ->where('eg_group', '=', $header->company == 'EGMPC' ? 'GARDENS' : $header->company)
                 ->first();
+
+            if (empty($account)) {
+                $account = DB::connection('tfinance')
+                    ->table($this->getDBName($header->company) . '.dbo.lbCoa')
+                    ->select('acctname')
+                    ->where('acctcode', '=', $key)
+                    ->first();
+
+                if (!empty($account)) {
+                    CentralCOA::create([
+                        'acctcode' => $key,
+                        'acctname' => $account->acctname,
+                        'eg_group' => $header->company == 'EGMPC' ? 'GARDENS' : $header->company
+                    ]);
+                }
+            }
 
             $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
         }
@@ -200,5 +216,21 @@ class RFVCtrl extends Controller
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('rrf_print_' . $branch_code . '_' . $rrf_number . ".pdf");
+    }
+
+    private function getDBName($company)
+    {
+        switch (strtoupper($company)) {
+            case 'CREMATORY':
+                return 'CREMATORY';
+            case 'CHAPELS':
+                return 'Mortuary';
+            case 'VENTURES':
+                return 'BCGT';
+            case 'KIA':
+                return 'KIA';
+            default:
+                return 'TFINANCE';
+        }
     }
 }
