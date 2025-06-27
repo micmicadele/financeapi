@@ -37,7 +37,7 @@
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
 
-        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
+        <div style="position:absolute; width:240mm; height:7mm; left:0mm; top:5mm;">
             @include('Finance.components.page-footer', [
                 'footer_details' => [
                     'print_name' => 'Revolving Fund Voucher',
@@ -91,7 +91,7 @@
             ],
         ])
 
-        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
+        <div style="position:absolute; width:240mm; height:7mm; left:0mm; top:5mm;">
             <table style="font-size:12px; text-align:center;">
                 @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header');
                 @php
