@@ -100,7 +100,7 @@
                 @endif
                 {{-- BREAK END --}}
                 <tr>
-                    <td width="20" align="center">{{ $rfv_head->rfvnum }} # {{ $row_count }}</td>
+                    <td width="20mm" align="center">{{ $rfv_head->rfvnum }} </td>
                     <td width="18mm" align="right" style="padding-right:2mm;">
                         {{ number_format(floatval($rfv_head->rfvamount), 2) }}</td>
                     <td width="48mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->payee) }}</td>
@@ -205,11 +205,6 @@
                             {{ floatval($total_credit) > 0 ? number_format($total_credit, 2) : '' }}</td>
                     </tr>
                 </table>
-
-
-
-
-
             </div>
 
 
