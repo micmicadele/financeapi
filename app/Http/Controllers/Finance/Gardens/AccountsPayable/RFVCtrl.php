@@ -81,7 +81,7 @@ class RFVCtrl extends Controller
         if (!empty($signatories)) {
             foreach ($signatories->toArray() as $column => $value) {
                 $ee_details = Employee::selectRaw('RTRIM(Positn) as position')
-                    ->where('Wname', 'like',  '%' . $value . '%')
+                    ->where(DB::raw("CONCAT(RTRIM(Fname), ' ', RTRIM(Mname), ' ', RTRIM(Lname))"), 'like',  '%' . $value . '%')
                     ->first();
 
                 $signatory->$column = $value;
