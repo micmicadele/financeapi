@@ -226,19 +226,19 @@
             </tr>
             <tr>
                 <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                    <p style="margin-top:0mm;">{{ $signatories->rrfpreparedby }}</p>
-                    <p style="font-size: 10px; margin-top:0mm;">{{ $signatories->rrfpreparedbyposition }}</p>
+                    {{ $signatories->rrfpreparedby }}
+                    </br>{{ $signatories->rrfpreparedbyposition }}
                 </td>
                 </td>
 
                 <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                    <p style="margin-top:0mm;">{{ $signatories->rrfcheckedby }}</p>
-                    <p style="font-size: 10px; margin-top:0mm;">{{ $signatories->rrfcheckedbyposition }}</p>
+                    {{ $signatories->rrfcheckedby }}
+                    </br>{{ $signatories->rrfcheckedbyposition }}
                 </td>
 
                 <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                    <p style="margin-top:0mm;">{{ $signatories->rrfnotedby }}</p>
-                    <p style="font-size: 10px; margin-top:0mm;">{{ $signatories->rrfnotedbyposition }}</p>
+                    {{ $signatories->rrfnotedby }}
+                    </br>{{ $signatories->rrfnotedbyposition }}
                 </td>
             </tr>
         </table>
