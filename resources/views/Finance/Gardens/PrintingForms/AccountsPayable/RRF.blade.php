@@ -225,14 +225,20 @@
                 <th width="80mm">Noted By</th>
             </tr>
             <tr>
-                <td width="80mm" style="vertical-align: bottom; height:20mm;"> {{ $signatories->rrfpreparedby }}
+                <td width="80mm" style="vertical-align: bottom; height:20mm;">
+                    <p>{{ $signatories->rrfpreparedby }}</p>
+                    <p style="font-size: 10px;">{{ $signatories->rrfpreparedbyposition }}</p>
                 </td>
                 </td>
 
-                <td width="80mm" style="vertical-align: bottom; height:20mm;">{{ $signatories->rrfcheckedby }}
+                <td width="80mm" style="vertical-align: bottom; height:20mm;">
+                    <p>{{ $signatories->rrfcheckedby }}</p>
+                    <p style="font-size: 10px;">{{ $signatories->rrfcheckedbyposition }}</p>
                 </td>
 
-                <td width="80mm" style="vertical-align: bottom; height:20mm;">{{ $signatories->rrfnotedby }}
+                <td width="80mm" style="vertical-align: bottom; height:20mm;">
+                    <p>{{ $signatories->rrfnotedby }}</p>
+                    <p style="font-size: 10px;">{{ $signatories->rrfnotedbyposition }}</p>
                 </td>
             </tr>
         </table>

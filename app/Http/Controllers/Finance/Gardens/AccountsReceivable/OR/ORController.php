@@ -92,7 +92,6 @@ class ORController extends Controller
 
     private function fetchReference($type, $brCode, $referenceNumber)
     {
-
         $params = [
             'dv' => ['table' => 'tDvHead', 'column' => 'dvnumber', 'select' => 'payee'],
             'cn' => ['table' => 'tPNPA', 'column' => 'ContractNumber', 'select' => "CONCAT(rtrim(FirstName), ' ', rtrim(LastName)) AS cname"],

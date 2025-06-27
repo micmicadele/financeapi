@@ -9,6 +9,7 @@ use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\LBCoa;
+use App\Models\Libraries\PIS\Employee;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,10 +64,36 @@ class RFVCtrl extends Controller
             $advconstructor = "";
         }
 
+        $signatory = (object) [
+            'rrfpreparedby' => '',
+            'rrfpreparedbyposition' => '',
+            'rrfcheckedby' => '',
+            'rrfcheckedbyposition' => '',
+            'rrfnotedby' => '',
+            'rrfnotedbyposition' => ''
+        ];
+
         $signatories = RFVHead::selectRaw("rrfpreparedby, rrfcheckedby, rrfnotedby")
             ->where('trfvhead.rrfnum', '=', $rrf_number)
             ->where('trfvhead.brcode', '=', $branch_code)
             ->first();
+
+        if (!empty($signatories)) {
+            foreach ($signatories->toArray() as $column => $value) {
+                $ee_details = Employee::selectRaw('RTRIM(Positn) as position')
+                    ->whereLike('Wname', '%' . $value . '%')
+                    ->first();
+
+                $signatory->$column = $value;
+                $signatory->{$column . 'position'} = !empty($ee_details) ? $ee_details->position : '';
+            }
+        }
+
+        foreach ($signatories as $key => $value) {
+            if (empty($value)) {
+                $signatories->$key = '';
+            }
+        }
 
         $get_all_rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount, (SELECT COALESCE(sum(debit),0) as dr FROM tRfvBody WHERE tRfvBody.acctcode='" . $rfvcode . "' AND tRfvBody.debit > 0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as debit, (SELECT COALESCE(sum(credit),0) as cr FROM tRfvBody WHERE (tRfvBody.acctcode='" . $rfvcode . "' OR tRfvBody.acctcode='" . $vpcode . "') AND tRfvBody.credit>0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as credit")
             ->where('trfvhead.rrfnum', '=', $rrf_number)
@@ -212,7 +239,7 @@ class RFVCtrl extends Controller
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RRF',
-            ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => empty($signatories) ? (object) ['rrfpreparedby' => '', 'rrfcheckedby' => '', 'rrfnotedby' => ''] : $signatories]
+            ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('rrf_print_' . $branch_code . '_' . $rrf_number . ".pdf");
