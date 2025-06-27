@@ -30,6 +30,10 @@
 
             text-align: center;
         }
+
+        td {
+            word-wrap: break-word;
+        }
     </style>
 </head>
 
@@ -104,7 +108,7 @@
                     <td width="18mm" align="right" style="padding-right:2mm;">
                         {{ number_format(floatval($rfv_head->rfvamount), 2) }}</td>
                     <td width="48mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->payee) }}</td>
-                    <td width="118mm" align="left" style="padding-left:2mm; word-wrap:break-word;">
+                    <td width="118mm" align="left" style="padding-left:2mm;">
                         {{ trim($rfv_head->remarks) }}</td>
                     @php
                         $total_vp += floatval($rfv_head->rfvamount);
