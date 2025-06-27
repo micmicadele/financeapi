@@ -104,11 +104,11 @@
                 @endif
                 {{-- BREAK END --}}
                 <tr>
-                    <td width="20" align="center">{{ $rfv_head->rfvnum }} # {{ $row_count }}</td>
+                    <td width="20mm" align="center">{{ $rfv_head->rfvnum }} </td>
                     <td width="18mm" align="right" style="padding-right:2mm;">
                         {{ number_format(floatval($rfv_head->rfvamount), 2) }}</td>
-                    <td width="48mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->payee) }}</td>
-                    <td width="118mm" align="left" style="padding-left:2mm;">
+                    <td width="58mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->payee) }}</td>
+                    <td width="108mm" align="left" style="padding-left:2mm;">
                         {{ trim($rfv_head->remarks) }}</td>
                     @php
                         $total_vp += floatval($rfv_head->rfvamount);
