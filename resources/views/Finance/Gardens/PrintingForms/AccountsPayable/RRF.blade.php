@@ -37,7 +37,7 @@
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
 
-        <div style="position:absolute; width:240mm; height:7mm; left:0mm; top:5mm;">
+        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
             @include('Finance.components.page-footer', [
                 'footer_details' => [
                     'print_name' => 'Revolving Fund Voucher',
@@ -91,7 +91,7 @@
             ],
         ])
 
-        <div style="position:absolute; width:240mm; height:7mm; left:0mm; top:5mm;">
+        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
             <table style="font-size:12px; text-align:center;">
                 @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header');
                 @php
@@ -100,11 +100,12 @@
                 @endif
                 {{-- BREAK END --}}
                 <tr>
-                    <td width="20mm" align="center">{{ $rfv_head->rfvnum }} </td>
+                    <td width="20" align="center">{{ $rfv_head->rfvnum }} # {{ $row_count }}</td>
                     <td width="18mm" align="right" style="padding-right:2mm;">
                         {{ number_format(floatval($rfv_head->rfvamount), 2) }}</td>
                     <td width="48mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->payee) }}</td>
-                    <td width="98mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->remarks) }}</td>
+                    <td width="118mm" align="left" style="padding-left:2mm; word-wrap:break-word;">
+                        {{ trim($rfv_head->remarks) }}</td>
                     @php
                         $total_vp += floatval($rfv_head->rfvamount);
                     @endphp
@@ -148,7 +149,7 @@
             </table>
 
             <div style="page-break-after: always;"></div>
-            <div style="position:absolute; width:240mm; height:7mm; left:0mm; top:5mm;">
+            <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
                 <table style="font-size:12px; text-align:center;">
                     <tr>
                         <td colspan="4">
@@ -162,8 +163,8 @@
                         </td>
                     </tr>
                     <tr>
-                        <th width="40mm">CODE</th>
-                        <th width="150mm">ACCOUNT NAME</th>
+                        <th width="50mm">CODE</th>
+                        <th width="160mm">ACCOUNT NAME</th>
                         <th width="25mm">DEBIT</th>
                         <th width="25mm">CREDIT</th>
                     </tr>
@@ -173,8 +174,8 @@
                     @endphp
                     @foreach ($final as $summary)
                         <tr>
-                            <td width="38mm" align="left" style="padding-left:2mm;">{{ $summary['acctcode'] }}</td>
-                            <td width="148mm" align="left" style="padding-left:2mm;">{{ $summary['acctname'] }}</td>
+                            <td width="48mm" align="left" style="padding-left:2mm;">{{ $summary['acctcode'] }}</td>
+                            <td width="158mm" align="left" style="padding-left:2mm;">{{ $summary['acctname'] }}</td>
                             <td width="23mm" align="right" style="padding-right:2mm;">
                                 {{ floatval($summary['debit']) > 0 ? number_format($summary['debit'], 2) : '' }}</td>
                             <td width="23mm" align="right" style="padding-right:2mm;">
@@ -190,21 +191,26 @@
                         $total_credit += floatval($total_vp);
                     @endphp
                     <tr>
-                        <td width="38mm" align="left" style="padding-left:2mm;">200 100</td>
-                        <td width="148mm" align="left" style="padding-left:2mm;">VOUCHERS PAYABLE</td>
+                        <td width="48mm" align="left" style="padding-left:2mm;">200 100</td>
+                        <td width="158mm" align="left" style="padding-left:2mm;">VOUCHERS PAYABLE</td>
                         <td width="23mm" align="right" style="padding-right:2mm;"> &nbsp;</td>
                         <td width="23mm" align="right" style="padding-right:2mm;">
                             {{ floatval($total_vp) > 0 ? number_format($total_vp, 2) : '' }}</td>
                     </tr>
                     <tr style="border-top:1px solid black;">
-                        <td width="38mm" align="left" style="padding-left:2mm;">&nbsp;</td>
-                        <td width="148mm" align="left" style="padding-left:2mm;">TOTAL</td>
+                        <td width="48mm" align="left" style="padding-left:2mm;">&nbsp;</td>
+                        <td width="158mm" align="left" style="padding-left:2mm;">TOTAL</td>
                         <td width="23mm" align="right" style="padding-right:2mm;">
                             {{ floatval($total_debit) > 0 ? number_format($total_debit, 2) : '' }}</td>
                         <td width="23mm" align="right" style="padding-right:2mm;">
                             {{ floatval($total_credit) > 0 ? number_format($total_credit, 2) : '' }}</td>
                     </tr>
                 </table>
+
+
+
+
+
             </div>
 
 
