@@ -21,13 +21,6 @@ use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\Bala
 use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 
-// Route::group(
-//     ['prefix' => 'finance/user'],
-//     function () {
-//         Route::get('menu/{id}', [UsersController::class, 'getUserMenu']);
-//         Route::get('/{id}', [UsersController::class, 'getUserInfo']);
-//     }
-// );
 
 require __DIR__ . "/denmark_routes.php";
 

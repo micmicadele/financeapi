@@ -108,6 +108,21 @@ return [
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
 
+        'HO_IARS' => [
+            'driver' => 'sqlsrv',
+            'url' => env('DATABASE_URL'),
+            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'port' => env('DB_PORT', '1433'),
+            'database' => 'IARS_001_TR',
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'encrypt' => env('DB_ENCRYPT', 'no'),
+            'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
+        ],
+
         'IARS' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),

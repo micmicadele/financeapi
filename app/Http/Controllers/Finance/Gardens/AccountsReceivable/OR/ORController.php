@@ -3,35 +3,100 @@
 namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\OR;
 
 use App\Http\Controllers\Controller;
+use App\Models\Finance\Gardens\HoOrDetails;
+use App\Models\Finance\Gardens\HoOrMaster;
+use App\Models\Finance\Gardens\HoOrNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class ORController extends Controller
 {
-    //
-    public function getORSeries($brcode)
+    private $rules = [
+        'brCode' => 'required|string|max:10',
+        'orNumber' => 'required|integer|min:1|max:9999999',
+        'orDate' => 'required|date_format:Y-m-d H:i',
+        'payee' => 'required|string|max:255',
+        'amount' => 'required|numeric|min:0',
+        // Add other validation rules as needed
+    ];
+
+    private $messages = [
+        'brCode.required' => 'Branch code is required.',
+        'orNumber.required' => 'OR number is required.',
+        'orDate.required' => 'OR date is required.',
+        'payee.required' => 'Payee name is required.',
+        'amount.required' => 'Amount is required.',
+        // Add other custom messages as needed
+    ];
+
+    private $orHelper;
+    private $today;
+
+    public function __construct()
     {
-        $last_number = 0;
+        $this->orHelper = new ORHelperCtrl();
+        $this->today = date("Y-m-d H:i");
+    }
 
-        $check_latest_or = DB::connection('HO_IARS')
-            ->table('tOrNumber')
-            ->select('LastNumber')
-            ->where('brcode', $brcode)
-            ->first();
+    public function getOR(Request $request)
+    {
+        $brCode = $request?->brCode ? $request->brCode : null;
+        $datePeriods = $request?->datePeriods ? $request->datePeriods : null;
 
-        if (empty($check_latest_or)) {
+        $query = HoOrMaster::select('*')
+            ->where('Extracted', 0)
+            ->where('Cancelled', 0);
 
-            DB::connection('HO_IARS')
-                ->table('tOrNumber')
-                ->insert([
-                    'brcode' => $brcode,
-                    'LastNumber' => $last_number
-                ]);
+        if ($brCode) {
+            $query = $query
+                ->where('BrCode', $brCode);
         }
 
-        $last_number = intval($check_latest_or?->LastNumber ? $check_latest_or->LastNumber : 0) + 1;
+        if ($datePeriods) {
+            $query = $query->whereBetween('OrDate', [$datePeriods['start'], $datePeriods['end']]);
+        }
+        $data = $query->orderBy('OrDate', 'desc')
+            ->get();
 
-        return response()->json(['last_number' => $last_number, 'brcode' => $brcode]);
+        return response()->json($data);
+    }
+
+    public function saveOrDetails(Request $request)
+    {
+        $validator = Validator::make($request->all(), $this->rules, $this->messages);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        $checkOrNumber = $this->checkORSeries($request->orNumber, $request->brCode);
+
+        if ($checkOrNumber) {
+            return response()->json(['message' => 'OR number already exists for this branch.'], 400);
+        }
+
+        DB::beginTransaction();
+        try {
+
+            //save_head
+            $orHead = HoOrMaster::create($request->except(['orDetails']));
+
+            //save_details
+            foreach ($request->orDetails as &$detail) {
+                $detail['OrNumber'] = str_pad($request->orNumber, 7, "0", STR_PAD_LEFT);
+                $detail['BrCode'] = $request->brCode;
+                $detail['headuid'] = $orHead->id;
+
+                HoOrDetails::create((array) $detail);
+            }
+
+            DB::commit();
+            return response()->json(['message' => 'OR saved successfully.'], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'An error occurred: ' . $e->getMessage()], 500);
+        }
     }
 
     private function checkORSeries($orNumber, $brCode)
@@ -40,9 +105,7 @@ class ORController extends Controller
 
         $formattedOrNumber = str_pad($orNumber, 7, "0", STR_PAD_LEFT);
 
-        $check_or = DB::connection('HO_IARS')
-            ->table('tOrNumber')
-            ->where('brcode', $brCode)
+        $check_or = HoOrNumber::where('brcode', $brCode)
             ->where('LastNumber', $formattedOrNumber)
             ->first();
 
@@ -51,99 +114,5 @@ class ORController extends Controller
         }
 
         return $isDuplicate;
-    }
-
-    public function cancelOR(Request $request)
-    {
-        $orNumber = str_pad($request->orNumber, 7, "0", STR_PAD_LEFT);
-        //check if or exists
-        $orDetails = DB::connection('HO_IARS')
-            ->table('tOrMast')
-            ->where('OrNumber', $orNumber)
-            ->first();
-
-        if (empty($orDetails)) {
-            return response()->json(['message' => 'OR not found'], 404);
-        }
-
-        if (intval($orDetails->Cancelled) > 0) {
-            return response()->json(['message' => 'OR already cancelled'], 400);
-        }
-
-        if (intval($orDetails->Posted) > 0) {
-            return response()->json(['message' => 'OR already posted'], 400);
-        }
-
-        DB::beginTransaction();
-        try {
-
-            $orDetails->update([
-                'Cancelled' => 1,
-                'Remarks' => $request->remarks,
-            ]);
-
-            DB::commit();
-            return response()->json(['message' => 'OR has been cancelled.']);
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return response()->json(['message' => 'Failed to cancel OR: ' . $e->getMessage()], 500);
-        }
-    }
-
-    private function fetchReference($type, $brCode, $referenceNumber)
-    {
-        $params = [
-            'dv' => ['table' => 'tDvHead', 'column' => 'dvnumber', 'select' => 'payee'],
-            'cn' => ['table' => 'tPNPA', 'column' => 'ContractNumber', 'select' => "CONCAT(rtrim(FirstName), ' ', rtrim(LastName)) AS cname"],
-        ];
-
-        if (!array_key_exists($type, $params)) {
-            return response()->json(['message' => 'Invalid reference type'], 400);
-        }
-
-        $connection = $type === 'dv' ? 'sqlsrv' : 'branch_iars';
-
-        $query = DB::connection($connection)
-            ->table($params[$type]['table'])
-            ->selectRaw($params[$type]['select']);
-
-        if ($type === 'dv') {
-            $query->where('BrCode', $brCode)
-                ->whereLike($params[$type]['column'], '%' . $referenceNumber . '%');
-        } else {
-            $query->where('ContractNumber', $referenceNumber);
-        }
-
-        $reference = $query
-            ->distinct()
-            ->first();
-
-        if (empty($reference)) {
-            return response()->json(['message' => 'Details from reference document was not found'], 404);
-        }
-
-        return response()->json($reference);
-    }
-
-    public function fetchORDetails(Request $request)
-    {
-        $orNumber = str_pad($request->orNumber, 7, "0", STR_PAD_LEFT);
-        $brCode = $request->brCode;
-
-        $orDetails = DB::connection('HO_IARS')
-            ->table('tOrMast')
-            ->leftJoin('tOrDetails', 'tOrMast.OrNumber', '=', 'tOrDetails.OrNumber')
-            ->where('tOrMast.BrCode', $brCode)
-            ->where('tOrDetails.Brcode', $brCode)
-            ->where('tOrMast.OrNumber', $orNumber)
-            ->where('tOrMast.Cancelled', 0)
-            ->where('tOrMast.Posted', 0)
-            ->get();
-
-        if (count($orDetails) == 0) {
-            return response()->json(['message' => 'No data found for OR # ' . $orNumber], 404);
-        }
-
-        return response()->json($orDetails);
     }
 }

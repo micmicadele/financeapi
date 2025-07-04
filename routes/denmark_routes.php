@@ -4,6 +4,8 @@ use App\Http\Controllers\Finance\Gardens\AccountsPayable\RFVCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\ForwardedBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\OR\ORController;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\OR\ORHelperCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting1Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting2Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting3Ctrl;
@@ -96,6 +98,36 @@ Route::group(
                 Route::post('/extract', [SalesJournalCtrl::class, 'getAllData']);
                 Route::post('/post', [SalesJournalCtrl::class, 'postSJ']);
                 Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
+            }
+        );
+
+        //official receipt
+        Route::group(
+            ['prefix' => '/official-receipt'],
+            function () {
+
+                //utilities
+                Route::group(
+                    ['prefix' => '/utilities'],
+                    function () {
+                        Route::get('/get-cash-accounts/{company}/{acctcode}', [ORHelperCtrl::class, 'getCashAccounts']);
+                        Route::get('/get-coa-list/{company}', [ORHelperCtrl::class, 'getCOAList']);
+                        Route::get('/get-or-series/{brcode}', [ORHelperCtrl::class, 'getORSeries']);
+                        Route::post('/fetch-or-details', [ORHelperCtrl::class, 'fetchORDetails']);
+                        Route::post('/fetch-reference', [ORHelperCtrl::class, 'fetchReference']);
+                        Route::post('/cancel-or', [ORHelperCtrl::class, 'cancelOR']);
+                    }
+                );
+
+                //transactions
+                Route::group(
+                    ['prefix' => '/transactions'],
+                    function () {
+                        Route::get('/print-or/{OrNumber}/{BrCode}/{UniqueId}', [ORHelperCtrl::class, 'printOR']);
+                        Route::post('/get-details', [ORController::class, 'getOR']);
+                        Route::post('/save-details', [ORController::class, 'saveOrDetails']);
+                    }
+                );
             }
         );
     }
