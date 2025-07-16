@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Helpers;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\UsersController;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\Employee;
@@ -48,6 +49,15 @@ class LibrariesCtrl extends Controller
         $account_details = LBCoa::find($account_code);
 
         return response()->json($account_details ? $account_details : (object) ['acctname' => '', 'acctcode' => '']);
+    }
+
+    public function getCOAList($company)
+    {
+        $accounts = CentralCOA::where('company', '=', $company)
+            ->orderBy('acctcode', 'asc')
+            ->get();
+
+        return response()->json($accounts);
     }
 
     public function getEmployee($empid)

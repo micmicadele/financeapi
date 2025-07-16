@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Http\Controllers\Treasury\Libraries\BranchController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -7,6 +8,9 @@ use Illuminate\Support\Facades\Route;
 require __DIR__ . "/treasury_api.php";
 require __DIR__ . "/libraries_routes.php";
 require __DIR__ . "/finance_accounting_api.php";
+
+//check utilities controller for database connection check
+Route::get('/check-active-connection/{brcode}', [UtilitiesController::class, 'checkDatabaseConnection']);
 
 /*
 |--------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\OR;
+namespace App\Http\Controllers\Treasury\AccountsReceivable\OR;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\Gardens\HoOrMaster;

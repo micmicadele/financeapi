@@ -123,10 +123,10 @@ return [
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
 
-        'IARS' => [
+        '018' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.18.2',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS',
             'username' => env('DB_USERNAME', 'forge'),
@@ -138,10 +138,10 @@ return [
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
 
-        'IARS_000' => [
+        '000' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.28.2',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_000',
             'username' => env('DB_USERNAME', 'forge'),
@@ -153,10 +153,10 @@ return [
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
 
-        'IARS_002' => [
+        '002' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.102.2',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_002',
             'username' => env('DB_USERNAME', 'forge'),
@@ -167,10 +167,11 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
-        'IARS_003' => [
+
+        '003' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.3.4',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_003',
             'username' => env('DB_USERNAME', 'forge'),
@@ -181,10 +182,11 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
-        'IARS_004' => [
+
+        '004' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.4.2',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_004',
             'username' => env('DB_USERNAME', 'forge'),
@@ -195,10 +197,10 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
-        'IARS_005' => [
+        '005' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.5.7',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_005',
             'username' => env('DB_USERNAME', 'forge'),
@@ -209,10 +211,10 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
-        'IARS_009' => [
+        '009' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.9.2',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_009',
             'username' => env('DB_USERNAME', 'forge'),
@@ -223,10 +225,10 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
-        'IARS_010' => [
+        '010' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.10.2',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_010',
             'username' => env('DB_USERNAME', 'forge'),
@@ -237,10 +239,10 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
-        'IARS_011' => [
+        '011' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.11.2',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_011',
             'username' => env('DB_USERNAME', 'forge'),
@@ -251,10 +253,10 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
-        'IARS_019' => [
+        '019' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.19.2',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_019',
             'username' => env('DB_USERNAME', 'forge'),
@@ -265,10 +267,10 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
-        'IARS_020' => [
+        '020' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.20.2',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_020',
             'username' => env('DB_USERNAME', 'forge'),
@@ -279,10 +281,10 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
-        'IARS_021' => [
+        '021' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => '192.168.1.2',
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_021',
             'username' => env('DB_USERNAME', 'forge'),
@@ -293,6 +295,7 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
+
         'crematory' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
