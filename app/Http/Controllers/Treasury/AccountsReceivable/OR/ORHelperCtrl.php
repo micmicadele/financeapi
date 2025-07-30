@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Finance\Gardens\HoOrMaster;
 use App\Models\Finance\Gardens\HoOrNumber;
 use App\Models\Finance\Gardens\HoOrDetails;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\PIS\Employee;
+use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,29 +24,36 @@ class ORHelperCtrl extends Controller
     }
 
     //
-    public function getCOAList($company)
+    public function getCOAList($BrCode)
     {
-        $data = DB::connection($company)
-            ->table('lbCoA')
-            ->select('acctcode', 'acctname')
+        $branchDetails = LBBranch::select('Company')
+            ->where('BrCode', trim($BrCode))
+            ->first();
+
+        if (empty($branchDetails)) {
+            return response()->json([]);
+        }
+
+        $data = CentralCOA::selectRaw("RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname")
+            ->where('eg_group', '=', trim($branchDetails->Company) == 'EGMPC' ? 'GARDENS' : trim($branchDetails->Company))
             ->orderBy('acctcode', 'asc')
             ->get();
 
         return response()->json($data);
     }
 
-    public function getCashAccounts($company, $acctcode)
+    public function getCashAccounts($brcode, $acctcode)
     {
-        $isCash = 0;
+        $isCash = false;
 
-        $data = DB::connection($company)
+        $data = DB::connection($brcode)
             ->table('lbCashAccts')
             ->select('AcctCode')
             ->where('AcctCode', $acctcode)
             ->first();
 
         if (!empty($data)) {
-            $isCash = 1;
+            $isCash = true;
         }
 
         return response()->json($isCash);
@@ -113,26 +122,30 @@ class ORHelperCtrl extends Controller
         }
     }
 
-    public function fetchReference($type, $brCode, $referenceNumber)
+    public function fetchReference(Request $request)
     {
+        $type = $request->type;
+        $referenceNumber = $request->referenceNumber;
+        $brCode = $request->brCode;
+
         $params = [
-            'dv' => ['table' => 'tDvHead', 'column' => 'dvnumber', 'select' => 'payee'],
-            'cn' => ['table' => 'tPNPA', 'column' => 'ContractNumber', 'select' => "CONCAT(rtrim(FirstName), ' ', rtrim(LastName)) AS cname"],
+            7 => ['table' => 'tDvHead', 'column' => 'dvnumber', 'select' => 'payee'],
+            4 => ['table' => 'tPNPA', 'column' => 'ContractNumber', 'select' => "CONCAT(rtrim(FirstName), ' ', rtrim(LastName)) AS payee"],
         ];
 
         if (!array_key_exists($type, $params)) {
             return response()->json(['message' => 'Invalid reference type'], 400);
         }
 
-        $connection = $type === 'dv' ? 'sqlsrv' : 'branch_iars';
+        $connection = $type === 7 ? 'tfinance' : $brCode;
 
         $query = DB::connection($connection)
             ->table($params[$type]['table'])
             ->selectRaw($params[$type]['select']);
 
-        if ($type === 'dv') {
+        if ($type === 7) {
             $query->where('BrCode', $brCode)
-                ->whereLike($params[$type]['column'], '%' . $referenceNumber . '%');
+                ->where($params[$type]['column'], 'LIKE', '%' . $referenceNumber . '%');
         } else {
             $query->where('ContractNumber', $referenceNumber);
         }

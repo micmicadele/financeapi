@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => 'user'],
     function () {
+        Route::get('/branch-access/{EmpID}', [UsersController::class, 'getBranches']);
         Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
         Route::get('/{id}', [UsersController::class, 'getUserInfo']);
     }
@@ -51,7 +52,6 @@ Route::group(
     ['prefix' => 'dashboard'],
     function () {
         Route::get('report', [DepositsController::class, 'getReport']);
-
     }
 );
 
@@ -70,6 +70,5 @@ Route::group(
         Route::post('/transfer', [CheckController::class, 'getTransferChecks']);
         Route::post('/storetransfer', [CheckController::class, 'storeFundTransfer']);
         Route::get('/{id}', [CheckController::class, 'getCheck']);
-
     }
 );

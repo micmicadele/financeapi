@@ -109,7 +109,7 @@ Route::group(
                     ['prefix' => '/utilities'],
                     function () {
                         Route::get('/get-cash-accounts/{company}/{acctcode}', [ORHelperCtrl::class, 'getCashAccounts']);
-                        Route::get('/get-coa-list/{company}', [ORHelperCtrl::class, 'getCOAList']);
+                        Route::get('/get-coa-list/{BrCode}', [ORHelperCtrl::class, 'getCOAList']);
                         Route::get('/get-or-series/{brcode}', [ORHelperCtrl::class, 'getORSeries']);
                         Route::post('/fetch-or-details', [ORHelperCtrl::class, 'fetchORDetails']);
                         Route::post('/fetch-reference', [ORHelperCtrl::class, 'fetchReference']);

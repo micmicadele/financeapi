@@ -44,6 +44,17 @@ class UsersController extends Controller
         return response()->json(['message' => 'User Not Found'], 400);
     }
 
+    public function getBranches(string $EmpID)
+    {
+        $branch_access = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
+            ->leftJoin('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'tHoAcct.brcode')
+            ->where('tHoAcct.empid', '=', $EmpID)
+            ->orderBy('LBBranch.BrLoc')
+            ->get();
+
+        return response()->json($branch_access);
+    }
+
     public function getAccountantAccess(string $EmpID, string $company)
     {
         $company_name = (array) [

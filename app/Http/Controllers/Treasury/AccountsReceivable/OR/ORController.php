@@ -56,6 +56,7 @@ class ORController extends Controller
         if ($datePeriods) {
             $query = $query->whereBetween('OrDate', [$datePeriods['start'], $datePeriods['end']]);
         }
+
         $data = $query->orderBy('OrDate', 'desc')
             ->get();
 
@@ -114,5 +115,33 @@ class ORController extends Controller
         }
 
         return $isDuplicate;
+    }
+
+    public function updateORSeries(Request $request)
+    {
+        $brcode = $request->brCode;
+        $last_number = intval($request->last_number);
+
+        // Check if the latest OR number already exists
+        $check_latest_or = HoOrNumber::where('LastNumber', $last_number)
+            ->where('brcode', $brcode)
+            ->first();
+
+        if (!empty($check_latest_or)) {
+            return response()->json(['message' => 'Latest OR number already exists.'], 400);
+        }
+
+        DB::beginTransaction();
+        try {
+
+            HoOrNumber::where('brcode', $brcode)
+                ->update(['LastNumber' => $last_number]);
+
+            DB::commit();
+            return response()->json(['message' => 'OR series updated successfully.'], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Failed to update OR series: ' . $e->getMessage()], 500);
+        }
     }
 }

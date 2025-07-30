@@ -12,7 +12,7 @@ class LBBranch extends Model
     protected $connection = 'pis';
     protected $table = "lbBranch";
     protected $primaryKey = 'BrCode';
-    protected $keyType = 'string'; // Set key type to string
+    protected $keyType = 'string';
 
     public $timestamps = false;
 }
