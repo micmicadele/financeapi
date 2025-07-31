@@ -71,7 +71,7 @@ class ORController extends Controller
             return response()->json(['message' => $validator->errors()->first()], 422);
         }
 
-        $checkOrNumber = $this->checkORSeries($request->orNumber, $request->brCode);
+        $checkOrNumber = $this->checkORSeries($request->OrNumber, $request->brCode);
 
         if ($checkOrNumber) {
             return response()->json(['message' => 'OR number already exists for this branch.'], 400);
@@ -81,11 +81,15 @@ class ORController extends Controller
         try {
 
             //save_head
-            $orHead = HoOrMaster::create($request->except(['orDetails']));
+            $orHead = HoOrMaster::updateOrCreate(['UniqueId' => $request->UniqueId], $request->except(['Accounts']));
 
             //save_details
-            foreach ($request->orDetails as &$detail) {
-                $detail['OrNumber'] = str_pad($request->orNumber, 7, "0", STR_PAD_LEFT);
+            HoOrDetails::where('BrCode', $request->brCode)
+                ->where('OrNumber', str_pad($request->OrNumber, 7, "0", STR_PAD_LEFT))
+                ->delete();
+
+            foreach ($request->Accounts as &$detail) {
+                $detail['OrNumber'] = str_pad($request->OrNumber, 7, "0", STR_PAD_LEFT);
                 $detail['BrCode'] = $request->brCode;
                 $detail['headuid'] = $orHead->id;
 
@@ -117,6 +121,13 @@ class ORController extends Controller
         return $isDuplicate;
     }
 
+    public function getCurrentORSeries()
+    {
+        $orseries = HoOrNumber::get();
+
+        return response()->json($orseries);
+    }
+
     public function updateORSeries(Request $request)
     {
         $brcode = $request->brCode;
@@ -124,7 +135,7 @@ class ORController extends Controller
 
         // Check if the latest OR number already exists
         $check_latest_or = HoOrNumber::where('LastNumber', $last_number)
-            ->where('brcode', $brcode)
+            ->where('BrCode', $brcode)
             ->first();
 
         if (!empty($check_latest_or)) {
@@ -133,9 +144,7 @@ class ORController extends Controller
 
         DB::beginTransaction();
         try {
-
-            HoOrNumber::where('brcode', $brcode)
-                ->update(['LastNumber' => $last_number]);
+            HoOrNumber::updateOrCreate(['BrCode' => $brcode], ['LastNumber' => $last_number]);
 
             DB::commit();
             return response()->json(['message' => 'OR series updated successfully.'], 200);

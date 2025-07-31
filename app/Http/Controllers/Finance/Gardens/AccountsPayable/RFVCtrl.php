@@ -24,7 +24,6 @@ class RFVCtrl extends Controller
         //
     }
 
-
     public function printRFV($rrf_number, $branch_code)
     {
         if ($branch_code == '' || $rrf_number == '') {
