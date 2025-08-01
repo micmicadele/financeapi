@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Finance\Gardens\AccountsPayable\RFVCtrl;
+use App\Http\Controllers\Treasury\AccountsPayable\RFV\RFVController;
 use App\Http\Controllers\Treasury\CheckController;
 use App\Http\Controllers\Treasury\DepositsController;
 use App\Http\Controllers\Treasury\Libraries\BankController;
@@ -15,6 +17,9 @@ Route::group(
         Route::get('/{id}', [UsersController::class, 'getUserInfo']);
     }
 );
+Route::group(['prefix' => 'treasury'], function() {
+    Route::get('newrfv/{brCode}', [RFVCtrl :: class, 'newRFV']);
+});
 
 Route::group(
     ['prefix' => 'bank'],

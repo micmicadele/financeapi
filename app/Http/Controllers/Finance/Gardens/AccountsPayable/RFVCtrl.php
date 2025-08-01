@@ -10,6 +10,7 @@ use App\Models\Finance\tJvDvBody;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\Employee;
+use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,11 +18,22 @@ use Illuminate\Support\Facades\DB;
 class RFVCtrl extends Controller
 {
     private LibrariesCtrl $libraries;
+    public function getBranch(){
 
+    }
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
         //
+    }
+    public function newRFV($brCode){
+         if ($brCode == '') {
+            return response()->json(['message' => 'Please select brcode!'], 400);
+        }
+
+        $brLoc =LBBranch::where('BrCode', $brCode)->select('BrLoc')
+        ->get();
+        return $brLoc;
     }
 
     public function printRFV($rrf_number, $branch_code)
