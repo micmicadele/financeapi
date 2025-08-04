@@ -18,7 +18,8 @@ Route::group(
     }
 );
 Route::group(['prefix' => 'treasury'], function() {
-    Route::get('newrfv/{brCode}', [RFVCtrl :: class, 'newRFV']);
+    Route::post('newrfv/{brCode}', [RFVController :: class, 'newRFV']);
+    Route::post('printrfv/{rrfnumber}/{brCode}',[RFVController :: class, 'printRFV']);
 });
 
 Route::group(

@@ -3,9 +3,194 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
+use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
+use App\Models\Libraries\Finance\CentralCOA;
+use App\Models\Libraries\PIS\Employee;
+use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Treasury\CheckBook;
+use Barryvdh\DomPDF\Facade\Pdf;
+use DB;
 use Illuminate\Http\Request;
 
 class RFVController extends Controller
 {
-    //
+      private LibrariesCtrl $libraries;
+     public function __construct()
+        {
+            $this->libraries = new LibrariesCtrl();
+        }
+     public function newRFV($brCode){
+
+        $preparedBy = '';
+        $checked='';
+        $audited='';
+        $approved='';
+        $preparedpos='';
+        $checkedpos='';
+        $auditedpos='';
+        $approvedpos='';
+
+        $rfvHead = RFVHead::where('brcode', $brCode)->orderByDesc('rfvnum')->first();
+        if ($rfvHead) {
+        $preparedBy = trim($rfvHead->preparedby);
+        $checked=trim($rfvHead->checkedby);
+        $audited=trim($rfvHead->auditedby);
+        $approved=trim($rfvHead->approvedby);
+        $preparedpos=trim($rfvHead->preparedpos);
+        $checkedpos=trim($rfvHead->checkedpos);
+        $auditedpos=trim($rfvHead->auditedpos);
+        $approvedpos=trim($rfvHead->approvedpos);
+        }
+        $brLoc =LBBranch::where('BrCode', $brCode)->select('BrLoc')
+        ->first();
+
+        //Cash Accounts
+        $cashAcct = DB::connection('tfinance')
+            ->table('lbCashAccts')
+            ->select('AcctCode')
+            ->distinct()
+            ->get();
+            if (empty($cashAcct)) {
+                      return response()->json(['message' => 'No cash account dode record found!'], 400);
+            }
+
+        //Check Details
+        $chcekDetails = CheckBook::where('brcode', $brCode)
+        ->select('BankName')
+        ->distinct()
+        ->get();
+        return $chcekDetails;
+    }
+     public function printRFV($rfv_number, $branch_code)
+    {
+        if ($branch_code == '' || $rfv_number == '') {
+            return response()->json(['message' => 'Please complete form!'], 400);
+        }
+
+       $branch_details = $this->libraries->getBranchDetails(trim($branch_code));
+
+        $header = (object) [
+            'rfv_number' => $rfv_number,
+            'branch_location' => $branch_details?->BusName,
+            'company' => trim($branch_details?->Company),
+        ];
+
+        $rfvcode = "100 100-02-54";
+        $vpcode = "200 100";
+        $wtax = "200 500-04";
+        $advsupplier = "100 500-04";
+        $advconstructor = "100 500-06";
+
+
+        if ($header->company == "MORTUARY") {
+            $rfvcode = "100 100-02-03";
+            $vpcode = "200 100";
+            $wtax = "200 400-03";
+            $advconstructor = "100 500-05";
+        } else if ($header->company == "VENTURES") {
+            $rfvcode = "100 100-02-01";
+            $vpcode = "200 200";
+            $wtax = "200 400-03";
+            $advsupplier = "100 500-01";
+            $advconstructor = "";
+        } else if ($header->company == "KIA") {
+            $rfvcode = "100 100-02-02";
+            $vpcode = "200 200";
+            $wtax = "200 400-04";
+            $advsupplier = "100 500-01";
+            $advconstructor = "";
+        }
+
+        $signatory = (object) [
+            'rrfpreparedby' => '',
+            'rrfpreparedbyposition' => '',
+            'rrfcheckedby' => '',
+            'rrfcheckedbyposition' => '',
+            'rrfnotedby' => '',
+            'rrfnotedbyposition' => '',
+            'rrfauditedby' => '',
+            'rrfaiditedbyposition',
+        ];
+
+         $signatories = RFVHead::selectRaw("rrfpreparedby, rrfcheckedby, rrfnotedby,auditedby")
+            ->where('trfvhead.rfvnum', '=', $rfv_number)
+            ->where('trfvhead.brcode', '=', $branch_code)
+            ->first();
+
+        if (!empty($signatories)) {
+            foreach ($signatories->toArray() as $column => $value) {
+                $ee_details = Employee::selectRaw('RTRIM(Positn) as position')
+                    ->whereRaw("CONCAT(RTRIM(Fname), ' ', COALESCE(RTRIM(Mname), ''), ' ', RTRIM(Lname)) like '%" . $value . "%'")
+                    ->first();
+
+                $signatory->$column = $value;
+                $signatory->{$column . 'position'} = !empty($ee_details) ? $ee_details->position : '';
+            }
+        }
+
+        foreach ($signatories as $key => $value) {
+            if (empty($value)) {
+                $signatories->$key = '';
+            }
+        }
+
+        $get_all_rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount, (SELECT COALESCE(sum(debit),0) as dr FROM tRfvBody WHERE tRfvBody.acctcode='" . $rfvcode . "' AND tRfvBody.debit > 0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as debit, (SELECT COALESCE(sum(credit),0) as cr FROM tRfvBody WHERE (tRfvBody.acctcode='" . $rfvcode . "' OR tRfvBody.acctcode='" . $vpcode . "') AND tRfvBody.credit>0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as credit, chknumber")
+            ->where('trfvhead.rfvnum', '=', $rfv_number)
+            ->where('trfvhead.brcode', '=', $branch_code)
+            ->orderBy('trfvhead.rfvnum', 'asc')
+            ->get();
+
+        //Cash Accounts
+        $cashAcct = DB::connection('tfinance')
+            ->table('tCashAccts')
+            ->select('AcctCode')
+            ->distinct()
+            ->pluck('AcctCode')
+            ->toArray();
+
+    foreach ($get_all_rfv as $rfDetails) {
+        $rfvNumber = $rfDetails->rfvnum;
+
+        ///Update To Revolving Fund
+       RFVBody::select('acctcode', 'acctname')
+        ->where('rfvnum', '=', $rfvNumber)
+        ->where('brcode', '=', $branch_code)
+        ->whereIn('acctcode', $cashAcct)
+          ->update([
+            'acctcode' => $rfvcode,
+            'acctname' => 'REVOLVING FUND'
+        ]);
+
+    $accounts = RFVBody::select('acctcode', 'acctname','credit', 'debit')
+        ->where('rfvnum', '=', $rfvNumber)
+        ->where('brcode', '=', $branch_code)
+        ->get();
+    }
+        return $accounts;
+
+
+        // $pdf = Pdf::loadView(
+        //     'Finance.Gardens.PrintingForms.AccountsPayable.RRF',
+        //     ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
+        // )->setPaper('letter', 'landscape');
+
+        // return $pdf->stream('rrf_print_' . $branch_code . '_' . $rrf_number . ".pdf");
+    }
+        private function getDBName($company)
+    {
+        switch (strtoupper($company)) {
+            case 'CREMATORY':
+                return 'CREMATORY';
+            case 'MORTUARY':
+                return 'Mortuary';
+            case 'VENTURES':
+                return 'BCGT';
+            case 'KIA':
+                return 'KIA';
+            default:
+                return 'TFINANCE';
+        }
+    }
 }
