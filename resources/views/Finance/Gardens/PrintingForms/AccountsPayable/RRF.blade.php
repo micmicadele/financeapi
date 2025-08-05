@@ -50,7 +50,7 @@
             @include('Finance.components.page-footer', [
                 'footer_details' => [
                     'print_name' => 'Revolving Fund Voucher',
-                    'covered_period' => 'RFV # ' . trim($header->rrf_number),
+                    'covered_period' => 'RFV # ' . trim($header->rfv_number),
                     'draft' => false,
                 ],
             ])
@@ -65,7 +65,7 @@
                                     {{ trim($header->branch_location) }}
                                 </div>
                                 <div>
-                                    <b> NO. {{ trim($header->rrf_number) }}</b>
+                                    <b> NO. {{ trim($header->rfv_number) }}</b>
                                 </div>
                             </td>
                         </table>
@@ -95,7 +95,7 @@
         @include('Finance.components.page-footer', [
             'footer_details' => [
                 'print_name' => 'Revolving Fund Voucher',
-                'covered_period' => 'RFV # ' . trim($header->rrf_number),
+                'covered_period' => 'RFV # ' . trim($header->rfv_number),
                 'draft' => false,
             ],
         ])
@@ -120,41 +120,11 @@
                         $total_vp += floatval($rfv_head->rfvamount);
                     @endphp
                     {{-- if no data --}}
-                    @if (count($rfv_head->details) == 0)
-                        <td width="50mm" colspan="2">&nbsp;</td>
-                    @else
-                        {{-- if with data --}}
-                        @php
-                            $body_row = 0;
-                        @endphp
-                        @foreach ($rfv_head->details as $key => $rfv_body)
-                            @if ($body_row > 0)
                 </tr>
-                <tr>
-                    <td colspan="4">&nbsp;</td>
-                    @endif
-
-                    @php
-                        $row_count += $key == 0 && $row_count > 1 ? 0 : 1;
-                    @endphp
-                    <td width="23mm" align="left" style="padding-left:2mm;">
-                        {{ trim($rfv_body->acctcode) }}
-                    </td>
-                    <td width="23mm" align="right" style="padding-right:2mm;">
-                        {{ number_format($rfv_body->total, 2) }}
-                    </td>
-
-                    @if ($body_row > 0)
-                </tr>
-                @endif
-                @php
-                    $body_row++;
-                @endphp
                 @endforeach
-                @endif
+
                 {{-- end --}}
                 </tr>
-                @endforeach
                 {{-- end data --}}
             </table>
 
@@ -257,7 +227,7 @@
         @include('Finance.components.page-footer', [
             'footer_details' => [
                 'print_name' => 'Revolving Fund Voucher',
-                'covered_period' => 'RFV # ' . trim($header->rrf_number),
+                'covered_period' => 'RFV # ' . trim($header->rfv_number),
                 'draft' => false,
             ],
         ])

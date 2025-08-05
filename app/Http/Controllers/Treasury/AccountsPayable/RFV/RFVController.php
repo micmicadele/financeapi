@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
@@ -65,6 +66,9 @@ class RFVController extends Controller
     }
      public function printRFV($rfv_number, $branch_code)
     {
+        set_time_limit(0);
+        $libraries = new LibrariesCtrl();
+
         if ($branch_code == '' || $rfv_number == '') {
             return response()->json(['message' => 'Please complete form!'], 400);
         }
@@ -82,7 +86,6 @@ class RFVController extends Controller
         $wtax = "200 500-04";
         $advsupplier = "100 500-04";
         $advconstructor = "100 500-06";
-
 
         if ($header->company == "MORTUARY") {
             $rfvcode = "100 100-02-03";
@@ -136,7 +139,7 @@ class RFVController extends Controller
             }
         }
 
-        $get_all_rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount, (SELECT COALESCE(sum(debit),0) as dr FROM tRfvBody WHERE tRfvBody.acctcode='" . $rfvcode . "' AND tRfvBody.debit > 0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as debit, (SELECT COALESCE(sum(credit),0) as cr FROM tRfvBody WHERE (tRfvBody.acctcode='" . $rfvcode . "' OR tRfvBody.acctcode='" . $vpcode . "') AND tRfvBody.credit>0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as credit, chknumber")
+        $get_all_rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount, (SELECT COALESCE(sum(debit),0) as dr FROM tRfvBody WHERE tRfvBody.acctcode='" . $rfvcode . "' AND tRfvBody.debit > 0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as debit, (SELECT COALESCE(sum(credit),0) as cr FROM tRfvBody WHERE (tRfvBody.acctcode='" . $rfvcode . "' OR tRfvBody.acctcode='" . $vpcode . "') AND tRfvBody.credit>0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as credit, chknumber, FORMAT(rfvdate, 'dd-MMM yyyy') as rfvdate")
             ->where('trfvhead.rfvnum', '=', $rfv_number)
             ->where('trfvhead.brcode', '=', $branch_code)
             ->orderBy('trfvhead.rfvnum', 'asc')
@@ -149,34 +152,34 @@ class RFVController extends Controller
             ->distinct()
             ->pluck('AcctCode')
             ->toArray();
+        $final_arr = [];
+        foreach ($get_all_rfv as $rfDetails) {
+            $rfvNumber = $rfDetails->rfvnum;
 
-    foreach ($get_all_rfv as $rfDetails) {
-        $rfvNumber = $rfDetails->rfvnum;
+            $rfDetails->amountStr = $libraries->convertToWords($rfDetails->rfvamount) . ' Pesos';
 
-        ///Update To Revolving Fund
-       RFVBody::select('acctcode', 'acctname')
-        ->where('rfvnum', '=', $rfvNumber)
-        ->where('brcode', '=', $branch_code)
-        ->whereIn('acctcode', $cashAcct)
-          ->update([
-            'acctcode' => $rfvcode,
-            'acctname' => 'REVOLVING FUND'
-        ]);
+            ///Update To Revolving Fund
+        RFVBody::select('acctcode', 'acctname')
+            ->where('rfvnum', '=', $rfvNumber)
+            ->where('brcode', '=', $branch_code)
+            ->whereIn('acctcode', $cashAcct)
+            ->update([
+                'acctcode' => $rfvcode,
+                'acctname' => 'REVOLVING FUND'
+            ]);
 
-    $accounts = RFVBody::select('acctcode', 'acctname','credit', 'debit')
-        ->where('rfvnum', '=', $rfvNumber)
-        ->where('brcode', '=', $branch_code)
-        ->get();
-    }
-        return $accounts;
+        $final_arr = RFVBody::select('acctcode', 'acctname','credit', 'debit')
+            ->where('rfvnum', '=', $rfvNumber)
+            ->where('brcode', '=', $branch_code)
+            ->get();
+        }
 
+        $pdf = Pdf::loadView(
+            'Finance.Gardens.PrintingForms.AccountsPayable.RFV',
+            ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
+        )->setPaper('letter', 'portrait');
 
-        // $pdf = Pdf::loadView(
-        //     'Finance.Gardens.PrintingForms.AccountsPayable.RRF',
-        //     ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
-        // )->setPaper('letter', 'landscape');
-
-        // return $pdf->stream('rrf_print_' . $branch_code . '_' . $rrf_number . ".pdf");
+        return $pdf->stream('rfv_print_' . $branch_code . '_' . $rfv_number . ".pdf");
     }
         private function getDBName($company)
     {
