@@ -50,7 +50,7 @@
             @include('Finance.components.page-footer', [
                 'footer_details' => [
                     'print_name' => 'Revolving Fund Voucher',
-                    'covered_period' => 'RFV # ' . trim($header->rfv_number),
+                    'covered_period' => 'RFV # ' . trim($header->rrf_number),
                     'draft' => false,
                 ],
             ])
@@ -65,7 +65,7 @@
                                     {{ trim($header->branch_location) }}
                                 </div>
                                 <div>
-                                    <b> NO. {{ trim($header->rfv_number) }}</b>
+                                    <b> NO. {{ trim($header->rrf_number) }}</b>
                                 </div>
                             </td>
                         </table>
@@ -227,7 +227,7 @@
         @include('Finance.components.page-footer', [
             'footer_details' => [
                 'print_name' => 'Revolving Fund Voucher',
-                'covered_period' => 'RFV # ' . trim($header->rfv_number),
+                'covered_period' => 'RFV # ' . trim($header->rrf_number),
                 'draft' => false,
             ],
         ])

@@ -12,7 +12,7 @@ use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use Barryvdh\DomPDF\Facade\Pdf;
-use DB;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class RFVController extends Controller
@@ -107,17 +107,17 @@ class RFVController extends Controller
         }
 
         $signatory = (object) [
-            'rrfpreparedby' => '',
-            'rrfpreparedbyposition' => '',
-            'rrfcheckedby' => '',
-            'rrfcheckedbyposition' => '',
-            'rrfnotedby' => '',
-            'rrfnotedbyposition' => '',
-            'rrfauditedby' => '',
-            'rrfaiditedbyposition',
+            'preparedby' => '',
+            'preparedbyposition' => '',
+            'checkedby' => '',
+            'checkedbyposition' => '',
+            'notedbyposition' => '',
+            'approvedby' => '',
+            'auditedby' => '',
+            'aiditedbyposition',
         ];
 
-         $signatories = RFVHead::selectRaw("rrfpreparedby, rrfcheckedby, rrfnotedby,auditedby")
+         $signatories = RFVHead::selectRaw("preparedby, checkedby, approvedby, auditedby")
             ->where('trfvhead.rfvnum', '=', $rfv_number)
             ->where('trfvhead.brcode', '=', $branch_code)
             ->first();
