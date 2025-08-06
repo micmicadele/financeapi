@@ -10,6 +10,7 @@ use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use Illuminate\Http\Request;
+use NumberFormatter;
 
 class LibrariesCtrl extends Controller
 {
@@ -68,4 +69,20 @@ class LibrariesCtrl extends Controller
 
         return response()->json($emp_details ? $emp_details : ['cName' => '', 'Positn' => '']);
     }
+    public function convertToWords($number)
+{
+     $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
+    $words = $formatter->format($number);
+
+    $words = strtolower($words);
+    $parts = explode(' ', $words);
+
+    if (count($parts) > 2) {
+        array_splice($parts, -1, 0, 'and');
+    }
+
+    $final = ucwords(implode(' ', $parts));
+
+    return $final;
+}
 }

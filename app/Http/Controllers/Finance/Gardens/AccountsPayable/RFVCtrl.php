@@ -10,6 +10,8 @@ use App\Models\Finance\tJvDvBody;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\Employee;
+use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Treasury\CheckBook;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,11 +19,55 @@ use Illuminate\Support\Facades\DB;
 class RFVCtrl extends Controller
 {
     private LibrariesCtrl $libraries;
+    public function getBranch(){
 
+    }
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
         //
+    }
+    public function newRFV($brCode){
+
+        $preparedBy = '';
+        $checked='';
+        $audited='';
+        $approved='';
+        $preparedpos='';
+        $checkedpos='';
+        $auditedpos='';
+        $approvedpos='';
+
+        $rfvHead = RFVHead::where('brcode', $brCode)->orderByDesc('rfvnum')->first();
+        if ($rfvHead) {
+        $preparedBy = trim($rfvHead->preparedby);
+        $checked=trim($rfvHead->checkedby);
+        $audited=trim($rfvHead->auditedby);
+        $approved=trim($rfvHead->approvedby);
+        $preparedpos=trim($rfvHead->preparedpos);
+        $checkedpos=trim($rfvHead->checkedpos);
+        $auditedpos=trim($rfvHead->auditedpos);
+        $approvedpos=trim($rfvHead->approvedpos);
+        }
+        $brLoc =LBBranch::where('BrCode', $brCode)->select('BrLoc')
+        ->first();
+
+        //Cash Accounts
+        $cashAcct = DB::connection('tfinance')
+            ->table('lbCashAccts')
+            ->select('AcctCode')
+            ->distinct()
+            ->get();
+            if (empty($cashAcct)) {
+                      return response()->json(['message' => 'No cash account dode record found!'], 400);
+            }
+
+        //Check Details
+        $chcekDetails = CheckBook::where('brcode', $brCode)
+        ->select('BankName')
+        ->distinct()
+        ->get();
+        return $chcekDetails;
     }
 
     public function printRFV($rrf_number, $branch_code)
@@ -103,7 +149,8 @@ class RFVCtrl extends Controller
         $account_codes = [];
 
         foreach ($get_all_rfv as &$rfv_head) {
-            //update
+
+            // update
             RFVBody::where('rfvnum', '=', $rfv_head->rfvnum)
                 ->where('brcode', '=', $branch_code)
                 ->where('credit', '>', 0)
