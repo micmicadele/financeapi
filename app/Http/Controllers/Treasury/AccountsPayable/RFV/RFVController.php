@@ -22,6 +22,14 @@ class RFVController extends Controller
         {
             $this->libraries = new LibrariesCtrl();
         }
+
+    public function fetchAllData(){
+
+        $rfvHead = RFVHead::where('brcode',"=", '011')
+        ->select('rfvnum','brcode','recipient')
+        ->get();
+        return  $rfvHead;
+    }
      public function newRFV($brCode){
 
         $preparedBy = '';
@@ -117,10 +125,18 @@ class RFVController extends Controller
             'aiditedbyposition',
         ];
 
-         $signatories = RFVHead::selectRaw("preparedby, checkedby, approvedby, auditedby")
+        $signatories = RFVHead::selectRaw("preparedby, checkedby, approvedby, auditedby")
             ->where('trfvhead.rfvnum', '=', $rfv_number)
             ->where('trfvhead.brcode', '=', $branch_code)
             ->first();
+
+            if (collect($signatories)->filter()->isEmpty()) {
+
+         $signatories = RFVHead::selectRaw("rrfpreparedby, rrfcheckedby, rrfnotedby, auditedby")
+            ->where('trfvhead.rfvnum', '=', $rfv_number)
+            ->where('trfvhead.brcode', '=', $branch_code)
+            ->first();
+        }
 
         if (!empty($signatories)) {
             foreach ($signatories->toArray() as $column => $value) {
@@ -177,7 +193,7 @@ class RFVController extends Controller
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RFV',
             ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
-        )->setPaper('letter', 'portrait');
+        )->setPaper('legal', 'portrait');
 
         return $pdf->stream('rfv_print_' . $branch_code . '_' . $rfv_number . ".pdf");
     }

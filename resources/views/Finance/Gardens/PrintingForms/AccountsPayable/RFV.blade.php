@@ -6,16 +6,16 @@
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
-
-    <style>
-        /** Define the margins of your page **/
+   <style>
         @page {
-            margin: 20px 25px 30px;
+            margin: -5px 10px;
         }
+
         table {
             width: 100%;
             border-collapse: collapse;
             margin-bottom: 5px;
+            font-size: 12px
         }
 
         body {
@@ -27,10 +27,14 @@
 
         footer {
             position: fixed;
-            bottom: 0px;
+            bottom: 5px;
             left: 0px;
             right: 0px;
             height: 25px;
+        }
+        .divider {
+            border-top: 2px dashed black;
+            margin: 5px 0;
         }
 
         .page-number:before {
@@ -51,7 +55,8 @@
         .no-border th,
         .no-border td {
             border: none;
-            padding: 2px;
+            padding: 1px;
+            font-size: 11px;
         }
 
         td {
@@ -61,6 +66,7 @@
             padding: 6px;
         }
     </style>
+
 </head>
 
 <body>
@@ -70,144 +76,138 @@
         $chknumber = '';
     @endphp
 
-    <div backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
-        <div style="position:absolute; width:100%; height: 7mm; left:0mm; top: 5mm;">
-            @include('Finance.components.page-footer', [
-                'footer_details' => [
-                    'print_name' => 'Revolving Fund Voucher',
-                    'covered_period' => 'RFV # ' . trim($header->rfv_number),
-                    'draft' => false,
-                ],
-            ])
+    @include('Finance.components.page-footer', [
+        'footer_details' => [
+            'print_name' => 'Revolving Fund Voucher',
+            'covered_period' => 'RFV # ' . trim($header->rfv_number),
+            'draft' => false,
+        ],
+    ])
 
-            <table style="font-size:12px; position: relative; width:100%; height: 7mm; color:#222; top: 1mm;">
-                <thead>
-                    <tr>
-                        <td colspan="6">
-                            <table style="font-size: 14px; width: 100%;">
-                                <td>
-                                    <div style="font-weight: bold; text-transform: uppercase;">REVOLVING FUND VOUCHER</div>
-                                    <div style="text-transform: uppercase;">
-                                        {{ trim($header->branch_location) }}
-                                    </div>
-                                    <div>
-                                        <b> NO. {{ trim($header->rfv_number) }}</b>
-                                    </div>
-                                </td>
-                            </table>
-                        </td>
-                    </tr>
-
-                    <table class="no-border">
-                        @foreach ($body as $rfv_head)
-                        @php
-                        $chknumber = $rfv_head->chknumber;
-                        @endphp
-                            <tr class="rfv-head">
-                                <td align="left" width="35mm">Pay To</td>
-                                <td width="105mm"> : {{ $rfv_head['payee'] }}</td>
-                                <td width="18mm" align="left">No.</td>
-                                <td width="35mm" align="left"> : {{ $rfv_head['rfvnum'] }}</td>
-                            </tr>
-                            <tr class="rfv-head">
-                                <td align="left">Amount in words</td>
-                                <td align="left"> : {{ $rfv_head['amountStr'] }}</td>
-                                <td align="left">Date</td>
-                                <td align="left"> : {{ $rfv_head['rfvdate'] }}</td>
-                            </tr>
-                            <tr class="rfv-head">
-                                <td align="left">In Payment for</td>
-                                <td> : {{ $rfv_head['remarks'] }}</td>
-                                <td align="left">Amount</td>
-                                <td align="left"> : {{ number_format($rfv_head['rfvamount']) }}</td>
-                            </tr>
-                        @endforeach
-                    </table>
-                </thead>
-
-            <table style="border-collapse: collapse; width: 100%;">
-                @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rfv-table-header')
-                <tbody>
-                    @foreach ($final as $row)
-                        <tr style="font-size: 10x;">
-                            <td style="text-align:left; padding: 3px; border-left: 1px solid black; border-right: 1px solid black;">
-                                {{ $row['acctcode'] }}
-                            </td>
-                            <td style="text-align:left; padding: 3px; border-left: 1px solid black; border-right: 1px solid black;">
-                                {{ $row['acctname'] }}
-                            </td>
-                            <td style="text-align:right; padding: 3px; border-left: 1px solid black; border-right: 1px solid black;">
-                                {{ number_format($row['debit'], 2) }}
-                            </td>
-                            <td style="text-align:right; padding: 3px; border-left: 1px solid black; border-right: 1px solid black;">
-                                {{ number_format($row['credit'], 2) }}
-                            </td>
-                        </tr>
-
-                        @php
-                            $total_credit += $row['credit'];
-                            $total_debit += $row['debit'];
-                        @endphp
-                    @endforeach
-
-                    <tr>
-                        <th colspan="2" style="text-align:right; padding: 6px; border: solid black 1px;">
-                            TOTAL:
-                        </th>
-                        <th style="text-align:right; padding: 6px; border: solid black 1px;">
-                            {{ number_format($total_debit, 2) }}
-                        </th>
-                        <th style="text-align:right; padding: 6px; border: solid black 1px;">
-                            {{ number_format($total_credit, 2) }}
-                        </th>
-                    </tr>
-                </tbody>
+    @for ($i = 0; $i < 2; $i++)
+        <div >
+            <table style="font-size: 12px;">
+                <tr>
+                    <td>
+                        <img src="eg_logo.png" width="250" height="60" />
+                        <div style="font-weight: bold; text-transform: uppercase;">REVOLVING FUND VOUCHER</div>
+                        <div style="text-transform: uppercase;">{{ trim($header->branch_location) }}</div>
+                        <div><b> NO. {{ trim($header->rfv_number) }}</b></div>
+                    </td>
+                </tr>
             </table>
 
-                <table style="width: 100%; border-collapse: collapse; margin-top: -5px;">
-                    <tr style="font-size: 10px;">
-                        <td style="width: 20%; border-left: 1px solid black; border-right: 1px solid black; border-bottom: 1px solid black; padding: 6px;">
-                            <strong>Terms:</strong>
+            <table class="no-border">
+                @foreach ($body as $rfv_head)
+                    @php $chknumber = $rfv_head->chknumber; @endphp
+                    <tr class="rfv-head">
+                        <th>Pay To</th>
+                        <td>: {{ $rfv_head['payee'] }}</td>
+                        <th>No.</th>
+                        <td>: {{ $rfv_head['rfvnum'] }}</td>
+                    </tr>
+                    <tr class="rfv-head">
+                        <th>Amount in words</th>
+                        <td>: {{ $rfv_head['amountStr'] }}</td>
+                        <th>Date</th>
+                        <td>: {{ $rfv_head['rfvdate'] }}</td>
+                    </tr>
+                    <tr class="rfv-head">
+                        <th>In Payment for</th>
+                        <td>: {{ $rfv_head['remarks'] }}</td>
+                        <th>Amount</th>
+                        <td>: {{ number_format($rfv_head['rfvamount']) }}</td>
+                    </tr>
+                @endforeach
+            </table>
+
+            <table>
+                @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rfv-table-header')
+           <tbody>
+            @php
+                $maxRows = 18;
+                $rowCount = 0;
+            @endphp
+
+            @foreach ($final as $row)
+                @if ($rowCount < $maxRows)
+                    <tr style="font-size: 9px; border-left: 1px solid black; line-height: 1;">
+                        <td style="width: 15%; text-align:left; border-left: 1px solid black; padding: 2px;">{{ $row['acctcode'] }}</td>
+                        <td style="width: 60%; text-align:left; border-left: 1px solid black; padding: 2px;">{{ $row['acctname'] }}</td>
+                        <td style="width: 12.5%; text-align:right; border-left: 1px solid black; padding: 2px;">
+                            {{ $row['debit'] != 0 ? number_format($row['debit'], 2) : '' }}
                         </td>
-                           <td style="width: 20%; border-left: 1px solid black; border-right: 1px solid black; border-bottom: 1px solid black; padding: 6px;">
-                            <strong>Due Date:</strong>
-                        </td>
-                        <td style="width: 40%; border-left: 1px solid black; border-right: 1px solid black; border-bottom: 1px solid black; padding: 6px;">
-                            <strong>Check No.: {{ $chknumber }}</strong>
-                        </td>
-                        <td style="width: 20%; border-left: 1px solid black; border-right: 1px solid black; border-bottom: 1px solid black; padding: 6px;">
-                            <strong>Due Paid:</strong>
+                        <td style="width: 12.5%; text-align:right; border-left: 1px solid black; border-right: 1px solid black; padding: 2px;">
+                            {{ $row['credit'] != 0 ? number_format($row['credit'], 2) : '' }}
                         </td>
                     </tr>
-                </table>
-            <table style="border-collapse: separate; border-spacing: 10px 6px; width: 100%; margin-top: 20px;">
-                <tr style="font-size: 10px;">
-                    <td rowspan="2" style="width: 20%; padding: 6px;"><strong>Prepared By</strong></td>
-                    <td rowspan="2" style="width: 20%; padding: 6px;"><strong>Audited By</strong></td>
-                    <td rowspan="2" style="width: 20%; padding: 6px;"><strong>Checked By</strong></td>
-                    <td rowspan="2" style="width: 20%; padding: 6px;"><strong>Approved By</strong></td>
-                    <td rowspan="2" style="width: 20%; padding: 6px;"><strong>Received By</strong></td>
+                    @php
+                        $total_credit += $row['credit'];
+                        $total_debit += $row['debit'];
+                        $rowCount++;
+                    @endphp
+                @endif
+            @endforeach
+
+            {{-- Pad with empty rows if needed --}}
+            @for ($j = $rowCount; $j < $maxRows; $j++)
+                <tr style="font-size: 10px; border-left: 1px solid black; line-height: 1;">
+                    <td style="width: 15%; text-align:left; border-left: 1px solid black; padding: 2px;">&nbsp;</td>
+                    <td style="width: 60%; text-align:left; border-left: 1px solid black; padding: 2px;">&nbsp;</td>
+                    <td style="width: 12.5%; text-align:right; border-left: 1px solid black; padding: 2px;">&nbsp;</td>
+                    <td style="width: 12.5%; text-align:right; border-left: 1px solid black; border-right: 1px solid black; padding: 2px;">&nbsp;</td>
                 </tr>
-                <tr>&nbsp</tr>
+            @endfor
+
                 <tr style="font-size: 10px;">
+                    <th colspan="2" style="text-align:right; border: 1px solid black; padding: 2px;">TOTAL:</th>
+                    <th style="text-align:right; border: 1px solid black; padding: 2px;">{{ number_format($total_debit, 2) }}</th>
+                    <th style="text-align:right; border: 1px solid black; padding: 2px;">{{ number_format($total_credit, 2) }}</th>
+                </tr>
+            </tbody>
+            </table>
+
+            <table style="margin-top: -5px;">
+                <tr style="font-size: 10px;">
+                    <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Terms:</strong></td>
+                    <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Due Date:</strong></td>
+                    <td style="width: 40%; border: 1px solid black; border-top: none;"><strong>Check No.: {{ $chknumber }}</strong></td>
+                    <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Due Paid:</strong></td>
+                </tr>
+            </table>
+
+            <table style="border-collapse: separate; border-spacing: 10px 6px; width: 100%; margin-top: -10px;">
+                <tr style="font-size: 10px;">
+                    <td><strong>Prepared By</strong></td>
+                    <td><strong>Audited By</strong></td>
+                    <td><strong>Checked By</strong></td>
+                    <td><strong>Approved By</strong></td>
+                    <td><strong>Received By</strong></td>
+                </tr>
+                <tr><td colspan="1">&nbsp;</td></tr>
+               <tr style="font-size: 10px;">
                     <td style="width: 20%; border-top: 1px solid black;">
-                        {{ $signatories->preparedby }}
+                        {{ $signatories->preparedby ?: $signatories->rrfpreparedby }}
                     </td>
                     <td style="width: 20%; border-top: 1px solid black;">
-                        {{ $signatories->auditedby }}
+                        {{ $signatories->auditedby}}
                     </td>
                     <td style="width: 20%; border-top: 1px solid black;">
-                        {{ $signatories->checkedby }}
+                        {{ $signatories->checkedby ?: $signatories->rrfcheckedby }}
                     </td>
                     <td style="width: 20%; border-top: 1px solid black;">
-                        {{ $signatories->approvedby }}
+                        {{ $signatories->approvedby ?: $signatories->rrfnotedby }}
                     </td>
                     <td style="width: 20%; border-top: 1px solid black;"></td>
                 </tr>
-            </table>
+
             </table>
         </div>
-    </div>
-</body>
 
+        @if ($i == 0)
+            <div class="divider"></div>
+        @endif
+    @endfor
+
+</body>
 </html>
