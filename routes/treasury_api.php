@@ -12,14 +12,15 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => 'user'],
     function () {
+        Route::get('/dashboard/info', [UsersController::class, "getDashboard"]);
         Route::get('/branch-access/{EmpID}', [UsersController::class, 'getBranches']);
         Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
         Route::get('/{id}', [UsersController::class, 'getUserInfo']);
     }
 );
-Route::group(['prefix' => 'treasury'], function() {
-    Route::post('newrfv/{brCode}', [RFVController :: class, 'newRFV']);
-    Route::post('printrfv/{rrfnumber}/{brCode}',[RFVController :: class, 'printRFV']);
+Route::group(['prefix' => 'treasury'], function () {
+    Route::post('newrfv/{brCode}', [RFVController::class, 'newRFV']);
+    Route::post('printrfv/{rrfnumber}/{brCode}', [RFVController::class, 'printRFV']);
 });
 
 Route::group(
