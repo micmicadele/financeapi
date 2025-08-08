@@ -13,6 +13,11 @@ use Illuminate\Http\Request;
 
 class UsersController extends Controller
 {
+    public function getDashboard()
+    {
+        return response()->json(Users::orderBy("first_name")->get());
+    }
+
     //
     public function getUserInfo($id)
     {
