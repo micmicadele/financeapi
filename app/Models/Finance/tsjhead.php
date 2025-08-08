@@ -9,8 +9,8 @@ class tSjHead extends Model
 {
     use HasFactory;
 
-    protected $table = 'tsjhead';
     protected $connection = 'tfinance';
+    protected $table = 'tsjhead';
 
     public $timestamps = false;
 }

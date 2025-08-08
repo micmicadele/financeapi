@@ -12,6 +12,7 @@ use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class ORHelperCtrl extends Controller
 {
@@ -21,6 +22,43 @@ class ORHelperCtrl extends Controller
     public function __construct()
     {
         $this->today = date("Y-m-d H:i");
+    }
+
+    public function getORSeriesOfBranches()
+    {
+        $orSeries = HoOrNumber::select('brcode', 'LastNumber')
+            ->get();
+
+        return response()->json($orSeries);
+    }
+
+    public function saveNewOrSeries(Request $request)
+    {
+        $BrCode = $request->BrCode;
+        $LastNumber = intval($request->LastNumber);
+
+        if (empty($BrCode) || $LastNumber < 0) {
+            return response()->json(['message' => 'Invalid branch code or last number'], 400);
+        }
+
+        $lastOr = HoOrNumber::find($BrCode);
+
+
+        if (!empty($lastOr) && ($lastOr->LastNumber >= $LastNumber)) {
+            return response()->json(['message' => 'New OR number must be greater than the current OR number'], 400);
+        }
+
+        try {
+
+            HoOrNumber::updateOrCreate(
+                ['BrCode' => $BrCode],
+                ['LastNumber' => $LastNumber]
+            );
+
+            return response()->json(['message' => 'OR series updated successfully.']);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Validation failed: ' . $e->getMessage()], 500);
+        }
     }
 
     //

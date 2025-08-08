@@ -3,13 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Models\MenuChild;
+use App\Models\MenuParent;
 use App\Models\MenuUser;
 use App\Models\UserAccess;
 use App\Models\Users;
+use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class UsersController extends Controller
 {
@@ -17,6 +22,73 @@ class UsersController extends Controller
     {
         return response()->json(Users::orderBy("first_name")->get());
     }
+
+
+    public function getMenu($system)
+    {
+        return response()->json(
+            MenuChild::select("menu_parent.parent_code", "menu_child.child_code", "menu_child.child_name", "menu_parent.parent_name")
+                ->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")
+                ->where("menu_parent.system_name", $system)
+                ->orderBy("parent_name")
+                ->orderBy("child_name")
+                ->get()
+        );
+    }
+
+    public function getMenuAccess($empid, $system)
+    {
+        $menu = MenuChild::select("menu_parent.parent_code as ParentCode", "menu_child.child_code as ChildCode", "menu_child.child_name as ChildName", "menu_parent.parent_name as ParentName")
+            ->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")
+            ->join("menu_user", "menu_user.child_code", "=", "menu_child.child_code")
+            ->where("menu_parent.system_name", $system)
+            ->where("menu_user.EmpId", $empid)
+            ->orderBy("parent_name")
+            ->orderBy("child_name")
+            ->get();
+
+        $user = Users::select("EmpID", "Role as System")->find($empid);
+        return response()->json(["menu" => $menu, "user" => $user]);
+    }
+
+
+    public function saveUserMenu(Request $request)
+    {
+        try {
+            DB::transaction(function () use ($request) {
+                $library = new LibrariesCtrl;
+                $child = MenuChild::select("child_code")->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")->where("system_name", strtolower($request->System))->get()->toArray();
+                MenuUser::whereIn("child_code", $child)->where("EmpId", $request->EmpID)->delete();
+
+                foreach ($request->menus as $menu) {
+                    MenuUser::create([
+                        'EmpId' => $request->EmpID,
+                        'child_code' => $menu["ChildCode"],
+                    ]);
+                }
+
+                $employee = Employee::where("EmpId", $request->EmpID)->first();
+                $branch = $library->getEmployeeBranch($employee->Wname)->getData();
+
+                Users::updateOrCreate(
+                    ['EmpId' => $request->EmpID],
+                    [
+                        'brcode' => str_pad($branch->BrCode, 3, '0', STR_PAD_LEFT),
+                        'first_name' => $employee->Fname,
+                        'middle_name' => $employee->Mname,
+                        'last_name' => $employee->Lname,
+                        'suffix' => $employee->Suffix,
+                        'role' => 'treasury',
+                        'status' => 1
+                    ]
+                );
+            });
+            return response()->json(["message" => "User menu saved!", "status" => 201]);
+        } catch (Exception $e) {
+            return response()->json(["message" => $e->getMessage(), "status" => 401]);
+        }
+    }
+
 
     //
     public function getUserInfo($id)

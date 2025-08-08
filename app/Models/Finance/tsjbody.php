@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class tSjBody extends Model
 {
-    protected $table = 'tsjbody';
+    use HasFactory;
+
     protected $connection = 'tfinance';
+    protected $table = 'tsjbody';
 
     public $timestamps = false;
 }

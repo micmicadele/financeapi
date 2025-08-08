@@ -132,10 +132,12 @@ Route::group(
                     ['prefix' => '/utilities'],
                     function () {
                         Route::get('/get-cash-accounts/{company}/{acctcode}', [ORHelperCtrl::class, 'getCashAccounts']);
-                        Route::get('/get-coa-list/{BrCode}', [ORHelperCtrl::class, 'getCOAList']);
                         Route::get('/get-or-series/{brcode}', [ORHelperCtrl::class, 'getORSeries']);
+                        Route::get('/get-coa-list/{BrCode}', [ORHelperCtrl::class, 'getCOAList']);
+                        Route::get('/get-all-series', [ORHelperCtrl::class, 'getORSeriesOfBranches']);
                         Route::post('/fetch-or-details', [ORHelperCtrl::class, 'fetchORDetails']);
                         Route::post('/fetch-reference', [ORHelperCtrl::class, 'fetchReference']);
+                        Route::post('/save-or-series', [ORHelperCtrl::class, 'saveNewOrSeries']);
                         Route::post('/cancel-or', [ORHelperCtrl::class, 'cancelOR']);
                     }
                 );
@@ -147,6 +149,14 @@ Route::group(
                         Route::get('/print-or/{OrNumber}/{BrCode}/{UniqueId}', [ORHelperCtrl::class, 'printOR']);
                         Route::post('/get-details', [ORController::class, 'getOR']);
                         Route::post('/save-details', [ORController::class, 'saveOrDetails']);
+                    }
+                );
+
+                //reports
+                Route::group(
+                    ['prefix' => '/reports'],
+                    function () {
+                        Route::get('/dcr/{start_period}/{end_period}/{BrCode}', [ORController::class, 'generateDCR']);
                     }
                 );
             }
