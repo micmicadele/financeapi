@@ -15,7 +15,10 @@ Route::group(
         Route::get('/dashboard/info', [UsersController::class, "getDashboard"]);
         Route::get('/branch-access/{EmpID}', [UsersController::class, 'getBranches']);
         Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
+        Route::get('/menu/{system}', [UsersController::class, "getMenu"]);
         Route::get('/{id}', [UsersController::class, 'getUserInfo']);
+
+        Route::post('/menu', [UsersController::class, "saveUserMenu"]);
     }
 );
 Route::group(['prefix' => 'treasury'], function () {
