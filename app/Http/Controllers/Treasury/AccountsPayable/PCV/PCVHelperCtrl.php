@@ -14,23 +14,33 @@ class PCVHelperCtrl extends Controller
 {
     //
 
-    public function getSignatories($BrCode)
+    public function getSignatories($BrCode, $pcvNumber = null)
     {
         $signatories = [
+            'preparedBy' => ['name' => '', 'position' => ''],
             'checkedBy' => ['name' => '', 'position' => ''],
             'auditedBy' => ['name' => '', 'position' => ''],
             'approvedBy' => ['name' => '', 'position' => ''],
         ];
 
-        $data = PCVHead::select('checkedby', 'auditedby', 'approvedby')
-            ->where('brcode', $BrCode)
-            ->orderBy('pcvdate', 'desc')
+        $query = PCVHead::select('checkedby', 'auditedby', 'approvedby')
+            ->where('brcode', $BrCode);
+
+        if ($pcvNumber) {
+            $query->where('pcvnum', $pcvNumber);
+        }
+
+        $data = $query->orderBy('pcvdate', 'desc')
             ->first();
 
         if (!empty($data)) {
+            $prepared = explode('|', $data->preparedby);
             $checked = explode('|', $data->checkedby);
             $audited = explode('|', $data->auditedby);
             $approved = explode('|', $data->approvedby);
+
+            $signatories['preparedBy']['name'] = $prepared[0];
+            $signatories['preparedBy']['position'] = isset($prepared[1]) ? $prepared[1] : '';
 
             $signatories['checkedBy']['name'] = $checked[0];
             $signatories['checkedBy']['position'] = isset($checked[1]) ? $checked[1] : '';
@@ -50,7 +60,7 @@ class PCVHelperCtrl extends Controller
         $pcvHead = PCVHead::where('brcode', $BrCode)
             ->max('pcvnumber');
 
-        $pcvNumber = $pcvHead ? $pcvHead : 1;
+        $pcvNumber = $pcvHead ? ($pcvHead + 1) : 1;
 
         return response()->json(['pcvnumber' => $pcvNumber]);
     }

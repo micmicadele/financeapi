@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Finance\Gardens\HoOrDetails;
 use App\Models\Finance\Gardens\HoOrMaster;
 use App\Models\Finance\Gardens\HoOrNumber;
+use App\Models\Libraries\PIS\LBBranch;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -44,13 +46,14 @@ class ORController extends Controller
         $brCode = $request?->brCode ? $request->brCode : null;
         $datePeriods = $request?->datePeriods ? $request->datePeriods : null;
 
-        $query = HoOrMaster::select('*')
+        $query = HoOrMaster::select('tOrMast.*', 'lbBranch.BrLoc')
+            ->leftJoin('PIS.dbo.lbBranch', 'tOrMast.BrCode', '=', 'lbBranch.BrCode')
             ->where('Extracted', 0)
             ->where('Cancelled', 0);
 
         if ($brCode) {
             $query = $query
-                ->where('BrCode', $brCode);
+                ->where('tOrMast.BrCode', $brCode);
         }
 
         if ($datePeriods) {
@@ -81,19 +84,27 @@ class ORController extends Controller
         try {
 
             //save_head
-            $orHead = HoOrMaster::updateOrCreate(['UniqueId' => $request->UniqueId], $request->except(['Accounts']));
+            $orHead = HoOrMaster::updateOrCreate(['UniqueId' => $request->UniqueId], $request->except(['Accounts']) + ['OrSource' => '001']);
 
             //save_details
             HoOrDetails::where('BrCode', $request->brCode)
                 ->where('OrNumber', str_pad($request->OrNumber, 7, "0", STR_PAD_LEFT))
                 ->delete();
-
             foreach ($request->Accounts as &$detail) {
-                $detail['OrNumber'] = str_pad($request->OrNumber, 7, "0", STR_PAD_LEFT);
-                $detail['BrCode'] = $request->brCode;
-                $detail['headuid'] = $orHead->id;
 
-                HoOrDetails::create((array) $detail);
+                $data_body = (array) [
+                    'headuid' => $orHead->id,
+                    'BrCode' => $detail['BrCode'],
+                    'OrNumber' => $detail['OrNumber'],
+                    'GLCode' => $detail['accountcode'],
+                    'GLName' => $detail['accountname'],
+                    'Debit' => $detail['debit'] ?? 0,
+                    'Credit' => $detail['credit'] ?? 0,
+                    'Remarks' => $detail['Remarks'] ?? '',
+                    'OrSource' => '001',
+                ];
+
+                HoOrDetails::create((array) $data_body);
             }
 
             DB::commit();
@@ -152,5 +163,121 @@ class ORController extends Controller
             DB::rollBack();
             return response()->json(['message' => 'Failed to update OR series: ' . $e->getMessage()], 500);
         }
+    }
+
+    public function generateDCR($start_period, $end_period, $BrCode)
+    {
+
+        $branch_details = LBBranch::where('BrCode', $BrCode)
+            ->select('BusName')
+            ->first();
+
+        $reportHead = [
+            'title' => ($start_period == $end_period ? 'Daily' : 'Weekly')  . ' Collection Report - Head Office Treasury',
+            'date_from' => date('m/d/Y', strtotime($start_period)),
+            'date_to' => date('m/d/Y', strtotime($end_period)),
+            'BrLoc' => $branch_details ? $branch_details->BusName : 'All Branches',
+        ];
+
+        $query = HoOrMaster::select('tOrMast.*', 'lbBranch.BrLoc')
+            ->leftJoin('PIS.dbo.lbBranch', 'tOrMast.BrCode', '=', 'lbBranch.BrCode')
+            ->where('Cancelled', 0)
+            ->whereBetween(DB::raw('CAST(OrDate AS DATE)'), [$start_period, $end_period]);
+
+        if ($BrCode != 'all') {
+            $query = $query->where('tOrMast.BrCode', $BrCode);
+        }
+
+        $data = $query->orderBy('OrDate', 'asc')->get();
+
+        if (count($data) === 0) {
+            return response()->json(['message' => 'No data found for the specified period.'], 404);
+        }
+
+        $final_array = [];
+        $final_codes = [];
+
+        foreach ($data as $or) {
+            $orDetails = HoOrDetails::where('BrCode', $or->BrCode)
+                ->where('OrNumber', intval($or->OrNumber))
+                ->orderBy('GLCode', 'asc')
+                ->get();
+
+            $orArray = [
+                'OrNumber' => trim($or->OrNumber),
+                'BrLoc' => trim($or->BrLoc),
+                'OrDate' => date('F-d-y', strtotime(str_replace([':AM', ':PM'], ['', ''], $or->OrDate))),
+                'Payee' => intval($or->Cancelled) == 1 ? 'CANCELLED' : trim($or->RecFromName),
+                'RefNumber' => intval($or->Cancelled) == 1 ? '' : trim($or->RefNumber),
+                'RefDoc' => intval($or->Cancelled) == 1 ? '' : trim($or->RefDoc),
+                'CheckNumber' => intval($or->Cancelled) == 1 ? '' : trim($or->CheckNumber),
+                'CheckAmount' => intval($or->Cancelled) == 1 ? 0 : floatval($or->ChkAmount),
+                'Amount' => intval($or->Cancelled) == 1 ? 0 : floatval($or->Amount),
+                'CIB' => 0,
+                'FP' => 0,
+                'INS' => 0,
+                'DP' => 0,
+                'EVAT' => 0,
+                'Details' => []
+            ];
+
+            $Total = 0;
+
+            if (intval($or->Cancelled) != 1) {
+                foreach ($orDetails as $detail) {
+                    $GLCode = trim($detail->GLCode);
+                    $GLName = trim($detail->GLName);
+                    $Debit = floatval($detail->Debit);
+                    $Credit = floatval($detail->Credit);
+                    $Total += $Credit;
+
+                    $subcode1 = trim(substr($GLCode, 0, 10));
+                    $subcode2 = trim(substr($GLCode, 0, 7));
+
+                    switch (true) {
+                        case $subcode1 == '100 100-02':
+                            $orArray['CIB'] += $Debit - $Credit;
+                            break;
+                        case $subcode2 == '400 100' || $subcode2 == '100 200':
+                            $orArray['INS'] += $Credit - $Debit;
+                            break;
+                        default:
+                            $orArray['Details'][] = [
+                                'GLCode' => $GLCode,
+                                'GLName' => $GLName,
+                                'Debit' => $Debit,
+                                'Credit' => $Credit,
+                                'Remarks' => trim($detail->Remarks),
+                            ];
+                    }
+
+                    //add summary of accounts
+                    if (!isset($final_codes[$GLCode])) {
+                        $final_codes[$GLCode] = [
+                            'GLCode' => $GLCode,
+                            'GLName' => $GLName,
+                            'Debit' => $Debit,
+                            'Credit' => $Credit,
+                        ];
+                    } else {
+                        $final_codes[$GLCode]['Debit'] += $Debit;
+                        $final_codes[$GLCode]['Credit'] += $Credit;
+                    }
+                }
+
+                if ($or->VAT == '0.12') {
+                    $orArray['VAT'] = $Total * 12 / 112;
+                }
+            }
+
+            $final_array[] = $orArray;
+        }
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsReceivable.ORDCR.ORDCR',
+            ['head' => $reportHead, 'body' => $final_array, 'final_codes' => $final_codes]
+        )->setPaper('legal', 'landscape');
+
+        return $pdf->stream('OR-DCR' . trim($BrCode) . '-' . trim($start_period) . '-' . trim($end_period) . '.pdf');
     }
 }
