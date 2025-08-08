@@ -23,13 +23,54 @@ class RFVController extends Controller
             $this->libraries = new LibrariesCtrl();
         }
 
-    public function fetchAllData(){
+    public function fetchAllData(Request $request)
+    {
+        $brCode   = $request->input('brCode');
+        $dateFrom = $request->input('dateFrom');
+        $dateTo   = $request->input('dateTo');
 
-        $rfvHead = RFVHead::where('brcode',"=", '011')
-        ->select('rfvnum','brcode','recipient')
-        ->get();
-        return  $rfvHead;
+        //OnMounted Values
+        if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
+            $latestRFV = RFVHead::select('rfvdate')
+                ->orderBy('rfvdate', 'desc')
+                ->first();
+            return RFVHead::select('rfvnum', 'brcode', 'rfvdate')
+                ->where('rfvdate', date('Y-m-d', strtotime($latestRFV->rfvdate)))
+                ->orderBy('rfvdate', 'desc')
+                ->get()
+                ->map(function ($item) {
+                    $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                    return $item;
+                });
+
+        }
+
+        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate');
+
+        if (!empty($brCode)) {
+            $query->where('brcode', $brCode);
+        }
+
+        if (!empty($dateFrom) && !empty($dateTo)) {
+
+            $query->whereBetween('rfvdate', [$dateFrom, $dateTo]);
+        } elseif (!empty($dateFrom)) {
+
+            $query->where('rfvdate', '=', $dateFrom);
+        } elseif (!empty($dateTo)) {
+
+            $query->where('rfvdate', '=', $dateTo);
+        }
+
+        return $query->orderBy('rfvdate', 'desc')
+            ->get()
+            ->map(function ($item) {
+                $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                return $item;
+            });
     }
+
+
      public function newRFV($brCode){
 
         $preparedBy = '';
@@ -169,6 +210,7 @@ class RFVController extends Controller
             ->pluck('AcctCode')
             ->toArray();
         $final_arr = [];
+
         foreach ($get_all_rfv as $rfDetails) {
             $rfvNumber = $rfDetails->rfvnum;
 
@@ -189,7 +231,7 @@ class RFVController extends Controller
             ->where('brcode', '=', $branch_code)
             ->get();
         }
-
+//    return $final_arr;
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RFV',
             ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
