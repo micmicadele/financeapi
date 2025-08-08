@@ -36,13 +36,28 @@ class UsersController extends Controller
         );
     }
 
+    public function getMenuAccess($empid, $system)
+    {
+        $menu = MenuChild::select("menu_parent.parent_code as ParentCode", "menu_child.child_code as ChildCode", "menu_child.child_name as ChildName", "menu_parent.parent_name as ParentName")
+            ->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")
+            ->join("menu_user", "menu_user.child_code", "=", "menu_child.child_code")
+            ->where("menu_parent.system_name", $system)
+            ->where("menu_user.EmpId", $empid)
+            ->orderBy("parent_name")
+            ->orderBy("child_name")
+            ->get();
+
+        $user = Users::select("EmpID", "Role as System")->find($empid);
+        return response()->json(["menu" => $menu, "user" => $user]);
+    }
+
 
     public function saveUserMenu(Request $request)
     {
         try {
             DB::transaction(function () use ($request) {
                 $library = new LibrariesCtrl;
-                $child = MenuChild::select("child_code")->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")->where("system_name", strtolower($request->system))->get()->toArray();
+                $child = MenuChild::select("child_code")->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")->where("system_name", strtolower($request->System))->get()->toArray();
                 MenuUser::whereIn("child_code", $child)->where("EmpId", $request->EmpID)->delete();
 
                 foreach ($request->menus as $menu) {

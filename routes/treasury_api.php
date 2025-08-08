@@ -16,6 +16,7 @@ Route::group(
         Route::get('/branch-access/{EmpID}', [UsersController::class, 'getBranches']);
         Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
         Route::get('/menu/{system}', [UsersController::class, "getMenu"]);
+        Route::get('/menu-access/{empid}/{system}', [UsersController::class, "getMenuAccess"]);
         Route::get('/{id}', [UsersController::class, 'getUserInfo']);
 
         Route::post('/menu', [UsersController::class, "saveUserMenu"]);
