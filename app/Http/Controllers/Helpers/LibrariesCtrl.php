@@ -70,19 +70,26 @@ class LibrariesCtrl extends Controller
         return response()->json($emp_details ? $emp_details : ['cName' => '', 'Positn' => '']);
     }
     public function convertToWords($number)
-{
-     $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
-    $words = $formatter->format($number);
+    {
+        $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
+        $words = $formatter->format($number);
 
-    $words = strtolower($words);
-    $parts = explode(' ', $words);
+        $words = strtolower($words);
+        $parts = explode(' ', $words);
 
-    if (count($parts) > 2) {
-        array_splice($parts, -1, 0, 'and');
+        if (count($parts) > 2) {
+            array_splice($parts, -1, 0, 'and');
+        }
+
+        $final = ucwords(implode(' ', $parts));
+
+        return $final;
     }
 
-    $final = ucwords(implode(' ', $parts));
-
-    return $final;
-}
+    public function getEmployeeBranch($needle)
+    {
+        $initial_query = LBBranch::selectRaw("BrCode, BrLoc, Company")->join("temployee", "lbbranch.BrLoc", "=", "temployee.Division");
+        $branch = gettype($needle) == "number" ? (clone $initial_query)->find(intval($needle)) : (clone $initial_query)->where("Wname", $needle)->first();
+        return response()->json($branch);
+    }
 }
