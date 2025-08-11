@@ -26,6 +26,7 @@ Route::group(['prefix' => 'treasury'], function() {
     Route::post('/alldata', [RFVController:: class, 'fetchAllData']);
     Route::post('newrfv/{brCode}', [RFVController :: class, 'newRFV']);
     Route::post('printrfv/{rrfnumber}/{brCode}',[RFVController :: class, 'printRFV']);
+    Route::post('/updateVat',[RFVController::class, 'updateVat']);
 });
 
 Route::group(

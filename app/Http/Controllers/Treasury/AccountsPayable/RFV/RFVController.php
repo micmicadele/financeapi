@@ -22,7 +22,12 @@ class RFVController extends Controller
         {
             $this->libraries = new LibrariesCtrl();
         }
-
+    public function updateVat(Request $request){
+        $rfvNum = $request->input("rfvnum");
+          $vatable = $request->input("vatable");
+        RFVHead::where('rfvnum', $rfvNum)->update([
+            'vatable' => $vatable ]);
+    }
     public function fetchAllData(Request $request)
     {
         $brCode   = $request->input('brCode');
@@ -34,7 +39,7 @@ class RFVController extends Controller
             $latestRFV = RFVHead::select('rfvdate')
                 ->orderBy('rfvdate', 'desc')
                 ->first();
-            return RFVHead::select('rfvnum', 'brcode', 'rfvdate')
+            return RFVHead::select('rfvnum', 'brcode', 'rfvdate','vatable')
                 ->where('rfvdate', date('Y-m-d', strtotime($latestRFV->rfvdate)))
                 ->orderBy('rfvdate', 'desc')
                 ->get()
