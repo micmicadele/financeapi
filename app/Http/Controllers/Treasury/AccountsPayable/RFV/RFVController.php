@@ -28,6 +28,25 @@ class RFVController extends Controller
         RFVHead::where('rfvnum', $rfvNum)->update([
             'vatable' => $vatable ]);
     }
+    public function getSignatories($brcode)
+    {
+        $signatories = RFVHead::select([
+                'preparedby', 'checkedby', 'auditedby', 'approvedby',
+                'preparedpos', 'checkedpos', 'auditedpos', 'approvedpos'
+            ])
+            ->where('brcode', $brcode)
+            ->orderByDesc('rfvnum')
+            ->first();
+
+        if ($signatories) {
+            foreach ($signatories->getAttributes() as $key => $value) {
+                $signatories->$key = trim($value ?? '');
+            }
+        }
+
+        return $signatories;
+    }
+
     public function fetchAllData(Request $request)
     {
         $brCode   = $request->input('brCode');
