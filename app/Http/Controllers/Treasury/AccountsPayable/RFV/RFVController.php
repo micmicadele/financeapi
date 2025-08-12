@@ -12,7 +12,7 @@ use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use Barryvdh\DomPDF\Facade\Pdf;
-use DB;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class RFVController extends Controller
@@ -22,6 +22,79 @@ class RFVController extends Controller
         {
             $this->libraries = new LibrariesCtrl();
         }
+    public function updateVat(Request $request){
+        $rfvNum = $request->input("rfvnum");
+          $vatable = $request->input("vatable");
+        RFVHead::where('rfvnum', $rfvNum)->update([
+            'vatable' => $vatable ]);
+    }
+    public function getSignatories($brcode)
+    {
+        $signatories = RFVHead::select([
+                'preparedby', 'checkedby', 'auditedby', 'approvedby',
+                'preparedpos', 'checkedpos', 'auditedpos', 'approvedpos'
+            ])
+            ->where('brcode', $brcode)
+            ->orderByDesc('rfvnum')
+            ->first();
+
+        if ($signatories) {
+            foreach ($signatories->getAttributes() as $key => $value) {
+                $signatories->$key = trim($value ?? '');
+            }
+        }
+
+        return $signatories;
+    }
+
+    public function fetchAllData(Request $request)
+    {
+        $brCode   = $request->input('brCode');
+        $dateFrom = $request->input('dateFrom');
+        $dateTo   = $request->input('dateTo');
+
+        //OnMounted Values
+        if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
+            $latestRFV = RFVHead::select('rfvdate')
+                ->orderBy('rfvdate', 'desc')
+                ->first();
+            return RFVHead::select('rfvnum', 'brcode', 'rfvdate','vatable')
+                ->where('rfvdate', date('Y-m-d', strtotime($latestRFV->rfvdate)))
+                ->orderBy('rfvdate', 'desc')
+                ->get()
+                ->map(function ($item) {
+                    $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                    return $item;
+                });
+
+        }
+
+        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate');
+
+        if (!empty($brCode)) {
+            $query->where('brcode', $brCode);
+        }
+
+        if (!empty($dateFrom) && !empty($dateTo)) {
+
+            $query->whereBetween('rfvdate', [$dateFrom, $dateTo]);
+        } elseif (!empty($dateFrom)) {
+
+            $query->where('rfvdate', '=', $dateFrom);
+        } elseif (!empty($dateTo)) {
+
+            $query->where('rfvdate', '=', $dateTo);
+        }
+
+        return $query->orderBy('rfvdate', 'desc')
+            ->get()
+            ->map(function ($item) {
+                $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                return $item;
+            });
+    }
+
+
      public function newRFV($brCode){
 
         $preparedBy = '';
@@ -107,20 +180,28 @@ class RFVController extends Controller
         }
 
         $signatory = (object) [
-            'rrfpreparedby' => '',
-            'rrfpreparedbyposition' => '',
-            'rrfcheckedby' => '',
-            'rrfcheckedbyposition' => '',
-            'rrfnotedby' => '',
-            'rrfnotedbyposition' => '',
-            'rrfauditedby' => '',
-            'rrfaiditedbyposition',
+            'preparedby' => '',
+            'preparedbyposition' => '',
+            'checkedby' => '',
+            'checkedbyposition' => '',
+            'notedbyposition' => '',
+            'approvedby' => '',
+            'auditedby' => '',
+            'aiditedbyposition',
         ];
 
-         $signatories = RFVHead::selectRaw("rrfpreparedby, rrfcheckedby, rrfnotedby,auditedby")
+        $signatories = RFVHead::selectRaw("preparedby, checkedby, approvedby, auditedby")
             ->where('trfvhead.rfvnum', '=', $rfv_number)
             ->where('trfvhead.brcode', '=', $branch_code)
             ->first();
+
+            if (collect($signatories)->filter()->isEmpty()) {
+
+         $signatories = RFVHead::selectRaw("rrfpreparedby, rrfcheckedby, rrfnotedby, auditedby")
+            ->where('trfvhead.rfvnum', '=', $rfv_number)
+            ->where('trfvhead.brcode', '=', $branch_code)
+            ->first();
+        }
 
         if (!empty($signatories)) {
             foreach ($signatories->toArray() as $column => $value) {
@@ -153,6 +234,7 @@ class RFVController extends Controller
             ->pluck('AcctCode')
             ->toArray();
         $final_arr = [];
+
         foreach ($get_all_rfv as $rfDetails) {
             $rfvNumber = $rfDetails->rfvnum;
 
@@ -173,11 +255,11 @@ class RFVController extends Controller
             ->where('brcode', '=', $branch_code)
             ->get();
         }
-
+//    return $final_arr;
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RFV',
             ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
-        )->setPaper('letter', 'portrait');
+        )->setPaper('legal', 'portrait');
 
         return $pdf->stream('rfv_print_' . $branch_code . '_' . $rfv_number . ".pdf");
     }

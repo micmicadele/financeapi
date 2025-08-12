@@ -1,6 +1,8 @@
-<tr class="bordered">
-    <th width="20mm">ACCOUNT CODE</th>
-    <th width="30mm">ACCOUNT TITLE</th>
-    <th width="20mm">DEBIT</th>
-    <th width="20mm">CREDIT</th>
-</tr>
+<thead>
+    <tr class="bordered" style="font-size: 10px;">
+        <th width="15%">ACCOUNT CODE</th>
+        <th width="55%">ACCOUNT TITLE</th>
+        <th width="15%">DEBIT</th>
+        <th width="15%">CREDIT</th>
+    </tr>
+</thead>

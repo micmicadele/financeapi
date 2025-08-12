@@ -152,14 +152,18 @@ class RFVCtrl extends Controller
 
             // update
             RFVBody::where('rfvnum', '=', $rfv_head->rfvnum)
-                ->where('brcode', '=', $branch_code)
-                ->where('credit', '>', 0)
-                ->whereIn('acctcode', function ($subQuery) use ($branch_code) {
-                    $subQuery->select(DB::raw('DISTINCT acctcode'))
-                        ->from('tCashAccts')
-                        ->where('brcode', '=', $branch_code);
-                })
-                ->update(['acctcode' => $rfvcode, 'acctname' => 'REVOLVING FUND']);
+            ->where('brcode', '=', $branch_code)
+            ->where('credit', '>', 0)
+            ->whereIn('acctcode', function ($subQuery) use ($branch_code) {
+                $subQuery->select(DB::connection('tfinance')->raw('DISTINCT acctcode'))
+                    ->from(DB::connection('tfinance')->getTablePrefix() . 'tCashAccts')
+                    ->where('brcode', '=', $branch_code);
+            })
+            ->update([
+                'acctcode' => $rfvcode,
+                'acctname' => 'REVOLVING FUND',
+            ]);
+
 
             //SUM DEBIT CREDIT
             $debit_sum = RFVBody::selectRaw("COALESCE(SUM(debit),0) as debit")
@@ -169,7 +173,7 @@ class RFVCtrl extends Controller
                 ->where('brcode', '=', $branch_code)
                 ->first();
 
-            $credit_sum = RFVBody::selectRaw("COALESCE(SUM(credit),0) as credit")
+             $credit_sum = RFVBody::selectRaw("COALESCE(SUM(credit),0) as credit")
                 ->where(function ($subQuery) use ($rfvcode, $vpcode) {
                     $subQuery->where('acctcode', $rfvcode)
                         ->orWhere('acctcode', $vpcode);
@@ -221,13 +225,27 @@ class RFVCtrl extends Controller
 
                 $rfv_head->rfvamount = floatval($rfvAmountFromJV->totalamount);
             }
+            $query_body = RFVBody::select('acctcode', 'debit', 'credit')
+                ->where($column_to_use, '=', $number_to_use)
+                ->get()
+                ->groupBy('acctcode')
+                ->map(function ($group) {
+                    $totalDebit = $group->sum('debit');
+                    $totalCredit = $group->sum('credit');
+                    return [
+                        'acctcode' => $group[0]->acctcode,
+                        'debit'    => $totalDebit,
+                        'credit'   => $totalCredit,
+                        'total'    => $totalDebit + $totalCredit,
+                    ];
+                })
+                ->values();
 
-            $query_body = DB::connection('tfinance')
-                ->table($table_to_use)
-                ->select('acctcode', DB::raw("COALESCE(SUM(debit),0) + COALESCE(SUM(credit),0) as total"), DB::raw('SUM(credit) as credit'), DB::raw('SUM(debit) as debit'))
-                ->where($column_to_use, '=', $number_to_use);
 
-            $rfv_head->details = $query_body->where('brcode', '=', $branch_code)
+
+                    $rfv_head->details = RFVBody::selectRaw('acctcode, SUM(debit) + SUM(credit) as total, SUM(credit) as credit, SUM(debit) as debit')
+                ->where('rfvnum', $rfv_head->rfvnum) // assuming this is set earlier
+                ->where('brcode', $branch_code)
                 ->where('acctcode', '<>', '02111')
                 ->where(function ($query) {
                     $query->where('debit', '<>', 0)
@@ -237,7 +255,8 @@ class RFVCtrl extends Controller
                         });
                 })
                 ->whereNotIn('acctcode', function ($subQuery) {
-                    $subQuery->select(DB::raw('DISTINCT acctcode'))
+                    $subQuery->select('acctcode')
+                        ->distinct()
                         ->from('tCashAccts');
                 })
                 ->groupBy('acctcode')
@@ -265,7 +284,7 @@ class RFVCtrl extends Controller
                 ->first();
 
             if (empty($account)) {
-                $account = DB::connection('tfinance')
+                 $account = DB::connection('tfinance')
                     ->table($this->getDBName($header->company) . '.dbo.lbCoa')
                     ->select('acctname')
                     ->where('acctcode', '=', $key)
