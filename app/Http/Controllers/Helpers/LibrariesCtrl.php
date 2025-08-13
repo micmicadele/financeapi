@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Helpers;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
 use App\Http\Controllers\UsersController;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
@@ -37,6 +38,15 @@ class LibrariesCtrl extends Controller
 
         return response()->json($employees);
     }
+
+    public function getAllBranch()
+    {
+        $util = new UtilitiesController;
+        $branches = LBBranch::select('BrLoc', 'BranchID', 'BrCode', 'Company')
+            ->get();
+        return $util->resultChecker($branches);
+    }
+
 
     public function getBranchDetails(string $br_code)
     {
