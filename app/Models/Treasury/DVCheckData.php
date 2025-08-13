@@ -15,8 +15,32 @@ class DVCheckData extends Model
     public $timestamps = false;
 
     public $fillable = [
-        'checkstatus',
-        'updated_date',
-
+        "brcode",
+        "dvnumber",
+        "bank",
+        "accountnumber",
+        "checkdate",
+        "checknumber",
+        "checkamount",
+        "checkstatus",
+        "payee",
+        "tin",
+        "releasedby",
+        "clearedby",
+        "cancelledby",
+        "receivedby",
+        "preparedon",
+        "releasedon",
+        "clearedon",
+        "cancelledon",
+        "transmitdate",
+        "transmitfreq",
+        "transmitfor",
+        "ordinal",
+        "remarks",
+        "schedreldate",
+        "prevchkstat",
+        "cancelledfrom",
+        "varioustag"
     ];
 }
