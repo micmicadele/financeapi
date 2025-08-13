@@ -8,6 +8,7 @@ use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Libraries\Finance\CentralCOA;
+use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
@@ -22,6 +23,80 @@ class RFVController extends Controller
         {
             $this->libraries = new LibrariesCtrl();
         }
+
+    public function getBankDetials($brCode){
+        $bankDetails = CheckBook::where('brcode', $brCode)
+        ->distinct()
+        ->orderBy('BankName')
+        ->pluck('BankName')
+        ->toArray();
+        if ($bankDetails) {
+
+        }
+        return $bankDetails;
+    }
+    public function getCheckNumber(Request $request)
+{    $request;
+
+
+    $bank = $request->bankName;
+    $brCode = $request->brCode;
+
+     $checkBook = CheckBook::where('BankName', $bank)
+        ->where('BrCode', $brCode)
+        ->where('ChkStat', 'C')
+        ->first();
+
+
+    $bankName   = trim($checkBook->BankName);
+    $lastChkNum = trim($checkBook->LastChkNum);
+    $chkNumTo   = trim($checkBook->ChkNumTo);
+    $chkNumFr   = trim($checkBook->ChkNumFr);
+    $ChckNum = '';
+    $length = CheckBook::where('BankName', $bank)
+        ->where('ChkNumFr', $chkNumFr)
+        ->where('ChkStat', 'C')
+        ->where('BrCode', $brCode)
+        ->selectRaw('LEN(LastChkNum) as bilangin')
+        ->first();
+
+    if (empty($lastChkNum)) {
+        $ChckNum = $chkNumFr;
+    } elseif ($lastChkNum < $chkNumTo) {
+
+        $val = (int) $lastChkNum + 1;
+        $ChckNum = str_pad($val, $length, '0', STR_PAD_LEFT);
+    } elseif ($lastChkNum == $chkNumTo) {
+        $currentChk2 = CheckBook::where('BankName', $bank)
+            ->where('BrCode', $brCode)
+            ->whereNotIn('ChkStat', ['D'])
+            ->min('ChkNumFr');
+
+        if (!$currentChk2) {
+            return response()->json([
+                'error' => "Series of Check Number are all used under {$bank}"
+            ], 400);
+        }
+
+        $ChckNum = $currentChk2;
+    }
+
+    return response()->json([
+        'bankName'  => $bankName,
+        'checkNum'  => $ChckNum,
+    ]);
+}
+
+public function getPayTo()
+{
+    $taxPayer = TaxPayers::selectRaw('LTRIM(RTRIM(RegName)) AS RegName, LTRIM(RTRIM(TIN1)) AS TIN1, LTRIM(RTRIM(TIN)) AS TIN')
+        ->orderBy('RegName')
+        ->get();
+
+    return $taxPayer;
+}
+
+
     public function updateVat(Request $request){
         $rfvNum = $request->input("rfvnum");
           $vatable = $request->input("vatable");

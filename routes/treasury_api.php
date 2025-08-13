@@ -28,6 +28,9 @@ Route::group(['prefix' => 'treasury'], function() {
     Route::post('printrfv/{rrfnumber}/{brCode}',[RFVController :: class, 'printRFV']);
     Route::post('/updateVat',[RFVController::class, 'updateVat']);
     Route::post('/getSignatories/{brCode}',[RFVController::class,'getSignatories']);
+    Route::post('/getBankDetails/{brcode}',[RFVController:: class,'getBankDetials']);
+    Route::post('/getPayTo', [RFVController:: class,'getPayTo']);
+    Route::post('/getCheckNumber', [RFVController::class, 'getCheckNumber']);
 });
 
 Route::group(
