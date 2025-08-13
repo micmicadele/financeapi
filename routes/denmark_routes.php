@@ -15,8 +15,8 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
-use App\Http\Controllers\Treasury\AccountsReceivable\OR\ORController;
-use App\Http\Controllers\Treasury\AccountsReceivable\OR\ORHelperCtrl;
+use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
+use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORHelperCtrl;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -26,12 +26,13 @@ Route::group(
         Route::group(
             ['prefix' => '/petty-cash-voucher'],
             function () {
+                Route::get('/month-{month}/year-{year}', [PCVController::class, 'index']);
 
                 //utilities
                 Route::group(
                     ['prefix' => '/utilities'],
                     function () {
-                        //
+                        Route::get('/branches/{BrCode}', [PCVController::class, 'printPCV']);
                     }
                 );
 

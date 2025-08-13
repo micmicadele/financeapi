@@ -22,12 +22,45 @@ class PCVController extends Controller
         $this->pcvHelper = new PCVHelperCtrl();
     }
 
+    public function index($month, $year)
+    {
+        return PCVHead::whereMonth('pcvdate', $month)
+            ->whereYear('pcvdate', $year)
+            ->orderBy('pcvdate', 'DESC')
+            ->orderBy('pcvnum', 'DESC')
+            ->get();
+    }
+
+    protected $data_store = [
+        'pcvnum',
+        'pcvdate',
+        'pcvamount',
+        'particular',
+        'brcode',
+        'payee',
+        'paytin',
+        'adduser',
+        'edituser',
+        'preparedby',
+        'checkedby',
+        'auditedby',
+        'approvedby',
+        'rfvnum',
+        'rrfnum',
+        'cfpnum'
+    ];
+
     public function savePCV(Request $request)
     {
         DB::beginTransaction();
+
         try {
+            DB::beginTransaction();
+
+
             //
             DB::commit();
+
             return response()->json(['message' => 'PCV saved successfully']);
         } catch (\Exception $e) {
             DB::rollBack();
