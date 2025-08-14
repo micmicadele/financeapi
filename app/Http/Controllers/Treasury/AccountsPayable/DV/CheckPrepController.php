@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers\Treasury\AccountsPayable\DV;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\Helpers\UtilitiesController;
+use App\Models\Finance\DVBodyDetail;
+use App\Models\Finance\DVHead;
+use App\Models\Treasury\CheckBook;
+use App\Models\Treasury\DVCheckData;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
+use Exception;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class CheckPrepController extends Controller
+{
+    public function getBanks($brcode)
+    {
+        // SELECT bankname as bank, chknumfr as chkfrom, chknumto as chkto, lastchknum as lastchk, acctcode, acctnum FROM tChckBook WHERE brcode='$brcode'  ORDER BY bankname, acctnum
+        return response()->json(CheckBook::selectRaw(""));
+    }
+
+    public function getDashboard($brcode, $year)
+    {
+        $intial_query = DVCheckData::selectRaw("tDvChkData.BrCode, BrLoc, DVNumber, CheckNumber, Bank, CheckDate, CheckAmount, CheckStatus")->join("pis.dbo.lbbranch", "lbbranch.BrCode", "=", "tDvChkData.brcode")->whereYear("checkdate", $year)->orderByDesc("checkdate");
+        return response()->json($brcode == 1234 ? (clone $intial_query)->get() : (clone $intial_query)->where("tDvChkData.brcode", $brcode)->get());
+    }
+
+    public function getCheckData(Request $request)
+    {
+        return response()->json(DVCheckData::where([["checknumber", $request->checknumber], ["bank", $request->bank], ["accountnumber", $request->accountnumber]])->first());
+    }
+
+    public function saveCheckPrep(Request $request)
+    {
+        try {
+            DB::connection("sqlsrv")->transaction(function () use ($request) {
+                DVCheckData::updateOrCreate(
+                    ["brcode" => $request->brcode, "dvnumber" => $request->dvnumber, "checkstatus" => 5],
+                    [...$request->all(), "checkstatus" => 0, "remarks" => $request->empid . " [" . date('m-d-Y H:i:s') . "]"]
+                );
+
+                CheckBook::where("brcode", $request->brcode)
+                    ->where("acctnum", $request->accountnumber)
+                    ->update(["LastChkNum" => $request->checknumber]);
+
+                $dvbody = DVBodyDetail::where("dvnumber", $request->dvnumber)->where("brcode", $request->brcode)->first();
+                if ($dvbody) {
+                    $initial_query = DVBodyDetail::where("dvnumber", $request->dvnumber)->where("tin", $request->tin)->where("acctcode", "02111");
+                    $detail = (clone $initial_query)->first();
+                    (clone $initial_query)->update([
+                        "amtpaid" => floatval($detail) + $detail->amtpaid,
+                        "checknumber" => $request->checknumber
+                    ]);
+                }
+
+                DVHead::where("brcode", $request->brcode)
+                    ->where("dvnumber", $request->dvnumber)
+                    ->update(["posted" => 1]);
+            });
+
+            return response()->json(["message" => "Check preparation save successfully!", 'status' => 201]);
+        } catch (Exception $e) {
+            return response()->json(["message" => $e->getMessage(), "status" => 401]);
+        }
+    }
+
+    public function getPrintData(Request $request)
+    {
+        $util = new UtilitiesController;
+        $dateformat = new DateHelperCtrl;
+        $dvchkdata = DVCheckData::selectRaw("dvnumber, bank, checkdate as chkdate, checkamount as chkamt, payee")
+            ->where("brcode", $request->BrCode)->where("bank", $request->Bank)->where("checknumber", $request->CheckNumber)->where("checkstatus", "<", 3)->first();
+
+        if (!$dvchkdata) return response()->json(null);
+        $dates = $dateformat->getDateFormats($dvchkdata->chkdate)->getData();
+        return response()->json((object) [
+            "payee" => $util->multi_str_replace(
+                ["numsign1",  "ampersign1",],
+                ["#", "&"],
+                $dvchkdata->payee
+            ),
+            "amount" => number_format($dvchkdata->chkamt, 2),
+            "str_amount" => strtoupper($util->numberToWords($dvchkdata->chkamt)),
+            "misc" => $dvchkdata->dvnumber . " : " . $request->CheckNumber,
+            "day1" => substr($dates->day, 0, 1),
+            "day2" => substr($dates->day, 1, 1),
+            "month1" => substr($dates->month, 0, 1),
+            "month2" => substr($dates->month, 1, 1),
+            "year1" => substr($dates->year, 0, 1),
+            "year2" => substr($dates->year, 1, 1),
+            "year3" => substr($dates->year, 2, 1),
+            "year4" => substr($dates->year, 3, 1),
+        ]);
+    }
+
+    public function printCheckPrep(Request $request)
+    {
+        $print_data = (array) json_decode($request->data);
+        return Pdf::loadView('treasury.PrintingForms.AccountsPayable.CheckPrep', [...$print_data])
+            ->setPaper("letter", "portrait")
+            ->stream("check-prep.pdf");
+    }
+
+    public function releaseCheckPrep(Request $request)
+    {
+        try {
+            DVCheckData::where("brcode", $request->BrCode)->where("bank", $request->Bank)->where("checknumber", $request->CheckNumber)->update(["checkstatus" => 1, "releasedby" => $request->empid . " [" . date('m-d-Y H:i:s') . "]", "releasedon" => Carbon::now()->format("Y-m-d"), "receivedby" => $request->receivedby]);
+
+            return response()->json(["message" => "Check preparation has been released successfully!", "status" => 201]);
+        } catch (Exception $e) {
+            return response()->json(["message" => $e->getMessage(), "status" => 400]);
+        }
+    }
+
+    public function forReleaseCheckPrep()
+    {
+        $print_data = DVCheckData::selectRaw("tDvChkData.brcode, dvnumber, checkamount, payee, checknumber, lbbranch.company, lbbranch.brloc")
+            ->join("pis.dbo.lbbranch", "lbbranch.brcode", "=", "tDvChkData.brcode")
+            ->whereDate("checkdate", ">=", "2020-06-01")
+            ->where("checkstatus", 0)
+            ->where("transmitfor", "FOR RELEASE")
+            ->orderBy("lbbranch.company")
+            ->orderBy("lbbranch.brloc")
+            ->orderBy("payee")
+            ->get();
+
+        return Pdf::loadView("treasury.PrintingForms.AccountsPayable.ForRelease", ["data" => $print_data])->setPaper("polio", "portrait")->stream("TRANSMIT_" . date("mdY") . ".pdf");
+    }
+}
