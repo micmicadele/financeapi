@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\DB;
 
 class PCVController extends Controller
 {
-    //
     private $libraries;
     private $pcvHelper;
 

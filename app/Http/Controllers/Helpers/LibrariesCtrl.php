@@ -102,4 +102,10 @@ class LibrariesCtrl extends Controller
         $branch = gettype($needle) == "number" ? (clone $initial_query)->find(intval($needle)) : (clone $initial_query)->where("Wname", $needle)->first();
         return response()->json($branch);
     }
+
+    public function getCOA()
+    {
+        $coa = LBCoa::all();
+        return response()->json($coa);
+    }
 }
