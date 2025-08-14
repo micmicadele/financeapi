@@ -135,7 +135,7 @@ Route::group(
                         Route::get('/get-cash-accounts/{company}/{acctcode}', [ORHelperCtrl::class, 'getCashAccounts']);
                         Route::get('/get-or-series/{brcode}', [ORHelperCtrl::class, 'getORSeries']);
                         Route::get('/get-coa-list/{BrCode}', [ORHelperCtrl::class, 'getCOAList']);
-                        Route::get('/get-all-series', [ORHelperCtrl::class, 'getORSeriesOfBranches']);
+                        Route::get('/get-all-series/{EmpId}', [ORHelperCtrl::class, 'getORSeriesOfBranches']);
                         Route::post('/fetch-or-details', [ORHelperCtrl::class, 'fetchORDetails']);
                         Route::post('/fetch-reference', [ORHelperCtrl::class, 'fetchReference']);
                         Route::post('/save-or-series', [ORHelperCtrl::class, 'saveNewOrSeries']);
