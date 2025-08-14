@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Finance\Gardens\AccountsPayable\RFVCtrl;
+use App\Http\Controllers\Treasury\AccountsPayable\DV\CheckPrepController;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\RFVController;
 use App\Http\Controllers\Treasury\CheckController;
 use App\Http\Controllers\Treasury\DepositsController;
@@ -22,16 +23,16 @@ Route::group(
         Route::post('/menu', [UsersController::class, "saveUserMenu"]);
     }
 );
-Route::group(['prefix' => 'treasury'], function() {
-    Route::post('/alldata', [RFVController:: class, 'fetchAllData']);
-    Route::post('newrfv/{brCode}', [RFVController :: class, 'newRFV']);
-    Route::post('printrfv/{rrfnumber}/{brCode}',[RFVController :: class, 'printRFV']);
-    Route::post('/updateVat',[RFVController::class, 'updateVat']);
-    Route::post('/getSignatories/{brCode}',[RFVController::class,'getSignatories']);
-    Route::post('/getBankDetails/{brcode}',[RFVController:: class,'getBankDetials']);
-    Route::post('/getPayTo', [RFVController:: class,'getPayTo']);
+Route::group(['prefix' => 'treasury'], function () {
+    Route::post('/alldata', [RFVController::class, 'fetchAllData']);
+    Route::post('newrfv/{brCode}', [RFVController::class, 'newRFV']);
+    Route::post('printrfv/{rrfnumber}/{brCode}', [RFVController::class, 'printRFV']);
+    Route::post('/updateVat', [RFVController::class, 'updateVat']);
+    Route::post('/getSignatories/{brCode}', [RFVController::class, 'getSignatories']);
+    Route::post('/getBankDetails/{brcode}', [RFVController::class, 'getBankDetials']);
+    Route::post('/getPayTo', [RFVController::class, 'getPayTo']);
     Route::post('/getCheckNumber', [RFVController::class, 'getCheckNumber']);
-    Route::get('/getAccountCode', [RFVController::class,'getAccountCode']);
+    Route::get('/getAccountCode', [RFVController::class, 'getAccountCode']);
     Route::post('/save', [RFVController::class, 'save']);
 });
 
@@ -89,5 +90,17 @@ Route::group(
         Route::post('/transfer', [CheckController::class, 'getTransferChecks']);
         Route::post('/storetransfer', [CheckController::class, 'storeFundTransfer']);
         Route::get('/{id}', [CheckController::class, 'getCheck']);
+
+        Route::group(['prefix' => 'prep'], function () {
+            Route::get('/banks/{brcode}', [CheckPrepController::class, "getBank"]);
+            Route::get('/data', [CheckPrepController::class, "getCheckData"]);
+            Route::get('/dashboard/{brcode}/{year}', [CheckPrepController::class, "getDashboard"]);
+            Route::get('/print-data', [CheckPrepController::class, "getPrintData"]);
+            Route::get('/for-release', [CheckPrepController::class, "forReleaseCheckPrep"]);
+
+            Route::post('/print', [CheckPrepController::class, "printCheckPrep"]);
+            Route::post('/save', [CheckPrepController::class, "saveCheckPrep"]);
+            Route::put('/release', [CheckPrepController::class, "releaseCheckPrep"]);
+        });
     }
 );

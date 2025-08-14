@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Treasury\AccountsReceivable\OR;
+namespace App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\Gardens\HoOrDetails;

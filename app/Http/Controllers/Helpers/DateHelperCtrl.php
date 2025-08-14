@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Helpers;
 
 use App\Http\Controllers\Controller;
+use Carbon\Carbon;
 use DateTime;
 
 class DateHelperCtrl extends Controller
@@ -30,5 +31,20 @@ class DateHelperCtrl extends Controller
         $date_data = $start_date->diff($end_date);
 
         return $date_data;
+    }
+
+    public function getDateFormats($date)
+    {
+        $parse_date = Carbon::parse($date);
+
+        return response()->json((object)  [
+            "month" => (clone $parse_date)->format("m"),
+            "month_long" => (clone $parse_date)->format("F"),
+            "month_short" => (clone $parse_date)->format("M"),
+            "year" => (clone $parse_date)->format("Y"),
+            "day" => (clone $parse_date)->format("d"),
+            "day_long" => (clone $parse_date)->format("l"),
+            "day_short" => (clone $parse_date)->format("D"),
+        ]);
     }
 }
