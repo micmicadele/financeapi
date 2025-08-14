@@ -17,5 +17,10 @@ class HoOrNumber extends Model
         'BrCode',
     ];
 
+    protected $casts = [
+        'LastNumber' => 'integer',
+        'BrCode' => 'string',
+    ];
+
     public $timestamps = false;
 }

@@ -7,6 +7,7 @@ use App\Models\Finance\Gardens\HoOrMaster;
 use App\Models\Finance\Gardens\HoOrNumber;
 use App\Models\Finance\Gardens\HoOrDetails;
 use App\Models\Libraries\Finance\CentralCOA;
+use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -24,9 +25,17 @@ class ORHelperCtrl extends Controller
         $this->today = date("Y-m-d H:i");
     }
 
-    public function getORSeriesOfBranches()
+    public function getORSeriesOfBranches($EmpId)
     {
-        $orSeries = HoOrNumber::select('brcode', 'LastNumber')
+        $BrAccess =  HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code')
+            ->leftJoin('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'tHoAcct.brcode')
+            ->where('tHoAcct.empid', '=', $EmpId)
+            ->orderBy('LBBranch.BrLoc')
+            ->get();
+
+        $orSeries = HoOrNumber::select(DB::raw('RTRIM(lbBranch.BrCode) as BrCode'), 'lbBranch.BrLoc', 'LastNumber')
+            ->leftJoin('PIS.dbo.lbBranch', 'PIS.dbo.lbBranch.BrCode', '=', 'tOrNumber.BrCode')
+            ->whereIn('tOrNumber.BrCode', $BrAccess->pluck('branch_code'))
             ->get();
 
         return response()->json($orSeries);
@@ -101,20 +110,22 @@ class ORHelperCtrl extends Controller
     {
         $last_number = 0;
 
+        $BranchCode = str_pad($brcode, 3, "0", STR_PAD_LEFT);
+
         $check_latest_or = HoOrNumber::select('LastNumber')
-            ->where('brcode', $brcode)
+            ->where('brcode', $BranchCode)
             ->first();
 
         if (empty($check_latest_or)) {
             HoOrNumber::create([
-                'brcode' => $brcode,
+                'brcode' => $BranchCode,
                 'LastNumber' => $last_number
             ]);
         }
 
         $last_number = intval($check_latest_or?->LastNumber ? $check_latest_or->LastNumber : 0) + 1;
 
-        return response()->json(['last_number' => $last_number, 'brcode' => $brcode]);
+        return response()->json(['last_number' => $last_number, 'brcode' => $BranchCode]);
     }
 
     public function cancelOR(Request $request)

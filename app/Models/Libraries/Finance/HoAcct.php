@@ -21,5 +21,10 @@ class HoAcct extends Model
         'mainAccount',
     ];
 
+    protected $casts = [
+        'brcode' => 'string',
+        'brname' => 'string',
+    ];
+
     public $timestamps = false;
 }
