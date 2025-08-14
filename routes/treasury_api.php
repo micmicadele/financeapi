@@ -23,12 +23,12 @@ Route::group(
         Route::post('/menu', [UsersController::class, "saveUserMenu"]);
     }
 );
-Route::group(['prefix' => 'treasury'], function() {
-    Route::post('/alldata', [RFVController:: class, 'fetchAllData']);
-    Route::post('newrfv/{brCode}', [RFVController :: class, 'newRFV']);
-    Route::post('printrfv/{rrfnumber}/{brCode}',[RFVController :: class, 'printRFV']);
-    Route::post('/updateVat',[RFVController::class, 'updateVat']);
-    Route::post('/getSignatories/{brCode}',[RFVController::class,'getSignatories']);
+Route::group(['prefix' => 'treasury'], function () {
+    Route::post('/alldata', [RFVController::class, 'fetchAllData']);
+    Route::post('newrfv/{brCode}', [RFVController::class, 'newRFV']);
+    Route::post('printrfv/{rrfnumber}/{brCode}', [RFVController::class, 'printRFV']);
+    Route::post('/updateVat', [RFVController::class, 'updateVat']);
+    Route::post('/getSignatories/{brCode}', [RFVController::class, 'getSignatories']);
 });
 
 Route::group(
@@ -87,14 +87,16 @@ Route::group(
         Route::get('/{id}', [CheckController::class, 'getCheck']);
 
         Route::group(['prefix' => 'prep'], function () {
-            Route::get('/banks/{brcode}', [CheckPrepController::class, "getBank"]);
+            Route::get('/banks/{brcode}', [CheckPrepController::class, "getBanks"]);
             Route::get('/data', [CheckPrepController::class, "getCheckData"]);
             Route::get('/dashboard/{brcode}/{year}', [CheckPrepController::class, "getDashboard"]);
             Route::get('/print-data', [CheckPrepController::class, "getPrintData"]);
             Route::get('/for-release', [CheckPrepController::class, "forReleaseCheckPrep"]);
+            Route::get('/transmit', [CheckPrepController::class, "getTransmitDV"]);
 
             Route::post('/print', [CheckPrepController::class, "printCheckPrep"]);
             Route::post('/save', [CheckPrepController::class, "saveCheckPrep"]);
+            Route::post('/transmit', [CheckPrepController::class, "saveTransmit"]);
             Route::put('/release', [CheckPrepController::class, "releaseCheckPrep"]);
         });
     }
