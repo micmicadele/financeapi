@@ -55,7 +55,7 @@ class CheckPrepController extends Controller
 
     public function getDashboard($brcode, $year)
     {
-        $intial_query = DVCheckData::selectRaw("tDvChkData.BrCode, BrLoc, DVNumber, CheckNumber, Bank, CheckDate, CheckAmount, CheckStatus")->join("pis.dbo.lbbranch", "lbbranch.BrCode", "=", "tDvChkData.brcode")->whereYear("checkdate", $year)->orderByDesc("checkdate");
+        $intial_query = DVCheckData::selectRaw("tDvChkData.BrCode, BrLoc, DVNumber, CheckNumber, Bank, CheckDate, CheckAmount, CheckStatus, Payee")->join("pis.dbo.lbbranch", "lbbranch.BrCode", "=", "tDvChkData.brcode")->whereYear("checkdate", $year)->orderByDesc("checkdate");
         return response()->json($brcode == 1234 ? (clone $intial_query)->get() : (clone $intial_query)->where("tDvChkData.brcode", $brcode)->get());
     }
 
