@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\PCV;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Treasury\PCVBody;
 use App\Models\Treasury\PCVHead;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -83,8 +84,8 @@ class PCVController extends Controller
         $signatories = $this->pcvHelper->getSignatories($BrCode, $pcvNumber)->getData();
 
         $pcvDetails = PCVBody::selectRaw("(debit) As debit, (credit) As credit, acctcode, acctname, atc_code")
-            ->where('brcode', $BrCode)
             ->where('pcvnum', $pcvNumber)
+            ->where('brcode', $BrCode)
             ->get();
 
         // Logic to print PCV
@@ -94,5 +95,66 @@ class PCVController extends Controller
         )->setPaper('letter', 'portrait');
 
         return $pdf->stream('pcv_print_' . $BrCode . '_' . $pcvNumber . ".pdf");
+    }
+
+    public function printRPCF($rpcfno)
+    {
+        return $rpcfno;
+    }
+
+    public function getPreviousSignatory($BrCode)
+    {
+        $pcv_sign = PCVHead::where('brcode', $BrCode)
+            ->orderBy('pcvdate', 'DESC')
+            ->first();
+
+        if (empty($pcv_sign)) {
+            $data = [
+                'preparedby' => '',
+                'checkedby' => '',
+                'auditedby' => '',
+                'approvedby' => '',
+                'preparedpos' => '',
+                'checkedpos' => '',
+                'auditedpos' => '',
+                'approvedpos' => '',
+            ];
+
+            return response()->json($data);
+        }
+
+        $sign1 = explode("|", trim($pcv_sign->preparedby));
+        $sign2 = explode("|", trim($pcv_sign->checkedby));
+        $sign3 = explode("|", trim($pcv_sign->auditedby));
+        $sign4 = explode("|", trim($pcv_sign->approvedby));
+
+        $new_sign = [
+            'preparedby' => $sign1[0],
+            'checkedby' => $sign2[0],
+            'auditedby' => $sign3[0],
+            'approvedby' => $sign4[0],
+            'preparedpos' => $sign1[1],
+            'checkedpos' => $sign2[1],
+            'auditedpos' => $sign3[1],
+            'approvedpos' => $sign4[1],
+        ];
+
+        return response()->json($new_sign);
+    }
+
+    public function getTaxPayers()
+    {
+        $tax_payers = TaxPayers::select('RegName', 'TIN', 'vat')
+            ->where('Individual', '<=', 1)
+            ->where('status', '=', 0)
+            ->orderBy('RegName')
+            ->get()
+            ->map(function ($item) {
+                $item->RegName = trim($item->RegName);
+                $item->TIN = trim($item->TIN);
+                $item->vat = trim($item->vat);
+                return $item;
+            });
+        return $tax_payers;
     }
 }

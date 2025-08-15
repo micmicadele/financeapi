@@ -8,6 +8,7 @@ use App\Http\Controllers\UsersController;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
+use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use Illuminate\Http\Request;
@@ -105,7 +106,9 @@ class LibrariesCtrl extends Controller
 
     public function getCOA()
     {
-        $coa = LBCoa::all();
+        $coa = LBCoa::orderBy('acctcode')
+            ->orderBy('acctname')
+            ->get();
         return response()->json($coa);
     }
 }
