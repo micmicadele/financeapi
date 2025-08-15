@@ -14,6 +14,8 @@ use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
@@ -39,6 +41,25 @@ class RFVController extends Controller
     }
     public function save(Request $request)
     {
+        $request->validate([
+            'BrCode' => 'required|string',
+            'Date' => 'required|date',
+            'CheckNumber' => 'required|string',
+            'CheckDate' => 'required|date',
+            'Total' => 'required|numeric',
+            'ChkBookCode' => 'required|string',
+            'ChkBookName' => 'required|string',
+            'BankName' => 'required|string',
+            'preparedby' => 'required|string',
+            'checkedby' => 'required|string',
+            'approvedby' => 'required|string',
+            'auditedby' => 'required|string',
+            'Accounts' => 'required|array|min:1',
+            'Accounts.*.AcctCode' => 'required|string',
+            'Accounts.*.AcctName' => 'required|string',
+            'Accounts.*.Paidto' => 'required|string',
+            'Accounts.*.Particulars' => 'required|string',
+        ]);
 
         $BrCode = $request->BrCode;
         $Date = $request->Date;
@@ -64,9 +85,14 @@ class RFVController extends Controller
         $chkFr = "";
 
         if (!$Accounts) {
-            return 'Account Empty';
+            return response()->json(['message' => 'No account code entry found! Data will not be save.']);
         }
-        $rfvnum = RFVHead::where('brcode', $BrCode)->max('rfvnum');
+
+        $maxRfvNum = RFVHead::where('brcode', $BrCode)->max('rfvnum');
+        $Now = Carbon::now()->toDateString();
+
+        $rfvNum = $maxRfvNum ? intval($maxRfvNum) + 1 : 1;
+
         $currentChk = CheckBook::where('BankName', $BankName)
             ->where('ChkStat', 'C')
             ->where('BrCode', $BrCode)
@@ -89,8 +115,63 @@ class RFVController extends Controller
             $BankName = trim($checkBook->BankName);
         }
 
+        ///Issue on Saving IARS_021
+        DB::connection('tfinance')->beginTransaction();
+        try {
 
-        return $checkBook;
+            $rfvHead = [
+                'rfvnum' => $rfvNum,
+                'rfvdate' => $Date,
+                'rfvamount' => $Total,
+                'recipient' => $Accounts[0]['Paidto'] ?? '',
+                'particular' => $Accounts[0]['Particulars'] ?? '',
+                'brcode' => $BrCode,
+                'posted' => 0,
+                'cancelled' => 0,
+                'printed' => 0,
+                'chkdate' => $CheckDate,
+                'chknumber' => $CheckNumber,
+                'cvnumber' => $CvNumber,
+                'remarks' => $Description ?? '',
+                'preparedby' => $preparedby,
+                'checkedby' => $checkedby,
+                'auditedby' => $auditedby,
+                'approvedby' => $approvedby,
+                'bankname' => $BankName,
+                'totalDebit' => $totalDebit,
+                'totalCredit' => $totalCredit,
+                'vat' => $VAT,
+                'vatable' => $Vatable,
+            ];
+            RFVHead::create($rfvHead);
+
+            foreach ($Accounts as $acc) {
+                $rfvBody = [
+                    'rfvnum' => $rfvNum,
+                    'acctcode' => $acc['AcctCode'],
+                    'acctname' => $acc['AcctName'],
+                    'paidto' => $acc['Paidto'],
+                    'tin' => $TIN ?? null,
+                    'details' => $acc['Particulars'],
+                    'gross' => $acc['Gross'] ?? 0,
+                    'debit' => $acc['Debit'] ?? 0,
+                    'credit' => $acc['Credit'] ?? 0,
+                    'brcode' => $BrCode,
+                    'remarks' => "{$BrCode} ({$Date} {$Now})",
+                ];
+                RFVBody::create($rfvBody);
+            }
+
+            DB::connection('tfinance')->commit();
+            return response()->json(['message' => 'RFV saved successfully!', 'rfvnum' => $rfvNum]);
+        } catch (QueryException $e) {
+
+            DB::connection('tfinance')->rollback();
+            return response()->json([
+                'message' => 'Error: ' . $e->getMessage()
+            ], 400);
+        }
+
     }
     public function getCheckNumber(Request $request)
     {
@@ -196,18 +277,15 @@ class RFVController extends Controller
 
         //OnMounted Values
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
-            $latestRFV = RFVHead::select('rfvdate')
+
+            return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient')
                 ->orderBy('rfvdate', 'desc')
-                ->first();
-            return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable')
-                ->where('rfvdate', date('Y-m-d', strtotime($latestRFV->rfvdate)))
-                ->orderBy('rfvdate', 'desc')
+                ->limit(200)
                 ->get()
                 ->map(function ($item) {
                     $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
                     return $item;
                 });
-
         }
 
         $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate');
