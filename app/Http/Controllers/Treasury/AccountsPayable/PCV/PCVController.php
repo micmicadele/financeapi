@@ -142,10 +142,17 @@ class PCVController extends Controller
         return response()->json($new_sign);
     }
 
-    public function getTaxPayers()
+    public function filterTaxPayers($filter, $search)
     {
-        $tax_payers = TaxPayers::select('RegName', 'TIN', 'vat')
-            ->where('Individual', '<=', 1)
+        $tax_payers = TaxPayers::select('RegName', 'TIN', 'vat');
+
+        if ($filter != 'tin') {
+            $tax_payers = $tax_payers->where('RegName', 'LIKE', '%' . $search . '%');
+        } else {
+            $tax_payers = $tax_payers->where('TIN', 'LIKE', '%' . $search . '%');
+        }
+
+        $tax_payers = $tax_payers->where('Individual', '<=', 1)
             ->where('status', '=', 0)
             ->orderBy('RegName')
             ->get()
@@ -155,6 +162,7 @@ class PCVController extends Controller
                 $item->vat = trim($item->vat);
                 return $item;
             });
+
         return $tax_payers;
     }
 }

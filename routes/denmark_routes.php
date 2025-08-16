@@ -32,7 +32,7 @@ Route::group(
                 Route::group(
                     ['prefix' => '/utilities'],
                     function () {
-                        Route::get('/tax-payers', [PCVController::class, 'getTaxPayers']);
+                        Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVController::class, 'filterTaxPayers']);
                         Route::get('/branches/brcode-{BrCode}', [PCVController::class, 'printPCV']);
                         Route::get('/rpcf/rpcfno-{rpcfno}', [PCVController::class, 'printRPCF']);
                         Route::get('/previous-signatory/brcode-{BrCode}', [PCVController::class, 'getPreviousSignatory']);
