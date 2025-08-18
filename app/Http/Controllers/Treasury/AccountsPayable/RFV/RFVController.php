@@ -173,6 +173,84 @@ class RFVController extends Controller
         }
 
     }
+
+    public function fetchRowData(Request $request)
+    {
+        $rfvnum = $request->rfvNum;
+        $brCode = $request->brcode;
+        $rfvDate = Carbon::parse($request->rfvDate)->format('Y-m-d');
+
+        $RFVDetails = RFVHead::selectRaw("
+        rfvnum as RfvNum,
+        CONVERT(varchar, rfvdate, 23) as Date,
+        rfvamount as RfvAmount,
+        recipient as PayTo,
+        particular as Particular,
+        brcode as BrCode,
+        posted as Posted,
+        cancelled as Cancelled,
+        printed as Printed,
+        CONVERT(varchar, chkdate, 23) as CheckDate,
+        chknumber as CheckNumber,
+        cvnumber as CvNumber,
+        rrfnum as RrfNum,
+        datefrom as DateFrom,
+        dateto as DateTo,
+        remarks as Description,
+        refno as RefNo,
+        recid as RecId,
+        idnum as IdNum,
+        jvnum as JvNum,
+        addedby,
+        editedby,
+        encoded_from as EncodedFrom,
+        postedby,
+        preparedby,
+        preparedpos,
+        checkedby,
+        checkedpos,
+        auditedby,
+        auditedpos,
+        approvedby,
+        approvedpos,
+        rrfpreparedby,
+        rrfpreparedpos,
+        rrfcheckedby,
+        rrfcheckedpos,
+        rrfnotedby,
+        rrfnotedpos,
+        bankname as BankName,
+        CAST(vatable AS INT) as Vatable
+    ")
+            ->where('rfvnum', $rfvnum)
+            ->whereDate('rfvdate', $rfvDate)
+            ->where('brcode', $brCode)
+            ->first();
+
+        if (!$RFVDetails) {
+            return response()->json([
+                'message' => 'RFV Details not found'
+            ], 400);
+        }
+
+        // Attach body separately
+        $rfvBody = RFVBody::where('rfvnum', $rfvnum)
+            ->where('brcode', $brCode)
+            ->get();
+
+        if ($RFVDetails) {
+            $RFVDetails->Vatable = (int) $RFVDetails->Vatable;
+            $RFVDetails->Accounts = $rfvBody;
+        }
+
+        return response()->json($RFVDetails);
+    }
+
+    public function updateRFV(Request $request)
+    {
+        return $request;
+    }
+
     public function getCheckNumber(Request $request)
     {
 
@@ -288,7 +366,7 @@ class RFVController extends Controller
                 });
         }
 
-        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate');
+        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient');
 
         if (!empty($brCode)) {
             $query->where('brcode', $brCode);
