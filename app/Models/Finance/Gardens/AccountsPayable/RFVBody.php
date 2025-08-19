@@ -12,8 +12,18 @@ class RFVBody extends Model
     protected $table = 'trfvbody';
 
     protected $fillable = [
+        'rfvnum',
         'acctcode',
         'acctname',
+        'paidto',
+        'tin',
+        'details',
+        'gross',
+        'debit',
+        'credit',
+        'brcode',
+        'remarks',
+        'atc_code',
     ];
 
     public $timestamps = false;
