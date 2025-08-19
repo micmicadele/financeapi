@@ -8,6 +8,7 @@ use App\Http\Controllers\UsersController;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
+use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use Illuminate\Http\Request;
@@ -101,5 +102,13 @@ class LibrariesCtrl extends Controller
         $initial_query = LBBranch::selectRaw("BrCode, BrLoc, Company")->join("temployee", "lbbranch.BrLoc", "=", "temployee.Division");
         $branch = gettype($needle) == "number" ? (clone $initial_query)->find(intval($needle)) : (clone $initial_query)->where("Wname", $needle)->first();
         return response()->json($branch);
+    }
+
+    public function getCOA()
+    {
+        $coa = LBCoa::orderBy('acctcode')
+            ->orderBy('acctname')
+            ->get();
+        return response()->json($coa);
     }
 }
