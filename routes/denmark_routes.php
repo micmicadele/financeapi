@@ -15,8 +15,8 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
-use App\Http\Controllers\Treasury\AccountsReceivable\OR\ORController;
-use App\Http\Controllers\Treasury\AccountsReceivable\OR\ORHelperCtrl;
+use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
+use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORHelperCtrl;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -26,12 +26,13 @@ Route::group(
         Route::group(
             ['prefix' => '/petty-cash-voucher'],
             function () {
+                Route::get('/month-{month}/year-{year}', [PCVController::class, 'index']);
 
                 //utilities
                 Route::group(
                     ['prefix' => '/utilities'],
                     function () {
-                        //
+                        Route::get('/branches/{BrCode}', [PCVController::class, 'printPCV']);
                     }
                 );
 
@@ -134,7 +135,7 @@ Route::group(
                         Route::get('/get-cash-accounts/{company}/{acctcode}', [ORHelperCtrl::class, 'getCashAccounts']);
                         Route::get('/get-or-series/{brcode}', [ORHelperCtrl::class, 'getORSeries']);
                         Route::get('/get-coa-list/{BrCode}', [ORHelperCtrl::class, 'getCOAList']);
-                        Route::get('/get-all-series', [ORHelperCtrl::class, 'getORSeriesOfBranches']);
+                        Route::get('/get-all-series/{EmpId}', [ORHelperCtrl::class, 'getORSeriesOfBranches']);
                         Route::post('/fetch-or-details', [ORHelperCtrl::class, 'fetchORDetails']);
                         Route::post('/fetch-reference', [ORHelperCtrl::class, 'fetchReference']);
                         Route::post('/save-or-series', [ORHelperCtrl::class, 'saveNewOrSeries']);
