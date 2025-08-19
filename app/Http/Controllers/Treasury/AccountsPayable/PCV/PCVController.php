@@ -57,9 +57,8 @@ class PCVController extends Controller
 
     public function savePCV(Request $request)
     {
-        DB::beginTransaction();
-
         $rfvcode = "100 100-02-54";
+
         if ($request->company == "MORTUARY") {
             $rfvcode = "100 100-02-03";
         } else if ($request->company == "VENTURES") {
@@ -346,6 +345,11 @@ class PCVController extends Controller
         $sign2 = explode("|", trim($pcv_sign->checkedby));
         $sign3 = explode("|", trim($pcv_sign->auditedby));
         $sign4 = explode("|", trim($pcv_sign->approvedby));
+
+        $sign1[0] = str_replace('ï¿½', 'Ñ', $sign1[0]);
+        $sign2[0] = str_replace('ï¿½', 'Ñ', $sign2[0]);
+        $sign3[0] = str_replace('ï¿½', 'Ñ', $sign3[0]);
+        $sign4[0] = str_replace('ï¿½', 'Ñ', $sign4[0]);
 
         $new_sign = [
             'preparedby' => $sign1[0],

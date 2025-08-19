@@ -27,6 +27,9 @@ Route::group(
             ['prefix' => '/petty-cash-voucher'],
             function () {
                 Route::get('/month-{month}/year-{year}', [PCVController::class, 'index']);
+                Route::post('save', [PCVController::class, 'savePCV']);
+                Route::get('/edit-{month}/year-{year}', [PCVController::class, 'edit']);
+                Route::patch('/update/pcv-number-{pcvnum}', [PCVController::class, 'update']);
 
                 //utilities
                 Route::group(
