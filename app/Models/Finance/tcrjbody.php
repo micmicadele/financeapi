@@ -8,9 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 class tCrjBody extends Model
 {
     use HasFactory;
-
-    protected $connection = 'tfinance';
     protected $table = 'tcrjbody';
+    protected $connection = 'sqlsrv';
 
     public $timestamps = false;
 }

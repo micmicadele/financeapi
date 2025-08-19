@@ -78,6 +78,21 @@ return [
             'sslmode' => 'prefer',
         ],
 
+        'iams' => [
+            'driver' => 'sqlsrv',
+            'url' => env('DATABASE_URL'),
+            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'port' => env('DB_PORT', '1433'),
+            'database' => 'IAMS',
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'encrypt' => env('DB_ENCRYPT', 'no'),
+            'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
+        ],
+
         'tfinance' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),

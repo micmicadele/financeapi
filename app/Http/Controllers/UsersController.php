@@ -93,7 +93,7 @@ class UsersController extends Controller
     //
     public function getUserInfo($id)
     {
-        $user = Users::select('users.*', 'PIS.dbo.tEmployee.Department')
+        $user = Users::select('users.*', 'PIS.dbo.tEmployee.Department', 'PIS.dbo.tEmployee.Positn')
             ->join('PIS.dbo.tEmployee', 'PIS.dbo.tEmployee.EmpID', '=', 'users.EmpId')
             ->where('PIS.dbo.tEmployee.EmpID', '=', $id)
             ->first();
