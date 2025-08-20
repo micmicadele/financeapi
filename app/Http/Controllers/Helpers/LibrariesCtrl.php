@@ -30,7 +30,8 @@ class LibrariesCtrl extends Controller
     {
         $employees = Employee::selectRaw("
                 CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
-                EmpID
+                EmpID,
+                Positn
             ")
             ->where('eRem', '=', 'Active')
             ->where('EmpID', '<', 4000)

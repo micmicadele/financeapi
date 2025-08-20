@@ -15,6 +15,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
+use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORHelperCtrl;
 use Illuminate\Support\Facades\Route;
@@ -36,9 +37,13 @@ Route::group(
                     ['prefix' => '/utilities'],
                     function () {
                         Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVController::class, 'filterTaxPayers']);
-                        Route::get('/branches/brcode-{BrCode}', [PCVController::class, 'printPCV']);
+                        Route::get('/branches/empid-{empid}', [PCVController::class, 'getIAPSBranches']);
                         Route::get('/rpcf/rpcfno-{rpcfno}', [PCVController::class, 'printRPCF']);
                         Route::get('/previous-signatory/brcode-{BrCode}', [PCVController::class, 'getPreviousSignatory']);
+                        Route::get('/get-pcv/brcode-{BrCode}', [PCVController::class, 'getPCV']);
+                        Route::get('/employees', [PCVController::class, 'getEmployees']);
+                        Route::get('/cash-accounts', [PCVHelperCtrl::class, 'getCashAccounts']);
+                        Route::get('/pcv-number/brcode-{BrCode}', [PCVHelperCtrl::class, 'getPCVNumber']);
                     }
                 );
 
