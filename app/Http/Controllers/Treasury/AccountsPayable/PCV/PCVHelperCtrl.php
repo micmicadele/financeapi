@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\PCV;
 use App\Http\Controllers\Controller;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\TaxPayers;
+use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Treasury\IAPSUser;
 use App\Models\Treasury\LBCashAccounts;
 use App\Models\Treasury\PCVHead;
 use Illuminate\Http\Request;
@@ -56,17 +58,18 @@ class PCVHelperCtrl extends Controller
 
     public function getPCVNumber($BrCode)
     {
-        $pcvHead = PCVHead::where('brcode', $BrCode)
+        // get pcv latest number
+        $max = PCVHead::where('brcode', $BrCode)
             ->max('pcvnum');
 
-        $pcvNumber = $pcvHead ? ($pcvHead + 1) : 1;
-
-        return response()->json(['pcvnumber' => $pcvNumber]);
+        if ($max)  $max++;
+        else $max = 1;
+        return $max;
     }
 
     public function getCashAccounts()
     {
-        $cashAccounts = LBCashAccounts::select('acctcode')->get();
+        $cashAccounts = LBCashAccounts::select('acctcode', 'company')->get();
         return response()->json($cashAccounts);
     }
 
@@ -88,13 +91,108 @@ class PCVHelperCtrl extends Controller
         return response()->json($data);
     }
 
-    public function getTaxPayers()
+
+    public function getIAPSBranches($empid)
     {
-        $taxPayers = TaxPayers::select("RegName", "TIN", "vat")
-            ->where('status', '=', 0)
-            ->where('Individual', '<=', 1)
+        $branches = IAPSUser::selectRaw('RTRIM(brcode) as brcode, RTRIM(brloc) as brloc')
+            ->where('brcode', '<>', '001')
+            ->where('empid', $empid)
+            ->orderBy('brloc')
+            ->orderBy('company')
             ->get();
 
-        return response()->json($taxPayers);
+        return $branches;
+    }
+
+    public function getEmployees()
+    {
+        $emp_details = Employee::selectRaw("
+                CONCAT(RTRIM(lname), ' ', ISNULL(suffix, ''), ', ', RTRIM(fname), ' ', LEFT(mname, 1)) as cname,
+                empid,
+                positn
+            ")
+            ->where('erem', 'active')
+            ->orderBy('cname')
+            ->get();
+
+        return $emp_details;
+    }
+
+    public function filterTaxPayers($filter, $search)
+    {
+        $tax_payers = TaxPayers::select('RegName', 'TIN', 'vat');
+
+        if ($filter != 'tin') {
+            $tax_payers = $tax_payers->where('RegName', 'LIKE', '%' . $search . '%')
+                ->orderBy('RegName');
+        } else {
+            $tax_payers = $tax_payers->where('TIN', 'LIKE', '%' . $search . '%')
+                ->orderBy('TIN');
+        }
+
+        $tax_payers = $tax_payers->where('Individual', '<=', 1)
+            ->where('status', '=', 0)
+            ->get()
+            ->map(function ($item) {
+                $item->RegName = trim($item->RegName);
+                $item->TIN = trim($item->TIN);
+                $item->vat = trim($item->vat);
+                $item->custom_value = $item->RegName . "|" . $item->TIN;
+                return $item;
+            });
+
+        return $tax_payers;
+    }
+
+    public function getPreviousSignatory($BrCode)
+    {
+        $pcv_sign = PCVHead::where('brcode', $BrCode)
+            ->orderBy('pcvdate', 'DESC')
+            ->first();
+
+        if (empty($pcv_sign)) {
+            $data = [
+                'preparedby' => '',
+                'checkedby' => '',
+                'auditedby' => '',
+                'approvedby' => '',
+                'preparedpos' => '',
+                'checkedpos' => '',
+                'auditedpos' => '',
+                'approvedpos' => '',
+            ];
+
+            return response()->json($data);
+        }
+
+        $sign1 = explode("|", trim($pcv_sign->preparedby));
+        $sign2 = explode("|", trim($pcv_sign->checkedby));
+        $sign3 = explode("|", trim($pcv_sign->auditedby));
+        $sign4 = explode("|", trim($pcv_sign->approvedby));
+
+        $sign1[0] = str_replace('ï¿½', 'Ñ', $sign1[0]);
+        $sign2[0] = str_replace('ï¿½', 'Ñ', $sign2[0]);
+        $sign3[0] = str_replace('ï¿½', 'Ñ', $sign3[0]);
+        $sign4[0] = str_replace('ï¿½', 'Ñ', $sign4[0]);
+
+        $new_sign = [
+            'preparedby' => $sign1[0],
+            'checkedby' => $sign2[0],
+            'auditedby' => $sign3[0],
+            'approvedby' => $sign4[0],
+            'preparedpos' => $sign1[1],
+            'checkedpos' => $sign2[1],
+            'auditedpos' => $sign3[1],
+            'approvedpos' => $sign4[1],
+        ];
+
+        return response()->json($new_sign);
+    }
+
+    public function getDataBaseBranch($BrCode)
+    {
+        return LBBranch::select('company', 'mydb')
+            ->where('BrCode', $BrCode)
+            ->first();
     }
 }

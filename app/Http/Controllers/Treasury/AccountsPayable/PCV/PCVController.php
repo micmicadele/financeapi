@@ -57,6 +57,12 @@ class PCVController extends Controller
         'cfpnum'
     ];
 
+    public function create($br_code)
+    {
+        $latest_pcvnum = $this->pcvHelper->getPCVNumber($br_code);
+        return response()->json(['pcvnumber' => $latest_pcvnum]);
+    }
+
     public function savePCV(Request $request)
     {
         $rfvcode = "100 100-02-54";
@@ -84,19 +90,7 @@ class PCVController extends Controller
             return response()->json(['message' => 'No valid PCV body found'], 400);
         }
 
-        // get pcv latest number
-        $latest_pcvnum = PCVHead::where('brcode', $request->brcode)
-            ->max('pcvnum');
-
-        if ($latest_pcvnum)  $latest_pcvnum++;
-        else $latest_pcvnum = 1;
-
-        $is_printed = 0;
-        $is_posted = 0;
-        $is_rrf = 0;
-        $is_rfv = 0;
-        $cfpnum = '';
-
+        $latest_pcvnum = $this->pcvHelper->getPCVNumber($request->brcode);
 
         try {
             DB::beginTransaction();
@@ -322,76 +316,6 @@ class PCVController extends Controller
         return $rpcfno;
     }
 
-    public function getPreviousSignatory($BrCode)
-    {
-        $pcv_sign = PCVHead::where('brcode', $BrCode)
-            ->orderBy('pcvdate', 'DESC')
-            ->first();
-
-        if (empty($pcv_sign)) {
-            $data = [
-                'preparedby' => '',
-                'checkedby' => '',
-                'auditedby' => '',
-                'approvedby' => '',
-                'preparedpos' => '',
-                'checkedpos' => '',
-                'auditedpos' => '',
-                'approvedpos' => '',
-            ];
-
-            return response()->json($data);
-        }
-
-        $sign1 = explode("|", trim($pcv_sign->preparedby));
-        $sign2 = explode("|", trim($pcv_sign->checkedby));
-        $sign3 = explode("|", trim($pcv_sign->auditedby));
-        $sign4 = explode("|", trim($pcv_sign->approvedby));
-
-        $sign1[0] = str_replace('ï¿½', 'Ñ', $sign1[0]);
-        $sign2[0] = str_replace('ï¿½', 'Ñ', $sign2[0]);
-        $sign3[0] = str_replace('ï¿½', 'Ñ', $sign3[0]);
-        $sign4[0] = str_replace('ï¿½', 'Ñ', $sign4[0]);
-
-        $new_sign = [
-            'preparedby' => $sign1[0],
-            'checkedby' => $sign2[0],
-            'auditedby' => $sign3[0],
-            'approvedby' => $sign4[0],
-            'preparedpos' => $sign1[1],
-            'checkedpos' => $sign2[1],
-            'auditedpos' => $sign3[1],
-            'approvedpos' => $sign4[1],
-        ];
-
-        return response()->json($new_sign);
-    }
-
-    public function filterTaxPayers($filter, $search)
-    {
-        $tax_payers = TaxPayers::select('RegName', 'TIN', 'vat');
-
-        if ($filter != 'tin') {
-            $tax_payers = $tax_payers->where('RegName', 'LIKE', '%' . $search . '%')
-                ->orderBy('RegName');
-        } else {
-            $tax_payers = $tax_payers->where('TIN', 'LIKE', '%' . $search . '%')
-                ->orderBy('TIN');
-        }
-
-        $tax_payers = $tax_payers->where('Individual', '<=', 1)
-            ->where('status', '=', 0)
-            ->get()
-            ->map(function ($item) {
-                $item->RegName = trim($item->RegName);
-                $item->TIN = trim($item->TIN);
-                $item->vat = trim($item->vat);
-                $item->custom_value = $item->RegName . "|" . $item->TIN;
-                return $item;
-            });
-
-        return $tax_payers;
-    }
 
     public function posting(Request $request)
     {
@@ -585,30 +509,5 @@ class PCVController extends Controller
     public function getBranchDetails(string $br_code)
     {
         return LBBranch::find($br_code);
-    }
-
-    public function getEmployees()
-    {
-        $emp_details = Employee::selectRaw("
-                CONCAT(RTRIM(lname), ' ', ISNULL(suffix, ''), ', ', RTRIM(fname), ' ', LEFT(mname, 1)) as cname,
-                empid,
-                positn
-            ")
-            ->where('erem', 'active')
-            ->orderBy('cname')
-            ->get();
-        return $emp_details;
-    }
-
-    public function getIAPSBranches($empid)
-    {
-        $branches = IAPSUser::selectRaw('RTRIM(brcode) as brcode, RTRIM(brloc) as brloc')
-            ->where('brcode', '<>', '001')
-            ->where('empid', $empid)
-            ->orderBy('brloc')
-            ->orderBy('company')
-            ->get();
-
-        return $branches;
     }
 }

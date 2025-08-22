@@ -19,6 +19,7 @@ use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORHelperCtrl;
+use App\Models\Treasury\PCVHead;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -29,22 +30,21 @@ Route::group(
             ['prefix' => '/petty-cash-voucher'],
             function () {
                 Route::get('/month-{month}/year-{year}', [PCVController::class, 'index']);
-                Route::post('save', [PCVController::class, 'savePCV']);
-                Route::get('/edit-{month}/year-{year}', [PCVController::class, 'edit']);
-                Route::patch('/update/pcv-number-{pcvnum}', [PCVController::class, 'update']);
 
                 //utilities
                 Route::group(
                     ['prefix' => '/utilities'],
                     function () {
-                        Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVController::class, 'filterTaxPayers']);
-                        Route::get('/branches/empid-{empid}', [PCVController::class, 'getIAPSBranches']);
-                        Route::get('/rpcf/rpcfno-{rpcfno}', [PCVController::class, 'printRPCF']);
-                        Route::get('/previous-signatory/brcode-{BrCode}', [PCVController::class, 'getPreviousSignatory']);
-                        Route::get('/get-pcv/brcode-{BrCode}', [PCVController::class, 'getPCV']);
-                        Route::get('/employees', [PCVController::class, 'getEmployees']);
+                        Route::get('/employees', [PCVHelperCtrl::class, 'getEmployees']);
                         Route::get('/cash-accounts', [PCVHelperCtrl::class, 'getCashAccounts']);
-                        Route::get('/pcv-number/brcode-{BrCode}', [PCVHelperCtrl::class, 'getPCVNumber']);
+                        Route::get('/coa/company-{company}', [PCVHelperCtrl::class, 'getCOAList']);
+                        Route::get('/branches/brcode-{BrCode}', [PCVHelperCtrl::class, 'getDataBaseBranch']);
+                        Route::get('/branches/empid-{empid}', [PCVHelperCtrl::class, 'getIAPSBranches']);
+                        Route::get('/previous-signatory/brcode-{BrCode}', [PCVHelperCtrl::class, 'getPreviousSignatory']);
+                        Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVHelperCtrl::class, 'filterTaxPayers']);
+
+                        // PRINTING
+                        Route::get('/get-pcv/brcode-{BrCode}', [PCVController::class, 'getPCV']);
                     }
                 );
 
@@ -52,7 +52,15 @@ Route::group(
                 Route::group(
                     ['prefix' => '/transactions'],
                     function () {
+                        Route::get('/pcv-number/brcode-{BrCode}', [PCVController::class, 'create']);
+                        Route::post('save', [PCVController::class, 'savePCV']);
+                        Route::get('/edit-{month}/year-{year}', [PCVController::class, 'edit']);
+                        Route::patch('/update/pcv-number-{pcvnum}', [PCVController::class, 'update']);
+                        Route::post('pre-post', [PCVController::class, 'update']);
+                        Route::post('post', [PCVController::class, 'update']);
+
                         Route::get('/print/{BrCode}/{pcvNumber}', [PCVController::class, 'printPCV']);
+                        Route::get('/rpcf/rpcfno-{rpcfno}', [PCVController::class, 'printRPCF']);
                     }
                 );
             }
