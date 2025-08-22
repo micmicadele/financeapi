@@ -14,6 +14,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
+use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
@@ -54,6 +55,16 @@ Route::group(
                         Route::get('/print/{BrCode}/{pcvNumber}', [PCVController::class, 'printPCV']);
                     }
                 );
+            }
+        );
+
+        // dv
+        Route::group(
+            ['prefix' => '/disbursement-voucher'],
+            function () {
+                Route::get('/2307-print/{dvnum}/{brcode}', [DVController::class, 'print2307']);
+                Route::get('/dv-print/{dvnum}/{brcode}', [DVController::class, 'printDV']);
+                Route::post('/dv-detailed-print', [DVController::class, 'printDetailedDV']);
             }
         );
 

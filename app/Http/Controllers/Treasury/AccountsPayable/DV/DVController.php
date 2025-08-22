@@ -8,7 +8,9 @@ use App\Models\Finance\DVBody;
 use App\Models\Finance\DVBodyDetail;
 use App\Models\Finance\DvCheck;
 use App\Models\Finance\DVHead;
+use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Treasury\DVCheckData;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -159,19 +161,28 @@ class DVController extends Controller
     }
 
     //print dv
-    public function printDV(Request $request)
+    public function printDV($dvnum, $brcode)
     {
-        $validation = Validator::make($request->all(), [
-            'dvnumber' => 'required',
-            'brcode' => 'required',
-        ]);
+        $request = (object) [
+            'dvnumber' => str_pad(intval($dvnum), 8, "0", STR_PAD_LEFT),
+            'brcode' => $brcode,
+        ];
 
-        if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
-        }
+        // $validation = Validator::make($request->all(), [
+        //     'dvnumber' => 'required',
+        //     'brcode' => 'required',
+        // ]);
 
-        $dv = DVHead::where('dvnumber', '=', $request->dvnumber)
-            ->where('brcode', '=', $request->brcode)
+        // if ($validation->fails()) {
+        //     return response()->json(['errors' => $validation->errors()], 422);
+        // }
+
+        //
+
+        $dv = DVHead::select('tDVHead.*', 'lbBranch.company', 'lbBranch.BrLoc', 'lbBranch.BrAddress')
+            ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode')
+            ->where('tDVHead.dvnumber', '=', $request->dvnumber)
+            ->where('tDVHead.brcode', '=', $request->brcode)
             ->first();
 
         if (empty($dv)) {
@@ -179,15 +190,30 @@ class DVController extends Controller
         }
 
         if (is_null($dv->dateprinted) || empty($dv->dateprinted)) {
-            $dv->update([
-                'dateprinted' => date("F j, Y - h:i:s A")
-            ]);
+            DVHead::where('dvnumber', '=', $request->dvnumber)
+                ->where('brcode', '=', $request->brcode)
+                ->update([
+                    'dateprinted' => date("F j, Y - h:i:s A")
+                ]);
+
+            $dv->dateprinted = date("F j, Y - h:i:s A");
         }
+
+        $dv->dvdate = str_replace([':AM', ':PM'], '', $dv->dvdate);
+        $dv->duedate = str_replace([':AM', ':PM'], '', $dv->duedate);
 
         $header = (object) [
             'dvnumber' => str_pad(intval($dv->dvnumber), 8, "0", STR_PAD_LEFT),
+            'dateprinted' => trim($dv->dateprinted),
+            'dvdate' => date('Y', strtotime($dv->dvdate)) <= 1970 ? '' : date("d-M Y", strtotime($dv->dvdate)),
+            'duedate' =>  date('Y', strtotime($dv->duedate)) <= 1970 ? '' : date('d-M Y', strtotime($dv->duedate)),
+            'terms' => trim($dv->terms),
+            'company' => trim($dv->company),
+            'branchName' => trim($dv->BrLoc),
+            'branchAddress' => trim($dv->BrAddress),
             'dvtransmital' => "TRANSMIT TO: " . (isset(explode("-", $dv->dvtransmital)[1]) ? trim(explode("-", $dv->dvtransmital)[1]) : trim($dv->dvtransmital)),
             'payee' => intval($dv->cancelled) > 0 ? 'C A N C E L L E D' : trim($dv->payee),
+            'particulars' => trim($dv->particulars),
             'CheckName' => '',
             'CheckNumber' => '',
             'CheckDate' => '',
@@ -196,14 +222,31 @@ class DVController extends Controller
         ];
 
         if (trim($dv->refnumber) != '') {
-            $dv->particulars .= ", Reference No. " . trim($dv->refnumber);
+            $header->particulars .= ", Reference No. " . trim($dv->refnumber);
         }
 
-        $payee = $header->CheckName = trim($dv->payee);
+        $payee = trim($dv->payee);
         $paypos = stripos($payee, "[");
 
         if ($paypos > 0 && intval($dv->cancelled) == 0) {
             $header->payee = substr($payee, 0, $paypos);
+        }
+
+        $checkName = explode("[", $payee);
+        $header->CheckName = "Check Name: " . strtoupper(trim($checkName[0]));
+        $checktin = isset($checkName[1]) ? substr(str_replace("]", "", $checkName[1]), 0, 14) : '';
+
+        if ($checktin != '') {
+            $taxPayerName = TaxPayers::selectRaw("CONCAT(FirstName,' ',MiddleName,' ',LastName,' ',Suffix) AS Payee")
+                ->where('TIN', '=', $checktin)
+                ->where('Individual', '=', 1)
+                ->first();
+
+            if (!empty($taxPayerName)) {
+                $header->CheckName = "Check Name :" . trim($taxPayerName->Payee);
+            } else {
+                $header->CheckName = 'Check Name :' . trim($payee);
+            }
         }
 
         $body = DVBody::where('dvnumber', '=', $request->dvnumber)
@@ -278,24 +321,14 @@ class DVController extends Controller
 
         foreach ($checkDetails as $chck) {
 
-            if (empty($obpchkno)) {
-                $obpchkno = trim($chck->checknumber);
-            } else {
-                $obpchkno .= " | " . trim($chck->checknumber);
-            }
-            if (empty($obpchkdate)) {
-                $obpchkdate = date("M d, Y", strtotime($chck->checkdate));
-            } else {
-                $obpchkdate .= " | " . date("M d, Y", strtotime($chck->checkdate));
-            }
-            if (empty($obpchkbank)) {
-                $obpchkbank = trim($chck->bankname);
-            } else {
-                $obpchkbank .= " | " . trim($chck->bankname);
-            }
+            $header->CheckNumber .= empty($header->CheckNumber) ? trim($chck->checknumber) : " | " . trim($chck->checknumber);
+
+            $header->CheckDate .= empty($header->CheckDate) ? date("M d, Y", strtotime($chck->checkdate)) : " | " . date("M d, Y", strtotime($chck->checkdate));
+
+            $header->CheckBank .= empty($header->CheckBank) ? trim($chck->bankname) : " | " . trim($chck->bankname);
         }
 
-        $signatories = [
+        $signatories = (object) [
             'preparedby' => trim(strtoupper($dv->preparedby)),
             'checkedby' => trim(strtoupper($dv->checkedby)),
             'auditedby' => trim(strtoupper($dv->auditedby)),
@@ -303,7 +336,30 @@ class DVController extends Controller
             'approvedby' => trim(strtoupper($dv->approvedby))
         ];
 
-        return response()->json([$dv, $header, $signatories], 200);
+        $bodyQuery = DVBody::select('acctcode', 'acctname', 'debit', 'credit')
+            ->where('dvnumber', '=', $dv->dvnumber)
+            ->where('brcode', '=', $dv->brcode);
+
+        $debit = (clone $bodyQuery)->where('debit', '>', 0)
+            ->where('credit', '=', 0)
+            ->get()
+            ->toArray();
+
+        $credit = (clone $bodyQuery)->where('credit', '>', 0)
+            ->where('debit', '=', 0)
+            ->get()
+            ->toArray();
+
+        if (count(array_merge($credit, $debit)) == 0) {
+            return response()->json(['message' => 'No Data Found'], 400);
+        }
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.DV.DV',
+            ['header' => $header, 'body' => array_merge($debit, $credit), 'signatories' => $signatories]
+        )->setPaper('letter', 'portrait');
+
+        return $pdf->stream('dv_' . $request->brcode . '_' . $request->dvnumber . ".pdf");
     }
 
     public function printDetailedDV(Request $request)
@@ -317,8 +373,12 @@ class DVController extends Controller
             return response()->json(['errors' => $validation->errors()], 422);
         }
 
-        $dv = DVHead::where('dvnumber', '=', $request->dvnumber)
-            ->where('brcode', '=', $request->brcode)
+        $request['dvnumber'] = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
+
+        $dv = DVHead::select('tDVHead.*', 'lbBranch.BrLoc')
+            ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.BrCode')
+            ->where('tDVHead.dvnumber', '=', $request->dvnumber)
+            ->where('tDVHead.brcode', '=', $request->brcode)
             ->first();
 
         if (empty($dv)) {
@@ -340,40 +400,150 @@ class DVController extends Controller
             ->orderBy('acctcode')
             ->get();
 
-        return response()->json([$dv, $codes], 200);
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.DV.DVDetailed',
+            ['dvDetails' => $dv, 'body' => $codes]
+        )->setPaper('letter', 'landscape');
+
+        return $pdf->stream('dv_detailed_' . $request->brcode . '_' . $request->dvnumber . ".pdf");
     }
 
-    public function print2307(Request $request)
+    public function print2307($dvnum, $brcode)
     {
-        $validation = Validator::make($request->all(), [
-            'dvnumber' => 'required',
-            'brcode' => 'required',
-        ]);
+        $request = (object) [
+            'dvnumber' => $dvnum,
+            'brcode' => $brcode,
+        ];
 
-        if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
-        }
+        // $validation = Validator::make($request->all(), [
+        //     'dvnumber' => 'required',
+        //     'brcode' => 'required',
+        // ]);
 
-        // if ($request->dvnumber == '00000000') {
-        //     $xpayeename = trim($request->payeename);
-        //     $arrpayeename = explode('[', $xpayeename);
-        //     $payeename = trim($arrpayeename[0]);
-
-
-        //     $query = DVHead::where('cancelled', '=', 0)
-        //         ->where('brcode', '=', $request->brcode);
-
-        //     $query->where('payee', 'like', '%' . $payeename . '%')
-        //         ->whereBetween('dvdate', [$request->from, $request->to]);
+        // if ($validation->fails()) {
+        //     return response()->json(['errors' => $validation->errors()], 422);
         // }
 
-        $dv = DVHead::where('dvnumber', '=', $request->dvnumber)
-            ->where('brcode', '=', $request->brcode)
-            ->where('cancelled', '=', 0)
+        $dv = DVHead::select('tDVHead.*', 'lbBranch.company', 'lbBranch.BusName')
+            ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode')
+            ->where('tDVHead.dvnumber', '=', $request->dvnumber)
+            ->where('tDVHead.brcode', '=', $request->brcode)
+            ->where('tDVHead.cancelled', '=', 0)
             ->first();
 
         if (empty($dv)) {
             return response()->json(['message' => 'DV not found.'], 404);
         }
+
+        $certNum = trim($dv?->certno);
+        $dvDate = date('Y-m-d', strtotime($dv?->dvdate));
+
+        //break down gross on month
+        $quarter = '01';
+        $startMonth = date('m', strtotime($dvDate));
+
+        $date_from = (object) [
+            'year' => date('Y', strtotime($dvDate)),
+            'month' => $startMonth,
+            'day' => '01',
+        ];
+
+        if ($startMonth == '02' || $startMonth == '05' || $startMonth == '08' || $startMonth == '11') {
+            $quarter = 2;
+        }
+        if ($startMonth == '03' || $startMonth == '06' || $startMonth == '09' || $startMonth == '12') {
+            $quarter = 3;
+        }
+
+        if ($startMonth == '01' || $startMonth == '02' || $startMonth == '03') {
+            $date_from->month = "01";
+        }
+        if ($startMonth == '04' || $startMonth == '05' || $startMonth == '06') {
+            $date_from->month = "04";
+        }
+        if ($startMonth == '07' || $startMonth == '08' || $startMonth == '09') {
+            $date_from->month = "07";
+        }
+        if ($startMonth == '10' || $startMonth == '11' || $startMonth == '12') {
+            $date_from->month = "10";
+        }
+
+        $endDate = date('Y-m-d', strtotime('+2 months', strtotime($date_from->year . '-' . $date_from->month . '-01')));
+
+        $date_to = (object) [
+            'year' => date('Y', strtotime($dvDate)),
+            'month' => date('m', strtotime($endDate)),
+            'day' => date('t', strtotime($endDate)),
+        ];
+
+        $acct_to_use = trim($dv->company) != 'EGMPC' ? '200 400-04' : '200 500-04';
+
+        //fetch dvbodydetails
+        if ($certNum != '') {
+            $query = CertificationAcctEntry::selectRaw(
+                "
+                sum(gross) as gross,
+                sum(Credit) as credit,
+                tin,
+                details,
+                atc_code
+                "
+            )
+                ->where('brcode', '=', $request->brcode)
+                ->whereRaw("CAST(SUBSTRING(CertNumber, 5,8) as numeric) IN ?", [$certNum])
+                ->whereRaw("LEFT(CertNumber, 3) <> 'tmp'")
+                ->where('AcctCode', '=', $acct_to_use);
+        } else {
+            $query = DVBodyDetail::selectRaw(
+                "
+                sum(gross) as gross,
+                sum(Credit) as credit,
+                tin,
+                details,
+                atc_code
+                "
+            )
+                ->where('brcode', '=', $request->brcode)
+                ->where('dvnumber', '=', $request->dvnumber)
+                ->where('acctcode', '=', $acct_to_use);
+        }
+
+        if (empty($query->first()) && $request->brcode == '011' && $certNum != '') {
+            $query = CertificationAcctEntry::selectRaw(
+                "
+                sum(gross) as gross,
+                sum(Credit) as credit,
+                tin,
+                details,
+                atc_code
+                "
+            )
+                ->where('brcode', '=', '001')
+                ->whereRaw("CAST(SUBSTRING(CertNumber, 5,8) as numeric) IN ?", [$certNum])
+                ->whereRaw("LEFT(CertNumber, 3) <> 'tmp'")
+                ->where('AcctCode', '=', $acct_to_use);
+        }
+
+        $data = $query->groupBy('tin', 'details', 'atc_code')
+            ->get();
+
+        $details = (object) [
+            'TIN' => [
+                substr($data->first()->tin ?? '', 0, 3),
+                substr($data->first()->tin ?? '', 3, 3),
+                substr($data->first()->tin ?? '', 6, 3),
+                substr($data->first()->tin ?? '', 9, 5),
+            ],
+            'Details' => $data->first()->details ?? '',
+            'ATC Code' => $data->first()->atc_code ?? '',
+        ];
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.DV.2307',
+            ['dvDetails' => $data]
+        )->setPaper('a3', 'portrait');
+
+        return $pdf->stream('2307_form_' . $request->brcode . '_' . $request->dvnumber . ".pdf");
     }
 }

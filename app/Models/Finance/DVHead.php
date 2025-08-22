@@ -12,5 +12,9 @@ class DVHead extends Model
     protected $connection = 'tfinance';
     protected $table = 'tDVHead';
 
+    protected $fillable = [
+        'dateprinted',
+    ];
+
     public $timestamps = false;
 }
