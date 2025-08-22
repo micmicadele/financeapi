@@ -29,13 +29,18 @@ class LibrariesCtrl extends Controller
     public function getEmployees()
     {
         $employees = Employee::selectRaw("
-        CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
-        EmpID
-        ")
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
+                EmpID,
+                Positn
+            ")
             ->where('eRem', '=', 'Active')
             ->where('EmpID', '<', 4000)
             ->orderBy('Lname', 'asc')
             ->get();
+
+        foreach ($employees as $emp) {
+            $emp->wname = str_replace('ï¿½', 'Ñ', $emp->wname);
+        }
 
         return response()->json($employees);
     }

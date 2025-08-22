@@ -6,14 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Treasury\LBCashAccounts;
 use App\Models\Treasury\PCVHead;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PCVHelperCtrl extends Controller
 {
-    //
-
     public function getSignatories($BrCode, $pcvNumber = null)
     {
         $signatories = [
@@ -58,7 +57,7 @@ class PCVHelperCtrl extends Controller
     public function getPCVNumber($BrCode)
     {
         $pcvHead = PCVHead::where('brcode', $BrCode)
-            ->max('pcvnumber');
+            ->max('pcvnum');
 
         $pcvNumber = $pcvHead ? ($pcvHead + 1) : 1;
 
@@ -67,11 +66,7 @@ class PCVHelperCtrl extends Controller
 
     public function getCashAccounts()
     {
-        $cashAccounts = DB::connection('tfinance')
-            ->table('lbCashAccts')
-            ->select('acctcode')
-            ->get();
-
+        $cashAccounts = LBCashAccounts::select('acctcode')->get();
         return response()->json($cashAccounts);
     }
 

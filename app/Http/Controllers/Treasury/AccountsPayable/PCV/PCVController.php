@@ -8,8 +8,10 @@ use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\CashAccounts;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Libraries\Finance\TaxPayers;
+use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\PCVRRF;
+use App\Models\Treasury\IAPSUser;
 use App\Models\Treasury\PCVBody;
 use App\Models\Treasury\PCVHead;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -57,9 +59,8 @@ class PCVController extends Controller
 
     public function savePCV(Request $request)
     {
-        DB::beginTransaction();
-
         $rfvcode = "100 100-02-54";
+
         if ($request->company == "MORTUARY") {
             $rfvcode = "100 100-02-03";
         } else if ($request->company == "VENTURES") {
@@ -347,6 +348,11 @@ class PCVController extends Controller
         $sign3 = explode("|", trim($pcv_sign->auditedby));
         $sign4 = explode("|", trim($pcv_sign->approvedby));
 
+        $sign1[0] = str_replace('ï¿½', 'Ñ', $sign1[0]);
+        $sign2[0] = str_replace('ï¿½', 'Ñ', $sign2[0]);
+        $sign3[0] = str_replace('ï¿½', 'Ñ', $sign3[0]);
+        $sign4[0] = str_replace('ï¿½', 'Ñ', $sign4[0]);
+
         $new_sign = [
             'preparedby' => $sign1[0],
             'checkedby' => $sign2[0],
@@ -566,9 +572,43 @@ class PCVController extends Controller
         return 1;
     }
 
+    public function getPCV($brcode)
+    {
+        return PCVHead::where('posted', 0)
+            ->where('cancelled', 0)
+            ->where('brcode', $brcode)
+            ->orderBy('pcvnum')
+            ->get();
+    }
+
     // Helper functions
     public function getBranchDetails(string $br_code)
     {
         return LBBranch::find($br_code);
+    }
+
+    public function getEmployees()
+    {
+        $emp_details = Employee::selectRaw("
+                CONCAT(RTRIM(lname), ' ', ISNULL(suffix, ''), ', ', RTRIM(fname), ' ', LEFT(mname, 1)) as cname,
+                empid,
+                positn
+            ")
+            ->where('erem', 'active')
+            ->orderBy('cname')
+            ->get();
+        return $emp_details;
+    }
+
+    public function getIAPSBranches($empid)
+    {
+        $branches = IAPSUser::selectRaw('RTRIM(brcode) as brcode, RTRIM(brloc) as brloc')
+            ->where('brcode', '<>', '001')
+            ->where('empid', $empid)
+            ->orderBy('brloc')
+            ->orderBy('company')
+            ->get();
+
+        return $branches;
     }
 }
