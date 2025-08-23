@@ -8,6 +8,7 @@ use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Libraries\Finance\CentralCOA;
+use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\Employee;
@@ -41,69 +42,75 @@ class RFVController extends Controller
     }
     public function save(Request $request)
     {
+
         $request->validate([
-            'BrCode' => 'required|string',
-            'Date' => 'required|date',
-            'CheckNumber' => 'required|string',
-            'CheckDate' => 'required|date',
-            'Total' => 'required|numeric',
-            'ChkBookCode' => 'required|string',
-            'ChkBookName' => 'required|string',
-            'BankName' => 'required|string',
+            'brcode' => 'required|string',
+            'rfvdate' => 'required|date',
+            'chknumber' => 'required|string',
+            'chkdate' => 'required|date',
+            'total' => 'required|numeric',
+            'chkbookcode' => 'required|string',
+            'chkbookname' => 'required|string',
+            'bankname' => 'required|string',
             'preparedby' => 'required|string',
             'checkedby' => 'required|string',
             'approvedby' => 'required|string',
             'auditedby' => 'required|string',
             'Accounts' => 'required|array|min:1',
-            'Accounts.*.AcctCode' => 'required|string',
-            'Accounts.*.AcctName' => 'required|string',
-            'Accounts.*.Paidto' => 'required|string',
-            'Accounts.*.Particulars' => 'required|string',
+            'Accounts.*.acctcode' => 'required|string',
+            'Accounts.*.acctname' => 'required|string',
+            'Accounts.*.paidto' => 'required|string',
+            'Accounts.*.particulars' => 'required|string',
         ]);
-
-        $BrCode = $request->BrCode;
-        $Date = $request->Date;
-        $CheckNumber = $request->CheckNumber;
-        $CheckDate = $request->CheckDate;
-        $Total = $request->Total;
-        $ChkBookCode = $request->ChkBookCode;
-        $ChkBookName = $request->ChkBookName;
-        $BankName = $request->BankName;
-        $CvNumber = $request->CvNumber;
-        $TIN = $request->TIN;
-        $VAT = $request->VAT;
-        $Vatable = $request->Vatable;
+        $brcode = $request->brcode;
+        $date = $request->rfvdate;
+        $chknumber = $request->chknumber;
+        $chkdate = $request->chkdate;
+        $total = $request->total;
+        $chkbookcode = $request->chkbookcode;
+        $chkbookname = $request->chkbookname;
+        $bankname = $request->bankname;
+        $cvnumber = $request->cvnumber;
+        $tin = $request->tin;
+        $vat = $request->vat;
+        $vatable = $request->vatable;
+        $payto = $request->payto;
         $preparedby = $request->preparedby;
+        $preparedpos = $request->preparedbypos;
         $checkedby = $request->checkedby;
+        $checkedpos = $request->checkedbypos;
         $approvedby = $request->approvedby;
+        $approvedpos = $request->approvedbypos;
         $auditedby = $request->auditedby;
-        $totalDebit = $request->totalDebit;
-        $totalCredit = $request->totalCredit;
-        $Description = $request->Description;
+        $auditedpos = $request->auditedbypos;
+        $totaldebit = $request->totaldebit;
+        $totalcredit = $request->totalcredit;
+        $description = $request->description;
         $Accounts = $request->Accounts;
-        $LastChk = "";
-        $chkFr = "";
+
 
         if (!$Accounts) {
             return response()->json(['message' => 'No account code entry found! Data will not be save.']);
         }
 
-        $maxRfvNum = RFVHead::where('brcode', $BrCode)->max('rfvnum');
-        $Now = Carbon::now()->toDateString();
 
-        $rfvNum = $maxRfvNum ? intval($maxRfvNum) + 1 : 1;
+        $maxRfvNum = RFVHead::where('brcode', $brcode)->max('rfvnum');
+        $now = Carbon::now()->format('m/d/Y H:i:s');
+        $addedby = "{$request->empid} - ($now)";
+        $remarks = "$request->rfvdate - ($now)";
+        $rfvnum = $maxRfvNum ? intval($maxRfvNum) + 1 : 1;
 
-        $currentChk = CheckBook::where('BankName', $BankName)
+        $currentChk = CheckBook::where('BankName', $bankname)
             ->where('ChkStat', 'C')
-            ->where('BrCode', $BrCode)
+            ->where('BrCode', $brcode)
             ->min('ChkNumFr');
 
-        if ($CheckNumber) {
-            $checkBook = CheckBook::where('BankName', $BankName)
+        if ($chknumber) {
+            $checkBook = CheckBook::where('BankName', $bankname)
                 ->where('ChkStat', 'C')
-                ->where('ChkNumFr', '<=', $CheckNumber)
-                ->where('ChkNumTo', '>=', $CheckNumber)
-                ->where('BrCode', $BrCode)
+                ->where('ChkNumFr', '<=', $chknumber)
+                ->where('ChkNumTo', '>=', $chknumber)
+                ->where('BrCode', $brcode)
                 ->first();
         } else {
             $checkBook = null;
@@ -113,6 +120,10 @@ class RFVController extends Controller
             $chkFr = trim($checkBook->ChkNumFr);
             $chkTo = trim($checkBook->ChkNumTo);
             $BankName = trim($checkBook->BankName);
+
+            if ($chkTo == $chknumber) {
+                return 'checkBook';
+            }
         }
 
         ///Issue on Saving IARS_021
@@ -120,50 +131,57 @@ class RFVController extends Controller
         try {
 
             $rfvHead = [
-                'rfvnum' => $rfvNum,
-                'rfvdate' => $Date,
-                'rfvamount' => $Total,
-                'recipient' => $Accounts[0]['Paidto'] ?? '',
-                'particular' => $Accounts[0]['Particulars'] ?? '',
-                'brcode' => $BrCode,
+                'rfvnum' => $rfvnum,
+                'rfvdate' => $date,
+                'rfvamount' => $total,
+                'recipient' => $payto,
+                'particular' => $description,
+                'brcode' => $brcode,
                 'posted' => 0,
                 'cancelled' => 0,
                 'printed' => 0,
-                'chkdate' => $CheckDate,
-                'chknumber' => $CheckNumber,
-                'cvnumber' => $CvNumber,
-                'remarks' => $Description ?? '',
+                'chkdate' => $chkdate,
+                'chknumber' => $chknumber,
+                'cvnumber' => $cvnumber,
+                'idnum' => $tin,
+                'remarks' => $remarks ?? '',
                 'preparedby' => $preparedby,
+                'preparedpos' => $preparedpos,
+                'addedby' => $addedby,
                 'checkedby' => $checkedby,
+                'checkedpos' => $checkedpos,
                 'auditedby' => $auditedby,
+                'auditedpos' => $auditedpos,
                 'approvedby' => $approvedby,
-                'bankname' => $BankName,
-                'totalDebit' => $totalDebit,
-                'totalCredit' => $totalCredit,
-                'vat' => $VAT,
-                'vatable' => $Vatable,
+                'approvedpos' => $approvedpos,
+                'bankname' => $bankname,
+                'totalDebit' => $totaldebit,
+                'totalCredit' => $totalcredit,
+                'vatable' => $vatable,
             ];
-            RFVHead::create($rfvHead);
 
+            RFVHead::create($rfvHead);
             foreach ($Accounts as $acc) {
                 $rfvBody = [
-                    'rfvnum' => $rfvNum,
-                    'acctcode' => $acc['AcctCode'],
-                    'acctname' => $acc['AcctName'],
-                    'paidto' => $acc['Paidto'],
-                    'tin' => $TIN ?? null,
-                    'details' => $acc['Particulars'],
-                    'gross' => $acc['Gross'] ?? 0,
-                    'debit' => $acc['Debit'] ?? 0,
-                    'credit' => $acc['Credit'] ?? 0,
-                    'brcode' => $BrCode,
-                    'remarks' => "{$BrCode} ({$Date} {$Now})",
+                    'rfvnum' => $rfvnum,
+                    'acctcode' => $acc['acctcode'],
+                    'acctname' => $acc['acctname'],
+                    'paidto' => $acc['paidto'],
+                    'tin' => $tin ?? null,
+                    'details' => $acc['particulars'],
+                    'gross' => $acc['gross'] ?? 0,
+                    'debit' => $acc['debit'] ?? 0,
+                    'credit' => $acc['credit'] ?? 0,
+                    'brcode' => $brcode,
+                    'remarks' => "{$brcode} ($now)",
+                    'atc_code' => $acc['tax'] ?? null,
                 ];
                 RFVBody::create($rfvBody);
             }
 
+
             DB::connection('tfinance')->commit();
-            return response()->json(['message' => 'RFV saved successfully!', 'rfvnum' => $rfvNum]);
+            return response()->json(['message' => 'RFV saved successfully!', 'rfvnum' => $rfvnum]);
         } catch (QueryException $e) {
 
             DB::connection('tfinance')->rollback();
@@ -176,34 +194,34 @@ class RFVController extends Controller
 
     public function fetchRowData(Request $request)
     {
-        $rfvnum = $request->rfvNum;
+        $rfvnum = $request->rfvnum;
         $brCode = $request->brcode;
-        $rfvDate = Carbon::parse($request->rfvDate)->format('Y-m-d');
+        $rfvDate = Carbon::parse($request->rfvdate)->format('Y-m-d');
 
         $RFVDetails = RFVHead::selectRaw("
-        rfvnum as RfvNum,
-        CONVERT(varchar, rfvdate, 23) as Date,
-        rfvamount as RfvAmount,
-        recipient as PayTo,
-        particular as Particular,
-        brcode as BrCode,
-        posted as Posted,
-        cancelled as Cancelled,
-        printed as Printed,
-        CONVERT(varchar, chkdate, 23) as CheckDate,
-        chknumber as CheckNumber,
-        cvnumber as CvNumber,
-        rrfnum as RrfNum,
-        datefrom as DateFrom,
-        dateto as DateTo,
-        remarks as Description,
-        refno as RefNo,
-        recid as RecId,
-        idnum as IdNum,
-        jvnum as JvNum,
+        rfvnum,
+        CONVERT(varchar, rfvdate, 23) as rfvdate,
+        rfvamount,
+        recipient as payto,
+        particular,
+        brcode,
+        posted,
+        cancelled,
+        printed ,
+        CONVERT(varchar, chkdate, 23) as chkdate,
+        chknumber,
+        cvnumber,
+        rrfnum ,
+        datefrom,
+        dateto,
+        remarks as description,
+        refno,
+        recid,
+        idnum,
+        jvnum,
         addedby,
         editedby,
-        encoded_from as EncodedFrom,
+        encoded_from,
         postedby,
         preparedby,
         preparedpos,
@@ -219,8 +237,8 @@ class RFVController extends Controller
         rrfcheckedpos,
         rrfnotedby,
         rrfnotedpos,
-        bankname as BankName,
-        CAST(vatable AS INT) as Vatable
+        bankname,
+        CAST(vatable AS INT) as vatable
     ")
             ->where('rfvnum', $rfvnum)
             ->whereDate('rfvdate', $rfvDate)
@@ -239,7 +257,7 @@ class RFVController extends Controller
             ->get();
 
         if ($RFVDetails) {
-            $RFVDetails->Vatable = (int) $RFVDetails->Vatable;
+            $RFVDetails->vatable = (int) $RFVDetails->vatable;
             $RFVDetails->Accounts = $rfvBody;
         }
 
@@ -248,7 +266,93 @@ class RFVController extends Controller
 
     public function updateRFV(Request $request)
     {
-        return $request;
+        ///Validate
+        $request->validate([
+            "rfvnum" => "required|string|max:20",
+            "rfvdate" => "required|date",
+            "rfvamount" => "nullable|numeric|min:0",
+            "payto" => "required|string|max:255",
+            "particular" => "nullable|string|max:255",
+            "brcode" => "required|string|max:10",
+            "chkdate" => "nullable|date",
+            "chknumber" => "nullable|string|max:50",
+            "cvnumber" => "nullable|string|max:50",
+            "idnum" => "nullable|string|max:50",
+            "remarks" => "nullable|string|max:255",
+            "preparedby" => "required|string|max:100",
+            "checkedby" => "nullable|string|max:100",
+            "auditedby" => "nullable|string|max:100",
+            "approvedby" => "nullable|string|max:100",
+            "bankname" => "nullable|string|max:150",
+            "vatable" => "nullable|numeric|min:0",
+        ]);
+
+        $now = Carbon::now()->format('m/d/Y H:i:s');
+        $editBy = "{$request->userid} - ({$now})";
+        $total = $request->totaldebit ?? $request->totalcredit;
+        $remarks = "$request->rfvdate - ($now)";
+        ///Remove existing body
+        DB::connection('tfinance')->beginTransaction();
+        try {
+
+            $rfvHead = [
+                'rfvnum' => $request->rfvnum,
+                'rfvdate' => $request->rfvdate,
+                'rfvamount' => $total,
+                'recipient' => $request->payto ?? '',
+                'particular' => $request->description ?? '',
+                'brcode' => $request->brcode,
+                'chkdate' => $request->chkdate,
+                'chknumber' => $request->chknumber,
+                'cvnumber' => $request->cvnumber,
+                'idnum' => $request->tin,
+                'remarks' => $remarks ?? '',
+                'preparedby' => $request->preparedby,
+                'preparedpos' => $request->preparedpos,
+                'checkedby' => $request->checkedby,
+                'checkedpos' => $request->checkedbypos,
+                'auditedby' => $request->auditedby,
+                'auditedpos' => $request->auditedbypos,
+                'approvedby' => $request->approvedby,
+                'approvedpos' => $request->approvedbypos,
+                'bankname' => $request->bankname,
+                'vatable' => $request->vatable,
+                'editedby' => $editBy,
+            ];
+            RFVHead::where('rfvnum', $request->rfvnum)
+                ->where('brcode', $request->brcode)
+                ->update($rfvHead);
+
+            // Remove existing RFVBody records
+            RFVBody::where('rfvnum', $request->rfvnum)
+                ->where('brcode', $request->brcode)
+                ->delete();
+
+            foreach ($request->Accounts as $account) {
+                RFVBody::create([
+                    'rfvnum' => $request->rfvnum,
+                    'acctcode' => $account['acctcode'],
+                    'acctname' => $account['acctname'],
+                    'paidto' => $account['paidto'] ?? null,
+                    'gross' => $account['gross'] ?? 0,
+                    'debit' => $account['debit'] ?? 0,
+                    'credit' => $account['credit'] ?? 0,
+                    'remarks' => "{$request->brcode} ($now)",
+                    'atc_code' => $account['atc_code'] ?? '',
+                    'brcode' => $account['brcode'] ?? $request->brcode,
+                    'tin' => $request->tin ?? null,
+                    'details' => $account['particulars'] ?? $account['details'],
+                ]);
+            }
+
+            DB::connection('tfinance')->commit();
+
+            return response()->json(['message' => 'RFV updated successfully!']);
+        } catch (\Throwable $th) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(['error' => $th->getMessage()], 500);
+        }
+
     }
 
     public function getCheckNumber(Request $request)
@@ -352,11 +456,16 @@ class RFVController extends Controller
         $brCode = $request->input('brCode');
         $dateFrom = $request->input('dateFrom');
         $dateTo = $request->input('dateTo');
+        $empid = $request->input('empid');
+
+
+        $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
         //OnMounted Values
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
 
             return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient')
+                ->whereIn('brcode', $hoacct)
                 ->orderBy('rfvdate', 'desc')
                 ->limit(200)
                 ->get()
@@ -366,7 +475,7 @@ class RFVController extends Controller
                 });
         }
 
-        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient');
+        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient')->whereIn('brcode', $hoacct);
 
         if (!empty($brCode)) {
             $query->where('brcode', $brCode);
