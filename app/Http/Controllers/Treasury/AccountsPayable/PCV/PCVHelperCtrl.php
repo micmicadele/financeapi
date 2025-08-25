@@ -54,7 +54,7 @@ class PCVHelperCtrl extends Controller
             $signatories['approvedBy']['position'] = isset($approved[1]) ? $approved[1] : '';
         }
 
-        return response()->json($signatories);
+        return $signatories;
     }
 
     public function getPCVNumber($BrCode)
