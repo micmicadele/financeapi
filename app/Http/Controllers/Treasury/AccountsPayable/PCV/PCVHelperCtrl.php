@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\PCV;
 
 use App\Http\Controllers\Controller;
 use App\Models\Libraries\Finance\CentralCOA;
+use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
@@ -120,7 +121,8 @@ class PCVHelperCtrl extends Controller
 
     public function filterTaxPayers($filter, $search)
     {
-        $tax_payers = TaxPayers::select('RegName', 'TIN', 'vat');
+        $atc_codes = [];
+        $tax_payers = TaxPayers::select('RegName', 'TIN', 'atc_code');
 
         if ($filter != 'tin') {
             $tax_payers = $tax_payers->where('RegName', 'LIKE', '%' . $search . '%')
@@ -136,12 +138,20 @@ class PCVHelperCtrl extends Controller
             ->map(function ($item) {
                 $item->RegName = trim($item->RegName);
                 $item->TIN = trim($item->TIN);
-                $item->vat = trim($item->vat);
+                $item->atc_code = trim($item->atc_code) ?? "";
                 $item->custom_value = $item->RegName . "|" . $item->TIN;
                 return $item;
             });
 
-        return $tax_payers;
+        foreach ($tax_payers as $tp) {
+            $atc_details = explode(',', $tp->atc_code);
+
+            foreach ($atc_details as $code) {
+                $atc_codes[] = ['atc_code' => $code];
+            }
+        }
+
+        return ['tax_payers' => $tax_payers, 'atc_codes' => $atc_codes];
     }
 
     public function getPreviousSignatory($BrCode)
@@ -175,7 +185,7 @@ class PCVHelperCtrl extends Controller
         $sign3[0] = str_replace('ï¿½', 'Ñ', $sign3[0]);
         $sign4[0] = str_replace('ï¿½', 'Ñ', $sign4[0]);
 
-        $new_sign = [
+        $new_sign = (array) [
             'preparedby' => $sign1[0],
             'checkedby' => $sign2[0],
             'auditedby' => $sign3[0],
@@ -189,10 +199,91 @@ class PCVHelperCtrl extends Controller
         return response()->json($new_sign);
     }
 
-    public function getDataBaseBranch($BrCode)
+    public function getOtherDBCOA($BrCode)
     {
-        return LBBranch::select('company', 'mydb')
+        $branch_details = LBBranch::select('company', 'mydb')
             ->where('BrCode', $BrCode)
             ->first();
+
+        $coa = DB::table("$branch_details->mydb.dbo.lbCoA")
+            ->select('acctcode', 'acctname')
+            ->orderBy('acctcode')
+            ->orderBy('acctname')
+            ->get();
+
+        return $coa;
+    }
+
+    public function getBranchDetails(string $br_code)
+    {
+        return LBBranch::find($br_code);
+    }
+
+    public function getATC($tin)
+    {
+        $atc_details = TaxPayers::select('RegName', 'atc_code')
+            ->where('TIN', $tin)
+            ->first();
+
+        $atc_codes = [];
+
+        if ($atc_details && !empty($atc_details->atc_code)) {
+            $codes = explode(',', $atc_details->atc_code);
+            foreach ($codes as $code) {
+                $atc_codes[] = ['atc_code' => trim($code)];
+            }
+        }
+
+        return $atc_codes;
+    }
+
+    public function getRate($atc, $tin)
+    {
+        try {
+            DB::beginTransaction();
+
+            $rate_details = DB::table('reg_atcs')
+                ->where('atc_code', $atc)
+                ->first();
+
+            if (!$rate_details) {
+                return response()->json(['message' => 'Not a valid atc code'], 400);
+            }
+
+            $taxpayer_detail = TaxPayers::select('RegName', 'atc_code')
+                ->where('TIN', $tin)
+                ->first();
+
+            if ($taxpayer_detail) {
+                $new = $taxpayer_detail->atc_code;
+
+                if (strpos($taxpayer_detail->atc_code, $atc) !== false) {
+                    return;
+                } else {
+                    $rate = $taxpayer_detail->atc_code;
+                }
+            }
+
+            if ($new !== "") {
+                $new_atc_code = $new . "," . $atc;
+            } else {
+                $new_atc_code = $atc;
+            }
+
+            TaxPayers::where('TIN', $tin)
+                ->update(['atc_code' => $new_atc_code]);
+
+            $rate = $rate_details->rate_code;
+
+            DB::commit();
+
+            return response()->json([
+                'message' => 'Rate successfully fetch.',
+                'rate' => $rate
+            ], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error:' . $e->getMessage()], 500);
+        }
     }
 }
