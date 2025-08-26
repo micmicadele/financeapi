@@ -47,4 +47,12 @@ class DateHelperCtrl extends Controller
             "day_short" => (clone $parse_date)->format("D"),
         ]);
     }
+
+    public function fixDateFormat($date)
+    {
+        return str_replace([
+            ':AM',
+            ':PM'
+        ], '', $date);
+    }
 }
