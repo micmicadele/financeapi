@@ -92,13 +92,7 @@
         </div>
 
         <div style="page-break-after: always;"></div>
-        @include('Finance.components.page-footer', [
-            'footer_details' => [
-                'print_name' => 'Revolving Fund Voucher',
-                'covered_period' => 'RFV # ' . trim($header->rfv_number),
-                'draft' => false,
-            ],
-        ])
+
 
         <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
             <table style="font-size:12px; text-align:center;">
@@ -108,19 +102,57 @@
                 @endphp
                 @endif
                 {{-- BREAK END --}}
-                <tr>
-                    <td width="20mm" align="center">{{ $rfv_head->rfvnum }}</td>
-                    <td width="18mm" align="right" style="padding-right:2mm;">
-                        {{ number_format(floatval($rfv_head->rfvamount), 2) }}</td>
-                    <td width="48mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->payee) }}</td>
-                    <td width="118mm" align="left" style="padding-left:2mm;">
-                        {{ trim($rfv_head->remarks) }}
-                    </td>
-                    @php
-                        $total_vp += floatval($rfv_head->rfvamount);
-                    @endphp
-                    {{-- if no data --}}
-                </tr>
+                @foreach ($body as $rfv_head)
+                        @php $total_vp += floatval($rfv_head->rfvamount); @endphp
+
+                    @if (count($rfv_head->details) > 0)
+                        {{-- First detail row (with main columns) --}}
+                        <tr>
+                            <td width="20mm" align="center">{{ $rfv_head->rfvnum }}</td>
+                            <td width="18mm" align="right" style="padding-right:2mm;">
+                                {{ number_format(floatval($rfv_head->rfvamount), 2) }}
+                            </td>
+                            <td width="48mm" align="left" style="padding-left:2mm;">
+                                {{ trim($rfv_head->payee) }}
+                            </td>
+                            <td width="118mm" align="left" style="padding-left:2mm;">
+                                {{ trim($rfv_head->remarks) }}
+                            </td>
+                            <td width="25mm" align="center">{{ $rfv_head->details[0]->acctcode }}</td>
+                            <td width="25mm" align="right" style="padding-right:2mm;">
+                                {{ number_format(floatval($rfv_head->details[0]->total), 2) }}
+                            </td>
+                        </tr>
+
+                        {{-- Remaining details (without main columns) --}}
+                        @foreach ($rfv_head->details->skip(1) as $account)
+                            <tr>
+                                <td colspan="4"></td>
+                                <td width="25mm" align="center">{{ $account->acctcode }}</td>
+                                <td width="25mm" align="right" style="padding-right:2mm;">
+                                    {{ number_format(floatval($account->total), 2) }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    @else
+                        {{-- If no details, just show empty account row --}}
+                        <tr>
+                            <td width="20mm" align="center">{{ $rfv_head->rfvnum }}</td>
+                            <td width="18mm" align="right" style="padding-right:2mm;">
+                                {{ number_format(floatval($rfv_head->rfvamount), 2) }}
+                            </td>
+                            <td width="48mm" align="left" style="padding-left:2mm;">
+                                {{ trim($rfv_head->payee) }}
+                            </td>
+                            <td width="118mm" align="left" style="padding-left:2mm;">
+                                {{ trim($rfv_head->remarks) }}
+                            </td>
+                            <td width="25mm"></td>
+                            <td width="25mm"></td>
+                        </tr>
+                                @php $row_count++; @endphp
+                    @endif
+                @endforeach
                 @endforeach
 
                 {{-- end --}}
