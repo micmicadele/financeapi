@@ -23,6 +23,23 @@
         .page-number:before {
             content: "Page: " counter(page);
         }
+
+        table {
+            border-collapse: collapse;
+            /* removes space between cells */
+        }
+
+        td,
+        th {
+            padding: 0;
+            /* adjust if you want some padding later */
+        }
+
+        td,
+        th {
+            line-height: 1.2;
+            /* tighter text */
+        }
     </style>
 </head>
 
@@ -61,7 +78,7 @@
 
             <table style="width: 100%;">
                 <tr>
-                    <td style="width: 50%"> <img style="margin: 15px;" src={{ $logo }} height=100
+                    <td style="width: 50%"> <img style="margin: 15px;" src={{ $logo }} height=80
                             width="auto" /></td>
                     <td style="width: 50%; text-align:right; padding-right:10mm;">
                         <span style='font-size:30px;'>No. {{ $header->dvnumber }}</span>
@@ -128,15 +145,21 @@
             @php
                 $totalDebit = 0;
                 $totalCredit = 0;
+                $totalRows = 0;
             @endphp
+
             @foreach ($body as $acc)
                 @php
                     $totalDebit += $acc['debit'];
                     $totalCredit += $acc['credit'];
+                    $totalRows += max(1, ceil(strlen($acc['acctname']) / 50));
+
                 @endphp
+
                 <tr style="text-align: center;">
                     <td style="text-align: left;">
                         {{ $acc['acctcode'] }}
+                        {{ $totalRows }}
                     </td>
                     <td style="text-align: left;">
                         {{ $acc['acctname'] }}
@@ -148,6 +171,15 @@
                         {{ $acc['credit'] > 0 ? number_format($acc['credit'], 2) : '' }}
                     </td>
                 </tr>
+
+                {{-- PAGE BREAK --}}
+                @if ($totalRows >= 30)
+                    @php
+                        $totalRows = 0;
+                    @endphp
+                    @include('Treasury.PrintingForms.AccountsPayable.components.dv-page-break')
+                @endif
+                {{-- END BREAK --}}
             @endforeach
 
             <tr>
@@ -162,18 +194,6 @@
 
         </table>
 
-        {{-- <footer style="height: 20px;">
-            <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
-                <tr>
-                    <td style='text-align: left; width: 90%; font-size:9px;'>
-                        RUN DATE: <b>{{ date('j-F Y h:i a') }}</b> | {{ $header->remi }}
-                    </td>
-                    <td style="text-align: right; width: 10%; font-size:9px;">
-                        <strong class="page-number"></strong>
-                    </td>
-                </tr>
-            </table>
-        </footer> --}}
 
         <footer style="height:auto; margin-left:5mm; margin-right:5mm;">
             <p style="font-size: 9px;">{{ $header->CheckName }}</p>

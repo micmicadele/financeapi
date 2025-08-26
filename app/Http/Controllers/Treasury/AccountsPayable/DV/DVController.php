@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\DV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Models\Admin\CertificationAcctEntry;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVBodyDetail;
@@ -19,10 +20,14 @@ class DVController extends Controller
 {
     //
     private $dateToday;
+    private $dateHelper;
+    private $dvHelper;
 
     public function __construct()
     {
         $this->dateToday = date('Y-m-d');
+        $this->dateHelper = new DateHelperCtrl();
+        $this->dvHelper = new DVHelperCtrl();
     }
 
     // CANCELLATION OF DV - API
@@ -161,23 +166,18 @@ class DVController extends Controller
     }
 
     //print dv
-    public function printDV($dvnum, $brcode)
+    public function printDV(Request $request)
     {
-        $request = (object) [
-            'dvnumber' => str_pad(intval($dvnum), 8, "0", STR_PAD_LEFT),
-            'brcode' => $brcode,
-        ];
+        $validation = Validator::make($request->all(), [
+            'dvnumber' => 'required',
+            'brcode' => 'required',
+        ]);
 
-        // $validation = Validator::make($request->all(), [
-        //     'dvnumber' => 'required',
-        //     'brcode' => 'required',
-        // ]);
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
 
-        // if ($validation->fails()) {
-        //     return response()->json(['errors' => $validation->errors()], 422);
-        // }
-
-        //
+        $request['dvnumber'] = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
 
         $dv = DVHead::select('tDVHead.*', 'lbBranch.company', 'lbBranch.BrLoc', 'lbBranch.BrAddress')
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode')
@@ -400,6 +400,9 @@ class DVController extends Controller
             ->orderBy('acctcode')
             ->get();
 
+        if (count($codes) == 0) {
+            return response()->json(['message' => 'No Data Found'], 400);
+        }
 
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.DV.DVDetailed',
@@ -409,21 +412,18 @@ class DVController extends Controller
         return $pdf->stream('dv_detailed_' . $request->brcode . '_' . $request->dvnumber . ".pdf");
     }
 
-    public function print2307($dvnum, $brcode)
+    public function print2307(Request $request)
     {
-        $request = (object) [
-            'dvnumber' => $dvnum,
-            'brcode' => $brcode,
-        ];
+        $validation = Validator::make($request->all(), [
+            'dvnumber' => 'required',
+            'brcode' => 'required',
+        ]);
 
-        // $validation = Validator::make($request->all(), [
-        //     'dvnumber' => 'required',
-        //     'brcode' => 'required',
-        // ]);
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
 
-        // if ($validation->fails()) {
-        //     return response()->json(['errors' => $validation->errors()], 422);
-        // }
+        $request['dvnumber'] = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
 
         $dv = DVHead::select('tDVHead.*', 'lbBranch.company', 'lbBranch.BusName')
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode')
@@ -437,7 +437,8 @@ class DVController extends Controller
         }
 
         $certNum = trim($dv?->certno);
-        $dvDate = date('Y-m-d', strtotime($dv?->dvdate));
+
+        $dvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($dv?->dvdate)));
 
         //break down gross on month
         $quarter = '01';
@@ -485,13 +486,16 @@ class DVController extends Controller
                 "
                 sum(gross) as gross,
                 sum(Credit) as credit,
-                tin,
+                 rtrim(tin) as tin,
                 details,
                 atc_code
                 "
             )
                 ->where('brcode', '=', $request->brcode)
-                ->whereRaw("CAST(SUBSTRING(CertNumber, 5,8) as numeric) IN ?", [$certNum])
+                ->whereIn(
+                    DB::raw("CAST(SUBSTRING(CertNumber, 5,8) as numeric)"),
+                    explode(',', $certNum)
+                )
                 ->whereRaw("LEFT(CertNumber, 3) <> 'tmp'")
                 ->where('AcctCode', '=', $acct_to_use);
         } else {
@@ -499,7 +503,7 @@ class DVController extends Controller
                 "
                 sum(gross) as gross,
                 sum(Credit) as credit,
-                tin,
+                rtrim(tin) as tin,
                 details,
                 atc_code
                 "
@@ -509,39 +513,99 @@ class DVController extends Controller
                 ->where('acctcode', '=', $acct_to_use);
         }
 
-        if (empty($query->first()) && $request->brcode == '011' && $certNum != '') {
+        if (count($query->groupBy('tin', 'details', 'atc_code')
+            ->get()) > 0 && $request->brcode == '011' && $certNum != '') {
             $query = CertificationAcctEntry::selectRaw(
                 "
                 sum(gross) as gross,
                 sum(Credit) as credit,
-                tin,
+                rtrim(tin) as tin,
                 details,
                 atc_code
                 "
             )
-                ->where('brcode', '=', '001')
-                ->whereRaw("CAST(SUBSTRING(CertNumber, 5,8) as numeric) IN ?", [$certNum])
+                ->where('brcode', '=', "'" . $request->brcode . "'")
+                ->whereIn(
+                    DB::raw("CAST(SUBSTRING(CertNumber, 5,8) as numeric)"),
+                    explode(',', $certNum)
+                )
                 ->whereRaw("LEFT(CertNumber, 3) <> 'tmp'")
                 ->where('AcctCode', '=', $acct_to_use);
         }
 
+
         $data = $query->groupBy('tin', 'details', 'atc_code')
             ->get();
 
-        $details = (object) [
-            'TIN' => [
-                substr($data->first()->tin ?? '', 0, 3),
+        if (count($data) == 0) {
+            return response()->json(['message' => 'No withholding tax found'], 404);
+        }
+
+        $details = (array) [
+            'dateFrom' => $date_from,
+            'dateTo' => $date_to,
+            'PayeeTIN' => [
+                substr($data->first()->tin ?? '', 1, 3),
                 substr($data->first()->tin ?? '', 3, 3),
                 substr($data->first()->tin ?? '', 6, 3),
                 substr($data->first()->tin ?? '', 9, 5),
             ],
-            'Details' => $data->first()->details ?? '',
-            'ATC Code' => $data->first()->atc_code ?? '',
+            'PayorTIN' => [
+                '',
+                '',
+                '',
+                ''
+            ],
+            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($data->first()->tin),
+            'PayorDetails' => $this->dvHelper->fetchBranchDetails($request->brcode),
+            'Details' => (array) [],
         ];
+
+        $details['PayorTIN'] = [
+            substr($details['PayorDetails']->TIN ?? '', 1, 3),
+            substr($details['PayorDetails']->TIN ?? '', 3, 3),
+            substr($details['PayorDetails']->TIN ?? '', 6, 3),
+            substr($details['PayorDetails']->TIN ?? '', 9, 5),
+        ];
+
+        foreach ($data as &$dt) {
+            $credit = floatval($dt->credit);
+            $gross1 = $gross2 = $gross3 = 0;
+
+            $atc = $dt->atc_code;
+
+            if ($atc == '') {
+                $atc = trim($dt->details);
+            }
+
+            $getDescription = DB::connection('tfinance')
+                ->table('reg_atcs')
+                ->select(DB::raw("RTRIM(description) as description"))
+                ->where('atc_code', '=', $atc)
+                ->where('form_type', '=', '2307')
+                ->first();
+
+            if ($quarter == 1) {
+                $gross1 = $dt->gross;
+            } else if ($quarter == 2) {
+                $gross2 = $dt->gross;
+            } else if ($quarter == 3) {
+                $gross3 = $dt->gross;
+            }
+
+            $details['Details'][] = (object) [
+                'atc' => $atc,
+                'description' => strtoupper(strtolower(trim($getDescription->description ?? ''))),
+                'gross1' => $gross1,
+                'gross2' => $gross2,
+                'gross3' => $gross3,
+                'credit' => $credit,
+            ];
+        }
 
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.DV.2307',
-            ['dvDetails' => $data]
+            ['dvDetails' => $details]
         )->setPaper('a3', 'portrait');
 
         return $pdf->stream('2307_form_' . $request->brcode . '_' . $request->dvnumber . ".pdf");
