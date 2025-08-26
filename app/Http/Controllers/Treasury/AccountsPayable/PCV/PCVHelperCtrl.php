@@ -8,6 +8,7 @@ use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Models\PCVRRF;
 use App\Models\Treasury\IAPSUser;
 use App\Models\Treasury\LBCashAccounts;
 use App\Models\Treasury\PCVHead;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 class PCVHelperCtrl extends Controller
 {
-    public function getSignatories($BrCode, $pcvNumber = null)
+    public function getSignatories($BrCode, $pcvNumber = null, $empid = null)
     {
         $signatories = [
             'preparedBy' => ['name' => '', 'position' => ''],
@@ -34,6 +35,23 @@ class PCVHelperCtrl extends Controller
 
         $data = $query->orderBy('pcvdate', 'desc')
             ->first();
+
+        if ($empid != null) {
+            if ($empid != "354" && $empid != "1222") {
+                $tpcvrrf = PCVRRF::where('brcode', $BrCode)
+                    ->orderBy('UniqueID', 'DESC')
+                    ->first();
+            } else {
+                $tpcvrrf = PCVRRF::where('brcode', $BrCode)
+                    ->where('remarks', 'HO')
+                    ->orderBy('UniqueID', 'DESC')
+                    ->first();
+            }
+
+            $data->preparedby = $tpcvrrf ? trim($tpcvrrf->preparedby) : "";
+            $data->checkedby = $tpcvrrf ? trim($tpcvrrf->checkedby) : "";
+            $data->notedby = $tpcvrrf ? trim($tpcvrrf->notedby) : "";
+        }
 
         if (!empty($data)) {
             $prepared = explode('|', $data->preparedby);
@@ -201,17 +219,21 @@ class PCVHelperCtrl extends Controller
 
     public function getOtherDBCOA($BrCode)
     {
-        $branch_details = LBBranch::select('company', 'mydb')
-            ->where('BrCode', $BrCode)
-            ->first();
+        try {
+            $branch_details = LBBranch::select('company', 'mydb')
+                ->where('BrCode', $BrCode)
+                ->first();
 
-        $coa = DB::table("$branch_details->mydb.dbo.lbCoA")
-            ->select('acctcode', 'acctname')
-            ->orderBy('acctcode')
-            ->orderBy('acctname')
-            ->get();
+            $coa = DB::table("$branch_details->mydb.dbo.lbCoA")
+                ->select('acctcode', 'acctname')
+                ->orderBy('acctcode')
+                ->orderBy('acctname')
+                ->get();
 
-        return $coa;
+            return response()->json($coa);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Error:' . $e->getMessage()], 500);
+        }
     }
 
     public function getBranchDetails(string $br_code)

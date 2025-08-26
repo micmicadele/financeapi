@@ -29,10 +29,10 @@ Route::group(
         Route::group(
             ['prefix' => '/petty-cash-voucher'],
             function () {
-                Route::get('/month-{month}/year-{year}', [PCVController::class, 'index']);
+                Route::get('/brcode-{brcode}/month-{month}/year-{year}', [PCVController::class, 'index']);
                 Route::post('/filter-dashboard', [PCVController::class, 'filterDashboard']);
 
-                //utilities
+                // utilities
                 Route::group(
                     ['prefix' => '/utilities'],
                     function () {
@@ -45,24 +45,30 @@ Route::group(
                         Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVHelperCtrl::class, 'filterTaxPayers']);
                         Route::get('/atc/tin-{tin}', [PCVHelperCtrl::class, 'getATC']);
                         Route::get('/rate/taxcode-{type}/tin-{search}', [PCVHelperCtrl::class, 'getRate']);
-
-                        // PRINTING
-                        Route::get('/print/brcode-{BrCode}/pcvnum-{pcvNumber}', [PCVController::class, 'printPCV']);
                     }
                 );
 
-                //transactions
+                // transactions
                 Route::group(
                     ['prefix' => '/transactions'],
                     function () {
                         Route::get('/pcv-number/brcode-{BrCode}', [PCVController::class, 'create']);
                         Route::post('save', [PCVController::class, 'savePCV']);
                         Route::get('/edit/pcvnum-{pcvnum}', [PCVController::class, 'edit']);
-                        Route::patch('/update/pcv-number-{pcvnum}', [PCVController::class, 'update']);
-                        Route::post('pre-post', [PCVController::class, 'update']);
-                        Route::post('post', [PCVController::class, 'update']);
+                        Route::patch('/update/pcvnum-{pcvnum}', [PCVController::class, 'update']);
+                        Route::post('post-ho', [PCVController::class, 'postHeadOffice']);
 
-                        Route::get('/rpcf/rpcfno-{rpcfno}', [PCVController::class, 'printRPCF']);
+                        Route::post('post-2', [PCVController::class, 'post2']);
+                        Route::post('post-3', [PCVController::class, 'post3']);
+
+                        // PRINTING
+                        Route::get('/print/brcode-{BrCode}/pcvnum-{pcvNumber}', [PCVController::class, 'printPCV']);
+                        // PCV_Post.php and PCV_Post1.php
+                        Route::get('/pre-post-print/brcode-{brcode}/pcv-numbers:{pcvnumbers}', [PCVController::class, 'printMultiPCV']);
+                        Route::get('/print-ho/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'printHeadOffice']);
+
+                        Route::get('/print-2/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'printHeadOffice']);
+                        Route::get('/print-3/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'printHeadOffice']);
                     }
                 );
             }
