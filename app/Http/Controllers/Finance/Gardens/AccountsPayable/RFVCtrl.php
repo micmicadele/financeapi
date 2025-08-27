@@ -135,10 +135,11 @@ class RFVCtrl extends Controller
                 $signatory->{$column . 'position'} = !empty($ee_details) ? $ee_details->position : '';
             }
         }
-
-        foreach ($signatories as $key => $value) {
-            if (empty($value)) {
-                $signatories->$key = '';
+        if ($signatories) {
+            foreach ($signatories as $key => $value) {
+                if (empty($value)) {
+                    $signatories->$key = '';
+                }
             }
         }
 
@@ -150,6 +151,11 @@ class RFVCtrl extends Controller
 
         $account_codes = [];
 
+        if ($get_all_rfv->isEmpty()) {
+            return response()->json([
+                'message' => 'No data found',
+            ]);
+        }
         foreach ($get_all_rfv as &$rfv_head) {
 
             // update
@@ -303,7 +309,7 @@ class RFVCtrl extends Controller
 
             $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
         }
-        // return $get_all_rfv;
+
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RRF',
             ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]

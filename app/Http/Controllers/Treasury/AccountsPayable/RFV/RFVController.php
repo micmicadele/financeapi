@@ -19,6 +19,7 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Validator;
 
 class RFVController extends Controller
 {
@@ -668,13 +669,32 @@ class RFVController extends Controller
                 ->where('brcode', '=', $branch_code)
                 ->get();
         }
-        //    return $final_arr;
+
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RFV',
             ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
         )->setPaper('legal', 'portrait');
 
         return $pdf->stream('rfv_print_' . $branch_code . '_' . $rfv_number . ".pdf");
+    }
+    public function print2307(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'rfvnum' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+        $branch_code = $request->brcode;
+        $rfv_number = $request->rfvnum;
+
+        // $get_all_rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount, (SELECT COALESCE(sum(debit),0) as dr FROM tRfvBody WHERE tRfvBody.acctcode='" . $rfvcode . "' AND tRfvBody.debit > 0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as debit, (SELECT COALESCE(sum(credit),0) as cr FROM tRfvBody WHERE (tRfvBody.acctcode='" . $rfvcode . "' OR tRfvBody.acctcode='" . $vpcode . "') AND tRfvBody.credit>0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as credit, chknumber, FORMAT(rfvdate, 'dd-MMM yyyy') as rfvdate")
+        //     ->where('trfvhead.rfvnum', '=', $rfv_number)
+        //     ->where('trfvhead.brcode', '=', $branch_code)
+        //     ->orderBy('trfvhead.rfvnum', 'asc')
+        //     ->get();
     }
     private function getDBName($company)
     {
