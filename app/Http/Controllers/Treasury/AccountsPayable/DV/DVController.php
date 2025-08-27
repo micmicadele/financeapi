@@ -338,6 +338,8 @@ class DVController extends Controller
             return response()->json(['message' => 'DV Head not found.'], 404);
         }
 
+        $body = DV
+
         return response()->json($head, 200);
     }
 
