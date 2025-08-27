@@ -72,8 +72,8 @@ Route::group(
         Route::group(
             ['prefix' => '/disbursement-voucher'],
             function () {
-                Route::get('/2307-print/{dvnum}/{brcode}', [DVController::class, 'print2307']);
-                Route::get('/dv-print/{dvnum}/{brcode}', [DVController::class, 'printDV']);
+                Route::post('/2307-print', [DVController::class, 'print2307']);
+                Route::post('/dv-print', [DVController::class, 'printDV']);
                 Route::post('/dv-detailed-print', [DVController::class, 'printDetailedDV']);
             }
         );
