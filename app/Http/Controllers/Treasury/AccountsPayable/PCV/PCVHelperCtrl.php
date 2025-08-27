@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 class PCVHelperCtrl extends Controller
 {
-    public function getSignatories($BrCode, $pcvNumber = null, $empid = null)
+    public function getSignatories($BrCode, $pcvNumber = null)
     {
         $signatories = [
             'preparedBy' => ['name' => '', 'position' => ''],
@@ -26,7 +26,7 @@ class PCVHelperCtrl extends Controller
             'approvedBy' => ['name' => '', 'position' => ''],
         ];
 
-        $query = PCVHead::select('checkedby', 'auditedby', 'approvedby')
+        $query = PCVHead::select('preparedby', 'checkedby', 'auditedby', 'approvedby')
             ->where('brcode', $BrCode);
 
         if ($pcvNumber) {
@@ -36,40 +36,109 @@ class PCVHelperCtrl extends Controller
         $data = $query->orderBy('pcvdate', 'desc')
             ->first();
 
-        if ($empid != null) {
-            if ($empid != "354" && $empid != "1222") {
-                $tpcvrrf = PCVRRF::where('brcode', $BrCode)
-                    ->orderBy('UniqueID', 'DESC')
-                    ->first();
-            } else {
-                $tpcvrrf = PCVRRF::where('brcode', $BrCode)
-                    ->where('remarks', 'HO')
-                    ->orderBy('UniqueID', 'DESC')
-                    ->first();
-            }
-
-            $data->preparedby = $tpcvrrf ? trim($tpcvrrf->preparedby) : "";
-            $data->checkedby = $tpcvrrf ? trim($tpcvrrf->checkedby) : "";
-            $data->notedby = $tpcvrrf ? trim($tpcvrrf->notedby) : "";
-        }
+        $data->preparedby = str_replace('ï¿½', 'Ñ', $data->preparedby);
+        $data->checkedby = str_replace('ï¿½', 'Ñ', $data->checkedby);
+        $data->auditedby = str_replace('ï¿½', 'Ñ', $data->auditedby);
+        $data->approvedby = str_replace('ï¿½', 'Ñ', $data->approvedby);
 
         if (!empty($data)) {
+
             $prepared = explode('|', $data->preparedby);
             $checked = explode('|', $data->checkedby);
             $audited = explode('|', $data->auditedby);
             $approved = explode('|', $data->approvedby);
 
-            $signatories['preparedBy']['name'] = $prepared[0];
+            $new_data = [
+                'prepared' => [
+                    'name' => $prepared[0],
+                    'position' => $prepared[1]
+                ],
+                'checked' => [
+                    'name' => $checked[0],
+                    'position' => $checked[1]
+                ],
+                'approved' => [
+                    'name' => $approved[0],
+                    'position' => $approved[1]
+                ],
+            ];
+
+
+            foreach ($new_data as $key => &$data) {
+                $emp_details = Employee::where('wname', 'LIKE', '%' . $data['name'] . '%')->first();
+                $middle_initial = $emp_details ? $this->getInitial($emp_details->Mname) : '';
+                $data['wname'] = !empty($emp_details)
+                    ? trim($emp_details->Fname . ' ' . $middle_initial . ' ' . $emp_details->Lname . ($emp_details->Suffix ? ' ' . $emp_details->Suffix : ''))
+                    : $data['name'];
+            }
+
+            $signatories['preparedBy']['name'] = $new_data['prepared']['wname'];
             $signatories['preparedBy']['position'] = isset($prepared[1]) ? $prepared[1] : '';
 
-            $signatories['checkedBy']['name'] = $checked[0];
+            $signatories['checkedBy']['name'] = $new_data['checked']['wname'];
             $signatories['checkedBy']['position'] = isset($checked[1]) ? $checked[1] : '';
 
-            $signatories['auditedBy']['name'] = $audited[0];
-            $signatories['auditedBy']['position'] = isset($audited[1]) ? $audited[1] : '';
-
-            $signatories['approvedBy']['name'] = $approved[0];
+            $signatories['approvedBy']['name'] = $new_data['approved']['wname'];
             $signatories['approvedBy']['position'] = isset($approved[1]) ? $approved[1] : '';
+        }
+
+        return $signatories;
+    }
+
+    public function getRRFSignatories($BrCode, $empid)
+    {
+        $signatories = [
+            'preparedBy' => ['name' => '', 'position' => ''],
+            'checkedBy' => ['name' => '', 'position' => ''],
+            'notedBy' => ['name' => '', 'position' => ''],
+        ];
+
+        $tpcvrrf = DB::table('TFINANCE.dbo.tpcvrrf')->where('brcode', $BrCode);
+
+        if ($empid == "354" && $empid == "1222") {
+            $tpcvrrf = $tpcvrrf->where('remarks', 'HO');
+        }
+
+        $data = $tpcvrrf->orderBy('UniqueID', 'DESC')
+            ->first();
+
+        $data->preparedby = $data ? trim($data->preparedby) : "";
+        $data->checkedby = $data ? trim($data->checkedby) : "";
+        $data->notedby = $data ? trim($data->notedby) : "";
+
+        if (!empty($data)) {
+            $new_data = [
+                'prepared' => [
+                    'name' => $data->preparedby,
+                    'position' => ''
+                ],
+                'checked' => [
+                    'name' => $data->checkedby,
+                    'position' => ''
+                ],
+                'noted' => [
+                    'name' => $data->notedby,
+                    'position' => ''
+                ],
+            ];
+
+            foreach ($new_data as $key => &$data) {
+                $emp_details = Employee::where('wname', 'LIKE', '%' . $data['name'] . '%')->first();
+                $middle_initial = $emp_details ? $this->getInitial($emp_details->Mname) : '';
+                $data['wname'] = !empty($emp_details)
+                    ? trim($emp_details->Fname . ' ' . $middle_initial . ' ' . $emp_details->Lname . ($emp_details->Suffix ? ' ' . $emp_details->Suffix : ''))
+                    : $data['name'];
+                $data['position'] = !empty($emp_details)
+                    ? trim($emp_details->Positn)
+                    : '';
+            }
+
+            $signatories['preparedBy']['name'] = $new_data['prepared']['wname'];
+            $signatories['preparedBy']['position'] = $new_data['prepared']['position'];
+            $signatories['checkedBy']['name'] = $new_data['checked']['wname'];
+            $signatories['checkedBy']['position'] = $new_data['checked']['position'];
+            $signatories['notedBy']['name'] = $new_data['noted']['wname'];
+            $signatories['notedBy']['position'] = $new_data['noted']['position'];
         }
 
         return $signatories;
@@ -307,5 +376,17 @@ class PCVHelperCtrl extends Controller
             DB::rollBack();
             return response()->json(['message' => 'Error:' . $e->getMessage()], 500);
         }
+    }
+
+    public function getInitial($word)
+    {
+        if (empty($word)) {
+            return '';
+        }
+
+        $word = trim($word);
+        // Only get the first character, uppercase, and add a dot if not empty
+        $initial = strtoupper(mb_substr($word, 0, 1));
+        return $initial ? $initial . '.' : '';
     }
 }

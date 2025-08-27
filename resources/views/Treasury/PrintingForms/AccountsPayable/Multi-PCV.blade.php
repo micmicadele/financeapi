@@ -245,7 +245,7 @@
                 ])
 
                 {{-- Cutting Line for Scissors --}}
-                <div style="border-top: 1px dashed black; margin: 10mm 0;"></div>
+                <div style="border-top: 1px dashed black; margin: 4mm 0;"></div>
                 {{-- Cutting Line for Scissors --}}
 
                 @include('Treasury.PrintingForms.AccountsPayable.components.multi-pcv-table-header', [

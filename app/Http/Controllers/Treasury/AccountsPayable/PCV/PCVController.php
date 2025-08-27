@@ -3,18 +3,12 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\PCV;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\CashAccounts;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
-use App\Models\Libraries\Finance\TaxPayers;
-use App\Models\Libraries\PIS\Employee;
-use App\Models\Libraries\PIS\LBBranch;
-use App\Models\PCVRRF;
-use App\Models\Treasury\IAPSUser;
 use App\Models\Treasury\PCVBody;
 use App\Models\Treasury\PCVHead;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -366,8 +360,184 @@ class PCVController extends Controller
         return $pdf->stream('pcv_print_' . $BrCode . '_' . $pcvNumber . ".pdf");
     }
 
-    // PCV_POST.PHP IS UI, PCV_POST1.PHP PRINTING
-    public function printMultiPCV($brcode, $pcvnumbers, $empid)
+    // PCV_POST.PHP IS UI, PCV_POST1.PHP --- POST
+    public function prePost1(Request $request)
+    {
+        $rrfnumber = $request->EmpId . date("mdYHis");
+        $pcvnums = is_array($request->pcvnumbers) ? $request->pcvnumbers :
+            explode(',', $request->pcvnumbers);
+
+        $signatories = $this->pcvHelper->getRRFSignatories($request->brcode, $request->EmpId);
+
+        $prevrrf_details = PCVHead::where('brcode', $request->brcode)
+            ->whereIn('pcvnum', $pcvnums)
+            ->first();
+
+        try {
+            DB::beginTransaction();
+
+            PCVHead::where('brcode', $request->brcode)
+                ->whereIn('pcvnum', $pcvnums)
+                ->update(['rrfnum' => $rrfnumber]);
+
+            DB::table('TFINANCE.dbo.tpcvrrf')
+                ->where('brcode', $request->brcode)
+                ->where('rrfnumber', $prevrrf_details->rrfnum)
+                ->delete();
+
+            PCVHead::where('brcode', $request->brcode)
+                ->whereIn('pcvnum', $request->pcvnumbers)
+                ->update(['rrfnum' => $rrfnumber]);
+
+            if ($request->EmpId != "354" && $request->EmpId != "1222") {
+                DB::table('TFINANCE.dbo.tpcvrrf')
+                    ->insert([
+                        'brcode'     => $request->brcode,
+                        'rrfnumber'  => $rrfnumber,
+                        'preparedby' => $signatories['preparedBy']['name'],
+                        'checkedby'  => $signatories['checkedBy']['name'],
+                        'notedby'    => $signatories['notedBy']['name'],
+                    ]);
+            } else {
+                DB::table('TFINANCE.dbo.tpcvrrf')
+                    ->insert([
+                        'brcode'     => $request->brcode,
+                        'rrfnumber'  => $rrfnumber,
+                        'preparedby' => $signatories['preparedBy']['name'],
+                        'checkedby'  => $signatories['checkedBy']['name'],
+                        'notedby'    => $signatories['notedBy']['name'],
+                        'remarks'    => '',
+                    ]);
+            }
+
+            DB::commit();
+
+            return response()->json(['message' => 'PCV(s) posted successfully']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error processing request: ' . $e->getMessage()], 500);
+        }
+    }
+
+    // PCV_POST.PHP IS UI, PCV_POST1.PHP --- PRINT
+    public function prePrint1($empid, $brcode, $pcvnumbers)
+    {
+        $rrfnumber = DB::table('TFINANCE.dbo.tpcvrrf')
+            ->where('rrfnumber', 'LIKE',   $empid . '%')
+            ->where('brcode', $brcode)
+            ->orderBy('rrfnumber', 'DESC')
+            ->first()->rrfnumber;
+
+        $pcvnums = is_array($pcvnumbers) ? $pcvnumbers : explode(',', $pcvnumbers);
+        $pcvfile = "rrfno_" . $rrfnumber . "_" . $brcode . ".pdf";
+
+        $head = (object) [];
+        $signatories = $this->pcvHelper->getRRFSignatories($brcode, $empid);
+
+        $branch_details = $this->libraries->getBranchDetails(trim($brcode));
+        $head->rrfnum = $rrfnumber;
+        $head->branch = $branch_details;
+        $head->logo_size = $branch_details ? trim($branch_details->logo_size) : "";
+        $mydb = $branch_details ? strtoupper(trim($branch_details->mydb)) : "";
+
+        $acctcodes = PCVHead::select('acctcode')
+            ->leftJoin('tpcvbody', function ($join) {
+                $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                    ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+            })
+            ->where('tpcvhead.posted', 0)
+            ->where('tpcvhead.cancelled', 0)
+            ->where('tpcvhead.brcode', $brcode)
+            ->whereIn('tpcvhead.pcvnum', $pcvnums)
+            ->whereNotIn('acctcode', function ($query) use ($mydb) {
+                $query->select('acctcode')->from("$mydb.dbo.lbcashaccts");
+            })
+            ->distinct()
+            ->get();
+
+        $mytable = array(array());
+
+        //-- Table header
+        $mytable[0][0] = "PCV No.";
+        $mytable[0][1] = "AMOUNT";
+        $mytable[0][2] = "PAYEE";
+        $mytable[0][3] = "PARTICULARS";
+        //-- Column total
+        $mytable[1000][0] = "TOTAL";
+        $cols = 3;
+        foreach ($acctcodes as $data) {
+            $cols += 1;
+            $acctcode = trim($data->acctcode);
+            $mytable[0][$cols] = $acctcode;
+            $mytable[1000][$cols] = "";
+        }
+
+        //-- Table body
+        $rows = 0;
+        $pcvtotal = 0;
+        for ($i = 0; $i < count($pcvnums); $i++) {
+            if ($pcvnums[$i] != "") {
+                $rows += 1;
+                $pcvnum = intval($pcvnums[$i]);
+
+                $res = PCVHead::leftJoin('tpcvbody', function ($join) {
+                    $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                        ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+                })
+                    ->where('tpcvhead.brcode', $brcode)
+                    ->where('tpcvhead.pcvnum', $pcvnum)
+                    ->get();
+
+                if ($res) {
+                    $pcvamt = round(floatval($res[0]->pcvamount), 2);
+                    $payee1 = explode("|", trim($res[0]->payee));
+                    $payee = $payee1[0];
+                    $particular = trim($res[0]->particular);
+
+                    $posbracket = stripos($payee, "[");
+                    if ($posbracket > 0) {
+                        $payee = substr($payee, 0, $posbracket);
+                    }
+
+                    // Initialize array
+                    for ($j = 0; $j <= $cols; $j++) {
+                        $mytable[$rows][$j] = "";
+                    }
+
+                    foreach ($res as $data) {
+                        $acctcode = trim($data->acctcode);
+                        $amount = round(floatval($data->debit), 2) +
+                            round(floatval($data->credit), 2);
+                        $acctkey = array_search($acctcode, $mytable[0]);
+
+                        $oldval = round(floatval(str_replace(",", "", $mytable[$rows][$acctkey])), 2);
+                        $mytable[$rows][$acctkey] = number_format($amount + $oldval, 2);
+                        $mytable[1000][$acctkey] = round(floatval($mytable[1000][$acctkey]), 2) + $amount;
+                    }
+
+                    $pcvtotal += $pcvamt;
+                    $mytable[1000][3] = '';
+                    $mytable[1000][2] = '';
+                    $mytable[1000][1] = $pcvtotal;
+                    $mytable[1000][0] = "TOTAL";
+                    $mytable[$rows][0] = $pcvnum;
+                    $mytable[$rows][1] = number_format($pcvamt, 2);
+                    $mytable[$rows][2] = $payee;
+                    $mytable[$rows][3] = $particular;
+                }
+            }
+        }
+
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.Pre-post',
+            ['header' => $head, 'mytable' => $mytable, 'cols' => $cols, 'signatories' => $signatories]
+        )->setPaper('letter', 'landscape');
+
+        return $pdf->stream($pcvfile);
+    }
+
+    public function prePrint11($empid, $brcode, $pcvnumbers)
     {
         set_time_limit(0);
         $brcode = (string) $brcode;
@@ -386,7 +556,7 @@ class PCVController extends Controller
         foreach ($head as $item) {
             $item->branch = $this->libraries->getBranchDetails(trim($brcode));
 
-            $signatories = $this->pcvHelper->getSignatories($brcode, $item->pcvnum, $empid);
+            $signatories = $this->pcvHelper->getRRFSignatories($brcode, $empid);
 
             $pcvDetails = PCVBody::selectRaw("(debit) As debit, (credit) As credit, acctcode, acctname, atc_code")
                 ->where('pcvnum', $item->pcvnum)
@@ -435,11 +605,9 @@ class PCVController extends Controller
         else $newrfv = intval($max) + 1;
         $newdv = str_pad($newrfv, 8, "0", STR_PAD_LEFT);
 
-        // POSTING
         try {
             DB::beginTransaction();
 
-            // INSERTION
             DVHead::create([
                 'brcode'      => $brcode,
                 'dvnumber'    => $newdv,
@@ -518,7 +686,8 @@ class PCVController extends Controller
                     'rfvnum'  => $newrfv,
                 ]);
 
-            PCVRRF::where('brcode', $brcode)
+            DB::table('TFINANCE.dbo.tpcvrrf')
+                ->where('brcode', $brcode)
                 ->where('rrfnumber', $rrfnumber)
                 ->where('remarks', 'HO')
                 ->update(['rrfnumber' => $rrfnumber]);
@@ -577,7 +746,8 @@ class PCVController extends Controller
             $vpcode = "200 100";
         }
 
-        $rrf_details = PCVRRF::where('brcode', $brcode)
+        $rrf_details = DB::table('TFINANCE.dbo.tpcvrrf')
+            ->where('brcode', $brcode)
             ->where('rrfnumber', $rrfnumber)
             ->first();
 
@@ -1010,9 +1180,11 @@ class PCVController extends Controller
             ]);
 
         // RRF history
-        PCVRRF::where('brcode', $brcode)
+        DB::table('TFINANCE.dbo.tpcvrrf')
+            ->where('brcode', $brcode)
             ->where('rrfnumber', $tmprrfnumber)
             ->update(['rrfnumber' => $rrfnumber]);
+
         DB::commit();
     }
 
@@ -1073,13 +1245,14 @@ class PCVController extends Controller
             $vpcode = "200 100";
         }
 
-        $tpcvrrf = PCVRRF::where('brcode', $brcode)
+        $tpcvrrf = DB::table('TFINANCE.dbo.tpcvrrf')
+            ->where('brcode', $brcode)
             ->where('rrfnumber', $tmprrfnumber)
             ->first();
 
-        $sign1 = $tpcvrrf ? "" : strtoupper(trim($tpcvrrf->preparedby));
-        $sign2 = $tpcvrrf ? "" : strtoupper(trim($tpcvrrf->checkedby));
-        $sign3 = $tpcvrrf ? "" : strtoupper(trim($tpcvrrf->notedby));
+        $sign1 = $tpcvrrf ? strtoupper(trim($tpcvrrf->preparedby)) : "";
+        $sign2 = $tpcvrrf ? strtoupper(trim($tpcvrrf->checkedby)) : "";
+        $sign3 = $tpcvrrf ? strtoupper(trim($tpcvrrf->notedby)) : "";
 
         $pcvfile = "rrfno_" . $rrfnumber . "_" . $brcode . ".pdf";
 
@@ -1359,13 +1532,14 @@ class PCVController extends Controller
             $vpcode = "200 100";
         }
 
-        $tpcvrrf = PCVRRF::where('brcode', $brcode)
+        $tpcvrrf = DB::table('TFINANCE.dbo.tpcvrrf')
+            ->where('brcode', $brcode)
             ->where('rrfnumber', $rrfnumber)
             ->first();
 
-        $sign1 = $tpcvrrf ? "" : strtoupper(trim($tpcvrrf->preparedby));
-        $sign2 = $tpcvrrf ? "" : strtoupper(trim($tpcvrrf->checkedby));
-        $sign3 = $tpcvrrf ? "" : strtoupper(trim($tpcvrrf->notedby));
+        $sign1 = $tpcvrrf ? strtoupper(trim($tpcvrrf->preparedby)) : "";
+        $sign2 = $tpcvrrf ? strtoupper(trim($tpcvrrf->checkedby)) : "";
+        $sign3 = $tpcvrrf ? strtoupper(trim($tpcvrrf->notedby)) : "";
 
         $pcvfile = "rrfno_" . $rrfnumber . "_" . $brcode . ".pdf";
 
