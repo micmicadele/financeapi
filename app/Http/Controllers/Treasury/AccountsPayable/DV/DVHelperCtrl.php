@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\DV;
 
 use App\Http\Controllers\Controller;
+use App\Models\Finance\DVHead;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\LBBranch;
@@ -11,6 +12,13 @@ use Illuminate\Http\Request;
 class DVHelperCtrl extends Controller
 {
     //
+    public function getDVNumber($brcode)
+    {
+        $dvNumber = DVHead::where('brcode', '=', $brcode)
+            ->max('dvnumber');
+
+        return $dvNumber ? $dvNumber + 1 : 1;
+    }
 
     public function getTaxPayers()
     {
@@ -48,7 +56,7 @@ class DVHelperCtrl extends Controller
     public function fetchTaxPayerDetails($tin)
     {
         $taxpayerDetails = TaxPayers::selectRaw("CONCAT(LastName,', ',FirstName,', ',MiddleName) as WNAME, RegName, CONCAT(Address1,' ',Address2) as Address, Individual, zipcode")
-            ->where('TIN', '=', $tin)
+            ->where('TIN', '=', trim($tin))
             ->where('status', '=', 0)
             ->first();
 
@@ -73,7 +81,6 @@ class DVHelperCtrl extends Controller
         if (empty($branch)) {
             return response()->json(['message' => 'Branch not found.'], 404);
         }
-
 
         $separator = $branch->company == 'KIA' || $branch->company == 'VENTURES' ? ' ' : ' - ';
 
