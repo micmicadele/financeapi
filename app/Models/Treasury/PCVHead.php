@@ -27,7 +27,8 @@ class PCVHead extends Model
         'approvedby',
         'rfvnum',
         'rrfnum',
-        'cfpnum'
+        'cfpnum',
+        'vatable',
     ];
     public $timestamps = false;
 }
