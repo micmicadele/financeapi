@@ -72,14 +72,24 @@
         .page-break {
             page-break-after: always;
         }
+        .signature-block {
+            border-collapse: separate;
+            border-spacing: 5px;
+            line-height: 1.5;
+            padding: 1.5;
+            margin: 1.5;
+        }
+        .signature-block td {
+            padding: 0;
+        }
     </style>
 
 </head>
 
 <body>
     @php
-    $logo = 'eg_logo.png';
-        $rowsPerPage = 17;
+    $logo = 'eg.png';
+        $rowsPerPage = 16;
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
         $grandCredit = $final->sum('credit');
@@ -105,13 +115,14 @@
     @foreach ($chunks as $pageIndex => $pageRows)
         <div>
             @for ($i = 0; $i < 2; $i++)
-                <table style="font-size: 12px; width: 100%;">
+                <table class="no-border" style="width: 100%;">
                     <tr>
                         <!-- Left Side -->
                         <td style="text-align: left; vertical-align: top; width: 70%;">
-                            <img src="{{ $logo }}" width="250" height="60" />
-                            <div style="font-weight: bold; text-transform: uppercase;">REVOLVING FUND VOUCHER</div>
-                            <div style="text-transform: uppercase;">{{ trim($header->branch_location) }}</div>
+                             <div style="font-weight: bold; text-transform: uppercase;">REVOLVING FUND VOUCHER</div>
+                            <img src="{{ $logo }}" width="auto" height="50" />
+                            <div style="text-transform: uppercase; font-weight: bold">{{ trim($header->branch_location) }}</div>
+                              <div style="text-transform: uppercase;">{{ trim($header->branch_address) }}</div>
                         </td>
 
                         <!-- Right Side -->
@@ -141,7 +152,7 @@
                             <th style="text-align: left;">In Payment for</th>
                             <td style="text-align: left;">: {{ $rfv_head['remarks'] ?? $rfv_head->remarks }}</td>
                             <th style="text-align: left;">Amount</th>
-                            <td style="text-align: left;">: {{ number_format($rfv_head['rfvamount'] ?? $rfv_head->rfvamount) }}</td>
+                            <td style="text-align: left;">: {{ number_format($rfv_head['rfvamount'] ?? $rfv_head->rfvamount ,2) }}</td>
                         </tr>
                     @endforeach
                 </table>
@@ -209,7 +220,7 @@
                 </table>
 
                 {{-- Signatories --}}
-                <table style="border-collapse: separate; border-spacing: 10px 6px; width: 100%; margin-top: -10px;">
+               <table class="signature-block">
                     <tr style="font-size: 10px;">
                         <td><strong>Prepared By</strong></td>
                         <td><strong>Audited By</strong></td>
@@ -229,6 +240,16 @@
                         <td style="width: 20%; border-top: 1px solid black;">
                             {{ $signatories->approvedby ?: $signatories->rrfnotedby }}</td>
                         <td style="width: 20%; border-top: 1px solid black;"></td>
+                    </tr>
+                     <tr style="font-size: 10px; line-height: 1; text-align: center; ">
+                        <td style="width: 20%;">
+                            {{ $signatories->preparedbyposition ?: $signatories->preparedbyposition }}</td>
+                        <td style="width: 20%;">{{ $signatories->auditedby }}</td>
+                        <td style="width: 20%;">
+                            {{ $signatories->checkedbyposition ?: $signatories->checkedbyposition }}</td>
+                        <td style="width: 20%;">
+                            {{ $signatories->approvedbyposition ?: $signatories->approvedbyposition }}</td>
+                        <td style="width: 20%;"></td>
                     </tr>
                 </table>
 

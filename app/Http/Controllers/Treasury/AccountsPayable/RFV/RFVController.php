@@ -564,7 +564,8 @@ class RFVController extends Controller
 
         $header = (object) [
             'rfv_number' => $rfv_number,
-            'branch_location' => $branch_details?->BusName,
+            'branch_location' => $branch_details?->BrLoc,
+            'branch_address' => $branch_details?->BrAddress,
             'company' => trim($branch_details?->Company),
         ];
 
@@ -601,7 +602,7 @@ class RFVController extends Controller
             'notedbyposition' => '',
             'approvedby' => '',
             'auditedby' => '',
-            'aiditedbyposition',
+            'auditedbyposition',
         ];
 
         $signatories = RFVHead::selectRaw("preparedby, checkedby, approvedby, auditedby")
@@ -619,12 +620,33 @@ class RFVController extends Controller
 
         if (!empty($signatories)) {
             foreach ($signatories->toArray() as $column => $value) {
-                $ee_details = Employee::selectRaw('RTRIM(Positn) as position')
-                    ->whereRaw("CONCAT(RTRIM(Fname), ' ', COALESCE(RTRIM(Mname), ''), ' ', RTRIM(Lname)) like '%" . $value . "%'")
+                if (is_null($value) || trim($value) === '') {
+                    continue;
+                }
+
+                $ee_details = Employee::selectRaw("
+                RTRIM(Positn) as position,
+                RTRIM(Fname) as fname,
+                RTRIM(Lname) as lname,
+                LEFT(RTRIM(Mname), 1) as minitial
+            ")
+                    ->whereRaw("
+                CONCAT(
+                    RTRIM(Fname), ' ',
+                    COALESCE(RTRIM(Mname), ''), ' ',
+                    RTRIM(Lname)
+                ) = ?
+            ", [$value])
                     ->first();
 
-                $signatory->$column = $value;
-                $signatory->{$column . 'position'} = !empty($ee_details) ? $ee_details->position : '';
+                if (!empty($ee_details)) {
+                    $formattedName = $ee_details->fname
+                        . (!empty($ee_details->minitial) ? ' ' . $ee_details->minitial . '.' : '')
+                        . ' ' . $ee_details->lname;
+
+                    $signatory->$column = $formattedName;
+                    $signatory->{$column . 'position'} = $ee_details->position;
+                }
             }
         }
 
