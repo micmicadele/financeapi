@@ -25,33 +25,33 @@
             {{-- PART 1 --}}
             <div style='position:absolute; left:75mm; top:49mm;'>
                 <span
-                    style="font-size:14px; letter-spacing: 1em; width:30px; height:20px; border: none; background: transparent; none; align=center;">{{ $dvDetails['dateFrom']->month }}
+                    style="font-size:14px; letter-spacing: 1em; width:30px; height:20px; border: none; background: transparent; none; align=center;">{{ $rfvDetails['dateFrom']->month }}
                 </span>
             </div>
             <div style='position:absolute; left:89mm; top:49mm;'>
                 <span
-                    style="font-size:14px; letter-spacing: 1em; width:30px; height:20px; border: none; background: transparent; none; align=center;">{{ $dvDetails['dateFrom']->day }}
+                    style="font-size:14px; letter-spacing: 1em; width:30px; height:20px; border: none; background: transparent; none; align=center;">{{ $rfvDetails['dateFrom']->day }}
                 </span>
             </div>
             <div style='position:absolute; left:101mm; top:49mm;'>
                 <span
-                    style="font-size:14px; letter-spacing: 1.1em; width:80px; height:20px; border: none; background: transparent; none; align=center;">{{ $dvDetails['dateFrom']->year }}
+                    style="font-size:14px; letter-spacing: 1.1em; width:80px; height:20px; border: none; background: transparent; none; align=center;">{{ $rfvDetails['dateFrom']->year }}
                 </span>
 
             </div>
             <div style='position:absolute; left:195mm; top:49mm;'>
                 <span
-                    style="font-size:14px; letter-spacing: 1em; width:30px; height:20px; border: none; background: transparent; align=center;">{{ $dvDetails['dateTo']->month }}
+                    style="font-size:14px; letter-spacing: 1em; width:30px; height:20px; border: none; background: transparent; align=center;">{{ $rfvDetails['dateTo']->month }}
                 </span>
             </div>
             <div style='position:absolute; left:208mm; top:49mm;'>
                 <span
-                    style="font-size:14px; letter-spacing: 1em; width:30px; height:20px; border: none; background: transparent; none; align=center;">{{ $dvDetails['dateTo']->day }}
+                    style="font-size:14px; letter-spacing: 1em; width:30px; height:20px; border: none; background: transparent; none; align=center;">{{ $rfvDetails['dateTo']->day }}
                 </span>
             </div>
             <div style='position:absolute; left:221mm; top:49mm;'>
                 <span
-                    style="font-size:14px; letter-spacing: 1.1em; width:80px; height:21px; border: none; background: transparent; none; align=center;">{{ $dvDetails['dateTo']->year }}
+                    style="font-size:14px; letter-spacing: 1.1em; width:80px; height:21px; border: none; background: transparent; none; align=center;">{{ $rfvDetails['dateTo']->year }}
                 </span>
             </div>
 
@@ -60,39 +60,39 @@
             <div style='position:absolute; left:102mm; top:63mm;'>
                 <span
                     style="font-size:14px; letter-spacing: 1em; width:80px; height:17px; border: none; background: transparent; align=center;">
-                    {{ $dvDetails['PayeeTIN'][0] }}
+                    {{ $rfvDetails['PayeeTIN'][0] }}
                 </span>
             </div>
             <div style='position:absolute; left:127mm; top:63mm;'>
                 <span
                     style="font-size:14px; letter-spacing: 1em; width:80px; height:17px; border: none; background: transparent; align=center;">
-                    {{ $dvDetails['PayeeTIN'][1] }}
+                    {{ $rfvDetails['PayeeTIN'][1] }}
                 </span>
             </div>
             <div style='position:absolute; left:153mm; top:63mm;'>
                 <span
                     style="font-size:14px; letter-spacing: 1em; width:80px; height:17px; border: none; background: transparent; align=center;">
-                    {{ $dvDetails['PayeeTIN'][2] }}
+                    {{ $rfvDetails['PayeeTIN'][2] }}
                 </span>
             </div>
             <div style='position:absolute; left:176mm; top:63mm;'>
                 <span
                     style="font-size:14px; letter-spacing: 1.5em; width:120px; height:17px; border: none; background: transparent; align=center;">
-                    {{ $dvDetails['PayeeTIN'][3] }}
+                    {{ $rfvDetails['PayeeTIN'][3] }}
                 </span>
             </div>
             {{-- NAME & ADDRESS --}}
             <div style='position:absolute; left:20mm; top:75.5mm;'>
                 <span
                     style="font-size:12px; width:270mm; height:17px; border: none; background: transparent; align=left;">
-                    {{ strtoupper(strtolower(trim($dvDetails['PayeeDetails']->RegName))) }}
+                    {{ strtoupper(strtolower(trim($rfvDetails['PayeeDetails']->RegName))) }}
                 </span>
             </div>
 
             <div style='position:absolute; left:20mm; top:88mm;'>
                 <span
                     style="font-size:12px; width:260mm; height:17px; border: none; background: transparent; align=left;">
-                    {{ strtoupper(strtolower(trim($dvDetails['PayeeDetails']->Address))) }}
+                    {{ strtoupper(strtolower(trim($rfvDetails['PayeeDetails']->Address))) }}
                 </span>
             </div>
 
@@ -100,46 +100,46 @@
             <div style='position:absolute; left:264mm; top:88mm;'>
                 <span
                     style="font-size:14px; letter-spacing: 1em; width:80px; height:17px; border: none; background: transparent; align=left;">
-                    {{ $dvDetails['PayeeDetails']->zipcode }}
+                    {{ $rfvDetails['PayeeDetails']->zipcode }}
                 </span>
             </div>
             {{-- PAYOR --}}
             <div style='position:absolute; left:103mm; top:115mm;'>
                 <span
                     style="font-size:14px; letter-spacing: 1em; width:80px; height:17px; border: none; background: transparent; align=center;">
-                    {{ $dvDetails['PayorTIN'][0] }}
+                    {{ $rfvDetails['PayorTIN'][0] }}
                 </span>
             </div>
             <div style='position:absolute; left:128mm; top:115mm;'>
                 <span
                     style="font-size:14px; letter-spacing: 1em; width:80px; height:17px; border: none; background: transparent; align=center;">
-                    {{ $dvDetails['PayorTIN'][1] }}
+                    {{ $rfvDetails['PayorTIN'][1] }}
                 </span>
             </div>
             <div style='position:absolute; left:153mm; top:115mm;'>
                 <span
                     style="font-size:14px; letter-spacing: 1em; width:80px; height:17px; border: none; background: transparent; align=center;">
-                    {{ $dvDetails['PayorTIN'][2] }}
+                    {{ $rfvDetails['PayorTIN'][2] }}
                 </span>
             </div>
             <div style='position:absolute; left:177mm; top:115mm;'>
                 <span
                     style="font-size:14px; letter-spacing: 1.5em; width:120px; height:17px; border: none; background: transparent; align=center;">
-                    {{ $dvDetails['PayorTIN'][3] }}
+                    {{ $rfvDetails['PayorTIN'][3] }}
                 </span>
             </div>
             {{-- NAME & ADDRESS --}}
             <div style='position:absolute; left:20mm; top:127mm;'>
                 <span
                     style="font-size:12px; width:270mm; height:17px; border: none; background: transparent; align=left;">
-                    {{ strtoupper(strtolower(trim($dvDetails['PayorDetails']->RegName))) }}
+                    {{ strtoupper(strtolower(trim($rfvDetails['PayorDetails']->RegName))) }}
                 </span>
             </div>
 
             <div style='position:absolute; left:20mm; top:139mm;'>
                 <span
                     style="font-size:12px; width:260mm; height:17px; border: none; background: transparent; align=left;">
-                    {{ strtoupper(strtolower(trim($dvDetails['PayorDetails']->Address))) }}
+                    {{ strtoupper(strtolower(trim($rfvDetails['PayorDetails']->Address))) }}
                 </span>
             </div>
 
@@ -147,7 +147,7 @@
             <div style='position:absolute; left:264mm; top:139mm;'>
                 <span
                     style="font-size:14px; letter-spacing: 1em; width:80px; height:17px; border: none; background: transparent; align=left;">
-                    {{ $dvDetails['PayorDetails']?->zipcode }}
+                    {{ $rfvDetails['PayorDetails']?->zipcode }}
                 </span>
             </div>
 
@@ -157,7 +157,7 @@
                 @php
                     $totalGross1 = $totalGross2 = $totalGross3 = $totalCredit = $totalGrosses = 0;
                 @endphp
-                @foreach ($dvDetails['Details'] as $data)
+                @foreach ($rfvDetails['Details'] as $data)
                     <tr>
                         <td style="width:75mm;  height:17px; border: none;  text-align:left;">
                             {{ strtoupper(strtolower(trim($data->description))) }}
