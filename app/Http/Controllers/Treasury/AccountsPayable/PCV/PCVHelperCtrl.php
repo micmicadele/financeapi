@@ -334,51 +334,50 @@ class PCVHelperCtrl extends Controller
 
     public function getRate($atc, $tin)
     {
+
+        $rate_details = DB::table('TFINANCE.dbo.reg_atcs')
+            ->where('atc_code', $atc)
+            ->first();
+
+        if (!$rate_details) {
+            return response()->json(['message' => 'Not a valid atc code'], 400);
+        }
+
+        $rate = $rate_details->rate;
+
+        $taxpayer_detail = TaxPayers::select('RegName', 'atc_code')
+            ->where('TIN', $tin)
+            ->first();
+
+        if (!$taxpayer_detail) {
+            return response("Taxpayer not found", 404);
+        }
+
+        $existing_codes = $taxpayer_detail->atc_code;
+        $new_atccode = '';
+
+        if ($existing_codes && strpos($existing_codes, $atc) !== false) {
+            return response($rate, 200);
+        }
+
+        if ($existing_codes) {
+            $new_atccode = $existing_codes . ',' . $atc;
+        } else {
+            $new_atccode = $atc;
+        }
+
         try {
             DB::beginTransaction();
 
-            $rate_details = DB::table('reg_atcs')
-                ->where('atc_code', $atc)
-                ->first();
-
-            if (!$rate_details) {
-                return response()->json(['message' => 'Not a valid atc code'], 400);
-            }
-
-            $taxpayer_detail = TaxPayers::select('RegName', 'atc_code')
-                ->where('TIN', $tin)
-                ->first();
-
-            if ($taxpayer_detail) {
-                $new = $taxpayer_detail->atc_code;
-
-                if (strpos($taxpayer_detail->atc_code, $atc) !== false) {
-                    return;
-                } else {
-                    $rate = $taxpayer_detail->atc_code;
-                }
-            }
-
-            if ($new !== "") {
-                $new_atc_code = $new . "," . $atc;
-            } else {
-                $new_atc_code = $atc;
-            }
-
-            TaxPayers::where('TIN', $tin)
-                ->update(['atc_code' => $new_atc_code]);
-
-            $rate = $rate_details->rate_code;
+            $taxpayer_detail->atc_code = $new_atccode;
+            $taxpayer_detail->save();
 
             DB::commit();
 
-            return response()->json([
-                'message' => 'Rate successfully fetch.',
-                'rate' => $rate
-            ], 200);
+            return response("ATC code updated successfully. Rate: $rate", 200);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Error:' . $e->getMessage()], 500);
+            return response("error~" . $e->getCode() . "-" . $e->getMessage(), 500);
         }
     }
 
