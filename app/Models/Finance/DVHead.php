@@ -14,6 +14,18 @@ class DVHead extends Model
 
     protected $fillable = [
         'dateprinted',
+        'brcode',
+        'dvnumber',
+        'dvdate',
+        'payee',
+        'tin',
+        'terms',
+        'particulars',
+        'rpcfnumber',
+        'rrfnumber',
+        'encoded',
+        'edited',
+        'remarks',
     ];
 
     public $timestamps = false;

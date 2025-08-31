@@ -107,17 +107,21 @@ class PCVHelperCtrl extends Controller
         $data->notedby = $data ? trim($data->notedby) : "";
 
         if (!empty($data)) {
+            $prepared = str_replace('ï¿½', 'Ñ', $data->preparedby);
+            $checked = str_replace('ï¿½', 'Ñ', $data->checkedby);
+            $noted = str_replace('ï¿½', 'Ñ', $data->notedby);
+
             $new_data = [
                 'prepared' => [
-                    'name' => $data->preparedby,
+                    'name' => $prepared,
                     'position' => ''
                 ],
                 'checked' => [
-                    'name' => $data->checkedby,
+                    'name' => $checked,
                     'position' => ''
                 ],
                 'noted' => [
-                    'name' => $data->notedby,
+                    'name' => $noted,
                     'position' => ''
                 ],
             ];

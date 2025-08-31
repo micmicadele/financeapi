@@ -1,13 +1,18 @@
 <table style="font-size: 12px; width: 100%">
     <tr>
         <td colspan=2>
+            <div style="font-weight: bold; text-transform: uppercase;">PETTY CASH VOUCHER</div>
+        </td>
+    </tr>
+    <tr>
+        <td colspan=2>
             <img src="{{ $logo }}" width="auto" height="50" />
         </td>
     </tr>
     <tr>
         <td style="width: 75%">
+            <div style="text-transform: uppercase; font-weight: bold;">{{ trim($header->branch->BrLoc) }}</div>
             <div style="text-transform: uppercase;">{{ trim($header->branch->BrAddress) }}</div>
-            <div style="font-weight: bold; text-transform: uppercase;">PETTY CASH VOUCHER</div>
         </td>
         <td>
             <div><b> NO. {{ trim($header->pcvnum) }}</b></div>
@@ -18,10 +23,10 @@
 <table style="font-size:10px; text-align:left;" width="100%">
     <tr>
         <td style="width: 75%">
-            <table style="width: 100%">
+            <table style="width: 100%;">
                 <tr>
                     <td style="width: 20%;">
-                        Pay To
+                        <b>Pay To</b>
                     </td>
                     <td style="width: 2%;">
                         :
@@ -30,10 +35,9 @@
                         {{ $header->payee }}
                     </td>
                 </tr>
-
                 <tr>
                     <td style="width: 20%;">
-                        Amount in Words
+                        <b> Amount in Words</b>
                     </td>
                     <td style="width: 2%;">
                         :
@@ -42,10 +46,9 @@
                         {{ toWORDS(floatval($header->pcvamount)) }}
                     </td>
                 </tr>
-
                 <tr>
                     <td style="width: 20%;">
-                        In Payment for
+                        <b>In Payment for</b>
                     </td>
                     <td style="width: 2%;">
                         :
@@ -57,10 +60,10 @@
             </table>
         </td>
         <td style="width: 25%">
-            <table style="width: 100%">
+            <table style="width: 100%; ">
                 <tr>
                     <td style="width: 20%;">
-                        Date
+                        <b>Date</b>
                     </td>
                     <td style="width: 3%;">
                         :
@@ -72,13 +75,12 @@
                 </tr>
                 <tr>
                     <td style="width: 20%;">
-                        Amount
+                        <b>Amount</b>
                     </td>
                     <td style="width: 3%;">
                         :
                     </td>
                     <td style="width: 77%;">
-
                         {{ number_format($header->pcvamount, 2) }}
                     </td>
                 </tr>
@@ -92,22 +94,21 @@
 <table style="font-size:12px; margin-top:1mm;" width="100%">
     <tr style="line-height: 1.2;">
         <th style="text-align: center; width: 15%; border:1px solid black">
-            Account Code
+            ACCOUNT CODE
         </th>
         <th style="text-align: center; width: 40%; border:1px solid black">
-            Account Name
+            ACCOUNT NAME
         </th>
         <th style="text-align: center; width: 15%; border:1px solid black">
             ATC
         </th>
         <th style="text-align: center; width: 15%; border:1px solid black">
-            Debit
+            DEBIT
         </th>
         <th style="text-align: center; width: 15%; border:1px solid black">
-            Credit
+            CREDIT
         </th>
     </tr>
-
 
     @foreach ($body as $codes)
         <tr style="line-height: 1.2;">
@@ -128,6 +129,7 @@
             </td>
         </tr>
     @endforeach
+
     @php
         $loop_white_space = 8 - count($body);
 
@@ -186,7 +188,6 @@
         <td style="width: 25%; height: 7mm;" colspan="2">
             &nbsp;
         </td>
-
         <td style="width: 25%; height: 7mm;" colspan="2">
             &nbsp;
         </td>
@@ -197,6 +198,7 @@
             &nbsp;
         </td>
     </tr>
+
     <tr style="font-style: italic; font-size: 10px; text-align: center;">
         <td style="width: 23%; border-top:0.5px solid black;">
             {{ $signatories['preparedBy']['name'] ?? '' }}
@@ -226,6 +228,5 @@
             &nbsp;
         </td>
     </tr>
-
 
 </table>
