@@ -30,6 +30,59 @@ class UtilitiesController extends Controller
         }
     }
 
+    public function getBranchServer(string $brcode, string $table, string $db = "")
+    {
+        try {
+            $library = new LibrariesCtrl;
+            $branch = $library->getBranchDetails($brcode);
+
+            $ip = $branch->ipadd;
+            $dbName = $db != "" ? $db : "IARS_" . $brcode;
+
+            // Create dynamic DB connection
+            config([
+                'database.connections.dynamic_mysql' => [
+                    'driver' => 'sqlsrv',
+                    'host' => $ip,
+                    'port' => '1433',
+                    'database' => $dbName,
+                    'username' => "sa",
+                    'password' => "morpheus",
+                    'charset' => 'utf8',
+                    'prefix' => '',
+                    'prefix_indexes' => true,
+                    'options' => [
+                        'TrustServerCertificate' => true,
+                        'Encrypt' => true,
+                        'LoginTimeout' => 5,   // this is the correct way for sqlsrv
+                    ],
+                ],
+            ]);
+
+            // Use that connection
+            return DB::connection('dynamic_mysql')->table($table);
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function trimArray($arr)
+    {
+        return $arr->map(function ($row) {
+            foreach ($row as $key => $value) {
+                if (is_string($value)) {
+                    $row->$key = trim($value);
+                }
+            }
+            return $row;
+        });
+    }
+
+    public function trimOrNull($str)
+    {
+        return $str ? trim($str) : '';
+    }
+
     public function resultChecker($result)
     {
 
