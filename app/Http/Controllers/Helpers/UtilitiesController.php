@@ -48,6 +48,14 @@ class UtilitiesController extends Controller
                     'database' => $dbName,
                     'username' => "sa",
                     'password' => "morpheus",
+                    'charset' => 'utf8',
+                    'prefix' => '',
+                    'prefix_indexes' => true,
+                    'options' => [
+                        'TrustServerCertificate' => true,
+                        'Encrypt' => true,
+                        'LoginTimeout' => 5,   // this is the correct way for sqlsrv
+                    ],
                 ],
             ]);
 
@@ -56,6 +64,23 @@ class UtilitiesController extends Controller
         } catch (\Exception $e) {
             throw $e;
         }
+    }
+
+    public function trimArray($arr)
+    {
+        return $arr->map(function ($row) {
+            foreach ($row as $key => $value) {
+                if (is_string($value)) {
+                    $row->$key = trim($value);
+                }
+            }
+            return $row;
+        });
+    }
+
+    public function trimOrNull($str)
+    {
+        return $str ? trim($str) : '';
     }
 
     public function resultChecker($result)
