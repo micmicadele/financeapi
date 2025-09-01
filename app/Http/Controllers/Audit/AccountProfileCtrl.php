@@ -7,25 +7,10 @@ use App\Http\Controllers\Helpers\UtilitiesController;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
+use function Laravel\Prompts\select;
 
 class AccountProfileCtrl extends Controller
 {
-    public function getLedger($brcode, $contractnumber)
-    {
-        try {
-            $utility = new UtilitiesController;
-            $head = $utility->getBranchServer($brcode, table: "tslhead")
-                ->selectRaw("tslhead.ClientName, tslhead.Address, tslhead.Mi, tpnpa.Cancelled")
-                ->leftJoin("tpnpa", "tslhead.ContractNumber", "=", "tpnpa.ContractNumber")
-                ->where("tslhead.ContractNumber", $contractnumber)
-                ->first();
-            $body = $utility->getBranchServer($brcode, "tslbody")->where("ContractNumber", $contractnumber)->whereRaw("LEN(mimonth)>3")->whereNot("refnumber", "beg. bal.")->orderByDesc("uniqueid")->first();
-
-            return ["head" => $head, "body" => $body];
-        } catch (Exception $e) {
-            throw $e;
-        }
-    }
     public function getAccounts($brcode)
     {
         set_time_limit(0);
@@ -34,15 +19,25 @@ class AccountProfileCtrl extends Controller
         try {
             $initial_query = $utility->getBranchServer($brcode, "tarmaster")->where("balance", ">", 0);
 
-            $contracts = (clone $initial_query)->selectRaw("distinct ContractNumber")->get();
+            $sub_query = (clone $initial_query)->selectRaw("distinct ContractNumber");
+            $contracts = $utility->getBranchServer($brcode, table: "tslhead")
+                ->selectRaw("tslhead.ClientName, tslhead.Address, tslhead.Mi, tpnpa.Cancelled, MIN(tslhead.ContractNumber) as ContractNumber")
+                ->leftJoin("tpnpa", "tslhead.ContractNumber", "=", "tpnpa.ContractNumber")
+                ->whereIn("tslhead.ContractNumber", $sub_query)
+                ->where("tpnpa.Cancelled", 0)
+                ->groupBy(["tslhead.ClientName", "tslhead.Address", "tslhead.Mi", "tpnpa.Cancelled"])
+                ->get();
+
             if (count($contracts) < 0) return response()->json(["message" => "Data not found!", "status" => "401"]);
 
             foreach ($contracts as $contract) {
-                if (!$contract->ContractNumber) continue;
-                ["head" => $ledgerhead, "body" => $ledgerbody] = $this->getLedger($brcode, $contract->ContractNumber);
+                $ledgerbody = $utility->getBranchServer($brcode, "tslbody")
+                    ->where("ContractNumber", $contract->ContractNumber)
+                    ->whereRaw("LEN(mimonth)>3")
+                    ->whereNot("refnumber", "beg. bal.")
+                    ->orderByDesc("uniqueid")->first();
 
-                if (!$ledgerhead || !$ledgerbody) continue;
-                if ($ledgerhead->Cancelled > 0) continue;
+                if (!$ledgerbody) continue;
 
                 $balance = (clone $initial_query)->where("ContractNumber", $contract->ContractNumber)->count();
 
@@ -56,23 +51,23 @@ class AccountProfileCtrl extends Controller
                     ->first();
 
                 array_push($accounts, (object) [
-                    "Client Name" => $ledgerhead->ClientName ?? "",
-                    "Address" => $ledgerhead->Address ?? "",
+                    "Client Name" => $utility->trimOrNull($contract->ClientName),
+                    "Address" => $utility->trimOrNull($contract->Address),
                     "Contract Number" => $contract->ContractNumber,
-                    "Area Name" => $lot->areaname ?? "",
-                    "Lot Class" => $lot->LotClass ?? "",
-                    "Lot Type" => $lot->LotType ?? "",
-                    "Section" => $lot->SectId ?? "",
-                    "Blk" => $lot->Blk ?? "",
+                    "Area Name" => $utility->trimOrNull($lot->areaname),
+                    "Lot Class" => $utility->trimOrNull($lot->LotClass),
+                    "Lot Type" => $utility->trimOrNull($lot->LotType),
+                    "Section" => $utility->trimOrNull($lot->SectId),
+                    "Blk" => $utility->trimOrNull($lot->Blk),
                     "Lots" => trim($lot->LotStart) . " - " . trim($lot->LotEnd),
                     "Arrears" => number_format($ledgerbody->RunBal, 2, '.', ','),
                     "Area Status" => $balance > 6 ? "DELINQUENT" : ($ledgerbody->RunBal == 0 ? "Fully Paid" : "Active"),
                     "OR Number" => $ledgerbody->RefNumber ?? "",
                     "OR Date" => Carbon::parse($ledgerbody->RefDate)->format("F d, Y"),
-                    "OR Amount" => $ledgerbody->CashInBank ?? "",
-                    "MI Month" => $ledgerbody->MiMonth ?? "",
-                    "Inst No" => $ledgerbody->InstNo ?? "",
-                    "Monthly Installment" => $ledgerhead->Mi ?? ""
+                    "OR Amount" => $utility->trimOrNull($ledgerbody->CashInBank),
+                    "MI Month" => $utility->trimOrNull($ledgerbody->MiMonth),
+                    "Inst No" => $utility->trimOrNull($ledgerbody->InstNo),
+                    "Monthly Installment" => $utility->trimOrNull($contract->Mi)
                 ]);
             }
             return response()->json(["message" => "Data found!", "accounts" => $accounts, "status" => 201]);
