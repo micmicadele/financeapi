@@ -11,6 +11,7 @@ use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use NumberFormatter;
 
@@ -116,5 +117,41 @@ class LibrariesCtrl extends Controller
             ->orderBy('acctname')
             ->get();
         return response()->json($coa);
+    }
+    public function getQuarterRange($date): object
+    {
+        $carbon = Carbon::parse($date);
+
+        // Quarter start month (1, 4, 7, 10)
+        $quarterStartMonth = match (true) {
+            $carbon->month <= 3 => 1,
+            $carbon->month <= 6 => 4,
+            $carbon->month <= 9 => 7,
+            default => 10,
+        };
+
+        // Start of quarter
+        $dateFromCarbon = Carbon::create($carbon->year, $quarterStartMonth, 1)->startOfDay();
+
+        // End of quarter = +2 months, last day
+        $dateToCarbon = (clone $dateFromCarbon)->addMonths(2)->endOfMonth();
+
+        $date_from = (object) [
+            'year' => $dateFromCarbon->format('Y'),
+            'month' => $dateFromCarbon->format('m'),
+            'day' => $dateFromCarbon->format('d'),
+        ];
+
+        $date_to = (object) [
+            'year' => $dateToCarbon->format('Y'),
+            'month' => $dateToCarbon->format('m'),
+            'day' => $dateToCarbon->format('d'),
+        ];
+
+        return (object) [
+            'date_from' => $date_from,
+            'date_to' => $date_to,
+            'quarter' => $carbon->quarter,
+        ];
     }
 }

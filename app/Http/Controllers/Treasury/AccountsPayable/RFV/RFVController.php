@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Http\Controllers\Treasury\AccountsPayable\DV\DVHelperCtrl;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Libraries\Finance\CentralCOA;
@@ -19,13 +21,20 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Validator;
 
 class RFVController extends Controller
 {
     private LibrariesCtrl $libraries;
+    private $dateToday;
+    private $dateHelper;
+    private $dvHelper;
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
+        $this->dateToday = date('Y-m-d');
+        $this->dateHelper = new DateHelperCtrl();
+        $this->dvHelper = new DVHelperCtrl();
     }
 
     public function getBankDetials($brCode)
@@ -563,7 +572,8 @@ class RFVController extends Controller
 
         $header = (object) [
             'rfv_number' => $rfv_number,
-            'branch_location' => $branch_details?->BusName,
+            'branch_location' => $branch_details?->BrLoc,
+            'branch_address' => $branch_details?->BrAddress,
             'company' => trim($branch_details?->Company),
         ];
 
@@ -600,7 +610,7 @@ class RFVController extends Controller
             'notedbyposition' => '',
             'approvedby' => '',
             'auditedby' => '',
-            'aiditedbyposition',
+            'auditedbyposition',
         ];
 
         $signatories = RFVHead::selectRaw("preparedby, checkedby, approvedby, auditedby")
@@ -618,12 +628,33 @@ class RFVController extends Controller
 
         if (!empty($signatories)) {
             foreach ($signatories->toArray() as $column => $value) {
-                $ee_details = Employee::selectRaw('RTRIM(Positn) as position')
-                    ->whereRaw("CONCAT(RTRIM(Fname), ' ', COALESCE(RTRIM(Mname), ''), ' ', RTRIM(Lname)) like '%" . $value . "%'")
+                if (is_null($value) || trim($value) === '') {
+                    continue;
+                }
+
+                $ee_details = Employee::selectRaw("
+                RTRIM(Positn) as position,
+                RTRIM(Fname) as fname,
+                RTRIM(Lname) as lname,
+                LEFT(RTRIM(Mname), 1) as minitial
+            ")
+                    ->whereRaw("
+                CONCAT(
+                    RTRIM(Fname), ' ',
+                    COALESCE(RTRIM(Mname), ''), ' ',
+                    RTRIM(Lname)
+                ) = ?
+            ", [$value])
                     ->first();
 
-                $signatory->$column = $value;
-                $signatory->{$column . 'position'} = !empty($ee_details) ? $ee_details->position : '';
+                if (!empty($ee_details)) {
+                    $formattedName = $ee_details->fname
+                        . (!empty($ee_details->minitial) ? ' ' . $ee_details->minitial . '.' : '')
+                        . ' ' . $ee_details->lname;
+
+                    $signatory->$column = $formattedName;
+                    $signatory->{$column . 'position'} = $ee_details->position;
+                }
             }
         }
 
@@ -668,13 +699,134 @@ class RFVController extends Controller
                 ->where('brcode', '=', $branch_code)
                 ->get();
         }
-        //    return $final_arr;
+
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RFV',
             ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
         )->setPaper('legal', 'portrait');
 
         return $pdf->stream('rfv_print_' . $branch_code . '_' . $rfv_number . ".pdf");
+    }
+    public function print2307(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'rfvnum' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+        $branch_code = $request->brcode;
+        $rfv_number = $request->rfvnum;
+
+        $rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount,FORMAT(rfvdate, 'dd-MMM yyyy') as rfvdate,
+        lbBranch.company, lbBranch.BusName")
+            ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'trfvhead.brcode')
+            ->where('trfvhead.rfvnum', '=', $rfv_number)
+            ->where('trfvhead.brcode', '=', $branch_code)
+            ->orderBy('trfvhead.rfvnum', 'asc')
+            ->where('trfvhead.cancelled', '=', 0)
+            ->first();
+        if (empty($rfv)) {
+            return response()->json([
+                'message' => 'RFV not found.'
+            ], 404);
+        }
+        $rfvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($rfv->date)));
+
+        //break down gross on month
+
+        $range = $this->libraries->getQuarterRange($rfvDate);
+        $date_from = $range->date_from ?? '';
+        $date_to = $range->date_to ?? '';
+        $quarter = $range->quarter ?? '';
+        $acct_to_use = trim($rfv->company) != 'EGMPC' ? '200 400-04' : '200 500-04';
+
+
+        $data = RFVBody::
+            selectRaw("
+                    gross,
+                    credit,
+                    rtrim(tin) as tin,
+                    remarks as details,
+                    atc_code
+                    ")->
+            where('brcode', $branch_code)
+            ->where(
+                'rfvnum',
+                $rfv_number
+            )
+            ->where('acctcode', $acct_to_use)->get();
+
+        if ($data->isEmpty()) {
+            return response()->json(['message' => 'No withholding tax found'], 404);
+        }
+
+        $details = (array) [
+            'dateFrom' => $date_from,
+            'dateTo' => $date_to,
+            'PayeeTIN' => [
+                substr($data->first()->tin ?? '', 1, 3),
+                substr($data->first()->tin ?? '', 3, 3),
+                substr($data->first()->tin ?? '', 6, 3),
+                substr($data->first()->tin ?? '', 9, 5),
+            ],
+            'PayorTIN' => [
+                '',
+                '',
+                '',
+                ''
+            ],
+            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($data->first()->tin),
+            'PayorDetails' => $this->dvHelper->fetchBranchDetails($branch_code),
+            'Details' => (array) [],
+        ];
+        $details['PayorTIN'] = [
+            substr($details['PayorDetails']->TIN ?? '', 1, 3),
+            substr($details['PayorDetails']->TIN ?? '', 3, 3),
+            substr($details['PayorDetails']->TIN ?? '', 6, 3),
+            substr($details['PayorDetails']->TIN ?? '', 9, 5),
+        ];
+
+        foreach ($data as &$dt) {
+            $credit = floatval($dt->credit);
+            $gross1 = $gross2 = $gross3 = 0;
+
+            $atc = $dt->atc_code;
+
+            if ($atc == '') {
+                $atc = trim($dt->details);
+            }
+
+            $getDescription = DB::connection('tfinance')
+                ->table('reg_atcs')
+                ->selectRaw("RTRIM(description) as description")
+                ->where('atc_code', '=', $atc)
+                ->where('form_type', '=', '2307')
+                ->first();
+
+            if ($quarter == 1) {
+                $gross1 = $dt->gross;
+            } else if ($quarter == 2) {
+                $gross2 = $dt->gross;
+            } else if ($quarter == 3) {
+                $gross3 = $dt->gross;
+            }
+
+            $details['Details'][] = (object) [
+                'atc' => $atc,
+                'description' => strtoupper(strtolower(trim($getDescription->description ?? ''))),
+                'gross1' => $gross1,
+                'gross2' => $gross2,
+                'gross3' => $gross3,
+                'credit' => $credit,
+            ];
+        }
+        $pdf = Pdf::loadView('Finance.Gardens.PrintingForms.AccountsPayable.2307', ['rfvDetails' => $details])->setPaper('a3', 'portrait');
+        return $pdf->stream(
+            '2307_form_' . $branch_code . '_' . $rfv_number . ".pdf"
+        );
     }
     private function getDBName($company)
     {

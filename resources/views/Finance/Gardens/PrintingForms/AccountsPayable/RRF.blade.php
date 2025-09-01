@@ -1,5 +1,4 @@
 <!doctype html>
-
 <html lang="en">
 <meta charset="UTF-8">
 <title>RRF</title>
@@ -27,203 +26,21 @@
 
         th {
             border: 1px solid black;
-
             text-align: center;
         }
 
         td {
             word-wrap: break-word;
-            /* Ensures words wrap inside the cell */
             word-break: break-word;
-            /* Prevents words from breaking outside the cell */
             white-space: normal;
-            /* Allows text to wrap onto the next line */
         }
     </style>
 </head>
 
 <body>
-    <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
+<page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-
-        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
-            @include('Finance.components.page-footer', [
-                'footer_details' => [
-                    'print_name' => 'Revolving Fund Voucher',
-                    'covered_period' => 'RFV # ' . trim($header->rrf_number),
-                    'draft' => false,
-                ],
-            ])
-            <table style="font-size:12px; text-align:center;">
-                <tr>
-                    <td colspan="6">
-                        <table style="font-size: 14px; width: 100%;">
-                            <td>
-                                <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF REVOLVING
-                                    FUND VOUCHER</div>
-                                <div style="text-transform: uppercase;">
-                                    {{ trim($header->branch_location) }}
-                                </div>
-                                <div>
-                                    <b> NO. {{ trim($header->rrf_number) }}</b>
-                                </div>
-                            </td>
-                        </table>
-                    </td>
-                </tr>
-                @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header');
-
-                {{-- data --}}
-                @php
-                    $row_count = 0;
-                    $total_vp = 0;
-                @endphp
-                @foreach ($body as $rfv_head)
-                    @php
-                        // count row
-                        $row_count +=
-                            round(strlen(trim($rfv_head->remarks)) / 87) > round(strlen(trim($rfv_head->payee)) / 24)
-                                ? round(strlen(trim($rfv_head->remarks)) / 87)
-                                : round(strlen(trim($rfv_head->payee)) / 24);
-                    @endphp
-                    {{-- BREAK START --}}
-                    @if ($row_count >= 26)
-            </table>
-        </div>
-
-        <div style="page-break-after: always;"></div>
-        @include('Finance.components.page-footer', [
-            'footer_details' => [
-                'print_name' => 'Revolving Fund Voucher',
-                'covered_period' => 'RFV # ' . trim($header->rfv_number),
-                'draft' => false,
-            ],
-        ])
-
-        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
-            <table style="font-size:12px; text-align:center;">
-                @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header');
-                @php
-                    $row_count = 0;
-                @endphp
-                @endif
-                {{-- BREAK END --}}
-                <tr>
-                    <td width="20mm" align="center">{{ $rfv_head->rfvnum }}</td>
-                    <td width="18mm" align="right" style="padding-right:2mm;">
-                        {{ number_format(floatval($rfv_head->rfvamount), 2) }}</td>
-                    <td width="48mm" align="left" style="padding-left:2mm;">{{ trim($rfv_head->payee) }}</td>
-                    <td width="118mm" align="left" style="padding-left:2mm;">
-                        {{ trim($rfv_head->remarks) }}
-                    </td>
-                    @php
-                        $total_vp += floatval($rfv_head->rfvamount);
-                    @endphp
-                    {{-- if no data --}}
-                </tr>
-                @endforeach
-
-                {{-- end --}}
-                </tr>
-                {{-- end data --}}
-            </table>
-
-            <div style="page-break-after: always;"></div>
-            <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
-                <table style="font-size:12px; text-align:center;">
-                    <tr>
-                        <td colspan="4">
-                            <table style="font-size: 14px; width: 100%;">
-                                <td>
-                                    <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF
-                                        REVOLVING
-                                        FUND VOUCHER (SUMMARY) </div>
-                                </td>
-                            </table>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th width="50mm">CODE</th>
-                        <th width="160mm">ACCOUNT NAME</th>
-                        <th width="25mm">DEBIT</th>
-                        <th width="25mm">CREDIT</th>
-                    </tr>
-                    @php
-                        $total_debit = 0;
-                        $total_credit = 0;
-                    @endphp
-                    @foreach ($final as $summary)
-                        <tr>
-                            <td width="48mm" align="left" style="padding-left:2mm;">{{ $summary['acctcode'] }}</td>
-                            <td width="158mm" align="left" style="padding-left:2mm;">{{ $summary['acctname'] }}</td>
-                            <td width="23mm" align="right" style="padding-right:2mm;">
-                                {{ floatval($summary['debit']) > 0 ? number_format($summary['debit'], 2) : '' }}</td>
-                            <td width="23mm" align="right" style="padding-right:2mm;">
-                                {{ floatval($summary['credit']) > 0 ? number_format($summary['credit'], 2) : '' }}</td>
-                        </tr>
-                        @php
-                            $total_debit += floatval($summary['debit']);
-                            $total_credit += floatval($summary['credit']);
-                        @endphp
-                    @endforeach
-
-                    @php
-                        $total_credit += floatval($total_vp);
-                    @endphp
-                    <tr>
-                        <td width="48mm" align="left" style="padding-left:2mm;">200 100</td>
-                        <td width="158mm" align="left" style="padding-left:2mm;">VOUCHERS PAYABLE</td>
-                        <td width="23mm" align="right" style="padding-right:2mm;"> &nbsp;</td>
-                        <td width="23mm" align="right" style="padding-right:2mm;">
-                            {{ floatval($total_vp) > 0 ? number_format($total_vp, 2) : '' }}</td>
-                    </tr>
-                    <tr style="border-top:1px solid black;">
-                        <td width="48mm" align="left" style="padding-left:2mm;">&nbsp;</td>
-                        <td width="158mm" align="left" style="padding-left:2mm;">TOTAL</td>
-                        <td width="23mm" align="right" style="padding-right:2mm;">
-                            {{ floatval($total_debit) > 0 ? number_format($total_debit, 2) : '' }}</td>
-                        <td width="23mm" align="right" style="padding-right:2mm;">
-                            {{ floatval($total_credit) > 0 ? number_format($total_credit, 2) : '' }}</td>
-                    </tr>
-                </table>
-
-
-
-
-
-            </div>
-
-
-        </div>
-        {{-- Signatories --}}
-        <table border="1" width="100%"
-            style="position:fixed; font-size:12px; text-align:center;  top: 175mm!important;">
-            <tr>
-                <th width="80mm">Prepared By</th>
-
-                <th width="80mm">Checked By</th>
-
-                <th width="80mm">Noted By</th>
-            </tr>
-            <tr>
-                <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                    {{ $signatories->rrfpreparedby }}
-                    </br>{{ $signatories->rrfpreparedbyposition }}
-                </td>
-                </td>
-
-                <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                    {{ $signatories->rrfcheckedby }}
-                    </br>{{ $signatories->rrfcheckedbyposition }}
-                </td>
-
-                <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                    {{ $signatories->rrfnotedby }}
-                    </br>{{ $signatories->rrfnotedbyposition }}
-                </td>
-            </tr>
-        </table>
-
+    <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
         @include('Finance.components.page-footer', [
             'footer_details' => [
                 'print_name' => 'Revolving Fund Voucher',
@@ -232,7 +49,226 @@
             ],
         ])
 
-    </page>
-</body>
+        <table style="font-size:12px; text-align:center;">
+            @php
+            $logo = 'eg_logo.png';
+               if (trim($header->company) == 'VENTURES') {
+            $logo = 'batven.png';
+        } elseif (trim($header->company) == 'CREMATORY') {
+            $logo = 'ecc.png';
+        } elseif (trim($header->company) == 'MORTUARY') {
+            $logo = 'chapels.png';
+        } elseif (trim($header->company) == 'KIA') {
+            $logo = 'plmi.png';
+        } elseif (trim($header->company) == 'GARDEN PAWS') {
+            $logo = 'pet.png';
+        }
+            @endphp
+            <tr>
+                <td colspan="6">
+                    <table style="font-size: 14px; width: 100%;">
+                        <td style="text-align: left; vertical-align: top; width: 70%;">
+                            <img src="{{ $logo }}" width="250" height="60" />
+                            <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF REVOLVING FUND VOUCHER</div>
+                            <div style="text-transform: uppercase;">
+                                {{ trim($header->branch_location) }}
+                            </div>
 
+                        </td>
+                     <td style="text-align: center; vertical-align: bottom; width: 30%;">
+                             <div>
+                                <b> NO. {{ trim($header->rrf_number) }}</b>
+                            </div>
+                        </td>
+                    </table>
+                </td>
+            </tr>
+
+            @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
+
+            {{-- data --}}
+            @php
+                $row_count = 0;
+                $total_vp = 0;
+            @endphp
+
+            @foreach ($body as $rfv_head)
+                @php
+                    $total_vp += floatval($rfv_head->rfvamount);
+                @endphp
+
+
+                @if (count($rfv_head->details) > 0)
+
+                    @php $row_count++; @endphp
+                    @if ($row_count > 0 && $row_count % 26 === 0)
+                        </table>
+
+                        <div style="page-break-after: always;"></div>
+                        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
+                            <table style="font-size:12px; text-align:center;">
+                                @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
+                    @endif
+                      <tr style="font-size: 12px; line-height: 1.2;">
+                        <td width="20mm" align="center">{{ $rfv_head->rfvnum }}</td>
+                        <td width="18mm" align="right" style="padding-right:2mm;">
+                            {{ number_format(floatval($rfv_head->rfvamount), 2) }}
+                        </td>
+                        <td width="48mm" align="left" style="padding-left:2mm;">
+                            {{ trim($rfv_head->payee) }}
+                        </td>
+                        <td width="118mm" align="left" style="padding-left:2mm;">
+                            {{ trim($rfv_head->remarks) }}
+                        </td>
+                        <td width="25mm" align="center">{{ $rfv_head->details[0]->acctcode }}</td>
+                        <td width="25mm" align="right" style="padding-right:2mm;">
+                            {{ number_format(floatval($rfv_head->details[0]->total), 2) }}
+                        </td>
+                    </tr>
+
+                    {{-- Remaining details (counted too) --}}
+                    @foreach ($rfv_head->details->skip(1) as $account)
+                        @php $row_count++; @endphp
+                        @if ($row_count > 0 && $row_count % 26 === 0)
+                            </table>
+
+                            <div style="page-break-after: always;"></div>
+                            <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
+                                <table style="font-size:12px; text-align:center;">
+                                    @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
+                        @endif
+                        <tr style="font-size: 12px; line-height: 1.2;">
+                            <td colspan="4"></td>
+                            <td width="25mm" align="center">{{ $account->acctcode }}</td>
+                            <td width="25mm" align="right" style="padding-right:2mm;">
+                                {{ number_format(floatval($account->total), 2) }}
+                            </td>
+                        </tr>
+                    @endforeach
+                @else
+                    @php $row_count++; @endphp
+                    @if ($row_count > 0 && $row_count % 26 === 0)
+                        </table>
+
+                        <div style="page-break-after: always;"></div>
+                        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
+                            <table style="font-size:12px; text-align:center;">
+                                @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
+                    @endif
+                    <tr style="font-size: 12px; line-height: 1.2;">
+                        <td width="18mm" align="right" style="padding-right:2mm;">
+                            {{ number_format(floatval($rfv_head->rfvamount), 2) }}
+                        </td>
+                        <td width="48mm" align="left" style="padding-left:2mm;">
+                            {{ trim($rfv_head->payee) }}
+                        </td>
+                        <td width="118mm" align="left" style="padding-left:2mm;">
+                            {{ trim($rfv_head->remarks) }}
+                        </td>
+                        <td width="25mm"></td>
+                        <td width="25mm"></td>
+                    </tr>
+                @endif
+            @endforeach
+        </table>
+
+        {{-- Summary Page --}}
+        <div style="page-break-after: always;"></div>
+        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
+            <table style="font-size:12px; text-align:center;">
+                <tr>
+                    <td colspan="4">
+                        <table style="font-size: 14px; width: 100%;">
+                            <td>
+                                <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF REVOLVING FUND VOUCHER (SUMMARY)</div>
+                            </td>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <th width="50mm">CODE</th>
+                    <th width="160mm">ACCOUNT NAME</th>
+                    <th width="25mm">DEBIT</th>
+                    <th width="25mm">CREDIT</th>
+                </tr>
+                @php
+                    $total_debit = 0;
+                    $total_credit = 0;
+                @endphp
+                @foreach ($final as $summary)
+                    <tr style="font-size: 12px; line-height: 1.2;">
+                        <td width="48mm" align="left" style="padding-left:2mm;">{{ $summary['acctcode'] }}</td>
+                        <td width="158mm" align="left" style="padding-left:2mm;">{{ $summary['acctname'] }}</td>
+                        <td width="23mm" align="right" style="padding-right:2mm;">
+                            {{ floatval($summary['debit']) > 0 ? number_format($summary['debit'], 2) : '' }}
+                        </td>
+                        <td width="23mm" align="right" style="padding-right:2mm;">
+                            {{ floatval($summary['credit']) > 0 ? number_format($summary['credit'], 2) : '' }}
+                        </td>
+                    </tr>
+                    @php
+                        $total_debit += floatval($summary['debit']);
+                        $total_credit += floatval($summary['credit']);
+                    @endphp
+                @endforeach
+
+                @php
+                    $total_credit += floatval($total_vp);
+                @endphp
+                <tr>
+                    <td width="48mm" align="left" style="padding-left:2mm;">200 100</td>
+                    <td width="158mm" align="left" style="padding-left:2mm;">VOUCHERS PAYABLE</td>
+                    <td width="23mm" align="right" style="padding-right:2mm;"> &nbsp;</td>
+                    <td width="23mm" align="right" style="padding-right:2mm;">
+                        {{ floatval($total_vp) > 0 ? number_format($total_vp, 2) : '' }}
+                    </td>
+                </tr>
+                <tr style="border-top:1px solid black;">
+                    <td width="48mm" align="left" style="padding-left:2mm;">&nbsp;</td>
+                    <td width="158mm" align="left" style="padding-left:2mm;">TOTAL</td>
+                    <td width="23mm" align="right" style="padding-right:2mm;">
+                        {{ floatval($total_debit) > 0 ? number_format($total_debit, 2) : '' }}
+                    </td>
+                    <td width="23mm" align="right" style="padding-right:2mm;">
+                        {{ floatval($total_credit) > 0 ? number_format($total_credit, 2) : '' }}
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    {{-- Signatories --}}
+    <table border="1" width="100%"
+           style="position:fixed; font-size:12px; text-align:center; top: 175mm!important;">
+        <tr>
+            <th width="80mm">Prepared By</th>
+            <th width="80mm">Checked By</th>
+            <th width="80mm">Noted By</th>
+        </tr>
+        <tr>
+            <td width="80mm" style="vertical-align: bottom; height:20mm;">
+                {{ $signatories->rrfpreparedby }}
+                </br>{{ $signatories->rrfpreparedbyposition }}
+            </td>
+            <td width="80mm" style="vertical-align: bottom; height:20mm;">
+                {{ $signatories->rrfcheckedby }}
+                </br>{{ $signatories->rrfcheckedbyposition }}
+            </td>
+            <td width="80mm" style="vertical-align: bottom; height:20mm;">
+                {{ $signatories->rrfnotedby }}
+                </br>{{ $signatories->rrfnotedbyposition }}
+            </td>
+        </tr>
+    </table>
+
+    @include('Finance.components.page-footer', [
+        'footer_details' => [
+            'print_name' => 'Revolving Fund Voucher',
+            'covered_period' => 'RFV # ' . trim($header->rrf_number),
+            'draft' => false,
+        ],
+    ])
+
+</page>
+</body>
 </html>
