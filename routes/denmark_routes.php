@@ -14,6 +14,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
+use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntry\MemoCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
@@ -204,5 +205,16 @@ Route::group(
                 );
             }
         );
+    }
+);
+
+// TODO:
+Route::group(
+    ['prefix' => '/debit-credit-memo'],
+    function () {
+        Route::post('/create', [MemoCtrl::class, 'create']);
+        Route::get('/{id}', [MemoCtrl::class, 'show']);
+        Route::put('/{id}', [MemoCtrl::class, 'update']);
+        Route::delete('/{id}', [MemoCtrl::class, 'destroy']);
     }
 );
