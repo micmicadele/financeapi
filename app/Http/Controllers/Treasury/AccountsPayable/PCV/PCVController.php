@@ -350,7 +350,7 @@ class PCVController extends Controller
 
         // Logic to print PCV
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PCV',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.PCV',
             ['header' => $head, 'body' => $pcvDetails, 'signatories' => $signatories]
         )->setPaper('letter', 'portrait');
 
@@ -417,7 +417,160 @@ class PCVController extends Controller
     }
 
     // PCV_POST.PHP IS UI, PCV_POST1.PHP --- PRINT
-    public function prePrint1($empid, $brcode, $pcvnumbers)
+    public function prePrint1($brcode, $empid, $pcvnumbers)
+    {
+        $rrfnumber = DB::table('TFINANCE.dbo.tpcvrrf')
+            ->where('rrfnumber', 'LIKE',   $empid . '%')
+            ->where('brcode', $brcode)
+            ->orderBy('rrfnumber', 'DESC')
+            ->first()->rrfnumber;
+
+        $pcvnums = is_array($pcvnumbers) ? $pcvnumbers : explode(',', $pcvnumbers);
+        $pcvfile = "rrfno_" . $rrfnumber . "_" . $brcode . ".pdf";
+
+        $head = (object) [];
+        $signatories = $this->pcvHelper->getRRFSignatories($brcode, $empid);
+
+        $branch_details = $this->libraries->getBranchDetails(trim($brcode));
+        $head->rrfnum = $rrfnumber;
+        $head->company = $branch_details->Company;
+        $head->branch = $branch_details;
+        $head->logo_size = $branch_details ? trim($branch_details->logo_size) : "";
+        $mydb = $branch_details ? strtoupper(trim($branch_details->mydb)) : "";
+
+        $rows = 0;
+
+        for ($i = 0; $i < count($pcvnums); $i++) {
+            if ($pcvnums[$i] != "") {
+                $rows += 1;
+                $pcvnum = intval($pcvnums[$i]);
+
+                $pcv_head = PCVHead::selectRaw(
+                    'pcvnum,
+                    pcvamount,
+                    RTRIM(payee) as payee,
+                    RTRIM(particular) as particular',
+                )
+                    ->where('brcode', $brcode)
+                    ->where('pcvnum', $pcvnum)
+                    ->first();
+
+
+                if (!empty($pcv_head)) {
+                    $pcvamt = round(floatval($pcv_head->pcvamount), 2);
+                    $payee1 = explode("|", trim($pcv_head->payee));
+                    $payee = $payee1[0];
+                    $particular = trim($pcv_head->particular);
+                    $posbracket = stripos($payee, "[");
+
+                    if ($posbracket > 0) {
+                        $payee = substr($payee, 0, $posbracket);
+                    }
+
+                    $pcv_head->pcvamount = $pcvamt;
+                    $pcv_head->particular = $particular;
+                    $pcv_head->payee = $payee;
+
+                    $pcv_head->details = PCVBody::select(
+                        'acctcode',
+                        DB::raw('SUM(credit) as credit'),
+                        DB::raw('SUM(debit) as debit'),
+                        DB::raw('SUM(debit) + SUM(credit) as total')
+                    )
+                        ->where('brcode', $brcode)
+                        ->where('pcvnum', $pcvnum)
+                        ->groupBy('acctcode')
+                        ->get();
+
+                    foreach ($pcv_head->details as $codes) {
+                        $acctcode = trim($codes->acctcode);
+
+                        $account_codes[$codes->acctcode][] = (object) [
+                            'credit' => $codes->credit,
+                            'debit' => $codes->debit,
+                        ];
+                    }
+
+                    $pcv_heads[] = $pcv_head;
+                }
+            }
+        }
+
+
+        // SUMMARY
+        $totaldebit = 0;
+        $totalcredit = 0;
+        $sumbody = [];
+
+        foreach ($account_codes as $key => $accounts) {
+            $acctcode = trim($key);
+
+            $tCashAcct = DB::table('TFINANCE.dbo.tCashAccts')
+                ->where('acctcode', $acctcode)
+                ->where('brcode', $brcode)
+                ->first();
+
+            if (empty($tCashAcct)) {
+                $acctname = DB::table("$mydb.dbo.lbCoA")
+                    ->where('acctcode', $acctcode)
+                    ->value('acctname');
+                $acctname = !$acctname ? "NOT DEFINED" : trim($acctname);
+                $totals = PCVHead::leftJoin('tpcvbody', function ($join) {
+                    $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                        ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+                })
+                    ->where('tpcvhead.brcode', $brcode)
+                    ->whereIn('tpcvhead.pcvnum', $pcvnums) // $pcvlist should be an array of pcvnum values
+                    ->where('acctcode', $acctcode)
+                    ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
+                    ->first();
+
+                if (empty($totals)) {
+                    $debit = 0;
+                    $credit = 0;
+                } else {
+                    if (empty($totals->sumdebit)) {
+                        $debit = 0;
+                    } else {
+                        $debit = round(floatval($totals->sumdebit), 2);
+                    }
+                    if (empty($totals->sumcredit)) {
+                        $credit = 0;
+                    } else {
+                        $credit = round(floatval($totals->sumcredit), 2);
+                    }
+                }
+
+                $totaldebit += $debit;
+                $totalcredit += $credit;
+                $cdebit = $debit == 0 ? 0 : floatval($debit);
+                $ccredit = $credit == 0 ? 0 : floatval($credit);
+
+                $sumbody[] = [
+                    'acctcode' => $acctcode,
+                    'acctname' => $acctname ?? 'NOT DEFINED',
+                    'debit' => $cdebit,
+                    'credit' => $ccredit
+                ];
+            }
+        }
+
+        // return [$pcv_head, $sumbody];
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.Pre-Post',
+            [
+                'header' => $head,
+                'body' => $pcv_heads,
+                'final' => $sumbody,
+                'signatories' => $signatories,
+            ]
+        )->setPaper('letter', 'landscape');
+
+        return $pdf->stream($pcvfile);
+    }
+
+    public function prePrint12($brcode, $empid, $pcvnumbers)
     {
         $rrfnumber = DB::table('TFINANCE.dbo.tpcvrrf')
             ->where('rrfnumber', 'LIKE',   $empid . '%')
@@ -586,7 +739,7 @@ class PCVController extends Controller
         // return count($acctcodes) + 1;
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.Pre-post',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.Pre-Post1',
             [
                 'header' => $head,
                 'mytable' => $mytable,
@@ -632,7 +785,7 @@ class PCVController extends Controller
         }
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.Multi-PCV',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.Multi-PCV',
             ['pcv_datas' => $head]
         )->setPaper('legal', 'portrait');
 
@@ -1040,7 +1193,7 @@ class PCVController extends Controller
         $header = [];
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PCV',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.PCV',
             ['header' => $header, 'body' => $disbody, 'summary' => $sumbody, 'signatories' => $signatories]
         )->setPaper('letter', 'portrait');
 
@@ -1490,7 +1643,7 @@ class PCVController extends Controller
 
         // Logic to print PCV
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PCV',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.PCV',
             ['header' => $head, 'body' => $disbody, 'sumbody' => $sumbody, 'signatories' => $signatories]
         )->setPaper('letter', 'portrait');
 
@@ -1723,7 +1876,7 @@ class PCVController extends Controller
 
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PCV',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.PCV',
             ['header' => $head, 'sumbody' => $sumbody, 'signatories' => $signatories]
         )->setPaper('letter', 'portrait');
 
