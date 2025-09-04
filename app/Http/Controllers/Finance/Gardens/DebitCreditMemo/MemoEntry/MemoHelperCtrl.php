@@ -29,17 +29,46 @@ class MemoHelperCtrl extends Controller
             ->get();
     }
 
-    public function getEmpDetails($empid): mixed
+    public function getEmpDetails($empid)
     {
         return Employee::select('empid', 'wname', 'Division', 'Department')
             ->where('empid', $empid)
             ->first();
     }
 
-    public function getDivision($division): mixed
+    public function getDivision($division)
     {
         return LBBranch::select('BrCode', 'BrLoc', 'Company')
             ->where('Division', 'like', '%' . $division . '%')
             ->first();
+    }
+
+    public function getBranchDetails($brcode)
+    {
+        return LBBranch::select('BrCode', 'BrLoc', 'Company', 'Division', 'Department')
+            ->where('BrCode', $brcode)
+            ->first();
+    }
+
+    // dmcm_getadvances
+    public function getEmployeeAdvances($empid)
+    {
+        $advances = DB::table('PIS.dbo.tAdvances')
+            ->select('AdvNumber', 'advdesc', 'advdate')
+            ->where('empid', $empid)
+            ->where('done', 0)
+            ->orderBy('advdesc')
+            ->get();
+
+        return $advances;
+    }
+
+    public function getEmployeesWithDMCM()
+    {
+        return DMCMHead::select('empid', 'name')
+            ->where('status', '<=', '1')
+            ->orderBy('empid')
+            ->distinct()
+            ->get();
     }
 }

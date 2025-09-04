@@ -10,6 +10,7 @@ use App\Models\Finance\DMCMHead;
 use App\Models\Finance\DMCMLedger;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -407,5 +408,137 @@ class MemoCtrl extends Controller
                     ]);
             }
         }
+    }
+
+    public function cancel($dmcmnum)
+    {
+        $result = DMCMHead::leftJoin('tDmCmBody', function ($join) {
+            $join->on('tDmCmHead.BrCode', '=', 'tDmCmBody.BrCode')
+                ->on('tDmCmHead.dmcm_no', '=', 'tDmCmBody.dmcm_no');
+        })
+            ->where('tDmCmHead.dmcm_no', $dmcmnum)
+            ->first();
+
+        if (!$result) {
+            return response()->json(['message' => 'Record not found!']);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            DMCMHead::where('dmcm_no', $dmcmnum)
+                ->update(['status' => 2]);
+
+            DB::table('PIS.dbo.tAdvances')
+                ->where('refno', $dmcmnum)
+                ->update(['done' => 1]);
+
+            DB::commit();
+            return response()->json(['message' => 'Record cancelled successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()]);
+        }
+    }
+
+    public function print($brcode, $empid, $dmcmnum)
+    {
+        set_time_limit(0);
+        $rundate = date("m/d/Y");
+        $dmfile = "DM" . $dmcmnum . "_" . $rundate . ".pdf";
+        $rowcnt = 0;
+        $pdf_name = 'dmcm_print_' . $brcode . '_' . $dmcmnum . ".pdf";
+
+        $dmcm_head = DMCMHead::select('*')
+            ->where('dmcm_no', $dmcmnum)
+            ->first();
+
+        $brcode = trim($dmcm_head['brcode']);
+        $PayCoBrcode = trim($dmcm_head['PayCoBrcode']);
+        $TransDate = date("m/d/Y", strtotime($dmcm_head['TransDate']));
+        $FirstDueDate = date("m/d/Y", strtotime($dmcm_head['FirstDueDate']));
+        $memoType = trim(strtoupper($dmcm_head['memoType']));
+        $empname = trim(strtoupper($dmcm_head['name']));
+        $empid = trim($dmcm_head['empid']);
+        $division = trim($dmcm_head['division']);
+        $department = trim($dmcm_head['department']);
+        $reference = trim($dmcm_head['reference']);
+        $remarks = trim($dmcm_head['remarks']);
+        $sd = intval($dmcm_head['sd']);
+        $advnumber = trim($dmcm_head['AdvNumber']);
+        $monthly_due = floatval($dmcm_head['monthly_due']);
+        $signatories = trim($dmcm_head['signatories']);
+        $arr1 = explode("^", trim($dmcm_head['signatories']));
+        $status = intval($dmcm_head['status']);
+
+        if ($status == 2) {
+            $dsp_message = "CANCELLED";
+        } else {
+            $dsp_message = "";
+        }
+
+        if ($signatories) {
+            $x = 0;
+            while ($x < 3) {
+                $signGet = $arr1[$x];
+                $sign_details = $this->helper->getEmpDetails($signGet);
+
+                if ($x == 0) {
+                    $sign1 = trim(strtoupper($sign_details['wname']));
+                }
+                if ($x == 1) {
+                    $sign2 = trim(strtoupper($sign_details['wname']));
+                }
+                if ($x == 2) {
+                    $sign3 = trim(strtoupper($sign_details['wname']));
+                }
+                $x++;
+            }
+        }
+
+        if ($PayCoBrcode == "") $PayCoBrcode = $brcode;
+
+        $branch = $this->helper->getBranchDetails($brcode);
+
+        $dmcm_body = DMCMBody::select('*')
+            ->where('dmcm_no', $dmcmnum)
+            ->first();
+
+        $body = [];
+
+        foreach ($dmcm_body as $data) {
+            $rowcnt = $rowcnt + 1;
+
+            $arrParticular =  explode(" | ", trim($data['particulars']));
+            $myparticular = trim($arrParticular[1]);
+            if ($memoType == "DEBIT") {
+                $myamount = round(floatval($data['debit']), 2);
+            }
+            if ($memoType == "CREDIT") {
+                $myamount = round(floatval($data['credit']), 2);
+            }
+
+            $body[] = [
+                'advnumber' => $advnumber,
+                'particular' => $myparticular,
+                'monthly_due' => floatval($monthly_due),
+                'amount' => floatval($myamount),
+            ];
+        }
+
+        $dmcm_head->branch = $branch;
+
+        $signatory = [
+            'sign1' => $sign1,
+            'sign2' => $sign2,
+            'sign3' => $sign3
+        ];
+
+        $pdf = Pdf::loadView(
+            'Treasury.DMCM.PrintingForms.dmcm-print',
+            ['header' => $dmcm_head, 'body' => $body, 'signatories' => $signatory]
+        )->setPaper('letter', 'landscape');
+
+        return $pdf->stream($pdf_name);
     }
 }
