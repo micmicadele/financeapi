@@ -355,7 +355,7 @@ class PCVController extends Controller
 
         // Logic to print PCV
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.PCV',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pcv-print',
             ['header' => $head, 'body' => $pcvDetails, 'signatories' => $signatories]
         )->setPaper('letter', 'portrait');
 
@@ -532,7 +532,7 @@ class PCVController extends Controller
         }
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.Pre-Post',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pre-post',
             [
                 'header' => $head,
                 'body' => $body,
@@ -638,7 +638,7 @@ class PCVController extends Controller
                         $acctkey = array_search($acctcode, $mytable[0]);
 
                         $oldval = round(floatval(str_replace(",", "", $mytable[$rows][$acctkey])), 2);
-                        $mytable[$rows][$acctkey] = number_format($amount + $oldval, 2);
+                        $mytable[$rows][$acctkey] = floatval($amount + $oldval, 2);
                         $mytable[1000][$acctkey] = round(floatval($mytable[1000][$acctkey]), 2) + $amount;
                     }
 
@@ -648,7 +648,7 @@ class PCVController extends Controller
                     $mytable[1000][1] = $pcvtotal;
                     $mytable[1000][0] = "TOTAL";
                     $mytable[$rows][0] = $pcvnum;
-                    $mytable[$rows][1] = number_format($pcvamt, 2);
+                    $mytable[$rows][1] = floatval($pcvamt, 2);
                     $mytable[$rows][2] = $payee;
                     $mytable[$rows][3] = $particular;
                 }
@@ -676,7 +676,7 @@ class PCVController extends Controller
         }
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.Pre-Post1',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pre-post1',
             [
                 'header' => $head,
                 'mytable' => $mytable,
@@ -767,21 +767,8 @@ class PCVController extends Controller
                         ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
                         ->first();
 
-                    if (empty($pcv)) {
-                        $debit = 0;
-                        $credit = 0;
-                    } else {
-                        if (empty($pcv->sumdebit)) {
-                            $debit = 0;
-                        } else {
-                            $debit = round(floatval($pcv->sumdebit), 2);
-                        }
-                        if (empty($pcv->sumcredit)) {
-                            $credit = 0;
-                        } else {
-                            $credit = round(floatval($pcv->sumcredit), 2);
-                        }
-                    }
+                    $debit = !empty($pcv) && !empty($pcv->sumdebit) ? round(floatval($pcv->sumdebit), 2) : 0;
+                    $credit = !empty($pcv) && !empty($pcv->sumcredit) ? round(floatval($pcv->sumcredit), 2) : 0;
 
                     $totaldr += $debit;
                     $totalcr += $credit;
@@ -835,6 +822,7 @@ class PCVController extends Controller
     public function printHeadOffice($brcode, $rrfnumber)
     {
         set_time_limit(0);
+
         $temp_rrfnumber = $rrfnumber;
 
         try {
@@ -917,13 +905,6 @@ class PCVController extends Controller
 
                     $pcvtotal += $pcvamt;
 
-                    $disbody[] = [
-                        'pcvnum' => $pcvnum,
-                        'pcvamt' => $pcvamt,
-                        'particular' => $particular,
-                        'payee' => $payee,
-                    ];
-
                     $sum_pcvbody = PCVBody::select(
                         'acctcode',
                         DB::raw('SUM(debit) as dr'),
@@ -937,55 +918,37 @@ class PCVController extends Controller
                     if (!empty($sum_pcvbody)) {
                         $sub_debit = 0;
                         $sub_credit = 0;
-                        $ctr = 0;
+                        $arr_acctcode = [];
+                        $arr_debit = [];
+                        $arr_credit = [];
 
                         foreach ($sum_pcvbody as $data) {
                             $acctcode = trim($data->acctcode);
                             $debit = round(floatval($data->dr), 2);
                             $credit = round(floatval($data->cr), 2);
-                            $amtchk = $debit + $credit;
                             $sub_debit += $debit;
                             $sub_credit += $credit;
 
-                            if ($debit > 0) {
-                                $debit = number_format($debit, 2);
-                            } else {
-                                $debit = '';
-                            }
-                            if ($credit > 0) {
-                                $credit = number_format($credit, 2);
-                            } else {
-                                $credit = '';
-                            }
+                            $debit = $debit > 0 ? floatval($debit) : 0;
+                            $credit = $credit > 0 ? floatval($credit) : 0;
 
-                            if ($amtchk > 0) {
-                                if ($ctr <= 0) {
-                                    $disbody[] = [
-                                        'acctcode' => $acctcode,
-                                        'debit' => $debit,
-                                        'credit' => $credit,
-                                    ];
-                                } else {
-                                    $disbody[] = [
-                                        'pcvnum' => '',
-                                        'pcvamt' => '',
-                                        'particular' => '',
-                                        'payee' => '',
-                                        'acctcode' => $acctcode,
-                                        'debit' => $debit,
-                                        'credit' => $credit,
-                                    ];
-                                }
-                            }
-
-                            $ctr++;
+                            array_push($arr_acctcode,  $acctcode ?? "");
+                            array_push($arr_debit,  $debit ?? 0);
+                            array_push($arr_credit,  $credit ?? 0);
                         }
                     }
+
+                    $disbody[] = [
+                        'pcvnum' => $pcvnum,
+                        'pcvamt' => $pcvamt,
+                        'particular' => $particular,
+                        'payee' => $payee,
+                        'acctcode' => $arr_acctcode,
+                        'debit' => $arr_debit,
+                        'credit' => $arr_credit,
+                    ];
                 }
             }
-
-            return $disbody;
-
 
             // SUMMARY
             $acctcodes = PCVHead::select('acctcode')
@@ -1012,7 +975,8 @@ class PCVController extends Controller
                 foreach ($acctcodes as $data) {
                     $acctcode = trim($data->acctcode);
 
-                    $cash_accounts = CashAccounts::where('acctcode', $acctcode)
+                    $cash_accounts = DB::table('TFINANCE.dbo.tCashAccts')
+                        ->where('acctcode', $acctcode)
                         ->where('brcode', $brcode)
                         ->get();
 
@@ -1032,26 +996,13 @@ class PCVController extends Controller
                             ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
                             ->first();
 
-                        if (empty($sum_pcvhead)) {
-                            $debit = 0;
-                            $credit = 0;
-                        } else {
-                            if (empty($sum_pcvhead->sumdebit)) {
-                                $debit = 0;
-                            } else {
-                                $debit = round(floatval($sum_pcvhead->sumdebit), 2);
-                            }
-                            if (empty($sum_pcvhead->sumcredit)) {
-                                $credit = 0;
-                            } else {
-                                $credit = round(floatval($sum_pcvhead->sumcredit), 2);
-                            }
-                        }
+                        $debit = !empty($sum_pcvhead) && !empty($sum_pcvhead->sumdebit) ? round(floatval($sum_pcvhead->sumdebit), 2) : 0;
+                        $credit = !empty($sum_pcvhead) && !empty($sum_pcvhead->sumcredit) ? round(floatval($sum_pcvhead->sumcredit), 2) : 0;
 
                         $totaldebit += $debit;
                         $totalcredit += $credit;
-                        $cdebit = $debit == 0 ? "" : number_format($debit, 2);
-                        $ccredit = $credit == 0 ? "" : number_format($credit, 2);
+                        $cdebit = $debit == 0 ? 0 : floatval($debit);
+                        $ccredit = $credit == 0 ? 0 : floatval($credit);
 
                         if ($sumrowcnt == 1) {
                             $sumbody[] = [
@@ -1081,8 +1032,8 @@ class PCVController extends Controller
                 }
 
                 $cash1 = $totaldebit - $totalcredit;
-                $ccredit = $cash1 == 0 ? "" : number_format($cash1, 2);
-                $ctotaldebit = $totaldebit == 0 ? "" : number_format($totaldebit, 2);
+                $ccredit = $cash1 == 0 ? 0 : floatval($cash1);
+                $ctotaldebit = $totaldebit == 0 ? 0 : floatval($totaldebit);
 
                 array_push($sumbody, [
                     'acctcode' => $vpcode,
@@ -1092,12 +1043,18 @@ class PCVController extends Controller
                 ]);
             }
 
-            $header = [];
+            $header = [
+                'branch_details' => $branch_details,
+                'rrfnum' => $new_rrf,
+                'period_covered' => date('F d, Y'),
+            ];
+
+            // return $disbody;
 
             $pdf = Pdf::loadView(
-                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.PCV',
+                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
                 ['header' => $header, 'body' => $disbody, 'summary' => $sumbody, 'signatories' => $signatories]
-            )->setPaper('letter', 'portrait');
+            )->setPaper('a4', 'landscape');
 
             return $pdf->stream($pcvfile);
         } catch (\Exception $e) {
@@ -1387,16 +1344,8 @@ class PCVController extends Controller
                         $sub_debit += $debit;
                         $sub_credit += $credit;
 
-                        if ($debit > 0) {
-                            $debit = number_format($debit, 2);
-                        } else {
-                            $debit = '';
-                        }
-                        if ($credit > 0) {
-                            $credit = number_format($credit, 2);
-                        } else {
-                            $credit = '';
-                        }
+                        $debit = $debit > 0 ? floatval($debit) : '';
+                        $credit = $credit > 0 ? floatval($credit) : '';
 
                         if ($amtchk > 0) {
                             if ($ctr <= 0) {
@@ -1466,8 +1415,8 @@ class PCVController extends Controller
 
                 $totaldebit += $debit;
                 $totalcredit += $credit;
-                $cdebit = $debit == 0 ? "" : number_format($debit, 2);
-                $ccredit = $credit == 0 ? "" : number_format($credit, 2);
+                $cdebit = $debit == 0 ? 0 : floatval($debit);
+                $ccredit = $credit == 0 ? 0 : floatval($credit);
 
                 if ($sumrowcnt == 1) {
                     $sumbody[] = [
@@ -1492,8 +1441,8 @@ class PCVController extends Controller
         }
 
         $cash1 = $totaldebit - $totalcredit;
-        $ccredit = $cash1 == 0 ? "" : number_format($cash1, 2);
-        $ctotaldebit = $totaldebit == 0 ? "" : number_format($totaldebit, 2);
+        $ccredit = $cash1 == 0 ? 0 : floatval($cash1);
+        $ctotaldebit = $totaldebit == 0 ? 0 : floatval($totaldebit);
 
         // To RFV
         if ($company == 'CREMATORY') {
@@ -1524,7 +1473,7 @@ class PCVController extends Controller
 
         // Logic to print PCV
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.PCV',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pcv-print',
             ['header' => $head, 'body' => $disbody, 'sumbody' => $sumbody, 'signatories' => $signatories]
         )->setPaper('letter', 'portrait');
 
@@ -1620,7 +1569,10 @@ class PCVController extends Controller
             if (!empty($sumtotal)) {
                 $sub_debit = 0;
                 $sub_credit = 0;
-                $ctr = 0;
+
+                $arr_acctcode = array();
+                $arr_debit = array();
+                $arr_credit = array();
 
                 foreach ($sumtotal as $item) {
                     $acctcode = trim($item->acctcode);
@@ -1630,37 +1582,12 @@ class PCVController extends Controller
                     $sub_debit += $debit;
                     $sub_credit += $credit;
 
-                    if ($debit > 0) {
-                        $debit = number_format($debit, 2);
-                    } else {
-                        $debit = '';
-                    }
-                    if ($credit > 0) {
-                        $credit = number_format($credit, 2);
-                    } else {
-                        $credit = '';
-                    }
-                    if ($amtchk > 0) {
-                        if ($ctr <= 0) {
-                            $disbody[] = [
-                                'acctcode' => $acctcode,
-                                'debit' => $debit,
-                                'credit' => $credit
-                            ];
-                        }
+                    $debit = $debit > 0 ? floatval($debit) : '';
+                    $credit = $credit > 0 ? floatval($credit) : '';
 
-                        $disbody[] = [
-                            'pcvnum' => '',
-                            'pcvamt' => '',
-                            'payee' => '',
-                            'particular' => '',
-                            'acctcode' => $acctcode,
-                            'debit' => $debit,
-                            'credit' => $credit
-                        ];
-
-                        $ctr++;
-                    }
+                    array_push($arr_acctcode,  $acctcode);
+                    array_push($arr_debit,  $debit);
+                    array_push($arr_credit,  $credit);
                 }
             }
         }
@@ -1706,8 +1633,8 @@ class PCVController extends Controller
 
             $totaldebit += floatval($item['debit']);
             $totalcredit += floatval($item['credit']);
-            $cdebit = $debit == 0 ? "" : number_format($debit, 2);
-            $ccredit = $credit == 0 ? "" : number_format($credit, 2);
+            $cdebit = $debit == 0 ? 0 : floatval($debit);
+            $ccredit = $credit == 0 ? 0 : floatval($credit);
 
             $sumbody[] = [
                 'acctcode' => $acctcode,
@@ -1720,8 +1647,8 @@ class PCVController extends Controller
         }
 
         $cash1 = $totaldebit - $totalcredit;
-        $ccredit = $cash1 == 0 ? "" : number_format($cash1, 2);
-        $ctotaldebit = $totaldebit == 0 ? "" : number_format($totaldebit, 2);
+        $ccredit = $cash1 == 0 ? 0 : floatval($cash1);
+        $ctotaldebit = $totaldebit == 0 ? 0 : floatval($totaldebit);
 
         $sumbody[] = [
             'acctcode' => $vpcode,
@@ -1750,7 +1677,7 @@ class PCVController extends Controller
 
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.PCV',
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pcv-print',
             ['header' => $head, 'sumbody' => $sumbody, 'signatories' => $signatories]
         )->setPaper('letter', 'portrait');
 
