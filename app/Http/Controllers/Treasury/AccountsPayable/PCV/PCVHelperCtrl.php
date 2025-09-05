@@ -65,11 +65,7 @@ class PCVHelperCtrl extends Controller
 
 
             foreach ($new_data as $key => &$data) {
-                $emp_details = Employee::where('wname', 'LIKE', '%' . $data['name'] . '%')->first();
-                $middle_initial = $emp_details ? $this->getInitial($emp_details->Mname) : '';
-                $data['wname'] = !empty($emp_details)
-                    ? trim($emp_details->Fname . ' ' . $middle_initial . ' ' . $emp_details->Lname . ($emp_details->Suffix ? ' ' . $emp_details->Suffix : ''))
-                    : $data['name'];
+                $data['wname'] = $this->getEmployeeName((string) $data['name'])->empname;
             }
 
             $signatories['preparedBy']['name'] = $new_data['prepared']['wname'];
@@ -127,14 +123,8 @@ class PCVHelperCtrl extends Controller
             ];
 
             foreach ($new_data as $key => &$data) {
-                $emp_details = Employee::where('wname', 'LIKE', '%' . $data['name'] . '%')->first();
-                $middle_initial = $emp_details ? $this->getInitial($emp_details->Mname) : '';
-                $data['wname'] = !empty($emp_details)
-                    ? trim($emp_details->Fname . ' ' . $middle_initial . ' ' . $emp_details->Lname . ($emp_details->Suffix ? ' ' . $emp_details->Suffix : ''))
-                    : $data['name'];
-                $data['position'] = !empty($emp_details)
-                    ? trim($emp_details->Positn)
-                    : '';
+                $data['wname'] = $this->getEmployeeName((string) $data['name'])->empname;
+                $data['position'] = $this->getEmployeeName((string) $data['name'])->position;
             }
 
             $signatories['preparedBy']['name'] = $new_data['prepared']['wname'];
@@ -163,37 +153,6 @@ class PCVHelperCtrl extends Controller
     {
         $cashAccounts = LBCashAccounts::select('acctcode', 'company')->get();
         return response()->json($cashAccounts);
-    }
-
-    public function getCOAList($BrCode)
-    {
-        $branchDetails = LBBranch::select('Company')
-            ->where('BrCode', trim($BrCode))
-            ->first();
-
-        if (empty($branchDetails)) {
-            return response()->json([]);
-        }
-
-        $data = CentralCOA::selectRaw("RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname")
-            ->where('eg_group', '=', trim($branchDetails->Company) == 'EGMPC' ? 'GARDENS' : trim($branchDetails->Company))
-            ->orderBy('acctcode', 'asc')
-            ->get();
-
-        return response()->json($data);
-    }
-
-
-    public function getIAPSBranches($empid)
-    {
-        $branches = IAPSUser::selectRaw('RTRIM(brcode) as brcode, RTRIM(brloc) as brloc')
-            ->where('brcode', '<>', '001')
-            ->where('empid', $empid)
-            ->orderBy('brloc')
-            ->orderBy('company')
-            ->get();
-
-        return $branches;
     }
 
     public function getEmployees()
@@ -314,22 +273,75 @@ class PCVHelperCtrl extends Controller
         return LBBranch::find($br_code);
     }
 
-    public function getATC($tin)
+    public function getRRFDetails($brcode, $temp_rrfnumber, $signatories)
     {
-        $atc_details = TaxPayers::select('RegName', 'atc_code')
-            ->where('TIN', $tin)
+        $rrf_details = DB::table('TFINANCE.dbo.tpcvrrf')
+            ->where('brcode', $brcode)
+            ->where('rrfnumber', $temp_rrfnumber)
             ->first();
 
-        $atc_codes = [];
+        $signatories['sign1'] = $rrf_details ? strtoupper(trim($rrf_details->preparedby)) : "";
+        $signatories['sign2'] = $rrf_details ? strtoupper(trim($rrf_details->checkedby)) : "";
+        $signatories['sign3'] = $rrf_details ? strtoupper(trim($rrf_details->notedby)) : "";
+    }
 
-        if ($atc_details && !empty($atc_details->atc_code)) {
-            $codes = explode(',', $atc_details->atc_code);
-            foreach ($codes as $code) {
-                $atc_codes[] = ['atc_code' => trim($code)];
-            }
+    public function identifyCodeByCompany($company, &$vpcode = null, &$rfvcode = null)
+    {
+        // default
+        $rfvcode = "100 100-02-54";
+        $vpcode = "200 100";
+
+        if ($company == "MORTUARY") {
+            $rfvcode = "100 100-02-03";
+            $vpcode = "200 100";
+        } elseif ($company == "VENTURES") {
+            $rfvcode = "100 100-02-01";
+            $vpcode = "200 200";
+        } elseif ($company == "KIA") {
+            $rfvcode = "100 100-02-02";
+            $vpcode = "200 200";
         }
 
-        return $atc_codes;
+        return [$rfvcode, $vpcode];
+    }
+
+    public function getInitial($word)
+    {
+        if (empty($word)) {
+            return '';
+        }
+
+        $word = trim($word);
+        // Only get the first character, uppercase, and add a dot if not empty
+        $initial = strtoupper(mb_substr($word, 0, 1));
+        return $initial ? $initial . '.' : '';
+    }
+
+    public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb = null)
+    {
+        $acctcodes = PCVHead::leftJoin('tpcvbody', function ($join) {
+            $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+        })
+            ->where('tpcvhead.posted', 0)
+            ->where('tpcvhead.cancelled', 0)
+            ->where('tpcvhead.brcode', $brcode)
+            ->where('tpcvhead.rrfnum', $tmprrfnumber);
+
+        if ($type == 1) {
+            $acctcodes = $acctcodes->whereNotIn('acctcode', function ($query) {
+                $query->select('acctcode')->from('lbcashaccts');
+            });
+        } else {
+            $acctcodes = $acctcodes->whereNotIn('acctcode', function ($query) use ($mydb, $brcode) {
+                $query->select('acctcode')->from("$mydb.dbo.tCashAccts")->where('brcode', $brcode);
+            });
+        }
+
+        $acctcodes = $acctcodes->distinct()
+            ->pluck('acctcode');
+
+        return $acctcodes;
     }
 
     public function getRate($atc, $tin)
@@ -381,15 +393,115 @@ class PCVHelperCtrl extends Controller
         }
     }
 
-    public function getInitial($word)
+    public function getATC($tin)
     {
-        if (empty($word)) {
-            return '';
+        $atc_details = TaxPayers::select('RegName', 'atc_code')
+            ->where('TIN', $tin)
+            ->first();
+
+        $atc_codes = [];
+
+        if ($atc_details && !empty($atc_details->atc_code)) {
+            $codes = explode(',', $atc_details->atc_code);
+            foreach ($codes as $code) {
+                $atc_codes[] = ['atc_code' => trim($code)];
+            }
         }
 
-        $word = trim($word);
-        // Only get the first character, uppercase, and add a dot if not empty
-        $initial = strtoupper(mb_substr($word, 0, 1));
-        return $initial ? $initial . '.' : '';
+        return $atc_codes;
+    }
+
+    public function getIAPSBranches($empid)
+    {
+        $branches = IAPSUser::selectRaw('RTRIM(brcode) as brcode, RTRIM(brloc) as brloc')
+            ->where('brcode', '<>', '001')
+            ->where('empid', $empid)
+            ->orderBy('brloc')
+            ->orderBy('company')
+            ->get();
+
+        return $branches;
+    }
+
+
+    public function getCOAList($BrCode)
+    {
+        $branchDetails = LBBranch::select('Company')
+            ->where('BrCode', trim($BrCode))
+            ->first();
+
+        if (empty($branchDetails)) {
+            return response()->json([]);
+        }
+
+        $data = CentralCOA::selectRaw("RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname")
+            ->where('eg_group', '=', trim($branchDetails->Company) == 'EGMPC' ? 'GARDENS' : trim($branchDetails->Company))
+            ->orderBy('acctcode', 'asc')
+            ->get();
+
+        return response()->json($data);
+    }
+
+    public function getNextSeries($brcode)
+    {
+        $max = PCVHead::where('brcode', $brcode)
+            ->where('rrfnum', '<', 9999999)
+            ->max('rrfnum');
+
+        if (empty($max)) $rrfnumber = 1;
+        else  $rrfnumber = intval($max) + 1;
+
+        return $rrfnumber;
+    }
+
+    public function getPCVBodyTotal($type, $brcode, $id, $acctcode, &$sumbody)
+    {
+        $totals = PCVHead::leftJoin('tpcvbody', function ($join) {
+            $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+        })
+            ->where('tpcvhead.brcode', $brcode)
+            ->where('acctcode', $acctcode)
+            ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit');
+
+        if ($type == 'pcv') {
+            $totals = $totals->whereIn('tpcvhead.pcvnum', $id);
+        } else {
+            $totals = $totals->whereIn('tpcvhead.rrfnum', $id);
+        }
+
+        $totals = $totals->first();
+
+        $debit = isset($totals->sumdebit) ? round(floatval($totals->sumdebit), 2) : 0;
+        $credit = isset($totals->sumcredit) ? round(floatval($totals->sumcredit), 2) : 0;
+
+        $cdebit = $debit == 0 ? 0 : floatval($debit);
+        $ccredit = $credit == 0 ? 0 : floatval($credit);
+
+        $sumbody[] = [
+            'acctcode' => $acctcode,
+            'acctname' => $acctname ?? 'NOT DEFINED',
+            'debit' => $cdebit,
+            'credit' => $ccredit
+        ];
+    }
+
+    public function getEmployeeName($param)
+    {
+        $emp_details = Employee::selectRaw("
+                CONCAT(RTRIM(fname), ' ', LEFT(mname, 1), '. ', RTRIM(lname), ' ', ISNULL(suffix, '')) as empname,
+                empid,
+                positn
+            ");
+
+        if (is_string($param)) {
+            $emp_details = $emp_details->where('wname', 'LIKE', '%' . $param . '%');
+        } else {
+            $emp_details = $emp_details->where('empid', $param);
+        }
+
+        $emp_details = $emp_details->first();
+
+        return $emp_details;
     }
 }
