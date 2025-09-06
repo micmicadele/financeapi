@@ -696,7 +696,7 @@ class PCVController extends Controller
         $brcode = $request->brcode;
         $encoded =  $request->EmpId . " [" . date('m/d/Y H:i') . "]";
 
-        $empname = $this->pcvHelper->getEmployeeName($request->EmpId)->empname;
+        $empname = $this->pcvHelper->getEmployeeName((int) $request->EmpId)->empname;
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
 
         $company = $branch_details->company ?? "";
@@ -819,7 +819,7 @@ class PCVController extends Controller
     }
 
     // PCV_POST_HO.PHP --- PRINT
-    public function printHeadOffice($brcode, $rrfnumber)
+    public function printHeadOffice($brcode, $rrfnumber, $dvnumber)
     {
         set_time_limit(0);
 
@@ -984,7 +984,7 @@ class PCVController extends Controller
                         $account = PCVBody::where('acctcode', $acctcode)
                             ->orderBy('pcvnum', 'desc')
                             ->first();
-                        $acctname = $account ? "" : trim($account->acctname);
+                        $acctname = !$account ? "" : trim($account->acctname);
 
                         $sum_pcvhead = PCVHead::leftJoin('tpcvbody', function ($join) {
                             $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
@@ -1044,6 +1044,10 @@ class PCVController extends Controller
             }
 
             $header = [
+                'dvnumber' => $dvnumber,
+                'draft' => '',
+                'print_name' => 'REPLENISHMENT OF PETTY CASH FUND',
+                'covered_period' => '',
                 'branch_details' => $branch_details,
                 'rrfnum' => $new_rrf,
                 'period_covered' => date('F d, Y'),
@@ -1076,7 +1080,7 @@ class PCVController extends Controller
         // default
         $this->pcvHelper->identifyCodeByCompany($company, $vpcode, $rfvcode);
 
-        $empname = $this->pcvHelper->getEmployeeName($request->EmpId)->empname;
+        $empname = $this->pcvHelper->getEmployeeName((int) $request->EmpId)->empname;
 
         try {
             DB::beginTransaction();
@@ -1140,8 +1144,6 @@ class PCVController extends Controller
                 else $newrfv = intval($maxnum) + 1;
             }
 
-
-
             if ($newrfv > 0) {
                 // INSERTION
                 RFVHead::create([
@@ -1171,27 +1173,23 @@ class PCVController extends Controller
 
                         $debit = $credit = 0;
 
-                        $totals = (object) [];
+                        $totals = PCVHead::leftJoin('tpcvbody', function ($join) {
+                            $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                                ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+                        })
+                            ->where('tpcvhead.brcode', $brcode)
+                            ->where('acctcode', $acctcode)
+                            ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
+                            ->whereIn('tpcvhead.rrfnum', $tmprrfnumber)
+                            ->first();
 
-                        $this->pcvHelper->getPCVBodyTotal('rrf', $brcode, $tmprrfnumber, $acctcode, $totals);
-
-                        if (!empty($totals)) {
-                            if (empty($totals->sumdebit)) {
-                                $debit = 0;
-                            } else {
-                                $debit = round(floatval($totals->sumdebit), 2);
-                            }
-                            if (empty($totals->sumcredit)) {
-                                $credit = 0;
-                            } else {
-                                $credit = round(floatval($totals->sumcredit), 2);
-                            }
-                        }
+                        $debit = !empty($totals->sumdebit) ? round(floatval($totals->sumdebit), 2) : 0;
+                        $credit = !empty($totals->sumcredit) ? round(floatval($totals->sumcredit), 2) : 0;
 
                         $totaldr += $debit;
                         $totalcr += $credit;
 
-                        //
+                        // add rfv body
                         RFVBody::create([
                             'rfvnum'    => $newrfv,
                             'acctcode'  => $acctcode,

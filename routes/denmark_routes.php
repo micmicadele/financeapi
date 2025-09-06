@@ -69,7 +69,7 @@ Route::group(
                         Route::get('/pre-print1/brcode-{brcode}/empid-{empid}/pcv-numbers:{pcvnumbers}', [PCVController::class, 'prePrint1']);
                         // POST RRF
                         // ref: PCV_POST_HO.PHP AND PCV_POST2.PHP
-                        Route::get('/print-ho/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'printHeadOffice']);
+                        Route::get('/print-ho/brcode-{brcode}/rrfnumber-{rrfnumber}/dvnumber-{dvnumber}', [PCVController::class, 'printHeadOffice']);
                         Route::get('/print-2/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'print2']);
                         // PRINT RRF
                         // ref: PCV_PRINT3.PHP

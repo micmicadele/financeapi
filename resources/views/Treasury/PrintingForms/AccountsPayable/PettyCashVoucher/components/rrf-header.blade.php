@@ -4,7 +4,7 @@
           style="position:absolute; width:15mm; height:8mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
       </div>
       <div
-          style="text-align:left; position:absolute; width:265mm; height:8mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:20px;">
+          style="text-align:left; position:absolute; width:269mm; height:8mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:20px;">
           &nbsp;&nbsp;&nbsp;<b>REPLENISHMENT OF PETTY CASH FUND</b>
       </div>
       <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:8mm;">
@@ -30,14 +30,14 @@
           </div>
       </div>
 
-      <div style="position:absolute; width:255mm; left:0mm; top:30mm; height:7mm; font-size:11px;">
+      <div style="position:absolute; width:100%; left:0mm; top:30mm; height:7mm; font-size:11px;">
 
           <table border="1" style='border:1px solid black; font-size:12px; font-weight:600;'>
               <tr style='background-color:#9E9E9E; color:#000; font-size:15px; font-weight:800; text-align:center;'>
                   <td width=60>PCV#</td>
                   <td width=80>AMOUNT</td>
-                  <td width=100>PAYEE</td>
-                  <td width=250>PARTICULARS</td>
+                  <td width=140>PAYEE</td>
+                  <td width=230>PARTICULARS</td>
                   <td width=120>ACCOUNT CODE</td>
                   <td width=80>DEBIT</td>
                   <td width=80>CREDIT</td>
