@@ -60,7 +60,7 @@
         ])
 
         <table
-            style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:24mm; border-collapse: collapse;">
+            style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:22mm; border-collapse: collapse;">
             <style>
                 .cell-padding {
                     padding-left: 6px;
@@ -70,12 +70,12 @@
 
             @foreach ($body as $item)
                 <tr>
-                    <td width="50" class="cell-padding" style="text-align:center;">{{ $item['pcvnum'] }}</td>
-                    <td width="75" class="cell-padding" style="text-align:right;">
+                    <td width="43" class="cell-padding" style="text-align:center;">{{ $item['pcvnum'] }}</td>
+                    <td width="63" class="cell-padding" style="text-align:right;">
                         {{ number_format($item['pcvamt'], 2) }}</td>
-                    <td width="130" class="cell-padding" style="text-align:left;">{{ $item['payee'] }}</td>
-                    <td width="225" class="cell-padding" style="text-align:left;">{{ $item['particular'] }}</td>
-                    <td width="115" class="cell-padding" style="text-align:left;">
+                    <td width="132" class="cell-padding" style="text-align:left;">{{ $item['payee'] }}</td>
+                    <td width="212" class="cell-padding" style="text-align:left;">{{ $item['particular'] }}</td>
+                    <td width="102" class="cell-padding" style="text-align:left;">
                         @foreach ($item['acctcode'] as $acctcode)
                             {{ $acctcode }}<br>
                             @php
@@ -83,7 +83,7 @@
                             @endphp
                         @endforeach
                     </td>
-                    <td width="70" class="cell-padding" style="text-align:right;">
+                    <td width="60" class="cell-padding" style="text-align:right;">
                         @foreach ($item['debit'] as $debit)
                             {{ number_format($debit, 2) }}<br>
                             @php
@@ -91,7 +91,7 @@
                             @endphp
                         @endforeach
                     </td>
-                    <td width="70" class="cell-padding" style="text-align:right;">
+                    <td width="60" class="cell-padding" style="text-align:right;">
                         @foreach ($item['credit'] as $credit)
                             {{ number_format($credit, 2) }}<br>
                             @php
@@ -136,7 +136,7 @@
                 style="position:absolute; width:15mm; height:8mm; left:0mm; top:0mm; border:solid 0px #A7A7A7; background:#A7A7A7; font-size:20px;">
             </div>
             <div
-                style="text-align:left; position:absolute; width:269mm; height:8mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:20px;">
+                style="text-align:left; position:absolute; width:253mm; height:8mm; left:16mm; top:0mm; border:solid 0px #E3E3E3; background:#E3E3E3; font-size:20px;">
                 &nbsp;&nbsp;&nbsp;<b>REPLENISHMENT OF PETTY CASH FUND</b>
             </div>
             <div style="position:absolute; width:80mm; height:12mm; left:2mm; top:8mm;">
@@ -167,8 +167,8 @@
         </header>
 
 
-        <table border="1" style="position:relative; border:1px solid black; font-size:12px; top:65px;">
-            <tr style="background-color:#9E9E9E; color:#000; font-size:15px; font-weight:800; text-align:center;">
+        <table style="position:relative; font-size:12px; top:65px;">
+            <tr style="background-color:#9E9E9E; color:#000; font-size:12px; font-weight:800; text-align:center;">
                 <td style="padding: 0 10px">ACCOUNT CODE</td>
                 <td style="padding: 0 10px">ACCOUNT NAME</td>
                 <td style="padding: 0 10px">DEBIT</td>
@@ -191,7 +191,7 @@
                 </tr>
             @endforeach
 
-            <tr style="font-weight: bold;">
+            <tr style="font-weight: bold; border-top: 1px solid black;">
                 <td></td>
                 <td>TOTAL</td>
                 <td align="right">{{ number_format($sum_debit, 2) }}</td>
@@ -199,7 +199,9 @@
             </tr>
 
             <tr>
-                <td colspan="4"> <b>DV No. {{ $header['dvnumber'] }}</b></td>
+                <td colspan="4" style="border-top: 3px double black; font-weight: bold;">
+                    <b>{{ $header['type'] }}</b>
+                </td>
             </tr>
         </table>
 
@@ -231,21 +233,21 @@
 
             <tr style="font-style: italic; font-size: 10px; text-align: center;">
                 <td style="width: 23%; border-top:0.5px solid black;">
-                    {{ $signatories['preparedBy']['name'] ?? '' }}
+                    {{ $signatories['sign1'] ?? '' }}
                     <br />
-                    {{ $signatories['preparedBy']['position'] ?? '' }}
+                    {{-- {{ $signatories['preparedBy']['position'] ?? '' }} --}}
                 </td>
                 <td></td>
                 <td style="width: 23%; border-top:0.5px solid black;">
-                    {{ $signatories['checkedBy']['name'] ?? '' }}
+                    {{ $signatories['sign2'] ?? '' }}
                     <br />
-                    {{ $signatories['checkedBy']['position'] ?? '' }}
+                    {{-- {{ $signatories['checkedBy']['position'] ?? '' }} --}}
                 </td>
                 <td></td>
                 <td style="width: 23%; border-top:0.5px solid black;">
-                    {{ $signatories['approvedBy']['name'] ?? '' }}
+                    {{ $signatories['sign3'] ?? '' }}
                     <br />
-                    {{ $signatories['approvedBy']['position'] ?? '' }}
+                    {{-- {{ $signatories['approvedBy']['position'] ?? '' }} --}}
                 </td>
                 <td></td>
             </tr>

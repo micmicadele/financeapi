@@ -273,16 +273,16 @@ class PCVHelperCtrl extends Controller
         return LBBranch::find($br_code);
     }
 
-    public function getRRFDetails($brcode, $temp_rrfnumber, $signatories)
+    public function getRRFDetails($brcode, $temp_rrfnumber, &$signatories)
     {
         $rrf_details = DB::table('TFINANCE.dbo.tpcvrrf')
-            ->where('brcode', $brcode)
             ->where('rrfnumber', $temp_rrfnumber)
+            ->where('brcode', $brcode)
             ->first();
 
-        $signatories['sign1'] = $rrf_details ? strtoupper(trim($rrf_details->preparedby)) : "";
-        $signatories['sign2'] = $rrf_details ? strtoupper(trim($rrf_details->checkedby)) : "";
-        $signatories['sign3'] = $rrf_details ? strtoupper(trim($rrf_details->notedby)) : "";
+        $signatories['sign1'] = str_replace('ï¿½', 'Ñ', $rrf_details->preparedby ?? "");
+        $signatories['sign2'] = str_replace('ï¿½', 'Ñ', $rrf_details->checkedby ?? "");
+        $signatories['sign3'] = str_replace('ï¿½', 'Ñ', $rrf_details->notedby ?? "");
     }
 
     public function identifyCodeByCompany($company, &$vpcode = null, &$rfvcode = null)
@@ -454,7 +454,7 @@ class PCVHelperCtrl extends Controller
         return $rrfnumber;
     }
 
-    public function getPCVBodyTotal($type, $brcode, $id, $acctcode, &$sumbody)
+    public function getPCVBodyTotal($type, $brcode, $id, $acctcode, $acctname, &$sumbody, &$totaldebit = 0, &$totalcredit = 0)
     {
         $totals = PCVHead::leftJoin('tpcvbody', function ($join) {
             $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
@@ -467,7 +467,7 @@ class PCVHelperCtrl extends Controller
         if ($type == 'pcv') {
             $totals = $totals->whereIn('tpcvhead.pcvnum', $id);
         } else {
-            $totals = $totals->whereIn('tpcvhead.rrfnum', $id);
+            $totals = $totals->where('tpcvhead.rrfnum', $id);
         }
 
         $totals = $totals->first();
@@ -478,9 +478,12 @@ class PCVHelperCtrl extends Controller
         $cdebit = $debit == 0 ? 0 : floatval($debit);
         $ccredit = $credit == 0 ? 0 : floatval($credit);
 
+        $totaldebit += $debit;
+        $totalcredit += $credit;
+
         $sumbody[] = [
             'acctcode' => $acctcode,
-            'acctname' => $acctname ?? 'NOT DEFINED',
+            'acctname' => $acctname,
             'debit' => $cdebit,
             'credit' => $ccredit
         ];
