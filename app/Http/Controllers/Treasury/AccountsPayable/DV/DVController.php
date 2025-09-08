@@ -338,7 +338,7 @@ class DVController extends Controller
             return response()->json(['message' => 'DV Head not found.'], 404);
         }
 
-        // $body = DV
+        $body = '';
 
         return response()->json($head, 200);
     }
@@ -384,7 +384,7 @@ class DVController extends Controller
             'dvnumber' => str_pad(intval($dv->dvnumber), 8, "0", STR_PAD_LEFT),
             'dateprinted' => trim($dv->dateprinted),
             'dvdate' => date('Y', strtotime($dv->dvdate)) <= 1970 ? '' : date("d-M Y", strtotime($dv->dvdate)),
-            'duedate' => date('Y', strtotime($dv->duedate)) <= 1970 ? '' : date('d-M Y', strtotime($dv->duedate)),
+            'duedate' =>  date('Y', strtotime($dv->duedate)) <= 1970 ? '' : date('d-M Y', strtotime($dv->duedate)),
             'terms' => trim($dv->terms),
             'company' => trim($dv->company),
             'branchName' => trim($dv->BrLoc),
@@ -691,10 +691,8 @@ class DVController extends Controller
                 ->where('acctcode', '=', $acct_to_use);
         }
 
-        if (
-            count($query->groupBy('tin', 'details', 'atc_code')
-                ->get()) > 0 && $request->brcode == '011' && $certNum != ''
-        ) {
+        if (count($query->groupBy('tin', 'details', 'atc_code')
+            ->get()) > 0 && $request->brcode == '011' && $certNum != '') {
             $query = CertificationAcctEntry::selectRaw(
                 "
                 sum(gross) as gross,
