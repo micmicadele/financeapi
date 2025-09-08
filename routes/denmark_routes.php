@@ -14,6 +14,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
+use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntry\MemoCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
@@ -65,10 +66,10 @@ Route::group(
                         Route::get('/print-pcv/brcode-{BrCode}/pcvnum-{pcvNumber}', [PCVController::class, 'printPCV']);
                         // PRE-POST
                         // ref: PCV_Post.php and PCV_Post1.php
-                        Route::get('/pre-print1/empid-{empid}/brcode-{brcode}/pcv-numbers:{pcvnumbers}', [PCVController::class, 'prePrint1']);
+                        Route::get('/pre-print1/brcode-{brcode}/empid-{empid}/pcv-numbers:{pcvnumbers}', [PCVController::class, 'prePrint1']);
                         // POST RRF
                         // ref: PCV_POST_HO.PHP AND PCV_POST2.PHP
-                        Route::get('/print-ho/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'printHeadOffice']);
+                        Route::get('/print-ho/brcode-{brcode}/rrfnumber-{rrfnumber}/dvnumber-{dvnumber}', [PCVController::class, 'printHeadOffice']);
                         Route::get('/print-2/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'print2']);
                         // PRINT RRF
                         // ref: PCV_PRINT3.PHP
@@ -204,5 +205,16 @@ Route::group(
                 );
             }
         );
+    }
+);
+
+// TODO:
+Route::group(
+    ['prefix' => '/debit-credit-memo'],
+    function () {
+        Route::post('/create', [MemoCtrl::class, 'create']);
+        Route::get('/{id}', [MemoCtrl::class, 'show']);
+        Route::put('/{id}', [MemoCtrl::class, 'update']);
+        Route::delete('/{id}', [MemoCtrl::class, 'destroy']);
     }
 );
