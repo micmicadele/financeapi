@@ -30,7 +30,8 @@ Route::group(
         Route::group(
             ['prefix' => '/petty-cash-voucher'],
             function () {
-                Route::get('/brcode-{brcode}/month-{month}/year-{year}', [PCVController::class, 'index']);
+                Route::get('/', [PCVController::class, 'index']);
+                Route::get('/brcode-{brcode}/month-{month}/year-{year}', [PCVController::class, 'pcvByBranchMonthYear']);
                 Route::post('/filter-dashboard', [PCVController::class, 'filterDashboard']);
 
                 // utilities
@@ -55,8 +56,8 @@ Route::group(
                     function () {
                         Route::get('/pcv-number/brcode-{BrCode}', [PCVController::class, 'create']);
                         Route::post('save', [PCVController::class, 'savePCV']);
-                        Route::get('/edit/pcvnum-{pcvnum}', [PCVController::class, 'edit']);
-                        Route::patch('/update/pcvnum-{pcvnum}', [PCVController::class, 'update']);
+                        Route::get('/edit/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'edit']);
+                        Route::patch('/update/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'update']);
                         Route::post('pre-post1', [PCVController::class, 'prePost1']);
                         Route::post('post-ho', [PCVController::class, 'postHeadOffice']);
                         Route::post('post-2', [PCVController::class, 'post2']);
