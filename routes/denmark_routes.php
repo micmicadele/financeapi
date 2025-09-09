@@ -94,6 +94,20 @@ Route::group(
                 );
 
                 Route::group(
+                    ['prefix' => '/utilities'],
+                    function () {
+                        Route::get('/next-dv-number/{brcode}', [DVController::class, 'getDVNumber']);
+                        Route::get('/cash-accounts/{company}', [DVController::class, 'getCashAccounts']);
+                        Route::get('/branch-details/{brcode}', [DVController::class, 'fetchBranchDetails']);
+                        Route::get('/taxpayer-details/{tin}', [DVController::class, 'fetchTaxPayerDetails']);
+                        Route::get('/all-series/{empid}', [DVController::class, 'getAllSeries']);
+                        Route::get('/accounts/{brcode}', [DVController::class, 'getAccounts']);
+                        Route::get('/coa-list/{brcode}', [DVController::class, 'getCOAList']);
+                        Route::get('/tax-payers', [DVController::class, 'getTaxPayers']);
+                    }
+                );
+
+                Route::group(
                     ['prefix' => '/transactions'],
                     function () {
                         Route::post('/fetch-dv-details', [DVController::class, 'getDVDetails']);
