@@ -19,7 +19,6 @@ Route::group(
         Route::get('/menu/{system}', [UsersController::class, "getMenu"]);
         Route::get('/menu-access/{empid}/{system}', [UsersController::class, "getMenuAccess"]);
         Route::get('/{id}', [UsersController::class, 'getUserInfo']);
-
         Route::post('/menu', [UsersController::class, "saveUserMenu"]);
     }
 );
