@@ -8,6 +8,7 @@ use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Models\Finance\DVBodyDetail;
 use App\Models\Finance\DVHead;
+use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
 use App\Models\Treasury\DvCheckTransmit;
@@ -69,6 +70,72 @@ class CheckPrepController extends Controller
         return response()->json(DVCheckData::where([["checknumber", $request->checknumber], ["bank", $request->bank], ["accountnumber", $request->accountnumber]])->first());
     }
 
+    public function getDvDetails($brcode, $dvnumber)
+    {
+        $branch = LBBranch::select("company")->where("brcode", $brcode)->first();
+        $paid = DVCheckData::where("brcode", $brcode)->where("dvnumber", $dvnumber)->where("checkstatus", "<", 3)->sum("checkamount");
+        $paid = $paid ? floatval($paid) : 0.00;
+
+        $dv = DVHead::selectRaw("tDvHead.dvdate, tDvHead.payee, tDvBody.acctcode, tDvBody.credit")
+            ->leftJoin("tDvBody", function ($query) {
+                $query->on("tDvHead.dvnumber", "=", "tDvBody.dvnumber")
+                    ->on("tDvHead.brcode", "=", "tDvBody.brcode");
+            })
+            ->where("tDvHead.brcode", $brcode)
+            ->where("tDvHead.dvnumber", $dvnumber)
+            ->where("tDvHead.cancelled", 0)
+            ->where("tDvBody.credit", ">", 0)
+            ->get();
+
+        $payee = "";
+        $dvamt = $balance = 0;
+        $company = $branch->company;
+        foreach ($dv as $info) {
+            $payee = $info->payee;
+
+            $acctcode = trim($info->acctcode);
+            $acde = explode("-", $acctcode);
+
+            if ($company == "egmpc") {
+                if ($acde[0] == "100 100" || $acde[0] == "200 100") {
+                    if ($acctcode != "100 100-02-54") {
+                        $dvamt += round(floatval($info->credit), 2);
+                    }
+                }
+            }
+            if ($company == "crematory" || $company == "garden paws") {
+                if ($acde[0] == "100 100" || $acde[0] == "200 200") {
+                    if ($acctcode != "100 100-02-54") {
+                        $dvamt += round(floatval($info->credit), 2);
+                    }
+                }
+            }
+            if ($company == "mortuary") {
+                if ($acde[0] == "100 100" || $acde[0] == "200 100") {
+                    if ($acctcode != "100 100-01-05") {
+                        $dvamt += round(floatval($info->credit), 2);
+                    }
+                }
+            }
+            if ($company == "ventures") {
+                if ($acde[0] == "100 100" || $acde[0] == "200 200") {
+                    if ($acctcode != "100 100-02-01" && $acctcode != "100 100-02-02") {
+                        $dvamt += round(floatval($info->credit), 2);
+                    }
+                }
+            }
+            if ($company == "kia") {
+                if ($acde[0] == "100 100" || $acde[0] == "200 200") {
+                    if ($acctcode != "100 100-02-01") {
+                        $dvamt += round(floatval($info->credit), 2);
+                    }
+                }
+            }
+            $balance = $dvamt - $paid;
+        }
+        return response()->json(["payee" => $payee, "paidamount" => $paid, "dvamount" => $dvamt, "checkamount" => $balance]);
+    }
+
     // Will check if checknumber has been previously used for other or selected DV
     public function checkForm(Request $request)
     {
@@ -86,28 +153,30 @@ class CheckPrepController extends Controller
     {
         try {
             DB::connection("tfinance")->transaction(function () use ($request) {
-                DVCheckData::updateOrCreate(
-                    ["brcode" => $request->brcode, "dvnumber" => $request->dvnumber, "checkstatus" => 5],
-                    [...$request->all(), "checkstatus" => 0, "remarks" => $request->empid . " [" . date('m-d-Y H:i:s') . "]"]
-                );
+                foreach ($request->dvchck as $dv) {
+                    DVCheckData::updateOrCreate(
+                        ["brcode" => $request->brcode, "dvnumber" => $dv['dvnumber'], "checkstatus" => 5],
+                        [...$request->all(), "checkstatus" => 0, "remarks" => $request->empid . " [" . date('m-d-Y H:i:s') . "]"]
+                    );
 
-                CheckBook::where("brcode", $request->brcode)
-                    ->where("acctnum", $request->accountnumber)
-                    ->update(["LastChkNum" => $request->checknumber]);
+                    CheckBook::where("brcode", $request->brcode)
+                        ->where("acctnum", $request->acctnum)
+                        ->update(["LastChkNum" => $dv['checknumber']]);
 
-                $dvbody = DVBodyDetail::where("dvnumber", $request->dvnumber)->where("brcode", $request->brcode)->first();
-                if ($dvbody) {
-                    $initial_query = DVBodyDetail::where("dvnumber", $request->dvnumber)->where("tin", $request->tin)->where("acctcode", "02111");
-                    $detail = (clone $initial_query)->first();
-                    (clone $initial_query)->update([
-                        "amtpaid" => floatval($detail) + $detail->amtpaid,
-                        "checknumber" => $request->checknumber
-                    ]);
+                    $dvbody = DVBodyDetail::where("dvnumber", $dv['dvnumber'])->where("brcode", $request->brcode)->first();
+                    if ($dvbody) {
+                        $initial_query = DVBodyDetail::where("dvnumber", $dv['dvnumber'])->where("tin", $request->tin)->where("acctcode", "02111");
+                        $detail = (clone $initial_query)->first();
+                        (clone $initial_query)->update([
+                            "amtpaid" => floatval($detail) + $detail->amtpaid,
+                            "checknumber" => $dv['checknumber']
+                        ]);
+                    }
+
+                    DVHead::where("brcode", $request->brcode)
+                        ->where("dvnumber", $dv['dvnumber'])
+                        ->update(["posted" => 1]);
                 }
-
-                DVHead::where("brcode", $request->brcode)
-                    ->where("dvnumber", $request->dvnumber)
-                    ->update(["posted" => 1]);
             });
 
             return response()->json(["message" => "Check preparation save successfully!", 'status' => 201]);
@@ -121,7 +190,7 @@ class CheckPrepController extends Controller
         try {
             DB::connection("tfinance")->transaction(function () use ($request) {
                 $library = new LibrariesCtrl;
-                foreach ($request->dvchck as $dv) {
+                foreach ($request->dv as $dv) {
                     $branch = $library->getBranchDetails($dv["brcode"]);
                     DvCheckTransmit::create($dv + ["tfor" => $request->Signatory, "company" => $branch->company, "dvno" => $dv["dvnumber"], "chkno" => $dv["checknumber"], "chkamt" => $dv["checkamount"]]);
 
