@@ -36,7 +36,25 @@ class RFVController extends Controller
         $this->dateHelper = new DateHelperCtrl();
         $this->dvHelper = new DVHelperCtrl();
     }
-
+    public function searchRFV($empid, $rfvnum)
+    {
+        $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient')
+            ->where('rfvnum', $rfvnum)
+            ->whereIn('brcode', $hoacct)
+            ->orderBy('rfvdate', 'desc')
+            ->limit(200)
+            ->get()
+            ->map(function ($item) {
+                $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                return $item;
+            });
+    }
+    public function latestRFV($brcode)
+    {
+        $maxRfvNum = RFVHead::where('brcode', $brcode)->max('rfvnum');
+        return $maxRfvNum;
+    }
     public function getBankDetials($brCode)
     {
         $bankDetails = CheckBook::where('brcode', $brCode)
@@ -253,6 +271,14 @@ class RFVController extends Controller
             ->whereDate('rfvdate', $rfvDate)
             ->where('brcode', $brCode)
             ->first();
+        $bankName = $RFVDetails->bankname;
+
+        $checkBookCode = CheckBook::where('BankName', $bankName)
+            ->distinct()
+            ->pluck('BrCode')
+            ->first();
+
+        $checkBookName = $this->libraries->getBranchDetails(trim($checkBookCode));
 
         if (!$RFVDetails) {
             return response()->json([
@@ -268,6 +294,8 @@ class RFVController extends Controller
         if ($RFVDetails) {
             $RFVDetails->vatable = (int) $RFVDetails->vatable;
             $RFVDetails->Accounts = $rfvBody;
+            $RFVDetails->chkbookcode = $checkBookCode;
+            $RFVDetails->chkbookname = $checkBookName->BrLoc;
         }
 
         return response()->json($RFVDetails);
@@ -466,7 +494,7 @@ class RFVController extends Controller
         $dateFrom = $request->input('dateFrom');
         $dateTo = $request->input('dateTo');
         $empid = $request->input('empid');
-
+        $dateNow = Carbon::now()->format('Y-m-d');
 
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
@@ -474,6 +502,7 @@ class RFVController extends Controller
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
 
             return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient')
+                ->whereDate('rfvdate', $dateNow)
                 ->whereIn('brcode', $hoacct)
                 ->orderBy('rfvdate', 'desc')
                 ->limit(200)
