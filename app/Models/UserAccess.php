@@ -16,8 +16,12 @@ class UserAccess extends Model
     protected $fillable = [
         'emp_id',
         'menu_id',
+        'program',
+        'company',
+        'brcodes',
         'access_level',
         'modified_by',
+
     ];
 
     public $timestamps = true;

@@ -15,6 +15,7 @@ use App\Models\Users;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class UsersController extends Controller
 {
@@ -22,7 +23,6 @@ class UsersController extends Controller
     {
         return response()->json(Users::orderBy("first_name")->get());
     }
-
 
     public function getMenu($system)
     {
@@ -178,42 +178,60 @@ class UsersController extends Controller
             'branches' => 'required',
         ]);
 
-        UserAccess::updateOrCreate(
-            ['emp_id' => $request->Employee],
-            [
-                'menu_id' => $request->codes,
-                'access_level' => $request?->user_access,
-                'modified_by' => $request->modified_by,
-            ]
-        );
+        try {
+            DB::beginTransaction('tfinance');
 
-        $users_info = Employee::select('tEmployee.Fname', 'tEmployee.Mname', 'tEmployee.Lname', 'tEmployee.Suffix', 'lbBranch.BrCode')
-            ->leftJoin('lbBranch', 'tEmployee.Division', '=', 'lbBranch.BrLoc')
-            ->where('tEmployee.EmpID', '=', $request->Employee)
-            ->first();
+            UserAccess::updateOrCreate(
+                ['emp_id' => $request->Employee],
+                [
+                    'menu_id' => $request->codes,
+                    'access_level' => $request?->user_access,
+                    'program' => $request->program,
+                    'company' => $request->company,
+                    'brcodes' => implode(',', $request?->branches),
+                    'modified_by' => $request->modified_by,
+                ]
+            );
 
-        Users::updateOrCreate(
-            ['EmpId' => $request->Employee],
-            [
-                'brcode' => $users_info?->BrCode,
-                'first_name' => $users_info?->Fname,
-                'middle_name' => $users_info?->Mname,
-                'last_name' => $users_info?->Lname,
-                'suffix' => $users_info?->Suffix,
-                'role' => 'finance',
-                'status' => 1
-            ]
-        );
+            $users_info = Employee::select('tEmployee.Fname', 'tEmployee.Mname', 'tEmployee.Lname', 'tEmployee.Suffix', 'lbBranch.BrCode')
+                ->leftJoin('lbBranch', 'tEmployee.Division', '=', 'lbBranch.BrLoc')
+                ->where('tEmployee.EmpID', '=', $request->Employee)
+                ->first();
 
-        HoAcct::where('empid', '=', $request->Employee)->delete();
+            if (empty($users_info)) {
+                return response()->json(['message' => 'Employee ID not found. Please try again, and if issue persists please contact the system administrator.'], 400);
+            }
 
-        foreach ($request->branches as $branch) {
-            HoAcct::create([
-                'empid' => $request->Employee,
-                'brcode' => $branch,
-                'brname' => $this->getBranchName($branch),
-                'remarks' => date('Y-m-d H:i:s'),
-            ]);
+            Users::updateOrCreate(
+                ['EmpId' => $request->Employee],
+                [
+                    'brcode' => $users_info?->BrCode,
+                    'first_name' => $users_info?->Fname,
+                    'middle_name' => $users_info?->Mname,
+                    'last_name' => $users_info?->Lname,
+                    'suffix' => $users_info?->Suffix,
+                    'role' => $request->program,
+                    'status' => 1
+                ]
+            );
+
+            if ($request?->program != 'treasury') {
+                HoAcct::where('empid', '=', $request->Employee)->delete();
+
+                foreach ($request->branches as $branch) {
+                    HoAcct::create([
+                        'empid' => $request->Employee,
+                        'brcode' => $branch,
+                        'brname' => $this->getBranchName($branch),
+                        'remarks' => date('Y-m-d H:i:s'),
+                    ]);
+                }
+            }
+
+            DB::commit('tfinance');
+        } catch (Exception $e) {
+            DB::rollBack('tfinance');
+            return response()->json(['message' => 'An error occurred while updating user access.', 'error' => $e->getMessage()], 500);
         }
 
         return response()->json(['message' => 'You have successfully updated this user`s access.'], 200);
@@ -232,12 +250,46 @@ class UsersController extends Controller
         return '';
     }
 
-
-    public function UACShow(string $empid)
+    public function getBranchTreasury($empid)
     {
+        $data = [];
+
+        $menu = UserAccess::select('*')
+            ->where('emp_id', '=', $empid)
+            ->where('program', '=', 'treasury')
+            ->where('company', '=', 'EGMPC')
+            ->first();
+
+        if (!empty($menu)) {
+            $data = $menu?->brcodes != '' ? explode(',', $menu->brcodes) : [];
+        }
+
+        return response()->json($data);
+    }
+
+    public function UACShow(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'empid' => 'required',
+            'program' => 'required',
+        ], [
+            'empid.required' => 'Employee ID is required',
+            'program.required' => 'Program is required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json([
+                'errors' => $validation->errors()->first(),
+            ], 400);
+        }
+
         $array = array();
 
-        $menu = UserAccess::select('*')->where('emp_id', '=', $empid)->first();
+        $menu = UserAccess::select('*')
+            ->where('emp_id', '=', $request->empid)
+            ->where('program', '=', $request->program)
+            ->where('company', '=', $request->company)
+            ->first();
 
         if (!empty($menu)) {
             $codes = explode(",", $menu->menu_id);
