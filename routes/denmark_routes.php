@@ -83,9 +83,25 @@ Route::group(
         Route::group(
             ['prefix' => '/disbursement-voucher'],
             function () {
-                Route::post('/2307-print', [DVController::class, 'print2307']);
-                Route::post('/dv-print', [DVController::class, 'printDV']);
-                Route::post('/dv-detailed-print', [DVController::class, 'printDetailedDV']);
+
+                Route::group(
+                    ['prefix' => '/reports'],
+                    function () {
+                        Route::post('/dv-detailed-print', [DVController::class, 'printDetailedDV']);
+                        Route::post('/2307-print', [DVController::class, 'print2307']);
+                        Route::post('/dv-print', [DVController::class, 'printDV']);
+                    }
+                );
+
+                Route::group(
+                    ['prefix' => '/transactions'],
+                    function () {
+                        Route::post('/fetch-dv-details', [DVController::class, 'getDVDetails']);
+                        Route::post('/cancel-dv', [DVController::class, 'cancelDV']);
+                        Route::post('/fetch-dv', [DVController::class, 'getAllDV']);
+                        Route::post('/save-dv', [DVController::class, 'saveDVDetails']);
+                    }
+                );
             }
         );
 
