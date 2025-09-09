@@ -179,7 +179,7 @@ class UsersController extends Controller
         ]);
 
         try {
-            DB::beginTransaction('tfinance');
+            DB::connection('tfinance')->beginTransaction();
 
             UserAccess::updateOrCreate(
                 ['emp_id' => $request->Employee],
@@ -215,22 +215,22 @@ class UsersController extends Controller
                 ]
             );
 
-            if ($request?->program != 'treasury') {
-                HoAcct::where('empid', '=', $request->Employee)->delete();
+            HoAcct::where('empid', '=', $request->Employee)
+                ->whereNotIn('brcode', $request->branches)
+                ->delete();
 
-                foreach ($request->branches as $branch) {
-                    HoAcct::create([
-                        'empid' => $request->Employee,
-                        'brcode' => $branch,
-                        'brname' => $this->getBranchName($branch),
-                        'remarks' => date('Y-m-d H:i:s'),
-                    ]);
-                }
+            foreach ($request->branches as $branch) {
+                HoAcct::create([
+                    'empid' => $request->Employee,
+                    'brcode' => $branch,
+                    'brname' => $this->getBranchName($branch),
+                    'remarks' => date('Y-m-d H:i:s'),
+                ]);
             }
 
-            DB::commit('tfinance');
+            DB::connection('tfinance')->commit();
         } catch (Exception $e) {
-            DB::rollBack('tfinance');
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'An error occurred while updating user access.', 'error' => $e->getMessage()], 500);
         }
 
@@ -248,23 +248,6 @@ class UsersController extends Controller
         }
 
         return '';
-    }
-
-    public function getBranchTreasury($empid)
-    {
-        $data = [];
-
-        $menu = UserAccess::select('*')
-            ->where('emp_id', '=', $empid)
-            ->where('program', '=', 'treasury')
-            ->where('company', '=', 'EGMPC')
-            ->first();
-
-        if (!empty($menu)) {
-            $data = $menu?->brcodes != '' ? explode(',', $menu->brcodes) : [];
-        }
-
-        return response()->json($data);
     }
 
     public function UACShow(Request $request)

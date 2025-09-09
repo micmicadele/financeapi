@@ -10,7 +10,6 @@ Route::group(
     ['prefix' => 'menu'],
     function () {
         Route::get('/branch-access/{EmpID}/{company}', [UsersController::class, 'getAccountantAccess']);
-        Route::get('/branches-treasury/{EmpID}', [UsersController::class, 'getBranchTreasury']);
         Route::post('/user', [UsersController::class, 'UACShow']);
         Route::post('/user/save', [UsersController::class, 'saveMenu']);
     }
