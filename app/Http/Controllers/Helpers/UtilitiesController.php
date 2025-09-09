@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Helpers;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use NumberToWords\NumberToWords;
 
 class UtilitiesController extends Controller
 {
@@ -109,5 +110,18 @@ class UtilitiesController extends Controller
             $str = str_replace($obj, $replace[$index], $str);
         }
         return $str;
+    }
+
+    public function convertNumberToCurrency($num)
+    {
+        $wholenum = "";
+
+        // -- This allows function to convert also decimal point
+        if (str_contains($num, '.')) {
+            $split = explode(".", $num);
+            $wholenum = NumberToWords::transformNumber('en', $split[0]) . ' pesos and ' . NumberToWords::transformNumber('en', $split[1]) . ' centavos';
+        }
+
+        return $wholenum ?? NumberToWords::transformNumber('en', $num) . ' pesos';
     }
 }
