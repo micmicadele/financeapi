@@ -116,7 +116,7 @@ class CheckPrepController extends Controller
                         (clone $intial_query)->where("checknumber", $dv["checknumber"])->update([
                             "transmitdate" => Carbon::now(),
                             "transmitfreq" => $dvchk->transmitfreq + 1,
-                            "transmitfor" => $dv->tfor
+                            "transmitfor" => $request->Signatory
                         ]);
 
                         continue;
@@ -163,7 +163,7 @@ class CheckPrepController extends Controller
                 $dvchkdata->payee
             ),
             "amount" => number_format($dvchkdata->chkamt, 2),
-            "str_amount" => strtoupper($library->convertToWords($dvchkdata->chkamt)),
+            "str_amount" => strtoupper($util->convertNumberToCurrency($dvchkdata->chkamt)),
             "misc" => $dvchkdata->dvnumber . " : " . $request->CheckNumber,
             "day1" => substr($dates->day, 0, 1),
             "day2" => substr($dates->day, 1, 1),
@@ -180,7 +180,7 @@ class CheckPrepController extends Controller
     {
         $print_data = (array) json_decode($request->data);
         return Pdf::loadView('treasury.PrintingForms.AccountsPayable.CheckPrep', [...$print_data])
-            ->setPaper("letter", "portrait")
+            ->setPaper("letter", "landscape")
             ->stream("check-prep.pdf");
     }
 
