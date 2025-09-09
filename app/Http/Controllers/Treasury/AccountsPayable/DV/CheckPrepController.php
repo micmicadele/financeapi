@@ -53,10 +53,15 @@ class CheckPrepController extends Controller
         return response()->json(array_merge($first_query, $second_query, $third_query));
     }
 
-    public function getDashboard($brcode, $year)
+    public function getDashboard(Request $request)
     {
-        $intial_query = DVCheckData::selectRaw("tDvChkData.BrCode, BrLoc, DVNumber, CheckNumber, Bank, CheckDate, CheckAmount, CheckStatus, Payee")->join("pis.dbo.lbbranch", "lbbranch.BrCode", "=", "tDvChkData.brcode")->whereYear("checkdate", $year)->orderByDesc("checkdate");
-        return response()->json($brcode == 1234 ? (clone $intial_query)->get() : (clone $intial_query)->where("tDvChkData.brcode", $brcode)->get());
+        $intial_query = DVCheckData::selectRaw("tDvChkData.BrCode, BrLoc, DVNumber, CheckNumber, Bank, CheckDate, CheckAmount, CheckStatus, Payee")
+            ->join("tHoAcct", "tDvChkData.BrCode", "=", "tHoAcct.BrCode")
+            ->join("pis.dbo.lbbranch", "lbbranch.BrCode", "=", "tHoAcct.brcode")
+            ->where("tHoAcct.empid", $request->empid)
+            ->whereBetween("checkdate", [$request->datefrom, $request->dateto])
+            ->orderByDesc("checkdate");
+        return response()->json($request->brcode == 1234 ? (clone $intial_query)->get() : (clone $intial_query)->where("tDvChkData.brcode", $request->brcode)->get());
     }
 
     public function getCheckData(Request $request)
@@ -64,10 +69,23 @@ class CheckPrepController extends Controller
         return response()->json(DVCheckData::where([["checknumber", $request->checknumber], ["bank", $request->bank], ["accountnumber", $request->accountnumber]])->first());
     }
 
+    // Will check if checknumber has been previously used for other or selected DV
+    public function checkForm(Request $request)
+    {
+        try {
+            $chckdata = DVCheckData::where("checknumber", $request->checknumber)->where("bank", $request->bank)->where("accountnumber", $request->acctnum)->first();
+            if ($chckdata) return response()->json(["message" => "The check number has been previously used for DV #" . $chckdata->dvnumber, "status" => 401]);
+
+            return response()->json(["message" => "Continue", "status" => 201]);
+        } catch (Exception $e) {
+            return response()->json(["message" => $e->getMessage(), "status" => 401]);
+        }
+    }
+
     public function saveCheckPrep(Request $request)
     {
         try {
-            DB::connection("sqlsrv")->transaction(function () use ($request) {
+            DB::connection("tfinance")->transaction(function () use ($request) {
                 DVCheckData::updateOrCreate(
                     ["brcode" => $request->brcode, "dvnumber" => $request->dvnumber, "checkstatus" => 5],
                     [...$request->all(), "checkstatus" => 0, "remarks" => $request->empid . " [" . date('m-d-Y H:i:s') . "]"]
@@ -103,7 +121,7 @@ class CheckPrepController extends Controller
         try {
             DB::connection("tfinance")->transaction(function () use ($request) {
                 $library = new LibrariesCtrl;
-                foreach ($request->dv as $dv) {
+                foreach ($request->dvchck as $dv) {
                     $branch = $library->getBranchDetails($dv["brcode"]);
                     DvCheckTransmit::create($dv + ["tfor" => $request->Signatory, "company" => $branch->company, "dvno" => $dv["dvnumber"], "chkno" => $dv["checknumber"], "chkamt" => $dv["checkamount"]]);
 
@@ -149,7 +167,6 @@ class CheckPrepController extends Controller
     public function getPrintData(Request $request)
     {
         $util = new UtilitiesController;
-        $library = new LibrariesCtrl;
         $dateformat = new DateHelperCtrl;
         $dvchkdata = DVCheckData::selectRaw("dvnumber, bank, checkdate as chkdate, checkamount as chkamt, payee")
             ->where("brcode", $request->BrCode)->where("bank", $request->Bank)->where("checknumber", $request->CheckNumber)->where("checkstatus", "<", 3)->first();
