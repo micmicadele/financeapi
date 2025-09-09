@@ -19,6 +19,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use App\Http\Controllers\UsersController;
 
 class DVController extends Controller
 {
@@ -26,12 +27,14 @@ class DVController extends Controller
     private $dateToday;
     private $dateHelper;
     private $dvHelper;
+    private $auth;
 
     public function __construct()
     {
         $this->dateToday = date('Y-m-d');
         $this->dateHelper = new DateHelperCtrl();
         $this->dvHelper = new DVHelperCtrl();
+        $this->auth = new UsersController();
     }
 
     // CANCELLATION OF DV - API
@@ -46,6 +49,65 @@ class DVController extends Controller
         'empid.required' => 'Employee ID is required.',
         'brcode.required' => 'Branch Code is required.',
     ];
+
+    public function getAllDV(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'empid' => 'required',
+            ],
+            [
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()], 422);
+        }
+
+        //get user branch access
+        $branchAccess = $this->auth->getBranches($request->empid)->getData();
+
+        //map branch code for wherein query
+        $branchCodes = array_map(function ($item) {
+            return $item['branch_code'];
+        }, (array) $branchAccess);
+
+        $query = DVHead::select('tDVHead.dvnumber', 'tDVHead.brcode', 'lbBranch.BrLoc', 'tDVHead.dvdate', 'tDVHead.payee', 'tDVHead.particulars', 'tDVHead.grossamt', 'tDVHead.netamt', 'tDVHead.posted', 'tDVHead.cancelled')
+            ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode');
+
+        if (isset($request->brcode) && trim($request->brcode) != '') {
+            $query->where('tDVHead.brcode', '=', $request->brcode);
+        } else {
+            $query->whereIn('tDVHead.brcode', $branchCodes);
+        }
+
+        if (isset($request->fromDate) && trim($request->fromDate) != '') {
+            $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
+            $query->whereDate('tDVHead.dvdate', '=', $fromDate);
+        }
+
+        if (isset($request->toDate) && trim($request->toDate) != '') {
+            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+            $query->whereDate('tDVHead.dvdate', '=', $toDate);
+        }
+
+        if (isset($request->fromDate) && trim($request->fromDate) != '' && isset($request->toDate) && trim($request->toDate) != '') {
+            $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
+            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+            $query->whereBetween(DB::raw('CAST(tDVHead.dvdate AS DATE)'), [$fromDate, $toDate]);
+        } else {
+            $fromDate = date('Y-m-01', strtotime($this->dateToday));
+            $query->whereDate('tDVHead.dvdate', '=', $fromDate);
+        }
+
+        $data = $query->orderBy('tDVHead.dvnumber', 'desc')
+            ->orderBy('lbBranch.BrLoc', 'asc')
+            ->get();
+
+        return response()->json($data, 200);
+    }
 
     public function cancelDV(Request $request)
     {
