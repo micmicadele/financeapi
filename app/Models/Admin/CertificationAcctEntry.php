@@ -11,7 +11,22 @@ class CertificationAcctEntry extends Model
 
     protected $connection = 'iams';
     protected $table = "tCertificationAcctEntry";
-    public $primaryKey = "certnumber";
+    public $primaryKey = "CertNumber";
+
+    protected $fillable = [
+        "BrCode",
+        "CertNumber",
+        "AcctCode",
+        "AcctName",
+        "taxpayer",
+        "tin",
+        "details",
+        "gross",
+        "debit",
+        "credit",
+        "Remarks",
+        "atc_code"
+    ];
 
 
     public $timestamps = false;
