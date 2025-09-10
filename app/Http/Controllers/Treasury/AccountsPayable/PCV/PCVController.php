@@ -34,7 +34,6 @@ class PCVController extends Controller
     }
 
     protected $data_store = [
-        'pcvnum',
         'pcvdate',
         'pcvamount',
         'particular',
@@ -44,19 +43,59 @@ class PCVController extends Controller
         'vatable'
     ];
 
-    public function index($brcode, $month, $year)
+    public function index()
     {
         set_time_limit(0);
 
+        $date = date('Y-m-d');
+
+        $pcv_datas =  PCVHead::select(
+            'pcvnum',
+            'pcvdate',
+            'pcvamount',
+            'particular',
+            'brcode',
+            'payee',
+            'vatable',
+            'posted',
+            'cancelled'
+        )
+            ->where('pcvdate', $date)
+            ->orderBy('pcvdate', 'DESC')
+            ->orderBy('pcvnum', 'DESC')
+            ->get();
+
+        foreach ($pcv_datas as $pcv) {
+            $pcv->payee = trim($pcv->payee);
+            $pcv->particular = trim($pcv->particular);
+            $pcv->brcode = trim($pcv->brcode);
+            $pcv->vatable =  $pcv->vatable > 0 ? 1 : 0;
+            $pcv->branch =  $this->pcvHelper->getBranchDetails($pcv->brcode)->BrLoc;
+
+            if ($pcv->cancelled == 1) $pcv->status = "3";
+            elseif ($pcv->posted == 1) $pcv->status = "2";
+            else $pcv->status = "1";
+        }
+
+        return response()->json($pcv_datas);
+    }
+
+    public function pcvByBranchMonthYear($brcode, $month, $year)
+    {
+        set_time_limit(0);
+
+        $date = date('Y-m-d');
+
         $pcv_datas =  PCVHead::where('brcode', $brcode)
-            ->whereMonth('pcvdate', $month)
-            ->whereYear('pcvdate', $year)
+            ->where('pcvdate', $date)
             ->orderBy('pcvdate', 'DESC')
             ->orderBy('pcvnum', 'DESC')
             ->get();
 
         foreach ($pcv_datas as $pcv) {
             $pcv->vatable =  $pcv->vatable > 0 ? 1 : 0;
+            $pcv->branch =  $this->pcvHelper->getBranchDetails($pcv->brcode)->BrLoc;
+
             if ($pcv->cancelled == 1) $pcv->status = "3";
             elseif ($pcv->posted == 1) $pcv->status = "2";
             else $pcv->status = "1";
@@ -69,12 +108,27 @@ class PCVController extends Controller
     {
         set_time_limit(0);
 
-        $pcv_datas = PCVHead::select('*');
+        $date_from = $request->dateFrom ?? date('Y-m-01');
+        $date_to = $request->dateTo ?? date('Y-m-t');
 
-        if ($request->brCode) {
-            $pcv_datas = $pcv_datas->where('brcode', $request->brCode);
-        } else if ($request->dateFrom && $request->dateTo) {
-            $pcv_datas = $pcv_datas->whereBetween('pcvdate', [$request->dateFrom, $request->dateTo]);
+        $pcv_datas = PCVHead::select(
+            'pcvnum',
+            'pcvdate',
+            'pcvamount',
+            'particular',
+            'brcode',
+            'payee',
+            'vatable',
+            'posted',
+            'cancelled'
+        );
+
+        if ($request->brcode) {
+            $pcv_datas = $pcv_datas->where('brcode', $request->brcode)
+                ->whereBetween('pcvdate', [$date_from, $date_to]);
+        } elseif ($request->dateFrom || $request->dateTo) {
+            $pcv_datas = $pcv_datas->whereBetween('pcvdate', [$date_from, $date_to])
+                ->limit(255);
         }
 
         $pcv_datas = $pcv_datas->orderBy('pcvdate', 'DESC')
@@ -82,7 +136,12 @@ class PCVController extends Controller
             ->get();
 
         foreach ($pcv_datas as $pcv) {
+            $pcv->payee = trim($pcv->payee);
+            $pcv->particular = trim($pcv->particular);
+            $pcv->brcode = trim($pcv->brcode);
             $pcv->vatable =  $pcv->vatable > 0 ? 1 : 0;
+            $pcv->branch =  $this->pcvHelper->getBranchDetails($pcv->brcode)->BrLoc;
+
             if ($pcv->cancelled == 1) $pcv->status = "3";
             elseif ($pcv->posted == 1) $pcv->status = "2";
             else $pcv->status = "1";
@@ -108,14 +167,19 @@ class PCVController extends Controller
             $horrf = 0;
             $horfv = 0;
 
+            $checkedby = explode('|', $request->checkedby);
+            $auditedby = explode('|', $request->auditedby);
+            $approvedby = explode('|', $request->approvedby);
+
             $preparedby = trim($request->preparedby) . "|" . trim($request->prepared_pos);
-            $checkedby = trim($request->checkedby) . "|" . trim($request->checked_pos);
-            $auditedby = trim($request->auditedby) . "|" . trim($request->audited_pos);
-            $approvedby = trim($request->approvedby) . "|" . trim($request->approved_pos);
+            $checkedby = trim($checkedby[0]) . "|" . trim($request->checked_pos);
+            $auditedby = trim($auditedby[0]) . "|" . trim($request->audited_pos);
+            $approvedby = trim($approvedby[0]) . "|" . trim($request->approved_pos);
             $encoded = trim($request->EmpID) . '[' . date('m/d/Y H:i') . ']';
 
             PCVHead::create(
                 $request->only($this->data_store) + [
+                    'pcvnum' => $latest_pcvnum,
                     'payee' => $request->payto,
                     'adduser' =>  $encoded,
                     'edituser' => $encoded,
@@ -163,16 +227,18 @@ class PCVController extends Controller
 
             DB::commit();
 
-            return response()->json(['message' => 'PCV saved successfully']);
+            return response()->json(['message' => 'PCV saved successfully'], 200);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['message' => 'Error saving PCV: ' . $e->getMessage()], 500);
         }
     }
 
-    public function edit($pcvnum)
+    public function edit($brcode, $pcvnum)
     {
-        $pcv = PCVHead::find($pcvnum);
+        $pcv = PCVHead::where('pcvnum', $pcvnum)
+            ->where('brcode', $brcode)
+            ->first();
 
         if (!$pcv) {
             return response()->json(['message' => 'PCV not found'], 404);
@@ -180,8 +246,8 @@ class PCVController extends Controller
 
         $pcv->vatable =  $pcv->vatable > 0 ? 1 : 0;
 
-        $pcvbody = PCVBody::where('brcode', $pcv->brcode)
-            ->where('pcvnum', $pcv->pcvnum)
+        $pcvbody = PCVBody::where('brcode', $brcode)
+            ->where('pcvnum', $pcvnum)
             ->get();
 
         $new_body = [];
@@ -206,7 +272,7 @@ class PCVController extends Controller
         return response()->json($pcv);
     }
 
-    public function update(Request $request, $pcvnum)
+    public function update(Request $request, $brcode, $pcvnum)
     {
 
         $this->pcvHelper->identifyCodeByCompany($request->company, $vpcode, $rfvcode);
@@ -214,7 +280,9 @@ class PCVController extends Controller
         try {
             DB::beginTransaction();
 
-            $pcv_head = PCVHead::find($pcvnum);
+            $pcv_head = PCVHead::where('brcode', $brcode)
+                ->where('pcvnum', $pcvnum)
+                ->first();
 
             if (!$pcv_head) {
                 return response()->json(['message' => 'PCV not found'], 404);
@@ -227,13 +295,78 @@ class PCVController extends Controller
             $horfv = $pcv_head->rfvnum;
             $cfpnum = $request->cfpnum;
 
-            PCVBody::where('brcode', $request->brcode)
+            // DELETE FIRST
+            PCVHead::where('brcode', $brcode)
                 ->where('pcvnum', $pcvnum)
                 ->delete();
 
+            PCVBody::where('brcode', $brcode)
+                ->where('pcvnum', $pcvnum)
+                ->delete();
+
+
+            // INSERT AGAIN
+            $checkedby = explode('|', $request->checkedby);
+            $auditedby = explode('|', $request->auditedby);
+            $approvedby = explode('|', $request->approvedby);
+
+            $preparedby = trim($request->preparedby) . "|" . trim($request->prepared_pos);
+            $checkedby = trim($checkedby[0]) . "|" . trim($request->checked_pos);
+            $auditedby = trim($auditedby[0]) . "|" . trim($request->audited_pos);
+            $approvedby = trim($approvedby[0]) . "|" . trim($request->approved_pos);
+            $encoded = trim($request->EmpID) . '[' . date('m/d/Y H:i') . ']';
+
+            PCVHead::create(
+                $request->only($this->data_store) + [
+                    'pcvnum' => $pcvnum,
+                    'payee' => $request->payto,
+                    'adduser' =>  $encoded,
+                    'edituser' => $encoded,
+                    'preparedby' => $preparedby,
+                    'checkedby' => $checkedby,
+                    'auditedby' => $auditedby,
+                    'approvedby' => $approvedby,
+                    'rfvnum' => $horfv,
+                    'rrfnum' =>  $horrf,
+                ]
+            );
+
+            foreach ($request->pcvbody as $data) {
+                $acctcode = trim($data["acct_code"]);
+                $acctname = trim($data["acct_name"]);
+                $paidto = trim($data["paid_to"]);
+                $paidtin = trim($data["paid_tin"]);
+                $other = $data["taxdesc"];
+                $gross = $data["gross"];
+                $debit = $data["debit"];
+                $credit = $data["credit"];
+                $ptype = trim($data["purchase_type"]);
+
+                $pcv_body = [
+                    'brcode'    => $brcode,
+                    'pcvnum'    => $pcvnum,
+                    'acctcode'  => $acctcode,
+                    'acctname'  => $acctname,
+                    'paidto'    => $paidto,
+                    'tin'       => $paidtin,
+                    'details'   => $ptype ?? "",
+                    'gross'     => $gross ?: 0,
+                    'debit'     => $debit ?: 0,
+                    'credit'    => $credit ?: 0,
+                ];
+
+                $pcv_body = array_merge($pcv_body, ['atc_code'  => '']);
+
+                if (($gross > 0) && ($credit > 0)) {
+                    $pcv_body = array_merge($pcv_body, ['atc_code'  => $other]);
+                }
+
+                PCVBody::create($pcv_body);
+            }
+
             // HO ACCOUNTANTS
-            if (isset($request->hoacctbrcode) || trim($request->brcode) == '001') {
-                PCVHead::where('brcode', $request->brcode)
+            if (isset($request->hoacctbrcode) || trim($brcode) == '001') {
+                PCVHead::where('brcode', $brcode)
                     ->where('pcvnum', $pcvnum)
                     ->update([
                         'posted'  => $hopost,
@@ -241,6 +374,7 @@ class PCVController extends Controller
                         'rrfnum'  => $horrf,
                         'rfvnum'  => $horfv,
                         'cfpnum'  => $cfpnum,
+                        'vatable' => $request->vatable > 0 ? 1 : 0,
                     ]);
             }
 
@@ -327,8 +461,9 @@ class PCVController extends Controller
 
             DB::commit();
 
-            return response()->json(['message' => 'PCV updated successfully']);
+            return response()->json(['message' => 'PCV updated successfully'], 200);
         } catch (\Exception $e) {
+            DB::rollBack();
             return response()->json(['message' => 'Error updating PCV: ' . $e->getMessage()], 500);
         }
     }
@@ -698,7 +833,7 @@ class PCVController extends Controller
         $brcode = $request->brcode;
         $encoded =  $request->EmpId . " [" . date('m/d/Y H:i') . "]";
 
-        $empname = $this->pcvHelper->getEmployeeName((int) $request->EmpId)->empname;
+        $empname = $this->pcvHelper->getEmployeeName((int) $request->EmpId)->empname ?? '';
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
 
         $company = $branch_details->company ?? "";
@@ -1001,8 +1136,6 @@ class PCVController extends Controller
             'type' => 'DV No. ' . $dvnumber
         ];
 
-        // return $signatories;
-
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
             ['header' => $header, 'body' => $disbody, 'summary' => $sumbody, 'signatories' => $signatories]
@@ -1204,6 +1337,10 @@ class PCVController extends Controller
             ->orderBy('pcvnum')
             ->orderBy('pcvdate')
             ->pluck('pcvnum');
+
+        if (count($pcv_details) == 0) {
+            return response()->json(['message' => 'No such record found!'], 404);
+        }
 
         $disbody = [];
 

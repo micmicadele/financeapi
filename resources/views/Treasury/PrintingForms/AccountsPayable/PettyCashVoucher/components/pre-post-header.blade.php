@@ -5,7 +5,7 @@
         </td>
         <td>
             <div style="font-weight:bold; font-size:10px; text-transform: uppercase;">
-                {{ trim($header->branch->BrLoc) }}
+                {{ trim($header->branch->BusName) }}
             </div>
         </td>
     </tr>
