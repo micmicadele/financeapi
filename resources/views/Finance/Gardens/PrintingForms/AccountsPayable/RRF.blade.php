@@ -71,7 +71,7 @@
                             <img src="{{ $logo }}" width="250" height="60" />
                             <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF REVOLVING FUND VOUCHER</div>
                             <div style="text-transform: uppercase;">
-                                {{ trim($header->branch_location) }}
+                                {{ trim($header->business_name) }}
                             </div>
 
                         </td>
@@ -247,16 +247,16 @@
         </tr>
         <tr>
             <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                {{ $signatories->rrfpreparedby }}
-                </br>{{ $signatories->rrfpreparedbyposition }}
+                {{ $signatories->preparedBy[0]['name'] }}
+                </br>{{ $signatories->preparedBy[0]['position'] }}
             </td>
             <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                {{ $signatories->rrfcheckedby }}
-                </br>{{ $signatories->rrfcheckedbyposition }}
+                {{ $signatories->checkedBy[0]['name'] }}
+                </br>{{ $signatories->checkedBy[0]['position'] }}
             </td>
             <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                {{ $signatories->rrfnotedby }}
-                </br>{{ $signatories->rrfnotedbyposition }}
+                {{ $signatories->notedBy[0]['name'] }}
+                </br>{{ $signatories->notedBy[0]['position'] }}
             </td>
         </tr>
     </table>

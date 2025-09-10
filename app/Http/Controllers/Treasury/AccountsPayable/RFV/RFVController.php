@@ -29,12 +29,14 @@ class RFVController extends Controller
     private $dateToday;
     private $dateHelper;
     private $dvHelper;
+    private $rfvHelper;
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
         $this->dateToday = date('Y-m-d');
         $this->dateHelper = new DateHelperCtrl();
         $this->dvHelper = new DVHelperCtrl();
+        $this->rfvHelper = new RFVHelperCtrl();
     }
     public function searchRFV($empid, $rfvnum)
     {
@@ -278,7 +280,7 @@ class RFVController extends Controller
             ->pluck('BrCode')
             ->first();
 
-        $checkBookName = $this->libraries->getBranchDetails(trim($checkBookCode));
+        return $checkBookName = $this->libraries->getBranchDetails(trim($checkBookCode));
 
         if (!$RFVDetails) {
             return response()->json([
@@ -295,7 +297,7 @@ class RFVController extends Controller
             $RFVDetails->vatable = (int) $RFVDetails->vatable;
             $RFVDetails->Accounts = $rfvBody;
             $RFVDetails->chkbookcode = $checkBookCode;
-            $RFVDetails->chkbookname = $checkBookName->BrLoc;
+            $RFVDetails->chkbookname = $checkBookName->BrLoc ?? '';
         }
 
         return response()->json($RFVDetails);
@@ -603,6 +605,7 @@ class RFVController extends Controller
             'rfv_number' => $rfv_number,
             'branch_location' => $branch_details?->BrLoc,
             'branch_address' => $branch_details?->BrAddress,
+            'business_name' => $branch_details?->BusName,
             'company' => trim($branch_details?->Company),
         ];
 
@@ -642,56 +645,20 @@ class RFVController extends Controller
             'auditedbyposition',
         ];
 
-        $signatories = RFVHead::selectRaw("preparedby, checkedby, approvedby, auditedby")
-            ->where('trfvhead.rfvnum', '=', $rfv_number)
-            ->where('trfvhead.brcode', '=', $branch_code)
-            ->first();
+        $signatories = $this->rfvHelper->getSignatories($branch_code, $rfv_number);
 
-        if (collect($signatories)->filter()->isEmpty()) {
-
-            $signatories = RFVHead::selectRaw("rrfpreparedby, rrfcheckedby, rrfnotedby, auditedby")
-                ->where('trfvhead.rfvnum', '=', $rfv_number)
-                ->where('trfvhead.brcode', '=', $branch_code)
-                ->first();
-        }
-
-        if (!empty($signatories)) {
-            foreach ($signatories->toArray() as $column => $value) {
-                if (is_null($value) || trim($value) === '') {
-                    continue;
-                }
-
-                $ee_details = Employee::selectRaw("
-                RTRIM(Positn) as position,
-                RTRIM(Fname) as fname,
-                RTRIM(Lname) as lname,
-                LEFT(RTRIM(Mname), 1) as minitial
-            ")
-                    ->whereRaw("
-                CONCAT(
-                    RTRIM(Fname), ' ',
-                    COALESCE(RTRIM(Mname), ''), ' ',
-                    RTRIM(Lname)
-                ) = ?
-            ", [$value])
-                    ->first();
-
-                if (!empty($ee_details)) {
-                    $formattedName = $ee_details->fname
-                        . (!empty($ee_details->minitial) ? ' ' . $ee_details->minitial . '.' : '')
-                        . ' ' . $ee_details->lname;
-
-                    $signatory->$column = $formattedName;
-                    $signatory->{$column . 'position'} = $ee_details->position;
-                }
-            }
-        }
-
-        foreach ($signatories as $key => $value) {
-            if (empty($value)) {
-                $signatories->$key = '';
-            }
-        }
+        $signatory = (object) [
+            'preparedby' => $signatories['preparedBy']['name'] ?? '',
+            'preparedbyposition' => $signatories['preparedBy']['position'] ?? '',
+            'checkedby' => $signatories['checkedBy']['name'] ?? '',
+            'checkedbyposition' => $signatories['checkedBy']['position'] ?? '',
+            'approvedby' => $signatories['approvedBy']['name'] ?? '',
+            'approvedbyposition' => $signatories['approvedBy']['position'] ?? '',
+            'auditedby' => $signatories['auditedBy']['name'] ?? '',
+            'auditedbyposition' => $signatories['auditedBy']['position'] ?? '',
+            'notedby' => $signatories['notedBy']['name'] ?? '', // if exists
+            'notedbyposition' => $signatories['notedBy']['position'] ?? '', // if exists
+        ];
 
         $get_all_rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount, (SELECT COALESCE(sum(debit),0) as dr FROM tRfvBody WHERE tRfvBody.acctcode='" . $rfvcode . "' AND tRfvBody.debit > 0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as debit, (SELECT COALESCE(sum(credit),0) as cr FROM tRfvBody WHERE (tRfvBody.acctcode='" . $rfvcode . "' OR tRfvBody.acctcode='" . $vpcode . "') AND tRfvBody.credit>0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as credit, chknumber, FORMAT(rfvdate, 'dd-MMM yyyy') as rfvdate")
             ->where('trfvhead.rfvnum', '=', $rfv_number)
