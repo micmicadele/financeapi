@@ -89,7 +89,7 @@
 <body>
     @php
     $logo = 'eg.png';
-        $rowsPerPage = 16;
+        $rowsPerPage = 15;
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
         $grandCredit = $final->sum('credit');
@@ -244,7 +244,7 @@
                      <tr style="font-size: 10px; line-height: 1; text-align: center; ">
                         <td style="width: 20%;">
                             {{ $signatories->preparedbyposition  }}</td>
-                        <td style="width: 20%;">{{ $signatories->auditedby }}</td>
+                        <td style="width: 20%;">{{ $signatories->auditedbyposition }}</td>
                         <td style="width: 20%;">
                             {{ $signatories->checkedbyposition  }}</td>
                         <td style="width: 20%;">

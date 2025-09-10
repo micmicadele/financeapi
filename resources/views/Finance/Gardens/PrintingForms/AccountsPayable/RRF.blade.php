@@ -247,16 +247,16 @@
         </tr>
         <tr>
             <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                {{ $signatories->preparedBy[0]['name'] }}
-                </br>{{ $signatories->preparedBy[0]['position'] }}
+                {{ $signatories->rrfpreparedby }}
+                </br>{{ $signatories->rrfpreparedbyposition }}
             </td>
             <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                {{ $signatories->checkedBy[0]['name'] }}
-                </br>{{ $signatories->checkedBy[0]['position'] }}
+                {{ $signatories->rrfcheckedby }}
+                </br>{{ $signatories->rrfcheckedbyposition }}
             </td>
             <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                {{ $signatories->notedBy[0]['name'] }}
-                </br>{{ $signatories->notedBy[0]['position'] }}
+                {{ $signatories->rrfnotedby }}
+                </br>{{ $signatories->rrfnotedbyposition }}
             </td>
         </tr>
     </table>

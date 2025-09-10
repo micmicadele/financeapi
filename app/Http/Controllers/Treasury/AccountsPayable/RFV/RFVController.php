@@ -55,7 +55,7 @@ class RFVController extends Controller
     public function latestRFV($brcode)
     {
         $maxRfvNum = RFVHead::where('brcode', $brcode)->max('rfvnum');
-        return $maxRfvNum;
+        return $maxRfvNum ? $maxRfvNum + 1 : '';
     }
     public function getBankDetials($brCode)
     {
@@ -280,7 +280,7 @@ class RFVController extends Controller
             ->pluck('BrCode')
             ->first();
 
-        return $checkBookName = $this->libraries->getBranchDetails(trim($checkBookCode));
+        $checkBookName = $this->libraries->getBranchDetails(trim($checkBookCode));
 
         if (!$RFVDetails) {
             return response()->json([
@@ -297,7 +297,7 @@ class RFVController extends Controller
             $RFVDetails->vatable = (int) $RFVDetails->vatable;
             $RFVDetails->Accounts = $rfvBody;
             $RFVDetails->chkbookcode = $checkBookCode;
-            $RFVDetails->chkbookname = $checkBookName->BrLoc ?? '';
+            $RFVDetails->chkbookname = $checkBookName->BrLoc ?? $brCode;
         }
 
         return response()->json($RFVDetails);
