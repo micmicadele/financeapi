@@ -14,7 +14,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class MemoCtrl extends Controller
+class MemoEntryCtrl extends Controller
 {
     private $libraries;
     private $dmcmHelper;
@@ -895,5 +895,33 @@ class MemoCtrl extends Controller
         }
 
         return $info;
+    }
+
+    public function getPreviousSignatory()
+    {
+        $head = DMCMHead::orderBy('dmcm_no', 'desc')->first();
+
+        if (empty($head)) {
+            return [
+                'preaparedby' => '',
+                'checkedby' => '',
+                'approvedby' => ''
+            ];
+        }
+
+        $signatories = explode("^", $head->signatories);
+
+        foreach ($signatories as $key => $value) {
+            $emp_details = Employee::select('wname', 'positn')
+                ->where('empid', trim($value))
+                ->first();
+            $signatories[$key] = trim($emp_details->wname);
+        }
+
+        return [
+            'preaparedby' => trim($signatories[0]),
+            'checkedby' => trim($signatories[1]),
+            'approvedby' => trim($signatories[2])
+        ];
     }
 }

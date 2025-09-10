@@ -9,7 +9,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class DMCMLedgerCtrl extends Controller
+class MemoLedger extends Controller
 {
     private $libraries;
     private $helper;
