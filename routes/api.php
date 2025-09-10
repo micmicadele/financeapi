@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 require __DIR__ . "/treasury_api.php";
 require __DIR__ . "/libraries_routes.php";
 require __DIR__ . "/finance_accounting_api.php";
+require __DIR__ . "/util_api.php";
 require __DIR__ . "/audit_routes.php";
 
 //check utilities controller for database connection check
