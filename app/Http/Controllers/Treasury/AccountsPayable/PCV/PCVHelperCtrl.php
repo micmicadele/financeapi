@@ -89,50 +89,46 @@ class PCVHelperCtrl extends Controller
             'notedBy' => ['name' => '', 'position' => ''],
         ];
 
-        $tpcvrrf = DB::table('TFINANCE.dbo.tpcvrrf')->where('brcode', $BrCode);
+        $tpcvrrf = DB::table('TFINANCE.dbo.tpcvrrf')
+            ->where('brcode', $BrCode);
 
-        if ($empid == "354" && $empid == "1222") {
+        if ($empid == "354" || $empid == "1222") {
             $tpcvrrf = $tpcvrrf->where('remarks', 'HO');
         }
 
         $data = $tpcvrrf->orderBy('UniqueID', 'DESC')
             ->first();
 
-        $data->preparedby = $data ? trim($data->preparedby) : "";
-        $data->checkedby = $data ? trim($data->checkedby) : "";
-        $data->notedby = $data ? trim($data->notedby) : "";
+        $preparedby = $data ? trim($data->preparedby ?? '') : '';
+        $checkedby = $data ? trim($data->checkedby ?? '') : '';
+        $notedby   = $data ? trim($data->notedby ?? '') : '';
 
-        if (!empty($data)) {
-            $prepared = str_replace('ï¿½', 'Ñ', $data->preparedby);
-            $checked = str_replace('ï¿½', 'Ñ', $data->checkedby);
-            $noted = str_replace('ï¿½', 'Ñ', $data->notedby);
+        if (!empty($preparedby) || !empty($checkedby) || !empty($notedby)) {
+            // Each signatory may be in the format "empid|position" or just a name
+            $preparedArr = explode('|', str_replace('ï¿½', 'Ñ', $preparedby));
+            $checkedArr  = explode('|', str_replace('ï¿½', 'Ñ', $checkedby));
+            $notedArr    = explode('|', str_replace('ï¿½', 'Ñ', $notedby));
 
-            $new_data = [
-                'prepared' => [
-                    'name' => $prepared,
-                    'position' => ''
-                ],
-                'checked' => [
-                    'name' => $checked,
-                    'position' => ''
-                ],
-                'noted' => [
-                    'name' => $noted,
-                    'position' => ''
-                ],
-            ];
+            // Prepared By
+            $preparedName = trim($preparedArr[0] ?? '');
+            $preparedPos  = trim($preparedArr[1] ?? '');
+            $preparedEmp  = $this->getEmployeeName($preparedName);
+            $signatories['preparedBy']['name'] = $preparedEmp->empname ?? $preparedName;
+            $signatories['preparedBy']['position'] = $preparedPos ?: ($preparedEmp->positn ?? '');
 
-            foreach ($new_data as $key => &$data) {
-                $data['wname'] = $this->getEmployeeName((string) $data['name'])->empname;
-                $data['position'] = $this->getEmployeeName((string) $data['name'])->position;
-            }
+            // Checked By
+            $checkedName = trim($checkedArr[0] ?? '');
+            $checkedPos  = trim($checkedArr[1] ?? '');
+            $checkedEmp  = $this->getEmployeeName($checkedName);
+            $signatories['checkedBy']['name'] = $checkedEmp->empname ?? $checkedName;
+            $signatories['checkedBy']['position'] = $checkedPos ?: ($checkedEmp->positn ?? '');
 
-            $signatories['preparedBy']['name'] = $new_data['prepared']['wname'];
-            $signatories['preparedBy']['position'] = $new_data['prepared']['position'];
-            $signatories['checkedBy']['name'] = $new_data['checked']['wname'];
-            $signatories['checkedBy']['position'] = $new_data['checked']['position'];
-            $signatories['notedBy']['name'] = $new_data['noted']['wname'];
-            $signatories['notedBy']['position'] = $new_data['noted']['position'];
+            // Noted By
+            $notedName = trim($notedArr[0] ?? '');
+            $notedPos  = trim($notedArr[1] ?? '');
+            $notedEmp  = $this->getEmployeeName($notedName);
+            $signatories['notedBy']['name'] = $notedEmp->empname ?? $notedName;
+            $signatories['notedBy']['position'] = $notedPos ?: ($notedEmp->positn ?? '');
         }
 
         return $signatories;
@@ -207,6 +203,7 @@ class PCVHelperCtrl extends Controller
     public function getPreviousSignatory($BrCode)
     {
         $pcv_sign = PCVHead::where('brcode', $BrCode)
+            ->orderBy('pcvnum', 'DESC')
             ->orderBy('pcvdate', 'DESC')
             ->first();
 

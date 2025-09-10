@@ -33,7 +33,8 @@ class LibrariesCtrl extends Controller
                 CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
                 EmpID,
                 Positn,
-                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.', '|', EmpID) as custom_value
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', RTRIM(Mname), '|', EmpID) as custom_value,
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', RTRIM(Mname)) as complete_name
             ")
             ->where('eRem', '=', 'Active')
             ->where('EmpID', '<', 4000)

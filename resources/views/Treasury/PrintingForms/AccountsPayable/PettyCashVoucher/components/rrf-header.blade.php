@@ -12,12 +12,12 @@
       </div>
       </div>
       <br />
-      <div style="position:absolute; width:80mm; height:5mm; text-align:left; right:0mm; top:11mm; font-size:12px;">
-          <b>{{ strtoupper($header['branch_details']->BrLoc) }}</b> <br />
+      <div style="position:absolute; width:100mm; height:5mm; text-align:right; right:0mm; top:11mm; font-size:12px;">
+          <b>{{ strtoupper($header['branch_details']->BusName) }}</b> <br />
           <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
       </div>
 
-      <div style="position:absolute; width:80mm; height:5mm; text-align:left; right:0mm; top:21mm; font-size:12px;">
+      <div style="position:absolute; width:80mm; height:5mm; text-align:right; right:0mm; top:22mm; font-size:12px;">
           <div style="display: inline-block; vertical-align: middle;">
               <span
                   style="padding:0 3px; color:#fff; display:inline-block; width:18px; height:18px; background:#000; border:1px solid #000; margin-right:1px;">
