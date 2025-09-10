@@ -112,7 +112,9 @@ Route::group(
                     ['prefix' => '/transactions'],
                     function () {
                         Route::post('/fetch-dv-details', [DVController::class, 'getDVDetails']);
+                        Route::post('/update-cfp', [DVController::class, 'updateCertificationAccountingEntries']);
                         Route::post('/cancel-dv', [DVController::class, 'cancelDV']);
+                        Route::post('/fetch-cfp', [DVController::class, 'getCertificationAcctEntry']);
                         Route::post('/fetch-dv', [DVController::class, 'getAllDV']);
                         Route::post('/save-dv', [DVController::class, 'saveDVDetails']);
                     }
