@@ -17,12 +17,12 @@ use Illuminate\Support\Facades\DB;
 class MemoCtrl extends Controller
 {
     private $libraries;
-    private $helper;
+    private $dmcmHelper;
 
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
-        $this->helper = new MemoHelperCtrl();
+        $this->dmcmHelper = new MemoHelperCtrl();
     }
 
     protected $data_store = [
@@ -39,6 +39,21 @@ class MemoCtrl extends Controller
         'remarks',
         'sd',
         'AdvNumber',
+    ];
+
+    protected $data_balance = [
+        'empid',
+        'AdvId',
+        'descript',
+        'advdue',
+        'pmonth',
+        'pyear',
+        'advbal',
+        'advdate',
+        'RefNumber',
+        'RefDate',
+        'RefName',
+        'Remarks'
     ];
 
     public function index()
@@ -89,6 +104,7 @@ class MemoCtrl extends Controller
         }
     }
 
+    // dmcm_entry.php
     public function entry(Request $request)
     {
         $EmpId  = $request->EmpId;
@@ -96,9 +112,8 @@ class MemoCtrl extends Controller
 
         $dmcmnum = "Auto Generated";
 
-        $employees = $this->helper->employees();
-
-        $branches = $this->helper->IAPSBranches();
+        $employees = $this->dmcmHelper->employees();
+        $branches = $this->dmcmHelper->IAPSBranches();
 
         if (!$branches) {
             return;
@@ -205,15 +220,15 @@ class MemoCtrl extends Controller
         }
 
         if ($request->empid > 1) {
-            $emp_details = $this->helper->getEmpDetails($request->empid);
+            $emp_details = $this->dmcmHelper->getEmpDetails($request->empid);
             $division = trim($emp_details->Division);
             $department = trim($emp_details->Department);
-            $brcode = $this->helper->getDivision($division)->BrCode;
+            $brcode = $this->dmcmHelper->getDivision($division)->BrCode;
         }
 
-        $sign1 = $this->helper->getEmpDetails($request->prepby)->wname;
-        $sign2 = $this->helper->getEmpDetails($request->chkby)->wname;
-        $sign3 = $this->helper->getEmpDetails($request->appby)->wname;
+        $sign1 = $this->dmcmHelper->getEmpDetails($request->prepby)->wname;
+        $sign2 = $this->dmcmHelper->getEmpDetails($request->chkby)->wname;
+        $sign3 = $this->dmcmHelper->getEmpDetails($request->appby)->wname;
 
         try {
             DB::beginTransaction();
@@ -481,7 +496,7 @@ class MemoCtrl extends Controller
             $x = 0;
             while ($x < 3) {
                 $signGet = $arr1[$x];
-                $sign_details = $this->helper->getEmpDetails($signGet);
+                $sign_details = $this->dmcmHelper->getEmpDetails($signGet);
 
                 if ($x == 0) {
                     $sign1 = trim(strtoupper($sign_details['wname']));
@@ -498,7 +513,7 @@ class MemoCtrl extends Controller
 
         if ($PayCoBrcode == "") $PayCoBrcode = $brcode;
 
-        $branch = $this->helper->getBranchDetails($brcode);
+        $branch = $this->dmcmHelper->getBranchDetails($brcode);
 
         $dmcm_body = DMCMBody::select('*')
             ->where('dmcm_no', $dmcmnum)
@@ -540,5 +555,345 @@ class MemoCtrl extends Controller
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream($pdf_name);
+    }
+
+    public function balanceSave(Request $request)
+    {
+        $empid = trim($request->empid);
+        $advnum = trim($request->particular);
+        $descript = trim($request->descript);
+        $ornum = trim($request->ornum);
+        $ordate = date("m/d/Y", strtotime($request->ordate));
+        $oramount = trim($request->oramount);
+        $orrem = trim($request->orrem);
+        $amountbal = trim($request->amountbal);
+
+        $pdate = date('F/Y', strtotime($ordate));
+        $arrPdate = explode("/", $pdate);
+        $pmonth = strtoupper($arrPdate[0]);
+        $pyear = $arrPdate[1];
+
+        $good = true;
+
+        try {
+            DB::beginTransaction();
+            DB::table('tAdvancesHist')
+                ->insert([
+                    'empid'     => $empid,
+                    'AdvId'     => $advnum,
+                    'descript'  => $descript,
+                    'advdue'    => $oramount,
+                    'pmonth'    => $pmonth,
+                    'pyear'     => $pyear,
+                    'advbal'    => $amountbal,
+                    'advdate'   => $ordate,
+                    'RefNumber' => $ornum,
+                    'RefDate'   => $ordate,
+                    'RefName'   => 'OR',
+                    'Remarks'   => $orrem,
+                ]);
+
+
+            DB::commit();
+
+            return response()->json(['message' => 'Record saved successfully!']);
+        } catch (\Exception $e) {
+            $good = false;
+        }
+    }
+
+    // dmcm_getadvances.php
+    public function getAdvances($empid)
+    {
+        $advances = DB::table('PIS.dbo.tAdvances')
+            ->select('AdvNumber', 'advdesc', 'advdate')
+            ->where('empid', $empid)
+            ->where('done', 0)
+            ->orderBy('advdesc')
+            ->get();
+
+        if (count($advances) <= 0) {
+            return [];
+        }
+
+        foreach ($advances as $item) {
+            $item->AdvNumber = trim($item->AdvNumber);
+            $item->advdesc = trim(strtoupper($item->advdesc));
+            $item->advdate = date("m/d/Y", strtotime($item->advdate));
+            $item->label = $item->advdesc . " | " . $item->advdate;
+        }
+
+        return $advances;
+    }
+
+    // dmcmledger_print.php
+    public function printLedger($empname, $particular, $dmcm_no)
+    {
+        set_time_limit(0);
+
+        $xparticular = trim($particular);
+        $particular = str_replace("ampersign1", "&", $xparticular);
+
+        $dmcm_head = DB::table('tDmCmHead')
+            ->join('tdmcm_ledger', function ($join) {
+                $join->on('tDmCmHead.dmcm_no', '=', 'tdmcm_ledger.dmcm_no')
+                    ->on('tdmcm_ledger.AdvNumber', '=', 'tdmcm_ledger.AdvNumber')
+                    ->on('tdmcm_ledger.BrCode', '=', 'tdmcm_ledger.BrCode');
+            })
+            ->where('tdmcm_ledger.dmcm_no', $dmcm_no)
+            ->where('advance_type', $particular)
+            ->where('tdmcm_ledger.name', $empname)
+            ->where('status', '<=', 1)
+            ->get();
+
+        if (!$dmcm_head) {
+            return;
+        }
+
+        $BrCode = trim($dmcm_head->BrCode);
+        $PayCoBrCode = trim($dmcm_head->PayCoBrCode);
+        $empid = trim($dmcm_head->empid);
+        if ($empid <= 0) $empid = '';
+        $division = trim($dmcm_head->division);
+        $department = trim($dmcm_head->department);
+        $TransDate = date("m/d/Y", strtotime($dmcm_head->TransDate));
+        $FirstDueDate = date("d-M Y", strtotime($dmcm_head->FirstDueDate));
+        $memoType = trim(strtoupper($dmcm_head->memoType));
+        $AdvNumber = trim($dmcm_head->AdvNumber);
+        $reference = trim($dmcm_head->reference);
+        $memofile = "memo_" . $dmcm_no . "_" . $BrCode . ".pdf";
+
+        $branch_details =  $this->dmcmHelper->getBranchDetails($BrCode);
+
+        $dmcmBody = DMCMBody::where('dmcm_no', $dmcm_no)
+            ->where('BrCode', $BrCode)
+            ->get();
+
+        $debit = trim($dmcmBody->debit);
+        $credit = trim($dmcmBody->credit);
+        $monthly_due = trim($dmcmBody->monthly_due);
+
+        if ($debit <= 0) {
+            $memo_amount = $credit;
+        } else {
+            $memo_amount = $debit;
+        }
+
+        $advancesHist = DB::table('tAdvancesHist')
+            ->where('AdvId', $AdvNumber)
+            ->where('descript', $particular)
+            ->orderBy('AdvNumber')
+            ->get();
+
+        if ($advancesHist) {
+            $advbal = floatval($advancesHist->advbal);
+        }
+
+        foreach ($dmcm_head as $item) {
+            $DueDate = date("M Y", strtotime($item->FirstDueDate));
+            $monthly_due = floatval($item->monthly_due);
+            $memo_bal = floatval($item->memo_bal);
+            $ledger_remarks     = trim($item->ledger_remarks);
+
+            $head[] = [
+                'DueDate' => $DueDate,
+                'monthly_due' => $monthly_due,
+                'memo_bal' => $memo_bal,
+                'ledger_remarks' => $ledger_remarks,
+            ];
+        }
+
+        $memo_bal = $advbal;
+
+        foreach ($advancesHist as $item) {
+            $pmonth = trim($item->pmonth);
+            $pyear = trim($item->pyear);
+            $DueDate = date("M Y", strtotime($pmonth . "" . $pyear));
+            $monthly_due = floatval($item->advdue);
+            $memo_bal = floatval($memo_bal - $monthly_due);
+            $ledger_remarks     = trim($item->RefName) . "#" . trim($item->RefNumber) . " " . trim($item->Remarks);
+
+            $body[] = [
+                'DueDate' => $DueDate,
+                'monthly_due' => $monthly_due,
+                'memo_bal' => $memo_bal,
+                'ledger_remarks' => $ledger_remarks,
+            ];
+        }
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
+            ['header' => $head, 'body' => $body]
+        )->setPaper('letter', 'landscape');
+
+        return $pdf->stream($memofile);
+    }
+
+    // dmcm_getempdaata.php
+    public function getEmployeeDetails($empid, $empname)
+    {
+        $emp_details = DB::table('PIS.dbo.tEmployee')
+            ->select('empid', 'Division', 'Department', 'PayCo');
+
+        if ($empid == '') {
+            $emp_details = $emp_details->where('Wname', $empname);
+        } else {
+            $emp_details = $emp_details->where('empid', $empid);
+        }
+
+        $emp_details = $emp_details->first();
+
+        if ($emp_details) {
+            $empid = is_null($emp_details->empid) ? $empid : trim($emp_details->empid);
+            $pbranch = trim(strtoupper($emp_details->PayCo));
+
+            if ($pbranch == 'Mortuary-CDO') {
+                $pbranch = 'Eternal Chapels - Cagayan De Oro';
+            } else if ($pbranch == 'Mortuary-Naga') {
+                $pbranch = 'Eternal Chapels - Naga';
+            } else if ($pbranch == 'Crematory') {
+                $pbranch = 'Eternal Crematory - Baesa';
+            }
+
+            $branch_details = DB::table('PIS.dbo.lbBranch')
+                ->where('BrLoc', $pbranch)
+                ->value('BrCode');
+
+            $pbranchcde = trim($branch_details);
+
+            $info = $empid . "|" . $pbranchcde . "|" . $pbranch;
+        } else {
+            $info = $empid . "||";
+        }
+
+        return $info;
+    }
+
+    // dmcm_getempdaata.php
+    public function getAmount($empid, $advnumber)
+    {
+        $advances = DB::table('PIS.dbo.tAdvances')
+            ->where('empid', $empid)
+            ->where('AdvNumber', $advnumber)
+            ->where('done', 0)
+            ->first();
+
+        if ($advances) {
+            $advdue = floatval($advances->advdue);
+            $advamount = floatval($advances->advamount);
+            $amountpaid = 0;
+            $pmonth = '';
+            $pyear = '';
+
+            $advanceHist = DB::table('PIS.dbo.tAdvancesHist')
+                ->where('empid', $empid)
+                ->where('AdvId', $advnumber)
+                ->orderBy('AdvNumber', 'desc')
+                ->first();
+
+            if ($advanceHist) {
+                $amountpaid = DB::connection('pis')
+                    ->table('tAdvancesHist')
+                    ->where('empid', $empid)
+                    ->where('AdvId', $advnumber)
+                    ->sum('advdue');
+
+                $amountpaid = floatval($amountpaid);
+                $pmonth = trim($advanceHist->pmonth);
+                $pyear = trim($advanceHist->pyear);
+
+                $info = $advdue . "|" . $amountpaid . "|" . $pmonth . "|" . $pyear . "|" . $advamount . "|" . trim(strtoupper($advances->advdesc));
+            }
+        }
+
+        return $info;
+    }
+
+    // dmcm_ledger_start.php
+    public function getEmployees()
+    {
+        $employees = DMCMHead::select('name', 'empid')
+            ->where('status', '<=', 1)
+            ->distinct()
+            ->orderBy('name')
+            ->get();
+
+        if (!$employees) {
+            return;
+        }
+
+        foreach ($employees as $item) {
+            $item->empid = trim(strtoupper($item->empid));
+            $item->name = trim(strtoupper($item->name));
+        }
+
+        return $employees;
+    }
+
+    public function getRefType($type, $BrCode, $refno)
+    {
+        $jvnum  = 0;
+
+        if ($type == 'DV') {
+            $dv = DB::table('TFINANCE.dbo.tDvHead')
+                ->select('paidamount', 'particulars', 'jvnumber', 'jvbrcode')
+                ->where('brcode', $BrCode)
+                ->where('dvnumber', $refno)
+                ->first();
+
+            $refno = trim($dv->jvnumber);
+            $BrCode = trim($dv->jvbrcode);
+
+            if ($dv) {
+                $jvnum = intval($dv->jvnumber);
+                $info = floatval($dv->paidamount) . "|" . trim($dv->particulars);
+            } else {
+                $info = "0|";
+            }
+        }
+
+        if ($jvnum >= 1) {
+
+            $jvDv = DB::table('TFINANCE.dbo.tJvDvHead')
+                ->join('TFINANCE.dbo.tJvDvBody', function ($join) {
+                    $join->on('TFINANCE.dbo.tJvDvHead.brcode', '=', 'TFINANCE.dbo.tJvDvBody.brcode')
+                        ->on('TFINANCE.dbo.tJvDvHead.jvnumber', '=', 'TFINANCE.dbo.tJvDvBody.jvnumber');
+                })
+                ->where('TFINANCE.dbo.tJvDvHead.brcode', $BrCode)
+                ->where('TFINANCE.dbo.tJvDvHead.jvnumber', $refno)
+                ->whereIn('acctcode', ['100 300', '100 1000', '200 1100'])
+                ->orderByDesc('uniqueid')
+                ->select('debit', 'credit', 'particulars', 'dvamount')
+                ->first();
+
+            if ($jvDv) {
+                $info = floatval($jvDv->debit) . "|" . trim($jvDv->particulars);
+            } else {
+                $info = "0|";
+            }
+        }
+
+        if ($type == 'JV') {
+            $record = DB::connection('tfinance')
+                ->table('tJvDvHead')
+                ->join('tJvDvBody', function ($join) {
+                    $join->on('tJvDvHead.brcode', '=', 'tJvDvBody.brcode')
+                        ->on('tJvDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+                })
+                ->select('debit', 'credit', 'particulars')
+                ->where('tJvDvHead.brcode', $BrCode)
+                ->where('tJvDvHead.jvnumber', $refno)
+                ->whereIn('acctcode', ['100 300', '100 1000', '200 1100'])
+                ->orderByDesc('uniqueid')
+                ->first();
+
+            if ($record) {
+                $info = floatval($record->debit) . "|" . trim($record->particulars);
+            } else {
+                $info = "0|";
+            }
+        }
+
+        return $info;
     }
 }

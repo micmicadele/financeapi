@@ -11,7 +11,7 @@
     </tr>
     <tr>
         <td style="width: 75%">
-            <div style="text-transform: uppercase; font-weight: bold;">{{ trim($header->branch->BrLoc) }}</div>
+            <div style="text-transform: uppercase; font-weight: bold;">{{ trim($header->branch->BusName) }}</div>
             <div style="text-transform: uppercase;">{{ trim($header->branch->BrAddress) }}</div>
         </td>
         <td>
