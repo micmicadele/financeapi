@@ -18,6 +18,49 @@ use NumberFormatter;
 
 class LibrariesCtrl extends Controller
 {
+    public function filterTaxPayers($search)
+    {
+        $atc_codes = [];
+
+        $query = TaxPayers::select('RegName', 'TIN', 'atc_code');
+
+        $tax_payers = $query->where('RegName', 'like', '%' . $search . '%')
+            ->orWhere('TIN', 'like', '%' . $search . '%');
+
+        $tax_payers = $tax_payers->where('Individual', '<=', 1)
+            ->where('status', '=', 0)
+            ->orderBy('RegName')
+            ->orderBy('TIN')
+            ->get()
+            ->map(function ($item) {
+                $item->RegName = trim($item->RegName);
+                $item->TIN = trim($item->TIN);
+                $item->atc_code = trim($item->atc_code) ?? "";
+                $item->custom_value = $item->RegName . "|" . $item->TIN;
+                return $item;
+            });
+
+        foreach ($tax_payers as &$tp) {
+
+            $atc_details = explode(',', $tp->atc_code);
+
+            //remove empty values in array and then return as array
+            $tp->atc_code = array_values(array_filter($atc_details, function ($value) {
+                return !is_null($value) && $value !== '';
+            }));
+
+            foreach ($atc_details as $code) {
+
+                if (in_array(['atc_code' => $code], $atc_codes)) {
+                    continue;
+                }
+
+                $atc_codes[] = ['atc_code' => $code];
+            }
+        }
+
+        return response()->json(['tax_payers' => $tax_payers, 'atc_codes' => $atc_codes]);
+    }
 
     public function getBranchAccess(string $EmpID, $company)
     {

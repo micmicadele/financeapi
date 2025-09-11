@@ -112,6 +112,7 @@ Route::group(
                     ['prefix' => '/transactions'],
                     function () {
                         Route::post('/fetch-dv-details', [DVController::class, 'getDVDetails']);
+                        Route::post('/auto-compute-tax', [DVController::class, 'autComputeTax']);
                         Route::post('/update-cfp', [DVController::class, 'updateCertificationAccountingEntries']);
                         Route::post('/cancel-dv', [DVController::class, 'cancelDV']);
                         Route::post('/fetch-cfp', [DVController::class, 'getCertificationAcctEntry']);

@@ -22,8 +22,8 @@ class CertificationAcctEntry extends Model
         "tin",
         "details",
         "gross",
-        "debit",
-        "credit",
+        "Debit",
+        "Credit",
         "Remarks",
         "atc_code"
     ];
