@@ -58,7 +58,19 @@ class MemoEntryCtrl extends Controller
 
     public function index()
     {
-        return response()->json(DMCMHead::all());
+        $memos = DMCMHead::orderBy('dmcm_no', 'desc')
+            ->get();
+
+        if ($memos->isEmpty()) {
+            return response()->json([]);
+        }
+
+        foreach ($memos as $memo) {
+            $branch = LBBranch::where('BrCode', $memo->BrCode)->first();
+            $memo->branch = $branch ? $branch->BrLoc : null;
+        }
+
+        return response()->json($memos);
     }
 
     public function start()
@@ -923,5 +935,14 @@ class MemoEntryCtrl extends Controller
             'checkedby' => trim($signatories[1]),
             'approvedby' => trim($signatories[2])
         ];
+    }
+
+    public function getCompanies($brcode)
+    {
+        return DB::table('PIS.dbo.lbBranch')
+            ->select('BrLoc')
+            ->where('company', '<>', 'CONSTRUCTION')
+            ->where('BrCode', $brcode)
+            ->get();
     }
 }

@@ -247,7 +247,9 @@ Route::group(
     ['prefix' => '/debit-credit-memo'],
     function () {
 
-        //
+        // fetch
+        Route::get('/memos', [MemoEntryCtrl::class, 'index']);
         Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
+        Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
     }
 );
