@@ -11,4 +11,6 @@ class DVBody extends Model
 
     protected $table = 'tDVBody';
     protected $connection = 'tfinance';
+
+    public $timestamps = false;
 }

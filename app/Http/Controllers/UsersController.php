@@ -143,11 +143,15 @@ class UsersController extends Controller
             'PAW' => 'GARDEN PAWS'
         ];
 
-        $branch_access = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
+        $query = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
             ->leftJoin('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'tHoAcct.brcode')
-            ->where('tHoAcct.empid', '=', $EmpID)
-            ->where('LBBranch.company', '=', isset($company_name[$company]) ? $company_name[$company] : 'EGMPC')
-            ->get();
+            ->where('tHoAcct.empid', '=', $EmpID);
+
+        if ($company != 'ALL') {
+            $query->where('LBBranch.company', '=', isset($company_name[$company]) ? $company_name[$company] : 'EGMPC');
+        }
+
+        $branch_access = $query->get();
 
         return response()->json($branch_access);
     }
@@ -175,7 +179,6 @@ class UsersController extends Controller
         $request->validate([
             'codes' => 'required',
             'Employee' => 'required',
-            'branches' => 'required',
         ]);
 
         try {
@@ -220,6 +223,16 @@ class UsersController extends Controller
                 ->delete();
 
             foreach ($request->branches as $branch) {
+
+                //check if branch already exists
+                $check = HoAcct::where('empid', '=', $request->Employee)
+                    ->where('brcode', '=', $branch)
+                    ->first();
+
+                if ($check) {
+                    continue;
+                }
+
                 HoAcct::create([
                     'empid' => $request->Employee,
                     'brcode' => $branch,

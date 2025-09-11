@@ -46,7 +46,7 @@ class DVController extends Controller
 
     private $cancelMessages = [
         'dvnumber.required' => 'DV Number is required.',
-        'empid.required' => 'Employee ID is required.',
+        'empid.required' => 'You are not authenticated, please re-login.',
         'brcode.required' => 'Branch Code is required.',
     ];
 
@@ -71,10 +71,10 @@ class DVController extends Controller
 
         //map branch code for wherein query
         $branchCodes = array_map(function ($item) {
-            return $item['branch_code'];
-        }, (array) $branchAccess);
+            return $item->branch_code;
+        },  $branchAccess);
 
-        $query = DVHead::select('tDVHead.dvnumber', 'tDVHead.brcode', 'lbBranch.BrLoc', 'tDVHead.dvdate', 'tDVHead.payee', 'tDVHead.particulars', 'tDVHead.grossamt', 'tDVHead.netamt', 'tDVHead.posted', 'tDVHead.cancelled')
+        $query = DVHead::select('tDVHead.dvnumber', 'tDVHead.brcode', 'lbBranch.BrLoc', 'tDVHead.dvdate', 'tDVHead.payee', 'tDVHead.particulars', 'tDVHead.posted', 'tDVHead.cancelled')
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode');
 
         if (isset($request->brcode) && trim($request->brcode) != '') {
@@ -83,22 +83,26 @@ class DVController extends Controller
             $query->whereIn('tDVHead.brcode', $branchCodes);
         }
 
-        if (isset($request->fromDate) && trim($request->fromDate) != '') {
-            $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
-            $query->whereDate('tDVHead.dvdate', '=', $fromDate);
-        }
+        if (!empty($request->fromDate) && !empty($request->toDate)) {
 
-        if (isset($request->toDate) && trim($request->toDate) != '') {
-            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
-            $query->whereDate('tDVHead.dvdate', '=', $toDate);
-        }
-
-        if (isset($request->fromDate) && trim($request->fromDate) != '' && isset($request->toDate) && trim($request->toDate) != '') {
             $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
-            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+            $toDate   = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+
             $query->whereBetween(DB::raw('CAST(tDVHead.dvdate AS DATE)'), [$fromDate, $toDate]);
+        } elseif (!empty($request->fromDate)) {
+
+            $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
+
+            $query->whereDate('tDVHead.dvdate', '=', $fromDate);
+        } elseif (!empty($request->toDate)) {
+
+            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+
+            $query->whereDate('tDVHead.dvdate', '=', $toDate);
         } else {
+
             $fromDate = date('Y-m-01', strtotime($this->dateToday));
+
             $query->whereDate('tDVHead.dvdate', '=', $fromDate);
         }
 
@@ -114,10 +118,10 @@ class DVController extends Controller
         $validation = Validator::make($request->all(), $this->cancelRules, $this->cancelMessages);
 
         if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
+            return response()->json(['message' => $validation->errors()->first()], 422);
         }
 
-        $cancelRem = $request->empid . [$this->dateToday];
+        $cancelRem = $request->empid . '[' . $this->dateToday . ']';
         $dvnumber = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
 
         //check if dv is posted
@@ -317,13 +321,15 @@ class DVController extends Controller
 
     // Certification
     private $certificationRules = [
-        'certnumber' => 'required',
+        'cfpnum' => 'required',
         'brcode' => 'required',
+        'empid' => 'required',
     ];
 
     private $certificationMessages = [
-        'certnumber.required' => 'Cert Number is required.',
+        'cfpnum.required' => 'CFP Number is required.',
         'brcode.required' => 'Branch Code is required.',
+        'empid.required' => 'You are not authenticated, please re-login.',
     ];
 
     public function getCertificationAcctEntry(Request $request)
@@ -331,11 +337,13 @@ class DVController extends Controller
         $validation = Validator::make($request->all(), $this->certificationRules, $this->certificationMessages);
 
         if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
+            return response()->json(['message' => $validation->errors()->first()], 422);
         }
 
-        $certification = CertificationAcctEntry::where('certnumber', '=', $request->certnumber)
-            ->where('brcode', '=', $request->brcode)
+        $certNumber = trim($request->brcode) . "-" . str_pad(trim($request->cfpnum), 8, "0", STR_PAD_LEFT);
+
+        $certification = CertificationAcctEntry::where('certnumber', '=', $certNumber)
+            ->where('brcode', '=', trim($request->brcode))
             ->orderBy('acctcode')
             ->orderBy('acctname')
             ->get();
@@ -359,15 +367,22 @@ class DVController extends Controller
             return response()->json(['message' => 'Total Debit and Total Credit must be equal.'], 400);
         }
 
+        $certNumber = trim($request->brcode) . "-" . str_pad(trim($request->cfpnum), 8, "0", STR_PAD_LEFT);
+
         DB::beginTransaction();
         try {
 
             //delete existing certification entries
-            CertificationAcctEntry::where('certnumber', '=', $request->certnumber)
-                ->where('brcode', '=', $request->brcode)
+            CertificationAcctEntry::where('certnumber', '=', $certNumber)
+                ->where('brcode', '=', trim($request->brcode))
                 ->delete();
 
-            foreach ($request->newEntries as $entries) {
+            foreach ($request->newEntries as &$entries) {
+
+                if ($entries->gross <= 0 && $entries->Credit <= 0) {
+                    $entries['atc_code'] = '';
+                }
+
                 CertificationAcctEntry::create((array) $entries);
             }
 
@@ -419,7 +434,7 @@ class DVController extends Controller
 
         $request['dvnumber'] = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
 
-        $dv = DVHead::select('tDVHead.*', 'lbBranch.company', 'lbBranch.BrLoc', 'lbBranch.BrAddress')
+        $dv = DVHead::select('tDVHead.*', 'lbBranch.company', 'lbBranch.BusName as BrLoc', 'lbBranch.BrAddress')
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode')
             ->where('tDVHead.dvnumber', '=', $request->dvnumber)
             ->where('tDVHead.brcode', '=', $request->brcode)
