@@ -332,6 +332,55 @@ class DVController extends Controller
         'empid.required' => 'You are not authenticated, please re-login.',
     ];
 
+    public function autComputeTax(Request $request)
+    {
+
+        $validation = Validator::make($request->all(), ['atc_code' => 'required', 'tin' => 'required'], ['atc_code.required' => 'ATC Code is required.', 'tin.required' => 'TIN is required.']);
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 422);
+        }
+
+        $atc = trim($request->atc_code);
+
+        $query = DB::connection('tfinance')
+            ->table('reg_atcs')
+            ->select('rate')
+            ->where('atc_code', '=', $atc);
+
+        $atcData = (clone $query)->first();
+
+        if (empty($atcData)) {
+            return response()->json(['message' => 'ATC Code not found.'], 404);
+        }
+
+        //check if taxpayer has that atc
+        $taxPayerAtc = TaxPayers::select('atc_code')
+            ->where('TIN', '=', trim($request->tin))
+            ->first();
+
+        DB::connection('tfinance')->beginTransaction();
+        try {
+            if (!empty($taxPayerAtc)) {
+                $taxPayerAtcList = explode(',', $taxPayerAtc->atc_code);
+
+                if (!in_array($atc, $taxPayerAtcList)) {
+                    //concat to existing atc and update table but prevent comma if first record
+                    $newAtc = trim($taxPayerAtc->atc_code) == '' ? $atc : trim($taxPayerAtc->atc_code) . ',' . $atc;
+
+                    TaxPayers::where('TIN', '=', trim($request->tin))
+                        ->update(['atc_code' => $newAtc]);
+                }
+            }
+
+            DB::connection('tfinance')->commit();
+            return response()->json($atcData, 200);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(['message' => $e->getMessage()], 400);
+        }
+    }
+
     public function getCertificationAcctEntry(Request $request)
     {
         $validation = Validator::make($request->all(), $this->certificationRules, $this->certificationMessages);
@@ -342,15 +391,16 @@ class DVController extends Controller
 
         $certNumber = trim($request->brcode) . "-" . str_pad(trim($request->cfpnum), 8, "0", STR_PAD_LEFT);
 
-        $certification = CertificationAcctEntry::where('certnumber', '=', $certNumber)
+        $query = CertificationAcctEntry::where('certnumber', '=', $certNumber)
             ->where('brcode', '=', trim($request->brcode))
             ->orderBy('acctcode')
-            ->orderBy('acctname')
-            ->get();
+            ->orderBy('acctname');
 
-        if (count($certification) == 0) {
+        if (empty(((clone $query)->first()))) {
             return response()->json(['message' => 'No Data Found.'], 404);
         }
+
+        $certification = $query->get();
 
         return response()->json($certification, 200);
     }
@@ -377,13 +427,27 @@ class DVController extends Controller
                 ->where('brcode', '=', trim($request->brcode))
                 ->delete();
 
-            foreach ($request->newEntries as &$entries) {
+            foreach ($request->newEntries as $entries) {
 
-                if ($entries->gross <= 0 && $entries->Credit <= 0) {
-                    $entries['atc_code'] = '';
+                $data_to_insert = (array) [
+                    "BrCode" => trim($request->brcode),
+                    "CertNumber" => $certNumber,
+                    "AcctCode" => $entries['AcctCode'],
+                    "AcctName" => $entries['AcctName'],
+                    "taxpayer" => $entries['taxpayer'],
+                    "tin" => $entries['tin'],
+                    "details" => $entries['details'],
+                    "gross" => $entries['gross'],
+                    "Debit" => $entries['Debit'],
+                    "Credit" => $entries['Credit'],
+                    "atc_code" => $entries['atc_code']
+                ];
+
+                if ($entries['gross'] <= 0 && $entries['Credit'] <= 0) {
+                    $data_to_insert['atc_code'] = '';
                 }
 
-                CertificationAcctEntry::create((array) $entries);
+                CertificationAcctEntry::create((array) $data_to_insert);
             }
 
             DB::commit();
