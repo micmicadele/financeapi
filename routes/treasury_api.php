@@ -114,7 +114,11 @@ Route::group(
 
 Route::group(["prefix" => "al"], function () {
     Route::get('/dashboard', [AdvancesLiquidationCtrl::class, "getDashboard"]);
+    Route::get('/particulars', [AdvancesLiquidationCtrl::class, "getParticulars"]);
     Route::get('/print-data', [AdvancesLiquidationCtrl::class, "getPrintData"]);
+    Route::get('/coa/{brcode}', [AdvancesLiquidationCtrl::class, "getCOA"]);
+    Route::get('/check/{rfv}/{brcode}', [AdvancesLiquidationCtrl::class, "checkIfValid"]);
+    Route::get('/initial-data/{rfv}/{brcode}', [AdvancesLiquidationCtrl::class, "getInitialData"]);
 
     Route::post('/save', [AdvancesLiquidationCtrl::class, "saveAL"]);
 });

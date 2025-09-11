@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\UtilitiesController;
+use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
+use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\JvBody;
 use App\Models\Treasury\JvHead;
+use App\Models\Treasury\RegAtcs;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -80,6 +84,54 @@ class AdvancesLiquidationCtrl extends Controller
         } catch (\Exception $e) {
             return response()->json(["message" => $e->getMessage(), "status" => 401]);
         }
+    }
+
+    public function checkIfValid($rfvnum, $brcode)
+    {
+        $initial_query = RFVBody::where("rfvnum", $rfvnum)->where("brcode", $brcode);
+        $branch = LBBranch::where("brcode", $brcode)->first();
+
+        if ((clone $initial_query)->count() == 0) return response()->json(["message" => "No record found..", "status" => 401]);
+        if ((clone $initial_query)->count() < 2) return response()->json(["message" => "Can't create AL..", "status" => 401]);
+
+        if ($branch->company == "KIA") $second_query = (clone $initial_query)->where("acctcode", "100 200-03")->count();
+        else if ($branch->company == "MORTUARY" || $branch->company == "VENTURES") $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "100 200-03", "100 500-01", "100 500-02", "100 500-03"])->count();
+        else $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "01213"])->count();
+
+        if ($second_query == 0) return response()->json(["message" => "Can't create AL..", "status" => 401]);
+        return response()->json(["message" => "Continue", "status" => 201]);
+    }
+
+    public function getParticulars()
+    {
+        return response()->json(RegAtcs::select("atc_code", "description")->whereIN("atc_code", ["WI140", "WC140"])->get());
+    }
+
+    public function getInitialData($rfvnum, $brcode)
+    {
+        $util = new UtilitiesController;
+        $jv = JvHead::where("brcode", $brcode)->orderByDesc("jvnum")->first();
+        $rfv = RFVHead::where("rfvnum", $rfvnum)->where("brcode", $brcode)->first();
+
+        return response()->json([
+            "recipient" => $util->trimOrNull($rfv->recipient),
+            "particular" => $util->trimOrNull($rfv->particular),
+            "rfvamount" => $util->trimOrNull($rfv->rfvamount),
+            "preparedby" => $util->trimOrNull($jv->preparedby),
+            "preparedpos" => $util->trimOrNull($jv->preparedpos),
+            "checkedby" => $util->trimOrNull($jv->checkedby),
+            "checkedpos" => $util->trimOrNull($jv->checkedpos),
+            "approvedby" => $util->trimOrNull($jv->approvedby),
+            "approvedpos" => $util->trimOrNull($jv->approvedpos),
+        ]);
+    }
+
+    public function getCOA($brcode)
+    {
+        $branch = LBBranch::selectRaw("RTRIM(mydb) as mydb, Company")->where("brcode", $brcode)->first();
+        $initial_query = DB::connection($branch->Company != "EGMPC" ? $branch->mydb : "tfinance")->table("lbCoA")->selectRaw("acctcode as cde, acctname as nme")->orderBy("acctcode");
+        if ($branch->Company != "EGMPC") return response()->json($initial_query->get());
+        return response()->json($initial_query->where("status", 1)->get());
     }
 
     public function getPrintData(Request $request)
