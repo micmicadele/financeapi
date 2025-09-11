@@ -325,7 +325,11 @@ class RFVController extends Controller
             "bankname" => "nullable|string|max:150",
             "vatable" => "nullable|numeric|min:0",
         ]);
-
+        if ($request->totaldebit != $request->totalcredit) {
+            return response()->json([
+                'message' => 'Total debit and credit not equal'
+            ], 400);
+        }
         $now = Carbon::now()->format('m/d/Y H:i:s');
         $editBy = "{$request->userid} - ({$now})";
         $total = $request->totaldebit ?? $request->totalcredit;
@@ -507,6 +511,7 @@ class RFVController extends Controller
                 ->whereDate('rfvdate', $dateNow)
                 ->whereIn('brcode', $hoacct)
                 ->orderBy('rfvdate', 'desc')
+                ->orderBy('rfvnum', 'desc')
                 ->limit(200)
                 ->get()
                 ->map(function ($item) {
@@ -533,6 +538,7 @@ class RFVController extends Controller
         }
 
         return $query->orderBy('rfvdate', 'desc')
+            ->orderBy('rfvnum', 'desc')
             ->get()
             ->map(function ($item) {
                 $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
