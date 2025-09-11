@@ -13,6 +13,7 @@ use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use NumberFormatter;
 
 class LibrariesCtrl extends Controller
@@ -234,8 +235,8 @@ class LibrariesCtrl extends Controller
             'VENTURES' => "acctname not like '%$br_main%'",
         ];
 
-        $accounts = CentralCOA::select('acctcode', 'acctname')
-            ->where('company', '=', $branch->company == 'EGMPC' ? 'GARDENS' : $branch->company)
+        $accounts = CentralCOA::select('acctcode', 'acctname', DB::raw("acctcode + ' - ' + acctname as custom_value"))
+            ->where('eg_group', '=', $branch->company == 'EGMPC' ? 'GARDENS' : $branch->company)
             ->where(function ($query) use ($additional_queries, $branch) {
                 if (isset($additional_queries[$branch->company])) {
                     $query->whereRaw($additional_queries[$branch->company]);

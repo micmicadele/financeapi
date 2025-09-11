@@ -321,13 +321,15 @@ class DVController extends Controller
 
     // Certification
     private $certificationRules = [
-        'certnumber' => 'required',
+        'cfpnum' => 'required',
         'brcode' => 'required',
+        'empid' => 'required',
     ];
 
     private $certificationMessages = [
-        'certnumber.required' => 'Cert Number is required.',
+        'cfpnum.required' => 'CFP Number is required.',
         'brcode.required' => 'Branch Code is required.',
+        'empid.required' => 'You are not authenticated, please re-login.',
     ];
 
     public function getCertificationAcctEntry(Request $request)
@@ -335,11 +337,13 @@ class DVController extends Controller
         $validation = Validator::make($request->all(), $this->certificationRules, $this->certificationMessages);
 
         if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
+            return response()->json(['message' => $validation->errors()->first()], 422);
         }
 
-        $certification = CertificationAcctEntry::where('certnumber', '=', $request->certnumber)
-            ->where('brcode', '=', $request->brcode)
+        $certNumber = trim($request->brcode) . "-" . str_pad(trim($request->cfpnum), 8, "0", STR_PAD_LEFT);
+
+        $certification = CertificationAcctEntry::where('certnumber', '=', $certNumber)
+            ->where('brcode', '=', trim($request->brcode))
             ->orderBy('acctcode')
             ->orderBy('acctname')
             ->get();
@@ -363,15 +367,22 @@ class DVController extends Controller
             return response()->json(['message' => 'Total Debit and Total Credit must be equal.'], 400);
         }
 
+        $certNumber = trim($request->brcode) . "-" . str_pad(trim($request->cfpnum), 8, "0", STR_PAD_LEFT);
+
         DB::beginTransaction();
         try {
 
             //delete existing certification entries
-            CertificationAcctEntry::where('certnumber', '=', $request->certnumber)
-                ->where('brcode', '=', $request->brcode)
+            CertificationAcctEntry::where('certnumber', '=', $certNumber)
+                ->where('brcode', '=', trim($request->brcode))
                 ->delete();
 
-            foreach ($request->newEntries as $entries) {
+            foreach ($request->newEntries as &$entries) {
+
+                if ($entries->gross <= 0 && $entries->Credit <= 0) {
+                    $entries['atc_code'] = '';
+                }
+
                 CertificationAcctEntry::create((array) $entries);
             }
 
