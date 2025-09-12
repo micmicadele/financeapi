@@ -29,14 +29,34 @@ class RFVController extends Controller
     private $dateToday;
     private $dateHelper;
     private $dvHelper;
+    private $rfvHelper;
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
         $this->dateToday = date('Y-m-d');
         $this->dateHelper = new DateHelperCtrl();
         $this->dvHelper = new DVHelperCtrl();
+        $this->rfvHelper = new RFVHelperCtrl();
     }
-
+    public function searchRFV($empid, $rfvnum)
+    {
+        $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient')
+            ->where('rfvnum', $rfvnum)
+            ->whereIn('brcode', $hoacct)
+            ->orderBy('rfvdate', 'desc')
+            ->limit(200)
+            ->get()
+            ->map(function ($item) {
+                $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                return $item;
+            });
+    }
+    public function latestRFV($brcode)
+    {
+        $maxRfvNum = RFVHead::where('brcode', $brcode)->max('rfvnum');
+        return $maxRfvNum ? $maxRfvNum + 1 : '';
+    }
     public function getBankDetials($brCode)
     {
         $bankDetails = CheckBook::where('brcode', $brCode)
@@ -253,6 +273,14 @@ class RFVController extends Controller
             ->whereDate('rfvdate', $rfvDate)
             ->where('brcode', $brCode)
             ->first();
+        $bankName = $RFVDetails->bankname;
+
+        $checkBookCode = CheckBook::where('BankName', $bankName)
+            ->distinct()
+            ->pluck('BrCode')
+            ->first();
+
+        $checkBookName = $this->libraries->getBranchDetails(trim($checkBookCode));
 
         if (!$RFVDetails) {
             return response()->json([
@@ -268,6 +296,8 @@ class RFVController extends Controller
         if ($RFVDetails) {
             $RFVDetails->vatable = (int) $RFVDetails->vatable;
             $RFVDetails->Accounts = $rfvBody;
+            $RFVDetails->chkbookcode = $checkBookCode;
+            $RFVDetails->chkbookname = $checkBookName->BrLoc ?? $brCode;
         }
 
         return response()->json($RFVDetails);
@@ -295,7 +325,11 @@ class RFVController extends Controller
             "bankname" => "nullable|string|max:150",
             "vatable" => "nullable|numeric|min:0",
         ]);
-
+        if ($request->totaldebit != $request->totalcredit) {
+            return response()->json([
+                'message' => 'Total debit and credit not equal'
+            ], 400);
+        }
         $now = Carbon::now()->format('m/d/Y H:i:s');
         $editBy = "{$request->userid} - ({$now})";
         $total = $request->totaldebit ?? $request->totalcredit;
@@ -466,7 +500,7 @@ class RFVController extends Controller
         $dateFrom = $request->input('dateFrom');
         $dateTo = $request->input('dateTo');
         $empid = $request->input('empid');
-
+        $dateNow = Carbon::now()->format('Y-m-d');
 
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
@@ -474,8 +508,10 @@ class RFVController extends Controller
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
 
             return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient')
+                ->whereDate('rfvdate', $dateNow)
                 ->whereIn('brcode', $hoacct)
                 ->orderBy('rfvdate', 'desc')
+                ->orderBy('rfvnum', 'desc')
                 ->limit(200)
                 ->get()
                 ->map(function ($item) {
@@ -502,6 +538,7 @@ class RFVController extends Controller
         }
 
         return $query->orderBy('rfvdate', 'desc')
+            ->orderBy('rfvnum', 'desc')
             ->get()
             ->map(function ($item) {
                 $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
@@ -574,6 +611,7 @@ class RFVController extends Controller
             'rfv_number' => $rfv_number,
             'branch_location' => $branch_details?->BrLoc,
             'branch_address' => $branch_details?->BrAddress,
+            'business_name' => $branch_details?->BusName,
             'company' => trim($branch_details?->Company),
         ];
 
@@ -613,56 +651,20 @@ class RFVController extends Controller
             'auditedbyposition',
         ];
 
-        $signatories = RFVHead::selectRaw("preparedby, checkedby, approvedby, auditedby")
-            ->where('trfvhead.rfvnum', '=', $rfv_number)
-            ->where('trfvhead.brcode', '=', $branch_code)
-            ->first();
+        $signatories = $this->rfvHelper->getSignatories($branch_code, $rfv_number);
 
-        if (collect($signatories)->filter()->isEmpty()) {
-
-            $signatories = RFVHead::selectRaw("rrfpreparedby, rrfcheckedby, rrfnotedby, auditedby")
-                ->where('trfvhead.rfvnum', '=', $rfv_number)
-                ->where('trfvhead.brcode', '=', $branch_code)
-                ->first();
-        }
-
-        if (!empty($signatories)) {
-            foreach ($signatories->toArray() as $column => $value) {
-                if (is_null($value) || trim($value) === '') {
-                    continue;
-                }
-
-                $ee_details = Employee::selectRaw("
-                RTRIM(Positn) as position,
-                RTRIM(Fname) as fname,
-                RTRIM(Lname) as lname,
-                LEFT(RTRIM(Mname), 1) as minitial
-            ")
-                    ->whereRaw("
-                CONCAT(
-                    RTRIM(Fname), ' ',
-                    COALESCE(RTRIM(Mname), ''), ' ',
-                    RTRIM(Lname)
-                ) = ?
-            ", [$value])
-                    ->first();
-
-                if (!empty($ee_details)) {
-                    $formattedName = $ee_details->fname
-                        . (!empty($ee_details->minitial) ? ' ' . $ee_details->minitial . '.' : '')
-                        . ' ' . $ee_details->lname;
-
-                    $signatory->$column = $formattedName;
-                    $signatory->{$column . 'position'} = $ee_details->position;
-                }
-            }
-        }
-
-        foreach ($signatories as $key => $value) {
-            if (empty($value)) {
-                $signatories->$key = '';
-            }
-        }
+        $signatory = (object) [
+            'preparedby' => $signatories['preparedBy']['name'] ?? '',
+            'preparedbyposition' => $signatories['preparedBy']['position'] ?? '',
+            'checkedby' => $signatories['checkedBy']['name'] ?? '',
+            'checkedbyposition' => $signatories['checkedBy']['position'] ?? '',
+            'approvedby' => $signatories['approvedBy']['name'] ?? '',
+            'approvedbyposition' => $signatories['approvedBy']['position'] ?? '',
+            'auditedby' => $signatories['auditedBy']['name'] ?? '',
+            'auditedbyposition' => $signatories['auditedBy']['position'] ?? '',
+            'notedby' => $signatories['notedBy']['name'] ?? '', // if exists
+            'notedbyposition' => $signatories['notedBy']['position'] ?? '', // if exists
+        ];
 
         $get_all_rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount, (SELECT COALESCE(sum(debit),0) as dr FROM tRfvBody WHERE tRfvBody.acctcode='" . $rfvcode . "' AND tRfvBody.debit > 0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as debit, (SELECT COALESCE(sum(credit),0) as cr FROM tRfvBody WHERE (tRfvBody.acctcode='" . $rfvcode . "' OR tRfvBody.acctcode='" . $vpcode . "') AND tRfvBody.credit>0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as credit, chknumber, FORMAT(rfvdate, 'dd-MMM yyyy') as rfvdate")
             ->where('trfvhead.rfvnum', '=', $rfv_number)

@@ -89,7 +89,7 @@
 <body>
     @php
     $logo = 'eg.png';
-        $rowsPerPage = 16;
+        $rowsPerPage = 15;
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
         $grandCredit = $final->sum('credit');
@@ -121,7 +121,7 @@
                         <td style="text-align: left; vertical-align: top; width: 70%;">
                              <div style="font-weight: bold; text-transform: uppercase;">REVOLVING FUND VOUCHER</div>
                             <img src="{{ $logo }}" width="auto" height="50" />
-                            <div style="text-transform: uppercase; font-weight: bold">{{ trim($header->branch_location) }}</div>
+                            <div style="text-transform: uppercase; font-weight: bold">{{ trim($header->business_name) }}</div>
                               <div style="text-transform: uppercase;">{{ trim($header->branch_address) }}</div>
                         </td>
 
@@ -233,22 +233,22 @@
                     </tr>
                     <tr style="font-size: 10px; text-align: center;">
                         <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->preparedby ?: $signatories->rrfpreparedby }}</td>
+                            {{ $signatories->preparedby  }}</td>
                         <td style="width: 20%; border-top: 1px solid black;">{{ $signatories->auditedby }}</td>
                         <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->checkedby ?: $signatories->rrfcheckedby }}</td>
+                            {{ $signatories->checkedby  }}</td>
                         <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->approvedby ?: $signatories->rrfnotedby }}</td>
+                            {{ $signatories->approvedby  }}</td>
                         <td style="width: 20%; border-top: 1px solid black;"></td>
                     </tr>
                      <tr style="font-size: 10px; line-height: 1; text-align: center; ">
                         <td style="width: 20%;">
-                            {{ $signatories->preparedbyposition ?: $signatories->preparedbyposition }}</td>
-                        <td style="width: 20%;">{{ $signatories->auditedby }}</td>
+                            {{ $signatories->preparedbyposition  }}</td>
+                        <td style="width: 20%;">{{ $signatories->auditedbyposition }}</td>
                         <td style="width: 20%;">
-                            {{ $signatories->checkedbyposition ?: $signatories->checkedbyposition }}</td>
+                            {{ $signatories->checkedbyposition  }}</td>
                         <td style="width: 20%;">
-                            {{ $signatories->approvedbyposition ?: $signatories->approvedbyposition }}</td>
+                            {{ $signatories->approvedbyposition  }}</td>
                         <td style="width: 20%;"></td>
                     </tr>
                 </table>

@@ -82,7 +82,8 @@ class RFVCtrl extends Controller
 
         $header = (object) [
             'rrf_number' => $rrf_number,
-            'branch_location' => $branch_details?->BusName,
+            'branch_location' => $branch_details?->BrLoc,
+            'business_name' => $branch_details?->BusName,
             'company' => trim($branch_details?->Company),
         ];
 

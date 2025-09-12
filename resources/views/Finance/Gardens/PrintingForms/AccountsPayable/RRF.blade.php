@@ -71,7 +71,7 @@
                             <img src="{{ $logo }}" width="250" height="60" />
                             <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF REVOLVING FUND VOUCHER</div>
                             <div style="text-transform: uppercase;">
-                                {{ trim($header->branch_location) }}
+                                {{ trim($header->business_name) }}
                             </div>
 
                         </td>

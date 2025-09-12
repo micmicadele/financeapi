@@ -101,32 +101,32 @@ class PCVHelperCtrl extends Controller
 
         $preparedby = $data ? trim($data->preparedby ?? '') : '';
         $checkedby = $data ? trim($data->checkedby ?? '') : '';
-        $notedby   = $data ? trim($data->notedby ?? '') : '';
+        $notedby = $data ? trim($data->notedby ?? '') : '';
 
         if (!empty($preparedby) || !empty($checkedby) || !empty($notedby)) {
             // Each signatory may be in the format "empid|position" or just a name
             $preparedArr = explode('|', str_replace('ï¿½', 'Ñ', $preparedby));
-            $checkedArr  = explode('|', str_replace('ï¿½', 'Ñ', $checkedby));
-            $notedArr    = explode('|', str_replace('ï¿½', 'Ñ', $notedby));
+            $checkedArr = explode('|', str_replace('ï¿½', 'Ñ', $checkedby));
+            $notedArr = explode('|', str_replace('ï¿½', 'Ñ', $notedby));
 
             // Prepared By
             $preparedName = trim($preparedArr[0] ?? '');
-            $preparedPos  = trim($preparedArr[1] ?? '');
-            $preparedEmp  = $this->getEmployeeName($preparedName);
+            $preparedPos = trim($preparedArr[1] ?? '');
+            $preparedEmp = $this->getEmployeeName($preparedName);
             $signatories['preparedBy']['name'] = $preparedEmp->empname ?? $preparedName;
             $signatories['preparedBy']['position'] = $preparedPos ?: ($preparedEmp->positn ?? '');
 
             // Checked By
             $checkedName = trim($checkedArr[0] ?? '');
-            $checkedPos  = trim($checkedArr[1] ?? '');
-            $checkedEmp  = $this->getEmployeeName($checkedName);
+            $checkedPos = trim($checkedArr[1] ?? '');
+            $checkedEmp = $this->getEmployeeName($checkedName);
             $signatories['checkedBy']['name'] = $checkedEmp->empname ?? $checkedName;
             $signatories['checkedBy']['position'] = $checkedPos ?: ($checkedEmp->positn ?? '');
 
             // Noted By
             $notedName = trim($notedArr[0] ?? '');
-            $notedPos  = trim($notedArr[1] ?? '');
-            $notedEmp  = $this->getEmployeeName($notedName);
+            $notedPos = trim($notedArr[1] ?? '');
+            $notedEmp = $this->getEmployeeName($notedName);
             $signatories['notedBy']['name'] = $notedEmp->empname ?? $notedName;
             $signatories['notedBy']['position'] = $notedPos ?: ($notedEmp->positn ?? '');
         }
@@ -140,8 +140,10 @@ class PCVHelperCtrl extends Controller
         $max = PCVHead::where('brcode', $BrCode)
             ->max('pcvnum');
 
-        if ($max)  $max++;
-        else $max = 1;
+        if ($max)
+            $max++;
+        else
+            $max = 1;
         return $max;
     }
 
@@ -445,8 +447,10 @@ class PCVHelperCtrl extends Controller
             ->where('rrfnum', '<', 9999999)
             ->max('rrfnum');
 
-        if (empty($max)) $rrfnumber = 1;
-        else  $rrfnumber = intval($max) + 1;
+        if (empty($max))
+            $rrfnumber = 1;
+        else
+            $rrfnumber = intval($max) + 1;
 
         return $rrfnumber;
     }
