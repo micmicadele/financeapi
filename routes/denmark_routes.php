@@ -14,13 +14,12 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
-use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntry\MemoCtrl;
+use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntryCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORHelperCtrl;
-use App\Models\Treasury\PCVHead;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -246,9 +245,14 @@ Route::group(
 Route::group(
     ['prefix' => '/debit-credit-memo'],
     function () {
-        Route::post('/create', [MemoCtrl::class, 'create']);
-        Route::get('/{id}', [MemoCtrl::class, 'show']);
-        Route::put('/{id}', [MemoCtrl::class, 'update']);
-        Route::delete('/{id}', [MemoCtrl::class, 'destroy']);
+
+        // fetch
+        Route::get('/memos', [MemoEntryCtrl::class, 'index']);
+        Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
+        Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
+
+        // printing
+        Route::get('/print-dcmemo/id-{dmcm_no}', [MemoEntryCtrl::class, 'printMemo']);
+        Route::get('/print-ledger/id-{dmcm_no}', [MemoEntryCtrl::class, 'printLedger']);
     }
 );

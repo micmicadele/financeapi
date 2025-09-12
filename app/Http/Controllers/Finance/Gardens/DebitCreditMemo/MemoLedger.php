@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\Gardens\DebitCreditMemo\Ledger;
+namespace App\Http\Controllers\Finance\Gardens\DebitCreditMemo;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoHelperCtrl;
@@ -9,7 +9,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class DMCMLedgerCtrl extends Controller
+class MemoLedger extends Controller
 {
     private $libraries;
     private $helper;

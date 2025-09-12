@@ -45,7 +45,7 @@ class MemoHelperCtrl extends Controller
 
     public function getBranchDetails($brcode)
     {
-        return LBBranch::select('BrCode', 'BrLoc', 'Company', 'Division', 'Department')
+        return LBBranch::select('brloc', 'braddress', 'logo_img', 'logo_size', 'BusName', 'BrAddress', 'Company')
             ->where('BrCode', $brcode)
             ->first();
     }

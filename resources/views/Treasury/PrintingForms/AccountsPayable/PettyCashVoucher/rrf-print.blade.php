@@ -145,7 +145,7 @@
             </div>
             <br />
             <div
-                style="position:absolute; width:100mm; height:5mm; text-align:right; right:0mm; top:11mm; font-size:12px;">
+                style="position:absolute; width:200mm; height:5mm; text-align:right; right:0mm; top:11mm; font-size:12px;">
                 <b>{{ strtoupper($header['branch_details']->BusName) }}</b> <br />
                 <p style="font-size:8px!important;">{{ strtoupper($header['branch_details']->BrAddress) }}</p>
             </div>

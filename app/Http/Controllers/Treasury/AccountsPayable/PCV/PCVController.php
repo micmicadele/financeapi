@@ -335,8 +335,8 @@ class PCVController extends Controller
                 $acctcode = trim($data["acct_code"]);
                 $acctname = trim($data["acct_name"]);
                 $paidto = trim($data["paid_to"]);
-                $paidtin = trim($data["paid_tin"]);
-                $other = $data["taxdesc"];
+                $paidtin = trim($data["paid_tin"] ?? '');
+                $other = $data["taxdesc"] ?? '';
                 $gross = $data["gross"];
                 $debit = $data["debit"];
                 $credit = $data["credit"];
