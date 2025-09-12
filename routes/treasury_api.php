@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Finance\Gardens\AccountsPayable\RFVCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\CheckPrepController;
+use App\Http\Controllers\Treasury\AccountsPayable\RFV\AdvancesLiquidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\RFVController;
 use App\Http\Controllers\Treasury\CheckController;
 use App\Http\Controllers\Treasury\DepositsController;
@@ -112,3 +113,14 @@ Route::group(
         });
     }
 );
+
+Route::group(["prefix" => "al"], function () {
+    Route::get('/dashboard', [AdvancesLiquidationCtrl::class, "getDashboard"]);
+    Route::get('/particulars', [AdvancesLiquidationCtrl::class, "getParticulars"]);
+    Route::get('/print-data', [AdvancesLiquidationCtrl::class, "getPrintData"]);
+    Route::get('/coa/{brcode}', [AdvancesLiquidationCtrl::class, "getCOA"]);
+    Route::get('/check/{rfv}/{brcode}', [AdvancesLiquidationCtrl::class, "checkIfValid"]);
+    Route::get('/initial-data/{rfv}/{brcode}', [AdvancesLiquidationCtrl::class, "getInitialData"]);
+
+    Route::post('/save', [AdvancesLiquidationCtrl::class, "saveAL"]);
+});
