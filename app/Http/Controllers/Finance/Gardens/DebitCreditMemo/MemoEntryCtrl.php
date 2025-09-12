@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntry;
+namespace App\Http\Controllers\Finance\Gardens\DebitCreditMemo;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoHelperCtrl;
@@ -468,178 +468,80 @@ class MemoEntryCtrl extends Controller
         }
     }
 
-    public function print($brcode, $empid, $dmcmnum)
+    public function printMemo($dmcm_no)
     {
         set_time_limit(0);
-        $rundate = date("m/d/Y");
-        $dmfile = "DM" . $dmcmnum . "_" . $rundate . ".pdf";
-        $rowcnt = 0;
-        $pdf_name = 'dmcm_print_' . $brcode . '_' . $dmcmnum . ".pdf";
 
-        $dmcm_head = DMCMHead::select('*')
-            ->where('dmcm_no', $dmcmnum)
-            ->first();
+        $dmcm_head = DMCMHead::find($dmcm_no);
+        if (!$dmcm_head) return;
 
-        $brcode = trim($dmcm_head['brcode']);
-        $PayCoBrcode = trim($dmcm_head['PayCoBrcode']);
-        $TransDate = date("m/d/Y", strtotime($dmcm_head['TransDate']));
-        $FirstDueDate = date("m/d/Y", strtotime($dmcm_head['FirstDueDate']));
-        $memoType = trim(strtoupper($dmcm_head['memoType']));
-        $empname = trim(strtoupper($dmcm_head['name']));
-        $empid = trim($dmcm_head['empid']);
-        $division = trim($dmcm_head['division']);
-        $department = trim($dmcm_head['department']);
-        $reference = trim($dmcm_head['reference']);
-        $remarks = trim($dmcm_head['remarks']);
-        $sd = intval($dmcm_head['sd']);
-        $advnumber = trim($dmcm_head['AdvNumber']);
-        $monthly_due = floatval($dmcm_head['monthly_due']);
-        $signatories = trim($dmcm_head['signatories']);
-        $arr1 = explode("^", trim($dmcm_head['signatories']));
-        $status = intval($dmcm_head['status']);
+        $brcode = trim($dmcm_head->BrCode);
+        $PayCoBrcode = trim($dmcm_head->PayCoBrCode) ?: $brcode;
+        $memoType = strtoupper(trim($dmcm_head->memoType));
+        $signatories = explode("^", trim($dmcm_head->signatories));
+        $status = intval($dmcm_head->status);
 
-        if ($status == 2) {
-            $dsp_message = "CANCELLED";
-        } else {
-            $dsp_message = "";
+        $sign1 = $sign2 = $sign3 = '';
+        foreach ($signatories as $i => $empid) {
+            $emp = $this->dmcmHelper->getEmpDetails($empid);
+            if ($i == 0) $sign1 = strtoupper(trim($emp['wname'] ?? ''));
+            if ($i == 1) $sign2 = strtoupper(trim($emp['wname'] ?? ''));
+            if ($i == 2) $sign3 = strtoupper(trim($emp['wname'] ?? ''));
         }
 
-        if ($signatories) {
-            $x = 0;
-            while ($x < 3) {
-                $signGet = $arr1[$x];
-                $sign_details = $this->dmcmHelper->getEmpDetails($signGet);
-
-                if ($x == 0) {
-                    $sign1 = trim(strtoupper($sign_details['wname']));
-                }
-                if ($x == 1) {
-                    $sign2 = trim(strtoupper($sign_details['wname']));
-                }
-                if ($x == 2) {
-                    $sign3 = trim(strtoupper($sign_details['wname']));
-                }
-                $x++;
-            }
-        }
-
-        if ($PayCoBrcode == "") $PayCoBrcode = $brcode;
-
-        $branch = $this->dmcmHelper->getBranchDetails($brcode);
-
-        $dmcm_body = DMCMBody::select('*')
-            ->where('dmcm_no', $dmcmnum)
-            ->first();
+        $branch = $this->dmcmHelper->getBranchDetails($PayCoBrcode);
+        $dmcm_body = DMCMBody::where('dmcm_no', $dmcm_no)->get();
+        $monthly_due = floatval($dmcm_head->monthly_due);
+        $advnumber = trim($dmcm_head->AdvNumber);
 
         $body = [];
-
         foreach ($dmcm_body as $data) {
-            $rowcnt = $rowcnt + 1;
-
-            $arrParticular =  explode(" | ", trim($data['particulars']));
-            $myparticular = trim($arrParticular[1]);
-            if ($memoType == "DEBIT") {
-                $myamount = round(floatval($data['debit']), 2);
-            }
-            if ($memoType == "CREDIT") {
-                $myamount = round(floatval($data['credit']), 2);
-            }
-
+            $particular = explode(" | ", trim($data['particulars']))[1] ?? '';
+            $amount = $memoType == "DEBIT" ? floatval($data->debit) : floatval($data->credit);
             $body[] = [
                 'advnumber' => $advnumber,
-                'particular' => $myparticular,
-                'monthly_due' => floatval($monthly_due),
-                'amount' => floatval($myamount),
+                'particular' => $particular,
+                'monthly_due' => $monthly_due,
+                'amount' => $amount,
+                'debit' => floatval($data->debit),
+                'credit' => floatval($data->credit),
             ];
         }
 
-        $dmcm_head->branch = $branch;
-
-        $signatory = [
-            'sign1' => $sign1,
-            'sign2' => $sign2,
-            'sign3' => $sign3
+        $header = (object) [
+            'dmcm_no' => $dmcm_no,
+            'brcode' => $brcode,
+            'PayCoBrcode' => $PayCoBrcode,
+            'TransDate' => date("m/d/Y", strtotime($dmcm_head->TransDate)),
+            'FirstDueDate' => date("m/d/Y", strtotime($dmcm_head->FirstDueDate)),
+            'memoType' => $memoType,
+            'empname' => strtoupper(trim($dmcm_head->name)),
+            'empid' => trim($dmcm_head->empid),
+            'division' => trim($dmcm_head->division),
+            'department' => trim($dmcm_head->department),
+            'reference' => trim($dmcm_head->reference),
+            'remarks' => trim($dmcm_head->remarks),
+            'sd' => intval($dmcm_head->sd),
+            'advnumber' => $advnumber,
+            'monthly_due' => $monthly_due,
+            'signatories' => $dmcm_head->signatories,
+            'status' => $status,
+            'dsp_message' => $status == 2 ? "CANCELLED" : "",
+            'branch' => $branch,
         ];
 
+        $signatory = ['sign1' => $sign1, 'sign2' => $sign2, 'sign3' => $sign3];
+
         $pdf = Pdf::loadView(
-            'Treasury.DMCM.PrintingForms.dmcm-print',
-            ['header' => $dmcm_head, 'body' => $body, 'signatories' => $signatory]
-        )->setPaper('letter', 'landscape');
+            'Treasury.PrintingForms.DebitCreditMemo.dmcm-print',
+            ['header' => $header, 'body' => $body, 'signatories' => $signatory]
+        )->setPaper('letter', 'portrait');
 
-        return $pdf->stream($pdf_name);
-    }
-
-    public function balanceSave(Request $request)
-    {
-        $empid = trim($request->empid);
-        $advnum = trim($request->particular);
-        $descript = trim($request->descript);
-        $ornum = trim($request->ornum);
-        $ordate = date("m/d/Y", strtotime($request->ordate));
-        $oramount = trim($request->oramount);
-        $orrem = trim($request->orrem);
-        $amountbal = trim($request->amountbal);
-
-        $pdate = date('F/Y', strtotime($ordate));
-        $arrPdate = explode("/", $pdate);
-        $pmonth = strtoupper($arrPdate[0]);
-        $pyear = $arrPdate[1];
-
-        $good = true;
-
-        try {
-            DB::beginTransaction();
-            DB::table('tAdvancesHist')
-                ->insert([
-                    'empid'     => $empid,
-                    'AdvId'     => $advnum,
-                    'descript'  => $descript,
-                    'advdue'    => $oramount,
-                    'pmonth'    => $pmonth,
-                    'pyear'     => $pyear,
-                    'advbal'    => $amountbal,
-                    'advdate'   => $ordate,
-                    'RefNumber' => $ornum,
-                    'RefDate'   => $ordate,
-                    'RefName'   => 'OR',
-                    'Remarks'   => $orrem,
-                ]);
-
-
-            DB::commit();
-
-            return response()->json(['message' => 'Record saved successfully!']);
-        } catch (\Exception $e) {
-            $good = false;
-        }
-    }
-
-    // dmcm_getadvances.php
-    public function getAdvances($empid)
-    {
-        $advances = DB::table('PIS.dbo.tAdvances')
-            ->select('AdvNumber', 'advdesc', 'advdate')
-            ->where('empid', $empid)
-            ->where('done', 0)
-            ->orderBy('advdesc')
-            ->get();
-
-        if (count($advances) <= 0) {
-            return [];
-        }
-
-        foreach ($advances as $item) {
-            $item->AdvNumber = trim($item->AdvNumber);
-            $item->advdesc = trim(strtoupper($item->advdesc));
-            $item->advdate = date("m/d/Y", strtotime($item->advdate));
-            $item->label = $item->advdesc . " | " . $item->advdate;
-        }
-
-        return $advances;
+        return $pdf->stream("DM{$dmcm_no}_" . date("m-d-Y") . ".pdf");
     }
 
     // dmcmledger_print.php
-    public function printLedger($empname, $particular, $dmcm_no)
+    public function printLedger($dmcm_no, $particular, $empname)
     {
         set_time_limit(0);
 
@@ -652,7 +554,7 @@ class MemoEntryCtrl extends Controller
                     ->on('tdmcm_ledger.AdvNumber', '=', 'tdmcm_ledger.AdvNumber')
                     ->on('tdmcm_ledger.BrCode', '=', 'tdmcm_ledger.BrCode');
             })
-            ->where('tdmcm_ledger.dmcm_no', $dmcm_no)
+            ->where('tdmcm_ledger.dmcm_no', operator: $dmcm_no)
             ->where('advance_type', $particular)
             ->where('tdmcm_ledger.name', $empname)
             ->where('status', '<=', 1)
@@ -733,12 +635,83 @@ class MemoEntryCtrl extends Controller
             ];
         }
 
+
+        return  ['header' => $dmcm_head, 'body' => $body];
+
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
-            ['header' => $head, 'body' => $body]
+            ['header' => $dmcm_head, 'body' => $body]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream($memofile);
+    }
+
+
+    public function balanceSave(Request $request)
+    {
+        $empid = trim($request->empid);
+        $advnum = trim($request->particular);
+        $descript = trim($request->descript);
+        $ornum = trim($request->ornum);
+        $ordate = date("m/d/Y", strtotime($request->ordate));
+        $oramount = trim($request->oramount);
+        $orrem = trim($request->orrem);
+        $amountbal = trim($request->amountbal);
+
+        $pdate = date('F/Y', strtotime($ordate));
+        $arrPdate = explode("/", $pdate);
+        $pmonth = strtoupper($arrPdate[0]);
+        $pyear = $arrPdate[1];
+
+        try {
+            DB::beginTransaction();
+            DB::table('tAdvancesHist')
+                ->insert([
+                    'empid'     => $empid,
+                    'AdvId'     => $advnum,
+                    'descript'  => $descript,
+                    'advdue'    => $oramount,
+                    'pmonth'    => $pmonth,
+                    'pyear'     => $pyear,
+                    'advbal'    => $amountbal,
+                    'advdate'   => $ordate,
+                    'RefNumber' => $ornum,
+                    'RefDate'   => $ordate,
+                    'RefName'   => 'OR',
+                    'Remarks'   => $orrem,
+                ]);
+
+
+            DB::commit();
+
+            return response()->json(['message' => 'Record saved successfully!']);
+        } catch (\Exception $e) {
+            $good = false;
+        }
+    }
+
+    // dmcm_getadvances.php
+    public function getAdvances($empid)
+    {
+        $advances = DB::table('PIS.dbo.tAdvances')
+            ->select('AdvNumber', 'advdesc', 'advdate')
+            ->where('empid', $empid)
+            ->where('done', 0)
+            ->orderBy('advdesc')
+            ->get();
+
+        if (count($advances) <= 0) {
+            return [];
+        }
+
+        foreach ($advances as $item) {
+            $item->AdvNumber = trim($item->AdvNumber);
+            $item->advdesc = trim(strtoupper($item->advdesc));
+            $item->advdate = date("m/d/Y", strtotime($item->advdate));
+            $item->label = $item->advdesc . " | " . $item->advdate;
+        }
+
+        return $advances;
     }
 
     // dmcm_getempdaata.php
