@@ -253,6 +253,6 @@ Route::group(
 
         // printing
         Route::get('/print-dcmemo/id-{dmcm_no}', [MemoEntryCtrl::class, 'printMemo']);
-        Route::get('/print-ledger/id-{dmcm_no}', [MemoEntryCtrl::class, 'printLedger']);
+        Route::get('/print-ledger/id-{dmcm_no}/particular-{particular}/empname-{empname}', [MemoEntryCtrl::class, 'printLedger']);
     }
 );

@@ -545,89 +545,55 @@ class MemoEntryCtrl extends Controller
     {
         set_time_limit(0);
 
-        $xparticular = trim($particular);
-        $particular = str_replace("ampersign1", "&", $xparticular);
+        $particular = str_replace("ampersign1", "&", trim($particular));
 
-        $dmcm_head = DB::table('tDmCmHead')
-            ->join('tdmcm_ledger', function ($join) {
-                $join->on('tDmCmHead.dmcm_no', '=', 'tdmcm_ledger.dmcm_no')
-                    ->on('tdmcm_ledger.AdvNumber', '=', 'tdmcm_ledger.AdvNumber')
-                    ->on('tdmcm_ledger.BrCode', '=', 'tdmcm_ledger.BrCode');
+        $dmcm_head = DB::table('TFINANCE.dbo.tDmCmHead')
+            ->join('TFINANCE.dbo.tDmCm_Ledger', function ($join) {
+                $join->on('tDmCmHead.dmcm_no', '=', 'tDmCm_Ledger.dmcm_no');
             })
-            ->where('tdmcm_ledger.dmcm_no', operator: $dmcm_no)
+            ->where('tDmCm_Ledger.dmcm_no', $dmcm_no)
             ->where('advance_type', $particular)
-            ->where('tdmcm_ledger.name', $empname)
+            ->where('tDmCm_Ledger.name', $empname)
             ->where('status', '<=', 1)
-            ->get();
+            ->first();
 
-        if (!$dmcm_head) {
-            return;
-        }
+        if (!$dmcm_head) return;
 
         $BrCode = trim($dmcm_head->BrCode);
-        $PayCoBrCode = trim($dmcm_head->PayCoBrCode);
-        $empid = trim($dmcm_head->empid);
-        if ($empid <= 0) $empid = '';
-        $division = trim($dmcm_head->division);
-        $department = trim($dmcm_head->department);
-        $TransDate = date("m/d/Y", strtotime($dmcm_head->TransDate));
-        $FirstDueDate = date("d-M Y", strtotime($dmcm_head->FirstDueDate));
-        $memoType = trim(strtoupper($dmcm_head->memoType));
         $AdvNumber = trim($dmcm_head->AdvNumber);
-        $reference = trim($dmcm_head->reference);
-        $memofile = "memo_" . $dmcm_no . "_" . $BrCode . ".pdf";
-
-        $branch_details =  $this->dmcmHelper->getBranchDetails($BrCode);
+        $branch_details = $this->dmcmHelper->getBranchDetails($BrCode);
 
         $dmcmBody = DMCMBody::where('dmcm_no', $dmcm_no)
             ->where('BrCode', $BrCode)
-            ->get();
+            ->first();
 
-        $debit = trim($dmcmBody->debit);
-        $credit = trim($dmcmBody->credit);
-        $monthly_due = trim($dmcmBody->monthly_due);
+        $memo_amount = $dmcmBody && $dmcmBody->debit > 0 ? $dmcmBody->debit : $dmcmBody->credit;
+        $monthly_due = $dmcmBody ? $dmcmBody->monthly_due : 0;
 
-        if ($debit <= 0) {
-            $memo_amount = $credit;
-        } else {
-            $memo_amount = $debit;
-        }
-
-        $advancesHist = DB::table('tAdvancesHist')
+        $advancesHist = DB::table('PIS.dbo.tAdvancesHist')
             ->where('AdvId', $AdvNumber)
             ->where('descript', $particular)
             ->orderBy('AdvNumber')
             ->get();
 
-        if ($advancesHist) {
-            $advbal = floatval($advancesHist->advbal);
-        }
-
-        foreach ($dmcm_head as $item) {
-            $DueDate = date("M Y", strtotime($item->FirstDueDate));
-            $monthly_due = floatval($item->monthly_due);
-            $memo_bal = floatval($item->memo_bal);
-            $ledger_remarks     = trim($item->ledger_remarks);
-
-            $head[] = [
-                'DueDate' => $DueDate,
-                'monthly_due' => $monthly_due,
-                'memo_bal' => $memo_bal,
-                'ledger_remarks' => $ledger_remarks,
-            ];
-        }
-
+        $advbal = count($advancesHist) > 0 ? floatval($advancesHist[0]->advbal) : 0;
         $memo_bal = $advbal;
 
-        foreach ($advancesHist as $item) {
-            $pmonth = trim($item->pmonth);
-            $pyear = trim($item->pyear);
-            $DueDate = date("M Y", strtotime($pmonth . "" . $pyear));
-            $monthly_due = floatval($item->advdue);
-            $memo_bal = floatval($memo_bal - $monthly_due);
-            $ledger_remarks     = trim($item->RefName) . "#" . trim($item->RefNumber) . " " . trim($item->Remarks);
+        $body = [[
+            'FirstDueDate' => date("M Y", strtotime($dmcm_head->FirstDueDate)),
+            'monthly_due' => floatval($dmcm_head->monthly_due),
+            'memo_bal' => floatval($dmcm_head->memo_bal),
+            'ledger_remarks' => trim($dmcm_head->ledger_remarks)
+        ]];
 
-            $body[] = [
+        $advances = [];
+        foreach ($advancesHist as $item) {
+            $DueDate = date("M Y", strtotime(trim($item->pmonth) . " " . trim($item->pyear)));
+            $monthly_due = floatval($item->advdue);
+            $memo_bal -= $monthly_due;
+            $ledger_remarks = trim($item->RefName) . "#" . trim($item->RefNumber) . " " . trim($item->Remarks);
+
+            $advances[] = [
                 'DueDate' => $DueDate,
                 'monthly_due' => $monthly_due,
                 'memo_bal' => $memo_bal,
@@ -635,15 +601,33 @@ class MemoEntryCtrl extends Controller
             ];
         }
 
-
-        return  ['header' => $dmcm_head, 'body' => $body];
+        $header = [
+            'dmcm_no' => $dmcm_no,
+            'BrCode' => $BrCode,
+            'PayCoBrCode' => trim($dmcm_head->PayCoBrCode),
+            'TransDate' => date("m/d/Y", strtotime($dmcm_head->TransDate)),
+            'FirstDueDate' => date("d-M Y", strtotime($dmcm_head->FirstDueDate)),
+            'memoType' => strtoupper(trim($dmcm_head->memoType)),
+            'empname' => strtoupper(trim($dmcm_head->name)),
+            'empid' => trim($dmcm_head->empid),
+            'division' => trim($dmcm_head->division),
+            'department' => trim($dmcm_head->department),
+            'reference' => trim($dmcm_head->reference),
+            'particular' => $particular,
+            'AdvNumber' => $AdvNumber,
+            'branch' => $branch_details,
+            'memo_amount' => $memo_amount,
+            'advbal' => $advbal,
+            'monthly_due' => $monthly_due,
+            'memo_bal' => $memo_bal,
+        ];
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
-            ['header' => $dmcm_head, 'body' => $body]
-        )->setPaper('letter', 'landscape');
+            'Treasury.PrintingForms.DebitCreditMemo.dmcm-ledger-print',
+            ['header' => (object) $header, 'body' => $body, 'advances' => $advances]
+        )->setPaper('letter', 'portrait');
 
-        return $pdf->stream($memofile);
+        return $pdf->stream("memo_{$dmcm_no}_{$BrCode}.pdf");
     }
 
 
