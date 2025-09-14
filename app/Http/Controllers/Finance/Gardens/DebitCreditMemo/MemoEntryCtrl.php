@@ -273,6 +273,57 @@ class MemoEntryCtrl extends Controller
         }
     }
 
+    public function edit($dmcm_no)
+    {
+        $dmcm = DMCMHead::find($dmcm_no);
+
+        if (!$dmcm) {
+            return response()->json(['message' => 'Record not found!']);
+        }
+
+        $ref = '';
+
+        if (strtoupper(substr($dmcm->reference, 0, 2)) == 'DV') {
+            $ref = "DISBURSEMENT VOUCHER";
+        } else {
+            $ref = "JOURNAL VOUCHER";
+        }
+
+        $dmcm->sd = ($dmcm->sd == 1) ? true : false;
+        $dmcm->debit = ($dmcm->memoType == 'Debit') ? true : false;
+        $dmcm->credit = ($dmcm->memoType == 'Credit') ? true : false;
+        $dmcm->ref_type = $ref;
+        $dmcm->refno = strtoupper(substr($dmcm->reference, 3));
+        $dmcm->company = $this->dmcmHelper->getBranchDetails($dmcm->PayCoBrCode)->BrLoc ?? '';
+        $signatories = explode("^", trim($dmcm->signatories));
+
+        foreach ($signatories as $i => $empid) {
+            $emp = $this->dmcmHelper->getEmpDetails($empid);
+            if ($i == 0) $dmcm->sign1 = strtoupper(trim($emp['wname'] ?? ''));
+            if ($i == 1) $dmcm->sign2 = strtoupper(trim($emp['wname'] ?? ''));
+            if ($i == 2) $dmcm->sign3 = strtoupper(trim($emp['wname'] ?? ''));
+        }
+
+        $body = DMCMBody::where('dmcm_no', $dmcm_no)
+            ->where('BrCode', $dmcm->BrCode)
+            ->get();
+
+        $data = [];
+
+        foreach ($body as $item) {
+            $data[] = [
+                'uid' => $item->uid,
+                'particulars' => $item->particulars,
+                'monthly_due' => $item->monthly_due,
+                'debit' => $item->debit,
+                'credit' => $item->credit,
+            ];
+        }
+
+        $dmcm->body = $data;
+
+        return response()->json($dmcm);
+    }
     public function update(Request $request, $dmcmnum)
     {
         $encodedby = trim($request->empid) . '-' . date("m/d/Y");
@@ -439,6 +490,7 @@ class MemoEntryCtrl extends Controller
 
     public function cancel($dmcmnum)
     {
+
         $result = DMCMHead::leftJoin('tDmCmBody', function ($join) {
             $join->on('tDmCmHead.BrCode', '=', 'tDmCmBody.BrCode')
                 ->on('tDmCmHead.dmcm_no', '=', 'tDmCmBody.dmcm_no');
@@ -461,10 +513,10 @@ class MemoEntryCtrl extends Controller
                 ->update(['done' => 1]);
 
             DB::commit();
-            return response()->json(['message' => 'Record cancelled successfully!']);
+            return response()->json(['message' => 'Record cancelled successfully!'], 200);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()]);
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
     }
 

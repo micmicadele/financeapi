@@ -248,6 +248,9 @@ Route::group(
 
         // fetch
         Route::get('/memos', [MemoEntryCtrl::class, 'index']);
+        Route::get('/cancel/{dmcmnum}', [MemoEntryCtrl::class, 'cancel']);
+        Route::get('/edit/{dmcmnum}', [MemoEntryCtrl::class, 'edit']);
+
         Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
         Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
 
