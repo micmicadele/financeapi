@@ -33,10 +33,6 @@ class MemoEntryCtrl extends Controller
         'memoType',
         'name',
         'empid',
-        'division',
-        'department',
-        'reference',
-        'remarks',
         'sd',
         'AdvNumber',
     ];
@@ -227,14 +223,7 @@ class MemoEntryCtrl extends Controller
         }
 
         $remarks = trim($request->remarks);
-        $encodedby = trim($request->empid) . '-' . date("m/d/Y");
-
-        $ChkBox = $request->chkitem;
-        $Count = count($ChkBox);
-
-        if ($Count <= 0) {
-            return response()->json(['message' => 'Empty list of item!?']);
-        }
+        $encodedby = trim($request->encoder) . '-' . date("m/d/Y");
 
         if ($request->empid > 1) {
             $emp_details = $this->dmcmHelper->getEmpDetails($request->empid);
@@ -250,14 +239,14 @@ class MemoEntryCtrl extends Controller
         try {
             DB::beginTransaction();
 
-            $maxNum = DmCmHead::max('dmcm_no');
-            if (is_null($maxNum)) {
-                $dmcmnum = 1;
-            } else {
-                $dmcmnum = intval($maxNum) + 1;
-            }
+            $dmcmnum = DmCmHead::max('dmcm_no');
+            $dmcmnum = $dmcmnum ? $dmcmnum + 1 : 1;
 
             DMCMHead::create($request->only($this->data_store) + [
+                'remarks' => $remarks,
+                'reference' => $reference,
+                'department' => $department,
+                'brcode' => $brcode,
                 'dmcm_no' => $dmcmnum,
                 'signatories' => trim(strtoupper($sign1)) . "^" . trim(strtoupper($sign2)) . "^" . trim(strtoupper($sign3)),
                 'encodedby' => $encodedby,
@@ -265,6 +254,8 @@ class MemoEntryCtrl extends Controller
 
             $details = (object) [
                 'dmcm_no' => $dmcmnum,
+                'dvnumber' => $dvnumber,
+                'jvnum' => $jvnum,
                 'signatories' => trim(strtoupper($sign1)) . "^" . trim(strtoupper($sign2)) . "^" . trim(strtoupper($sign3)),
                 'encodedby' => $encodedby,
             ];
@@ -497,7 +488,6 @@ class MemoEntryCtrl extends Controller
 
     public function cancel($dmcmnum)
     {
-
         $result = DMCMHead::leftJoin('tDmCmBody', function ($join) {
             $join->on('tDmCmHead.BrCode', '=', 'tDmCmBody.BrCode')
                 ->on('tDmCmHead.dmcm_no', '=', 'tDmCmBody.dmcm_no');
