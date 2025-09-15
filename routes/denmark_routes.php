@@ -246,11 +246,16 @@ Route::group(
     ['prefix' => '/debit-credit-memo'],
     function () {
 
-        // fetch
+        // dashboard
         Route::get('/memos', [MemoEntryCtrl::class, 'index']);
         Route::get('/cancel/{dmcmnum}', [MemoEntryCtrl::class, 'cancel']);
         Route::get('/edit/{dmcmnum}', [MemoEntryCtrl::class, 'edit']);
 
+        // submit form
+        Route::post('/save-dcmemo', [MemoEntryCtrl::class, 'save']);
+        Route::patch('/update-dcmemo/id-{dmcmnum}', [MemoEntryCtrl::class, 'update']);
+
+        // fetch
         Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
         Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
 

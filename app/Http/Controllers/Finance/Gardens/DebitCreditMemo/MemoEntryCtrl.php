@@ -67,6 +67,11 @@ class MemoEntryCtrl extends Controller
 
         foreach ($memos as $memo) {
             $branch = LBBranch::where('BrCode', $memo->BrCode)->first();
+            $particular = DB::table('TFINANCE.dbo.tDmCm_Ledger')
+                ->where('dmcm_no', $memo->dmcm_no)
+                ->first();
+
+            $memo->particular = $particular ? $particular->advance_type : '';
             $memo->branch = $branch ? $branch->BrLoc : null;
         }
 
@@ -324,16 +329,18 @@ class MemoEntryCtrl extends Controller
 
         return response()->json($dmcm);
     }
+
     public function update(Request $request, $dmcmnum)
     {
-        $encodedby = trim($request->empid) . '-' . date("m/d/Y");
+        $encodedby = trim($request->encoder) . '-' . date("m/d/Y");
 
         $dmcm = DMCMHead::find($dmcmnum);
 
         if (!$dmcm) {
             return response()->json(['message' => 'Record not found!']);
         }
-
+        $ref_type = $request->ref_type == "DISBURSEMENT VOUCHER" ? "DV" : "JV";
+        $reference = $ref_type . "#" . $request->ref_no;
         $encodedby = trim($dmcm->encodedby) . ' | ' . $encodedby;
 
         try {
@@ -343,16 +350,16 @@ class MemoEntryCtrl extends Controller
             // TODO:
             DMCMHead::where('dmcm_no', $dmcmnum)
                 ->update([
-                    'BrCode'       => $request->brcode,
-                    'PayCoBrCode'  => $request->paycobrcode,
-                    'TransDate'    => $request->transdate,
-                    'FirstDueDate' => $request->firstduedate,
-                    'memoType'     => $request->memotype,
-                    'name'         => $request->empname,
+                    'BrCode'       => $request->BrCode,
+                    'PayCoBrCode'  => $request->PayCoBrCode,
+                    'TransDate'    => $request->TransDate,
+                    'FirstDueDate' => $request->FirstDueDate,
+                    'memoType'     => $request->memoType,
+                    'name'         => $request->name,
                     'empid'        => $request->empid,
                     'division'     => $request->division,
                     'department'   => $request->department,
-                    'reference'    => $request->reference,
+                    'reference'    => $reference,
                     'remarks'      => $request->remarks,
                     'sd'           => $request->sd,
                     'AdvNumber'    => $request->advnum,
@@ -368,7 +375,7 @@ class MemoEntryCtrl extends Controller
                 ->where('BrCode', $request->brcode)
                 ->delete();
 
-            $details = (object) [
+            $head_details = (object) [
                 'dmcm_no' => $dmcmnum,
                 'brcode' => $request->brcode,
                 'paycobrcode' => $request->paycobrcode,
@@ -382,13 +389,13 @@ class MemoEntryCtrl extends Controller
                 'encodedby' => $encodedby,
             ];
 
-            $this->createBody('edit', $request->dmcmbody, $details);
+            $this->createBody('edit', $request->body, $head_details);
 
             DB::commit();
             return response()->json(['message' => 'Record updated successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Transaction Error!']);
+            return response()->json(['message' => 'Transaction Error!:' . $e->getMessage()], 400);
         }
     }
 
@@ -609,7 +616,7 @@ class MemoEntryCtrl extends Controller
             ->where('status', '<=', 1)
             ->first();
 
-        if (!$dmcm_head) return;
+        if (!$dmcm_head) return response()->json(['message' => 'Record not found!'], 404);
 
         $BrCode = trim($dmcm_head->BrCode);
         $AdvNumber = trim($dmcm_head->AdvNumber);
@@ -639,8 +646,11 @@ class MemoEntryCtrl extends Controller
         ]];
 
         $advances = [];
+
         foreach ($advancesHist as $item) {
-            $DueDate = date("M Y", strtotime(trim($item->pmonth) . " " . trim($item->pyear)));
+            // Convert pmonth (e.g., "April") and pyear (e.g., "2024") to a date string "01-April-2024"
+            $monthNum = date('m', strtotime("1 " . trim($item->pmonth) . " " . trim($item->pyear)));
+            $DueDate = date("M Y", strtotime(trim($item->pyear) . "-" . $monthNum . "-01"));
             $monthly_due = floatval($item->advdue);
             $memo_bal -= $monthly_due;
             $ledger_remarks = trim($item->RefName) . "#" . trim($item->RefNumber) . " " . trim($item->Remarks);
@@ -672,6 +682,7 @@ class MemoEntryCtrl extends Controller
             'advbal' => $advbal,
             'monthly_due' => $monthly_due,
             'memo_bal' => $memo_bal,
+            'print_name' => $dmcm_head->memoType == 'Debit' ? 'DEBIT MEMO LEDGER' : 'CREDIT MEMO LEDGER',
         ];
 
         $pdf = Pdf::loadView(

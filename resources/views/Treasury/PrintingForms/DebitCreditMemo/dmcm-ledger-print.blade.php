@@ -28,19 +28,12 @@
             font-weight: bold;
         }
 
-        .table th,
-        .table td {
-            vertical-align: middle !important;
-        }
-
-        .bordered-table th,
-        .bordered-table td {
-            border: 1px solid #333;
-        }
-
-        .bordered-table th {
-            background: #C0C0C0;
-            color: #000;
+        footer {
+            position: fixed;
+            bottom: 0px;
+            left: 0px;
+            right: 0px;
+            height: 25px;
         }
     </style>
 </head>
@@ -86,63 +79,93 @@
                 <td><b>Type</b></td>
                 <td>:</td>
                 <td>{{ $header->particular }}</td>
-                <td><b>Date</b></td>
-                <td>:</td>
-                <td>{{ $header->TransDate }}</td>
-            </tr>
-            <tr>
                 <td><b>Loan Amount</b></td>
                 <td>:</td>
                 <td>{{ number_format($header->memo_amount, 2) }}</td>
+            </tr>
+            <tr>
+                <td><b>Date</b></td>
+                <td>:</td>
+                <td>{{ $header->TransDate }}</td>
                 <td><b>Monthly Due</b></td>
                 <td>:</td>
                 <td>{{ number_format($header->monthly_due, 2) }}</td>
+
             </tr>
             <tr>
                 <td><b>Advance ID</b></td>
                 <td>:</td>
                 <td>{{ $header->AdvNumber }}</td>
+            </tr>
+            <tr>
                 <td><b>Reference</b></td>
                 <td>:</td>
                 <td>{{ $header->reference }}</td>
             </tr>
         </table>
         <br>
-        <table class="table bordered-table" style="font-size:11px;">
-            <thead>
-                <tr>
-                    <th width="100">Payment Date(s)</th>
-                    <th width="100">Payment Amount</th>
-                    <th width="100">Balance</th>
-                    <th width="150">Remarks</th>
-                </tr>
-            </thead>
+
+        @include('Treasury.PrintingForms.DebitCreditMemo.components.dmcm-ledger-header')
+
+        @php
+            $counter = 0;
+            $total = count($body) + count($advances);
+        @endphp
+
+        <table style="font-size:11px; margin-top:1px;" width="100%">
             <tbody>
                 @foreach ($body as $item)
                     <tr>
-                        <td align="center">{{ $item['FirstDueDate'] }}</td>
-                        <td align="right">{{ number_format(floatval($item['monthly_due']), 2) }}</td>
-                        <td align="right">{{ number_format(floatval($item['memo_bal']), 2) }}</td>
-                        <td align="center">{{ trim($item['ledger_remarks']) }}</td>
+                        <td width=100 height=8 align="center">{{ $item['FirstDueDate'] }}</td>
+                        <td width=100 height=8 align="right">{{ number_format(floatval($item['monthly_due']), 2) }}
+                        </td>
+                        <td width=100 height=8 align="right">{{ number_format(floatval($item['memo_bal']), 2) }}</td>
+                        <td width=150 height=8 align="center">{{ trim($item['ledger_remarks']) }}</td>
                     </tr>
-                @endforeach
-                @php $bal = isset($body[0]['memo_bal']) ? floatval($body[0]['memo_bal']) : 0; @endphp
-                @foreach ($advances as $rsAdv)
                     @php
-                        $DueDate = date('M Y', strtotime(trim($rsAdv->pmonth) . ' ' . trim($rsAdv->pyear)));
-                        $monthly_due = floatval($rsAdv->advdue);
-                        $bal -= $monthly_due;
-                        $remarks = trim($rsAdv->RefName) . '#' . trim($rsAdv->RefNumber) . ' ' . trim($rsAdv->Remarks);
+                        $counter += 1;
                     @endphp
+
+                    @if ($counter >= 32)
+                        @include('Treasury.PrintingForms.DebitCreditMemo.components.dmcm-ledger-cut')
+
+                        @php
+                            $counter = 0;
+                        @endphp
+                    @endif
+                @endforeach
+
+                @foreach ($advances as $rsAdv)
                     <tr>
-                        <td align="center">{{ $DueDate }}</td>
-                        <td align="right">{{ number_format($monthly_due, 2) }}</td>
-                        <td align="right">{{ number_format($bal, 2) }}</td>
-                        <td align="center">{{ $remarks }}</td>
+                        <td width="100" align="center">{{ $rsAdv['DueDate'] }}</td>
+                        <td width="100" align="right">{{ number_format($rsAdv['monthly_due'], 2) }}</td>
+                        <td width="100" align="right">{{ number_format($rsAdv['memo_bal'], 2) }}</td>
+                        <td width="150" align="center">{{ $rsAdv['ledger_remarks'] }}</td>
                     </tr>
+
+                    @php
+                        $counter += 1;
+                    @endphp
+
+                    @if ($counter >= 32)
+                        @include('Treasury.PrintingForms.DebitCreditMemo.components.dmcm-ledger-cut')
+
+                        @php
+                            $counter = 0;
+                        @endphp
+                    @endif
                 @endforeach
             </tbody>
         </table>
+
+        @include('Finance.components.page-footer', [
+            'footer_details' => [
+                'print_name' => 'Revolving Fund Voucher',
+                'covered_period' => date('F d, Y'),
+                'draft' => false,
+            ],
+        ])
+
     </div>
 </body>
 
