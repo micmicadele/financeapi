@@ -206,21 +206,9 @@ class MemoEntryCtrl extends Controller
         $refno = trim($request->reference);
         $reftype = trim($request->memoType);
 
-        if ($refno == '') {
-            $reference = '';
-        } else {
-            $reference = $reftype . "#" . $refno;
-        }
-        if ($reftype == "DV") {
-            $dvnumber = $refno;
-        } else {
-            $dvnumber = '0';
-        }
-        if ($reftype == "JV") {
-            $jvnum = $refno;
-        } else {
-            $jvnum = '0';
-        }
+        $reference = $refno ? $reftype . "#" . $refno : '';
+        $dvnumber = $reftype == "DV" ? $refno : '0';
+        $jvnum = $reftype == "JV" ? $refno : '0';
 
         $remarks = trim($request->remarks);
         $encodedby = trim($request->encoder) . '-' . date("m/d/Y");
@@ -232,9 +220,9 @@ class MemoEntryCtrl extends Controller
             $brcode = $this->dmcmHelper->getDivision($division)->BrCode;
         }
 
-        $sign1 = $this->dmcmHelper->getEmpDetails($request->prepby)->wname;
-        $sign2 = $this->dmcmHelper->getEmpDetails($request->chkby)->wname;
-        $sign3 = $this->dmcmHelper->getEmpDetails($request->appby)->wname;
+        $sign1 = $this->dmcmHelper->getEmpDetails($request->prepby)->empid;
+        $sign2 = $this->dmcmHelper->getEmpDetails($request->chkby)->empid;
+        $sign3 = $this->dmcmHelper->getEmpDetails($request->appby)->empid;
 
         try {
             DB::beginTransaction();
@@ -242,15 +230,17 @@ class MemoEntryCtrl extends Controller
             $dmcmnum = DmCmHead::max('dmcm_no');
             $dmcmnum = $dmcmnum ? $dmcmnum + 1 : 1;
 
-            DMCMHead::create($request->only($this->data_store) + [
-                'remarks' => $remarks,
-                'reference' => $reference,
-                'department' => $department,
-                'brcode' => $brcode,
-                'dmcm_no' => $dmcmnum,
-                'signatories' => trim(strtoupper($sign1)) . "^" . trim(strtoupper($sign2)) . "^" . trim(strtoupper($sign3)),
-                'encodedby' => $encodedby,
-            ]);
+            DMCMHead::create(
+                $request->only($this->data_store) + [
+                    'remarks' => $remarks,
+                    'reference' => $reference,
+                    'department' => $department,
+                    'brcode' => $brcode,
+                    'dmcm_no' => $dmcmnum,
+                    'signatories' => trim(strtoupper($sign1)) . "^" . trim(strtoupper($sign2)) . "^" . trim(strtoupper($sign3)),
+                    'encodedby' => $encodedby,
+                ]
+            );
 
             $details = (object) [
                 'dmcm_no' => $dmcmnum,
@@ -260,12 +250,12 @@ class MemoEntryCtrl extends Controller
                 'encodedby' => $encodedby,
             ];
 
-            $this->createBody('new', $request->dmcmbody, $details);
+            $this->createBody('new', $request->body, $details);
 
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Transaction Error!']);
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
     }
 
@@ -702,7 +692,8 @@ class MemoEntryCtrl extends Controller
 
         try {
             DB::beginTransaction();
-            DB::table('tAdvancesHist')
+
+            DB::table('PIS.dbo.tAdvancesHist')
                 ->insert([
                     'empid'     => $empid,
                     'AdvId'     => $advnum,
@@ -718,17 +709,17 @@ class MemoEntryCtrl extends Controller
                     'Remarks'   => $orrem,
                 ]);
 
-
             DB::commit();
 
-            return response()->json(['message' => 'Record saved successfully!']);
+            return response()->json(['message' => 'Transaction Completed!']);
         } catch (\Exception $e) {
-            $good = false;
+            DB::rollBack();
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
     }
 
     // dmcm_getadvances.php
-    public function getAdvances($empid)
+    public function getEmployeeAdvances($empid)
     {
         $advances = DB::table('PIS.dbo.tAdvances')
             ->select('AdvNumber', 'advdesc', 'advdate')
@@ -737,7 +728,7 @@ class MemoEntryCtrl extends Controller
             ->orderBy('advdesc')
             ->get();
 
-        if (count($advances) <= 0) {
+        if ($advances->isEmpty()) {
             return [];
         }
 
@@ -752,84 +743,45 @@ class MemoEntryCtrl extends Controller
     }
 
     // dmcm_getempdaata.php
-    public function getEmployeeDetails($empid, $empname)
-    {
-        $emp_details = DB::table('PIS.dbo.tEmployee')
-            ->select('empid', 'Division', 'Department', 'PayCo');
-
-        if ($empid == '') {
-            $emp_details = $emp_details->where('Wname', $empname);
-        } else {
-            $emp_details = $emp_details->where('empid', $empid);
-        }
-
-        $emp_details = $emp_details->first();
-
-        if ($emp_details) {
-            $empid = is_null($emp_details->empid) ? $empid : trim($emp_details->empid);
-            $pbranch = trim(strtoupper($emp_details->PayCo));
-
-            if ($pbranch == 'Mortuary-CDO') {
-                $pbranch = 'Eternal Chapels - Cagayan De Oro';
-            } else if ($pbranch == 'Mortuary-Naga') {
-                $pbranch = 'Eternal Chapels - Naga';
-            } else if ($pbranch == 'Crematory') {
-                $pbranch = 'Eternal Crematory - Baesa';
-            }
-
-            $branch_details = DB::table('PIS.dbo.lbBranch')
-                ->where('BrLoc', $pbranch)
-                ->value('BrCode');
-
-            $pbranchcde = trim($branch_details);
-
-            $info = $empid . "|" . $pbranchcde . "|" . $pbranch;
-        } else {
-            $info = $empid . "||";
-        }
-
-        return $info;
-    }
-
-    // dmcm_getempdaata.php
-    public function getAmount($empid, $advnumber)
+    public function getAmount($empid)
     {
         $advances = DB::table('PIS.dbo.tAdvances')
             ->where('empid', $empid)
-            ->where('AdvNumber', $advnumber)
             ->where('done', 0)
-            ->first();
+            ->get();
 
-        if ($advances) {
-            $advdue = floatval($advances->advdue);
-            $advamount = floatval($advances->advamount);
-            $amountpaid = 0;
-            $pmonth = '';
-            $pyear = '';
+        if ($advances->isEmpty()) {
+            return [];
+        }
 
+        $info = [];
+
+        foreach ($advances as $advance) {
             $advanceHist = DB::table('PIS.dbo.tAdvancesHist')
                 ->where('empid', $empid)
-                ->where('AdvId', $advnumber)
+                ->where('AdvId', $advance->AdvNumber)
                 ->orderBy('AdvNumber', 'desc')
                 ->first();
 
-            if ($advanceHist) {
-                $amountpaid = DB::connection('pis')
-                    ->table('tAdvancesHist')
-                    ->where('empid', $empid)
-                    ->where('AdvId', $advnumber)
-                    ->sum('advdue');
+            $adv_hist = DB::table('PIS.dbo.tAdvancesHist')
+                ->where('empid', $empid)
+                ->where('AdvId', $advance->AdvNumber)
+                ->sum('advdue');
 
-                $amountpaid = floatval($amountpaid);
-                $pmonth = trim($advanceHist->pmonth);
-                $pyear = trim($advanceHist->pyear);
-
-                $info = $advdue . "|" . $amountpaid . "|" . $pmonth . "|" . $pyear . "|" . $advamount . "|" . trim(strtoupper($advances->advdesc));
-            }
+            $info[] = [
+                'advdue'    => floatval($advance->advdue),
+                'amountpaid' => $advanceHist ? $adv_hist : 0,
+                'pmonth'    => !empty($advanceHist->pmonth) ? trim($advanceHist->pmonth) : '',
+                'pyear'     => !empty($advanceHist->pyear) ? trim($advanceHist->pyear) : '',
+                'advamount' => floatval($advance->advamount),
+                'advdesc'   => strtoupper(trim($advance->advdesc)),
+                'AdvNumber' => trim($advance->AdvNumber),
+            ];
         }
 
         return $info;
     }
+
 
     // dmcm_ledger_start.php
     public function getEmployees()

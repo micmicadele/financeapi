@@ -255,11 +255,14 @@ Route::group(
 
         // submit form
         Route::post('/save-dcmemo', [MemoEntryCtrl::class, 'save']);
+        Route::post('/save-balance', [MemoEntryCtrl::class, 'balanceSave']);
         Route::patch('/update-dcmemo/id-{dmcmnum}', [MemoEntryCtrl::class, 'update']);
 
         // fetch
         Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
         Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
+        Route::get('/employee-advances/empid-{empid}', [MemoEntryCtrl::class, 'getEmployeeAdvances']);
+        Route::get('/advances-amount/empid-{empid}', [MemoEntryCtrl::class, 'getAmount']);
 
         // printing
         Route::get('/print-dcmemo/id-{dmcm_no}', [MemoEntryCtrl::class, 'printMemo']);
