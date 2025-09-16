@@ -502,46 +502,45 @@ class RFVController extends Controller
         $empid = $request->input('empid');
         $dateNow = Carbon::now()->format('Y-m-d');
 
-        $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
+        $hoacct = HoAcct::where('empid', $empid)->get(['brcode', 'brname']);
 
-        //OnMounted Values
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
-
             return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient')
                 ->whereDate('rfvdate', $dateNow)
-                ->whereIn('brcode', $hoacct)
+                ->whereIn('brcode', $hoacct->pluck('brcode'))
                 ->orderBy('rfvdate', 'desc')
                 ->orderBy('rfvnum', 'desc')
                 ->limit(200)
                 ->get()
-                ->map(function ($item) {
+                ->map(function ($item) use ($hoacct) {
                     $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                    $item->brname = optional($hoacct->firstWhere('brcode', $item->brcode))->brname;
                     return $item;
                 });
         }
 
-        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient')->whereIn('brcode', $hoacct);
+        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient')
+            ->whereIn('brcode', $hoacct->pluck('brcode'));
 
         if (!empty($brCode)) {
             $query->where('brcode', $brCode);
         }
 
         if (!empty($dateFrom) && !empty($dateTo)) {
-
             $query->whereBetween('rfvdate', [$dateFrom, $dateTo]);
         } elseif (!empty($dateFrom)) {
-
-            $query->where('rfvdate', '=', $dateFrom);
+            $query->whereDate('rfvdate', $dateFrom);
         } elseif (!empty($dateTo)) {
-
-            $query->where('rfvdate', '=', $dateTo);
+            $query->whereDate('rfvdate', $dateTo);
         }
 
-        return $query->orderBy('rfvdate', 'desc')
+        return $query
+            ->orderBy('rfvdate', 'desc')
             ->orderBy('rfvnum', 'desc')
             ->get()
-            ->map(function ($item) {
+            ->map(function ($item) use ($hoacct) {
                 $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                $item->brname = optional($hoacct->firstWhere('brcode', $item->brcode))->brname;
                 return $item;
             });
     }

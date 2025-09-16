@@ -332,7 +332,7 @@ class DVController extends Controller
         'empid.required' => 'You are not authenticated, please re-login.',
     ];
 
-    public function autComputeTax(Request $request)
+    public function autoComputeTax(Request $request)
     {
 
         $validation = Validator::make($request->all(), ['atc_code' => 'required', 'tin' => 'required'], ['atc_code.required' => 'ATC Code is required.', 'tin.required' => 'TIN is required.']);

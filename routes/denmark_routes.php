@@ -16,6 +16,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntryCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
+use App\Http\Controllers\Treasury\AccountsPayable\DV\DVUtilities;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
@@ -110,8 +111,9 @@ Route::group(
                 Route::group(
                     ['prefix' => '/transactions'],
                     function () {
+                        Route::post('/fetch-pro-forma-entries', [DVUtilities::class, 'getProFormaEntries']);
                         Route::post('/fetch-dv-details', [DVController::class, 'getDVDetails']);
-                        Route::post('/auto-compute-tax', [DVController::class, 'autComputeTax']);
+                        Route::post('/auto-compute-tax', [DVController::class, 'autoComputeTax']);
                         Route::post('/update-cfp', [DVController::class, 'updateCertificationAccountingEntries']);
                         Route::post('/cancel-dv', [DVController::class, 'cancelDV']);
                         Route::post('/fetch-cfp', [DVController::class, 'getCertificationAcctEntry']);
