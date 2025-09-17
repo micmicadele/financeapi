@@ -18,11 +18,14 @@ use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\Bala
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\TrialBalance\TrialBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\BalanceSheetLiabilitiesCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\BalanceSheetScheduledCtrl;
+use App\Http\Controllers\Finance\PrintCtrl;
 use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 
 
 require __DIR__ . "/denmark_routes.php";
+
+Route::post('print', [PrintCtrl::class, "print"]);
 
 Route::group(
     ['prefix' => 'crm'],

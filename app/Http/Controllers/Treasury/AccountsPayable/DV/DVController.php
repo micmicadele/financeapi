@@ -146,8 +146,8 @@ class DVController extends Controller
             return response()->json(['message' => 'DV can only be cancelled within the same month.'], 400);
         }
 
+        DB::connection('sqlsrv')->beginTransaction();
         try {
-            DB::beginTransaction();
 
             DVHead::where('dvnumber', '=', $dvnumber)
                 ->where('brcode', '=', $request->brcode)
@@ -163,10 +163,10 @@ class DVController extends Controller
                 ->where('checkstatus', '=', 5)
                 ->delete();
 
-            DB::commit();
+            DB::connection('sqlsrv')->commit();
             return response()->json(['message' => 'DV cancelled successfully.'], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('sqlsrv')->rollBack();
             return response()->json(['message' => $e->getMessage()], 400);
         }
     }
@@ -191,8 +191,8 @@ class DVController extends Controller
 
         $isAdvances = 'no';
 
+        DB::connection('sqlsrv')->beginTransaction();
         try {
-            DB::beginTransaction();
 
             //remove all before new entry.
             $this->deleteAllOldDVData($dvnumber, $request->brcode);
@@ -285,11 +285,10 @@ class DVController extends Controller
                 ->delete();
 
             //if payfom is not empty then tag dvpaydata for payroll
-
-            DB::commit();
+            DB::connection('sqlsrv')->commit();
             return response()->json(['message' => 'DV details saved successfully.', 'isAOE' => $isAdvances], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('sqlsrv')->rollBack();
             return response()->json(['message' => $e->getMessage()], 400);
         }
     }

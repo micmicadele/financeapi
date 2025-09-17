@@ -101,8 +101,10 @@
             </table>
 
             <div style="page-break-after: always;"></div>
+
             <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
                 <table style="font-size:12px; text-align:center;">
+
                     @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
                     @endif
                     <tr style="font-size: 12px; line-height: 1.2;">
@@ -116,7 +118,7 @@
                         <td width="118mm" align="left" style="padding-left:2mm;">
                             {{ trim($data->particular) }}
                         </td>
-                        <td width="25mm" align="center">{{ $data->details[0]->acctcode }}</td>
+                        <td width="25mm" align="left">{{ $data->details[0]->acctcode }}</td>
                         <td width="25mm" align="right" style="padding-right:2mm;">
                             {{ number_format(floatval($data->details[0]->total), 2) }}
                         </td>
@@ -135,7 +137,7 @@
                         @endif
                         <tr style="font-size: 12px; line-height: 1.2;">
                             <td colspan="4"></td>
-                            <td width="25mm" align="center">{{ $account->acctcode }}</td>
+                            <td width="25mm" align="left">{{ $account->acctcode }}</td>
                             <td width="25mm" align="right" style="padding-right:2mm;">
                                 {{ number_format(floatval($account->total), 2) }}
                             </td>
