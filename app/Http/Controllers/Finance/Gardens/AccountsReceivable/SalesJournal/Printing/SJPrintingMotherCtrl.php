@@ -88,7 +88,7 @@ class SJPrintingMotherCtrl extends Controller
         $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete', $arrtrivplan, $arrentry);
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete', $arrtrivplan, $arrentry);
 
-        // return $arrnolots;
+        return $arrnolots;
         $this->SJEntry($details, $branch_code, $arrsj, $arrentry, $final_array);
         $this->JVEntry($branch_code, $arr_jv, $arrnolots, $arrentry, $arrtrivplan, $details, $final_array);
 
@@ -662,9 +662,14 @@ class SJPrintingMotherCtrl extends Controller
                                 $base_array->contract_number = $previous_contract_number;
                                 $base_array->no_of_lots = $previous_lots;
                                 $base_array->lot_price = $appraisal;
-                                $base_array->remarks = $transaction_type;
+                                $base_array->remarks = strtoupper($transaction_type)
+                                    . "\nPrev CN: {$previous_contract_number}"
+                                    . "\nPrev CP: " . number_format($previous_contract_price, 2)
+                                    . "\nPrev Lots: {$previous_lots}"
+                                    . "\nApp. Inc.: " . number_format($appraisal, 2);
 
-                                $final_array['LOT'][$array_key][$area_name][] = $base_array;
+
+                                $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                             }
 
                             if ($transaction_type === "TRANSFER" || $transaction_type === "DOWNGRADE" || $transaction_type === "REINSTATE" || $transaction_type === "RESTRUCTURE") {

@@ -41,7 +41,6 @@ class SalesJournalCtrl extends Controller
 {
     public function print(Request $request)
     {
-        return $request;
         set_time_limit(0);
         $date_from = $request->date_from;
         $date_to = $request->date_to;

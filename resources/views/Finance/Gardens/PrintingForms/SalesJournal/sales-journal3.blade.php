@@ -50,11 +50,19 @@
             content: "Page " counter(page) "
 
         }
-
+          .remarks-cell {
+        font-size: 6px;
+        font-weight: bold;
+        word-wrap: break-word;
+        white-space: normal;
+        overflow-wrap: break-word;
+        text-align: center;
+        line-height: 1.2;
+    }
+        /* Optional: highlight upgrade remarks */
         .page-break {
             page-break-before: always;
             page-break-after: always;
-
         }
     </style>
 
@@ -170,6 +178,7 @@
                             @endif
                             {{-- lot loop --}}
                             @php
+
                                 $total_lots = 0;
                                 $total_lot_price = 0;
                                 $total_doc_fee = 0;
@@ -184,9 +193,9 @@
                                             @if ($mother_key == 'LOT')
                                                     @foreach ($lots as $lot)
                                                             <tr>
-                                                                <td align='center' width="20mm">{{ $lot->contract_date }}</td>
-                                                                <td align='center' width="22mm">{{ $lot->contract_number }}</td>
-                                                                <td align='left' width="55mm">{{ $lot->buyer }}</td>
+                                                                <td align='center' width="18mm">{{ $lot->contract_date }}</td>
+                                                                <td align='center' width="20mm">{{ $lot->contract_number }}</td>
+                                                                <td align='left' width="50mm">{{ $lot->buyer }}</td>
                                                                 <td align='center' width="10mm">
                                                                     @if ($mother_key == 'LOT')
                                                                         {{ $lot->no_of_lots > 0 ? $lot->no_of_lots : '-' }}
@@ -217,7 +226,8 @@
                                                                 <td align='right' width="20mm">
                                                                     {{ $lot->sales > 0 ? number_format($lot->sales, 2) : '-' }}
                                                                 </td>
-                                                                <td align='center' width="10mm">{{ $lot->remarks }}</td>
+                                                           <td width="20mm" class="{{ Str::contains         ($lot->remarks, 'UPGRADE') ? 'remarks-cell' : '' }}"><b>{!! nl2br(e($lot->remarks)) !!}</b>
+                                                            </td>
                                                             </tr>
                                                             @php
 
