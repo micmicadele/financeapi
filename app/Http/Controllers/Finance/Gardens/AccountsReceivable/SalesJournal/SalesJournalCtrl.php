@@ -3,37 +3,86 @@
 namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting1Ctrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting2Ctrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingChildCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiChildCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiMotherCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingExpsnCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Models\Finance\SalesJournalEntry;
 use App\Models\Finance\SalesJournalHead;
 use App\Models\Finance\SalesJournalJv;
 use App\Models\Finance\SalesJournalLot;
 use App\Models\Finance\SalesJournalTrivantage;
+use App\Models\Finance\tAtNeed;
+use App\Models\Finance\tCashSales;
+use App\Models\Finance\tExpand;
+use App\Models\Finance\tJuansLife;
 use App\Models\Finance\tJvDvAr;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
+use App\Models\Finance\tLotBuybody;
+use App\Models\Finance\tLotPrice;
+use App\Models\Finance\tLots;
+use App\Models\Finance\tPNPA;
+use App\Models\Finance\tSlBody;
+use App\Models\Finance\tSlHead;
+use App\Models\Finance\tSlLots;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SalesJournalCtrl extends Controller
 {
+    public function print(Request $request)
+    {
+        return $request;
+        set_time_limit(0);
+        $date_from = $request->date_from;
+        $date_to = $request->date_to;
+        $branch_code = $request->branch_code;
+        $userid = $request->userid;
+        // Choose the controller class based on type
+        $ctrl = match ($request->type) {
+            'sjprint' => new SJPrintingCtrl(),
+            'first' => new SJPrinting1Ctrl(),
+            'second' => new SJPrinting2Ctrl(),
+            'thirdM' => new SJPrintingMotherCtrl(),
+            'thirdC' => new SJPrintingChildCtrl(),
+            'epiM' => new SJPrintingEpiMotherCtrl(),
+            'epiC' => new SJPrintingEpiChildCtrl(),
+            'expansion' => new SJPrintingExpsnCtrl(),
+            'unpost' => new SJUnpostCtrl(),
+            default => null,
+        };
+
+        if (!$ctrl) {
+            return response()->json(['message' => 'Invalid type'], 400);
+        }
+
+
+        return $ctrl->SJPrint($date_from, $date_to, $branch_code, $userid);
+    }
     //--gathering of data
     public function getAllData(Request $request)
     {
         $helper = new DateHelperCtrl();
-        // $database = 'sqlsrv';
+        $database = 'sqlsrv';
 
         $details = (array) [
-            'branch_code' => trim($user->BrCode),
+            'branch_code' => trim($request->BrCode),
             'date1' => date("Y-m-d", strtotime($request->start_period)),
             'date2' => date("Y-m-d", strtotime($request->end_period)),
             'prev_date1' => date("Y-m-01", strtotime('-1 month ' . $request->start_period)),
             'prev_date2' => date("Y-m-t", strtotime('-1 month ' . $request->start_period)),
             'current_month' => date("F", strtotime($request->start_period)),
             'current_year' => date("Y", strtotime($request->start_period)),
-            'remarks' => 'e-' . trim($user->UserId) . " [" . date("mdYHi") . "]",
+            'remarks' => 'e-' . trim($request->UserId) . " [" . date("mdYHi") . "]",
         ];
 
         // switch (true) {
@@ -60,7 +109,7 @@ class SalesJournalCtrl extends Controller
 
         try {
             //--All contracts
-            $CONTRACTS = PNPA::select(
+            $CONTRACTS = tPNPA::select(
                 'contractnumber',
                 'buyerscode',
                 'opnumber',
@@ -113,7 +162,7 @@ class SalesJournalCtrl extends Controller
 
                     $head_uid = $rsuid->uid;
                     //-- Lot
-                    $lotBuyBodies = LotBuyBody::leftJoin(
+                    $lotBuyBodies = tLotBuybody::leftJoin(
                         DB::raw('(SELECT tlots.lotid, lbbranchlotarea.areaname, tlots.areaid, tlots.lotstart, tlots.lotend, tlots.crypt_class FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid = lbbranchlotarea.areaid) as tab1'),
                         'tlotbuybody.lotid',
                         '=',
@@ -141,7 +190,7 @@ class SalesJournalCtrl extends Controller
                         $var10 = $lotId->crypt_class;
                         $dis_totalcontprice1 += $var2;
 
-                        $eternalPlan = Expand::where('BrCode', '=', $details['branch_code'])
+                        $eternalPlan = tExpand::where('BrCode', '=', $details['branch_code'])
                             ->where('AreaId', '=', $var3)
                             ->where('reporttag', '=', 'EPI')
                             ->first();
@@ -233,7 +282,7 @@ class SalesJournalCtrl extends Controller
                     ->first();
             }
             if (!$rsop) {
-                $rsop = PNPA::select(
+                $rsop = tPNPA::select(
                     'tPNPA.ContractPrice as totalamount',
                     'tPNPA.Cancelled as atneed',
                     'tPNPA.Cancelled as cashsale',
@@ -279,7 +328,7 @@ class SalesJournalCtrl extends Controller
                 $dis_vat = $netprice - round($netprice / 1.12, 2);
                 $dis_sales = $contprice - $dis_pcf;
 
-                $rsjl = JuansLife::where('contract', $contract_number)
+                $rsjl = tJuansLife::where('contract', $contract_number)
                     ->first();
 
                 $jl = $rsjl ? 1 : 0;
@@ -287,11 +336,11 @@ class SalesJournalCtrl extends Controller
                 if ($trans == "UPGRADE" || $trans == "UPGRADED") {
                     if ($prevcn != "") {
 
-                        $rsprevcn = SLHead::select('contractprice')
+                        $rsprevcn = tSlHead::select('contractprice')
                             ->where('contractnumber', $prevcn)->first();
                         $prevcp = $rsprevcn ? round($rsprevcn->contractprice, 2) : 0;
 
-                        $rsprevcn = SlLots::select('lots')
+                        $rsprevcn = tSlLots::select('lots')
                             ->where('contractnumber', $prevcn)->first();
 
                         if ($rsprevcn) {
@@ -303,11 +352,11 @@ class SalesJournalCtrl extends Controller
                         }
 
                         //--Appraisal increase
-                        $prev_lot_from_buy_body = PNPA::pluck('buyerscode')
+                        $prev_lot_from_buy_body = tPNPA::pluck('buyerscode')
                             ->where('contractnumber', $prevcn)
                             ->toArray();
 
-                        $previousLots = LotBuyBody::select('lotid', 'totalprice')
+                        $previousLots = tLotBuybody::select('lotid', 'totalprice')
                             ->whereIn('buyerscode', $prev_lot_from_buy_body)
                             ->get();
 
@@ -317,7 +366,7 @@ class SalesJournalCtrl extends Controller
                                 $dis_tprice = $plot->totalprice;
                                 $dis_nprice = 0;
 
-                                $lot = Lots::selectRaw('(lotend - lotstart + 1) as nolots, blk, areaid, sectid, lotclass')
+                                $lot = tLots::selectRaw('(lotend - lotstart + 1) as nolots, blk, areaid, sectid, lotclass')
                                     ->where('lotid', $dis_lotid)
                                     ->first();
 
@@ -329,7 +378,7 @@ class SalesJournalCtrl extends Controller
                                     $dis_class = $lot->lotclass;
                                     $dis_perlot = 0;
 
-                                    $lotPrice = LotPrice::where('areaid', $dis_area)
+                                    $lotPrice = tLotPrice::where('areaid', $dis_area)
                                         ->where('sectid', $dis_sect)
                                         ->where(function ($query) use ($dis_blk) {
                                             $query->where('blk', $dis_blk)->orWhere('blk', 'ALL');
@@ -374,7 +423,7 @@ class SalesJournalCtrl extends Controller
                 $dis_sales -= $appinc;
                 $netprice += $addtolot;
 
-                $rs_fp = SlBody::where('ContractNumber', $contract_number)
+                $rs_fp = tSlBody::where('ContractNumber', $contract_number)
                     ->where('RunBal', 0)
                     ->whereBetween(DB::raw('CAST(RefDate AS DATE)'), [$details['date1'], $details['date2']])
                     ->orderByDesc('UniqueId')
@@ -446,7 +495,7 @@ class SalesJournalCtrl extends Controller
                     $mypcf = $dis_pcf;
 
                     //-- Lot
-                    $results = LotBuyBody::leftJoin('tlots', 'tlotbuybody.lotid', '=', 'tlots.lotid')
+                    $results = tLotBuybody::leftJoin('tlots', 'tlotbuybody.lotid', '=', 'tlots.lotid')
                         ->leftJoin('lbBranchLotArea', 'tlots.areaid', '=', 'lbBranchLotArea.areaid')
                         ->where('tlotbuybody.buyerscode', $buyers_code)
                         ->select(
@@ -504,7 +553,7 @@ class SalesJournalCtrl extends Controller
 
                 //--AT NEED
                 if ($atneed > 0) {
-                    $getAtNeed = AtNeed::leftJoinSub(
+                    $getAtNeed = tAtNeed::leftJoinSub(
                         DB::connection($database)
                             ->table('tLotBuyBody')
                             ->select('lotid', 'lotprice', 'totalprice')
@@ -565,7 +614,7 @@ class SalesJournalCtrl extends Controller
                                     'nolots' => $remainlots,
                                 ]);
 
-                            $resultsAtneed = LotBuyBody::select(
+                            $resultsAtneed = tLotBuybody::select(
                                 'tlotbuybody.lotid',
                                 'tlotbuybody.lotprice',
                                 'tab1.areaname',
@@ -622,7 +671,7 @@ class SalesJournalCtrl extends Controller
 
                 //--CASH
                 if ($cash > 0) {
-                    $resultsCash = CashSales::select(
+                    $resultsCash = tCashSales::select(
                         'tcashsales.lotid',
                         'tcashsales.lotprice',
                         'tcashsales.cashsale',
@@ -671,7 +720,7 @@ class SalesJournalCtrl extends Controller
                                     'nolots' => $remainlots,
                                 ]);
 
-                            $resultsLot = LotBuyBody::leftJoin(
+                            $resultsLot = tLotBuybody::leftJoin(
                                 DB::raw('(SELECT tlots.lotid, lbbranchlotarea.areaname, tlots.areaid, tlots.lotstart, tlots.lotend FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid = lbbranchlotarea.areaid) AS tab1'),
                                 'tlotbuybody.lotid',
                                 '=',
@@ -753,7 +802,7 @@ class SalesJournalCtrl extends Controller
         $jvno = '';
 
         $details = (array) [
-            'branch_code' => trim($user->BrCode),
+            'branch_code' => trim($request->BrCode),
             'date1' => $request->start_period,
             'date2' => $request->end_period,
             'current_year' => $request->year,
