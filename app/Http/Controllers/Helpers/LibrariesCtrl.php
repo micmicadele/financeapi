@@ -95,8 +95,11 @@ class LibrariesCtrl extends Controller
     public function getAllBranch()
     {
         $util = new UtilitiesController;
+
         $branches = LBBranch::select('BrLoc', 'BranchID', 'BrCode', 'Company')
+            ->where('Company', '!=', 'CONSTRUCTION')
             ->get();
+
         return $util->resultChecker($branches);
     }
 
@@ -161,6 +164,7 @@ class LibrariesCtrl extends Controller
         $coa = LBCoa::orderBy('acctcode')
             ->orderBy('acctname')
             ->get();
+
         return response()->json($coa);
     }
     public function getQuarterRange($date): object
