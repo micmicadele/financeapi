@@ -4,7 +4,7 @@
             <td>
                 <div class="font-bold uppercase">{{ $header['title'] }}</div>
                 @if ($page_count == 0)
-                    <div class="uppercase">{{ $header['branch_details']->BrLoc }}</div>
+                    <div class="uppercase">{{ $header['branch_details']->BusName }}</div>
                     <div style="font-style: italic;">{{ $header['period_covered'] }}</div>
                 @endif
             </td>
