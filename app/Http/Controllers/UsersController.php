@@ -242,12 +242,11 @@ class UsersController extends Controller
             }
 
             DB::connection('tfinance')->commit();
+            return response()->json(['message' => 'You have successfully updated this user`s access.'], 200);
         } catch (Exception $e) {
             DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'An error occurred while updating user access.', 'error' => $e->getMessage()], 500);
         }
-
-        return response()->json(['message' => 'You have successfully updated this user`s access.'], 200);
     }
 
     public function getBranchName($branch_code)

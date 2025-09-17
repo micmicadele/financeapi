@@ -33,10 +33,6 @@ class MemoEntryCtrl extends Controller
         'memoType',
         'name',
         'empid',
-        'division',
-        'department',
-        'reference',
-        'remarks',
         'sd',
         'AdvNumber',
     ];
@@ -67,6 +63,11 @@ class MemoEntryCtrl extends Controller
 
         foreach ($memos as $memo) {
             $branch = LBBranch::where('BrCode', $memo->BrCode)->first();
+            $particular = DB::table('TFINANCE.dbo.tDmCm_Ledger')
+                ->where('dmcm_no', $memo->dmcm_no)
+                ->first();
+
+            $memo->particular = $particular ? $particular->advance_type : '';
             $memo->branch = $branch ? $branch->BrLoc : null;
         }
 
@@ -205,31 +206,12 @@ class MemoEntryCtrl extends Controller
         $refno = trim($request->reference);
         $reftype = trim($request->memoType);
 
-        if ($refno == '') {
-            $reference = '';
-        } else {
-            $reference = $reftype . "#" . $refno;
-        }
-        if ($reftype == "DV") {
-            $dvnumber = $refno;
-        } else {
-            $dvnumber = '0';
-        }
-        if ($reftype == "JV") {
-            $jvnum = $refno;
-        } else {
-            $jvnum = '0';
-        }
+        $reference = $refno ? $reftype . "#" . $refno : '';
+        $dvnumber = $reftype == "DV" ? $refno : '0';
+        $jvnum = $reftype == "JV" ? $refno : '0';
 
         $remarks = trim($request->remarks);
-        $encodedby = trim($request->empid) . '-' . date("m/d/Y");
-
-        $ChkBox = $request->chkitem;
-        $Count = count($ChkBox);
-
-        if ($Count <= 0) {
-            return response()->json(['message' => 'Empty list of item!?']);
-        }
+        $encodedby = trim($request->encoder) . '-' . date("m/d/Y");
 
         if ($request->empid > 1) {
             $emp_details = $this->dmcmHelper->getEmpDetails($request->empid);
@@ -238,51 +220,108 @@ class MemoEntryCtrl extends Controller
             $brcode = $this->dmcmHelper->getDivision($division)->BrCode;
         }
 
-        $sign1 = $this->dmcmHelper->getEmpDetails($request->prepby)->wname;
-        $sign2 = $this->dmcmHelper->getEmpDetails($request->chkby)->wname;
-        $sign3 = $this->dmcmHelper->getEmpDetails($request->appby)->wname;
+        $sign1 = $this->dmcmHelper->getEmpDetails($request->prepby)->empid;
+        $sign2 = $this->dmcmHelper->getEmpDetails($request->chkby)->empid;
+        $sign3 = $this->dmcmHelper->getEmpDetails($request->appby)->empid;
 
         try {
             DB::beginTransaction();
 
-            $maxNum = DmCmHead::max('dmcm_no');
-            if (is_null($maxNum)) {
-                $dmcmnum = 1;
-            } else {
-                $dmcmnum = intval($maxNum) + 1;
-            }
+            $dmcmnum = DmCmHead::max('dmcm_no');
+            $dmcmnum = $dmcmnum ? $dmcmnum + 1 : 1;
 
-            DMCMHead::create($request->only($this->data_store) + [
-                'dmcm_no' => $dmcmnum,
-                'signatories' => trim(strtoupper($sign1)) . "^" . trim(strtoupper($sign2)) . "^" . trim(strtoupper($sign3)),
-                'encodedby' => $encodedby,
-            ]);
+            DMCMHead::create(
+                $request->only($this->data_store) + [
+                    'remarks' => $remarks,
+                    'reference' => $reference,
+                    'department' => $department,
+                    'brcode' => $brcode,
+                    'dmcm_no' => $dmcmnum,
+                    'signatories' => trim(strtoupper($sign1)) . "^" . trim(strtoupper($sign2)) . "^" . trim(strtoupper($sign3)),
+                    'encodedby' => $encodedby,
+                ]
+            );
 
             $details = (object) [
                 'dmcm_no' => $dmcmnum,
+                'dvnumber' => $dvnumber,
+                'jvnum' => $jvnum,
                 'signatories' => trim(strtoupper($sign1)) . "^" . trim(strtoupper($sign2)) . "^" . trim(strtoupper($sign3)),
                 'encodedby' => $encodedby,
             ];
 
-            $this->createBody('new', $request->dmcmbody, $details);
+            $this->createBody('new', $request->body, $details);
 
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Transaction Error!']);
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
+    }
+
+    public function edit($dmcm_no)
+    {
+        $dmcm = DMCMHead::find($dmcm_no);
+
+        if (!$dmcm) {
+            return response()->json(['message' => 'Record not found!']);
+        }
+
+        $ref = '';
+
+        if (strtoupper(substr($dmcm->reference, 0, 2)) == 'DV') {
+            $ref = "DISBURSEMENT VOUCHER";
+        } else {
+            $ref = "JOURNAL VOUCHER";
+        }
+
+        $dmcm->sd = ($dmcm->sd == 1) ? true : false;
+        $dmcm->debit = ($dmcm->memoType == 'Debit') ? true : false;
+        $dmcm->credit = ($dmcm->memoType == 'Credit') ? true : false;
+        $dmcm->ref_type = $ref;
+        $dmcm->refno = strtoupper(substr($dmcm->reference, 3));
+        $dmcm->company = $this->dmcmHelper->getBranchDetails($dmcm->PayCoBrCode)->BrLoc ?? '';
+        $signatories = explode("^", trim($dmcm->signatories));
+
+        foreach ($signatories as $i => $empid) {
+            $emp = $this->dmcmHelper->getEmpDetails($empid);
+            if ($i == 0) $dmcm->sign1 = strtoupper(trim($emp['wname'] ?? ''));
+            if ($i == 1) $dmcm->sign2 = strtoupper(trim($emp['wname'] ?? ''));
+            if ($i == 2) $dmcm->sign3 = strtoupper(trim($emp['wname'] ?? ''));
+        }
+
+        $body = DMCMBody::where('dmcm_no', $dmcm_no)
+            ->where('BrCode', $dmcm->BrCode)
+            ->get();
+
+        $data = [];
+
+        foreach ($body as $item) {
+            $data[] = [
+                'uid' => $item->uid,
+                'particulars' => $item->particulars,
+                'monthly_due' => $item->monthly_due,
+                'debit' => $item->debit,
+                'credit' => $item->credit,
+            ];
+        }
+
+        $dmcm->body = $data;
+
+        return response()->json($dmcm);
     }
 
     public function update(Request $request, $dmcmnum)
     {
-        $encodedby = trim($request->empid) . '-' . date("m/d/Y");
+        $encodedby = trim($request->encoder) . '-' . date("m/d/Y");
 
         $dmcm = DMCMHead::find($dmcmnum);
 
         if (!$dmcm) {
             return response()->json(['message' => 'Record not found!']);
         }
-
+        $ref_type = $request->ref_type == "DISBURSEMENT VOUCHER" ? "DV" : "JV";
+        $reference = $ref_type . "#" . $request->ref_no;
         $encodedby = trim($dmcm->encodedby) . ' | ' . $encodedby;
 
         try {
@@ -292,16 +331,16 @@ class MemoEntryCtrl extends Controller
             // TODO:
             DMCMHead::where('dmcm_no', $dmcmnum)
                 ->update([
-                    'BrCode'       => $request->brcode,
-                    'PayCoBrCode'  => $request->paycobrcode,
-                    'TransDate'    => $request->transdate,
-                    'FirstDueDate' => $request->firstduedate,
-                    'memoType'     => $request->memotype,
-                    'name'         => $request->empname,
+                    'BrCode'       => $request->BrCode,
+                    'PayCoBrCode'  => $request->PayCoBrCode,
+                    'TransDate'    => $request->TransDate,
+                    'FirstDueDate' => $request->FirstDueDate,
+                    'memoType'     => $request->memoType,
+                    'name'         => $request->name,
                     'empid'        => $request->empid,
                     'division'     => $request->division,
                     'department'   => $request->department,
-                    'reference'    => $request->reference,
+                    'reference'    => $reference,
                     'remarks'      => $request->remarks,
                     'sd'           => $request->sd,
                     'AdvNumber'    => $request->advnum,
@@ -317,7 +356,7 @@ class MemoEntryCtrl extends Controller
                 ->where('BrCode', $request->brcode)
                 ->delete();
 
-            $details = (object) [
+            $head_details = (object) [
                 'dmcm_no' => $dmcmnum,
                 'brcode' => $request->brcode,
                 'paycobrcode' => $request->paycobrcode,
@@ -331,13 +370,13 @@ class MemoEntryCtrl extends Controller
                 'encodedby' => $encodedby,
             ];
 
-            $this->createBody('edit', $request->dmcmbody, $details);
+            $this->createBody('edit', $request->body, $head_details);
 
             DB::commit();
             return response()->json(['message' => 'Record updated successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Transaction Error!']);
+            return response()->json(['message' => 'Transaction Error!:' . $e->getMessage()], 400);
         }
     }
 
@@ -461,10 +500,10 @@ class MemoEntryCtrl extends Controller
                 ->update(['done' => 1]);
 
             DB::commit();
-            return response()->json(['message' => 'Record cancelled successfully!']);
+            return response()->json(['message' => 'Record cancelled successfully!'], 200);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()]);
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
     }
 
@@ -545,89 +584,58 @@ class MemoEntryCtrl extends Controller
     {
         set_time_limit(0);
 
-        $xparticular = trim($particular);
-        $particular = str_replace("ampersign1", "&", $xparticular);
+        $particular = str_replace("ampersign1", "&", trim($particular));
 
-        $dmcm_head = DB::table('tDmCmHead')
-            ->join('tdmcm_ledger', function ($join) {
-                $join->on('tDmCmHead.dmcm_no', '=', 'tdmcm_ledger.dmcm_no')
-                    ->on('tdmcm_ledger.AdvNumber', '=', 'tdmcm_ledger.AdvNumber')
-                    ->on('tdmcm_ledger.BrCode', '=', 'tdmcm_ledger.BrCode');
+        $dmcm_head = DB::table('TFINANCE.dbo.tDmCmHead')
+            ->join('TFINANCE.dbo.tDmCm_Ledger', function ($join) {
+                $join->on('tDmCmHead.dmcm_no', '=', 'tDmCm_Ledger.dmcm_no');
             })
-            ->where('tdmcm_ledger.dmcm_no', operator: $dmcm_no)
+            ->where('tDmCm_Ledger.dmcm_no', $dmcm_no)
             ->where('advance_type', $particular)
-            ->where('tdmcm_ledger.name', $empname)
+            ->where('tDmCm_Ledger.name', $empname)
             ->where('status', '<=', 1)
-            ->get();
+            ->first();
 
-        if (!$dmcm_head) {
-            return;
-        }
+        if (!$dmcm_head) return response()->json(['message' => 'Record not found!'], 404);
 
         $BrCode = trim($dmcm_head->BrCode);
-        $PayCoBrCode = trim($dmcm_head->PayCoBrCode);
-        $empid = trim($dmcm_head->empid);
-        if ($empid <= 0) $empid = '';
-        $division = trim($dmcm_head->division);
-        $department = trim($dmcm_head->department);
-        $TransDate = date("m/d/Y", strtotime($dmcm_head->TransDate));
-        $FirstDueDate = date("d-M Y", strtotime($dmcm_head->FirstDueDate));
-        $memoType = trim(strtoupper($dmcm_head->memoType));
         $AdvNumber = trim($dmcm_head->AdvNumber);
-        $reference = trim($dmcm_head->reference);
-        $memofile = "memo_" . $dmcm_no . "_" . $BrCode . ".pdf";
-
-        $branch_details =  $this->dmcmHelper->getBranchDetails($BrCode);
+        $branch_details = $this->dmcmHelper->getBranchDetails($BrCode);
 
         $dmcmBody = DMCMBody::where('dmcm_no', $dmcm_no)
             ->where('BrCode', $BrCode)
-            ->get();
+            ->first();
 
-        $debit = trim($dmcmBody->debit);
-        $credit = trim($dmcmBody->credit);
-        $monthly_due = trim($dmcmBody->monthly_due);
+        $memo_amount = $dmcmBody && $dmcmBody->debit > 0 ? $dmcmBody->debit : $dmcmBody->credit;
+        $monthly_due = $dmcmBody ? $dmcmBody->monthly_due : 0;
 
-        if ($debit <= 0) {
-            $memo_amount = $credit;
-        } else {
-            $memo_amount = $debit;
-        }
-
-        $advancesHist = DB::table('tAdvancesHist')
+        $advancesHist = DB::table('PIS.dbo.tAdvancesHist')
             ->where('AdvId', $AdvNumber)
             ->where('descript', $particular)
             ->orderBy('AdvNumber')
             ->get();
 
-        if ($advancesHist) {
-            $advbal = floatval($advancesHist->advbal);
-        }
-
-        foreach ($dmcm_head as $item) {
-            $DueDate = date("M Y", strtotime($item->FirstDueDate));
-            $monthly_due = floatval($item->monthly_due);
-            $memo_bal = floatval($item->memo_bal);
-            $ledger_remarks     = trim($item->ledger_remarks);
-
-            $head[] = [
-                'DueDate' => $DueDate,
-                'monthly_due' => $monthly_due,
-                'memo_bal' => $memo_bal,
-                'ledger_remarks' => $ledger_remarks,
-            ];
-        }
-
+        $advbal = count($advancesHist) > 0 ? floatval($advancesHist[0]->advbal) : 0;
         $memo_bal = $advbal;
 
-        foreach ($advancesHist as $item) {
-            $pmonth = trim($item->pmonth);
-            $pyear = trim($item->pyear);
-            $DueDate = date("M Y", strtotime($pmonth . "" . $pyear));
-            $monthly_due = floatval($item->advdue);
-            $memo_bal = floatval($memo_bal - $monthly_due);
-            $ledger_remarks     = trim($item->RefName) . "#" . trim($item->RefNumber) . " " . trim($item->Remarks);
+        $body = [[
+            'FirstDueDate' => date("M Y", strtotime($dmcm_head->FirstDueDate)),
+            'monthly_due' => floatval($dmcm_head->monthly_due),
+            'memo_bal' => floatval($dmcm_head->memo_bal),
+            'ledger_remarks' => trim($dmcm_head->ledger_remarks)
+        ]];
 
-            $body[] = [
+        $advances = [];
+
+        foreach ($advancesHist as $item) {
+            // Convert pmonth (e.g., "April") and pyear (e.g., "2024") to a date string "01-April-2024"
+            $monthNum = date('m', strtotime("1 " . trim($item->pmonth) . " " . trim($item->pyear)));
+            $DueDate = date("M Y", strtotime(trim($item->pyear) . "-" . $monthNum . "-01"));
+            $monthly_due = floatval($item->advdue);
+            $memo_bal -= $monthly_due;
+            $ledger_remarks = trim($item->RefName) . "#" . trim($item->RefNumber) . " " . trim($item->Remarks);
+
+            $advances[] = [
                 'DueDate' => $DueDate,
                 'monthly_due' => $monthly_due,
                 'memo_bal' => $memo_bal,
@@ -635,15 +643,34 @@ class MemoEntryCtrl extends Controller
             ];
         }
 
-
-        return  ['header' => $dmcm_head, 'body' => $body];
+        $header = [
+            'dmcm_no' => $dmcm_no,
+            'BrCode' => $BrCode,
+            'PayCoBrCode' => trim($dmcm_head->PayCoBrCode),
+            'TransDate' => date("m/d/Y", strtotime($dmcm_head->TransDate)),
+            'FirstDueDate' => date("d-M Y", strtotime($dmcm_head->FirstDueDate)),
+            'memoType' => strtoupper(trim($dmcm_head->memoType)),
+            'empname' => strtoupper(trim($dmcm_head->name)),
+            'empid' => trim($dmcm_head->empid),
+            'division' => trim($dmcm_head->division),
+            'department' => trim($dmcm_head->department),
+            'reference' => trim($dmcm_head->reference),
+            'particular' => $particular,
+            'AdvNumber' => $AdvNumber,
+            'branch' => $branch_details,
+            'memo_amount' => $memo_amount,
+            'advbal' => $advbal,
+            'monthly_due' => $monthly_due,
+            'memo_bal' => $memo_bal,
+            'print_name' => $dmcm_head->memoType == 'Debit' ? 'DEBIT MEMO LEDGER' : 'CREDIT MEMO LEDGER',
+        ];
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
-            ['header' => $dmcm_head, 'body' => $body]
-        )->setPaper('letter', 'landscape');
+            'Treasury.PrintingForms.DebitCreditMemo.dmcm-ledger-print',
+            ['header' => (object) $header, 'body' => $body, 'advances' => $advances]
+        )->setPaper('letter', 'portrait');
 
-        return $pdf->stream($memofile);
+        return $pdf->stream("memo_{$dmcm_no}_{$BrCode}.pdf");
     }
 
 
@@ -665,7 +692,8 @@ class MemoEntryCtrl extends Controller
 
         try {
             DB::beginTransaction();
-            DB::table('tAdvancesHist')
+
+            DB::table('PIS.dbo.tAdvancesHist')
                 ->insert([
                     'empid'     => $empid,
                     'AdvId'     => $advnum,
@@ -681,17 +709,17 @@ class MemoEntryCtrl extends Controller
                     'Remarks'   => $orrem,
                 ]);
 
-
             DB::commit();
 
-            return response()->json(['message' => 'Record saved successfully!']);
+            return response()->json(['message' => 'Transaction Completed!']);
         } catch (\Exception $e) {
-            $good = false;
+            DB::rollBack();
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
     }
 
     // dmcm_getadvances.php
-    public function getAdvances($empid)
+    public function getEmployeeAdvances($empid)
     {
         $advances = DB::table('PIS.dbo.tAdvances')
             ->select('AdvNumber', 'advdesc', 'advdate')
@@ -700,7 +728,7 @@ class MemoEntryCtrl extends Controller
             ->orderBy('advdesc')
             ->get();
 
-        if (count($advances) <= 0) {
+        if ($advances->isEmpty()) {
             return [];
         }
 
@@ -715,84 +743,45 @@ class MemoEntryCtrl extends Controller
     }
 
     // dmcm_getempdaata.php
-    public function getEmployeeDetails($empid, $empname)
-    {
-        $emp_details = DB::table('PIS.dbo.tEmployee')
-            ->select('empid', 'Division', 'Department', 'PayCo');
-
-        if ($empid == '') {
-            $emp_details = $emp_details->where('Wname', $empname);
-        } else {
-            $emp_details = $emp_details->where('empid', $empid);
-        }
-
-        $emp_details = $emp_details->first();
-
-        if ($emp_details) {
-            $empid = is_null($emp_details->empid) ? $empid : trim($emp_details->empid);
-            $pbranch = trim(strtoupper($emp_details->PayCo));
-
-            if ($pbranch == 'Mortuary-CDO') {
-                $pbranch = 'Eternal Chapels - Cagayan De Oro';
-            } else if ($pbranch == 'Mortuary-Naga') {
-                $pbranch = 'Eternal Chapels - Naga';
-            } else if ($pbranch == 'Crematory') {
-                $pbranch = 'Eternal Crematory - Baesa';
-            }
-
-            $branch_details = DB::table('PIS.dbo.lbBranch')
-                ->where('BrLoc', $pbranch)
-                ->value('BrCode');
-
-            $pbranchcde = trim($branch_details);
-
-            $info = $empid . "|" . $pbranchcde . "|" . $pbranch;
-        } else {
-            $info = $empid . "||";
-        }
-
-        return $info;
-    }
-
-    // dmcm_getempdaata.php
-    public function getAmount($empid, $advnumber)
+    public function getAmount($empid)
     {
         $advances = DB::table('PIS.dbo.tAdvances')
             ->where('empid', $empid)
-            ->where('AdvNumber', $advnumber)
             ->where('done', 0)
-            ->first();
+            ->get();
 
-        if ($advances) {
-            $advdue = floatval($advances->advdue);
-            $advamount = floatval($advances->advamount);
-            $amountpaid = 0;
-            $pmonth = '';
-            $pyear = '';
+        if ($advances->isEmpty()) {
+            return [];
+        }
 
+        $info = [];
+
+        foreach ($advances as $advance) {
             $advanceHist = DB::table('PIS.dbo.tAdvancesHist')
                 ->where('empid', $empid)
-                ->where('AdvId', $advnumber)
+                ->where('AdvId', $advance->AdvNumber)
                 ->orderBy('AdvNumber', 'desc')
                 ->first();
 
-            if ($advanceHist) {
-                $amountpaid = DB::connection('pis')
-                    ->table('tAdvancesHist')
-                    ->where('empid', $empid)
-                    ->where('AdvId', $advnumber)
-                    ->sum('advdue');
+            $adv_hist = DB::table('PIS.dbo.tAdvancesHist')
+                ->where('empid', $empid)
+                ->where('AdvId', $advance->AdvNumber)
+                ->sum('advdue');
 
-                $amountpaid = floatval($amountpaid);
-                $pmonth = trim($advanceHist->pmonth);
-                $pyear = trim($advanceHist->pyear);
-
-                $info = $advdue . "|" . $amountpaid . "|" . $pmonth . "|" . $pyear . "|" . $advamount . "|" . trim(strtoupper($advances->advdesc));
-            }
+            $info[] = [
+                'advdue'    => floatval($advance->advdue),
+                'amountpaid' => $advanceHist ? $adv_hist : 0,
+                'pmonth'    => !empty($advanceHist->pmonth) ? trim($advanceHist->pmonth) : '',
+                'pyear'     => !empty($advanceHist->pyear) ? trim($advanceHist->pyear) : '',
+                'advamount' => floatval($advance->advamount),
+                'advdesc'   => strtoupper(trim($advance->advdesc)),
+                'AdvNumber' => trim($advance->AdvNumber),
+            ];
         }
 
         return $info;
     }
+
 
     // dmcm_ledger_start.php
     public function getEmployees()

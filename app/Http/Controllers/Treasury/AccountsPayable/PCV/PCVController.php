@@ -4,16 +4,12 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\PCV;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Http\Controllers\UsersController;
 use App\Models\CashAccounts;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
-use App\Models\Libraries\Finance\CentralCOA;
-use App\Models\Libraries\Finance\TaxPayers;
-use App\Models\Libraries\PIS\Employee;
-use App\Models\Libraries\PIS\LBBranch;
-use App\Models\Treasury\IAPSUser;
 use App\Models\Treasury\PCVBody;
 use App\Models\Treasury\PCVHead;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -26,11 +22,13 @@ class PCVController extends Controller
 {
     private $libraries;
     private $pcvHelper;
+    private $auth;
 
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
         $this->pcvHelper = new PCVHelperCtrl();
+        $this->auth = new UsersController();
     }
 
     protected $data_store = [
@@ -108,8 +106,12 @@ class PCVController extends Controller
     {
         set_time_limit(0);
 
-        $date_from = $request->dateFrom ?? date('Y-m-01');
-        $date_to = $request->dateTo ?? date('Y-m-t');
+        $date_from = $request->dateFrom ?? date('Y-m-d');
+        $date_to = $request->dateTo ?? date('Y-m-d');
+
+        if (strtotime($date_from) > strtotime($date_to)) {
+            return response()->json(['message' => 'Invalid date range: The start date must be before or equal to the end date.'], 400);
+        }
 
         $pcv_datas = PCVHead::select(
             'pcvnum',
@@ -123,12 +125,20 @@ class PCVController extends Controller
             'cancelled'
         );
 
+        //get user branch access
+        $branchAccess = $this->auth->getBranches($request->empid)->getData();
+
+        //map branch code for wherein query
+        $branchCodes = array_map(function ($item) {
+            return $item->branch_code;
+        },  $branchAccess);
+
         if ($request->brcode) {
             $pcv_datas = $pcv_datas->where('brcode', $request->brcode)
                 ->whereBetween('pcvdate', [$date_from, $date_to]);
         } elseif ($request->dateFrom || $request->dateTo) {
             $pcv_datas = $pcv_datas->whereBetween('pcvdate', [$date_from, $date_to])
-                ->limit(255);
+                ->whereIn('brcode', $branchCodes);
         }
 
         $pcv_datas = $pcv_datas->orderBy('pcvdate', 'DESC')
