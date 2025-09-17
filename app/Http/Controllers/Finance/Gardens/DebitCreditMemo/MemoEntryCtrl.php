@@ -769,13 +769,13 @@ class MemoEntryCtrl extends Controller
                 ->sum('advdue');
 
             $info[] = [
-                'advdue'    => floatval($advance->advdue),
-                'amountpaid' => $advanceHist ? $adv_hist : 0,
-                'pmonth'    => !empty($advanceHist->pmonth) ? trim($advanceHist->pmonth) : '',
-                'pyear'     => !empty($advanceHist->pyear) ? trim($advanceHist->pyear) : '',
-                'advamount' => floatval($advance->advamount),
-                'advdesc'   => strtoupper(trim($advance->advdesc)),
-                'AdvNumber' => trim($advance->AdvNumber),
+                'advdue'        => floatval($advance->advdue),
+                'amountpaid'    => $advanceHist ? $adv_hist : 0,
+                'pmonth'        => !empty($advanceHist->pmonth) ? trim($advanceHist->pmonth) : '',
+                'pyear'         => !empty($advanceHist->pyear) ? trim($advanceHist->pyear) : '',
+                'advamount'     => floatval($advance->advamount),
+                'advdesc'       => strtoupper(trim($advance->advdesc)),
+                'AdvNumber'     => trim($advance->AdvNumber),
             ];
         }
 

@@ -56,7 +56,8 @@ class PCVController extends Controller
             'payee',
             'vatable',
             'posted',
-            'cancelled'
+            'cancelled',
+            'rrfnum'
         )
             ->where('pcvdate', $date)
             ->orderBy('pcvdate', 'DESC')
@@ -122,7 +123,8 @@ class PCVController extends Controller
             'payee',
             'vatable',
             'posted',
-            'cancelled'
+            'cancelled',
+            'rrfnum'
         );
 
         //get user branch access
@@ -479,25 +481,28 @@ class PCVController extends Controller
     }
 
     // PCV_PRINT.PHP
-    public function printPCV($BrCode, $pcvNumber)
+    public function printPCV(Request $request)
     {
         set_time_limit(0);
 
-        $head = PCVHead::where('brcode', $BrCode)
-            ->where('pcvnum', $pcvNumber)
+        $brcode = $request->BrCode;
+        $pcvnum = $request->pcvNumber;
+
+        $head = PCVHead::where('brcode', $brcode)
+            ->where('pcvnum', $pcvnum)
             ->first();
 
         if (empty($head)) {
             return response()->json(['message' => 'PCV not found'], 404);
         }
 
-        $head->branch = $this->libraries->getBranchDetails(trim($BrCode));
+        $head->branch = $this->libraries->getBranchDetails(trim($brcode));
 
-        $signatories = $this->pcvHelper->getSignatories($BrCode, $pcvNumber);
+        $signatories = $this->pcvHelper->getSignatories($brcode, $pcvnum);
 
         $pcvDetails = PCVBody::selectRaw("(debit) As debit, (credit) As credit, acctcode, acctname, atc_code")
-            ->where('pcvnum', $pcvNumber)
-            ->where('brcode', $BrCode)
+            ->where('pcvnum', $pcvnum)
+            ->where('brcode', $brcode)
             ->get();
 
         // Logic to print PCV
@@ -506,7 +511,7 @@ class PCVController extends Controller
             ['header' => $head, 'body' => $pcvDetails, 'signatories' => $signatories]
         )->setPaper('letter', 'portrait');
 
-        return $pdf->stream('pcv_print_' . $BrCode . '_' . $pcvNumber . ".pdf");
+        return $pdf->stream('pcv_print_' . $brcode . '_' . $pcvnum . ".pdf");
     }
 
     // PCV_POST.PHP IS UI, PCV_POST1.PHP --- POST
@@ -569,15 +574,24 @@ class PCVController extends Controller
     }
 
     // PCV_POST.PHP IS UI, PCV_POST1.PHP --- PRINT
-    public function prePrint1($brcode, $empid, $pcvnumbers)
+    public function prePrint1(Request $request)
     {
         set_time_limit(0);
 
+        $brcode = $request->BrCode;
+        $empid = $request->EmpId;
+        $pcvnumbers = $request->pcvnumbers;
+        $temp_rrfnumber = $request->temp_rrfnumber;
+
         $rrfnumber = DB::table('TFINANCE.dbo.tpcvrrf')
-            ->where('rrfnumber', 'LIKE',   $empid . '%')
+            ->where('rrfnumber', $temp_rrfnumber)
             ->where('brcode', $brcode)
             ->orderBy('rrfnumber', 'DESC')
             ->first()->rrfnumber;
+
+        if (!$rrfnumber) {
+            return response()->json(['message' => 'RRF Number mismatch. Please try posting again.'], 400);
+        }
 
         $pcvnums = is_array($pcvnumbers) ? $pcvnumbers : explode(',', $pcvnumbers);
         $pcvfile = "rrfno_" . $rrfnumber . "_" . $brcode . ".pdf";
@@ -966,11 +980,13 @@ class PCVController extends Controller
     }
 
     // PCV_POST_HO.PHP --- PRINT
-    public function printHeadOffice($brcode, $rrfnumber, $dvnumber)
+    public function printHeadOffice(Request $request)
     {
         set_time_limit(0);
 
-        $temp_rrfnumber = $rrfnumber;
+        $temp_rrfnumber = $request->rrfnumber;
+        $dvnumber = $request->dvnumber;
+        $brcode = $request->BrCode;
 
         $exist = PCVHead::leftJoin('tpcvbody', function ($join) {
             $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
@@ -1157,8 +1173,8 @@ class PCVController extends Controller
     // PCV_POST2.PHP --- POST
     public function post2(Request $request)
     {
-        $brcode = $request->brcode;
-        $tmprrfnumber = $request->rrfnum;
+        $brcode = $request->BrCode;
+        $tmprrfnumber = $request->rrfnumber;
         $encoded = $request->EmpId . " [" . date('m/d/Y H:i') . "]";
 
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
@@ -1313,11 +1329,12 @@ class PCVController extends Controller
     }
 
     // PCV_POST2.PHP --- PRINT
-    public function print2($brcode, $rrfnumber)
+    public function print2(Request $request)
     {
         set_time_limit(0);
 
-        $temp_rrfnumber = $rrfnumber;
+        $temp_rrfnumber = $request->rrfnumber;
+        $brcode = $request->BrCode;
 
         $sumbody = [];
 
@@ -1541,14 +1558,14 @@ class PCVController extends Controller
             return response()->json(['message' => 'No such record on file!'], 404);
         }
 
-        $branch_details = $this->pcvHelper->getBranchDetail($brcode);
+        $branch_details = $this->pcvHelper->getBranchDetails($brcode);
 
         $company = $branch_details->company ?? "";
         $mydb = $branch_details->mydb ?? "";
 
-        $this->pcvHelper->identifyCodeByCompany($company, $vpcode, $rfvcode);
-
         $signatories = [];
+
+        $this->pcvHelper->identifyCodeByCompany($company, $vpcode, $rfvcode);
 
         $this->pcvHelper->getRRFDetails($brcode, $rrfnumber, $signatories);
 
@@ -1562,11 +1579,9 @@ class PCVController extends Controller
             ->orderBy('pcvdate')
             ->get();
 
-        if (!$results->isEmpty()) {
-            $newrfv = $results->first()->rfvnum;
+        if ($results->isEmpty()) {
+            return response()->json(['message' => 'No such record on file!'], 404);
         }
-
-        $pcvtotal = 0;
 
         foreach ($results as $result) {
             $pcvnum = $result->pcvnum;
@@ -1581,13 +1596,6 @@ class PCVController extends Controller
                 $payee = substr($payee, 0, $posbracket);
             }
 
-            $disbody[] = [
-                'pcvnum' => $pcvnum,
-                'pcvamt' => $pcvamt,
-                'payee' => $payee,
-                'particular' => $particular
-            ];
-
             $sumtotal = PCVBody::select(
                 'acctcode',
                 DB::raw('SUM(debit) as dr'),
@@ -1598,41 +1606,45 @@ class PCVController extends Controller
                 ->groupBy('acctcode')
                 ->get();
 
-            if (!empty($sumtotal)) {
-                $sub_debit = 0;
-                $sub_credit = 0;
+            $arr_acctcode = array();
+            $arr_debit = array();
+            $arr_credit = array();
 
-                $arr_acctcode = array();
-                $arr_debit = array();
-                $arr_credit = array();
+            if (!empty($sumtotal)) {
 
                 foreach ($sumtotal as $item) {
                     $acctcode = trim($item->acctcode);
                     $debit = round(floatval($item->dr), 2);
                     $credit = round(floatval($item->cr), 2);
-                    $amtchk = $debit + $credit;
-                    $sub_debit += $debit;
-                    $sub_credit += $credit;
 
                     $debit = $debit > 0 ? floatval($debit) : '';
                     $credit = $credit > 0 ? floatval($credit) : '';
 
-                    array_push($arr_acctcode,  $acctcode);
-                    array_push($arr_debit,  $debit);
-                    array_push($arr_credit,  $credit);
+                    array_push($arr_acctcode,  $acctcode ?? "");
+                    array_push($arr_debit,  floatval($debit ?? 0));
+                    array_push($arr_credit,  floatval($credit ?? 0));
                 }
             }
+
+            $disbody[] = [
+                'pcvnum' => $pcvnum,
+                'pcvamt' => $pcvamt,
+                'particular' => $particular,
+                'payee' => $payee,
+                'acctcode' => $arr_acctcode,
+                'debit' => $arr_debit,
+                'credit' => $arr_credit,
+            ];
         }
 
         //-- SUMMARY
         $totaldebit = 0;
         $totalcredit = 0;
-        $sumrowcnt = 0;
 
         foreach ($acctcodes as $item) {
-            $acctcode = trim($item['acctcode']);
-
-            $cash_accounts = CashAccounts::where('acctcode', $acctcode)
+            $acctcode = trim($item);
+            $cash_accounts = DB::table('TFINANCE.dbo.tCashAccts')
+                ->where('acctcode', $acctcode)
                 ->where('brcode', $brcode)
                 ->get();
 
@@ -1648,7 +1660,6 @@ class PCVController extends Controller
 
         $cash1 = $totaldebit - $totalcredit;
         $ccredit = $cash1 == 0 ? 0 : floatval($cash1);
-        $ctotaldebit = $totaldebit == 0 ? 0 : floatval($totaldebit);
 
         $sumbody[] = [
             'acctcode' => $vpcode,
@@ -1657,28 +1668,30 @@ class PCVController extends Controller
             'credit' => $ccredit,
         ];
 
-        $sumbody[] = [
-            'acctcode' => '',
-            'acctname' => '',
-            'debit' => $ctotaldebit,
-            'credit' => $ctotaldebit,
-        ];
-
         if ($company != 'CREMATORY') {
             if ($mybrcode == "001") {
-                $sumbody[] = ['acctcode' => 'DV '];
+                $type = 'DV ' . $newrfv;
             } else {
-                $sumbody[] = ['acctcode' => 'RFV '];
+                $type = 'RFV ' . $newrfv;
             }
-            $sumbody[] = ['acctcode' => "No. $newrfv"];
         }
 
-        $head = [];
+        $head = [
+            'type' => $type,
+            'branch_details' => $branch_details,
+            'rrfnum' => $rrfnumber,
+            'period_covered' => date('F d, Y'),
+            'print_name' => 'REPLENISHMENT OF PETTY CASH FUND',
+            'draft' => '',
+            'dvnumber' => '',
+            'covered_period' => '',
+        ];
 
+        // return ['header' => $head, 'body' => $disbody, 'summary' => $sumbody, 'signatories' => $signatories];
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pcv-print',
-            ['header' => $head, 'sumbody' => $sumbody, 'signatories' => $signatories]
+            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
+            ['header' => $head, 'body' => $disbody, 'summary' => $sumbody, 'signatories' => $signatories]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream($pcvfile);
