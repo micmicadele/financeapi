@@ -49,6 +49,11 @@
                         {{ $header->division . '/' . $header->department }}
                     </td>
                 </tr>
+                <tr>
+                    <td colspan="4" style="width: 100%;">
+                        We have {{ $header->memoType }}ED your account for the following:
+                    </td>
+                </tr>
             </table>
         </td>
         <td style="width: 25%">
@@ -73,17 +78,6 @@
                     </td>
                     <td style="width: 77%;">
                         {{ $header->reference }}
-                    </td>
-                </tr>
-            </table>
-        </td>
-    </tr>
-    <tr>
-        <td>
-            <table>
-                <tr>
-                    <td style="width: 100%;">
-                        We have {{ $header->memoType }}ED your account for the following:
                     </td>
                 </tr>
             </table>

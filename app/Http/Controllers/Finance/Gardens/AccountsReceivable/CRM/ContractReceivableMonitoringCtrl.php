@@ -2483,9 +2483,9 @@ class ContractReceivableMonitoringCtrl extends Controller
     {
         return (float) $total + (float) $value;
     }
-    public function printCRMLot($brcode, $date_from, $date_to)
+    public function printCRMLot($request)
     {
-        set_time_limit(0);
+        ["brcode" => $brcode, "date_from" => $date_from, "date_to" => $date_to] = $request;
         $libraries = new LibrariesCtrl();
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
@@ -2958,9 +2958,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         return ["myarray2" => $myarr2, "yeararray" => $year];
     }
 
-    public function printCRMSummary($brcode, $date_from, $date_to, $empid)
+    public function printCRMSummary($request)
     {
-        set_time_limit(0);
+        ["brcode" => $brcode, "date_from" => $date_from, "date_to" => $date_to, "empid" => $empid] = $request;
         $header = array();
 
         $libraries = new LibrariesCtrl();
@@ -3378,12 +3378,10 @@ class ContractReceivableMonitoringCtrl extends Controller
         return $pdf->stream($pdfile);
     }
 
-    public function printCRMExpansion($brcode, $date_from, $date_to)
+    public function printCRMExpansion($request)
     {
-        set_time_limit(0);
-
         $libraries = new LibrariesCtrl();
-
+        ["brcode" => $brcode, "date_from" => $date_from, "date_to" => $date_to] = $request;
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
 
@@ -3579,9 +3577,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         return $pdf->stream($pdfile);
     }
 
-    public function crmChecker($brcode, $date_from, $date_to)
+    public function crmChecker($request)
     {
-        set_time_limit(0);
+        ["brcode" => $brcode, "date_from" => $date_from, "date_to" => $date_to] = $request;
         $libraries = new LibrariesCtrl();
 
         $disbody = "";
@@ -3885,9 +3883,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         return $pdf->stream($pdfile);
     }
 
-    public function crmprint2($brcode, $date_from, $date_to)
+    public function crmprint2($request)
     {
-        set_time_limit(0);
+        ["brcode" => $brcode, "date_from" => $date_from, "date_to" => $date_to] = $request;
         $libraries = new LibrariesCtrl();
 
         $from = str_replace('-', '/', $date_from);
@@ -4007,9 +4005,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
     }
 
-    public function crmprint5($brcode, $date_from, $date_to)
+    public function crmprint5($request)
     {
-        set_time_limit(0);
+        ["brcode" => $brcode, "date_from" => $date_from, "date_to" => $date_to] = $request;
         $libraries = new LibrariesCtrl();
 
         $from = str_replace('-', '/', $date_from);
@@ -4222,9 +4220,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         // return $pdf->stream($pdfile);
     }
 
-    public function crmprint6($brcode, $date_from, $date_to)
+    public function crmprint6($request)
     {
-        set_time_limit(0);
+        ["brcode" => $brcode, "date_from" => $date_from, "date_to" => $date_to] = $request;
         $libraries = new LibrariesCtrl();
         $disbody = "";
 
@@ -4389,9 +4387,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         return $pdf->stream($pdfile);
     }
 
-    public function crmprint7($brcode, $date_from, $date_to, $empid)
+    public function crmprint7($request)
     {
-        set_time_limit(0);
+        ["brcode" => $brcode, "date_from" => $date_from, "date_to" => $date_to, "empid" => $empid] = $request;
         $libraries = new LibrariesCtrl();
 
         $disbody1 = $disbody2 = $disbody3 = "";
@@ -4956,9 +4954,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         return $pdf->stream($pdfile);
     }
 
-    public function crmprintepi($brcode, $date_from, $date_to)
+    public function crmprintepi($request)
     {
-        set_time_limit(0);
+        ["brcode" => $brcode, "date_from" => $date_from, "date_to" => $date_to] = $request;
         $libraries = new LibrariesCtrl();
         $footer_details = [];
         $disbody = "";
@@ -5112,9 +5110,9 @@ class ContractReceivableMonitoringCtrl extends Controller
         return $pdf->stream($pdfile);
     }
 
-    public function crmprint8($brcode, $date_from, $date_to)
+    public function crmprint8($request)
     {
-        set_time_limit(0);
+        ["brcode" => $brcode, "date_from" => $date_from, "date_to" => $date_to] = $request;
         $libraries = new LibrariesCtrl();
 
         $disbody = "";
