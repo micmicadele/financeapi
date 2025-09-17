@@ -3,17 +3,14 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVHelperCtrl;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
-use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
-use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -21,7 +18,7 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
-use Validator;
+use Illuminate\Support\Facades\Validator;
 
 class RFVController extends Controller
 {
@@ -65,7 +62,6 @@ class RFVController extends Controller
             ->pluck('BankName')
             ->toArray();
         if ($bankDetails) {
-
         }
         return $bankDetails;
     }
@@ -91,6 +87,7 @@ class RFVController extends Controller
             'Accounts.*.paidto' => 'required|string',
             'Accounts.*.particulars' => 'required|string',
         ]);
+
         $brcode = $request->brcode;
         $date = $request->rfvdate;
         $chknumber = $request->chknumber;
@@ -218,7 +215,6 @@ class RFVController extends Controller
                 'message' => 'Error: ' . $e->getMessage()
             ], 400);
         }
-
     }
 
     public function fetchRowData(Request $request)
@@ -395,7 +391,6 @@ class RFVController extends Controller
             DB::connection('tfinance')->rollBack();
             return response()->json(['error' => $th->getMessage()], 500);
         }
-
     }
 
     public function getCheckNumber(Request $request)
@@ -549,6 +544,7 @@ class RFVController extends Controller
         $acctDetails = LBCoa::select('acctcode as cde', 'acctname as nme')
             ->orderBy('acctcode')
             ->get();
+
         return $acctDetails;
     }
 
@@ -745,15 +741,13 @@ class RFVController extends Controller
         $acct_to_use = trim($rfv->company) != 'EGMPC' ? '200 400-04' : '200 500-04';
 
 
-        $data = RFVBody::
-            selectRaw("
+        $data = RFVBody::selectRaw("
                     gross,
                     credit,
                     rtrim(tin) as tin,
                     remarks as details,
                     atc_code
-                    ")->
-            where('brcode', $branch_code)
+                    ")->where('brcode', $branch_code)
             ->where(
                 'rfvnum',
                 $rfv_number
