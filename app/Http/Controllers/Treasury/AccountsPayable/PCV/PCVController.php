@@ -1538,6 +1538,15 @@ class PCVController extends Controller
         $brcode = trim($request->brcode);
         $rrfnumber = trim($request->rrfnumber);
 
+        $head = [
+            'rrfnum' => $rrfnumber,
+            'period_covered' => date('F d, Y'),
+            'print_name' => 'REPLENISHMENT OF PETTY CASH FUND',
+            'draft' => '',
+            'dvnumber' => '',
+            'covered_period' => '',
+        ];
+
         $acctcodes = PCVHead::leftJoin('tpcvbody', function ($join) {
             $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
                 ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
@@ -1560,6 +1569,7 @@ class PCVController extends Controller
 
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
 
+        $head['branch_details'] = $branch_details;
         $company = $branch_details->company ?? "";
         $mydb = $branch_details->mydb ?? "";
 
@@ -1582,6 +1592,8 @@ class PCVController extends Controller
         if ($results->isEmpty()) {
             return response()->json(['message' => 'No such record on file!'], 404);
         }
+
+        $newrfv = $results[0]->rfvnum ?? "";
 
         foreach ($results as $result) {
             $pcvnum = $result->pcvnum;
@@ -1652,9 +1664,9 @@ class PCVController extends Controller
                 $acctname = DB::table("$mydb.dbo.lbCoA")
                     ->where('acctcode', $acctcode)
                     ->value('acctname');
-                $acctname = $acctname ? "NOT DEFINED" : trim($acctname);
+                $acctname = $acctname ? trim($acctname) : "NOT DEFINED";
 
-                $this->pcvHelper->getPCVBodyTotal('rrf', $brcode, $rrfnumber, $acctcode, $acctname, $sumbody);
+                $this->pcvHelper->getPCVBodyTotal('rrf', $brcode, $rrfnumber, $acctcode, $acctname, $sumbody, $totaldebit, $totalcredit);
             }
         }
 
@@ -1669,25 +1681,12 @@ class PCVController extends Controller
         ];
 
         if ($company != 'CREMATORY') {
-            if ($mybrcode == "001") {
-                $type = 'DV ' . $newrfv;
-            } else {
-                $type = 'RFV ' . $newrfv;
-            }
+            if ($mybrcode == "001") $type = 'DV No. ' . $newrfv;
+            else  $type = 'RFV No. ' . $newrfv;
         }
 
-        $head = [
-            'type' => $type,
-            'branch_details' => $branch_details,
-            'rrfnum' => $rrfnumber,
-            'period_covered' => date('F d, Y'),
-            'print_name' => 'REPLENISHMENT OF PETTY CASH FUND',
-            'draft' => '',
-            'dvnumber' => '',
-            'covered_period' => '',
-        ];
+        $head['type'] = $type;
 
-        // return ['header' => $head, 'body' => $disbody, 'summary' => $sumbody, 'signatories' => $signatories];
 
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',

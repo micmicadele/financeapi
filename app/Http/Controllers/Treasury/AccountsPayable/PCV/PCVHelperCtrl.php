@@ -461,9 +461,9 @@ class PCVHelperCtrl extends Controller
             $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
                 ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
         })
+            ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
             ->where('tpcvhead.brcode', $brcode)
-            ->where('acctcode', $acctcode)
-            ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit');
+            ->where('acctcode', $acctcode);
 
         if ($type == 'pcv') {
             $totals = $totals->whereIn('tpcvhead.pcvnum', $id);
