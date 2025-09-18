@@ -153,8 +153,8 @@ $is_first_page = true;
                                                     <td align="left" style="width: 50%; font-size: 13px;" colspan="4">
                                                         <b>{{ $mother_key == 'LOT' ? 'AREA: ' . strtoupper($area_key) : '' }}</b>
                                                     </td>
-                                                    <td align="right" style="width: 50%; font-size: 13px;" colspan="5">
-                                                        <b> BOOK: {{ $br_name }}</b>
+                                                   <td align="right" style="width: 50%; font-size: 13px;" colspan="5">
+                                                        <b>BOOK: {{ trim(substr(strstr($br_name, '-'), 1)) }}</b>
                                                     </td>
                                                 </tr>
                                             @else
@@ -243,12 +243,14 @@ $is_first_page = true;
                                                                     {{-- Footer --}}
                                                                     @include('Finance.Gardens.PrintingForms.SalesJournal.components.lot-header-page-cut', [
                                                     'header' => $header,
+                                                    'type' => 'BOOK',
                                                     'mother_key' => $mother_key,
                                                 ])
                                                                 @else
                                                                     {{-- Footer --}}
                                                                     @include('Finance.Gardens.PrintingForms.SalesJournal.components.triv-header-page-cut', [
                                                     'header' => $header,
+                                                    'type' => 'BOOK',
                                                     'mother_key' => $mother_key,
                                                 ])
                                                                 @endif

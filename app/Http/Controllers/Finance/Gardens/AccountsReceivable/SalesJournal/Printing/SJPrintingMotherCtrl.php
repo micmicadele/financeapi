@@ -88,11 +88,12 @@ class SJPrintingMotherCtrl extends Controller
         $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete', $arrtrivplan, $arrentry);
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete', $arrtrivplan, $arrentry);
 
-        return $arrnolots;
+        // return $arrnolots;
         $this->SJEntry($details, $branch_code, $arrsj, $arrentry, $final_array);
+
         $this->JVEntry($branch_code, $arr_jv, $arrnolots, $arrentry, $arrtrivplan, $details, $final_array);
 
-        // return $final_array;
+        return $final_array;
 
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
@@ -377,7 +378,6 @@ class SJPrintingMotherCtrl extends Controller
             $totaldevcost += round(floatval($row["nolots"]), 0) * round(floatval($row["devcost"]), 2);
         }
         $arr_jv[] = ["acctcode" => "100 600-02", "acctname" => "DEVELOPMENT COST - LOTS", "debit" => 0, "credit" => $totaldevcost];
-        $arr_jv[] = ["acctcode" => "100 600-03", "acctname" => "DEVELOPMENT COST - CRYPT", "debit" => 0, "credit" => $totaldevcost];
         $totalsales1 = 0;
         $totalsales2 = 0;
 
@@ -658,7 +658,7 @@ class SJPrintingMotherCtrl extends Controller
                                 //set appraisal
                                 $appraisal += round(floatval($lot_transaction_type->appraisal), 2);
                                 //change remarks
-                                $base_array->contract_date = '';
+                                // $base_array->contract_date = '';
                                 $base_array->contract_number = $previous_contract_number;
                                 $base_array->no_of_lots = $previous_lots;
                                 $base_array->lot_price = $appraisal;
@@ -667,9 +667,6 @@ class SJPrintingMotherCtrl extends Controller
                                     . "\nPrev CP: " . number_format($previous_contract_price, 2)
                                     . "\nPrev Lots: {$previous_lots}"
                                     . "\nApp. Inc.: " . number_format($appraisal, 2);
-
-
-                                $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                             }
 
                             if ($transaction_type === "TRANSFER" || $transaction_type === "DOWNGRADE" || $transaction_type === "REINSTATE" || $transaction_type === "RESTRUCTURE") {

@@ -42,11 +42,11 @@ class SJPrintingCtrl extends Controller
             $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
-        // $no_data = $helper->checkSJHead($details, $branch_code);
+        $no_data = $helper->checkSJHead($details, $branch_code);
 
-        // if ($no_data) {
-        //     return $no_data;
-        // }
+        if ($no_data) {
+            return $no_data;
+        }
 
         //installment lots
         $this->fetchLotsByType($details, $branch_code, 2, $final_array);
@@ -220,14 +220,15 @@ class SJPrintingCtrl extends Controller
                             //set appraisal
                             $appraisal += round(floatval($lot_transaction_type->appraisal), 2);
                             //change remarks
-                            //change remarks
-                            $base_array->contract_date = $transaction_type;
-                            $base_array->buyer = 'PREV CN: ' . $previous_contract_number;
-                            $base_array->contract_number = 'PREV CP: ' . $previous_contract_price;
-                            $base_array->no_of_lots = 'PREV LOTS: ' . $previous_lots;
-                            $base_array->lot_price = 'APP. INC.: ' . $appraisal;
-
-                            $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
+                            // $base_array->contract_date = '';
+                            $base_array->contract_number = $previous_contract_number;
+                            $base_array->no_of_lots = $previous_lots;
+                            $base_array->lot_price = $appraisal;
+                            $base_array->remarks = strtoupper($transaction_type)
+                                . "\nPrev CN: {$previous_contract_number}"
+                                . "\nPrev CP: " . number_format($previous_contract_price, 2)
+                                . "\nPrev Lots: {$previous_lots}"
+                                . "\nApp. Inc.: " . number_format($appraisal, 2);
                         }
 
                         if (in_array($transaction_type, ["TRANSFER", "DOWNGRADE", "REINSTATE", "REINSTATEMENT", "RESTRUCTURE"])) {

@@ -25,7 +25,7 @@
 
         header {
             position: fixed;
-            top: -20mm;
+            top: -17mm;
             left: 0px;
             right: 0px;
             height: 50px;
@@ -79,6 +79,7 @@
                 $previous_child_key = '';
                 $total_group_lots = 0;
                 $total_group_lot_price = 0;
+                $total_group_misc = 0;
                 $total_group_doc_fee_price = 0;
                 $total_group_pcf = 0;
                 $total_group_sales = 0;
@@ -104,7 +105,7 @@
                                             <div style="page-break-after:always;"></div>
                                         @endif
                                         @if ($mother_key == 'LOT')
-                                            @include('Finance.Gardens.PrintingForms.SalesJournal.components.lot-header-main', [
+                                            @include('Finance.Gardens.PrintingForms.SalesJournal.components.epi-header-main', [
                                         'header' => $header,
                                         'type' => 'BOOK',
                                         'brname' => $br_name,
@@ -150,9 +151,12 @@
                                                     @endphp
                                                 @endif
 
-                                                <tr>
-                                                    <td align='left' style="font-size: 13px;" colspan="9">
+                                                    <tr>
+                                                    <td align="left" style="width: 50%; font-size: 9px;" colspan="4">
                                                         <b>{{ $mother_key == 'LOT' ? 'AREA: ' . strtoupper($area_key) : '' }}</b>
+                                                    </td>
+                                                   <td align="right" style="width: 50%; font-size: 9px;" colspan="7">
+                                                        <b>BOOK: {{ trim(substr(strstr($br_name, '-'), 1)) }}</b>
                                                     </td>
                                                 </tr>
                                             @else
@@ -169,38 +173,30 @@
                                 $total_doc_fee = 0;
                                 $total_pcf = 0;
                                 $total_sales = 0;
-
+                                $total_misc = 0;
                                 $total_debit = 0;
                                 $total_credit = 0;
                                 $total_rows = count($lots);
                                             @endphp
 
-                                            @if ($mother_key != 'ACCOUNT')
+                                            @if ($mother_key == 'LOT')
                                                     @foreach ($lots as $lot)
                                                             <tr>
                                                                 <td align='center' width="18mm">{{ $lot->contract_date }}</td>
-                                                                <td align='center' width="20mm">{{ $lot->contract_number }}</td>
-                                                                <td align='left' width="50mm">{{ $lot->buyer }}</td>
-                                                                <td align='center' width="10mm">
-                                                                    @if ($mother_key == 'LOT')
+                                                                <td align='center' width="18mm">{{ $lot->contract_number }}</td>
+                                                                <td align='left' width="40mm">{{ $lot->buyer }}</td>
+                                                                <td align='center' width="10mm">{{ $lot->category }}</td>
+                                                                <td align='center'width="10mm" >
+
                                                                         {{ $lot->no_of_lots > 0 ? $lot->no_of_lots : '-' }}
-                                                                    @else
-                                                                        &nbsp;
-                                                                    @endif
-
                                                                 </td>
-                                                                <td align='right' width="20mm">
-                                                                    @if ($mother_key == 'LOT')
-                                                                        {{ $lot->lot_price > 0 ? number_format($lot->lot_price, 2) : '-' }}
-                                                                    @else
-                                                                        &nbsp;
-                                                                    @endif
-
+                                                                     <td align='right' width="16mm">
+                                                                    {{ $lot->lot_price > 0 ? number_format($lot->lot_price, 2) : '-' }}
                                                                 </td>
-                                                                <td align='right' width="20mm">
+                                                                <td align='right' width="16mm">
                                                                     {{ $lot->doc_fee > 0 ? number_format($lot->doc_fee, 2) : '-' }}
                                                                 </td>
-                                                                <td align='right' width="20mm">
+                                                                <td align='right' width="16mm">
                                                                     @if ($mother_key == 'LOT')
                                                                         {{ $lot->pcf > 0 ? number_format($lot->pcf, 2) : '-' }}
                                                                     @else
@@ -208,18 +204,22 @@
                                                                     @endif
 
                                                                 </td>
-                                                                <td align='right' width="20mm">
+                                                                  <td align='right' width="16mm">
+                                                                    {{ $lot->inst_area_misc > 0 ? number_format($lot->inst_area_misc, 2) : '-' }}
+                                                                </td>
+                                                                <td align='right' width="16mm">
                                                                     {{ $lot->sales > 0 ? number_format($lot->sales, 2) : '-' }}
                                                                 </td>
-                                                                <td align='center' width="20mm">{{ $lot->remarks }}</td>
+                                                                <td align='center' width="16mm">{{ $lot->remarks }}</td>
                                                             </tr>
                                                             @php
 
-                                        $total_lots += $lot->no_of_lots > 0 ? $lot->no_of_lots : 0;
+                                        $total_lots += $lot->no_of_lots > 0 ?$lot->no_of_lots : 0;
                                         $total_lot_price += $lot->lot_price > 0 ? $lot->lot_price : 0;
                                         $total_doc_fee += $lot->doc_fee > 0 ? $lot->doc_fee : 0;
                                         $total_pcf += $lot->pcf > 0 ? $lot->pcf : 0;
                                         $total_sales += $lot->sales > 0 ? $lot->sales : 0;
+                                        $total_misc += $lot->inst_area_misc > 0 ? $lot->inst_area_misc: 0;
                                         $previous_child_key = $child_key;
                                         // total rows
                                         $row_count += 1;
@@ -240,7 +240,7 @@
                                                                 </table>
                                                                 @if ($mother_key == 'LOT')
                                                                     {{-- Footer --}}
-                                                                    @include('Finance.Gardens.PrintingForms.SalesJournal.components.lot-header-page-cut', [
+                                                                    @include('Finance.Gardens.PrintingForms.SalesJournal.components.epi-header-page-cut', [
                                                     'header' => $header,
                                                     'mother_key' => $mother_key,
                                                 ])
@@ -256,13 +256,13 @@
                                                         {{-- end lot loop --}}
                                                     @endforeach
                                                 <tr>
-                                                    <td colspan="3">&nbsp;</td>
-                                                    <td style='border-top: 1px solid black;' colspan="5">
+                                                    <td colspan="4">&nbsp;</td>
+                                                    <td style='border-top: 1px solid black;' colspan="6">
                                                         &nbsp;
                                                     </td>
                                                 </tr>
                                                 <tr>
-                                                    <td align='right' colspan="3"><b>SUB-TOTAL</b></td>
+                                                    <td align='right' colspan="4"><b>SUB-TOTAL</b></td>
                                                     <td align='center'>{{ $total_lots }}</td>
                                                     <td align='right'>
                                                         {{ $total_lot_price > 0 ? number_format($total_lot_price, 2) : '0.0' }}
@@ -270,6 +270,9 @@
                                                     <td align='right'>{{ $total_doc_fee > 0 ? number_format($total_doc_fee, 2) : '0.0' }}</td>
                                                     <td align='right'>
                                                         {{ $total_pcf > 0 ? number_format($total_pcf, 2) : '0.0' }}
+                                                    </td>
+                                                     <td align='right'>
+                                                        {{ $total_misc > 0 ? number_format($total_misc, 2) : '0.0' }}
                                                     </td>
                                                     <td align='right'>{{ $total_sales > 0 ? number_format($total_sales, 2) : '0.0' }}</td>
                                                     <td>&nbsp; </td>
@@ -301,7 +304,7 @@
                                                     <td>&nbsp; </td>
                                                 </tr>
                                                 <tr>
-                                                    <td align='right' colspan="6"><b>SUB-TOTAL</b></td>
+                                                    <td align='right' colspan="7"><b>SUB-TOTAL</b></td>
                                                     <td align='right' colspan="2">{{ $total_debit > 0 ? number_format($total_debit, 2) : '0.0' }}</td>
                                                     <td align='right' colspan="2">{{ $total_credit > 0 ? number_format($total_credit, 2) : '0.0' }}</td>
                                                     <td>&nbsp; </td>
@@ -309,12 +312,12 @@
                                             @endif
                                         @php
                                 // total rows
-
                                 $total_group_lots += $total_lots;
                                 $total_group_lot_price += $total_lot_price;
                                 $total_group_doc_fee_price += $total_doc_fee;
                                 $total_group_pcf += $total_pcf;
                                 $total_group_sales += $total_sales;
+                                $total_group_misc += $total_misc;
 
                                 $row_count += 5;
 
@@ -323,14 +326,14 @@
 
                                         @if ($mother_key != 'ACCOUNT' && $area_count == $total_area_count)
                                             <tr>
-                                                <td colspan="3">&nbsp;</td>
-                                                <td colspan="5">
+                                                <td colspan="4">&nbsp;</td>
+                                                <td colspan="6">
                                                     <hr />
                                                 </td>
                                                 <td>&nbsp; </td>
                                             </tr>
                                             <tr>
-                                                <td align='right' colspan="3"><b>TOTAL</b></td>
+                                                <td align='right' colspan="4"><b>TOTAL</b></td>
                                                 <td align='center'>
                                                     @if ($mother_key == 'LOT')
                                                         {{ $total_group_lots }}
@@ -355,6 +358,9 @@
                                                     @else
                                                         &nbsp;
                                                     @endif
+                                                </td>
+                                                <td align='right'>
+                                                    {{ $total_group_misc > 0 ? number_format($total_group_misc, 2) : '0.0' }}
                                                 </td>
                                                 <td align='right'>{{ $total_group_sales > 0 ? number_format($total_group_sales, 2) : '0.0' }}</td>
                                                 <td>&nbsp; </td>

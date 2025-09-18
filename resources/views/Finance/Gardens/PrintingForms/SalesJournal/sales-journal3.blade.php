@@ -230,7 +230,8 @@
                                                             </td>
                                                             </tr>
                                                             @php
-
+                                                               if (stripos($lot->remarks, 'UPGRADE') !== false) {
+                                                               $row_count += 2;}
                                                                 $total_lots += $lot->no_of_lots > 0 ? $lot->no_of_lots : 0;
                                                                 $total_lot_price += $lot->lot_price > 0 ? $lot->lot_price : 0;
                                                                 $total_doc_fee += $lot->doc_fee > 0 ? $lot->doc_fee : 0;
@@ -246,7 +247,7 @@
                                                                 }
                                                             @endphp
 
-                                                             @if (($area_count_per_page > 7 || ($row_count > 58 && $total_rows != 58)))
+                                                             @if (($area_count_per_page > 7 || ($row_count > 60 && $total_rows != 60)))
                                                                     @php
                                                                         $row_count = 1;
                                                                         $area_count_per_page = 0;
@@ -371,7 +372,7 @@
                                             $total_group_pcf += $total_pcf;
                                             $total_group_sales += $total_sales;
 
-                                            $row_count += 5;
+                                            $row_count += 4;
 
                                         @endphp
                                         {{-- end area loop --}}

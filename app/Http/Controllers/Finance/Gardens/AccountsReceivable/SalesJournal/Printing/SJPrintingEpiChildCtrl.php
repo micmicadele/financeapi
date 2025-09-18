@@ -44,7 +44,7 @@ class SJPrintingEpiChildCtrl extends Controller
         //report header
         $header = (array) 
             [
-                'title' => 'SALES JOURNAL',
+                'title' => 'SALES JOURNAL - EPI',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
@@ -81,7 +81,7 @@ class SJPrintingEpiChildCtrl extends Controller
 
         //-- Complete list triv
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete', );
-
+        // return $arrentry;
         //-- SJ Entry
         $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $final_array);
         //-- JV Entry
@@ -115,8 +115,12 @@ class SJPrintingEpiChildCtrl extends Controller
             if (trim($row["payfor"]) == "crypt") {
                 if (trim($row["type"]) == "installment") {
                     foreach ($arr_jv as &$myrow) {
-                        if (trim($myrow["acctcode"]) == "400 100-02") {
-                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                        // if (trim($myrow["acctcode"]) == "400 100-02") {
+                        //     $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                        //     $totalsales1 += round(floatval($row["sales"]), 2);
+                        // }
+                        if (trim($myrow["acctcode"]) == "200 600-35") {
+                            $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
                             $totalsales1 += round(floatval($row["sales"]), 2);
                         }
                     }
@@ -613,7 +617,7 @@ class SJPrintingEpiChildCtrl extends Controller
                             ->first();
 
                         if (!empty($rscategory)) {
-                            $newcategory = trim($rscategory->category);
+                            $rscategory = trim($rscategory->category);
                         }
 
                         if ($remarks != "") {
@@ -640,7 +644,7 @@ class SJPrintingEpiChildCtrl extends Controller
                         $inst_total_contrec += $contract_price;
                         $inst_total_docfee += $document_fee;
                         $inst_total_pcf += $perpetual_care_fee;
-                        $inst_total_sales += $new_miscincome;
+                        $inst_total_misc += $new_miscincome;
                         $inst_total_sales += $new_sales;
 
                         $rsdetails = null;
