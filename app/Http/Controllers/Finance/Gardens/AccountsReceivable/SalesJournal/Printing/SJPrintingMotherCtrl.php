@@ -93,7 +93,7 @@ class SJPrintingMotherCtrl extends Controller
 
         $this->JVEntry($branch_code, $arr_jv, $arrnolots, $arrentry, $arrtrivplan, $details, $final_array);
 
-        return $final_array;
+        // return $final_array;
 
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
