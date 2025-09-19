@@ -13,6 +13,14 @@ class DVHead extends Model
     protected $table = 'tDVHead';
 
     protected $fillable = [
+        "preparedby",
+        "checkedby",
+        "auditedby",
+        "recommendapp",
+        "approvedby",
+        "date1",
+        "date2",
+        "certno",
         'dateprinted',
         'brcode',
         'dvnumber',
