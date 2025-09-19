@@ -5,7 +5,6 @@
 <title>{{ $header['pdf_name'] }}</title>
 
 <head>
-    {{-- <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"> --}}
     @include('Finance.Gardens.PrintingForms.CRM.components.crm-css')
 
     <style>
@@ -28,7 +27,7 @@
         $page_count = 0;
         $row_count = 0;
     @endphp
-    @include('Finance.components.page-footer', ['footer_details' => $header['footer_details']])
+    @include('Finance.components.page-footer')
     <table class="w-full border-spacing-none text-xs">
         @foreach ($myarray as $areaName => $contracts)
             @if ($row_count == 0 || $page_count == 0)
@@ -40,7 +39,7 @@
             @if (!Str::contains($areaName, ['GRAND TOTAL', 'GROUP']))
                 @php
                     $row_count++;
-                    if ($row_count >= 46) {
+                    if ($row_count >= 44) {
                         echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                         $row_count = 0;
                     }
@@ -52,7 +51,7 @@
 
             @foreach ($contracts as $contractYear => $contractData)
                 @if ($row_count == 0 || $page_count == 0)
-                       @include('Finance.Gardens.PrintingForms.CRM.components.crm1-header-main')
+                    @include('Finance.Gardens.PrintingForms.CRM.components.crm1-header-main')
                     @php
                         $page_count++;
                     @endphp
@@ -63,7 +62,7 @@
                     </tr>
                     @php
                         $row_count++;
-                        if ($row_count >= 46) {
+                        if ($row_count >= 44) {
                             echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                             $row_count = 0;
                         }
@@ -72,7 +71,7 @@
                 @if (isset($contractData) && is_array($contractData) && isset($contractData['data']))
                     @foreach ($contractData['data'] as $data)
                         @if ($row_count == 0 || $page_count == 0)
-                               @include('Finance.Gardens.PrintingForms.CRM.components.crm1-header-main')
+                            @include('Finance.Gardens.PrintingForms.CRM.components.crm1-header-main')
                             @php
                                 $page_count++;
                             @endphp
@@ -128,7 +127,7 @@
                                 </tr>
                                 @php
                                     $row_count++;
-                                    if ($row_count >= 46) {
+                                    if ($row_count >= 44) {
                                         echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                                         $row_count = 0;
                                     }
@@ -144,7 +143,7 @@
                         $contYear = $subtotal['contYear'];
                         $sum = $subtotal['totals'];
                         $row_count++;
-                        if ($row_count >= 46) {
+                        if ($row_count >= 44) {
                             echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                             $row_count = 0;
                         }
@@ -152,7 +151,7 @@
                     <tr style="height: 2px;"></tr>
                     @php
                         $row_count++;
-                        if ($row_count >= 46) {
+                        if ($row_count >= 44) {
                             echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                             $row_count = 0;
                         }
@@ -163,7 +162,7 @@
                     </tr>
                     @php
                         $row_count++;
-                        if ($row_count >= 46) {
+                        if ($row_count >= 44) {
                             echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                             $row_count = 0;
                         }
@@ -212,7 +211,7 @@
                     </tr>
                     @php
                         $row_count++;
-                        if ($row_count >= 46) {
+                        if ($row_count >= 44) {
                             echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                             $row_count = 0;
                         }
@@ -225,7 +224,7 @@
                     $groupDetails = $myarray['GROUP AREA TOTAL'][$areaName];
                     $groupSum = $groupDetails['groupTotal'];
                     $row_count++;
-                    if ($row_count >= 46) {
+                    if ($row_count >= 44) {
                         echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                         $row_count = 0;
                     }
@@ -234,7 +233,7 @@
 
                 @php
                     $row_count++;
-                    if ($row_count >= 46) {
+                    if ($row_count >= 44) {
                         echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                         $row_count = 0;
                     }
@@ -245,7 +244,7 @@
                 </tr>
                 @php
                     $row_count++;
-                    if ($row_count >= 46) {
+                    if ($row_count >= 44) {
                         echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                         $row_count = 0;
                     }
@@ -255,7 +254,7 @@
                 </tr>
                 @php
                     $row_count++;
-                    if ($row_count >= 46) {
+                    if ($row_count >= 44) {
                         echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                         $row_count = 0;
                     }
@@ -307,7 +306,7 @@
                 </tr>
                 @php
                     $row_count++;
-                    if ($row_count >= 46) {
+                    if ($row_count >= 44) {
                         echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                         $row_count = 0;
                     }
@@ -322,7 +321,7 @@
 
             @php
                 $row_count++;
-                if ($row_count >= 46) {
+                if ($row_count >= 44) {
                     echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                     $row_count = 0;
                 }
@@ -331,7 +330,7 @@
 
             @php
                 $row_count++;
-                if ($row_count >= 46) {
+                if ($row_count >= 44) {
                     echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                     $row_count = 0;
                 }
@@ -342,7 +341,7 @@
             </tr>
             @php
                 $row_count++;
-                if ($row_count >= 46) {
+                if ($row_count >= 44) {
                     echo '<tr><td colspan="17"><div class="page_break"></div></td></tr>';
                     $row_count = 0;
                 }

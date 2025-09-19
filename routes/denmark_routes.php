@@ -105,6 +105,10 @@ Route::group(
                         Route::get('/accounts/{brcode}', [DVController::class, 'getAccounts']);
                         Route::get('/coa-list/{brcode}', [DVController::class, 'getCOAList']);
                         Route::get('/tax-payers', [DVController::class, 'getTaxPayers']);
+
+                        // util
+                        Route::post('/fetch-util-suppliers', [DVUtilities::class, 'getSuppliers']);
+                        Route::post('/fetch-var', [DVUtilities::class, 'getVar']);
                     }
                 );
 
@@ -112,8 +116,10 @@ Route::group(
                     ['prefix' => '/transactions'],
                     function () {
                         Route::post('/fetch-pro-forma-entries', [DVUtilities::class, 'getProFormaEntries']);
+                        Route::post('/fetch-info-from-cfp', [DVUtilities::class, 'getInfoFromCertificate']);
                         Route::post('/fetch-dv-details', [DVController::class, 'getDVDetails']);
                         Route::post('/auto-compute-tax', [DVController::class, 'autoComputeTax']);
+                        Route::post('/save-util-dv', [DVUtilities::class, 'saveDVDetails']);
                         Route::post('/update-cfp', [DVController::class, 'updateCertificationAccountingEntries']);
                         Route::post('/cancel-dv', [DVController::class, 'cancelDV']);
                         Route::post('/fetch-cfp', [DVController::class, 'getCertificationAcctEntry']);
