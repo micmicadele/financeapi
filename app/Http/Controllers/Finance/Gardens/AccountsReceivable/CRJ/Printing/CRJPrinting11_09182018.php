@@ -57,14 +57,13 @@ class CRJPrinting11_09182018 extends Controller
 
         // OR SOURCES
         $orsource = CRJHead::select('orsource')
-            ->where('brcode', $brcode)
             ->whereBetween('ordate', [$start_period, $end_period])
+            ->where('brcode', $brcode)
             ->orderBy('orsource')
             ->distinct()
             ->get();
 
         // if (count($orsource) <= 0) return;
-
 
         $orsource_data = $or_source_data = array();
 
@@ -576,27 +575,14 @@ class CRJPrinting11_09182018 extends Controller
 
         $crj_details = CRJHead::select(
             'uid',
-            'brcode',
             'orsource',
             'ornumber',
             'ordate',
             'contractnumber',
             'payee',
             'amount',
-            'posted',
-            'cash',
-            'card',
-            'chk',
-            'orstatus',
-            'remarks',
-            'netvat',
-            'vat',
-            'vatincome',
-            'vatrate',
-            'origsource',
-            'areaid'
+            'orstatus'
         )
-            ->where('brcode', '=', $brcode)
             ->whereNotIn('uid', function ($query) use ($brcode) {
                 $query->select('fin_tbl_crjhead_1.uid')
                     ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
@@ -608,6 +594,7 @@ class CRJPrinting11_09182018 extends Controller
                     });
             })
             ->whereBetween('ordate', [$start_period, $end_period])
+            ->where('brcode', '=', $brcode)
             ->orderBy('orsource')
             ->orderBy('ornumber')
             ->get();
@@ -628,19 +615,21 @@ class CRJPrinting11_09182018 extends Controller
 
             $coltype = $principal = $interest = $intvat = $acctcode = $debit = $credit = $sunvat = array();
 
-            $crj_head = CRJHead::where('brcode', $brcode)
+            $crj_head = CRJHead::select('uid')
                 ->where('orsource', $orsource)
                 ->where('ornumber', $ornumber)
+                ->where('brcode', $brcode)
                 ->where('uid', $uid)
-                ->get();
+                ->first();
 
-            if (count($crj_head) > 0) {
+            if (!empty($crj_head)) {
 
-                $crj_lot = CRJLot::where('brcode', $brcode)
+                $crj_lot = CRJLot::select('paytype', 'principal', 'interest', 'vat')
+                    ->where('paytype', '<>', 'reserve')
                     ->where('orsource', $orsource)
                     ->where('ornumber', $ornumber)
+                    ->where('brcode', $brcode)
                     ->where('headuid', $uid)
-                    ->where('paytype', '<>', 'reserve')
                     ->get();
 
                 if (count($crj_lot) > 0) {
@@ -664,9 +653,10 @@ class CRJPrinting11_09182018 extends Controller
                     }
                 }
 
-                $crj_sundries_details = CRJSundries::where('brcode', $brcode)
+                $crj_sundries_details = CRJSundries::select('acctcode', 'debit', 'credit', 'vat')
                     ->where('orsource', $orsource)
                     ->where('ornumber', $ornumber)
+                    ->where('brcode', $brcode)
                     ->where('headuid', $uid)
                     ->get();
 
@@ -737,9 +727,9 @@ class CRJPrinting11_09182018 extends Controller
         $accounts_details = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->where('fin_tbl_crjhead.brcode', '=', $brcode)
-            ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
             ->whereNotIn('fin_tbl_crjsundries.acctcode', ['100 200-01', '400 200-01', '200 500-01'])
+            ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->where('fin_tbl_crjhead.brcode', '=', $brcode)
             ->orderBy('fin_tbl_crjsundries.acctcode')
             ->distinct()
             ->get();
@@ -786,10 +776,10 @@ class CRJPrinting11_09182018 extends Controller
         $jvno3 = $jvno . "-03";
 
         CRJjvEntry::where('brcode', $brcode)
-            ->where('bookcode', $brcode)
-            ->where('expansion', 0)
             ->where('date1', $start_period)
             ->where('date2', $end_period)
+            ->where('bookcode', $brcode)
+            ->where('expansion', 0)
             ->delete();
 
         if ($gpr_details->lot > 0 || $gpr_details->plan > 0) {
@@ -961,9 +951,9 @@ class CRJPrinting11_09182018 extends Controller
         $devcost = 3000;
 
         $area_details = areaGPR::select('gpr', 'devcost')
+            ->where('nyear', $contyear)
             ->where('brcode', $brcode)
             ->where('areaid', $areaid)
-            ->where('nyear', $contyear)
             ->first();
 
         if (!empty($area_details)) {
@@ -976,9 +966,9 @@ class CRJPrinting11_09182018 extends Controller
                 $myprevyear = $contyear - 1;
 
                 $prev_area_details = areaGPR::select('gpr', 'devcost')
+                    ->where('nyear', $myprevyear)
                     ->where('brcode', $brcode)
                     ->where('areaid', $areaid)
-                    ->where('nyear', $myprevyear)
                     ->first();
 
                 if (!empty($prev_area_details)) {
@@ -994,11 +984,6 @@ class CRJPrinting11_09182018 extends Controller
     public function getPrincipal($brcode, $orsrc, $areaid, $contyear, $start_period, $end_period, $paytype)
     {
         $crj_lot_detail = CRJLotDetail::select(DB::raw('SUM(principal) AS total'))
-            ->where('brcode', $brcode)
-            ->where('orsource', $orsrc)
-            ->where('areaid', $areaid)
-            ->where('paytype', $paytype)
-            ->where('contractyear', $contyear)
             ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $start_period, $end_period) {
                 $query->select('uid')
                     ->from('fin_tbl_crjhead')
@@ -1006,6 +991,11 @@ class CRJPrinting11_09182018 extends Controller
                     ->where('orsource', $orsrc)
                     ->whereBetween('ordate', [$start_period, $end_period]);
             })
+            ->where('contractyear', $contyear)
+            ->where('paytype', $paytype)
+            ->where('orsource', $orsrc)
+            ->where('brcode', $brcode)
+            ->where('areaid', $areaid)
             ->first();
 
         $principal = is_null($crj_lot_detail->total) ? 0 :
@@ -1030,12 +1020,12 @@ class CRJPrinting11_09182018 extends Controller
                             ->orWhere('fin_tbl_areagpr.expansion', 1);
                     });
             })
-            ->where('fin_tbl_crjsundries.orsource', $dis_source)
-            ->where('fin_tbl_crjsundries.contractyear', $yr)
+            ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
             ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
+            ->where('fin_tbl_crjsundries.orsource', $dis_source)
             ->where('fin_tbl_crjsundries.remarks', 'trivantage')
             ->where('fin_tbl_crjlot_detail.paytype', $paytype)
-            ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->where('fin_tbl_crjsundries.contractyear', $yr)
             ->where('fin_tbl_crjsundries.brcode', $brcode)
             ->distinct()
             ->get();
@@ -1066,15 +1056,15 @@ class CRJPrinting11_09182018 extends Controller
                             ->orWhere('fin_tbl_areagpr.expansion', '=', 1);
                     });
             })
-            ->where('fin_tbl_crjsundries.orsource', '=', $dis_source)
-            ->where('fin_tbl_crjsundries.contractyear', '=', $yr)
-            ->where('fin_tbl_crjsundries.acctcode', '=', '100 200-03')
             ->whereNotIn('fin_tbl_crjsundries.remarks', ['trivantage', 'trivantage gold'])
-            ->whereNotNull('fin_tbl_crjsundries.remarks')
-            ->where('fin_tbl_crjsundries.remarks', '<>', '')
-            ->where('fin_tbl_crjlot_detail.paytype', '=', $paytype)
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->where('fin_tbl_crjsundries.acctcode', '=', '100 200-03')
+            ->where('fin_tbl_crjsundries.orsource', '=', $dis_source)
+            ->where('fin_tbl_crjlot_detail.paytype', '=', $paytype)
+            ->where('fin_tbl_crjsundries.contractyear', '=', $yr)
             ->where('fin_tbl_crjsundries.brcode', '=', $brcode)
+            ->where('fin_tbl_crjsundries.remarks', '<>', '')
+            ->whereNotNull('fin_tbl_crjsundries.remarks')
             ->distinct()
             ->get();
 
@@ -1095,8 +1085,8 @@ class CRJPrinting11_09182018 extends Controller
         $devcost = 3000;
 
         $area_details = areaGPR::select('gpr', 'devcost')
-            ->where('brcode', $brcode)
             ->where('areaname', $areaname)
+            ->where('brcode', $brcode)
             ->where('nyear', $yr)
             ->first();
 
@@ -1110,8 +1100,8 @@ class CRJPrinting11_09182018 extends Controller
                 $myprevyear = $yr - 1;
 
                 $area_details = areaGPR::select('gpr', 'devcost')
-                    ->where('brcode', $brcode)
                     ->where('areaname', $areaname)
+                    ->where('brcode', $brcode)
                     ->where('nyear', $yr)
                     ->first();
 
@@ -1144,8 +1134,8 @@ class CRJPrinting11_09182018 extends Controller
                             ->orWhere('fin_tbl_areagpr.expansion', 1);
                     });
             })
-            ->where('fin_tbl_crjhead.brcode', $brcode)
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->where('fin_tbl_crjhead.brcode', $brcode)
             ->orderBy('fin_tbl_crjlot_detail.orsource')
             ->orderBy('fin_tbl_crjlot_detail.areaname')
             ->orderBy('fin_tbl_crjlot_detail.contractyear')
@@ -1212,11 +1202,6 @@ class CRJPrinting11_09182018 extends Controller
 
                 // CASH
                 $cash_details = CRJLotDetail::select(DB::raw('SUM(principal) as total'))
-                    ->where('brcode', $brcode)
-                    ->where('orsource', $orsrc)
-                    ->where('areaid', $areaid)
-                    ->where('paytype', 'cash')
-                    ->where('contractyear', $contyear)
                     ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $start_period, $end_period) {
                         $query->select('uid')
                             ->from('fin_tbl_crjhead')
@@ -1224,15 +1209,16 @@ class CRJPrinting11_09182018 extends Controller
                             ->where('orsource', $orsrc)
                             ->whereBetween('ordate', [$start_period, $end_period]);
                     })
+                    ->where('contractyear', $contyear)
+                    ->where('orsource', $orsrc)
+                    ->where('brcode', $brcode)
+                    ->where('areaid', $areaid)
+                    ->where('paytype', 'cash')
                     ->first();
 
                 $cash = is_null($cash_details->total) ? 0 : floatval($cash_details->total);
 
-                $cash_details2 = CRJLotDetail::where('brcode', $brcode)
-                    ->where('orsource', $orsrc)
-                    ->where('areaid', $areaid)
-                    ->where('paytype', 'cash')
-                    ->where('contractyear', $contyear)
+                $cash_details2 = CRJLotDetail::select('lotid', 'lotprice', 'principal')
                     ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $start_period, $end_period) {
                         $query->select('uid')
                             ->from('fin_tbl_crjhead')
@@ -1240,6 +1226,11 @@ class CRJPrinting11_09182018 extends Controller
                             ->where('orsource', $orsrc)
                             ->whereBetween('ordate', [$start_period, $end_period]);
                     })
+                    ->where('contractyear', $contyear)
+                    ->where('orsource', $orsrc)
+                    ->where('brcode', $brcode)
+                    ->where('areaid', $areaid)
+                    ->where('paytype', 'cash')
                     ->get();
 
                 $cashlot = 0;
@@ -1278,11 +1269,6 @@ class CRJPrinting11_09182018 extends Controller
                     DB::raw('SUM(dedlot) AS dedlot'),
                     DB::raw('SUM(newpcf) AS newpcf')
                 )
-                    ->where('brcode', $brcode)
-                    ->where('orsource', $orsrc)
-                    ->where('areaid', $areaid)
-                    ->where('paytype', 'cash')
-                    ->where('contractyear', $contyear)
                     ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $start_period, $end_period) {
                         $query->select('uid')
                             ->from('fin_tbl_crjhead')
@@ -1290,6 +1276,11 @@ class CRJPrinting11_09182018 extends Controller
                             ->where('orsource', $orsrc)
                             ->whereBetween('ordate', [$start_period, $end_period]);
                     })
+                    ->where('contractyear', $contyear)
+                    ->where('orsource', $orsrc)
+                    ->where('brcode', $brcode)
+                    ->where('areaid', $areaid)
+                    ->where('paytype', 'cash')
                     ->first();
 
                 $cashlot1 = is_null($cash_total->addlot) ? 0 : intval($cash_total->addlot);
@@ -1320,9 +1311,6 @@ class CRJPrinting11_09182018 extends Controller
                 $disc = 0;
 
                 $discount_details = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
-                    ->where('brcode', $brcode)
-                    ->where('acctcode', '502 210')
-                    ->where('orsource', $orsrc)
                     ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $start_period, $end_period) {
                         $query->select('uid')
                             ->from('fin_tbl_crjhead')
@@ -1330,6 +1318,9 @@ class CRJPrinting11_09182018 extends Controller
                             ->where('orsource', $orsrc)
                             ->whereBetween('ordate', [$start_period, $end_period]);
                     })
+                    ->where('acctcode', '502 210')
+                    ->where('orsource', $orsrc)
+                    ->where('brcode', $brcode)
                     ->get();
 
                 if (count($discount_details) > 0) {
@@ -1905,8 +1896,8 @@ class CRJPrinting11_09182018 extends Controller
                             ->orWhere('fin_tbl_areagpr.expansion', 1);
                     });
             })
-            ->where('fin_tbl_crjhead.brcode', $brcode)
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->where('fin_tbl_crjhead.brcode', $brcode)
             ->orderBy('fin_tbl_crjlot_detail.orsource')
             ->orderBy('fin_tbl_crjlot_detail.areaname')
             ->orderBy('fin_tbl_crjlot_detail.contractyear')
@@ -1964,9 +1955,6 @@ class CRJPrinting11_09182018 extends Controller
                 $discyear = 0;
 
                 $sundries_details = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
-                    ->where('brcode', $brcode)
-                    ->where('acctcode', '502 210')
-                    ->where('orsource', $orsrc)
                     ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $start_period, $end_period) {
                         $query->select('uid')
                             ->from('fin_tbl_crjhead')
@@ -1974,6 +1962,9 @@ class CRJPrinting11_09182018 extends Controller
                             ->where('orsource', $orsrc)
                             ->whereBetween('ordate', [$start_period, $end_period]);
                     })
+                    ->where('acctcode', '502 210')
+                    ->where('orsource', $orsrc)
+                    ->where('brcode', $brcode)
                     ->get();
 
                 if (count($sundries_details) > 0) {
