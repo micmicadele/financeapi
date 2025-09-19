@@ -263,6 +263,7 @@ Route::group(
         Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
         Route::get('/employee-advances/empid-{empid}', [MemoEntryCtrl::class, 'getEmployeeAdvances']);
         Route::get('/advances-amount/empid-{empid}', [MemoEntryCtrl::class, 'getAmount']);
+        Route::get('/advances', [MemoEntryCtrl::class, 'getAdvances']);
 
         // printing
         Route::get('/print-dcmemo/id-{dmcm_no}', [MemoEntryCtrl::class, 'printMemo']);
