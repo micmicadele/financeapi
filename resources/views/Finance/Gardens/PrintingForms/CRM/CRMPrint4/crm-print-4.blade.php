@@ -2,7 +2,7 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>{{ $header['pdf_name'] }}</title>
+<title>CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER</title>
 
 <head>
     {{-- <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"> --}}
@@ -116,7 +116,7 @@
     </table>
 
     {{-- 13 --}}
-    <table class="w-full border-collapse text-sm">
+    {{-- <table class="w-full border-collapse text-sm">
         @php
             $parts = explode(':', $crjchk);
             $part_length = count(explode(',', $parts[1]));
@@ -145,7 +145,7 @@
                 <p>{{ $parts[1] }}</p>
             </td>
         </tr>
-    </table>
+    </table> --}}
 
 
     {{-- <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
