@@ -142,11 +142,11 @@ class DVController extends Controller
             return response()->json(['message' => 'DV not found.'], 404);
         }
 
-        if (date('m', strtotime($dvHead->dvdate)) != date('m', strtotime($this->dateToday))) {
+        if (date('m', strtotime(str_replace([':AM', ':PM'], '', $dvHead->dvdate))) != date('m', strtotime($this->dateToday))) {
             return response()->json(['message' => 'DV can only be cancelled within the same month.'], 400);
         }
 
-        DB::connection('sqlsrv')->beginTransaction();
+        DB::connection('tfinance')->beginTransaction();
         try {
 
             DVHead::where('dvnumber', '=', $dvnumber)
@@ -163,10 +163,10 @@ class DVController extends Controller
                 ->where('checkstatus', '=', 5)
                 ->delete();
 
-            DB::connection('sqlsrv')->commit();
+            DB::connection('tfinance')->commit();
             return response()->json(['message' => 'DV cancelled successfully.'], 200);
         } catch (\Exception $e) {
-            DB::connection('sqlsrv')->rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 400);
         }
     }
@@ -191,7 +191,7 @@ class DVController extends Controller
 
         $isAdvances = 'no';
 
-        DB::connection('sqlsrv')->beginTransaction();
+        DB::connection('tfinance')->beginTransaction();
         try {
 
             //remove all before new entry.
@@ -285,10 +285,10 @@ class DVController extends Controller
                 ->delete();
 
             //if payfom is not empty then tag dvpaydata for payroll
-            DB::connection('sqlsrv')->commit();
+            DB::connection('tfinance')->commit();
             return response()->json(['message' => 'DV details saved successfully.', 'isAOE' => $isAdvances], 200);
         } catch (\Exception $e) {
-            DB::connection('sqlsrv')->rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 400);
         }
     }
