@@ -230,8 +230,12 @@ class ORHelperCtrl extends Controller
         return response()->json($orDetails);
     }
 
-    public function printOR($OrNumber, $BrCode, $UniqueId)
+    public function printOR(Request $request)
     {
+        $OrNumber = $request->OrNumber;
+        $BrCode = $request->BrCode;
+        $UniqueId = $request->UniqueId;
+
         $orDetails = HoOrMaster::selectRaw(
             "*, (SELECT SUM(Debit) FROM tOrDetail WHERE tOrDetail.OrNumber = tOrMast.OrNumber AND tOrDetail.BrCode = tOrMast.BrCode and tOrDetail.Debit != 0 AND tOrDetail.GLName like '%SENIOR%') AS SRPWD, (SELECT SUM(Credit) FROM tOrDetail WHERE tOrDetail.OrNumber = tOrMast.OrNumber AND tOrDetail.BrCode = tOrMast.BrCode and tOrDetail.Credit != 0) AS TotalCredit"
         )
