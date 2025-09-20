@@ -231,9 +231,9 @@ Route::group(
                 Route::group(
                     ['prefix' => '/transactions'],
                     function () {
-                        Route::get('/print-or/{OrNumber}/{BrCode}/{UniqueId}', [ORHelperCtrl::class, 'printOR']);
-                        Route::post('/get-details', [ORController::class, 'getOR']);
                         Route::post('/save-details', [ORController::class, 'saveOrDetails']);
+                        Route::post('/get-details', [ORController::class, 'getOR']);
+                        Route::post('/print-or', [ORHelperCtrl::class, 'printOR']);
                     }
                 );
 

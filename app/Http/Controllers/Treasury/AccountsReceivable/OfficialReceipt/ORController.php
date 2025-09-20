@@ -43,8 +43,8 @@ class ORController extends Controller
 
     public function getOR(Request $request)
     {
-        $brCode = $request?->brCode ? $request->brCode : null;
-        $datePeriods = $request?->datePeriods ? $request->datePeriods : null;
+        $brCode = $request?->BrCode ? $request->BrCode : null;
+        $datePeriods = $request?->DatePeriods ? $request->DatePeriods : null;
 
         $query = HoOrMaster::select('tOrMast.*', 'lbBranch.BrLoc')
             ->leftJoin('PIS.dbo.lbBranch', 'tOrMast.BrCode', '=', 'lbBranch.BrCode')
@@ -52,12 +52,11 @@ class ORController extends Controller
             ->where('Cancelled', 0);
 
         if ($brCode) {
-            $query = $query
-                ->where('tOrMast.BrCode', $brCode);
+            $query->where('tOrMast.BrCode', $brCode);
         }
 
         if ($datePeriods) {
-            $query = $query->whereBetween('OrDate', [$datePeriods['start'], $datePeriods['end']]);
+            $query->whereBetween('OrDate', [$datePeriods['start'], $datePeriods['end']]);
         }
 
         $data = $query->orderBy('OrDate', 'desc')
@@ -90,6 +89,7 @@ class ORController extends Controller
             HoOrDetails::where('BrCode', $request->brCode)
                 ->where('OrNumber', str_pad($request->OrNumber, 7, "0", STR_PAD_LEFT))
                 ->delete();
+
             foreach ($request->Accounts as &$detail) {
 
                 $data_body = (array) [
