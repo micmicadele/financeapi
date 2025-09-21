@@ -248,31 +248,3 @@ Route::group(
         );
     }
 );
-
-// TODO:
-Route::group(
-    ['prefix' => '/debit-credit-memo'],
-    function () {
-
-        // dashboard
-        Route::get('/memos', [MemoEntryCtrl::class, 'index']);
-        Route::get('/cancel/{dmcmnum}', [MemoEntryCtrl::class, 'cancel']);
-        Route::get('/edit/{dmcmnum}', [MemoEntryCtrl::class, 'edit']);
-
-        // submit form
-        Route::post('/save-dcmemo', [MemoEntryCtrl::class, 'save']);
-        Route::post('/save-balance', [MemoEntryCtrl::class, 'balanceSave']);
-        Route::patch('/update-dcmemo/id-{dmcmnum}', [MemoEntryCtrl::class, 'update']);
-
-        // fetch
-        Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
-        Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
-        Route::get('/employee-advances/empid-{empid}', [MemoEntryCtrl::class, 'getEmployeeAdvances']);
-        Route::get('/advances-amount/empid-{empid}', [MemoEntryCtrl::class, 'getAmount']);
-        Route::get('/advances', [MemoEntryCtrl::class, 'getAdvances']);
-
-        // printing
-        Route::get('/print-dcmemo/id-{dmcm_no}', [MemoEntryCtrl::class, 'printMemo']);
-        Route::get('/print-ledger/id-{dmcm_no}/particular-{particular}/empname-{empname}', [MemoEntryCtrl::class, 'printLedger']);
-    }
-);
