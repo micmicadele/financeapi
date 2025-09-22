@@ -23,7 +23,7 @@ class SJPrintingCtrl extends Controller
         $branch_code = $brcode;
         $UserID = $userid;
 
-        //declare arrays
+        //declare arraysf
         $final_array = array();
 
         //details
@@ -42,11 +42,11 @@ class SJPrintingCtrl extends Controller
             $header['period_covered'] = 'For the month of ' . $details->month;
         }
 
-        // $no_data = $helper->checkSJHead($details, $branch_code);
+        $no_data = $helper->checkSJHead($details, $branch_code);
 
-        // if ($no_data) {
-        //     return $no_data;
-        // }
+        if ($no_data) {
+            return $no_data;
+        }
 
         //installment lots
         $this->fetchLotsByType($details, $branch_code, 2, $final_array);
@@ -68,11 +68,10 @@ class SJPrintingCtrl extends Controller
         $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, 'complete');
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, 'complete');
 
-        // return $final_array;
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-
+        // return $final_array;
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal',
@@ -114,8 +113,7 @@ class SJPrintingCtrl extends Controller
         $sj_lot = SalesJournalLot::select('headuid')
             ->where(DB::raw('CAST(areaid AS INT)'), '=', $area_id)
             ->where('saletype', '=', $sale_type)
-            ->get()
-            ->toArray();
+            ->pluck('headuid');
 
         $lot_data = SalesJournalHead::where('brcode', $branch_code)
             ->whereBetween('contdate', [$details->date1, $details->date2])
@@ -222,20 +220,19 @@ class SJPrintingCtrl extends Controller
                             //set appraisal
                             $appraisal += round(floatval($lot_transaction_type->appraisal), 2);
                             //change remarks
-                            //change remarks
-                            $base_array->contract_date = $transaction_type;
-                            $base_array->buyer = 'PREV CN: ' . $previous_contract_number;
-                            $base_array->contract_number = 'PREV CP: ' . $previous_contract_price;
-                            $base_array->no_of_lots = 'PREV LOTS: ' . $previous_lots;
-                            $base_array->lot_price = 'APP. INC.: ' . $appraisal;
-
-                            $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                            // $base_array->contract_date = '';
+                            $base_array->contract_number = $previous_contract_number;
+                            $base_array->no_of_lots = $previous_lots;
+                            $base_array->lot_price = $appraisal;
+                            $base_array->remarks = strtoupper($transaction_type)
+                                . "\nPrev CN: {$previous_contract_number}"
+                                . "\nPrev CP: " . number_format($previous_contract_price, 2)
+                                . "\nPrev Lots: {$previous_lots}"
+                                . "\nApp. Inc.: " . number_format($appraisal, 2);
                         }
 
-                        if ($transaction_type == "TRANSFER" || $transaction_type == "DOWNGRADE" || $transaction_type == "REINSTATE" || $transaction_type == "REINSTATEMENT" || $transaction_type == "RESTRUCTURE") {
-                            //change remarks
+                        if (in_array($transaction_type, ["TRANSFER", "DOWNGRADE", "REINSTATE", "REINSTATEMENT", "RESTRUCTURE"])) {
                             $base_array->remarks = $transaction_type;
-
                             $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                             continue;
                         }
@@ -243,7 +240,7 @@ class SJPrintingCtrl extends Controller
 
                     //Lots
                     $lot_details = $this->getLotDetails($area_id, $unique_id, $sale_type);
-                    if (!empty($lot_details)) {
+                    if ($lot_details) {
 
                         $no_of_lots = intval($lot_details->no_of_lots);
                         $contract_price = round(floatval($lot_details->total_amount));

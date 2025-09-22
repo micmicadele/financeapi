@@ -180,9 +180,9 @@
                                         @if ($mother_key != 'ACCOUNT')
                                                 @foreach ($lots as $lot)
                                                         <tr>
-                                                            <td align='center' width="20mm">{{ $lot->contract_date }}</td>
-                                                            <td align='center' width="22mm">{{ $lot->contract_number }}</td>
-                                                            <td align='left' width="55mm">{{ $lot->buyer }}</td>
+                                                            <td align='center' width="18mm">{{ $lot->contract_date }}</td>
+                                                            <td align='center' width="20mm">{{ $lot->contract_number }}</td>
+                                                            <td align='left' width="50mm">{{ $lot->buyer }}</td>
                                                             <td align='center' width="10mm">
                                                                 @if ($mother_key == 'LOT')
                                                                     {{ $lot->no_of_lots > 0 ? $lot->no_of_lots : '-' }}
@@ -213,7 +213,7 @@
                                                             <td align='right' width="20mm">
                                                                 {{ $lot->sales > 0 ? number_format($lot->sales, 2) : '-' }}
                                                             </td>
-                                                            <td align='center' width="10mm">{{ $lot->remarks }}</td>
+                                                            <td align='center' width="20mm">{{ $lot->remarks }}</td>
                                                         </tr>
                                                         @php
 

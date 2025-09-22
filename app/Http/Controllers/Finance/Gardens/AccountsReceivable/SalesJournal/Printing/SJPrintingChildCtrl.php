@@ -81,8 +81,8 @@ class SJPrintingChildCtrl extends Controller
 
         //-- COMPLETE
         //-- Lot
-        $this->fetchCompleteLots($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
-        $this->fetchCompleteLots($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete', );
+        $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
+        $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete', );
 
         //-- COMPLETE
         //-- Trivantages
@@ -90,7 +90,7 @@ class SJPrintingChildCtrl extends Controller
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete');
         // return $arrnolots;
 
-        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrjvent, $trivtypes, $sjentry, $final_array);
+        return $this->SJEntry($details, $branch_code, 2, $arrsj, $arrjvent, $trivtypes, $sjentry, $final_array);
         // return $arrjvent;
         $this->JVEntry($details, $branch_code, 2, $arrsj, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
 
@@ -154,7 +154,47 @@ class SJPrintingChildCtrl extends Controller
         $juanremit = 0;
         $juanincome = 0;
 
-        $juanslife = $this->JuansLife($branch_code, $details);
+        $rs = SalesJournalHead::select(
+            'fin_tbl_sjhead.uid',
+            'fin_tbl_sjhead.contno',
+            'fin_tbl_sjhead.contdate',
+            'fin_tbl_sjhead.brcode',
+            'fin_tbl_sjhead.juanslife',
+            'fin_tbl_sjhead.term'
+        )
+            ->join('fin_tbl_sjlot', 'fin_tbl_sjhead.uid', '=', 'fin_tbl_sjlot.headuid')
+            ->where('fin_tbl_sjhead.brcode', $branch_code)
+            ->whereBetween('fin_tbl_sjhead.contdate', [$details->date1, $details->date2])
+            ->where('fin_tbl_sjhead.epi', 0)
+            ->whereNotIn('fin_tbl_sjlot.areaid', function ($q) use ($branch_code) {
+                $q->select('areaid')
+                    ->from('fin_tbl_areagpr')
+                    ->where('brcode', $branch_code)
+                    ->where('bookcode', '<>', $branch_code);
+            })
+            ->whereNotIn('fin_tbl_sjlot.areaid', function ($q) use ($branch_code) {
+                $q->select('areaid')
+                    ->from('fin_tbl_areagpr')
+                    ->where('brcode', $branch_code)
+                    ->where('bookcode', $branch_code)
+                    ->where('expansion', 1);
+            })
+            ->orderBy('fin_tbl_sjhead.contno')
+            ->get();
+        foreach ($rs as $jls) {
+            $jl = is_null($jls->juanslife) ? 0 : round(floatval($jls->juanslife), 2);
+            $term = is_null($jls->term) ? 0 : intval($jls->term);
+
+            if ($jl > 0) {
+                $juancount += 1;
+                if ($term < 12) { // Update for terms less than 12
+                    $halfcount += .5;
+                    $juanslife += ($jl * $term);
+                } else {
+                    $juanslife += ($jl * 12);
+                }
+            }
+        }
         $juanlifecount = $this->JuanslifeCount($branch_code, $details);
         $juancount = is_null($juanlifecount) ? 0 : intval($juanlifecount);
         $juanincome = round(90 * $juancount, 2);
@@ -868,9 +908,9 @@ class SJPrintingChildCtrl extends Controller
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
         $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots', $array_key);
-        $rsltype = tLots::select('AreaId', 'LotType')
-            ->where('LotType', 'crypt')
-            ->get();
+        // $rsltype = tLots::select('AreaId', 'LotType')
+        //     ->where('LotType', 'crypt')
+        //     ->get();
         if (!empty($lots_installment)) {
             $inst_total_lot = 0;
             $inst_total_contrec = 0;
@@ -893,14 +933,14 @@ class SJPrintingChildCtrl extends Controller
                 $payfor1 = "lot";
 
 
-                foreach ($rsltype as $reco) {
-                    $chk_areaid = trim($reco["AreaId"]);
+                // foreach ($rsltype as $reco) {
+                //     $chk_areaid = trim($reco["AreaId"]);
 
-                    if ($chk_areaid == $area_id) {
-                        $payfor1 = "crypt";
-                    }
+                //     if ($chk_areaid == $area_id) {
+                //         $payfor1 = "crypt";
+                //     }
 
-                }
+                // }
 
                 //-- Dev cost
                 $rsdc = areaGPR::where('brcode', $branch_code)

@@ -114,7 +114,7 @@
                     </td>
                 </tr>
 
-                @if ($counter > 20)
+                @if ($counter > 25)
                     @php
                         $counter = 0;
                     @endphp
@@ -166,29 +166,51 @@
 
         </header>
 
-
-        <table style="position:relative; font-size:12px; top:65px;">
+        <table border=1 style="position:relative; font-size:12px; top:65px;">
             <tr style="background-color:#9E9E9E; color:#000; font-size:12px; font-weight:800; text-align:center;">
-                <td style="padding: 0 10px">ACCOUNT CODE</td>
-                <td style="padding: 0 10px">ACCOUNT NAME</td>
-                <td style="padding: 0 10px">DEBIT</td>
-                <td style="padding: 0 10px">CREDIT</td>
+                <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
+                <td width="150" style="padding: 0 10px">ACCOUNT NAME</td>
+                <td width="50" style="padding: 0 10px">DEBIT</td>
+                <td width="50" style="padding: 0 10px">CREDIT</td>
             </tr>
+        </table>
+
+        {{-- SUMMARY --}}
+        <table border=1 style="position:relative; font-size:12px; top:65px;">
             @php
                 $sum_debit = 0;
                 $sum_credit = 0;
+                $sum_counter = 0;
             @endphp
+
             @foreach ($summary as $item)
                 @php
+                    $sum_counter++;
                     $sum_debit += $item['debit'] ?? 0;
                     $sum_credit += $item['credit'] ?? 0;
                 @endphp
+
                 <tr>
-                    <td align="left">{{ $item['acctcode'] }}</td>
-                    <td align="left">{{ $item['acctname'] }}</td>
-                    <td align="right">{{ number_format($item['debit'], 2) }}</td>
-                    <td align="right">{{ number_format($item['credit'], 2) }}</td>
+                    <td width="80" style="padding: 0 10px" align="left">{{ $item['acctcode'] }}</td>
+                    <td width="150" style="padding: 0 10px" align="left">{{ $item['acctname'] }}</td>
+                    <td width="50" style="padding: 0 10px" align="right">
+                        {{ number_format($item['debit'], 2) }}
+                    </td>
+                    <td width="50" style="padding: 0 10px" align="right">
+                        {{ number_format($item['credit'], 2) }}
+                    </td>
                 </tr>
+
+                @if ($sum_counter > 25)
+                    @php
+                        $sum_counter = 0;
+                    @endphp
+
+                    @include(
+                        'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.components.rrf-sum-cut',
+                        ['header' => $header]
+                    )
+                @endif
             @endforeach
 
             <tr style="font-weight: bold; border-top: 1px solid black;">
@@ -235,19 +257,16 @@
                 <td style="width: 23%; border-top:0.5px solid black;">
                     {{ $signatories['sign1'] ?? '' }}
                     <br />
-                    {{-- {{ $signatories['preparedBy']['position'] ?? '' }} --}}
                 </td>
                 <td></td>
                 <td style="width: 23%; border-top:0.5px solid black;">
                     {{ $signatories['sign2'] ?? '' }}
                     <br />
-                    {{-- {{ $signatories['checkedBy']['position'] ?? '' }} --}}
                 </td>
                 <td></td>
                 <td style="width: 23%; border-top:0.5px solid black;">
                     {{ $signatories['sign3'] ?? '' }}
                     <br />
-                    {{-- {{ $signatories['approvedBy']['position'] ?? '' }} --}}
                 </td>
                 <td></td>
             </tr>

@@ -12,22 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class MemoHelperCtrl extends Controller
 {
-    public function employees()
-    {
-        return Employee::select('empid', 'wname', 'positn')
-            ->where('erem', 'active')
-            ->orderBy('wname')
-            ->get();
-    }
 
-    public function IAPSBranches()
-    {
-        return IAPSUser::select('brcode', 'brloc', 'company')
-            ->orderBy('company')
-            ->orderBy('brloc')
-            ->distinct()
-            ->get();
-    }
 
     public function getEmpDetails($empid)
     {
@@ -39,7 +24,7 @@ class MemoHelperCtrl extends Controller
     public function getDivision($division)
     {
         return LBBranch::select('BrCode', 'BrLoc', 'Company')
-            ->where('Division', 'like', '%' . $division . '%')
+            ->where('BrLoc', 'like', '%' . $division . '%')
             ->first();
     }
 

@@ -4,14 +4,6 @@ use App\Http\Controllers\Finance\Gardens\AccountsPayable\RFVCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\ForwardedBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting1Ctrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting2Ctrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingChildCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiChildCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiMotherCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingExpsnCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntryCtrl;
@@ -64,17 +56,17 @@ Route::group(
 
                         // PRINT PCV
                         // ref: PCV_PRINT.PHP
-                        Route::get('/print-pcv/brcode-{BrCode}/pcvnum-{pcvNumber}', [PCVController::class, 'printPCV']);
+                        Route::post('/print-pcv', [PCVController::class, 'printPCV']);
                         // PRE-POST
                         // ref: PCV_Post.php and PCV_Post1.php
-                        Route::get('/pre-print1/brcode-{brcode}/empid-{empid}/pcv-numbers:{pcvnumbers}', [PCVController::class, 'prePrint1']);
+                        Route::post('/pre-print1', [PCVController::class, 'prePrint1']);
                         // POST RRF
                         // ref: PCV_POST_HO.PHP AND PCV_POST2.PHP
-                        Route::get('/print-ho/brcode-{brcode}/rrfnumber-{rrfnumber}/dvnumber-{dvnumber}', [PCVController::class, 'printHeadOffice']);
-                        Route::get('/print-2/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'print2']);
+                        Route::post('/print-ho', [PCVController::class, 'printHeadOffice']);
+                        Route::post('/print-2', [PCVController::class, 'print2']);
                         // PRINT RRF
                         // ref: PCV_PRINT3.PHP
-                        Route::get('/print-3/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'print3']);
+                        Route::post('/print-3', [PCVController::class, 'print3']);
                     }
                 );
             }
@@ -181,19 +173,20 @@ Route::group(
                 Route::group(
                     ['prefix' => '/print'],
                     function () {
-                        Route::get('/sjprint/{date_from}/{date_to}/{branch_code}/{userID}', [SJPrintingCtrl::class, 'SJPrint']);
-                        Route::get('/first/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting1Ctrl::class, 'SJPrint']);
-                        Route::get('/second/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'SJPrint']);
-                        // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/thirdM/2023-01-01/2023-12-31/009/1428
-                        Route::get('/thirdM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingMotherCtrl::class, 'SJPrint']);
-                        // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/thirdC/2023-01-01/2023-12-31/009/1428
-                        Route::get('/thirdC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingChildCtrl::class, 'SJPrint']);
-                        // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epiM/2023-01-01/2023-12-31/009/1428
-                        Route::get('/epiM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiMotherCtrl::class, 'SJPrint']);
-                        // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epiC/2023-01-01/2023-12-31/009/1428
-                        Route::get('/epiC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiChildCtrl::class, 'SJPrint']);
-                        // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/expansion/2023-01-01/2023-12-31/009/1428
-                        Route::get('/expansion/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingExpsnCtrl::class, 'SJPrint']);
+                        Route::post('/', [SalesJournalCtrl::class, 'print']);
+                        // Route::get('/sjprint/{date_from}/{date_to}/{branch_code}/{userID}', [SJPrintingCtrl::class, 'SJPrint']);
+                        // Route::get('/first/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting1Ctrl::class, 'SJPrint']);
+                        // Route::get('/second/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'SJPrint']);
+                        // // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/thirdM/2023-01-01/2023-12-31/009/1428
+                        // Route::get('/thirdM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingMotherCtrl::class, 'SJPrint']);
+                        // // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/thirdC/2023-01-01/2023-12-31/009/1428
+                        // Route::get('/thirdC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingChildCtrl::class, 'SJPrint']);
+                        // // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epiM/2023-01-01/2023-12-31/009/1428
+                        // Route::get('/epiM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiMotherCtrl::class, 'SJPrint']);
+                        // // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epiC/2023-01-01/2023-12-31/009/1428
+                        // Route::get('/epiC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiChildCtrl::class, 'SJPrint']);
+                        // // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/expansion/2023-01-01/2023-12-31/009/1428
+                        // Route::get('/expansion/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingExpsnCtrl::class, 'SJPrint']);
 
                         //Unpost
                         Route::get('/unpost/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJUnpostCtrl::class, 'Unpost']);
@@ -227,6 +220,7 @@ Route::group(
                     }
                 );
 
+
                 //transactions
                 Route::group(
                     ['prefix' => '/transactions'],
@@ -246,32 +240,5 @@ Route::group(
                 );
             }
         );
-    }
-);
-
-// TODO:
-Route::group(
-    ['prefix' => '/debit-credit-memo'],
-    function () {
-
-        // dashboard
-        Route::get('/memos', [MemoEntryCtrl::class, 'index']);
-        Route::get('/cancel/{dmcmnum}', [MemoEntryCtrl::class, 'cancel']);
-        Route::get('/edit/{dmcmnum}', [MemoEntryCtrl::class, 'edit']);
-
-        // submit form
-        Route::post('/save-dcmemo', [MemoEntryCtrl::class, 'save']);
-        Route::post('/save-balance', [MemoEntryCtrl::class, 'balanceSave']);
-        Route::patch('/update-dcmemo/id-{dmcmnum}', [MemoEntryCtrl::class, 'update']);
-
-        // fetch
-        Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
-        Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
-        Route::get('/employee-advances/empid-{empid}', [MemoEntryCtrl::class, 'getEmployeeAdvances']);
-        Route::get('/advances-amount/empid-{empid}', [MemoEntryCtrl::class, 'getAmount']);
-
-        // printing
-        Route::get('/print-dcmemo/id-{dmcm_no}', [MemoEntryCtrl::class, 'printMemo']);
-        Route::get('/print-ledger/id-{dmcm_no}/particular-{particular}/empname-{empname}', [MemoEntryCtrl::class, 'printLedger']);
     }
 );

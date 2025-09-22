@@ -10,5 +10,13 @@ class DMCMBody extends Model
     use HasFactory;
     protected $table = 'tDmCmBody';
     protected $connection = 'tfinance';
+    protected $fillable = [
+        'dmcm_no',
+        'BrCode',
+        'particulars',
+        'debit',
+        'credit',
+        'monthly_due'
+    ];
     public $timestamps = false;
 }
