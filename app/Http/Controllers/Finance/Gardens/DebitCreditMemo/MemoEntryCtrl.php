@@ -8,8 +8,12 @@ use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\DMCMBody;
 use App\Models\Finance\DMCMHead;
 use App\Models\Finance\DMCMLedger;
+use App\Models\Finance\DVHead;
+use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Treasury\PISAdvances;
+use App\Models\Treasury\PISAdvancesHist;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,13 +67,14 @@ class MemoEntryCtrl extends Controller
 
         foreach ($memos as $memo) {
             $branch = LBBranch::where('BrCode', $memo->BrCode)->first();
-            $particular = DB::table('TFINANCE.dbo.tDmCm_Ledger')
-                ->where('dmcm_no', $memo->dmcm_no)
-                ->first();
+
+            $particular = DMCMLedger::where('dmcm_no', $memo->dmcm_no)->first();
 
             $memo->particular = $particular ? $particular->advance_type : '';
             $memo->branch = $branch ? $branch->BrLoc : null;
         }
+
+        $this->start();
 
         return response()->json($memos);
     }
@@ -89,19 +94,17 @@ class MemoEntryCtrl extends Controller
             $today = date("Y-m-d", strtotime(date("Y-m-d", strtotime(date("Y-m-d"))) . "-1 month"));
 
             if ($sd > 0) {
-                $advances = DB::table('PIS.dbo.tAdvances')
-                    ->where('AdvNumber', $AdvNumber)
+                $advances = PISAdvances::where('AdvNumber', $AdvNumber)
                     ->where('done', 1)
                     ->first();
 
-                $advances_hist = DB::table('PIS.dbo.tAdvancesHist')
-                    ->where('AdvId', $AdvNumber)
+                $advances_hist = PISAdvancesHist::where('AdvId', $AdvNumber)
                     ->orderBy('AdvNumber')
                     ->first();
 
                 $advances_sm_hist = DB::table('PIS.dbo.tSMAdvanceHist')
-                    ->select('AdvNumber')
                     ->where('AdvId', $AdvNumber)
+                    ->select('AdvNumber')
                     ->first();
 
                 if ($advances || $advances_hist || $advances_sm_hist) {
@@ -118,12 +121,8 @@ class MemoEntryCtrl extends Controller
     }
 
     // dmcm_entry.php
-    public function entry(Request $request)
+    public function create($brcode, $empid)
     {
-        $EmpId  = $request->EmpId;
-        $brcode = $request->brcode;
-
-        $dmcmnum = "Auto Generated";
 
         $employees = $this->dmcmHelper->employees();
         $branches = $this->dmcmHelper->IAPSBranches();
@@ -133,44 +132,14 @@ class MemoEntryCtrl extends Controller
         }
 
         $advances = DB::table('PIS.dbo.lbAdvances')
-            ->select('advid', 'details')
             ->whereNotIn('details', ['EX-DEAL', 'FIDELITY BOND', 'TELEPHONE EXPENSES'])
+            ->select('advid', 'details')
             ->orderBy('details')
             ->get();
 
         $sign1 = "";
         $sign2 = "";
         $sign3 = "";
-
-        $dmcmhead = DmCmHead::orderBy('dmcm_no', 'desc')->first();
-
-        if ($dmcmhead) {
-            $signatories = trim($dmcmhead->signatories);
-        }
-
-        if ($signatories) {
-            $sign_arr = explode("^", $signatories);
-            $x = 0;
-
-            while ($x < 3) {
-                $signGet = $sign_arr[$x];
-                $sign_details = Employee::select('wname', 'positn')
-                    ->where('empid', $signGet)
-                    ->first();
-
-                if ($x == 0) {
-                    $sign1 = trim(strtoupper($sign_details->wname));
-                }
-                if ($x == 1) {
-                    $sign2 = trim(strtoupper($sign_details->wname));
-                }
-                if ($x == 2) {
-                    $sign3 = trim(strtoupper($sign_details->wname));
-                }
-
-                $x++;
-            }
-        }
 
         $pbranchcde = '';
 
@@ -184,15 +153,7 @@ class MemoEntryCtrl extends Controller
         $pbranch = trim(strtoupper($branch->BrLoc));
 
         $details = [
-            'dmcmnum' => $dmcmnum,
-            'employees' => $employees,
-            'branches' => $branches,
             'advances' => $advances,
-            'signatories' => [
-                'sign1' => $sign1,
-                'sign2' => $sign2,
-                'sign3' => $sign3,
-            ],
             'branch' => $branch,
             'pbranch' => $pbranch,
         ];
@@ -253,6 +214,8 @@ class MemoEntryCtrl extends Controller
             $this->createBody('new', $request->body, $details);
 
             DB::commit();
+
+            return response()->json(['message' => 'Record saved successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
@@ -328,7 +291,6 @@ class MemoEntryCtrl extends Controller
 
             DB::beginTransaction();
 
-            // TODO:
             DMCMHead::where('dmcm_no', $dmcmnum)
                 ->update([
                     'BrCode'       => $request->BrCode,
@@ -373,6 +335,7 @@ class MemoEntryCtrl extends Controller
             $this->createBody('edit', $request->body, $head_details);
 
             DB::commit();
+
             return response()->json(['message' => 'Record updated successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -410,24 +373,22 @@ class MemoEntryCtrl extends Controller
             }
 
             if ($type == 'new') {
-                DB::table('PIS.dbo.tAdvances')
-                    ->create([
-                        'empid'     => $details->empid,
-                        'advid'     => $pID,
-                        'advdesc'   => $particular,
-                        'refno'     => $details->dmcmnum,
-                        'advdue'    => $advdue,
-                        'advamount' => $advamount,
-                        'advdate'   => $details->firstduedate,
-                        'advBal'    => $advamount,
-                        'done'      => 0,
-                    ]);
 
-                $rsmaxadv = DB::table('PIS.dbo.tAdvances')
-                    ->select(DB::raw('MAX(AdvNumber) as MaxAdv'))
-                    ->first();
+                PISAdvances::create([
+                    'empid'     => $details->empid,
+                    'advid'     => $pID,
+                    'advdesc'   => $particular,
+                    'refno'     => $details->dmcmnum,
+                    'advdue'    => $advdue,
+                    'advamount' => $advamount,
+                    'advdate'   => $details->firstduedate,
+                    'advBal'    => $advamount,
+                    'done'      => 0,
+                ]);
 
-                $advnum = intval($rsmaxadv->MaxAdv);
+                $max = PISAdvances::max('AdvNumber');
+
+                $advnum = intval($max);
             }
 
             DmCmHead::where('BrCode', $details->brcode)
@@ -462,8 +423,7 @@ class MemoEntryCtrl extends Controller
             ]);
 
             if ($type == 'edit') {
-                DB::table('PIS.dbo.tAdvances')
-                    ->where('AdvNumber', $advnum)
+                PISAdvances::where('AdvNumber', $advnum)
                     ->update([
                         'empid'     => $details->empid,
                         'advid'     => $pID,
@@ -495,11 +455,11 @@ class MemoEntryCtrl extends Controller
             DMCMHead::where('dmcm_no', $dmcmnum)
                 ->update(['status' => 2]);
 
-            DB::table('PIS.dbo.tAdvances')
-                ->where('refno', $dmcmnum)
+            PISAdvances::where('refno', $dmcmnum)
                 ->update(['done' => 1]);
 
             DB::commit();
+
             return response()->json(['message' => 'Record cancelled successfully!'], 200);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -586,10 +546,9 @@ class MemoEntryCtrl extends Controller
 
         $particular = str_replace("ampersign1", "&", trim($particular));
 
-        $dmcm_head = DB::table('TFINANCE.dbo.tDmCmHead')
-            ->join('TFINANCE.dbo.tDmCm_Ledger', function ($join) {
-                $join->on('tDmCmHead.dmcm_no', '=', 'tDmCm_Ledger.dmcm_no');
-            })
+        $dmcm_head = DMCMHead::join('TFINANCE.dbo.tDmCm_Ledger', function ($join) {
+            $join->on('tDmCmHead.dmcm_no', '=', 'tDmCm_Ledger.dmcm_no');
+        })
             ->where('tDmCm_Ledger.dmcm_no', $dmcm_no)
             ->where('advance_type', $particular)
             ->where('tDmCm_Ledger.name', $empname)
@@ -609,8 +568,7 @@ class MemoEntryCtrl extends Controller
         $memo_amount = $dmcmBody && $dmcmBody->debit > 0 ? $dmcmBody->debit : $dmcmBody->credit;
         $monthly_due = $dmcmBody ? $dmcmBody->monthly_due : 0;
 
-        $advancesHist = DB::table('PIS.dbo.tAdvancesHist')
-            ->where('AdvId', $AdvNumber)
+        $advancesHist = PISAdvancesHist::where('AdvId', $AdvNumber)
             ->where('descript', $particular)
             ->orderBy('AdvNumber')
             ->get();
@@ -679,10 +637,10 @@ class MemoEntryCtrl extends Controller
         $empid = trim($request->empid);
         $advnum = trim($request->particular);
         $descript = trim($request->descript);
-        $ornum = trim($request->ornum);
+        $ornumber = trim($request->ornumber);
         $ordate = date("m/d/Y", strtotime($request->ordate));
         $oramount = trim($request->oramount);
-        $orrem = trim($request->orrem);
+        $remarks = trim($request->remarks);
         $amountbal = trim($request->amountbal);
 
         $pdate = date('F/Y', strtotime($ordate));
@@ -693,21 +651,20 @@ class MemoEntryCtrl extends Controller
         try {
             DB::beginTransaction();
 
-            DB::table('PIS.dbo.tAdvancesHist')
-                ->insert([
-                    'empid'     => $empid,
-                    'AdvId'     => $advnum,
-                    'descript'  => $descript,
-                    'advdue'    => $oramount,
-                    'pmonth'    => $pmonth,
-                    'pyear'     => $pyear,
-                    'advbal'    => $amountbal,
-                    'advdate'   => $ordate,
-                    'RefNumber' => $ornum,
-                    'RefDate'   => $ordate,
-                    'RefName'   => 'OR',
-                    'Remarks'   => $orrem,
-                ]);
+            PISAdvancesHist::create([
+                'empid'     => $empid,
+                'AdvId'     => $advnum,
+                'descript'  => $descript,
+                'advdue'    => $oramount,
+                'pmonth'    => $pmonth,
+                'pyear'     => $pyear,
+                'advbal'    => $amountbal,
+                'advdate'   => $ordate,
+                'RefNumber' => $ornumber,
+                'RefDate'   => $ordate,
+                'RefName'   => 'OR',
+                'Remarks'   => $remarks,
+            ]);
 
             DB::commit();
 
@@ -721,8 +678,7 @@ class MemoEntryCtrl extends Controller
     // dmcm_getadvances.php
     public function getEmployeeAdvances($empid)
     {
-        $advances = DB::table('PIS.dbo.tAdvances')
-            ->select('AdvNumber', 'advdesc', 'advdate')
+        $advances = PISAdvances::select('AdvNumber', 'advdesc', 'advdate')
             ->where('empid', $empid)
             ->where('done', 0)
             ->orderBy('advdesc')
@@ -742,11 +698,10 @@ class MemoEntryCtrl extends Controller
         return $advances;
     }
 
-    // dmcm_getempdaata.php
+    // dmcm_getempdata.php
     public function getAmount($empid)
     {
-        $advances = DB::table('PIS.dbo.tAdvances')
-            ->where('empid', $empid)
+        $advances = PISAdvances::where('empid', $empid)
             ->where('done', 0)
             ->get();
 
@@ -757,31 +712,28 @@ class MemoEntryCtrl extends Controller
         $info = [];
 
         foreach ($advances as $advance) {
-            $advanceHist = DB::table('PIS.dbo.tAdvancesHist')
-                ->where('empid', $empid)
+            $advanceHist = PISAdvancesHist::where('empid', $empid)
                 ->where('AdvId', $advance->AdvNumber)
                 ->orderBy('AdvNumber', 'desc')
                 ->first();
 
-            $adv_hist = DB::table('PIS.dbo.tAdvancesHist')
-                ->where('empid', $empid)
+            $adv_hist = PISAdvancesHist::where('empid', $empid)
                 ->where('AdvId', $advance->AdvNumber)
                 ->sum('advdue');
 
             $info[] = [
-                'advdue'    => floatval($advance->advdue),
-                'amountpaid' => $advanceHist ? $adv_hist : 0,
-                'pmonth'    => !empty($advanceHist->pmonth) ? trim($advanceHist->pmonth) : '',
-                'pyear'     => !empty($advanceHist->pyear) ? trim($advanceHist->pyear) : '',
-                'advamount' => floatval($advance->advamount),
-                'advdesc'   => strtoupper(trim($advance->advdesc)),
-                'AdvNumber' => trim($advance->AdvNumber),
+                'advdue'        => floatval($advance->advdue),
+                'amountpaid'    => $advanceHist ? $adv_hist : 0,
+                'pmonth'        => !empty($advanceHist->pmonth) ? trim($advanceHist->pmonth) : '',
+                'pyear'         => !empty($advanceHist->pyear) ? trim($advanceHist->pyear) : '',
+                'advamount'     => floatval($advance->advamount),
+                'advdesc'       => strtoupper(trim($advance->advdesc)),
+                'AdvNumber'     => trim($advance->AdvNumber),
             ];
         }
 
         return $info;
     }
-
 
     // dmcm_ledger_start.php
     public function getEmployees()
@@ -809,8 +761,7 @@ class MemoEntryCtrl extends Controller
         $jvnum  = 0;
 
         if ($type == 'DV') {
-            $dv = DB::table('TFINANCE.dbo.tDvHead')
-                ->select('paidamount', 'particulars', 'jvnumber', 'jvbrcode')
+            $dv = DVHead::select('paidamount', 'particulars', 'jvnumber', 'jvbrcode')
                 ->where('brcode', $BrCode)
                 ->where('dvnumber', $refno)
                 ->first();
@@ -828,11 +779,10 @@ class MemoEntryCtrl extends Controller
 
         if ($jvnum >= 1) {
 
-            $jvDv = DB::table('TFINANCE.dbo.tJvDvHead')
-                ->join('TFINANCE.dbo.tJvDvBody', function ($join) {
-                    $join->on('TFINANCE.dbo.tJvDvHead.brcode', '=', 'TFINANCE.dbo.tJvDvBody.brcode')
-                        ->on('TFINANCE.dbo.tJvDvHead.jvnumber', '=', 'TFINANCE.dbo.tJvDvBody.jvnumber');
-                })
+            $jvDv = tJvDvHead::join('TFINANCE.dbo.tJvDvBody', function ($join) {
+                $join->on('TFINANCE.dbo.tJvDvHead.brcode', '=', 'TFINANCE.dbo.tJvDvBody.brcode')
+                    ->on('TFINANCE.dbo.tJvDvHead.jvnumber', '=', 'TFINANCE.dbo.tJvDvBody.jvnumber');
+            })
                 ->where('TFINANCE.dbo.tJvDvHead.brcode', $BrCode)
                 ->where('TFINANCE.dbo.tJvDvHead.jvnumber', $refno)
                 ->whereIn('acctcode', ['100 300', '100 1000', '200 1100'])
@@ -848,12 +798,10 @@ class MemoEntryCtrl extends Controller
         }
 
         if ($type == 'JV') {
-            $record = DB::connection('tfinance')
-                ->table('tJvDvHead')
-                ->join('tJvDvBody', function ($join) {
-                    $join->on('tJvDvHead.brcode', '=', 'tJvDvBody.brcode')
-                        ->on('tJvDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
-                })
+            $record = tJvDvHead::join('tJvDvBody', function ($join) {
+                $join->on('tJvDvHead.brcode', '=', 'tJvDvBody.brcode')
+                    ->on('tJvDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+            })
                 ->select('debit', 'credit', 'particulars')
                 ->where('tJvDvHead.brcode', $BrCode)
                 ->where('tJvDvHead.jvnumber', $refno)
@@ -901,10 +849,18 @@ class MemoEntryCtrl extends Controller
 
     public function getCompanies($brcode)
     {
-        return DB::table('PIS.dbo.lbBranch')
-            ->select('BrLoc')
+        return LBBranch::select('BrLoc')
             ->where('company', '<>', 'CONSTRUCTION')
             ->where('BrCode', $brcode)
+            ->get();
+    }
+
+    public function getAdvances()
+    {
+        return DB::table('PIS.dbo.lbAdvances')
+            ->whereNotIn('details', ['EX-DEAL', 'FIDELITY BOND', 'TELEPHONE EXPENSES'])
+            ->select('advid', 'details')
+            ->orderBy('details')
             ->get();
     }
 }

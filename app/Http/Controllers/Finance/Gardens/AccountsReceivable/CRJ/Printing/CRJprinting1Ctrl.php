@@ -259,7 +259,8 @@ class CRJprinting1Ctrl extends Controller
 
                 // $sql = "SELECT TOP (1) * FROM fin_tbl_crjhead WHERE brcode='$brcode' AND orsource='$orsource' AND ornumber='$ornumber' AND uid=$headuid ORDER BY ordate DESC";
                 // $rsordetail = $dbcon->execute($sql);
-                $rsordetail = CRJHead::where('brcode', $brcode)
+                $rsordetail = CRJHead::select('ordate', 'contractnumber', 'amount')
+                    ->where('brcode', $brcode)
                     ->where('orsource', $orsource)
                     ->where('uid', $headuid)
                     ->orderBy('ordate', 'DESC')
@@ -272,7 +273,8 @@ class CRJprinting1Ctrl extends Controller
                 //-- Check if contract is epi
                 // $sql = "SELECT TOP (1) epi FROM fin_tbl_sjhead WHERE brcode='$brcode' AND contno='$contnumber' AND epi=1";
                 // $rsepi = $dbcon->execute($sql);
-                $rsepi = SJHead::where('brcode', $brcode)
+                $rsepi = SJHead::select('uid')
+                    ->where('brcode', $brcode)
                     ->where('contno', $contnumber)
                     ->where('epi', 1)
                     ->first();
@@ -290,7 +292,8 @@ class CRJprinting1Ctrl extends Controller
                 // $sql = "SELECT TOP (1) * FROM fin_tbl_crjhead WHERE brcode='$brcode' AND orsource='$orsource' AND ornumber='$ornumber' AND uid=$headuid
                 // ORDER BY ordate DESC";
                 // $rs1 = $dbcon->execute($sql);
-                $rs1 = CRJHead::where('brcode', $brcode)
+                $rs1 = CRJHead::select('uid')
+                    ->where('brcode', $brcode)
                     ->where('orsource', $orsource)
                     ->where('ornumber', $ornumber)
                     ->where('uid', $headuid)
@@ -301,14 +304,15 @@ class CRJprinting1Ctrl extends Controller
                     // $sql = "SELECT * FROM fin_tbl_crjlot WHERE brcode='$brcode' AND orsource='$orsource' AND ornumber='$ornumber'
                     //  AND headuid=$headuid AND paytype<>'reserve'";
                     // $rs2 = $dbcon->execute($sql);
-                    $rs2 = CRJLot::where('brcode', $brcode)
+                    $rs2 = CRJLot::select('paytype', 'principal', 'interest', 'vat')
+                        ->where('brcode', $brcode)
                         ->where('orsource', $orsource)
                         ->where('ornumber', $ornumber)
                         ->where('headuid', $headuid)
                         ->where('paytype', '<>', 'reserve')
                         ->get();
 
-                    if ($rs2->count() > 0) {
+                    if (count($rs2) > 0) {
                         foreach ($rs2 as $row2) {
                             $coltype[] = $row2["paytype"];
 
@@ -323,13 +327,14 @@ class CRJprinting1Ctrl extends Controller
 
                     // $sql = "SELECT * FROM fin_tbl_crjsundries WHERE brcode='$brcode' AND orsource='$orsource' AND ornumber='$ornumber' AND headuid=$headuid";
                     // $rs3 = $dbcon->execute($sql);
-                    $rs3 = CRJSundries::where('brcode', $brcode)
+                    $rs3 = CRJSundries::select('acctcode', 'debit', 'credit', 'vat')
                         ->where('orsource', $orsource)
                         ->where('ornumber', $ornumber)
                         ->where('headuid', $headuid)
+                        ->where('brcode', $brcode)
                         ->get();
 
-                    if ($rs3->count() > 0) {
+                    if (count($rs3) > 0) {
                         foreach ($rs3 as $row3) {
                             $dis_acde = trim($row3["acctcode"]);
                             $dis_debit = round(floatval($row3["debit"]), 2);
@@ -375,7 +380,7 @@ class CRJprinting1Ctrl extends Controller
                 $srcname = ORSource::select('sourcename')
                     ->where('sourcecode', $dis_source)
                     ->first();
-                if ($srcname->count() > 0) $dis_srcname = is_null(($srcname["sourcename"])) ? "" : strtoupper(trim($srcname["sourcename"]));
+                if ($srcname) $dis_srcname = is_null(($srcname["sourcename"])) ? "" : strtoupper(trim($srcname["sourcename"]));
 
                 //-- Details
                 $detailpri = 0;
@@ -748,7 +753,12 @@ class CRJprinting1Ctrl extends Controller
         // AND (fin_tbl_crjlot_detail.areaid IN AAREAS)
         // ORDER BY fin_tbl_crjlot_detail.orsource, fin_tbl_crjlot_detail.areaname, fin_tbl_crjlot_detail.contractyear";
 
-        $rs = CRJLotDetail::select('fin_tbl_crjlot_detail.orsource', 'fin_tbl_crjlot_detail.areaid', 'fin_tbl_crjlot_detail.areaname', 'fin_tbl_crjlot_detail.contractyear')
+        $rs = CRJLotDetail::select(
+            'fin_tbl_crjlot_detail.orsource',
+            'fin_tbl_crjlot_detail.areaid',
+            'fin_tbl_crjlot_detail.areaname',
+            'fin_tbl_crjlot_detail.contractyear'
+        )
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->distinct()
             ->where('fin_tbl_crjhead.brcode', $brcode)
@@ -893,9 +903,10 @@ class CRJprinting1Ctrl extends Controller
 
         // return $rs;
 
-        $rs1 = CRJLotDetail::where('fin_tbl_crjlot_detail.areaid', $areaid)
-            ->where('brcode', $brcode)
-            ->get();
+        // never used? - krbs
+        // $rs1 = CRJLotDetail::where('fin_tbl_crjlot_detail.areaid', $areaid)
+        //     ->where('brcode', $brcode)
+        //     ->get();
 
         // return $rs1;
         // return $rs->count();
@@ -996,7 +1007,8 @@ class CRJprinting1Ctrl extends Controller
 
                 $rscount = collect();
 
-                $temp = CRJLotDetail::where('fin_tbl_crjlot_detail.brcode', $brcode)
+                $temp = CRJLotDetail::select('lotid', 'lotprice', 'principal', 'headuid')
+                    ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->join('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
                     ->where('fin_tbl_crjlot_detail.orsource', $orsrc)
                     ->where('fin_tbl_crjlot_detail.areaid', $areaid)
@@ -1027,7 +1039,7 @@ class CRJprinting1Ctrl extends Controller
                 // $rstotal = $rscount->sum('principal');
 
 
-                if ($rscount->count() > 0)
+                if (count($rscount) > 0)
                     $cash = $rscount->sum('principal');
 
                 // return $cash;
@@ -1091,7 +1103,7 @@ class CRJprinting1Ctrl extends Controller
 
                 // return $temp;
 
-                if ($temp->count() > 0) {
+                if (count($temp) > 0) {
                     $cashlot1 = $temp->sum('addlot');
 
                     $cashlot2 = $temp->sum('dedlot');
@@ -1231,7 +1243,7 @@ class CRJprinting1Ctrl extends Controller
             $devcost_triv = 3000;
             $rsgpr = $temp->where('nyear', $comp_year);
 
-            if ($rsgpr->count() > 0) {
+            if (count($rsgpr) > 0) {
                 $gpr_triv = round(floatval($rsgpr["gpr"]), 4);
                 $devcost_triv = round(floatval($rsgpr["devcost"]), 2);
             }
@@ -1364,7 +1376,12 @@ class CRJprinting1Ctrl extends Controller
         //     $rsornya = $rsornya->merge($partialResults);
         // }
 
-        $rsornya = CRJSundries::select('fin_tbl_crjsundries.orsource', 'fin_tbl_crjsundries.ornumber', 'fin_tbl_crjsundries.debit', 'fin_tbl_crjsundries.credit')
+        $rsornya = CRJSundries::select(
+            'fin_tbl_crjsundries.orsource',
+            'fin_tbl_crjsundries.ornumber',
+            'fin_tbl_crjsundries.debit',
+            'fin_tbl_crjsundries.credit'
+        )
             ->join('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->where('fin_tbl_crjsundries.brcode', $brcode)
             ->where('fin_tbl_crjsundries.acctcode', '502 210')
@@ -1373,7 +1390,7 @@ class CRJprinting1Ctrl extends Controller
             ->whereBetween('fin_tbl_crjhead.ordate', [$details->date1,  $details->date2])
             ->get();
 
-        if ($rsornya->count() > 0) {
+        if (count($rsornya) > 0) {
             foreach ($rsornya as $rownya) {
                 $disgrp_orsrc = $rownya["orsource"];
                 $disgrp_ornum = $rownya["ornumber"];

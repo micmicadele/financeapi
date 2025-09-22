@@ -54,19 +54,22 @@ Route::group(
                 Route::post('post-ho', [PCVController::class, 'postHeadOffice']);
                 Route::post('post-2', [PCVController::class, 'post2']);
 
-                // PRINT PCV
-                // ref: PCV_PRINT.PHP
-                Route::get('/print-pcv/brcode-{BrCode}/pcvnum-{pcvNumber}', [PCVController::class, 'printPCV']);
-                // PRE-POST
-                // ref: PCV_Post.php and PCV_Post1.php
-                Route::get('/pre-print1/brcode-{brcode}/empid-{empid}/pcv-numbers:{pcvnumbers}', [PCVController::class, 'prePrint1']);
-                // POST RRF
-                // ref: PCV_POST_HO.PHP AND PCV_POST2.PHP
-                Route::get('/print-ho/brcode-{brcode}/rrfnumber-{rrfnumber}/dvnumber-{dvnumber}', [PCVController::class, 'printHeadOffice']);
-                Route::get('/print-2/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'print2']);
-                // PRINT RRF
-                // ref: PCV_PRINT3.PHP
-                Route::get('/print-3/brcode-{brcode}/rrfnumber-{rrfnumber}', [PCVController::class, 'print3']);
+                        // PRINT PCV
+                        // ref: PCV_PRINT.PHP
+                        Route::post('/print-pcv', [PCVController::class, 'printPCV']);
+                        // PRE-POST
+                        // ref: PCV_Post.php and PCV_Post1.php
+                        Route::post('/pre-print1', [PCVController::class, 'prePrint1']);
+                        // POST RRF
+                        // ref: PCV_POST_HO.PHP AND PCV_POST2.PHP
+                        Route::post('/print-ho', [PCVController::class, 'printHeadOffice']);
+                        Route::post('/print-2', [PCVController::class, 'print2']);
+                        // PRINT RRF
+                        // ref: PCV_PRINT3.PHP
+                        Route::post('/print-3', [PCVController::class, 'print3']);
+                    }
+                );
+
             }
             );
         }
@@ -263,6 +266,7 @@ Route::group(
         Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
         Route::get('/employee-advances/empid-{empid}', [MemoEntryCtrl::class, 'getEmployeeAdvances']);
         Route::get('/advances-amount/empid-{empid}', [MemoEntryCtrl::class, 'getAmount']);
+        Route::get('/advances', [MemoEntryCtrl::class, 'getAdvances']);
 
         // printing
         Route::get('/print-dcmemo/id-{dmcm_no}', [MemoEntryCtrl::class, 'printMemo']);
