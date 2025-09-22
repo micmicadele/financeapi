@@ -19,7 +19,7 @@ class PrintCtrl extends Controller
         if ($request->type == "crm-print-1") return $crm->printCRMLot($request);
         if ($request->type == "crm-print-2") return $crm->crmprint2($request);
         if ($request->type == "crm-print-3") return $crm->printCRMSummary($request);
-        if ($request->type == "crm-print-4") return $crm->crmChecker($request);
+        if ($request->type == "crm-print-4") return $crm->printCRMChecker($request);
         if ($request->type == "crm-print-5") return $crm->crmprint5($request);
         if ($request->type == "crm-print-6") return $crm->crmprint6($request);
         if ($request->type == "crm-print-7") return $crm->crmprint7($request);

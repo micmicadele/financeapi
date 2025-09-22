@@ -85,35 +85,41 @@ Route::group(
                     Route::post('/dv-print', [DVController::class, 'printDV']);
                 }
             );
+              
+                Route::group(
+                    ['prefix' => '/utilities'],
+                    function () {
+                        Route::get('/next-dv-number/{brcode}', [DVController::class, 'getDVNumber']);
+                        Route::get('/cash-accounts/{company}', [DVController::class, 'getCashAccounts']);
+                        Route::get('/branch-details/{brcode}', [DVController::class, 'fetchBranchDetails']);
+                        Route::get('/taxpayer-details/{tin}', [DVController::class, 'fetchTaxPayerDetails']);
+                        Route::get('/all-series/{empid}', [DVController::class, 'getAllSeries']);
+                        Route::get('/accounts/{brcode}', [DVController::class, 'getAccounts']);
+                        Route::get('/coa-list/{brcode}', [DVController::class, 'getCOAList']);
+                        Route::get('/tax-payers', [DVController::class, 'getTaxPayers']);
 
-            Route::group(
-                ['prefix' => '/utilities'],
-                function () {
-                    Route::get('/next-dv-number/{brcode}', [DVController::class, 'getDVNumber']);
-                    Route::get('/cash-accounts/{company}', [DVController::class, 'getCashAccounts']);
-                    Route::get('/branch-details/{brcode}', [DVController::class, 'fetchBranchDetails']);
-                    Route::get('/taxpayer-details/{tin}', [DVController::class, 'fetchTaxPayerDetails']);
-                    Route::get('/all-series/{empid}', [DVController::class, 'getAllSeries']);
-                    Route::get('/accounts/{brcode}', [DVController::class, 'getAccounts']);
-                    Route::get('/coa-list/{brcode}', [DVController::class, 'getCOAList']);
-                    Route::get('/tax-payers', [DVController::class, 'getTaxPayers']);
-                }
-            );
+                        // util
+                        Route::post('/fetch-util-suppliers', [DVUtilities::class, 'getSuppliers']);
+                        Route::post('/fetch-var', [DVUtilities::class, 'getVar']);
+                    }
+                );
 
-            Route::group(
-                ['prefix' => '/transactions'],
-                function () {
-                    Route::post('/fetch-pro-forma-entries', [DVUtilities::class, 'getProFormaEntries']);
-                    Route::post('/fetch-dv-details', [DVController::class, 'getDVDetails']);
-                    Route::post('/auto-compute-tax', [DVController::class, 'autoComputeTax']);
-                    Route::post('/update-cfp', [DVController::class, 'updateCertificationAccountingEntries']);
-                    Route::post('/cancel-dv', [DVController::class, 'cancelDV']);
-                    Route::post('/fetch-cfp', [DVController::class, 'getCertificationAcctEntry']);
-                    Route::post('/fetch-dv', [DVController::class, 'getAllDV']);
-                    Route::post('/save-dv', [DVController::class, 'saveDVDetails']);
-                }
-            );
-        }
+                Route::group(
+                    ['prefix' => '/transactions'],
+                    function () {
+                        Route::post('/fetch-pro-forma-entries', [DVUtilities::class, 'getProFormaEntries']);
+                        Route::post('/fetch-info-from-cfp', [DVUtilities::class, 'getInfoFromCertificate']);
+                        Route::post('/fetch-dv-details', [DVController::class, 'getDVDetails']);
+                        Route::post('/auto-compute-tax', [DVController::class, 'autoComputeTax']);
+                        Route::post('/save-util-dv', [DVUtilities::class, 'saveDVDetails']);
+                        Route::post('/update-cfp', [DVController::class, 'updateCertificationAccountingEntries']);
+                        Route::post('/cancel-dv', [DVController::class, 'cancelDV']);
+                        Route::post('/fetch-cfp', [DVController::class, 'getCertificationAcctEntry']);
+                        Route::post('/fetch-dv', [DVController::class, 'getAllDV']);
+                        Route::post('/save-dv', [DVController::class, 'saveDVDetails']);
+                    }
+                );
+            }
         );
 
         // rrf
@@ -214,15 +220,16 @@ Route::group(
             }
             );
 
-            //transactions
-            Route::group(
-                ['prefix' => '/transactions'],
-                function () {
-                Route::get('/print-or/{OrNumber}/{BrCode}/{UniqueId}', [ORHelperCtrl::class, 'printOR']);
-                Route::post('/get-details', [ORController::class, 'getOR']);
-                Route::post('/save-details', [ORController::class, 'saveOrDetails']);
-            }
-            );
+
+                //transactions
+                Route::group(
+                    ['prefix' => '/transactions'],
+                    function () {
+                        Route::post('/save-details', [ORController::class, 'saveOrDetails']);
+                        Route::post('/get-details', [ORController::class, 'getOR']);
+                        Route::post('/print-or', [ORHelperCtrl::class, 'printOR']);
+                    }
+                );
 
             //reports
             Route::group(
