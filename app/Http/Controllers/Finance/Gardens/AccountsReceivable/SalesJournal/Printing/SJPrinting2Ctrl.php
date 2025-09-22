@@ -698,7 +698,8 @@ class SJPrinting2Ctrl extends Controller
                                 $base_array->no_of_lots = 'PREV LOTS: ' . $previous_lots;
                                 $base_array->lot_price = 'APP. INC.: ' . $appraisal;
 
-                                $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                                $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
+
                             }
 
                             if ($transaction_type == "TRANSFER" || $transaction_type == "DOWNGRADE" || $transaction_type == "REINSTATE" || $transaction_type == "REINSTATEMENT" || $transaction_type == "RESTRUCTURE") {

@@ -4,7 +4,8 @@
         <div style="position:relative; width:100%; left:0mm; height:7mm; font-size:11px;">
             @if ($first)
                 <table width="100%" cellspacing=' 0' style=' border-top-style:none;'>
-                    <div style="font-weight: bold; text-transform: uppercase; font-size: 14;">{{ strtoupper($header['title']) }}</div>
+                    <div style="font-weight: bold; text-transform: uppercase; font-size: 14;">{{ strtoupper($header['title']) }}
+                    </div>
                     <div style="text-transform: uppercase;">{{ strtoupper($header['branch_details']->BrLoc) }}</div>
                     <div style="font-style: italic;">{{ strtoupper($header['period_covered']) }}</div>
                 </table>
@@ -17,13 +18,13 @@
             <table width="100%" cellspacing='0' border='1' bordercolor='#333333'
                 style='border-top-style:none; position: relative;'>
                 <tr>
-                    <th width="20mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
+                    <th width="18mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
                         Date
                     </th>
-                    <th width="22mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
+                    <th width="20mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
                         Contract No.
                     </th>
-                    <th width="55mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
+                    <th width="50mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
                         Buyer's Name
                     </th>
                     <th width="10mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
@@ -38,7 +39,7 @@
                     <th width="20mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
                         Sales
                     </th>
-                    <th width="10mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
+                    <th width="20mm" rowspan="2" style="text-align:center" bgcolor="#df2f2f2">
                         Remarks
                     </th>
                 </tr>
