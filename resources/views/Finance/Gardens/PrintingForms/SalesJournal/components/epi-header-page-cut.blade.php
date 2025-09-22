@@ -38,6 +38,9 @@
                 Buyer's Name
             </th>
             <th width="15mm" rowspan="2" style="text-align:center" bgcolor="#f2f2f2">
+                Category
+            </th>
+            <th width="15mm" rowspan="2" style="text-align:center" bgcolor="#f2f2f2">
                 # of <br />Lots
             </th>
             <th colspan="2" style="text-align:center" bgcolor="#f2f2f2">
@@ -47,7 +50,10 @@
                 PCF
             </th>
             <th width="25mm" rowspan="2" style="text-align:center" bgcolor="#f2f2f2">
-                Sales
+                Misc Income
+            </th>
+            <th width="25mm" rowspan="2" style="text-align:center" bgcolor="#f2f2f2">
+                Due to EPI
             </th>
             <th width="30mm" rowspan="2" style="text-align:center" bgcolor="#f2f2f2">
                 Remarks

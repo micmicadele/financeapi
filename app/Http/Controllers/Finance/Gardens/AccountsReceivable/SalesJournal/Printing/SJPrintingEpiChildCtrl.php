@@ -44,7 +44,7 @@ class SJPrintingEpiChildCtrl extends Controller
         //report header
         $header = (array) 
             [
-                'title' => 'SALES JOURNAL',
+                'title' => 'SALES JOURNAL - EPI',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
                 'period_covered' => 'Covered Period: ' . (($details->date1 == $details->date2) ? $details->date1 : ($details->date1 . " - " . $details->date2)),
             ];
@@ -78,10 +78,10 @@ class SJPrintingEpiChildCtrl extends Controller
 
         //-- Complete list lots
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete');
-
+        $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete');
         //-- Complete list triv
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete', );
-
+        // return $arrentry;
         //-- SJ Entry
         $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $final_array);
         //-- JV Entry
@@ -115,8 +115,12 @@ class SJPrintingEpiChildCtrl extends Controller
             if (trim($row["payfor"]) == "crypt") {
                 if (trim($row["type"]) == "installment") {
                     foreach ($arr_jv as &$myrow) {
-                        if (trim($myrow["acctcode"]) == "400 100-02") {
-                            $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                        // if (trim($myrow["acctcode"]) == "400 100-02") {
+                        //     $myrow["debit"] = round(floatval($myrow["debit"]), 2) + round(floatval($row["sales"]), 2);
+                        //     $totalsales1 += round(floatval($row["sales"]), 2);
+                        // }
+                        if (trim($myrow["acctcode"]) == "200 600-35") {
+                            $myrow["credit"] = round(floatval($myrow["credit"]), 2) + round(floatval($row["sales"]), 2);
                             $totalsales1 += round(floatval($row["sales"]), 2);
                         }
                     }
@@ -606,53 +610,52 @@ class SJPrintingEpiChildCtrl extends Controller
                         $document_fee = round(floatval($rsdetails->document_fee));
                         $perpetual_care_fee = round(floatval($rsdetails->perpetual_care_fee));
 
-                        $rscategory = SalesJournalLot::where('headuid', $unique_id)
+                        $rsCategory = SalesJournalLot::select('category')
+                            ->where('headuid', $unique_id)
                             ->where('areaid', $area_id)
                             ->where('saletype', $sale_type)
-                            ->select('category')
-                            ->first();
+                            ->distinct()
+                            ->get();
 
-                        if (!empty($rscategory)) {
-                            $newcategory = trim($rscategory->category);
+                        foreach ($rsCategory as $rowinst) {
+                            $newcategory = trim($rowinst['category']);
+
+                            $rsdetails = $this->getLotDetails($area_id, $unique_id, $sale_type, $array_key, );
+
+                            $no_of_lots = intval($rsdetails->no_of_lots);
+                            $contract_price = round(floatval($rsdetails->total_amount));
+                            $document_fee = round(floatval($rsdetails->document_fee));
+                            $perpetual_care_fee = round(floatval($rsdetails->perpetual_care_fee));
+                            $newmiscincome = $contract_price * 0.05;
+
+                            $new_sales = ($contract_price - $perpetual_care_fee) - $newmiscincome;
+
+                            $base_array->no_of_lots = $no_of_lots;
+                            $base_array->lot_price = $contract_price;
+                            $base_array->category = $newcategory;
+                            $base_array->doc_fee = $document_fee;
+                            $base_array->pcf = $perpetual_care_fee;
+                            $base_array->sales = $new_sales;
+                            $base_array->inst_area_misc = $newmiscincome;
+
+                            $inst_total_lot += $no_of_lots;
+                            $inst_total_contrec += $contract_price;
+                            $inst_total_docfee += $document_fee;
+                            $inst_total_pcf += $perpetual_care_fee;
+                            $inst_total_misc += $newmiscincome;
+                            $inst_total_sales += $new_sales;
+
+                            $rsdetails = null;
+                            $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                         }
-
-                        if ($remarks != "") {
-                            $no_of_lots -= $previous_lots;
-                            $contract_price -= $previous_contract_price;
-                            $contract_price -= $apprinc;
-                            $perpetual_care_fee = round($contract_price * 0.1, 2);
+                        if ($array_key != "COMPLETE") {
+                            $arrnolots[] = ["areaid" => $area_id, "nolots" => $inst_area_lot, "type" => strtolower($array_key), "devcost" => $devcost];
                         }
-
-                        $new_miscincome = $contract_price * 0.05;
-                        $new_sales = $contract_price - $perpetual_care_fee - $new_miscincome;
-
-                        $base_array->no_of_lots = $no_of_lots;
-                        $base_array->lot_price = $contract_price;
-                        $base_array->doc_fee = $document_fee;
-                        $base_array->buyer = $buyer;
-                        $base_array->category = $rscategory;
-                        $base_array->pcf = $perpetual_care_fee;
-                        $base_array->sales = $new_sales;
-                        $base_array->inst_area_misc = $new_miscincome;
-                        $base_array->remarks = $remarks;
-
-                        $inst_total_lot += $no_of_lots;
-                        $inst_total_contrec += $contract_price;
-                        $inst_total_docfee += $document_fee;
-                        $inst_total_pcf += $perpetual_care_fee;
-                        $inst_total_sales += $new_miscincome;
-                        $inst_total_sales += $new_sales;
-
-                        $rsdetails = null;
-                        $final_array['LOT'][$array_key][$br_name][$area_name][] = $base_array;
                     }
                 }
                 if ($array_key != "COMPLETE") {
-                    $arrnolots[] = ["areaid" => $area_id, "nolots" => $inst_area_lot, "type" => strtolower($array_key), "devcost" => $devcost];
+                    $arrentry[] = ["contrec" => $inst_total_contrec, "docfee" => $inst_total_docfee, "pcf" => $inst_total_pcf, "sales" => $inst_total_sales, "type" => strtolower($array_key), "payfor" => "crypt", "triv" => "", "misc" => $inst_total_misc];
                 }
-            }
-            if ($array_key != "COMPLETE") {
-                $arrentry[] = ["contrec" => $inst_total_contrec, "docfee" => $inst_total_docfee, "pcf" => $inst_total_pcf, "sales" => $inst_total_sales, "type" => strtolower($array_key), "payfor" => "crypt", "triv" => "", "misc" => $inst_total_misc];
             }
         }
     }

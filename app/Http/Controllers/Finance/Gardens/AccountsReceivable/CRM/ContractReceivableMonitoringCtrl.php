@@ -752,7 +752,7 @@ class ContractReceivableMonitoringCtrl extends Controller
 
                                     $tempArray[] =  $record;
                                 }
-                            } else if ($BegBal <= 0 && $recordFound == 'no') {
+                            } else if ($BegBal != 0 && $recordFound == 'no') {
                                 //- INSERT CRJ ZERO ENDING BALANCE FROM PREVIOUS LOT
                                 $crjhead = CRJHead::join('TFINANCE.dbo.fin_tbl_areagpr', 'TFINANCE.dbo.fin_tbl_areagpr.areaid', '=', 'fin_tbl_crjhead.areaid')
                                     ->where('contractnumber', $discontno)
@@ -3385,21 +3385,10 @@ class ContractReceivableMonitoringCtrl extends Controller
         $from = str_replace('-', '/', $date_from);
         $to = str_replace('-', '/', $date_to);
 
-        if ($brcode == '018') {
-            $brcode1 = "IARS";
-        } else {
-            $brcode1 = "IARS_" . $brcode;
-        }
-
-        $previousdate1 = date('m/d/Y', strtotime('-1 month', strtotime($from)));
-        $previousdate2 = date('m/d/Y', strtotime('-1 month', strtotime($to)));
-
-        $selectedyear = date("Y", strtotime($to));
         $pdfile = "CRM_EXPANSION_" . date("MY", strtotime($from)) . ".pdf";
         $areaarray = [];
         $myarray = array();
-        $discontyear = $tempContNumber = $tempAreaid = "";
-        $foundrecord = $contyearcnt = $sjcnt = 0;
+        $foundrecord = 0;
 
         $draft = 'DRAFT ONLY';
         $footerremarks = 'Draft Date:';
@@ -3421,7 +3410,6 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->orderBy('AreaName')
             ->orderBy('Others')
             ->get();
-
 
 
         if (count($areas) > 0) {
@@ -3555,8 +3543,6 @@ class ContractReceivableMonitoringCtrl extends Controller
             $footerremarks = 'Run Date:';
         }
 
-
-
         if ($foundrecord <= 0) {
             return response()->json(['message' => 'No record found!'], 400);
         }
@@ -3564,11 +3550,10 @@ class ContractReceivableMonitoringCtrl extends Controller
         $header['draft'] = $draft;
         $header['footer_details']['draft'] = $footerremarks;
         $footer_details['draft'] = $footerremarks;
-        $footer_details['draft'] = $footerremarks;
-        $footer_details['print_name'] = '';
+        $footer_details['print_name'] = 'CONTRACT RECEIVABLE MONITORING - EXPANSION';
         $footer_details['covered_period'] = '';
-        // data to be printed
-        // return ['header' => $header, 'areaarray' => $areaarray, 'myarray' => $myarray];
+
+        // return ['areaarray' => $areaarray, 'myarray' => $myarray];
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.CRM.CRMExpn.crm-expn',
@@ -3627,7 +3612,7 @@ class ContractReceivableMonitoringCtrl extends Controller
     {
         [$tEndBal, $tTrivEndBal, $tRunBal, $tRunBalTriv, $tdifflot, $tdiffplan] = $computations;
 
-        if (count($crjcrm) != 0) return [];
+        if (count($crjcrm) <= 0) return [];
         $arr = [];
 
         foreach ($crjcrm as $data) {
@@ -3709,12 +3694,28 @@ class ContractReceivableMonitoringCtrl extends Controller
             ->get();
 
         $arrcrj = $this->getCrmChecker($crj, $brcode, $dates, [$tEndBal, $tTrivEndBal, $tRunBal, $tRunBalTriv, $tdifflot, $tdiffplan]);
-        return $this->getCrmChecker($crm, $brcode, $dates, [$tEndBal, $tTrivEndBal, $tRunBal, $tRunBalTriv, $tdifflot, $tdiffplan]);
+        $arrcrm = $this->getCrmChecker($crm, $brcode, $dates, [$tEndBal, $tTrivEndBal, $tRunBal, $tRunBalTriv, $tdifflot, $tdiffplan]);
 
         $comparison = $this->compareCrmCrj($brcode, $dates);
         if (count($comparison) > 0) return response()->json(["message" => "You may also review the following contract number(s) that are not included in CRM but have a record from the CRJ source:", "reviews" => $comparison], 400);
 
-        return ["arrcrj" => $arrcrj, "arrcrm" => $arrcrm];
+        $data = array_merge($arrcrj, $arrcrm);
+
+        $libraries = new LibrariesCtrl();
+        $branch = $libraries->getBranchDetails($brcode)->BrLoc;
+
+        $header['branch_details'] = $branch;
+        $header['title'] = 'CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER';
+        $header['period_covered'] = 'Period from ' . $dates["from_format"] . " to " . $dates["to_format"];
+        $footer_details['draft'] = "";
+        $footer_details['print_name'] = 'CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER';
+        $footer_details['covered_period'] = 'Period from ' . $dates["from_format"] . " to " . $dates["to_format"];
+
+
+        return Pdf::loadView(
+            'Finance.Gardens.PrintingForms.CRM.CRMPrint4.crm-print-4',
+            ['header' => $header, 'arrsl' => $data, 'footer_details' => $footer_details]
+        )->setPaper('letter', 'landscape')->stream("crm-checker.pdf");
     }
 
     public function crmChecker($request)

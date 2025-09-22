@@ -4,14 +4,6 @@ use App\Http\Controllers\Finance\Gardens\AccountsPayable\RFVCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\ForwardedBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\OutstandingBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting1Ctrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrinting2Ctrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingChildCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiChildCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingEpiMotherCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingExpsnCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJPrintingMotherCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntryCtrl;
@@ -30,37 +22,37 @@ Route::group(
         Route::group(
             ['prefix' => '/petty-cash-voucher'],
             function () {
-                Route::get('/', [PCVController::class, 'index']);
-                Route::get('/brcode-{brcode}/month-{month}/year-{year}', [PCVController::class, 'pcvByBranchMonthYear']);
-                Route::post('/filter-dashboard', [PCVController::class, 'filterDashboard']);
+            Route::get('/', [PCVController::class, 'index']);
+            Route::get('/brcode-{brcode}/month-{month}/year-{year}', [PCVController::class, 'pcvByBranchMonthYear']);
+            Route::post('/filter-dashboard', [PCVController::class, 'filterDashboard']);
 
-                // utilities
-                Route::group(
-                    ['prefix' => '/utilities'],
-                    function () {
-                        Route::get('/employees', [PCVHelperCtrl::class, 'getEmployees']);
-                        Route::get('/cash-accounts', [PCVHelperCtrl::class, 'getCashAccounts']);
-                        Route::get('/coa/company-{company}', [PCVHelperCtrl::class, 'getCOAList']);
-                        Route::get('/other-coa/brcode-{BrCode}', [PCVHelperCtrl::class, 'getOtherDBCOA']);
-                        Route::get('/branches/empid-{empid}', [PCVHelperCtrl::class, 'getIAPSBranches']);
-                        Route::get('/previous-signatory/brcode-{BrCode}', [PCVHelperCtrl::class, 'getPreviousSignatory']);
-                        Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVHelperCtrl::class, 'filterTaxPayers']);
-                        Route::get('/atc/tin-{tin}', [PCVHelperCtrl::class, 'getATC']);
-                        Route::get('/rate/taxcode-{type}/tin-{search}', [PCVHelperCtrl::class, 'getRate']);
-                    }
-                );
+            // utilities
+            Route::group(
+                ['prefix' => '/utilities'],
+                function () {
+                Route::get('/employees', [PCVHelperCtrl::class, 'getEmployees']);
+                Route::get('/cash-accounts', [PCVHelperCtrl::class, 'getCashAccounts']);
+                Route::get('/coa/company-{company}', [PCVHelperCtrl::class, 'getCOAList']);
+                Route::get('/other-coa/brcode-{BrCode}', [PCVHelperCtrl::class, 'getOtherDBCOA']);
+                Route::get('/branches/empid-{empid}', [PCVHelperCtrl::class, 'getIAPSBranches']);
+                Route::get('/previous-signatory/brcode-{BrCode}', [PCVHelperCtrl::class, 'getPreviousSignatory']);
+                Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVHelperCtrl::class, 'filterTaxPayers']);
+                Route::get('/atc/tin-{tin}', [PCVHelperCtrl::class, 'getATC']);
+                Route::get('/rate/taxcode-{type}/tin-{search}', [PCVHelperCtrl::class, 'getRate']);
+            }
+            );
 
-                // transactions
-                Route::group(
-                    ['prefix' => '/transactions'],
-                    function () {
-                        Route::get('/pcv-number/brcode-{BrCode}', [PCVController::class, 'create']);
-                        Route::post('save', [PCVController::class, 'savePCV']);
-                        Route::get('/edit/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'edit']);
-                        Route::patch('/update/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'update']);
-                        Route::post('pre-post1', [PCVController::class, 'prePost1']);
-                        Route::post('post-ho', [PCVController::class, 'postHeadOffice']);
-                        Route::post('post-2', [PCVController::class, 'post2']);
+            // transactions
+            Route::group(
+                ['prefix' => '/transactions'],
+                function () {
+                Route::get('/pcv-number/brcode-{BrCode}', [PCVController::class, 'create']);
+                Route::post('save', [PCVController::class, 'savePCV']);
+                Route::get('/edit/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'edit']);
+                Route::patch('/update/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'update']);
+                Route::post('pre-post1', [PCVController::class, 'prePost1']);
+                Route::post('post-ho', [PCVController::class, 'postHeadOffice']);
+                Route::post('post-2', [PCVController::class, 'post2']);
 
                         // PRINT PCV
                         // ref: PCV_PRINT.PHP
@@ -77,7 +69,10 @@ Route::group(
                         Route::post('/print-3', [PCVController::class, 'print3']);
                     }
                 );
+
             }
+            );
+        }
         );
 
         // dv
@@ -85,15 +80,15 @@ Route::group(
             ['prefix' => '/disbursement-voucher'],
             function () {
 
-                Route::group(
-                    ['prefix' => '/reports'],
-                    function () {
-                        Route::post('/dv-detailed-print', [DVController::class, 'printDetailedDV']);
-                        Route::post('/2307-print', [DVController::class, 'print2307']);
-                        Route::post('/dv-print', [DVController::class, 'printDV']);
-                    }
-                );
-
+            Route::group(
+                ['prefix' => '/reports'],
+                function () {
+                    Route::post('/dv-detailed-print', [DVController::class, 'printDetailedDV']);
+                    Route::post('/2307-print', [DVController::class, 'print2307']);
+                    Route::post('/dv-print', [DVController::class, 'printDV']);
+                }
+            );
+              
                 Route::group(
                     ['prefix' => '/utilities'],
                     function () {
@@ -134,8 +129,8 @@ Route::group(
         Route::group(
             ['prefix' => '/revolving-fund-voucher'],
             function () {
-                Route::get('/rrf-print/{rfv_number}/{branch_code}', [RFVCtrl::class, 'printRFV']);
-            }
+            Route::get('/rrf-print/{rfv_number}/{branch_code}', [RFVCtrl::class, 'printRFV']);
+        }
         );
 
         //
@@ -150,26 +145,26 @@ Route::group(
         Route::group(
             ['prefix' => '/advances-to-oe'],
             function () {
-                Route::get('/advances-ledger-names', [ForwardedBalanceCtrl::class, 'getAdvancesLedgerNameList']);
-                Route::post('/add-transactions', [ForwardedBalanceCtrl::class, 'addAdvances']);
-                Route::post('/add-ledger-names', [ForwardedBalanceCtrl::class, 'addNameToList']);
-                Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'getOutstandingBalance']);
-                Route::patch('/post-balance/{uid}', [ForwardedBalanceCtrl::class, 'postBalance']);
-                Route::patch('/delete-balance/{uid}', [ForwardedBalanceCtrl::class, 'deleteBalance']);
-                Route::patch('/update-advances-details/{uid}', [ForwardedBalanceCtrl::class, 'updateAdvances']);
-                Route::delete('/delete-transaction/{uid}', [ForwardedBalanceCtrl::class, 'deleteTransaction']);
+            Route::get('/advances-ledger-names', [ForwardedBalanceCtrl::class, 'getAdvancesLedgerNameList']);
+            Route::post('/add-transactions', [ForwardedBalanceCtrl::class, 'addAdvances']);
+            Route::post('/add-ledger-names', [ForwardedBalanceCtrl::class, 'addNameToList']);
+            Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'getOutstandingBalance']);
+            Route::patch('/post-balance/{uid}', [ForwardedBalanceCtrl::class, 'postBalance']);
+            Route::patch('/delete-balance/{uid}', [ForwardedBalanceCtrl::class, 'deleteBalance']);
+            Route::patch('/update-advances-details/{uid}', [ForwardedBalanceCtrl::class, 'updateAdvances']);
+            Route::delete('/delete-transaction/{uid}', [ForwardedBalanceCtrl::class, 'deleteTransaction']);
 
-                //printing for AOE
-                Route::group(
-                    ['prefix' => 'printing-forms'],
-                    function () {
-                        Route::get('/working-paper/{brcode}/{acctcode}/{year}/{month}', [WorkingPaperCtrl::class, 'printWorkingPaper']);
-                        Route::get('/outstanding-balance/{brcode}/{acctcode}/{year}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingBalance']);
-                        Route::get('/outstanding-balance-detailed/{empid}/{tin}/{brcode}/{acctcode}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingDetailed']);
-                        Route::get('/forwarded-balance-per-employee/{combined}/{brcode}/{acctcode}/{cutoff}', [ForwardedBalanceCtrl::class, 'printPerEmployeeForwarded']);
-                    }
-                );
+            //printing for AOE
+            Route::group(
+                ['prefix' => 'printing-forms'],
+                function () {
+                Route::get('/working-paper/{brcode}/{acctcode}/{year}/{month}', [WorkingPaperCtrl::class, 'printWorkingPaper']);
+                Route::get('/outstanding-balance/{brcode}/{acctcode}/{year}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingBalance']);
+                Route::get('/outstanding-balance-detailed/{empid}/{tin}/{brcode}/{acctcode}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingDetailed']);
+                Route::get('/forwarded-balance-per-employee/{combined}/{brcode}/{acctcode}/{cutoff}', [ForwardedBalanceCtrl::class, 'printPerEmployeeForwarded']);
             }
+            );
+        }
         );
 
         //sales journal
@@ -177,34 +172,35 @@ Route::group(
             ['prefix' => '/sales-journal'],
             function () {
 
-                //printing
-                Route::group(
-                    ['prefix' => '/print'],
-                    function () {
-                        Route::get('/sjprint/{date_from}/{date_to}/{branch_code}/{userID}', [SJPrintingCtrl::class, 'SJPrint']);
-                        Route::get('/first/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting1Ctrl::class, 'SJPrint']);
-                        Route::get('/second/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'SJPrint']);
-                        // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/thirdM/2023-01-01/2023-12-31/009/1428
-                        Route::get('/thirdM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingMotherCtrl::class, 'SJPrint']);
-                        // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/thirdC/2023-01-01/2023-12-31/009/1428
-                        Route::get('/thirdC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingChildCtrl::class, 'SJPrint']);
-                        // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epiM/2023-01-01/2023-12-31/009/1428
-                        Route::get('/epiM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiMotherCtrl::class, 'SJPrint']);
-                        // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epiC/2023-01-01/2023-12-31/009/1428
-                        Route::get('/epiC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiChildCtrl::class, 'SJPrint']);
-                        // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/expansion/2023-01-01/2023-12-31/009/1428
-                        Route::get('/expansion/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingExpsnCtrl::class, 'SJPrint']);
-
-                        //Unpost
-                        Route::get('/unpost/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJUnpostCtrl::class, 'Unpost']);
-                    }
-                );
-
-                //extraction and posting
-                Route::post('/extract', [SalesJournalCtrl::class, 'getAllData']);
-                Route::post('/post', [SalesJournalCtrl::class, 'postSJ']);
-                Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
+            //printing
+            Route::group(
+                ['prefix' => '/print'],
+                function () {
+                Route::post('/', [SalesJournalCtrl::class, 'print']);
+                // Route::get('/sjprint/{date_from}/{date_to}/{branch_code}/{userID}', [SJPrintingCtrl::class, 'SJPrint']);
+                // Route::get('/first/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting1Ctrl::class, 'SJPrint']);
+                // Route::get('/second/{date_from}/{date_to}/{branch_code}/{UserID}', [SJPrinting2Ctrl::class, 'SJPrint']);
+                // // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/thirdM/2023-01-01/2023-12-31/009/1428
+                // Route::get('/thirdM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingMotherCtrl::class, 'SJPrint']);
+                // // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/thirdC/2023-01-01/2023-12-31/009/1428
+                // Route::get('/thirdC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingChildCtrl::class, 'SJPrint']);
+                // // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epiM/2023-01-01/2023-12-31/009/1428
+                // Route::get('/epiM/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiMotherCtrl::class, 'SJPrint']);
+                // // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/epiC/2023-01-01/2023-12-31/009/1428
+                // Route::get('/epiC/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingEpiChildCtrl::class, 'SJPrint']);
+                // // http://127.0.0.1:8000/api/accounts-receivable/sales-journal/print/expansion/2023-01-01/2023-12-31/009/1428
+                // Route::get('/expansion/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJPrintingExpsnCtrl::class, 'SJPrint']);
+    
+                //Unpost
+                Route::get('/unpost/{dateFrom}/{dateTo}/{branch_code}/{UserID}', [SJUnpostCtrl::class, 'Unpost']);
             }
+            );
+
+            //extraction and posting
+            Route::post('/extract', [SalesJournalCtrl::class, 'getAllData']);
+            Route::post('/post', [SalesJournalCtrl::class, 'postSJ']);
+            Route::post('/unpost', [SalesJournalCtrl::class, 'unpostSj']);
+        }
         );
 
         //official receipt
@@ -212,20 +208,21 @@ Route::group(
             ['prefix' => '/official-receipt'],
             function () {
 
-                //utilities
-                Route::group(
-                    ['prefix' => '/utilities'],
-                    function () {
-                        Route::get('/get-cash-accounts/{company}/{acctcode}', [ORHelperCtrl::class, 'getCashAccounts']);
-                        Route::get('/get-or-series/{brcode}', [ORHelperCtrl::class, 'getORSeries']);
-                        Route::get('/get-coa-list/{BrCode}', [ORHelperCtrl::class, 'getCOAList']);
-                        Route::get('/get-all-series/{EmpId}', [ORHelperCtrl::class, 'getORSeriesOfBranches']);
-                        Route::post('/fetch-or-details', [ORHelperCtrl::class, 'fetchORDetails']);
-                        Route::post('/fetch-reference', [ORHelperCtrl::class, 'fetchReference']);
-                        Route::post('/save-or-series', [ORHelperCtrl::class, 'saveNewOrSeries']);
-                        Route::post('/cancel-or', [ORHelperCtrl::class, 'cancelOR']);
-                    }
-                );
+            //utilities
+            Route::group(
+                ['prefix' => '/utilities'],
+                function () {
+                Route::get('/get-cash-accounts/{company}/{acctcode}', [ORHelperCtrl::class, 'getCashAccounts']);
+                Route::get('/get-or-series/{brcode}', [ORHelperCtrl::class, 'getORSeries']);
+                Route::get('/get-coa-list/{BrCode}', [ORHelperCtrl::class, 'getCOAList']);
+                Route::get('/get-all-series/{EmpId}', [ORHelperCtrl::class, 'getORSeriesOfBranches']);
+                Route::post('/fetch-or-details', [ORHelperCtrl::class, 'fetchORDetails']);
+                Route::post('/fetch-reference', [ORHelperCtrl::class, 'fetchReference']);
+                Route::post('/save-or-series', [ORHelperCtrl::class, 'saveNewOrSeries']);
+                Route::post('/cancel-or', [ORHelperCtrl::class, 'cancelOR']);
+            }
+            );
+
 
                 //transactions
                 Route::group(
@@ -237,14 +234,14 @@ Route::group(
                     }
                 );
 
-                //reports
-                Route::group(
-                    ['prefix' => '/reports'],
-                    function () {
-                        Route::get('/dcr/{start_period}/{end_period}/{BrCode}', [ORController::class, 'generateDCR']);
-                    }
-                );
+            //reports
+            Route::group(
+                ['prefix' => '/reports'],
+                function () {
+                Route::get('/dcr/{start_period}/{end_period}/{BrCode}', [ORController::class, 'generateDCR']);
             }
+            );
+        }
         );
     }
 );
