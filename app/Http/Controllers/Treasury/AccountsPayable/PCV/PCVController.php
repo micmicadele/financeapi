@@ -486,8 +486,8 @@ class PCVController extends Controller
     {
         set_time_limit(0);
 
-        $brcode = $request->BrCode;
-        $pcvnum = $request->pcvNumber;
+        $brcode = $request->brcode;
+        $pcvnum = $request->pcvnumber;
 
         $head = PCVHead::where('brcode', $brcode)
             ->where('pcvnum', $pcvnum)
