@@ -400,4 +400,31 @@ class DVUtilities extends Controller
 
         return $is_existing;
     }
+
+    public function fetchFormData(Request $request)
+    {
+        $validate = $this->validateForm($request, ['brcode' => 'required'], ['brcode.required' => 'Please indicate branch.']);
+
+        if ($validate) {
+            return $validate;
+        }
+
+        //fetch data
+        $data = DVHead::select(
+            'checkedby',
+            'auditedby',
+            'recommendapp',
+            'approvedby',
+        )
+            ->where('brcode', $request->brcode)
+            ->orderBy('dvnumber', 'desc')
+            ->first();
+
+        return response()->json($data ? $data : (object) [
+            'checkedby' => '',
+            'auditedby' => '',
+            'recommendapp' => '',
+            'approvedby' => '',
+        ], 200);
+    }
 }

@@ -92,6 +92,7 @@ Route::group(
                         // util
                         Route::post('/fetch-util-suppliers', [DVUtilities::class, 'getSuppliers']);
                         Route::post('/fetch-var', [DVUtilities::class, 'getVar']);
+                        Route::post('/pre-form', [DVUtilities::class, 'fetchFormData']);
                     }
                 );
 

@@ -206,7 +206,8 @@ class LibrariesCtrl extends Controller
 
     public function getTaxPayers()
     {
-        $data = TaxPayers::where('Individual', '<=', 1)
+        $data = TaxPayers::select('RegName', 'TIN')
+            ->where('Individual', '<=', 1)
             ->where('status', '=', 0)
             ->orderBy('RegName', 'asc')
             ->get();
