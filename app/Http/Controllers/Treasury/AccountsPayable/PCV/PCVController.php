@@ -171,7 +171,7 @@ class PCVController extends Controller
     public function savePCV(Request $request)
     {
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             // get pcv number
             $latest_pcvnum = $this->pcvHelper->getPCVNumber($request->brcode);
@@ -237,11 +237,10 @@ class PCVController extends Controller
                 PCVBody::create($pcv_body);
             }
 
-            DB::commit();
-
+            DB::connection('tfinance')->commit();
             return response()->json(['message' => 'PCV saved successfully'], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Error saving PCV: ' . $e->getMessage()], 500);
         }
     }
@@ -493,7 +492,7 @@ class PCVController extends Controller
             ->first();
 
         if (empty($head)) {
-            return response()->json(['message' => 'PCV not found'], 404);
+            return response()->json(['message' => 'PCV not found'], 400);
         }
 
         $head->branch = $this->libraries->getBranchDetails(trim($brcode));
