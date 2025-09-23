@@ -17,7 +17,6 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-use function Ramsey\Uuid\v1;
 
 class PCVController extends Controller
 {

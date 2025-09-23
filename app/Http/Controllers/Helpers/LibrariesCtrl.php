@@ -14,7 +14,7 @@ use App\Models\Libraries\PIS\LBBranch;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use NumberFormatter;
+
 
 class LibrariesCtrl extends Controller
 {
@@ -135,22 +135,203 @@ class LibrariesCtrl extends Controller
 
         return response()->json($emp_details ? $emp_details : ['cName' => '', 'Positn' => '']);
     }
-    public function convertToWords($number)
+
+
+    function padAMT($amt)
     {
-        $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
-        $words = $formatter->format($number);
+        $BAD = "INVALID AMOUNT:'$amt'";
+        $amt = rtrim($amt);
 
-        $words = strtolower($words);
-        $parts = explode(' ', $words);
-
-        if (count($parts) > 2) {
-            array_splice($parts, -1, 0, 'and');
+        if (strrpos($amt, ' ') or strrpos($amt, ',')) {
+            echo "Invalid amount: '$amt'<br>";
+            exit();
         }
 
-        $final = ucwords(implode(' ', $parts));
+        $rm_len = strlen($amt);
+        if ($rm_len == 0) {
+            return '0.00';
+        }
 
-        return $final;
+        // Check for invalid characters in $amt
+        $dot = 0;
+        for ($i = 0; $i < $rm_len; $i++) {
+            if (!(strrpos($amt, '-') == 0 or $amt[$i] == '.' or $amt[$i] >= 0 and $amt[$i] <= 9)) {
+                return $BAD;
+            }
+            if ($amt[$i] == '.') {
+                $dot++;
+            }
+        }
+
+        if ($dot > 1) {
+            return $BAD;
+        }
+
+        // Pad with zeros as necessary: .1 => 0.10 etc..
+        $copy = $amt;
+        $left = strtok($copy, '.');
+        $right = strtok('.');
+
+        // Handle inputs like ".10" and "10."
+        if (($pos = strrpos($copy, '.')) and !$pos) {
+            if (!$right) {
+                $right = $left;
+            }
+            if (!$left) {
+                $left = $right;
+            }
+        }
+
+        // d( "left + right : $left + $right<br>");
+        $lenr = strlen($right);
+        $lenl = strlen($left);
+
+        if ($lenr > 2) {
+            return $BAD;
+        }
+        if ($lenl == 0) {
+            $left = '0';
+        }
+        if ($lenr == 0) {
+            $right = '00';
+        }
+        if ($lenr == 1) {
+            $right .= '0';
+        }
+        if ($amt[0] == '.') {
+            $amt = '0' . $amt;
+        } else {
+            $amt = $left . '.' . $right;
+        }
+        $pos_dot = strrpos($amt, '.');
+
+        // if $amt = 34201.00:
+        $dotdd = substr($amt, $pos_dot); // .00 and
+        $no_commas = substr($amt, 0, $pos_dot); // 34201
+        $with_commas = '';
+        $pos = strlen($no_commas);
+        $cdigit = 0; // count digit
+
+        if ($pos > 3) {
+            while ($pos > 0) {
+                $pos--;
+                $cdigit++;
+                if ($cdigit == 3 and $pos) {
+                    $cdigit = 0;
+                    $with_commas = ',' . substr($no_commas, $pos, 3) . $with_commas;
+                }
+            }
+            $with_commas = $with_commas . $dotdd;
+            if ($cdigit) {
+                $with_commas = substr($amt, 0, $cdigit) . $with_commas;
+            }
+        } else {
+            $with_commas = $no_commas . $dotdd;
+        }
+        return $with_commas;
     }
+
+    // Accepts 3-character length string amount and convert it
+    private function words($amount, $order = '', $and = '')
+    {
+        $word = '';
+        $N1 = (array) ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
+        $N2 = (array) ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
+        $Nt = (array) [
+            'TEN',
+            'ELEVEN',
+            'TWELVE',
+            'THIRTEEN',
+            'FOURTEEN',
+            'FIFTEEN',
+            'SIXTEEN',
+            'SEVENTEEN',
+            'EIGHTEEN',
+            'NINETEEN',
+        ];
+
+        if (strlen($amount) != 3) {
+            $amount = str_pad($amount, 3, '0', STR_PAD_LEFT);
+        }
+        $a = $amount[0];
+        $b = $amount[1];
+        $c = $amount[2];
+
+        if ($a != 0) {
+            $word .= $N1[$a] . ' HUNDRED';
+        }
+
+        if ($and and ($b or $c)) {
+            $word .= $word ? ' ' : '';
+            $word .= 'AND';
+        }
+
+        if ($b > 1) {
+            $word .= ($word ? ' ' : '') . $N2[$b];
+            $word .= ($word ? ' ' : '') . $N1[$c];
+        } elseif ($b == 1) {
+            $word .= ($word ? ' ' : '') . $Nt[$c];
+        } elseif ($b == 0) {
+            if ($c != 0) {
+                $word .= ($word ? ' ' : '') . $N1[$c];
+            }
+        }
+        return $word . ($word ? $order : '');
+    }
+
+    private function convertToWords($amount)
+    {
+        $part = '';
+        $CENTS = '';
+
+        $POWER = (array) ['', 'THOUSAND', 'MILLION', 'BILLION'];
+
+        // $amount should be the amount, with no commas
+        $withcomma = padAMT($amount);
+
+        // $withcomma must look like 3,204.00, padAMT() must ensure this.
+        $len = strlen($withcomma);
+        assert($len);
+
+        // 999,999,999,999.00 max: BILLION (18)
+        // 999,999,999.00 max: MILLION (14)
+
+        if ($len > 18) {
+            return $withcomma;
+        }
+
+        $c = 0;
+        for ($i = 0; $i < $len; $i++) {
+            if ($withcomma[$i] == ',' or $withcomma[$i] == '.') {
+                $c++;
+            }
+        }
+
+        $triples_count = $c - 1;
+        $comma = strtok($withcomma, '.');
+        $cent = strtok('.');
+        $triples = strtok($comma, ',');
+
+        while ($triples) {
+            $c--;
+            if ($c == 0 and $cent == '00' and $len > 5) {
+                // len > strlen('23.00')
+                $part = $part . words($triples, ' ' . $POWER[$c] . '', 'AND');
+            } else {
+                $part = $part . words($triples, ' ' . $POWER[$c] . ' ');
+            }
+            $triples = strtok(',');
+        }
+
+        $part = rtrim($part);
+        $part = ucwords(strtolower($part));
+        if ($CENTS = words($cent)) {
+            return $part .= ($part ? ' Pesos and ' : '') . number_format($cent) . '/100';
+        } else {
+            return $part .= $part ? ' Pesos' : '';
+        }
+    }
+
 
     public function getEmployeeBranch($needle)
     {
