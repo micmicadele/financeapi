@@ -74,8 +74,6 @@ class RFVController extends Controller
             'chknumber' => 'required|string',
             'chkdate' => 'required|date',
             'total' => 'required|numeric',
-            'chkbookcode' => 'required|string',
-            'chkbookname' => 'required|string',
             'bankname' => 'required|string',
             'preparedby' => 'required|string',
             'checkedby' => 'required|string',
@@ -84,8 +82,6 @@ class RFVController extends Controller
             'Accounts' => 'required|array|min:1',
             'Accounts.*.acctcode' => 'required|string',
             'Accounts.*.acctname' => 'required|string',
-            'Accounts.*.paidto' => 'required|string',
-            'Accounts.*.particulars' => 'required|string',
         ]);
 
         $brcode = $request->brcode;
