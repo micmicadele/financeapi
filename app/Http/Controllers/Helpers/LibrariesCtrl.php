@@ -137,7 +137,7 @@ class LibrariesCtrl extends Controller
     }
 
 
-    function padAMT($amt)
+    public function padAMT($amt)
     {
         $BAD = "INVALID AMOUNT:'$amt'";
         $amt = rtrim($amt);
@@ -232,7 +232,7 @@ class LibrariesCtrl extends Controller
     }
 
     // Accepts 3-character length string amount and convert it
-    private function words($amount, $order = '', $and = '')
+    public function words($amount, $order = '', $and = '')
     {
         $word = '';
         $N1 = (array) ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
@@ -279,7 +279,7 @@ class LibrariesCtrl extends Controller
         return $word . ($word ? $order : '');
     }
 
-    private function convertToWords($amount)
+    public function convertToWords($amount)
     {
         $part = '';
         $CENTS = '';
