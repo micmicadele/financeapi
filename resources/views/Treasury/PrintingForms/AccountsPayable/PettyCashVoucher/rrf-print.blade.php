@@ -37,7 +37,7 @@
     $counter = 0;
     $total_debit = 0;
     $total_credit = 0;
-    $logo = 'eg_logo.png';
+    $logo = 'eg.png';
 
     if (trim($header['branch_details']->company) == 'VENTURES') {
         $logo = 'batven.png';
@@ -60,7 +60,7 @@
         ])
 
         <table
-            style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:22mm; border-collapse: collapse;">
+            style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:30mm; border-collapse: collapse;">
             <style>
                 .cell-padding {
                     padding-left: 6px;
@@ -166,17 +166,17 @@
 
         </header>
 
-        <table border=1 style="position:relative; font-size:12px; top:65px;">
+        <table border=1 style="position:relative; font-size:11px; top:65px;">
             <tr style="background-color:#9E9E9E; color:#000; font-size:12px; font-weight:800; text-align:center;">
                 <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
-                <td width="150" style="padding: 0 10px">ACCOUNT NAME</td>
+                <td width="200" style="padding: 0 10px">ACCOUNT NAME</td>
                 <td width="50" style="padding: 0 10px">DEBIT</td>
                 <td width="50" style="padding: 0 10px">CREDIT</td>
             </tr>
         </table>
 
         {{-- SUMMARY --}}
-        <table border=1 style="position:relative; font-size:12px; top:65px;">
+        <table border=1 style="position:relative; font-size:11px; top:65px;">
             @php
                 $sum_debit = 0;
                 $sum_credit = 0;
@@ -192,7 +192,7 @@
 
                 <tr>
                     <td width="80" style="padding: 0 10px" align="left">{{ $item['acctcode'] }}</td>
-                    <td width="150" style="padding: 0 10px" align="left">{{ $item['acctname'] }}</td>
+                    <td width="200" style="padding: 0 10px" align="left">{{ $item['acctname'] }}</td>
                     <td width="50" style="padding: 0 10px" align="right">
                         {{ number_format($item['debit'], 2) }}
                     </td>

@@ -10,6 +10,7 @@ use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
+use App\Models\Treasury\PCVRRF;
 use App\Models\Treasury\PCVBody;
 use App\Models\Treasury\PCVHead;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -484,8 +485,8 @@ class PCVController extends Controller
     {
         set_time_limit(0);
 
-        $brcode = $request->BrCode;
-        $pcvnum = $request->pcvNumber;
+        $brcode = $request->brcode;
+        $pcvnum = $request->pcvnumber;
 
         $head = PCVHead::where('brcode', $brcode)
             ->where('pcvnum', $pcvnum)
@@ -533,8 +534,7 @@ class PCVController extends Controller
                 ->whereIn('pcvnum', $pcvnums)
                 ->update(['rrfnum' => $rrfnumber]);
 
-            DB::table('TFINANCE.dbo.tpcvrrf')
-                ->where('brcode', $request->brcode)
+            PCVRRF::where('brcode', $request->brcode)
                 ->where('rrfnumber', $prevrrf_details->rrfnum)
                 ->delete();
 
@@ -542,30 +542,20 @@ class PCVController extends Controller
                 ->whereIn('pcvnum', $request->pcvnumbers)
                 ->update(['rrfnum' => $rrfnumber]);
 
-            if ($request->EmpId != "354" && $request->EmpId != "1222") {
-                DB::table('TFINANCE.dbo.tpcvrrf')
-                    ->insert([
-                        'brcode'     => $request->brcode,
-                        'rrfnumber'  => $rrfnumber,
-                        'preparedby' => $signatories['preparedBy']['name'],
-                        'checkedby'  => $signatories['checkedBy']['name'],
-                        'notedby'    => $signatories['notedBy']['name'],
-                    ]);
-            } else {
-                DB::table('TFINANCE.dbo.tpcvrrf')
-                    ->insert([
-                        'brcode'     => $request->brcode,
-                        'rrfnumber'  => $rrfnumber,
-                        'preparedby' => $signatories['preparedBy']['name'],
-                        'checkedby'  => $signatories['checkedBy']['name'],
-                        'notedby'    => $signatories['notedBy']['name'],
-                        'remarks'    => '',
-                    ]);
-            }
+            PCVRRF::create([
+                'brcode'     => $request->brcode,
+                'rrfnumber'  => $rrfnumber,
+                'preparedby' => $signatories['preparedBy']['name'],
+                'checkedby'  => $signatories['checkedBy']['name'],
+                'notedby'    => $signatories['notedBy']['name'],
+            ]);
 
             DB::commit();
 
-            return response()->json(['message' => 'PCV(s) posted successfully']);
+            return response()->json([
+                'temp_rrfnumber' => $rrfnumber,
+                'message' => 'Petty Cash Voucher(s) posted successfully'
+            ], 200);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['message' => 'Error processing request: ' . $e->getMessage()], 500);
@@ -577,131 +567,130 @@ class PCVController extends Controller
     {
         set_time_limit(0);
 
-        $brcode = $request->BrCode;
-        $empid = $request->EmpId;
-        $pcvnumbers = $request->pcvnumbers;
-        $temp_rrfnumber = $request->temp_rrfnumber;
+        try {
+            $brcode = $request->brcode;
+            $empid = $request->EmpId;
+            $pcvnumbers = $request->pcvnumbers;
+            $temp_rrfnumber = $request->temp_rrfnumber;
 
-        $rrfnumber = DB::table('TFINANCE.dbo.tpcvrrf')
-            ->where('rrfnumber', $temp_rrfnumber)
-            ->where('brcode', $brcode)
-            ->orderBy('rrfnumber', 'DESC')
-            ->first()->rrfnumber;
+            $rrf_row = PCVRRF::where('rrfnumber', $temp_rrfnumber)
+                ->where('brcode', $brcode)
+                ->first();
 
-        if (!$rrfnumber) {
-            return response()->json(['message' => 'RRF Number mismatch. Please try posting again.'], 400);
-        }
-
-        $pcvnums = is_array($pcvnumbers) ? $pcvnumbers : explode(',', $pcvnumbers);
-        $pcvfile = "rrfno_" . $rrfnumber . "_" . $brcode . ".pdf";
-
-        $head = (object) [];
-
-        $signatories = $this->pcvHelper->getRRFSignatories($brcode, $empid);
-
-        $branch_details = $this->libraries->getBranchDetails(trim($brcode));
-
-        $head->rrfnum = $rrfnumber;
-        $head->company = $branch_details->Company;
-        $head->branch = $branch_details;
-        $head->logo_size = $branch_details ? trim($branch_details->logo_size) : "";
-        $mydb = $branch_details ? strtoupper(trim($branch_details->mydb)) : "";
-
-        $rows = 0;
-
-        for ($i = 0; $i < count($pcvnums); $i++) {
-
-            if ($pcvnums[$i] == "") {
-                continue;
+            if (!$rrf_row) {
+                return response()->json(['message' => 'RRF number not found.'], 404);
             }
 
-            $rows += 1;
-            $pcvnum = intval($pcvnums[$i]);
+            $rrfnumber = $rrf_row->rrfnumber;
 
-            $pcv_head = PCVHead::selectRaw('
+            $pcvnums = is_array($pcvnumbers) ? $pcvnumbers : explode(',', $pcvnumbers);
+            $pcvfile = "rrfno_{$temp_rrfnumber}_{$brcode}.pdf";
+
+            $head = (object) [];
+
+            $signatories = $this->pcvHelper->getRRFSignatories($brcode, $empid);
+
+            $branch_details = $this->libraries->getBranchDetails(trim($brcode));
+            $head->rrfnum = $rrfnumber;
+            $head->company = $branch_details->Company;
+            $head->branch = $branch_details;
+            $head->logo_size = $branch_details ? trim($branch_details->logo_size) : "";
+            $mydb = $branch_details ? strtoupper(trim($branch_details->mydb)) : "";
+
+            $rows = 0;
+
+            for ($i = 0; $i < count($pcvnums); $i++) {
+
+                if ($pcvnums[$i] == "") {
+                    continue;
+                }
+
+                $rows += 1;
+                $pcvnum = intval($pcvnums[$i]);
+
+                $pcv_head = PCVHead::selectRaw('
                     pcvnum,
                     pcvamount,
                     RTRIM(payee) as payee,
                     RTRIM(particular) as particular
                 ')
-                ->where('brcode', $brcode)
-                ->where('pcvnum', $pcvnum)
-                ->first();
-
-            if (!empty($pcv_head)) {
-                $pcvamt = round(floatval($pcv_head->pcvamount), 2);
-                $payee1 = explode("|", trim($pcv_head->payee));
-                $payee = $payee1[0];
-                $particular = trim($pcv_head->particular);
-                $posbracket = stripos($payee, "[");
-
-                if ($posbracket > 0) {
-                    $payee = substr($payee, 0, $posbracket);
-                }
-
-                $pcv_head->pcvamount = $pcvamt;
-                $pcv_head->particular = $particular;
-                $pcv_head->payee = $payee;
-
-                $pcv_head->details = PCVBody::select(
-                    'acctcode',
-                    DB::raw('SUM(credit) as credit'),
-                    DB::raw('SUM(debit) as debit'),
-                    DB::raw('SUM(debit) + SUM(credit) as total')
-                )
                     ->where('brcode', $brcode)
                     ->where('pcvnum', $pcvnum)
-                    ->groupBy('acctcode')
-                    ->get();
+                    ->first();
 
-                foreach ($pcv_head->details as $codes) {
-                    $acctcode = trim($codes->acctcode);
+                if (!empty($pcv_head)) {
+                    $pcvamt = round(floatval($pcv_head->pcvamount), 2);
+                    $payee1 = explode("|", trim($pcv_head->payee));
+                    $payee = $payee1[0];
+                    $particular = trim($pcv_head->particular);
+                    $posbracket = stripos($payee, "[");
 
-                    $account_codes[$codes->acctcode][] = (object) [
-                        'credit' => $codes->credit,
-                        'debit' => $codes->debit,
-                    ];
+                    if ($posbracket > 0) {
+                        $payee = substr($payee, 0, $posbracket);
+                    }
+
+                    $pcv_head->pcvamount = $pcvamt;
+                    $pcv_head->particular = $particular;
+                    $pcv_head->payee = $payee;
+
+                    $pcv_head->details = PCVBody::select(
+                        'acctcode',
+                        DB::raw('SUM(credit) as credit'),
+                        DB::raw('SUM(debit) as debit'),
+                        DB::raw('SUM(debit) + SUM(credit) as total')
+                    )
+                        ->where('brcode', $brcode)
+                        ->where('pcvnum', $pcvnum)
+                        ->groupBy('acctcode')
+                        ->get();
+
+                    foreach ($pcv_head->details as $codes) {
+                        $acctcode = trim($codes->acctcode);
+
+                        $account_codes[$codes->acctcode][] = (object) [
+                            'credit' => $codes->credit,
+                            'debit' => $codes->debit,
+                        ];
+                    }
+
+                    $body[] = $pcv_head;
                 }
-
-                $body[] = $pcv_head;
             }
-        }
 
+            $sumbody = [];
 
-        // SUMMARY
-        $totaldebit = 0;
-        $totalcredit = 0;
-        $sumbody = [];
+            foreach ($account_codes as $key => $data) {
+                $acctcode = trim($key);
 
-        foreach ($account_codes as $key => $accounts) {
-            $acctcode = trim($key);
-
-            $tCashAcct = DB::table('TFINANCE.dbo.tCashAccts')
-                ->where('acctcode', $acctcode)
-                ->where('brcode', $brcode)
-                ->first();
-
-            if (empty($tCashAcct)) {
-                $acctname = DB::table("$mydb.dbo.lbCoA")
+                $tCashAcct = DB::table('TFINANCE.dbo.tCashAccts')
                     ->where('acctcode', $acctcode)
-                    ->value('acctname');
-                $acctname = !$acctname ? "NOT DEFINED" : trim($acctname);
+                    ->where('brcode', $brcode)
+                    ->first();
 
-                $this->pcvHelper->getPCVBodyTotal('pcv', $brcode, $pcvnums, $acctcode, $acctname, $sumbody);
+                if (empty($tCashAcct)) {
+                    $acctname = DB::table("$mydb.dbo.lbCoA")
+                        ->where('acctcode', $acctcode)
+                        ->value('acctname');
+                    $acctname = !$acctname ? "NOT DEFINED" : trim($acctname);
+
+                    $this->pcvHelper->getPCVBodyTotal('pcv', $brcode, $pcvnums, $acctcode, $acctname, $sumbody);
+                }
             }
+
+            $pdf = Pdf::loadView(
+                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pre-post',
+                [
+                    'header' => $head,
+                    'body' => $body,
+                    'final' => $sumbody,
+                    'signatories' => $signatories,
+                ]
+            )->setPaper('letter', 'landscape');
+
+            return $pdf->stream($pcvfile);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Error generating PDF: ' . $e->getMessage()], 500);
         }
-
-        $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pre-post',
-            [
-                'header' => $head,
-                'body' => $body,
-                'final' => $sumbody,
-                'signatories' => $signatories,
-            ]
-        )->setPaper('letter', 'landscape');
-
-        return $pdf->stream($pcvfile);
     }
 
     // OLD PRE PRINT
@@ -709,8 +698,7 @@ class PCVController extends Controller
     {
         set_time_limit(0);
 
-        $rrfnumber = DB::table('TFINANCE.dbo.tpcvrrf')
-            ->where('rrfnumber', 'LIKE',   $empid . '%')
+        $rrfnumber = PCVRRF::where('rrfnumber', 'LIKE',   $empid . '%')
             ->where('brcode', $brcode)
             ->orderBy('rrfnumber', 'DESC')
             ->first()->rrfnumber;
@@ -963,8 +951,7 @@ class PCVController extends Controller
                     'rrfnum'  => $rrfnumber,
                 ]);
 
-            DB::table('TFINANCE.dbo.tpcvrrf')
-                ->where('brcode', $brcode)
+            PCVRRF::where('brcode', $brcode)
                 ->where('rrfnumber', $rrfnumber)
                 ->where('remarks', 'HO')
                 ->update(['rrfnumber' => $rrfnumber]);
@@ -1313,8 +1300,7 @@ class PCVController extends Controller
                 ]);
 
             // RRF history
-            DB::table('TFINANCE.dbo.tpcvrrf')
-                ->where('brcode', $brcode)
+            PCVRRF::where('brcode', $brcode)
                 ->where('rrfnumber', $tmprrfnumber)
                 ->update(['rrfnumber' => $rrfnumber]);
 
