@@ -361,14 +361,14 @@ class PCVHelperCtrl extends Controller
             ->first();
 
         if (!$taxpayer_detail) {
-            return response("Taxpayer not found", 404);
+            return response()->json(['message' => "Taxpayer not found"], 404);
         }
 
         $existing_codes = $taxpayer_detail->atc_code;
         $new_atccode = '';
 
         if ($existing_codes && strpos($existing_codes, $atc) !== false) {
-            return response($rate, 200);
+            return response()->json(round(floatval($rate), 2), 200);
         }
 
         if ($existing_codes) {
@@ -385,10 +385,10 @@ class PCVHelperCtrl extends Controller
 
             DB::commit();
 
-            return response("ATC code updated successfully. Rate: $rate", 200);
+            return response()->json(['message' => "ATC code updated successfully. Rate: $rate"], 200);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response("error~" . $e->getCode() . "-" . $e->getMessage(), 500);
+            return response()->json(['message' => $e->getMessage()], 500);
         }
     }
 
