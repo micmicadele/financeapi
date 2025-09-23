@@ -287,7 +287,7 @@ class LibrariesCtrl extends Controller
         $POWER = (array) ['', 'THOUSAND', 'MILLION', 'BILLION'];
 
         // $amount should be the amount, with no commas
-        $withcomma = padAMT($amount);
+        $withcomma = $this->padAMT($amount);
 
         // $withcomma must look like 3,204.00, padAMT() must ensure this.
         $len = strlen($withcomma);
@@ -316,16 +316,16 @@ class LibrariesCtrl extends Controller
             $c--;
             if ($c == 0 and $cent == '00' and $len > 5) {
                 // len > strlen('23.00')
-                $part = $part . words($triples, ' ' . $POWER[$c] . '', 'AND');
+                $part = $part . $this->words($triples, ' ' . $POWER[$c] . '', 'AND');
             } else {
-                $part = $part . words($triples, ' ' . $POWER[$c] . ' ');
+                $part = $part . $this->words($triples, ' ' . $POWER[$c] . ' ');
             }
             $triples = strtok(',');
         }
 
         $part = rtrim($part);
         $part = ucwords(strtolower($part));
-        if ($CENTS = words($cent)) {
+        if ($CENTS = $this->words($cent)) {
             return $part .= ($part ? ' Pesos and ' : '') . number_format($cent) . '/100';
         } else {
             return $part .= $part ? ' Pesos' : '';
