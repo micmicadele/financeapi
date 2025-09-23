@@ -55,4 +55,19 @@ class DateHelperCtrl extends Controller
             ':PM'
         ], '', $date);
     }
+
+    public function getDates($from, $to)
+    {
+        $date_from = Carbon::parse($from)->format("m/d/Y");
+        $date_to = Carbon::parse($to)->format("m/d/Y");
+        $nextmonth = Carbon::parse($to)->addDay()->format("m/d/Y");
+        $nextmonth1 = Carbon::parse($to)->addDay()->format("m/t/Y");
+        $last_month = Carbon::parse($from)->subMonth()->format("m/d/Y");
+        $curr_month = Carbon::parse($from)->format("n");
+        $curr_year = Carbon::parse($from)->format("Y");
+        $prev_year = Carbon::parse($from)->subYear()->format("Y");
+        $bookdate = Carbon::parse($from)->format("m/t/Y");
+
+        return ["date_from" => $date_from, "date_to" => $date_to, "last_month" => $last_month, "nextmonth" => $nextmonth, "nextmonth1" => $nextmonth1, "curr_month" => $curr_month, "curr_year" => $curr_year, "prev_year" => $prev_year, "bookdate" => $bookdate];
+    }
 }
