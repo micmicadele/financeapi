@@ -675,7 +675,7 @@ class RFVController extends Controller
         foreach ($get_all_rfv as $rfDetails) {
             $rfvNumber = $rfDetails->rfvnum;
 
-            $rfDetails->amountStr = $libraries->convertToWords($rfDetails->rfvamount) . ' Pesos';
+            $rfDetails->amountStr = $libraries->convertToWords($rfDetails->rfvamount);
 
             ///Update To Revolving Fund
             RFVBody::select('acctcode', 'acctname')

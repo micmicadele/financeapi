@@ -51,7 +51,7 @@
 
             <table style="font-size:12px; text-align:center;">
                 @php
-                    $logo = 'eg_logo.png';
+                    $logo = 'eg.png';
                     if (trim($header->company) == 'VENTURES') {
                         $logo = 'batven.png';
                     } elseif (trim($header->company) == 'CREMATORY') {
@@ -68,7 +68,7 @@
                     <td colspan="6">
                         <table style="font-size: 14px; width: 100%;">
                             <td style="text-align: left; vertical-align: top; width: 70%;">
-                                <img src="{{ $logo }}" width="250" height="60" />
+                                <img src="{{ $logo }}" width="60" height="60" />
                                 <div style="font-weight: bold; text-transform: uppercase;">
                                     REPLENISHMENT OF PETTY CASH FUND
                                 </div>
