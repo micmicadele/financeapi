@@ -207,11 +207,9 @@ class CRJprinting1Ctrl extends Controller
             ->distinct()
             ->get();
 
-        // return $rsiba;
-
-        // if ($rsiba->count() <= 0) {
-        //     return response()->json(['message' => 'No record found!'], 400);
-        // }
+        if (count($rsiba) <= 0) {
+            return response('No record found!', 404);
+        }
 
         $bookcode = $rsiba[0]["bookcode"];
 
@@ -248,11 +246,12 @@ class CRJprinting1Ctrl extends Controller
             $detailint = 0;
             $detaildr = 0;
             $detailcr = 0;
+
             //-- Loop through CRJ Data
             foreach ($rs as $row) {
                 $orsource = $row["orsource"];
                 $ornumber = $row["ornumber"];
-                $payee = str_replace("`", "'", ucwords((strtolower(trim($row["payee"])))));
+                $payee = str_replace("`", "'", ucwords(strtolower(trim($row["payee"]))));
                 $headuid = $row["uid"];
 
                 $orstatus = $row["orstatus"];
@@ -305,11 +304,11 @@ class CRJprinting1Ctrl extends Controller
                     //  AND headuid=$headuid AND paytype<>'reserve'";
                     // $rs2 = $dbcon->execute($sql);
                     $rs2 = CRJLot::select('paytype', 'principal', 'interest', 'vat')
-                        ->where('brcode', $brcode)
+                        ->where('paytype', '<>', 'reserve')
                         ->where('orsource', $orsource)
                         ->where('ornumber', $ornumber)
                         ->where('headuid', $headuid)
-                        ->where('paytype', '<>', 'reserve')
+                        ->where('brcode', $brcode)
                         ->get();
 
                     if (count($rs2) > 0) {
@@ -360,7 +359,27 @@ class CRJprinting1Ctrl extends Controller
                         }
                     }
                 }
-                $crjdata[] = array("brcode" => $brcode, "orsrc" => $orsource, "ordate" => $ordate, "ornum" => $ornumber, "contnum" => $contnumber, "payee" => $payee, "amount" => $amount, "paytype" => $coltype, "principal" => $principal, "interest" => $interest, "acctcode" => $acctcode, "debit" => $debit, "credit" => $credit, "uid" => $headuid, "orstatus" => $orstatus, "intvat" => $intvat, "sunvat" => $sunvat, "cntype" => $cntype);
+
+                $crjdata[] = array(
+                    "brcode"    => $brcode,
+                    "orsrc"     => $orsource,
+                    "ordate"    => $ordate,
+                    "ornum"     => $ornumber,
+                    "contnum"   => $contnumber,
+                    "payee"     => $payee,
+                    "amount"    => $amount,
+                    "paytype"   => $coltype,
+                    "principal" => $principal,
+                    "interest"  => $interest,
+                    "acctcode"  => $acctcode,
+                    "debit"     => $debit,
+                    "credit"    => $credit,
+                    "uid"       => $headuid,
+                    "orstatus"  => $orstatus,
+                    "intvat"    => $intvat,
+                    "sunvat"    => $sunvat,
+                    "cntype"    => $cntype
+                );
             }
 
             // return $crjdata;
@@ -627,12 +646,12 @@ class CRJprinting1Ctrl extends Controller
         $rem = 'no value neeed review';
         // ! Delete record in database
         // -- JV #1 = Realization of GPR
-        // CRJjvEntry::where('brcode')
-        //     ->where('bookcode', '<>', $brcode)
-        //     ->where('expansion', 0)
-        //     ->where('date1', $date1)
-        //     ->where('date2', $date2)
-        //     ->delete();
+        CRJjvEntry::where('brcode', $brcode)
+            ->where('bookcode', '<>', $brcode)
+            ->where('expansion', 0)
+            ->where('date1', $date1)
+            ->where('date2', $date2)
+            ->delete();
 
         $jvno1 = $jvno . "-01";
         $head = ['jv_no' => $jvno1];
@@ -659,32 +678,32 @@ class CRJprinting1Ctrl extends Controller
         ];
 
         // ! Create data in database
-        // if ($totalgprlot > 0) {
-        //     $data['acctcode'] = '200 400-01';
-        //     $data['acctname'] = 'UNREALIZED GROSS PROFIT LOT';
-        //     $data['debit'] = $totalgprlot;
-        //     CRJjvEntry::create($data);
-        // }
-        // if ($totalgprplan > 0) {
-        //     $data['acctcode'] = '200 400-02';
-        //     $data['acctname'] = 'UNREALIZED GROSS PROFIT PLAN';
-        //     $data['debit'] = $totalgprplan;
-        //     CRJjvEntry::create($data);
-        // }
-        // if ($totalgprlot > 0 || $totalgprplan > 0) {
-        //     if ($totalgprlot > 0) {
-        //         $data['acctcode'] = '400 100-09';
-        //         $data['acctname'] = 'REALIZED GROSS PROFIT - LOT';
-        //         $data['credit'] = $totalgprlot;
-        //         CRJjvEntry::create($data);
-        //     }
-        //     if ($totalgprplan > 0) {
-        //         $data['acctcode'] = '400 100-11';
-        //         $data['acctname'] = 'REALIZED GROSS PROFIT - PLAN';
-        //         $data['credit'] = $totalgprplan;
-        //         CRJjvEntry::create($data);
-        //     }
-        // }
+        if ($totalgprlot > 0) {
+            $data['acctcode'] = '200 400-01';
+            $data['acctname'] = 'UNREALIZED GROSS PROFIT LOT';
+            $data['debit'] = $totalgprlot;
+            CRJjvEntry::create($data);
+        }
+        if ($totalgprplan > 0) {
+            $data['acctcode'] = '200 400-02';
+            $data['acctname'] = 'UNREALIZED GROSS PROFIT PLAN';
+            $data['debit'] = $totalgprplan;
+            CRJjvEntry::create($data);
+        }
+        if ($totalgprlot > 0 || $totalgprplan > 0) {
+            if ($totalgprlot > 0) {
+                $data['acctcode'] = '400 100-09';
+                $data['acctname'] = 'REALIZED GROSS PROFIT - LOT';
+                $data['credit'] = $totalgprlot;
+                CRJjvEntry::create($data);
+            }
+            if ($totalgprplan > 0) {
+                $data['acctcode'] = '400 100-11';
+                $data['acctname'] = 'REALIZED GROSS PROFIT - PLAN';
+                $data['credit'] = $totalgprplan;
+                CRJjvEntry::create($data);
+            }
+        }
 
         //-- JV #3 = Adjustment on rebates and discounts
         $jvno1 = $jvno . "-03";
@@ -700,37 +719,37 @@ class CRJprinting1Ctrl extends Controller
         $myarray['JV']['03']['BODY'] = $body;
 
         // ! Create data in database
-        // $data['jv_no'] = $jvno1;
-        // if ($totaloutput > 0 || $totaldiscount > 0) {
-        //     if ($total_ugp_lot > 0) {
-        //         $data['acctcode'] = '200 400-01';
-        //         $data['acctname'] = 'UNREALIZED GROSS PROFIT LOT';
-        //         $data['debit'] = $total_ugp_lot;
-        //         $data['remarks'] = $total_vat_disc;
-        //         CRJjvEntry::create($data);
-        //     }
-        //     if ($total_ugp_plan > 0) {
-        //         $data['acctcode'] = '200 400-02';
-        //         $data['acctname'] = 'UNREALIZED GROSS PROFIT PLAN';
-        //         $data['debit'] = $total_ugp_plan;
-        //         $data['remarks'] = $total_vat_disc;
-        //         CRJjvEntry::create($data);
-        //     }
-        // }
-        // if ($totaldiscount > 0) {
-        //     $data['acctcode'] = '502 210';
-        //     $data['acctname'] = 'REBATES AND DISCOUNTS';
-        //     $data['credit'] = $totaldiscount + $total_vat_disc;
-        //     $data['remarks'] = $rem;
-        //     CRJjvEntry::create($data);
-        // }
-        // if ($totaloutput > 0) {
-        //     $data['acctcode'] = '200 500-01';
-        //     $data['acctname'] = 'EVAT - OUTPUT TAX';
-        //     $data['credit'] = $totaloutput;
-        //     $data['remarks'] = $rem;
-        //     CRJjvEntry::create($data);
-        // }
+        $data['jv_no'] = $jvno1;
+        if ($totaloutput > 0 || $totaldiscount > 0) {
+            if ($total_ugp_lot > 0) {
+                $data['acctcode'] = '200 400-01';
+                $data['acctname'] = 'UNREALIZED GROSS PROFIT LOT';
+                $data['debit'] = $total_ugp_lot;
+                $data['remarks'] = $total_vat_disc;
+                CRJjvEntry::create($data);
+            }
+            if ($total_ugp_plan > 0) {
+                $data['acctcode'] = '200 400-02';
+                $data['acctname'] = 'UNREALIZED GROSS PROFIT PLAN';
+                $data['debit'] = $total_ugp_plan;
+                $data['remarks'] = $total_vat_disc;
+                CRJjvEntry::create($data);
+            }
+        }
+        if ($totaldiscount > 0) {
+            $data['acctcode'] = '502 210';
+            $data['acctname'] = 'REBATES AND DISCOUNTS';
+            $data['credit'] = $totaldiscount + $total_vat_disc;
+            $data['remarks'] = $rem;
+            CRJjvEntry::create($data);
+        }
+        if ($totaloutput > 0) {
+            $data['acctcode'] = '200 500-01';
+            $data['acctname'] = 'EVAT - OUTPUT TAX';
+            $data['credit'] = $totaloutput;
+            $data['remarks'] = $rem;
+            CRJjvEntry::create($data);
+        }
 
         // $myarray['JV'][1] =
         return $myarray;

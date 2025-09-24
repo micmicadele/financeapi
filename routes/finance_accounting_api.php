@@ -144,7 +144,7 @@ Route::group(['prefix' => 'fs'], function () {
 Route::group(
     ['prefix' => 'crj'],
     function () {
-        Route::get('/extract/{brcode}/{start}/{end}', [CashReceiptsJournalCtrl::class, 'getAllData']);
+        Route::get('/extract/{brcode}/{start_period}/{end_period}', [CashReceiptsJournalCtrl::class, 'getAllData']);
         Route::post('/post', [CashReceiptsJournalCtrl::class, 'postCRJ']);
         Route::post('/posted', [CashReceiptsJournalCtrl::class, 'postedCRJ']);
         Route::post('/unpost', [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
