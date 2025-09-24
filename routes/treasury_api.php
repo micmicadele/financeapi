@@ -155,5 +155,3 @@ Route::group(
         Route::get('/print-ledger/id-{dmcm_no}/particular-{particular}/empname-{empname}', [MemoEntryCtrl::class, 'printLedger']);
     }
 );
-
-Route::get('/branch', [AdvancesLiquidationCtrl::class, "branch"]);
