@@ -351,8 +351,7 @@ class SalesJournalCtrl extends Controller
                         }
 
                         //--Appraisal increase
-                        $prev_lot_from_buy_body = tPNPA::pluck('buyerscode')
-                            ->where('contractnumber', $prevcn)
+                        $prev_lot_from_buy_body = tPNPA::where('contractnumber', $prevcn)->pluck('buyerscode')
                             ->toArray();
 
                         $previousLots = tLotBuybody::select('lotid', 'totalprice')
@@ -360,7 +359,7 @@ class SalesJournalCtrl extends Controller
                             ->get();
 
                         if ($previousLots) {
-                            foreach ($previousLots->lots as $plot) {
+                            foreach ($previousLots as $plot) {
                                 $dis_lotid = $plot->lotid;
                                 $dis_tprice = $plot->totalprice;
                                 $dis_nprice = 0;
