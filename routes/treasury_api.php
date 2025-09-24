@@ -98,11 +98,12 @@ Route::group(
         Route::get('/{id}', [CheckController::class, 'getCheck']);
 
         Route::group(['prefix' => 'prep'], function () {
-            Route::get('/banks/{brcode}', [CheckPrepController::class, "getBanks"]);
+            Route::get('/banks/{brcode}', [CheckPrepController::class, "getCheckBanks"]);
             Route::get('/check-form', [CheckPrepController::class, "checkForm"]);
             Route::get('/data', [CheckPrepController::class, "getCheckData"]);
             Route::get('/dashboard', [CheckPrepController::class, "getDashboard"]);
             Route::get('/print-data', [CheckPrepController::class, "getPrintData"]);
+            Route::get('/print-transmit/{empid}', [CheckPrepController::class, "printToBeTransmitted"]);
             Route::get('/for-release', [CheckPrepController::class, "forReleaseCheckPrep"]);
             Route::get('/transmit', [CheckPrepController::class, "getTransmitDV"]);
             Route::get('/dv/{brcode}/{dvnumber}', [CheckPrepController::class, "getDvDetails"]);
@@ -110,7 +111,8 @@ Route::group(
             Route::post('/print', [CheckPrepController::class, "printCheckPrep"]);
             Route::post('/save', [CheckPrepController::class, "saveCheckPrep"]);
             Route::post('/transmit', [CheckPrepController::class, "saveTransmit"]);
-            Route::put('/release', [CheckPrepController::class, "releaseCheckPrep"]);
+            Route::post('/release', [CheckPrepController::class, "releaseCheckPrep"]);
+            Route::delete('/delete-transmit/{empid}', [CheckPrepController::class, "deleteTransmitted"]);
         });
     }
 );
