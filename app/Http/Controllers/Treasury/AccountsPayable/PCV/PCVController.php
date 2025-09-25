@@ -255,6 +255,7 @@ class PCVController extends Controller
             return response()->json(['message' => 'PCV not found'], 404);
         }
 
+        $pcv->particular =  trim($pcv->particular);
         $pcv->vatable =  $pcv->vatable > 0 ? 1 : 0;
 
         $pcvbody = PCVBody::where('brcode', $brcode)

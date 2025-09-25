@@ -256,7 +256,7 @@ class PCVHelperCtrl extends Controller
                 ->first();
 
             $coa = DB::table("$branch_details->mydb.dbo.lbCoA")
-                ->select('acctcode', 'acctname')
+                ->selectRaw("acctcode, acctname, CONCAT(acctcode, ' | ', acctname) as custom_value")
                 ->orderBy('acctcode')
                 ->orderBy('acctname')
                 ->get();
