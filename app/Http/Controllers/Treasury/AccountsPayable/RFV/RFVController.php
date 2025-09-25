@@ -11,14 +11,18 @@ use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
+use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
+use App\Models\Treasury\JvBody;
+use App\Models\Treasury\JvHead;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Psy\Command\WhereamiCommand;
 
 class RFVController extends Controller
 {
@@ -293,6 +297,132 @@ class RFVController extends Controller
         }
 
         return response()->json($RFVDetails);
+    }
+
+    public function replenish($brcode)
+    {
+
+
+        $date = Carbon::now()->format('m/d/Y');
+        $final_array = [];
+        // Example usage in a query
+        $checks = DB::connection('tfinance')->table('tTagChck')
+            ->where('TagId', 0)
+            ->where('Cancelled', 0)
+            ->where('BrCode', $brcode)
+            ->whereDate('Remarks', '<=', Carbon::now())
+            ->orderBy('BankName')
+            ->get();
+        $final_array['checks'] = $checks;
+        if ($checks->isNotEmpty()) {
+            $date = Carbon::now()->format('m/d/Y');
+            $now = $date = Carbon::now()->format('m/d/Y H:i:s');
+
+
+
+            $signatories = RFVHead::where('brcode', $brcode)
+                ->orderByDesc('refno')
+                ->first();
+            if ($signatories) {
+                $prepared = trim($signatories->rrfpreparedby);
+                $checked = trim($signatories->rrfcheckedby);
+                $noted = trim($signatories->rrfnotedby);
+                $preparedpos = trim($signatories->rrfpreparedpos);
+                $checkedpos = trim($signatories->rrfcheckedpos);
+                $notedpos = trim($signatories->rrfnotedpos);
+            }
+            $maxRrfNum = RFVHead::max('rrfnum');
+
+            if (is_null($maxRrfNum)) {
+                $NewRrfNum = 1;
+            } else {
+                $NewRrfNum = intval($maxRrfNum) + 1;
+            }
+
+            $rfv = RFVHead::select('rfvnum', 'rfvdate', 'vatable')
+                ->where('brcode', $brcode)
+                ->where('posted', 1)
+                ->where('cancelled', 0)
+                ->where(function ($query) {
+                    $query->whereNull('rrfnum')
+                        ->orWhere('rrfnum', 0);
+                })
+                ->orderBy('rfvnum')
+                ->get();
+            $final_array['rfv'] = $rfv;
+        }
+        if ($checks->isEmpty()) {
+            return response()->json([
+                'message' => 'No Data Found!'
+            ]);
+        }
+        return $final_array;
+    }
+    public function fetchAccountDetails(Request $request)
+    {
+        $rfvnum = $request->rfvnum;
+        $brcode = $request->brcode;
+
+        $jvHead = JvHead::where('rfvnum', $rfvnum)
+            ->where('brcode', $brcode)
+            ->where('cancelled', 0)
+            ->where('posted', 1)
+            ->first();
+
+        $total = null;
+        $rfvdate = null;
+        $paidto = null;
+        $descrip = null;
+        $jvnum = 0;
+
+        if (!$jvHead) {
+
+            $rfvHead = RFVHead::where('rfvnum', $rfvnum)
+                ->where('brcode', $brcode)
+                ->first();
+
+            $total = trim($rfvHead->rfvamount);
+            $rfvdate = trim($rfvHead->rfvdate);
+            $paidto = trim($rfvHead->recipient);
+            $descrip = trim($rfvHead->particular);
+        } else {
+
+            $total = trim($jvHead->amount);
+            $rfvdate = trim($jvHead->jvdate);
+            $paidto = trim($jvHead->recipient);
+            $descrip = trim($jvHead->particular);
+            $jvnum = !empty($jvHead->jvnum) ? trim($jvHead->jvnum) : 0;
+        }
+
+
+        $jvbody = JvBody::where('jvnum', $jvnum)
+            ->where('brcode', $brcode)
+            ->get();
+        if ($jvbody->isEmpty()) {
+            $rfvbody = RFVBody::where('rfvnum', $rfvnum)
+                ->where('brcode', $brcode)
+                ->get();
+
+            if ($rfvbody->isEmpty()) {
+                return response()->json(['message' => 'Nothing to display.'], 404);
+            }
+
+            $body = $rfvbody;
+        } else {
+            $body = $jvbody;
+        }
+
+
+
+        return [
+            'rfvnum' => $rfvnum,
+            'jvnum' => $jvnum,
+            'total' => (float) $total,
+            'rfvdate' => $rfvdate,
+            'paidto' => $paidto,
+            'descrip' => $descrip,
+            'body' => $body,
+        ];
     }
 
     public function updateRFV(Request $request)
