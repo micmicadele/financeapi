@@ -11,6 +11,7 @@ use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
+use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -19,6 +20,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Psy\Command\WhereamiCommand;
 
 class RFVController extends Controller
 {
@@ -295,6 +297,65 @@ class RFVController extends Controller
         return response()->json($RFVDetails);
     }
 
+    public function replenish(Request $request)
+    {
+        $brcode = $request->value;
+        $brLoc = $request->label;
+        $date = Carbon::now()->format('m/d/Y');
+        $final_array = [];
+        // Example usage in a query
+        $checks = DB::connection('tfinance')->table('tTagChck')
+            ->where('TagId', 0)
+            ->where('Cancelled', 0)
+            ->where('BrCode', $brcode)
+            ->whereDate('Remarks', '<=', Carbon::now())
+            ->orderBy('BankName')
+            ->get();
+        $final_array['checks'] = $checks;
+        if ($checks->isNotEmpty()) {
+            $date = Carbon::now()->format('m/d/Y');
+            $now = $date = Carbon::now()->format('m/d/Y H:i:s');
+            $brcode = $request->value;
+            $brLoc = $request->label;
+
+            $signatories = RFVHead::where('brcode', $brcode)
+                ->orderByDesc('refno')
+                ->first();
+            if ($signatories) {
+                $prepared = trim($signatories->rrfpreparedby);
+                $checked = trim($signatories->rrfcheckedby);
+                $noted = trim($signatories->rrfnotedby);
+                $preparedpos = trim($signatories->rrfpreparedpos);
+                $checkedpos = trim($signatories->rrfcheckedpos);
+                $notedpos = trim($signatories->rrfnotedpos);
+            }
+            $maxRrfNum = RFVHead::max('rrfnum');
+
+            if (is_null($maxRrfNum)) {
+                $NewRrfNum = 1;
+            } else {
+                $NewRrfNum = intval($maxRrfNum) + 1;
+            }
+
+            $rfv = RFVHead::select('rfvnum', 'rfvdate')
+                ->where('brcode', $brcode)
+                ->where('posted', 1)
+                ->where('cancelled', 0)
+                ->where(function ($query) {
+                    $query->whereNull('rrfnum')
+                        ->orWhere('rrfnum', 0);
+                })
+                ->orderBy('rfvnum')
+                ->get();
+            $final_array['rfv'] = $rfv;
+        }
+        if ($checks->isEmpty()) {
+            return response()->json([
+                'message' => 'No Data Found!'
+            ]);
+        }
+        return $final_array;
+    }
     public function updateRFV(Request $request)
     {
         ///Validate
