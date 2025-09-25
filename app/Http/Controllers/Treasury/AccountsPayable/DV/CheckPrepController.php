@@ -7,6 +7,7 @@ use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Models\Finance\DVBodyDetail;
+use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVHead;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 
 class CheckPrepController extends Controller
 {
-    public function getBanks($brcode)
+    public function getCheckBanks($brcode)
     {
         return response()->json(CheckBook::selectRaw("bankname as bank, chknumfr as chkfrom, chknumto as chkto, lastchknum as lastchk, acctcode, acctnum")->where("brcode", $brcode)->orderBy("bankname")->orderBy("acctnum")->get());
     }
@@ -70,30 +71,66 @@ class CheckPrepController extends Controller
         return response()->json(DVCheckData::where([["checknumber", $request->checknumber], ["bank", $request->bank], ["accountnumber", $request->accountnumber]])->first());
     }
 
+    public function getVariousPayee($brcode, $dvnumber)
+    {
+        $list = [];
+        $various = DVChkVarious::selectRaw("payee, tin, SUM(amount) AS amount")
+            ->where("brcode", $brcode)
+            ->where("dvnumber", $dvnumber)
+            ->groupBy("payee", "tin")
+            ->get();
+        if (count($various) <= 0) return [];
+
+        foreach ($various as $obj) {
+            $dvcheck = DVCheckData::select("checkamount")
+                ->where("brcode", $brcode)
+                ->where("dvnumber", $dvnumber)
+                ->where("payee", $obj->payee)
+                ->where("checkstatus", "<", 3)
+                ->first();
+            if ($dvcheck) continue;
+
+            $paid = round($dvcheck->checkamount, 2);
+            $balance = 0;
+
+            if ($paid > $obj->amount) {
+                $balance = $paid - $obj->amount;
+            } else if ($paid < $obj->amount) {
+                $balance = $obj->amount - $paid;
+            }
+            array_push($list, ["payee" => $obj->payee, "tin" => $obj->tin, "amt" => $balance]);
+        }
+        return $list;
+    }
+
     public function getDvDetails($brcode, $dvnumber)
     {
         $branch = LBBranch::select("company")->where("brcode", $brcode)->first();
-        $paid = DVCheckData::where("brcode", $brcode)->where("dvnumber", $dvnumber)->where("checkstatus", "<", 3)->sum("checkamount");
+        $paid = DVCheckData::where("brcode", $brcode)->where("dvnumber", intval($dvnumber))->where("checkstatus", "<", 3)->sum("checkamount");
         $paid = $paid ? floatval($paid) : 0.00;
 
-        $dv = DVHead::selectRaw("tDvHead.dvdate, tDvHead.payee, tDvBody.acctcode, tDvBody.credit")
+        $dv = DVHead::selectRaw("tDvHead.dvdate, tDvHead.payee, tDvBody.acctcode, tDvBody.credit, tDvHead.tin")
             ->leftJoin("tDvBody", function ($query) {
                 $query->on("tDvHead.dvnumber", "=", "tDvBody.dvnumber")
                     ->on("tDvHead.brcode", "=", "tDvBody.brcode");
             })
             ->where("tDvHead.brcode", $brcode)
-            ->where("tDvHead.dvnumber", $dvnumber)
+            ->where("tDvHead.dvnumber", intval($dvnumber))
             ->where("tDvHead.cancelled", 0)
             ->where("tDvBody.credit", ">", 0)
             ->get();
 
-        $payee = "";
-        $dvamt = $balance = 0;
-        $company = $branch->company;
-        foreach ($dv as $info) {
-            $payee = $info->payee;
+        if (!$dv) return response()->json(["payee" => "", "paidamount" => 0, "dvamount" => 0, "checkamount" => 0, "tin" => "", "payees" => []]);
+        $payees = $this->getVariousPayee($brcode, $dvnumber);
 
+        // -- Get first payee
+        $payee = str_contains($dv[0]->payee, "[") ? preg_replace('/\[.*?\]/', '', $dv[0]->payee) : $dv[0]->payee;
+
+        $dvamt = $balance = 0;
+        $company = strtolower(trim($branch->company));
+        foreach ($dv as $info) {
             $acctcode = trim($info->acctcode);
+            $tin = trim($info->tin);
             $acde = explode("-", $acctcode);
 
             if ($company == "egmpc") {
@@ -133,7 +170,7 @@ class CheckPrepController extends Controller
             }
             $balance = $dvamt - $paid;
         }
-        return response()->json(["payee" => $payee, "paidamount" => $paid, "dvamount" => $dvamt, "checkamount" => $balance]);
+        return response()->json(["payee" => $payee, "paidamount" => $paid, "dvamount" => $dvamt, "tin" => $tin, "checkamount" => $balance, "payees" => $payees]);
     }
 
     // Will check if checknumber has been previously used for other or selected DV
@@ -155,8 +192,8 @@ class CheckPrepController extends Controller
             DB::connection("tfinance")->transaction(function () use ($request) {
                 foreach ($request->dvchck as $dv) {
                     DVCheckData::updateOrCreate(
-                        ["brcode" => $request->brcode, "dvnumber" => $dv['dvnumber'], "checkstatus" => 5],
-                        [...$request->all(), "checkstatus" => 0, "remarks" => $request->empid . " [" . date('m-d-Y H:i:s') . "]"]
+                        ["brcode" => $request->brcode, "accountnumber" => $request->acctnum, "dvnumber" => $dv['dvnumber'], "checkstatus" => 5],
+                        [...$request->all(), "payee" => $dv["payee"], "tin" => $dv["tin"], "checkamount" => $dv["checkamount"], "checkstatus" => 0, "remarks" => $request->empid . " [" . date('m-d-Y H:i:s') . "]"]
                     );
 
                     CheckBook::where("brcode", $request->brcode)
@@ -168,7 +205,7 @@ class CheckPrepController extends Controller
                         $initial_query = DVBodyDetail::where("dvnumber", $dv['dvnumber'])->where("tin", $request->tin)->where("acctcode", "02111");
                         $detail = (clone $initial_query)->first();
                         (clone $initial_query)->update([
-                            "amtpaid" => floatval($detail) + $detail->amtpaid,
+                            "amtpaid" => floatval($dv["checkamount"]) + $detail->amtpaid,
                             "checknumber" => $dv['checknumber']
                         ]);
                     }
@@ -192,7 +229,7 @@ class CheckPrepController extends Controller
                 $library = new LibrariesCtrl;
                 foreach ($request->dv as $dv) {
                     $branch = $library->getBranchDetails($dv["brcode"]);
-                    DvCheckTransmit::create($dv + ["tfor" => $request->Signatory, "company" => $branch->company, "dvno" => $dv["dvnumber"], "chkno" => $dv["checknumber"], "chkamt" => $dv["checkamount"]]);
+                    DvCheckTransmit::create($dv + ["tfor" => $request->Signatory, "company" => $branch->company, "dvno" => $dv["dvnumber"], "chkno" => $dv["checknumber"], "chkamt" => $dv["checkamount"], "sessionid" => $request->empid]);
 
                     $intial_query = DVCheckData::where("brcode", $dv["brcode"])->where("dvnumber", $dv["dvnumber"]);
                     $dvchk = (clone $intial_query)->where(function ($query) use ($dv) {
@@ -265,7 +302,7 @@ class CheckPrepController extends Controller
     public function printCheckPrep(Request $request)
     {
         $print_data = (array) json_decode($request->data);
-        return Pdf::loadView('treasury.PrintingForms.AccountsPayable.CheckPrep', [...$print_data])
+        return Pdf::loadView('treasury.PrintingForms.AccountsPayable.CheckPreparation.CheckPrep', [...$print_data])
             ->setPaper("letter", "landscape")
             ->stream("check-prep.pdf");
     }
@@ -293,6 +330,22 @@ class CheckPrepController extends Controller
             ->orderBy("payee")
             ->get();
 
-        return Pdf::loadView("treasury.PrintingForms.AccountsPayable.ForRelease", ["data" => $print_data])->setPaper("polio", "portrait")->stream("TRANSMIT_" . date("mdY") . ".pdf");
+        return Pdf::loadView("treasury.PrintingForms.AccountsPayable.CheckPreparation.ForRelease", ["data" => $print_data])->setPaper("polio", "portrait")->stream("TRANSMIT_" . date("mdY") . ".pdf");
+    }
+
+    public function printToBeTransmitted($empid)
+    {
+        $initial_query = DvCheckTransmit::where("sessionid", $empid)->orderBy("uid");
+        $dvtransmit = (clone $initial_query)->get();
+        if (count($dvtransmit) <= 0) return response()->json(["message" => "No record found!", "status" => 400]);
+
+        $branch = LBBranch::select("BrLoc")->where("brcode", $dvtransmit[0]->brcode)->first();
+        return Pdf::loadView("treasury.PrintingForms.AccountsPayable.CheckPreparation.Transmitted", ["branch" => $branch ? $branch->BrLoc : "", "data" => $dvtransmit])->setPaper("polio", "portrait")->stream("TRANSMIT_" . date("mdY") . ".pdf");
+    }
+
+    // -- Delete after print transmitted list
+    public function deleteTransmitted($empid)
+    {
+        return DvCheckTransmit::where("sessionid", $empid)->delete();
     }
 }
