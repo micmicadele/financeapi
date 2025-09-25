@@ -108,7 +108,7 @@ class LibrariesCtrl extends Controller
     {
         $branch_details = LBBranch::find($br_code);
 
-        return $branch_details ? $branch_details : ['BrLoc' => '', 'BrAddress' => ''];
+        return $branch_details ? $branch_details : ['BrLoc' => '', 'BrAddress' => '', 'Company' => ''];
     }
 
     public function getAccountDetails(string $account_code)

@@ -104,6 +104,7 @@ Route::group(
             Route::get('/dashboard', [CheckPrepController::class, "getDashboard"]);
             Route::get('/print-data', [CheckPrepController::class, "getPrintData"]);
             Route::get('/print-transmit/{empid}', [CheckPrepController::class, "printToBeTransmitted"]);
+            Route::get('/for-release/data', [CheckPrepController::class, "getForRelease"]);
             Route::get('/for-release', [CheckPrepController::class, "forReleaseCheckPrep"]);
             Route::get('/transmit', [CheckPrepController::class, "getTransmitDV"]);
             Route::get('/dv/{brcode}/{dvnumber}', [CheckPrepController::class, "getDvDetails"]);
@@ -112,6 +113,7 @@ Route::group(
             Route::post('/save', [CheckPrepController::class, "saveCheckPrep"]);
             Route::post('/transmit', [CheckPrepController::class, "saveTransmit"]);
             Route::post('/release', [CheckPrepController::class, "releaseCheckPrep"]);
+            Route::post('/multiple-release', [CheckPrepController::class, "releaseMultipleCheckPrep"]);
             Route::delete('/delete-transmit/{empid}', [CheckPrepController::class, "deleteTransmitted"]);
         });
     }
