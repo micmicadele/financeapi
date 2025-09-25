@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Finance\Gardens\FinanceStatement\TrialBalance;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
@@ -38,20 +39,6 @@ use function PHPUnit\Framework\isNull;
 
 class TrialBalanceCtrl extends Controller
 {
-    public function getDates($from, $to)
-    {
-        $date_from = Carbon::parse($from)->format("m/d/Y");
-        $date_to = Carbon::parse($to)->format("m/d/Y");
-        $nextmonth = Carbon::parse($to)->addDay()->format("m/d/Y");
-        $nextmonth1 = Carbon::parse($to)->addDay()->format("m/t/Y");
-        $last_month = Carbon::parse($from)->subMonth()->format("m/d/Y");
-        $curr_month = Carbon::parse($from)->format("n");
-        $curr_year = Carbon::parse($from)->format("Y");
-        $prev_year = Carbon::parse($from)->subYear()->format("Y");
-        $bookdate = Carbon::parse($from)->format("m/t/Y");
-
-        return ["date_from" => $date_from, "date_to" => $date_to, "last_month" => $last_month, "nextmonth" => $nextmonth, "nextmonth1" => $nextmonth1, "curr_month" => $curr_month, "curr_year" => $curr_year, "prev_year" => $prev_year, "bookdate" => $bookdate];
-    }
 
     public function mergeAllArray(...$arrays)
     {
@@ -656,8 +643,9 @@ class TrialBalanceCtrl extends Controller
             $message = "";
             $brcode = trim($request->brcode);
             $eoy = trim($request->eoy);
+            $dates = new DateHelperCtrl();
 
-            ["date_from" => $date1, "date_to" => $date2, "curr_month" => $month, "curr_year" => $year, "bookdate" => $bookdate, "nextmonth" => $nextmonth, "nextmonth1" => $nextmonth1] = $this->getDates($request->datefrom, $request->dateto);
+            ["date_from" => $date1, "date_to" => $date2, "curr_month" => $month, "curr_year" => $year, "bookdate" => $bookdate, "nextmonth" => $nextmonth, "nextmonth1" => $nextmonth1] = $dates->getDates($request->datefrom, $request->dateto);
 
             DB::beginTransaction();
             if ($request->trans == 1) {
@@ -954,10 +942,10 @@ class TrialBalanceCtrl extends Controller
     public function printTrialBalance(Request $request)
     {
         $libraries = new LibrariesCtrl();
-
+        $dates = new DateHelperCtrl();
         $form = cache()->get("tb_data");
         $brcode = trim($request->brcode);
-        ["date_from" => $date1, "date_to" => $date2] = $this->getDates($request->datefrom, $request->dateto);
+        ["date_from" => $date1, "date_to" => $date2] = $dates->getDates($request->datefrom, $request->dateto);
         $branch = $libraries->getBranchDetails($brcode);
         $header['branch_details'] = $branch->BusName;
         $header['title'] = "Trial Balance";
@@ -1059,12 +1047,13 @@ class TrialBalanceCtrl extends Controller
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
+        $dates = new DateHelperCtrl();
         // AJAX 09262018
 
         // Passed data
         $brcode = trim($request->brcode);
         $eoy = trim($request->eoy);
-        ["date_from" => $date1, "date_to" => $date2, "last_month" => $date3, "curr_month" => $month, "curr_year" => $year, "prev_year" => $prev_year] = $this->getDates($request->datefrom, $request->dateto);
+        ["date_from" => $date1, "date_to" => $date2, "last_month" => $date3, "curr_month" => $month, "curr_year" => $year, "prev_year" => $prev_year] = $dates->getDates($request->datefrom, $request->dateto);
         $exclude_jv = "";
         $newcoa = $coaarr = $arr_err = $sj = $crj = array();
 

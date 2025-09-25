@@ -9,7 +9,6 @@ use App\Models\Finance\CRJjvEntry;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
-use App\Models\Finance\fin_tbl_crjlot_detail;
 use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
 use App\Models\Libraries\Finance\LBCoa;
@@ -20,7 +19,6 @@ use Illuminate\Support\Facades\DB;
 
 class CRJPrinting11Ctrl extends Controller
 {
-
 
     public function CRJPrinting11($company_code, $brcode, $start_period, $end_period, $UserId)
     {
@@ -50,9 +48,9 @@ class CRJPrinting11Ctrl extends Controller
 
         // CRYPTS AND ENTOMBMENTS 09192018
         $lot_types = DB::connection($database1)
-            ->table('tLots')
             ->whereIn('LotType', ['entombment', 'crypt'])
             ->select('AreaId', 'LotType')
+            ->table('tLots')
             ->distinct()
             ->get();
 
@@ -101,9 +99,9 @@ class CRJPrinting11Ctrl extends Controller
             ->orderBy('fin_tbl_crjhead.ornumber')
             ->get();
 
-        // if (count($crj_details) <= 0) {
-        //     return response()->json(['message' => 'Cash Receipt Journal is not found.'], 400);
-        // }
+        if (count($crj_details) <= 0) {
+            return response('Cash Receipt Journal is not found.', 404);
+        }
 
         // ACCOUNT CODES
         $coa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
@@ -1181,7 +1179,7 @@ class CRJPrinting11Ctrl extends Controller
 
         $sub_total = array();
 
-        $crj_lot_detail = fin_tbl_crjlot_detail::select(
+        $crj_lot_detail = CRJLotDetail::select(
             'fin_tbl_crjlot_detail.orsource',
             'fin_tbl_crjlot_detail.areaid',
             'fin_tbl_crjlot_detail.areaname',

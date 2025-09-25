@@ -332,7 +332,6 @@ class LibrariesCtrl extends Controller
         }
     }
 
-
     public function getEmployeeBranch($needle)
     {
         $initial_query = LBBranch::selectRaw("BrCode, BrLoc, Company")->join("temployee", "lbbranch.BrLoc", "=", "temployee.Division");
@@ -348,6 +347,7 @@ class LibrariesCtrl extends Controller
 
         return response()->json($coa);
     }
+
     public function getQuarterRange($date): object
     {
         $carbon = Carbon::parse($date);

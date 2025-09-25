@@ -57,8 +57,7 @@ class CRJPrintingExpandCtrl extends Controller
             ->get();
 
         if (count($area_gpr) <= 0) {
-            // TODO:
-            return "No data found!";
+            return response('No data found.', 404);
         }
 
         $ctrbr = 0;
@@ -559,6 +558,7 @@ class CRJPrintingExpandCtrl extends Controller
         ];
 
         // return $orsource_data;
+        // return $data;
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.crj-expand',
