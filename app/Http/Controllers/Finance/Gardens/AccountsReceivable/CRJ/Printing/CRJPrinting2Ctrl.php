@@ -11,10 +11,10 @@ use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
-use App\Models\Libraries\Finance\LBCoa;
+use App\Models\Finance\tLots;
 use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CRJPrinting2Ctrl extends Controller
 {
@@ -114,17 +114,17 @@ class CRJPrinting2Ctrl extends Controller
         // GET BRANCH
         $branch_details = $this->getBranch($brcode);
         $orsrcs = array();
+        $dbase = "IARS_" . $brcode;
 
         foreach ($gpr as $data) {
             $areaid = trim($data["areaid"]);
-            $areaname = trim($data["areaname"]);
 
             $crj_details = CRJHead::select(
                 'uid',
                 'orsource',
                 'ornumber',
                 'orstatus',
-                'payee'
+                'payee',
             )
                 ->whereBetween('ordate', [$start_period, $end_period])
                 ->where('brcode', $brcode)
@@ -166,8 +166,16 @@ class CRJPrinting2Ctrl extends Controller
                     ->where('epi', 1)
                     ->first();
 
-                $cntype = !empty($epi) > 0 ? "epi" : "";
+                if (empty($epi)) {
+                    // dapat ma-check parin ng CRJ kung epi or hindi by checking tLots table - krbx 09.25.2025
+                    $epi = DB::table("$dbase.dbo.tLots")
+                        ->where('ContractNumber', trim($contnumber))
+                        ->where('BrCode', $brcode)
+                        ->where('epiTag', 1)
+                        ->first();
+                }
 
+                $cntype = !empty($epi) ? "epi" : "";
                 $coltype =
                     $principal =
                     $interest =
@@ -250,24 +258,24 @@ class CRJPrinting2Ctrl extends Controller
                 }
 
                 $data = [
-                    "brcode" => $brcode,
-                    "orsrc" => $orsource,
-                    "ordate" => $ordate,
-                    "ornum" => $ornumber,
-                    "contnum" => $contnumber,
-                    "payee" => $payee,
-                    "amount" => $amount,
-                    "paytype" => $coltype,
+                    "brcode"    => $brcode,
+                    "orsrc"     => $orsource,
+                    "ordate"    => $ordate,
+                    "ornum"     => $ornumber,
+                    "contnum"   => $contnumber,
+                    "payee"     => $payee,
+                    "amount"    => $amount,
+                    "paytype"   => $coltype,
                     "principal" => $principal,
-                    "interest" => $interest,
-                    "acctcode" => $acctcode,
-                    "debit" => $debit,
-                    "credit" => $credit,
-                    "uid" => $headuid,
-                    "orstatus" => $orstatus,
-                    "intvat" => $intvat,
-                    "sunvat" => $sunvat,
-                    "cntype" => $cntype
+                    "interest"  => $interest,
+                    "acctcode"  => $acctcode,
+                    "debit"     => $debit,
+                    "credit"    => $credit,
+                    "uid"       => $headuid,
+                    "orstatus"  => $orstatus,
+                    "intvat"    => $intvat,
+                    "sunvat"    => $sunvat,
+                    "cntype"    => $cntype
                 ];
 
                 array_push($crjdata, $data);
@@ -499,7 +507,7 @@ class CRJPrinting2Ctrl extends Controller
             // SUMMARY HERE
             $totaldr1 = $totalcr1 = $totaldr2 = $totalcr2 = $totaldr3 = $totalcr3 = $totaldr4 = $totalcr4 = 0;
             $contyear = date("Y");
-            $gpc = array();
+            $gpc = $jv1_info = $jv3_info = array();
 
             if ($company_code != "xxx") {
                 // GROSS PROFIT COMPUTATION - LOT
@@ -561,7 +569,6 @@ class CRJPrinting2Ctrl extends Controller
     {
         //-- JV #1 = Realization of GPR
         $jvno1 = "";
-        $jv1_info = $jv3_info = array();
         $jv1_data = $jv3_data = array();
         $jv_info[$jvno . '-1'] = $jv_info[$jvno . '-3'] = array();
 

@@ -187,7 +187,7 @@ class PCVController extends Controller
             $checkedby = trim($checkedby[0]) . "|" . trim($request->checked_pos);
             $auditedby = trim($auditedby[0]) . "|" . trim($request->audited_pos);
             $approvedby = trim($approvedby[0]) . "|" . trim($request->approved_pos);
-            $encoded = trim($request->EmpID) . '[' . date('m/d/Y H:i') . ']';
+            $encoded = (string) trim($request->EmpID) . '[' . date('m/d/Y H:i') . ']';
 
             PCVHead::create(
                 $request->only($this->data_store) + [
@@ -326,7 +326,7 @@ class PCVController extends Controller
             $checkedby = trim($checkedby[0]) . "|" . trim($request->checked_pos);
             $auditedby = trim($auditedby[0]) . "|" . trim($request->audited_pos);
             $approvedby = trim($approvedby[0]) . "|" . trim($request->approved_pos);
-            $encoded = trim($request->EmpID) . '[' . date('m/d/Y H:i') . ']';
+            $encoded = (string) trim($request->EmpID) . '[' . date('m/d/Y H:i') . ']';
 
             PCVHead::create(
                 $request->only($this->data_store) + [
@@ -517,7 +517,7 @@ class PCVController extends Controller
     // PCV_POST.PHP IS UI, PCV_POST1.PHP --- POST
     public function prePost1(Request $request)
     {
-        $rrfnumber = $request->EmpId . date("mdYHis");
+        $rrfnumber = (string) $request->EmpId . date("mdYHis");
         $pcvnums = is_array($request->pcvnumbers) ? $request->pcvnumbers :
             explode(',', $request->pcvnumbers);
 
@@ -568,8 +568,8 @@ class PCVController extends Controller
         set_time_limit(0);
 
         try {
-            $brcode = $request->brcode;
-            $empid = $request->EmpId;
+            $brcode = (string) $request->brcode;
+            $empid = (string) $request->EmpId;
             $pcvnumbers = $request->pcvnumbers;
             $temp_rrfnumber = $request->temp_rrfnumber;
 
@@ -842,7 +842,7 @@ class PCVController extends Controller
     public function postHeadOffice(Request $request)
     {
         $brcode = $request->brcode;
-        $encoded =  $request->EmpId . " [" . date('m/d/Y H:i') . "]";
+        $encoded = (string) $request->EmpId . " [" . date('m/d/Y H:i') . "]";
 
         $empname = $this->pcvHelper->getEmployeeName((int) $request->EmpId)->empname ?? '';
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
@@ -1161,7 +1161,7 @@ class PCVController extends Controller
     {
         $brcode = $request->BrCode;
         $tmprrfnumber = $request->rrfnumber;
-        $encoded = $request->EmpId . " [" . date('m/d/Y H:i') . "]";
+        $encoded = (string) $request->EmpId . " [" . date('m/d/Y H:i') . "]";
 
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
         $company = $branch_details->company ?? "";
