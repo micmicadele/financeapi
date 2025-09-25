@@ -11,6 +11,25 @@ class CRJHead extends Model
     protected $table = 'fin_tbl_crjhead';
     protected $connection = 'tfinance';
     public $primaryKey = 'uid';
+    protected $fillable = [
+        'brcode',
+        'orsource',
+        'ornumber',
+        'ordate',
+        'contractnumber',
+        'payee',
+        'amount',
+        'cash',
+        'card',
+        'chk',
+        'orstatus',
+        'netvat',
+        'vat',
+        'vatincome',
+        'vatrate',
+        'origsource',
+        'areaid'
+    ];
 
     public $timestamps = false;
 }

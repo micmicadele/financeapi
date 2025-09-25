@@ -60,9 +60,9 @@ class CRJPrinting2Ctrl extends Controller
             ->orderBy('ornumber')
             ->get();
 
-        // if (count($crj_details) <= 0) {
-        //     return response()->json(['message' => 'Cash Receipt Journal is not found.'], 400);
-        // }
+        if (count($crj_details) <= 0) {
+            return response('Cash Receipt Journal is not found.', 404);
+        }
 
         // ACCOUNT CODES
         $newcoa = array();
@@ -76,9 +76,9 @@ class CRJPrinting2Ctrl extends Controller
             ->distinct()
             ->get();
 
-        // if (count($coa) <= 0) {
-        //     return response()->json(['message' => 'Account Codes is not found.'], 400);
-        // }
+        if (count($coa) <= 0) {
+            return response('Account Codes is not found.', 404);
+        }
 
         foreach ($coa as $row) {
             $acctcode = $row['acctcode'];
@@ -105,9 +105,9 @@ class CRJPrinting2Ctrl extends Controller
             ->distinct()
             ->get();
 
-        // if (count($gpr) <= 0) {
-        //     return response()->json(['message' => 'Area Gross Profit is not found.'], 400);
-        // }
+        if (count($gpr) <= 0) {
+            return response('Area Gross Profit is not found.', 404);
+        }
 
         $bookcode = $gpr[0]->bookcode;
 
@@ -179,13 +179,13 @@ class CRJPrinting2Ctrl extends Controller
 
                 if ($or_details) {
 
-                    $crj_lot_details = CRJLot::select('uid')
+                    $crj_lot_details = CRJLot::select('uid', 'paytype')
                         ->where('paytype', '<>', 'reserve')
                         ->where('orsource', $orsource)
                         ->where('ornumber', $ornumber)
                         ->where('headuid', $headuid)
                         ->where('brcode', $brcode)
-                        ->first();
+                        ->get();
 
                     if ($crj_lot_details) {
 
