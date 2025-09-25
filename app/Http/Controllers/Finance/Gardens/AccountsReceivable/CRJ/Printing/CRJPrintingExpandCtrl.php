@@ -10,10 +10,8 @@ use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
-use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CRJPrintingExpandCtrl extends Controller
@@ -177,9 +175,10 @@ class CRJPrintingExpandCtrl extends Controller
 
                 // CHECK IF CONTRACT IS EPI
                 $contract_epi = SJHead::select('epi')
-                    ->where('brcode', $otherbrcode)
-                    ->where('contno', $contnumber)
-                    ->where('epi', 1)
+                    ->leftJoin("IARS_{$brcode}.dbo.tLots", 'tLots.contno', '=', 'fin_tbl_sjhead.contno')
+                    ->where('fin_tbl_sjhead.contno', $contnumber)
+                    ->where('fin_tbl_sjhead.brcode', $brcode)
+                    ->where('tLots.epiTag', 1)
                     ->first();
 
                 $lottype = (!empty($contract_epi)) ? "epi" : "lot";

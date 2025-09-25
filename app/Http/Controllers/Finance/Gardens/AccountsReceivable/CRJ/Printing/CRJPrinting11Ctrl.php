@@ -11,10 +11,8 @@ use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
-use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CRJPrinting11Ctrl extends Controller
@@ -41,9 +39,10 @@ class CRJPrinting11Ctrl extends Controller
         $database = "tFinance";
         $database1 = "IARS";
 
-        // if ($brcode == "001") {
-        //     return response()->json(['message' => 'Error: Head Office?'], 400);
-        // }
+        if ($brcode == "001") {
+            return response()->json(['message' => 'Error: Head Office?'], 400);
+        }
+
         if ($brcode != "018") $database1 = "IARS_" . $brcode;
 
         // CRYPTS AND ENTOMBMENTS 09192018
@@ -114,9 +113,9 @@ class CRJPrinting11Ctrl extends Controller
             ->distinct()
             ->get();
 
-        // if (!$coa) {
-        //     return response()->json(['message' => 'Error: No account codes found.'], 400);
-        // }
+        if (!$coa) {
+            return response()->json(['message' => 'Error: No account codes found.'], 400);
+        }
 
         foreach ($coa as $row) {
             $acctcode = $row['acctcode'];
@@ -157,11 +156,21 @@ class CRJPrinting11Ctrl extends Controller
             $coltype = $principal = $interest = $intvat = $acctcode = $debit = $credit = $sunvat = array();
 
             // CHECK IF CONTRACT IS EPI
-            $epi = SJHead::select('uid')
+            $epi = SJHead::select('epi')
                 ->where('contno', $contnumber)
                 ->where('brcode', $brcode)
                 ->where('epi', 1)
                 ->first();
+
+            if (empty($epi)) {
+                // dapat ma-check parin ng CRJ kung epi or hindi by checking tLots table - krbx 09.25.2025
+                $epi = DB::table("$database1.dbo.tLots")
+                    ->where('ContractNumber', trim($contnumber))
+                    ->where('BrCode', $brcode)
+                    ->where('epiTag', 1)
+                    ->select('epiTag')
+                    ->first();
+            }
 
             $lot_type = (!empty($epi)) ? "epi" : "";
 

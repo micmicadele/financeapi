@@ -4,10 +4,7 @@ namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ;
 
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
-use App\Http\Controllers\Global\LibrariesCtrl;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
-use App\Http\Controllers\Helpers\LibrariesCtrl as HelpersLibrariesCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CancelContract;
 use App\Models\Finance\CRJHead;
@@ -15,24 +12,13 @@ use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\JVDvAr;
-use App\Models\Finance\lbBranchLotArea;
-use App\Models\Finance\SJHead;
-use App\Models\Finance\tAtNeed;
-use App\Models\Finance\tCashSales;
 use App\Models\Finance\tJvDvAr;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
-use App\Models\Finance\tLots;
-use App\Models\Finance\tPNPA;
-use App\Models\Finance\tSlBody;
-use App\Models\Libraries\Finance\LBCoa;
-use App\Models\Libraries\PIS\LBBranch;
-use App\Models\Finance\ORSource;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
-use Illuminate\Mail\Mailables\Content;
 
 class CashReceiptsJournalCtrl extends Controller
 {
@@ -63,9 +49,10 @@ class CashReceiptsJournalCtrl extends Controller
         }
     }
 
-    //--gathering of data
+    //-- gathering of data
     public function getAllData($brcode, $start_period, $end_period)
     {
+        // TODO: CHANGE GET TO POST METHOD LATER
         set_time_limit(0);
 
         $selectedDate = new DateHelperCtrl();
@@ -88,7 +75,7 @@ class CashReceiptsJournalCtrl extends Controller
         $ordate1 = [$date1, $date2];
         $ordate2 = [$date11, $date21];
 
-        $arr = [1];
+        $arr = [];
 
         $details = (object) [
             'brcode' => $brcode,
@@ -107,6 +94,13 @@ class CashReceiptsJournalCtrl extends Controller
             return response()->json(['message' => "ERROR: Head Office?"], 400);
         }
         if ($brcode != "018") $db = "IARS_" . $brcode;
+
+        // TEMP
+        $crj_head = [];
+        $crj_lots = [];
+        $crj_sundries = [];
+        $crj_lots_details = [];
+        $cancel_contracts = [];
 
         try {
 
@@ -162,37 +156,33 @@ class CashReceiptsJournalCtrl extends Controller
 
             foreach ($rs as $row) {
                 $unikid = intval($row->uniqueid);
-                //$payee = str_replace("'", "`", $row["recfromname"]);
-                $payee = (str_replace("'", "`", ($row->recfromname)));
+                $payee = str_replace("'", "`", ($row->recfromname));
                 $orsource = trim($row->orsource);
                 $ornumber = trim($row->ornumber);
                 $ordate = $row->ordate;
                 $refdoc = intval($row->refdoc);
                 $refnum = strtoupper(trim($row->refnumber));
-                $bank = $row->bankname;
-                $checknum = $row->checknumber;
                 $cash1 = round(floatval($row->amount), 2);
                 $checkamt = round(floatval($row->chkamount), 2);
                 $cardamt = round(floatval($row->cardamount), 2);
                 $cancel = intval($row->cancelled);
                 $vatrate = floatval($row->vat);
-                if ($vatrate >= 1) $vatrate = 0.12;
                 $vatable = 0;
                 $netvat = 0;
                 $vatincome = 0;
                 $vatamt = 0;
-                if ($cancel == 1) $orstatus = "CANCELLED";
-                else $orstatus = "GOOD";
                 $totalamt = $cash1 + $checkamt + $cardamt;
                 $contnum = "";
                 $contyear = 1976;
                 $trivtype = "";
                 $totalcr = 0;
-                $resnum = "";
-                //-- Cash
 
+                if ($vatrate >= 1) $vatrate = 0.12;
+                if ($cancel == 1) $orstatus = "CANCELLED";
+                else $orstatus = "GOOD";
                 $arrfoundCashAccount = [];
 
+                //-- Cash
                 $rscash = DB::table($db . '.dbo.tOrDetail')
                     ->select('glcode', 'glname', 'debit')
                     ->where('headuid', $unikid)
@@ -209,9 +199,9 @@ class CashReceiptsJournalCtrl extends Controller
 
                         if (strtoupper(trim($ca->acctcode)) == $glcode) {
                             $arrfoundCashAccount[] = [
-                                "cashcode" => $glcode,
-                                "cashname" => $glname,
-                                "cashamt" => $gldebit
+                                "cashcode"  => $glcode,
+                                "cashname"  => $glname,
+                                "cashamt"   => $gldebit
                             ];
                             break;
                         }
@@ -228,12 +218,10 @@ class CashReceiptsJournalCtrl extends Controller
                     round(floatval($rstotal->totalcr), 2);
 
                 $comprefnum = "";
-                if ($refdoc == 3) {
-                    $comprefnum = 'tPNPA.OPNumber';
-                }
-                if ($refdoc == 4) {
-                    $comprefnum = 'tPNPA.ContractNumber';
-                }
+
+                if ($refdoc == 3) $comprefnum = 'tPNPA.OPNumber';
+                if ($refdoc == 4)  $comprefnum = 'tPNPA.ContractNumber';
+
                 if ($comprefnum != "") {
                     $rs1 = DB::table($db . '.dbo.tPNPA')
                         ->leftJoin($db . '.dbo.tTrivPlan', 'tPNPA.ContractNumber', '=', 'tTrivPlan.ContractNumber')
@@ -248,15 +236,15 @@ class CashReceiptsJournalCtrl extends Controller
                     }
                 }
 
-
                 //---update 01312019
                 $crjheadareaid = "";
                 $uidcontnum = "";
 
                 if ($refdoc == 4) {
                     $uidcontnum = $refnum;
-                    //orig code
-                    //$sql = "SELECT TOP 1 areaid FROM lbBranchLotArea LEFT JOIN tSlLots ON AreaName=LotArea WHERE ContractNumber='$uidcontnum'";
+
+                    // orig code
+                    // $sql = "SELECT TOP 1 areaid FROM lbBranchLotArea LEFT JOIN tSlLots ON AreaName=LotArea WHERE ContractNumber='$uidcontnum'";
                     $rsareaidhead = DB::table($db . '.dbo.tLots')
                         ->where('ContractNumber', $uidcontnum)
                         ->select('areaid')
@@ -321,7 +309,8 @@ class CashReceiptsJournalCtrl extends Controller
                 }
 
                 //-- CRJ Head
-                if ($brcode == '021') { //-- Move all collectors collection to office collection
+                if ($brcode == '021') {
+                    //-- Move all collectors collection to office collection
                     if ($orsource == "806") $tmporsource = "021";
                     else if ($orsource == "807") $tmporsource = "021";
                     else if ($orsource == "808") $tmporsource = "021";
@@ -352,6 +341,7 @@ class CashReceiptsJournalCtrl extends Controller
                     'areaid' => $crjheadareaid
                 ];
 
+                array_push($crj_head, $data);
                 CRJHead::create($data);
 
                 if ($cancel == 1) continue;
@@ -372,7 +362,13 @@ class CashReceiptsJournalCtrl extends Controller
                     //-- Gather data from ledger
                     //-- Lots under this account
                     $rslots = DB::table("$db.dbo.tSlLots")
-                        ->select('tab1.areaid', 'tab1.areaname', 'tab1.lotid', 'tab1.lotprice', 'tab1.totalprice')
+                        ->select(
+                            'tab1.areaid',
+                            'tab1.areaname',
+                            'tab1.lotid',
+                            'tab1.lotprice',
+                            'tab1.totalprice'
+                        )
                         ->leftJoin(
                             DB::raw("(
                                 SELECT contractnumber, lotid, areaid, areaname, lotprice, totalprice
@@ -397,24 +393,12 @@ class CashReceiptsJournalCtrl extends Controller
                         ->distinct()
                         ->get();
 
-                    // Check if all lotprice are zero
-                    $allLotPriceZero = collect($rslots)->every(function ($slot) {
-                        return floatval($slot['lotprice']) == 0;
-                    });
-
-                    if ($allLotPriceZero) {
-                        // handle case where all lotprice are zero
+                    if ($rslots[0]->lotprice == 0) {
                         // old code - krbs
                         // $sql = "SELECT DISTINCT tab1.areaid, tab1.areaname, tab1.lotid, tab1.contractprice as lotprice, tab1.contractprice as totalprice FROM tsllots LEFT JOIN (SELECT contractnumber, lotid, areaid, areaname, lotprice, totalprice, contractprice FROM tpnpa LEFT JOIN (SELECT tlotbuybody.buyerscode, tbl2.areaid, tbl2.lotid, tbl2.areaname, lotprice, totalprice FROM tlotbuybody LEFT JOIN (SELECT tlots.*, areaname FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid=lbbranchlotarea.areaid) As tbl2 ON tlotbuybody.lotid=tbl2.lotid) As tbl1 ON tpnpa.buyerscode=tbl1.buyerscode WHERE contractnumber='$contnum') As tab1 ON tsllots.contractnumber=tab1.contractnumber WHERE tsllots.brcode='$brcode' AND tsllots.contractnumber='$contnum'";
 
                         //-- 04072025 revise query; error index corruption
                         $rslots = DB::table("{$db}.dbo.tSlLots")
-                            ->join("{$db}.dbo.tPNPA", 'tSlLots.contractnumber', '=', 'tPNPA.contractnumber')
-                            ->join("{$db}.dbo.tLotBuyBody", 'tPNPA.buyerscode', '=', 'tLotBuyBody.buyerscode')
-                            ->join("{$db}.dbo.tLots", 'tLotBuyBody.lotid', '=', 'tLots.lotid')
-                            ->join("{$db}.dbo.lbBranchLotArea", 'lbBranchiLotArea.AreaId', '=', 'tLots.AreaId')
-                            ->where('tSlLots.brcode', $brcode)
-                            ->where('tSlLots.contractnumber', $contnum)
                             ->select(
                                 'tLots.areaid',
                                 'lbBranchLotArea.areaname',
@@ -422,7 +406,17 @@ class CashReceiptsJournalCtrl extends Controller
                                 DB::raw('MAX(tPNPA.contractprice) as lotprice'),
                                 DB::raw('MAX(tPNPA.contractprice) as totalprice')
                             )
-                            ->groupBy('tLots.areaid', 'lbBranchLotArea.areaname', 'tLotBuyBody.lotid')
+                            ->join("{$db}.dbo.tPNPA", 'tSlLots.contractnumber', '=', 'tPNPA.contractnumber')
+                            ->join("{$db}.dbo.tLotBuyBody", 'tPNPA.buyerscode', '=', 'tLotBuyBody.buyerscode')
+                            ->join("{$db}.dbo.tLots", 'tLotBuyBody.lotid', '=', 'tLots.lotid')
+                            ->join("{$db}.dbo.lbBranchLotArea", 'lbBranchiLotArea.AreaId', '=', 'tLots.AreaId')
+                            ->where('tSlLots.contractnumber', $contnum)
+                            ->where('tSlLots.brcode', $brcode)
+                            ->groupBy(
+                                'tLots.areaid',
+                                'lbBranchLotArea.areaname',
+                                'tLotBuyBody.lotid'
+                            )
                             ->distinct()
                             ->get();
                     }
@@ -492,6 +486,7 @@ class CashReceiptsJournalCtrl extends Controller
                                     }
                                 }
                             }
+
                             //-- CRJ Lot
                             if ($fp1 != 0 || $fp2 != 0) {
                                 $lotcount = 0;
@@ -500,6 +495,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 $breakdown2 = $fp2;
                                 $charfp = "fp";
                                 $disopno = "";
+
                                 //-- Cash ?
                                 $rschkme = DB::table($db . '.dbo.tPNPA')
                                     ->select('saleid', 'tPNPA.OPNumber')
@@ -541,11 +537,13 @@ class CashReceiptsJournalCtrl extends Controller
                                     'headuid' => $myuid,
                                 ];
 
+                                array_push($crj_lots, $data);
                                 CRJLot::create($data);
 
                                 //-- CRJ Lot detail
                                 foreach ($rslots as $lot) {
                                     $lotcount++;
+                                    // TODO: ISSUE #2
                                     $contractprice += round(floatval($lot["totalprice"]), 2);
                                 }
 
@@ -555,6 +553,7 @@ class CashReceiptsJournalCtrl extends Controller
                                     $areaname = ($lot["areaname"]);
                                     $areaname = str_replace("?", "N", str_replace("Ñ", "N", $areaname));
                                     $lotprice = round(floatval($lot["lotprice"]), 2);
+                                    // TODO: ISSUE #2
                                     $totallotprice = round(floatval($lot["totalprice"]), 2);
 
                                     $rate = round($totallotprice / $contractprice, 4);
@@ -599,6 +598,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         'headuid' => $myuid,
                                     ];
 
+                                    array_push($crj_lots_, $data);
                                     CRJLotDetail::create($data);
                                 }
                             }
@@ -621,6 +621,7 @@ class CashReceiptsJournalCtrl extends Controller
                                     'headuid' => $myuid,
                                 ];
 
+                                array_push($crj_lots, $data);
                                 CRJLot::create($data);
 
                                 //-- CRJ Lot detail
@@ -679,6 +680,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         'headuid' => $myuid,
                                     ];
 
+                                    array_push($crj_lots_details, $data);
                                     CRJLotDetail::create($data);
                                 }
                             }
@@ -701,6 +703,7 @@ class CashReceiptsJournalCtrl extends Controller
                                     'headuid' => $myuid,
                                 ];
 
+                                array_push($crj_lots, $data);
                                 CRJLot::create($data);
 
                                 //-- CRJ Lot detail
@@ -758,6 +761,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         'headuid' => $myuid
                                     ];
 
+                                    array_push($crj_lots_details, $data);
                                     CRJLotDetail::create($data);
                                 }
                             }
@@ -782,6 +786,7 @@ class CashReceiptsJournalCtrl extends Controller
                                     'vat' => $disvat
                                 ];
 
+                                array_push($crj_lots, $data);
                                 CRJLot::create($data);
 
                                 //-- CRJ Lot detail
@@ -844,6 +849,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         'vat' => $disvat,
                                     ];
 
+                                    array_push($crj_lots_details, $data);
                                     CRJLotDetail::create($data);
                                 }
                             }
@@ -871,6 +877,7 @@ class CashReceiptsJournalCtrl extends Controller
                                     'vat' => $disvat
                                 ];
 
+                                array_push($crj_lots, $data);
                                 CRJLot::create($data);
 
                                 //-- CRJ Lot detail
@@ -924,6 +931,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         'vat' => $disvat
                                     ];
 
+                                    array_push($crj_lots_details, $data);
                                     CRJLotDetail::create($data);
                                 }
                             }
@@ -952,6 +960,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         'headuid' => $myuid,
                                     ];
 
+                                    array_push($crj_sundries, $data);
                                     CRJSundries::create($data);
                                 }
                             } else {
@@ -971,6 +980,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         'headuid' => $myuid,
                                     ];
 
+                                    array_push($crj_sundries, $data);
                                     CRJSundries::create($data);
                                 }
                             }
@@ -1021,6 +1031,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
                             }
 
+                            array_push($crj_sundries, $data);
                             CRJSundries::create($data);
                         }
 
@@ -1061,6 +1072,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 ];
                             }
 
+                            array_push($crj_sundries, $data);
                             CRJSundries::create($data);
                         }
 
@@ -1090,8 +1102,10 @@ class CashReceiptsJournalCtrl extends Controller
                                 'vat' => $disvat,
                             ];
 
+                            array_push($crj_sundries, $data);
                             CRJSundries::create($data);
                         }
+
                         if (trim($rs1->acctcode) != "") {
                             for ($i = 0; $i < count($arr_acctcode); $i++) {
                                 $acde = trim($arr_acctcode[$i]);
@@ -1128,6 +1142,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         'vat' => $disvat
                                     ];
 
+                                    array_push($crj_sundries, $data);
                                     CRJSundries::create($data);
 
                                     if ($acde == "502 210") {
@@ -1164,6 +1179,7 @@ class CashReceiptsJournalCtrl extends Controller
                                                     'headuid' => $myuid,
                                                 ];
 
+                                                array_push($crj_lots_details, $data);
                                                 CRJLotDetail::create($data);
                                             }
                                         }
@@ -1236,6 +1252,7 @@ class CashReceiptsJournalCtrl extends Controller
                                 'headuid'   => $myuid,
                             ];
 
+                            array_push($crj_lots, $data);
                             CRJLot::create($data);
 
                             $rsdeplot = DB::table($db . '.dbo.tLotResBody')
@@ -1306,6 +1323,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         'headuid' => $myuid,
                                     ];
 
+                                    array_push($crj_lots_details, $data);
                                     CRJLotDetail::create($data);
                                 }
                             }
@@ -1324,6 +1342,7 @@ class CashReceiptsJournalCtrl extends Controller
                             'vat' => $disvat,
                         ];
 
+                        array_push($crj_sundries, $data);
                         CRJSundries::create($data);
                     }
                 }
@@ -1332,6 +1351,12 @@ class CashReceiptsJournalCtrl extends Controller
                     $vatamt = round($vatable / (1 + $vatrate), 2);
                     $vat = $vatable - $vatamt;
 
+                    array_push($crj_head, [
+                        'netvat' => $netvat,
+                        'vatrate' => $vatrate,
+                        'vat' => $vat,
+                        'vatincome' => $vatincome,
+                    ]);
                     //-- CRJ Head
                     CRJHead::where('brcode', $brcode)
                         ->where('orsource', $tmporsource)
@@ -1396,14 +1421,15 @@ class CashReceiptsJournalCtrl extends Controller
                                 'triv_bal' => $RunBalTriv,
                             ];
 
+                            array_push($cancel_contracts, $data);
                             CancelContract::create($data);
                         }
                     }
                 }
             }
 
-            //Check if O
-            //$query = "SELECT DISTINCT p.ContractNumber FROM tPNPA AS p LEFT OUTER JOIN fin_tbl_crjhead AS crj ON p.ContractNumber = crj.contractnumber LEFT OUTER JOIN tOrMast AS O ON O.RefNumber = crj.contractnumber
+            // Check if O
+            // $query = "SELECT DISTINCT p.ContractNumber FROM tPNPA AS p LEFT OUTER JOIN fin_tbl_crjhead AS crj ON p.ContractNumber = crj.contractnumber LEFT OUTER JOIN tOrMast AS O ON O.RefNumber = crj.contractnumber
             // WHERE crj.ordate BETWEEN '$date1' AND '$date2' AND crj.brcode ='$brcode' AND p.Cancelled = 1";
 
             //-- For binan only
@@ -1439,6 +1465,7 @@ class CashReceiptsJournalCtrl extends Controller
                     CRJSundries::where('brcode', $brcode)
                         ->where('acctcode', $old)
                         ->update('acctcode', $new);
+                    array_push($crj_sundries, ["Replace $old to $new"]);
                 }
             }
             // DB::rollback();
@@ -1446,13 +1473,17 @@ class CashReceiptsJournalCtrl extends Controller
 
             DB::commit();
 
-            return response()->json($arr);
-        } catch (QueryException $e) {
-            // Something went wrong with the query
-            DB::rollback();
             return response()->json([
-                'message' => 'Error: ' . $e->getMessage()
-            ], 400);
+                'res' => $arr,
+                'crj_head' => $crj_head,
+                'crj_lots' => $crj_lots,
+                'crj_lots_details' => $crj_lots_details,
+                'crj_sundries' => $crj_sundries,
+                'cancel_contracts' => $cancel_contracts,
+            ], 200);
+        } catch (QueryException $e) {
+            DB::rollback();
+            return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
         }
     }
 
@@ -1528,7 +1559,7 @@ class CashReceiptsJournalCtrl extends Controller
                 ->update($data);
 
 
-            //Create JV
+            // Creation of JV
             $sign1 = "";
             $sign2 = "";
             $sign3 = "";
