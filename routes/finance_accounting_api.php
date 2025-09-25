@@ -144,7 +144,7 @@ Route::group(['prefix' => 'fs'], function () {
 Route::group(
     ['prefix' => 'crj'],
     function () {
-        Route::get('/extract/{brcode}/{start}/{end}', [CashReceiptsJournalCtrl::class, 'getAllData']);
+        Route::get('/extract/{brcode}/{start_period}/{end_period}', [CashReceiptsJournalCtrl::class, 'getAllData']);
         Route::post('/post', [CashReceiptsJournalCtrl::class, 'postCRJ']);
         Route::post('/posted', [CashReceiptsJournalCtrl::class, 'postedCRJ']);
         Route::post('/unpost', [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
@@ -161,8 +161,8 @@ Route::group(
                 Route::get('crjprint11/{company_code}/{brcode}/{start_period}/{end_period}/{UserId}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
                 Route::get('crjprint1_expand/{company_code}/{brcode}/{start_period}/{end_period}', [CRJPrintingExpandCtrl::class, 'CRJPrintingExpand']);
                 // ELSE
-                Route::get('/crjprint2/{company_code}/{brcode}/{date_from}/{date_to}', [CRJPrinting2Ctrl::class, 'CRJPrinting2']); //crjprint1
                 Route::get('/crjprint1/{company_code}/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_pdf']); //crjprint1
+                Route::get('/crjprint2/{company_code}/{brcode}/{date_from}/{date_to}', [CRJPrinting2Ctrl::class, 'CRJPrinting2']); //crjprint1
                 Route::get('crjprint11_09182018/{company_code}/{brcode}/{start_period}/{end_period}/{UserId}', [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
             }
         );

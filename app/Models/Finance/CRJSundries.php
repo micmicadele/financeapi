@@ -10,6 +10,20 @@ class CRJSundries extends Model
     use HasFactory;
     protected $table = 'fin_tbl_crjsundries';
     protected $connection = 'tfinance';
+    // okie
+    protected $fillable = [
+        'brcode',
+        'orsource',
+        'ornumber',
+        'acctcode',
+        'debit',
+        'credit',
+        'vat',
+        'contractyear',
+        'remarks',
+        'headuid'
+    ];
+
 
     public $timestamps = false;
 }
