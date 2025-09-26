@@ -307,6 +307,19 @@ class CheckPrepController extends Controller
             ->stream("check-prep.pdf");
     }
 
+    public function getForRelease()
+    {
+        return response()->json(DVCheckData::selectRaw("tDvChkData.brcode, dvnumber, checkamount, payee, checknumber, lbbranch.company, lbbranch.brloc, bank")
+            ->join("pis.dbo.lbbranch", "lbbranch.brcode", "=", "tDvChkData.brcode")
+            ->whereDate("checkdate", ">=", "2020-06-01")
+            ->where("checkstatus", 0)
+            ->where("transmitfor", "FOR RELEASE")
+            ->orderBy("lbbranch.company")
+            ->orderBy("lbbranch.brloc")
+            ->orderBy("payee")
+            ->get());
+    }
+
     public function releaseCheckPrep(Request $request)
     {
         try {
@@ -318,19 +331,21 @@ class CheckPrepController extends Controller
         }
     }
 
+    public function releaseMultipleCheckPrep(Request $request)
+    {
+        try {
+            foreach ($request->selected as $release) {
+                DVCheckData::where("brcode", $release['brcode'])->where("bank", $release['bank'])->where("checknumber", $release['checknumber'])->update(["checkstatus" => 1, "releasedby" => $request->empid . " [" . date('m-d-Y H:i:s') . "]", "releasedon" => Carbon::now()->format("Y-m-d"), "receivedby" => $request->receivedby]);
+            }
+            return response()->json(["message" => "Check preparation has been released successfully!", "status" => 201]);
+        } catch (Exception $e) {
+            return response()->json(["message" => $e->getMessage(), "status" => 400]);
+        }
+    }
+
     public function forReleaseCheckPrep()
     {
-        $print_data = DVCheckData::selectRaw("tDvChkData.brcode, dvnumber, checkamount, payee, checknumber, lbbranch.company, lbbranch.brloc")
-            ->join("pis.dbo.lbbranch", "lbbranch.brcode", "=", "tDvChkData.brcode")
-            ->whereDate("checkdate", ">=", "2020-06-01")
-            ->where("checkstatus", 0)
-            ->where("transmitfor", "FOR RELEASE")
-            ->orderBy("lbbranch.company")
-            ->orderBy("lbbranch.brloc")
-            ->orderBy("payee")
-            ->get();
-
-        return Pdf::loadView("treasury.PrintingForms.AccountsPayable.CheckPreparation.ForRelease", ["data" => $print_data])->setPaper("polio", "portrait")->stream("TRANSMIT_" . date("mdY") . ".pdf");
+        return Pdf::loadView("treasury.PrintingForms.AccountsPayable.CheckPreparation.ForRelease", ["data" => $this->getForRelease()->getData()])->setPaper("polio", "portrait")->stream("TRANSMIT_" . date("mdY") . ".pdf");
     }
 
     public function printToBeTransmitted($empid)
