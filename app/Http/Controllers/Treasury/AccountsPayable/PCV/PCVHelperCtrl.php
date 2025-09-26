@@ -267,6 +267,19 @@ class PCVHelperCtrl extends Controller
         }
     }
 
+     public function getHOCOA()
+    {
+        $coa = LBCoa::selectRaw(
+            "acctcode, acctname, CONCAT(acctcode, ' | ', acctname) as custom_value"
+        )
+            ->where('status', 1)
+            ->orderBy('acctcode')
+            ->orderBy('acctname')
+            ->get();
+
+        return response()->json($coa);
+    }
+
     public function getBranchDetails(string $br_code)
     {
         return LBBranch::find($br_code);

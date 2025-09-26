@@ -33,6 +33,7 @@ Route::group(
                         Route::get('/employees', [PCVHelperCtrl::class, 'getEmployees']);
                         Route::get('/cash-accounts', [PCVHelperCtrl::class, 'getCashAccounts']);
                         Route::get('/coa/company-{company}', [PCVHelperCtrl::class, 'getCOAList']);
+                        Route::get('/ho-coa', [PCVHelperCtrl::class, 'getHOCOA']);
                         Route::get('/other-coa/brcode-{BrCode}', [PCVHelperCtrl::class, 'getOtherDBCOA']);
                         Route::get('/branches/empid-{empid}', [PCVHelperCtrl::class, 'getIAPSBranches']);
                         Route::get('/previous-signatory/brcode-{BrCode}', [PCVHelperCtrl::class, 'getPreviousSignatory']);
@@ -58,6 +59,7 @@ Route::group(
                         Route::post('post-ho', [PCVController::class, 'postHeadOffice']);
                         Route::post('post-2', [PCVController::class, 'post2']);
                         Route::post('save', [PCVController::class, 'savePCV']);
+                        Route::post('cancel', [PCVController::class, 'cancelPCV']);
                     }
                 );
             }

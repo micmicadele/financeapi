@@ -949,6 +949,7 @@ class PCVController extends Controller
                     'posted'  => 1,
                     'rfvnum'  => $newrfv,
                     'rrfnum'  => $rrfnumber,
+                    'printed' => 1,
                 ]);
 
             PCVRRF::where('brcode', $brcode)
@@ -1297,6 +1298,7 @@ class PCVController extends Controller
                     'rrfnum' => $rrfnumber,
                     'posted' => 1,
                     'rfvnum' => $newrfv,
+                    'printed' => 1,
                 ]);
 
             // RRF history
@@ -1679,5 +1681,25 @@ class PCVController extends Controller
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream($pcvfile);
+    }
+
+    public function cancelPCV(Request $request)
+    {
+        $brcode = $request->brcode;
+        $pcvnum = $request->pcvnum;
+
+        try {
+            DB::beginTransaction();
+
+            PCVHead::where('brcode', $brcode)
+                ->where('pcvnum', $pcvnum)
+                ->update(['cancelled' => 1]);
+
+            DB::commit();
+            return response()->json(['message' => 'PCV cancelled successfully.'], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error cancelling PCV: ' . $e->getMessage()], 500);
+        }
     }
 }
