@@ -186,7 +186,7 @@ class CRJprinting1Ctrl1 extends Controller
             ->get();
 
         if (count($rsiba) <= 0) {
-            return response('No record found!', 404);
+            return response()->json(['message' => 'No record found!'], 404);
         }
 
         $bookcode = $rsiba[0]["bookcode"];

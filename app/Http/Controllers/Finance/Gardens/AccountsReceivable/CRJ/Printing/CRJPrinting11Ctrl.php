@@ -99,7 +99,7 @@ class CRJPrinting11Ctrl extends Controller
             ->get();
 
         if (count($crj_details) <= 0) {
-            return response('Cash Receipt Journal is not found.', 404);
+            return response()->json(['message' => 'Cash Receipt Journal is not found.'], 404);
         }
 
         // ACCOUNT CODES

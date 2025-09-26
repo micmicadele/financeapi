@@ -55,7 +55,7 @@ class CRJPrintingExpandCtrl extends Controller
             ->get();
 
         if (count($area_gpr) <= 0) {
-            return response('No data found.', 404);
+            return response()->json(['message' => 'No data found.'], 404);
         }
 
         $ctrbr = 0;
