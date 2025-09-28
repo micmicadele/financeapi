@@ -162,14 +162,15 @@ class CRJprinting1Ctrl extends Controller
                     ->where('uid', $headuid)
                     ->orderByDesc('ordate')
                     ->first();
+
                 $ordate = substr($crjHead->ordate, 0, 10);
                 $contnumber = trim($crjHead->contractnumber);
                 $amount = number_format(round(floatval($crjHead->amount), 2), 2);
 
                 //-- Check if contract is epi
                 $rsepi = SJHead::select('epi')
-                    ->where('brcode', $brcode)
                     ->where('contno', $contnumber)
+                    ->where('brcode', $brcode)
                     ->where('epi', 1)
                     ->first();
 
@@ -202,10 +203,10 @@ class CRJprinting1Ctrl extends Controller
 
                 if (!empty($rs1)) {
                     $rs2 = CRJLot::where('brcode', $brcode)
+                        ->where('paytype', '<>', 'reserve')
                         ->where('orsource', $orsource)
                         ->where('ornumber', $ornumber)
                         ->where('headuid', $headuid)
-                        ->where('paytype', '<>', 'reserve')
                         ->get();
 
                     if (!empty($rs2)) {
@@ -318,8 +319,8 @@ class CRJprinting1Ctrl extends Controller
                 foreach ($crjdata as $row) {
                     if (trim($row["orsrc"]) == $dis_source) {
                         $rowcounter++;
-                        $dis_acde = $row["acctcode"];
                         $dis_evat = 0;
+                        $dis_acde = $row["acctcode"];
 
                         if (trim($row["orstatus"]) == "CANCELLED") $contnumprint = $row["orstatus"];
                         else $contnumprint = $row["contnum"];
@@ -482,13 +483,13 @@ class CRJprinting1Ctrl extends Controller
                         'fin_tbl_crjlot_detail.contractyear'
                     )
                         ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
+                        ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
                         ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                         ->where('fin_tbl_crjlot_detail.areaid', $areaid)
-                        ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
-                        ->distinct()
+                        ->orderBy('fin_tbl_crjlot_detail.contractyear')
                         ->orderBy('fin_tbl_crjlot_detail.orsource')
                         ->orderBy('fin_tbl_crjlot_detail.areaname')
-                        ->orderBy('fin_tbl_crjlot_detail.contractyear')
+                        ->distinct()
                         ->get();
 
                     $prevorsrc = "";
@@ -576,8 +577,8 @@ class CRJprinting1Ctrl extends Controller
 
                             //-- GPR and DevCost
                             $rsgpr = areaGPR::where('brcode', $brcode)
-                                ->where('areaid', $areaid)
                                 ->where('nyear', $contyear)
+                                ->where('areaid', $areaid)
                                 ->first();
 
                             if ($rsgpr) {
@@ -590,8 +591,8 @@ class CRJprinting1Ctrl extends Controller
                                     $myprevyear = $contyear - 1;
 
                                     $rsgpr = areaGPR::where('brcode', $brcode)
-                                        ->where('areaid', $areaid)
                                         ->where('nyear', $myprevyear)
+                                        ->where('areaid', $areaid)
                                         ->first();
 
                                     if ($rsgpr) {
@@ -606,10 +607,6 @@ class CRJprinting1Ctrl extends Controller
 
                             // Laravel equivalent:
                             $rstotal = CRJLotDetail::where('brcode', $brcode)
-                                ->where('orsource', $orsrc)
-                                ->where('areaid', $areaid)
-                                ->where('paytype', 'cash')
-                                ->where('contractyear', $contyear)
                                 ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $date1, $date2) {
                                     $query->select('uid')
                                         ->from('fin_tbl_crjhead')
@@ -617,16 +614,16 @@ class CRJprinting1Ctrl extends Controller
                                         ->where('orsource', $orsrc)
                                         ->whereBetween('ordate', [$date1, $date2]);
                                 })
+                                ->where('contractyear', $contyear)
+                                ->where('orsource', $orsrc)
+                                ->where('areaid', $areaid)
+                                ->where('paytype', 'cash')
                                 ->sum('principal');
 
                             $cash = is_null($rstotal) ? 0 : round(floatval($rstotal), 2);
 
 
                             $rscount = CRJLotDetail::where('brcode', $brcode)
-                                ->where('orsource', $orsrc)
-                                ->where('areaid', $areaid)
-                                ->where('paytype', 'cash')
-                                ->where('contractyear', $contyear)
                                 ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $date1, $date2) {
                                     $query->select('uid')
                                         ->from('fin_tbl_crjhead')
@@ -634,6 +631,10 @@ class CRJprinting1Ctrl extends Controller
                                         ->where('orsource', $orsrc)
                                         ->whereBetween('ordate', [$date1, $date2]);
                                 })
+                                ->where('contractyear', $contyear)
+                                ->where('orsource', $orsrc)
+                                ->where('areaid', $areaid)
+                                ->where('paytype', 'cash')
                                 ->get();
 
                             $cashlot = 0;
@@ -645,6 +646,7 @@ class CRJprinting1Ctrl extends Controller
                                     $perlot50 = round(floatval($rslote["lotprice"]) * 0.775, 2);
                                     $perdisc = round(floatval($rslote["principal"]) / $pernolots, 2);
                                     $perprin = round(floatval($rslote["principal"]), 2);
+
                                     if ($perdisc < $perlot50) { //-- butal
                                         $perlot1 = round(floatval($rslote["lotprice"]), 2) - 15000;
                                         for ($i = 1; $i <= $pernolots; $i++) {
@@ -660,11 +662,6 @@ class CRJprinting1Ctrl extends Controller
                             }
 
                             $rstotal = CRJLotDetail::selectRaw('SUM(addlot) as total1, SUM(dedlot) as total2, SUM(newpcf) as total3')
-                                ->where('brcode', $brcode)
-                                ->where('orsource', $orsrc)
-                                ->where('areaid', $areaid)
-                                ->where('paytype', 'cash')
-                                ->where('contractyear', $contyear)
                                 ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $date1, $date2) {
                                     $query->select('uid')
                                         ->from('fin_tbl_crjhead')
@@ -672,6 +669,11 @@ class CRJprinting1Ctrl extends Controller
                                         ->where('orsource', $orsrc)
                                         ->whereBetween('ordate', [$date1, $date2]);
                                 })
+                                ->where('contractyear', $contyear)
+                                ->where('orsource', $orsrc)
+                                ->where('brcode', $brcode)
+                                ->where('areaid', $areaid)
+                                ->where('paytype', 'cash')
                                 ->first();
 
                             $cashlot1 = is_null($rstotal->total1) ? 0 : intval($rstotal->total1);
@@ -690,9 +692,7 @@ class CRJprinting1Ctrl extends Controller
                             $discyear2 = 0;
                             $disc = 0;
 
-                            $rsornya = CRJSundries::where('brcode', $brcode)
-                                ->where('acctcode', '502 210')
-                                ->where('orsource', $orsrc)
+                            $rsornya = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
                                 ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $date1, $date2) {
                                     $query->select('uid')
                                         ->from('fin_tbl_crjhead')
@@ -700,7 +700,9 @@ class CRJprinting1Ctrl extends Controller
                                         ->where('orsource', $orsrc)
                                         ->whereBetween('ordate', [$date1, $date2]);
                                 })
-                                ->select('orsource', 'ornumber', 'debit', 'credit')
+                                ->where('acctcode', '502 210')
+                                ->where('orsource', $orsrc)
+                                ->where('brcode', $brcode)
                                 ->get();
 
                             if ($rsornya->count() > 0) {
@@ -723,26 +725,23 @@ class CRJprinting1Ctrl extends Controller
 
                             //-- FP
                             $fp = CRJLotDetail::where('brcode', $brcode)
+                                ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $date1, $date2) {
+                                    $query->select('uid')
+                                        ->from('fin_tbl_crjhead')
+                                        ->where('brcode', $brcode)
+                                        ->where('orsource', $orsrc)
+                                        ->whereBetween('ordate', [$date1, $date2]);
+                                })
                                 ->where('orsource', $orsrc)
                                 ->where('areaid', $areaid)
                                 ->where('paytype', 'fp')
                                 ->where('contractyear', $contyear)
-                                ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $date1, $date2) {
-                                    $query->select('uid')
-                                        ->from('fin_tbl_crjhead')
-                                        ->where('brcode', $brcode)
-                                        ->where('orsource', $orsrc)
-                                        ->whereBetween('ordate', [$date1, $date2]);
-                                })
                                 ->sum('principal');
+
                             $fp = is_null($fp) ? 0 : round(floatval($fp), 2);
 
                             //-- DP
                             $dp = CRJLotDetail::where('brcode', $brcode)
-                                ->where('orsource', $orsrc)
-                                ->where('areaid', $areaid)
-                                ->where('paytype', 'dp')
-                                ->where('contractyear', $contyear)
                                 ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $date1, $date2) {
                                     $query->select('uid')
                                         ->from('fin_tbl_crjhead')
@@ -750,15 +749,15 @@ class CRJprinting1Ctrl extends Controller
                                         ->where('orsource', $orsrc)
                                         ->whereBetween('ordate', [$date1, $date2]);
                                 })
+                                ->where('contractyear', $contyear)
+                                ->where('orsource', $orsrc)
+                                ->where('areaid', $areaid)
+                                ->where('paytype', 'dp')
                                 ->sum('principal');
                             $dp = is_null($dp) ? 0 : round(floatval($dp), 2);
 
                             //-- Installment
                             $inst = CRJLotDetail::where('brcode', $brcode)
-                                ->where('orsource', $orsrc)
-                                ->where('areaid', $areaid)
-                                ->where('paytype', 'installment')
-                                ->where('contractyear', $contyear)
                                 ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $date1, $date2) {
                                     $query->select('uid')
                                         ->from('fin_tbl_crjhead')
@@ -766,6 +765,10 @@ class CRJprinting1Ctrl extends Controller
                                         ->where('orsource', $orsrc)
                                         ->whereBetween('ordate', [$date1, $date2]);
                                 })
+                                ->where('contractyear', $contyear)
+                                ->where('paytype', 'installment')
+                                ->where('orsource', $orsrc)
+                                ->where('areaid', $areaid)
                                 ->sum('principal');
                             $inst = is_null($inst) ? 0 : round(floatval($inst), 2);
 
@@ -925,13 +928,13 @@ class CRJprinting1Ctrl extends Controller
                         $rstotal = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
                             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjlot_detail.headuid')
                             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
-                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
-                            ->where('fin_tbl_crjsundries.contractyear', $yr)
-                            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
-                            ->where('fin_tbl_crjsundries.remarks', 'trivantage')
-                            ->where('fin_tbl_crjlot_detail.paytype', 'cash')
                             ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
+                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
+                            ->where('fin_tbl_crjsundries.remarks', 'trivantage')
+                            ->where('fin_tbl_crjsundries.contractyear', $yr)
+                            ->where('fin_tbl_crjlot_detail.paytype', 'cash')
+                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
                             ->where('fin_tbl_crjsundries.brcode', $brcode)
                             ->distinct()
                             ->get();
@@ -948,13 +951,13 @@ class CRJprinting1Ctrl extends Controller
                         $rstotal = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
                             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjlot_detail.headuid')
                             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
-                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
-                            ->where('fin_tbl_crjsundries.contractyear', $yr)
+                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
                             ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
                             ->where('fin_tbl_crjsundries.remarks', 'trivantage')
+                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
+                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
+                            ->where('fin_tbl_crjsundries.contractyear', $yr)
                             ->where('fin_tbl_crjlot_detail.paytype', 'dp')
-                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
                             ->where('fin_tbl_crjsundries.brcode', $brcode)
                             ->distinct()
                             ->get();
@@ -971,13 +974,13 @@ class CRJprinting1Ctrl extends Controller
                         $rstotal = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
                             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjlot_detail.headuid')
                             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
-                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
-                            ->where('fin_tbl_crjsundries.contractyear', $yr)
+                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
                             ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
                             ->where('fin_tbl_crjsundries.remarks', 'trivantage')
+                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
+                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
+                            ->where('fin_tbl_crjsundries.contractyear', $yr)
                             ->where('fin_tbl_crjlot_detail.paytype', 'fp')
-                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
                             ->where('fin_tbl_crjsundries.brcode', $brcode)
                             ->distinct()
                             ->get();
@@ -994,13 +997,13 @@ class CRJprinting1Ctrl extends Controller
                         $rstotal = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
                             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjlot_detail.headuid')
                             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
-                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
-                            ->where('fin_tbl_crjsundries.contractyear', $yr)
+                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                            ->where('fin_tbl_crjlot_detail.paytype', 'installment')
                             ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
                             ->where('fin_tbl_crjsundries.remarks', 'trivantage')
-                            ->where('fin_tbl_crjlot_detail.paytype', 'installment')
-                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
+                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
+                            ->where('fin_tbl_crjsundries.contractyear', $yr)
                             ->where('fin_tbl_crjsundries.brcode', $brcode)
                             ->distinct()
                             ->get();
@@ -1148,16 +1151,16 @@ class CRJprinting1Ctrl extends Controller
                         $rstotal = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
                             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjlot_detail.headuid')
                             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
+                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                            ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage')
+                            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
                             ->where('fin_tbl_crjsundries.orsource', $dis_source)
                             ->where('fin_tbl_crjsundries.contractyear', $yr)
-                            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
-                            ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage')
-                            ->whereNotNull('fin_tbl_crjsundries.remarks')
+                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
                             ->where('fin_tbl_crjsundries.remarks', '<>', '')
                             ->where('fin_tbl_crjlot_detail.paytype', 'cash')
-                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
                             ->where('fin_tbl_crjsundries.brcode', $brcode)
+                            ->whereNotNull('fin_tbl_crjsundries.remarks')
                             ->distinct()
                             ->get();
 
@@ -1173,16 +1176,16 @@ class CRJprinting1Ctrl extends Controller
                         $rstotal = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
                             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjlot_detail.headuid')
                             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
-                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
-                            ->where('fin_tbl_crjsundries.contractyear', $yr)
-                            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
+                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
                             ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage')
-                            ->whereNotNull('fin_tbl_crjsundries.remarks')
+                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
+                            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
+                            ->where('fin_tbl_crjsundries.contractyear', $yr)
+                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
                             ->where('fin_tbl_crjsundries.remarks', '<>', '')
                             ->where('fin_tbl_crjlot_detail.paytype', 'dp')
-                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
                             ->where('fin_tbl_crjsundries.brcode', $brcode)
+                            ->whereNotNull('fin_tbl_crjsundries.remarks')
                             ->distinct()
                             ->get();
 
@@ -1199,16 +1202,16 @@ class CRJprinting1Ctrl extends Controller
                             ->select('fin_tbl_crjsundries.uid', 'debit', 'credit')
                             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjlot_detail.headuid')
                             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
-                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
-                            ->where('fin_tbl_crjsundries.contractyear', $yr)
-                            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
+                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
                             ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage')
-                            ->whereNotNull('fin_tbl_crjsundries.remarks')
+                            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
+                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
+                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
+                            ->where('fin_tbl_crjsundries.contractyear', $yr)
                             ->where('fin_tbl_crjsundries.remarks', '<>', '')
                             ->where('fin_tbl_crjlot_detail.paytype', 'fp')
-                            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
                             ->where('fin_tbl_crjsundries.brcode', $brcode)
+                            ->whereNotNull('fin_tbl_crjsundries.remarks')
                             ->distinct()
                             ->get();
 
@@ -1224,16 +1227,16 @@ class CRJprinting1Ctrl extends Controller
                         $rstotal = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
                             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjlot_detail.headuid')
                             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
-                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
-                            ->where('fin_tbl_crjsundries.contractyear', $yr)
-                            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
-                            ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage')
-                            ->whereNotNull('fin_tbl_crjsundries.remarks')
-                            ->where('fin_tbl_crjsundries.remarks', '<>', '')
-                            ->where('fin_tbl_crjlot_detail.paytype', 'installment')
                             ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                            ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage')
+                            ->where('fin_tbl_crjlot_detail.paytype', 'installment')
+                            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
+                            ->where('fin_tbl_crjsundries.orsource', $dis_source)
+                            ->where('fin_tbl_crjlot_detail.areaid', $areaid)
+                            ->where('fin_tbl_crjsundries.contractyear', $yr)
+                            ->where('fin_tbl_crjsundries.remarks', '<>', '')
                             ->where('fin_tbl_crjsundries.brcode', $brcode)
+                            ->whereNotNull('fin_tbl_crjsundries.remarks')
                             ->distinct()
                             ->get();
 
@@ -1359,20 +1362,20 @@ class CRJprinting1Ctrl extends Controller
                     'fin_tbl_crjlot_detail.areaname',
                     'fin_tbl_crjlot_detail.contractyear'
                 )
-                    ->distinct()
                     ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
-                    ->where('fin_tbl_crjhead.brcode', $brcode)
-                    ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
-                    ->where('fin_tbl_crjlot_detail.areaid', $areaid)
                     ->whereIn('fin_tbl_crjlot_detail.areaid', function ($query) use ($brcode) {
                         $query->select('areaid')
                             ->from('fin_tbl_areagpr')
                             ->where('brcode', $brcode)
                             ->whereRaw("bookcode <> ?", [$brcode]);
                     })
+                    ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+                    ->where('fin_tbl_crjlot_detail.areaid', $areaid)
+                    ->where('fin_tbl_crjhead.brcode', $brcode)
+                    ->orderBy('fin_tbl_crjlot_detail.contractyear')
                     ->orderBy('fin_tbl_crjlot_detail.orsource')
                     ->orderBy('fin_tbl_crjlot_detail.areaname')
-                    ->orderBy('fin_tbl_crjlot_detail.contractyear')
+                    ->distinct()
                     ->get();
 
                 $prevorsrc = "";
@@ -1438,8 +1441,8 @@ class CRJprinting1Ctrl extends Controller
 
                         //-- GPR and DevCost
                         $rsgpr = areaGPR::where('brcode', $brcode)
-                            ->where('areaid', $areaid)
                             ->where('nyear', $contyear)
+                            ->where('areaid', $areaid)
                             ->first();
 
                         if ($rsgpr) {
@@ -1451,8 +1454,8 @@ class CRJprinting1Ctrl extends Controller
                             if ($contyear == $repyear) {
                                 $myprevyear = $contyear - 1;
                                 $rsgpr = areaGPR::where('brcode', $brcode)
-                                    ->where('areaid', $areaid)
                                     ->where('nyear', $myprevyear)
+                                    ->where('areaid', $areaid)
                                     ->first();
 
                                 if ($rsgpr) {
@@ -1466,9 +1469,7 @@ class CRJprinting1Ctrl extends Controller
                         $discyear2 = 0;
                         $discyear = 0;
 
-                        $rsornya = CRJSundries::where('brcode', $brcode)
-                            ->where('acctcode', '502 210')
-                            ->where('orsource', $orsrc)
+                        $rsornya = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
                             ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $date1, $date2) {
                                 $query->select('uid')
                                     ->from('fin_tbl_crjhead')
@@ -1476,7 +1477,9 @@ class CRJprinting1Ctrl extends Controller
                                     ->where('orsource', $orsrc)
                                     ->whereBetween('ordate', [$date1, $date2]);
                             })
-                            ->select('orsource', 'ornumber', 'debit', 'credit')
+                            ->where('acctcode', '502 210')
+                            ->where('orsource', $orsrc)
+                            ->where('brcode', $brcode)
                             ->get();
 
                         if ($rsornya) {
@@ -1563,24 +1566,24 @@ class CRJprinting1Ctrl extends Controller
             }
         }
 
-        return [
-            'data' => $data,
-            'plan' => $plan_body1,
-            'plan_total' => $plan_total1,
-            'plan2' => $plan_body2,
-            'plan2_total' => $plan_body_total2,
-            'dicount' => $dicount,
-            'dicount_subtotal' => $dicount_subtotal,
-            'dicount_gtotal' => $dicount_gtotal,
-            'total_vat_plan' => $total_vat_plan,
-            'total_vat_disc' => $total_vat_disc,
-            'totaloutput' => $totaloutput,
-            'totaldiscount' => $totaldiscount,
-            'totalgprplan' => $totalgprplan
-        ];
+        // return [
+        //     'data' => $data,
+        //     'plan' => $plan_body1,
+        //     'plan_total' => $plan_total1,
+        //     'plan2' => $plan_body2,
+        //     'plan2_total' => $plan_body_total2,
+        //     'dicount' => $dicount,
+        //     'dicount_subtotal' => $dicount_subtotal,
+        //     'dicount_gtotal' => $dicount_gtotal,
+        //     'total_vat_plan' => $total_vat_plan,
+        //     'total_vat_disc' => $total_vat_disc,
+        //     'totaloutput' => $totaloutput,
+        //     'totaldiscount' => $totaldiscount,
+        //     'totalgprplan' => $totalgprplan
+        // ];
 
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-exp',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-lot',
             ['header' => $header, 'data' => $data]
         )->setPaper('letter', 'landscape');
 
