@@ -1472,7 +1472,7 @@ class CashReceiptsJournalCtrl extends Controller
 
             DB::commit();
 
-            return response()->json(['new_contracts'=> $arr], 200);
+            return response()->json(['new_contracts' => $cn_data], 200);
         } catch (QueryException $e) {
             DB::rollback();
             return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
@@ -1544,9 +1544,9 @@ class CashReceiptsJournalCtrl extends Controller
             CRJHead::where('brcode', $brcode)
                 ->whereBetween('ordate', $ordate1)
                 ->update([
-                'posted' => 1,
-                'postedBy' => $postedby
-            ]);
+                    'posted' => 1,
+                    'postedBy' => $postedby
+                ]);
 
             // Creation of JV
             $sign1 = "";
@@ -1692,9 +1692,7 @@ class CashReceiptsJournalCtrl extends Controller
                 ];
 
                 tJvDvHead::create($data);
-
                 $arr = [];
-
                 foreach ($get_crj_jventry as $row) {
                     $found = "no";
                     $acctcode = trim($row["acctcode"]);
@@ -1751,13 +1749,13 @@ class CashReceiptsJournalCtrl extends Controller
                 }
             }
 
-            $rsupdate = CRJHead:: select(
-                    DB::raw('DISTINCT(fin_tbl_crjhead.contractnumber) as contno'),
-                    'fin_tbl_crjhead.brcode',
-                    'fin_tbl_crjhead.contractnumber',
-                    'fin_tbl_crjlot_detail.areaid',
-                    'fin_tbl_crjhead.ornumber'
-                )
+            $rsupdate = CRJHead::select(
+                DB::raw('DISTINCT(fin_tbl_crjhead.contractnumber) as contno'),
+                'fin_tbl_crjhead.brcode',
+                'fin_tbl_crjhead.contractnumber',
+                'fin_tbl_crjlot_detail.areaid',
+                'fin_tbl_crjhead.ornumber'
+            )
                 ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.contractnumber', '=', 'fin_tbl_crjlot_detail.contractnumber')
                 ->where(function ($query) {
                     $query->whereNull('fin_tbl_crjhead.areaid')
