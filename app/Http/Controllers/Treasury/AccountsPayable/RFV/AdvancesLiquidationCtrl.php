@@ -42,15 +42,16 @@ class AdvancesLiquidationCtrl extends Controller
     {
         try {
             $jvnum = $request->jvnum ?? $this->getMaxJV($request->brcode);
-            DB::connection("finance")->transaction(function () use ($request, $jvnum) {
+            DB::connection("tfinance")->transaction(function () use ($request, $jvnum) {
                 $intial_rfv = RFVHead::where("rfvnum", $request->rfvnum)->where("brcode", $request->brcode);
                 $rfv = (clone $intial_rfv)->select("posted")->first();
                 $jvdate = Carbon::parse($request->datenow);
 
-                if ($request->save == 1) {
+                if (!$request->jvnum) {
                     JvHead::create($request->all() + [
                         "jvnum" => $jvnum,
-                        "jvdate" => (clone $jvdate)->format("Y-m-d 00.00.00.000"),
+                        "jvdate" => (clone $jvdate)->format("Y-m-d"),
+                        "amount" => $request->rfvamount,
                         "printed" => 1,
                         "posted" => $rfv->posted,
                         "cancelled" => 0,
@@ -61,7 +62,8 @@ class AdvancesLiquidationCtrl extends Controller
                     (clone $intial_rfv)->update(["jvnum" => $jvnum]);
                 } else {
                     JvHead::where("jvnum", $jvnum)->where("brcode", $request->brcode)->update([
-                        "jvdate" => (clone $jvdate)->format("Y-m-d 00.00.00.000"),
+                        "jvdate" => (clone $jvdate)->format("Y-m-d"),
+                        "amount" => $request->rfvamount,
                         "editedby" => $request->empid . ' ("' . (clone $jvdate)->format("m/d/Y") . '" ' . date('H:i:s') . ')',
                         "particular" => $request->particular,
                         "checkedby" => $request->checkedby,
@@ -73,7 +75,7 @@ class AdvancesLiquidationCtrl extends Controller
 
                 JvBody::where("jvnum", $request->jvnum)->where("brcode", $request->brcode)->delete();
 
-                foreach ($request->jvs as $jv) {
+                foreach ($request->alform as $jv) {
                     JvBody::create($jv);
                 }
             });
@@ -98,7 +100,9 @@ class AdvancesLiquidationCtrl extends Controller
         else if ($branch->company == "MORTUARY" || $branch->company == "VENTURES") $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "100 200-03", "100 500-01", "100 500-02", "100 500-03"])->count();
         else $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "01213"])->count();
 
-        if ($second_query == 0) return response()->json(["message" => "Can't create AL..", "status" => 401]);
+        // return $second_query;
+
+        // if ($second_query == 0) return response()->json(["message" => "Can't create AL..", "status" => 401]);
         return response()->json(["message" => "Continue", "status" => 201]);
     }
 
@@ -156,5 +160,10 @@ class AdvancesLiquidationCtrl extends Controller
         $branch = LBBranch::where("brcode", $request->brcode)->first();
 
         return Pdf::loadView("treasury.PrintingForms.AccountsPayable.AdvancesLiquidation", ["head" => $head, "body" => $body, "branch" => $branch])->setPaper("letter", "portrait")->stream("advances-liquidation.pdf");
+    }
+
+    public function compute($acctcode, $tin)
+    {
+        $regacts = RegAtcs::select("rate")->where("atc_code", $acctcode);
     }
 }
