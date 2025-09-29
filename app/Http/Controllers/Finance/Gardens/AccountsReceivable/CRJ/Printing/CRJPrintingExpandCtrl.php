@@ -173,12 +173,13 @@ class CRJPrintingExpandCtrl extends Controller
                 $contnumber = trim($or_detail->contractnumber);
                 $amount = number_format(round(floatval($or_detail->amount), 2), 2);
 
+                $database1 = "IARS_" . $brcode;
+
                 // CHECK IF CONTRACT IS EPI
                 $contract_epi = SJHead::select('epi')
-                    ->leftJoin("IARS_{$brcode}.dbo.tLots", 'tLots.contno', '=', 'fin_tbl_sjhead.contno')
-                    ->where('fin_tbl_sjhead.contno', $contnumber)
-                    ->where('fin_tbl_sjhead.brcode', $brcode)
-                    ->where('tLots.epiTag', 1)
+                    ->where('brcode', $otherbrcode)
+                    ->where('contno', $contnumber)
+                    ->where('epi', 1)
                     ->first();
 
                 $lottype = (!empty($contract_epi)) ? "epi" : "lot";
@@ -188,9 +189,7 @@ class CRJPrintingExpandCtrl extends Controller
 
                     if ($otherbrcode != "018") $db1 = "IARS_" . $otherbrcode;
 
-                    $ltype = DB::connection($db1)
-                        ->table('tLots')
-                        ->select('AreaId', 'LotType')
+                    $ltype = DB::table("$db1.tLots")->select('LotType')
                         ->whereIn('LotType', ['entombment', 'crypt'])
                         ->where('AreaId', $areaid)
                         ->distinct()

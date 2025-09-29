@@ -1449,7 +1449,8 @@ class CashReceiptsJournalCtrl extends Controller
             // WHERE crj.ordate BETWEEN '$date1' AND '$date2' AND crj.brcode ='$brcode' AND p.Cancelled = 1";
 
             //-- For binan only
-            if ($brcode == "002") { //-- Replace old acct codes
+            if ($brcode == "002") {
+                //-- Replace old acct codes
                 $data = [
                     '100 100-02-14' => '01000',
                     '100 100-02-14' => '100 900-01',
