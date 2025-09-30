@@ -11,5 +11,15 @@ class DVChkVarious extends Model
 
     protected $table = 'tDvChkVarious';
     protected $connection = 'tfinance';
+    protected $primaryKey = 'uid';
+
+    protected $fillable = [
+        'brcode',
+        'dvnumber',
+        'payee',
+        'tin',
+        'amount',
+    ];
+
     public $timestamps = false;
 }

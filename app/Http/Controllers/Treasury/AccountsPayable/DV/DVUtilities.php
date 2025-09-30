@@ -9,6 +9,7 @@ use App\Models\Admin\CertificationAcctEntry;
 use App\Models\Admin\CertificationBody;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVBodyDetail;
+use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVHead;
 use App\Models\Libraries\Finance\DVUtility;
 use App\Models\Libraries\Finance\DVUtilitySignatories;
@@ -369,6 +370,60 @@ class DVUtilities extends Controller
             return response()->json([
                 'message' => 'DV details saved successfully.',
                 'dvnumber' => $dvNumber
+            ], 200);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json([
+                'message' => 'An error occurred while processing your request.',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function saveVariousPayee(Request $request)
+    {
+        $validate = $this->validateForm(
+            $request,
+            [
+                'dvnumber' => 'required',
+                'brcode' => 'required',
+                'empid' => 'required',
+                'payees' => 'required|array|min:1',
+            ],
+            [
+                'dvnumber.required' => 'Please indicate DV number.',
+                'brcode.required' => 'Please indicate branch code.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+                'payees.required' => 'At least one entry is required.',
+                'payees.array' => 'Invalid entries format.',
+            ]
+        );
+
+        if ($validate) {
+            return $validate;
+        }
+
+        DB::connection('tfinance')->beginTransaction();
+        try {
+            //remove old data
+            DVChkVarious::where('brcode', $request->brcode)
+                ->where('dvnumber', $request->dvnumber)
+                ->delete();
+
+            //new entry
+            foreach ($request->payees as $payee) {
+                DVChkVarious::create([
+                    'brcode' => $request->brcode,
+                    'dvnumber' => $request->dvnumber,
+                    'payee' => $payee['payee'],
+                    'amount' => $payee['amount'] ?? 0,
+                    'tin' => $payee['tin'] ?? 'xxx',
+                ]);
+            }
+
+            DB::connection('tfinance')->commit();
+            return response()->json([
+                'message' => 'Various payees saved successfully.'
             ], 200);
         } catch (\Exception $e) {
             DB::connection('tfinance')->rollBack();
