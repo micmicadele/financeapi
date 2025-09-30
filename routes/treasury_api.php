@@ -48,7 +48,7 @@ Route::group(['prefix' => 'treasury'], function () {
 });
 
 Route::group(
-    ['prefix' => 'bank'],
+    ['prefix' => '/bank'],
     function () {
         Route::put('status/{id}', [BankController::class, 'updateBankStatus']);
         Route::post('/', [BankController::class, 'store']);
@@ -69,7 +69,7 @@ Route::group(
 );
 
 Route::group(
-    ['prefix' => 'deposit'],
+    ['prefix' => '/deposit'],
     function () {
         Route::get('account/{id}', [DepositsController::class, 'getBankAccount']);
         Route::post('/', [DepositsController::class, 'store']);
