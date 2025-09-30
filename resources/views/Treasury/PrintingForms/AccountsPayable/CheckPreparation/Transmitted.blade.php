@@ -41,7 +41,7 @@
         $tempcomp = '';
     @endphp
     <header>
-        <p><b>LIST OF CHECKS TO BE TRANSMITTED TO {{ $branch }}</b><br /></p>
+        <p><b>LIST OF CHECKS TO BE TRANSMITTED TO {{ $data[0]->tfor }}</b><br /></p>
     </header>
 
     @include('Treasury.components.page-footer')
