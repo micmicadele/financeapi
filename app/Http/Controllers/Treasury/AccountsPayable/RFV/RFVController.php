@@ -8,6 +8,7 @@ use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVHelperCtrl;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
@@ -339,7 +340,7 @@ class RFVController extends Controller
                 $NewRrfNum = intval($maxRrfNum) + 1;
             }
 
-            $rfv = RFVHead::select('rfvnum', 'rfvdate', 'vatable')
+            $rfv = RFVHead::select('rfvnum', 'rfvdate', 'vatable', 'chknumber')
                 ->where('brcode', $brcode)
                 ->where('posted', 1)
                 ->where('cancelled', 0)
@@ -424,8 +425,10 @@ class RFVController extends Controller
             'body' => $body,
         ];
     }
-    public function postData(Request $request)
+    public function handleRFV(Request $request)
     {
+        set_time_limit(0);
+        $type = $request->type;
         $brcode = $request->brcode;
         $maxrrf = RFVHead::where('brcode', $brcode)->max('rrfnum') + 1;
         $dateFrom = '1900-01-01 00:00:00.000';
@@ -437,45 +440,60 @@ class RFVController extends Controller
         $preparedPos = $request->preparedbypos;
         $checkedPos = $request->checkedbypos;
         $notedPos = $request->notedbypos;
-        $rfvNums = $request->selected;
+
+        $rfvNums = $request->selectedRFV;
         $finalDate = Carbon::now()->format('mdYHis');
 
         if (empty($rfvNums)) {
-            return response()->json(['message', 'No data to be posted!']);
+            return response()->json(['message' => 'No data to be posted!'], 400);
         }
 
-        foreach ($rfvNums as $rfv) {
-            $rfvnum = $rfv['rfvnum'];
-            $rfvHead = RFVHead::where('rfvnum', $rfvnum)
-                ->where('brcode', $brcode)
-                ->first();
-            $acctCount = RFVBody::where('rfvnum', $rfvnum)
-                ->where('brcode', $brcode)
-                ->count();
+        try {
+            $generatedRRF = [];
 
-            if ($acctCount == 2) {
-                $hasAcct01213 = RFVBody::where('rfvnum', $rfvnum)
-                    ->where('acctcode', '01213')
+
+            foreach ($rfvNums as $rfv) {
+
+                $rfvnum = $rfv['rfvnum'];
+
+                $rfvHead = RFVHead::where('rfvnum', $rfvnum)
                     ->where('brcode', $brcode)
-                    ->get();
+                    ->first();
 
-                if ($hasAcct01213) {
-                    $hasJV = JVHead::where('rfvnum', $rfvnum)
+                if (empty($rfvHead->chknumber)) {
+
+                    return response()->json([
+                        'message' => "RFV number {$rfvnum} doesn't have a check. Add a check first before posting."
+                    ], 400);
+                }
+
+                $acctCount = RFVBody::where('rfvnum', $rfvnum)
+                    ->where('brcode', $brcode)
+                    ->count();
+
+                if ($acctCount == 2) {
+                    $hasAcct01213 = RFVBody::where('rfvnum', $rfvnum)
+                        ->where('acctcode', '01213')
                         ->where('brcode', $brcode)
-                        ->where('cancelled', 0)
-                        ->get();
+                        ->exists();
 
-                    if (!$hasJV) {
-                        return response()->json(['message' => "Cannot be posted. Create JV for RFV number {$rfvnum} first."]);
+                    if ($hasAcct01213) {
+                        $hasJV = JVHead::where('rfvnum', $rfvnum)
+                            ->where('brcode', $brcode)
+                            ->where('cancelled', 0)
+                            ->exists();
+
+                        if (!$hasJV) {
+                            return response()->json([
+                                'message' => "Cannot be posted. Create JV for RFV number {$rfvnum} first."
+                            ], 400);
+                        }
                     }
                 }
-            }
-            try {
-                ///To Update
+                DB::beginTransaction();
+
                 $rfvHeadDetails = [
-                    'posted' => 1,
                     'printed' => 1,
-                    'rrfnum' => $maxrrf,
                     'datefrom' => $dateFrom,
                     'dateto' => $dateTo,
                     'refno' => $finalDate,
@@ -486,29 +504,40 @@ class RFVController extends Controller
                     'rrfnotedby' => $notedby,
                     'rrfnotedpos' => $notedPos,
                 ];
-                DB::beginTransaction();
-                // $rfvHead->update($rfvHeadDetails);
-                // JVHead::where('rfvnum', $rfv)
-                //     ->where('brcode', $brcode)
-                //     ->where('cancelled', 0)
-                //     ->update([
-                //         'posted' => 1,
-                //         'printed' => 1,
-                //     ]);
+                if ($type === 'POST') {
+                    $rfvHeadDetails['posted'] = 1;
+                    $rfvHeadDetails['rrfnum'] = $maxrrf;
 
-                DB::connection('tfinance')->commit();
-                return response()->json(['message' => 'Successfully saved and posted.']);
-            } catch (QueryException $e) {
-                DB::connection('tfinance')->rollback();
-                return response()->json([
-                    'message' => 'Error: ' . $e->getMessage()
-                ], 400);
+                    JVHead::where('rfvnum', $rfvnum)
+                        ->where('brcode', $request->brcode)
+                        ->where('cancelled', 0)
+                        ->update([
+                            'posted' => 1,
+                            'printed' => 1,
+                        ]);
+
+                }
+                RFVHead::where('rfvnum', $rfvnum)
+                    ->where('brcode', $brcode)
+                    ->update($rfvHeadDetails);
+                $generatedRRF[] = [
+                    'rrfNum' => $maxrrf,
+                    'refno' => $finalDate
+                ];
+                $maxrrf++;
+                DB::commit();
             }
 
+            return $generatedRRF;
+        } catch (QueryException $e) {
+            DB::rollBack();
+            return response()->json([
+                'message' => 'Error: ' . $e->getMessage()
+            ], 400);
         }
-        return $request;
 
     }
+
 
     public function updateRFV(Request $request)
     {
@@ -801,6 +830,107 @@ class RFVController extends Controller
             ->distinct()
             ->get();
         return $chcekDetails;
+    }
+    public function printRRF($rrf_number, $refno, $brcode)
+    {
+        $branch_details = $this->libraries->getBranchDetails(trim($brcode));
+
+        $header = (object) [
+            'rrf_number' => $rrf_number,
+            'branch_location' => $branch_details?->BrLoc,
+            'business_name' => $branch_details?->BusName,
+            'company' => trim($branch_details?->Company),
+        ];
+
+        $signatory = (object) [
+            'rrfpreparedby' => '',
+            'rrfpreparedbyposition' => '',
+            'rrfcheckedby' => '',
+            'rrfcheckedbyposition' => '',
+            'rrfnotedby' => '',
+            'rrfnotedbyposition' => ''
+        ];
+
+        $signatories = RFVHead::select('rrfpreparedby', 'rrfcheckedby', 'rrfnotedby')
+            ->where('brcode', $brcode)
+            ->when($rrf_number, function ($query, $rrf_number) {
+                $query->where('rrfnum', $rrf_number);
+            })
+            ->when($refno, function ($query, $refno) {
+                $query->orWhere('refno', $refno);
+            })
+            ->first();
+
+        $rfvhead = RFVHead::where('brcode', $brcode)
+            ->when($rrf_number, function ($query, $rrf_number) {
+                $query->where('rrfnum', $rrf_number);
+            })
+            ->when($refno, function ($query, $refno) {
+                $query->orWhere('refno', $refno);
+            })
+            ->get();
+
+        $acctcode = [];
+        $acctcode1 = [];
+        $totaladvancesrfv = 0;
+        $totaladvancesjv = 0;
+        $diffadvances = [];
+
+        foreach ($rfvhead as $rfv) {
+            $rfvnum = trim($rfv->rfvnum);
+            $jvnum = trim($rfv->jvnum);
+            $rfvAcctCodes = RFVBody::select('acctcode')
+                ->distinct()
+                ->where('rfvnum', $rfvnum)
+                ->where('brcode', $brcode)
+                ->whereNotIn('acctcode', function ($query) use ($brcode) {
+                    $query->select('AcctCode')
+                        ->from('tCashAccts')
+                        ->where('BrCode', $brcode);
+                })
+                ->pluck('acctcode')
+                ->map(fn($c) => trim($c))
+                ->toArray();
+            $acctcode = array_merge($acctcode, $rfvAcctCodes);
+
+            $jvAcctCodes = JvBody::select('acctcode')
+                ->where('jvnum', $jvnum)
+                ->where('brcode', $brcode)
+                ->whereNot('acctcode', '01213')
+                ->pluck('acctcode')
+                ->map(fn($c) => trim($c))
+                ->toArray();
+            $acctcode1 = array_merge($acctcode1, $jvAcctCodes);
+            $advancesrfv = RFVBody::where('rfvnum', $rfvnum)
+                ->where('brcode', $brcode)
+                ->where('acctcode', '01213')
+                ->sum(DB::raw('debit + credit'));
+
+            $advancesjv = JvBody::where('jvnum', $jvnum)
+                ->where('brcode', $brcode)
+                ->where('acctcode', '01213')
+                ->sum(DB::raw('debit + credit'));
+
+            $totaladvancesrfv += $advancesrfv;
+            $totaladvancesjv += $advancesjv;
+            $diffadvances[] = $advancesrfv - $advancesjv;
+        }
+        if (empty($acctcode1)) {
+            $acountcode = array_unique($acctcode);
+            $acountcode1 = array_unique($acctcode);
+        } else {
+            $acountcode = array_unique(array_merge($acctcode, $acctcode1));
+            $acountcode1 = array_unique($acctcode);
+        }
+        if ($totaladvancesjv > 0) {
+            $diffadv = (float) $totaladvancesrfv - (float) $totaladvancesjv;
+
+            if ($diffadv <= 0) {
+                $acountcode = array_diff($acountcode, ['01213']);
+            }
+        }
+
+        return $codeaccount = array_diff($acountcode, ['01213']);
     }
     public function printRFV($rfv_number, $branch_code)
     {
