@@ -94,6 +94,30 @@ class UtilitiesCtrl extends Controller
     public function hasValue($arr, $key, $input)
     {
         // Check if array has value of
-        return count(array_filter($arr, fn($obj) => $obj[$key] == $input)) > 0;
+        return count(array_filter($arr, function ($obj) use ($key, $input) {
+            $value = is_array($obj) ? ($obj[$key] ?? null) : (is_object($obj) ? ($obj->$key ?? null) : null);
+            return $value == $input;
+        })) > 0;
+    }
+
+    public function mergeObjects(...$arrays)
+    {
+        $merged = [];
+
+        foreach ($arrays as $arr) {
+            foreach ($arr as $obj) {
+                $data = (array) $obj;
+
+                foreach ($data as $key => $value) {
+                    if (!empty($value)) {
+                        $merged[$key] = $value;
+                    } elseif (!array_key_exists($key, $merged)) {
+                        $merged[$key] = null;
+                    }
+                }
+            }
+        }
+
+        return (object) $merged;
     }
 }
