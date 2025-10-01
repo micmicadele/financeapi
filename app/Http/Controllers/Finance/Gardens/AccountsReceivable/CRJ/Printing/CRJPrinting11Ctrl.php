@@ -202,12 +202,12 @@ class CRJPrinting11Ctrl extends Controller
 
                     foreach ($rs2 as $row2) {
                         array_push($coltype, $row2['paytype']);
-                        if (floatval($row2['principal']) == 0) $p1 = "";
-                        else $p1 = floatval($row2['principal']);
-                        if (floatval($row2['interest']) == 0) $p2 = "";
-                        else $p2 = floatval($row2['interest']);
-                        if (floatval($row2['vat']) == 0) $p3 = "";
-                        else $p3 = floatval($row2['vat']);
+                        if (floatval($row2['principal']) == 0) $p1 = "-";
+                        else $p1 = number_format($row2['principal'], 2);
+                        if (floatval($row2['interest']) == 0) $p2 = "-";
+                        else $p2 = number_format($row2['interest'], 2);
+                        if (floatval($row2['vat']) == 0) $p3 = "-";
+                        else $p3 = number_format($row2['vat'], 2);
 
                         $detailpri += floatval($row2['principal']);
                         $detailint += floatval($row2['interest']);
@@ -238,12 +238,12 @@ class CRJPrinting11Ctrl extends Controller
 
                         array_push($acctcode, $row3['acctcode']);
 
-                        if (floatval($row3['debit']) == 0) $p1 = "";
-                        else $p1 = floatval($row3['debit']);
-                        if (floatval($row3['credit']) == 0) $p2 = "";
-                        else $p2 = floatval($row3['credit']);
-                        if (floatval($row3['vat']) == 0) $p3 = "";
-                        else $p3 = floatval($row3['vat']);
+                        if (floatval($row3['debit']) == 0) $p1 = "-";
+                        else $p1 = number_format($row3['debit'], 2);
+                        if (floatval($row3['credit']) == 0) $p2 = "-";
+                        else $p2 = number_format($row3['credit'], 2);
+                        if (floatval($row3['vat']) == 0) $p3 = "-";
+                        else $p3 = number_format($row3['vat'], 2);
 
                         array_push($debit, $p1);
                         array_push($credit, $p2);
@@ -356,7 +356,7 @@ class CRJPrinting11Ctrl extends Controller
                         'acctcode' => $row['acctcode'],
                         'debit' => $row['debit'],
                         'credit' => $row['credit'],
-                        'evat' => $myevat,
+                        'evat' => $myevat > 0 ? number_format($myevat, 2) : "-",
                     ]);
 
                     foreach ($row["principal"] as $x1) {
@@ -381,11 +381,11 @@ class CRJPrinting11Ctrl extends Controller
             }
 
             $summary_orsource = [
-                'principal' => $detailpri,
-                'interest' => $detailint,
-                'debit' => $detaildr,
-                'credit' => $detailcr,
-                'evat' => $grandevat
+                'principal' => $detailpri > 0 ? number_format($detailpri, 2) : "-",
+                'interest' => $detailint > 0 ? number_format($detailint, 2) : "-",
+                'debit' => $detaildr > 0 ? number_format($detaildr, 2) : "-",
+                'credit' => $detailcr > 0 ? number_format($detailcr, 2) : "-",
+                'evat' => $grandevat > 0 ? number_format($grandevat, 2) : "-"
             ];
 
             $orsourcee = array_merge(['summary' => $summary_orsource], ['data' => $or_source_data]);
@@ -503,16 +503,16 @@ class CRJPrinting11Ctrl extends Controller
                     array_push($accounts_data, [
                         'acctcode' => $acctcode,
                         'acctname' => $acctname,
-                        'pdr' => $pdr,
-                        'pcr' => $pcr,
+                        'pdr' => $pdr > 0 ? number_format($pdr, 2) : '-',
+                        'pcr' => $pcr > 0 ? number_format($pcr, 2) : '-',
                     ]);
                 }
             }
 
             if (count($accounts_data) > 0) {
                 $summary_accounts = [
-                    'debit' => (float) $sumtotaldr,
-                    'credit' => (float) $sumtotalcr
+                    'debit' => $sumtotaldr > 0 ? number_format($sumtotaldr, 2) : '-',
+                    'credit' => $sumtotalcr > 0 ? number_format($sumtotalcr, 2) : '-'
                 ];
 
                 $accounts = array_merge(['data' => $accounts_data], ['summary' => $summary_accounts]);
@@ -535,8 +535,8 @@ class CRJPrinting11Ctrl extends Controller
 
                 // GROSS PROFIT COMPUTATION - LOT
                 $lot_details = $this->lotGrossProfitComputation($computation_data,  $contyear, $totalgprcrypt, $totaloutput, $totalgprlot, $totalevat_crypt, $jv1arrdetails);
-
                 $computation_data['contyear'] = $contyear;
+
                 // GROSS PROFIT COMPUTATION - PLAN
                 $plan_details = $this->planGrossProfitComputation($computation_data, $totalevat_plan, $totalgprplan, $jv1arrdetails);
 
@@ -559,168 +559,345 @@ class CRJPrinting11Ctrl extends Controller
             $orsource_data[$dis_source . '^' . $dis_srcname]['gpc'] = $gpc;
         }
 
-        $ugp_accounts =  array();
-        $jv1_info = $jv2_info = array();
-        $jv_info[$jvno . '-1'] = $jv_info[$jvno . '-3'] = array();
 
-        // JV DATA LAYOUT AND CREATION
-        if (
-            $totalgprlot > 0 || $totalgprplan > 0 ||
-            $totalgprcrypt > 0 || $totalgprentomb > 0 ||
-            $totaloutput > 0 || $totaldiscount > 0
-        ) {
+        try {
+            DB::beginTransaction();
 
-            $grp_details = [
-                'totalgprlot' => $totalgprlot,
-                'totalgprcrypt' => $totalgprcrypt,
-                'totalgprentomb' => $totalgprentomb,
-                'totalgprplan' => $totalgprplan,
-                'totaloutput' => $totaloutput,
-            ];
+            // JV DATA LAYOUT AND CREATION
+            if (
+                $totalgprlot > 0 || $totalgprplan > 0 ||
+                $totalgprcrypt > 0 || $totalgprentomb > 0 ||
+                $totaloutput > 0 || $totaldiscount > 0
+            ) {
 
-            $ugp_details = [
-                'ugp_crypt' => 0,
-                'ugp_entomb' => 0,
-                'ugp_lot' => 0,
-                'ugp_plan' => 0,
-            ];
+                $jvno1 = $jvno . "-01";
+                $jvno2 = $jvno . "-03";
 
+                $jv_info[$jvno1] = $jv_info[$jvno2] = array();
 
-            // JV #3 = ADJUSTMENTS ON REBATES AND DISCOUNTS
-            if ($totaloutput > 0 || $totaldiscount > 0 || $totaldisc_crypt > 0 || $totalevat_crypt > 0) {
-                $ugp_accounts = array();
+                //-- JV #1 = Realization of GPR
+                CRJjvEntry::where('brcode', $brcode)
+                    ->where('date1', $start_period)
+                    ->where('date2', $end_period)
+                    ->where('bookcode', $brcode)
+                    ->where('expansion', 0)
+                    ->delete();
 
-                $total_ugp_crypt = floatval($totaldisc_crypt + $total_vat_disc1 + $totalevat_crypt);
-                $total_ugp_entomb = floatval($totaldisc_entomb + $total_vat_disc2 + $totalevat_entomb);
-                $total_ugp_lot = floatval($totaldiscount + $total_vat_disc + $totaloutput + $total_ugp_entomb);
-                $total_ugp_plan = floatval($totalevat_plan);
+                $jvno1 = $jvno . "-01";
 
-                $ugp_details = (object) [
-                    'ugp_crypt' => $total_ugp_crypt,
-                    'ugp_entomb' => $total_ugp_entomb,
-                    'ugp_lot' => $total_ugp_lot,
-                    'ugp_plan' => $total_ugp_plan,
-                ];
+                if ($totalgprlot > 0) {
+                    $debit = $totalgprlot + $totalgprentomb;
 
-                if ($total_ugp_lot > 0) {
-                    $ugp_lot_data = [
+                    array_push($jv_info[$jvno1], [
                         'acctcode' => '200 400-01',
                         'acctname' => 'UNREALIZED GROSS PROFIT LOT',
-                        'debit' => $total_ugp_lot,
-                        'credit' => 0,
-                    ];
+                        'debit' => $debit > 0 ? number_format($debit, 2) : '-',
+                        'credit' => "-",
+                    ]);
 
-                    array_push($ugp_accounts, $ugp_lot_data);
-                }
-
-                if ($total_ugp_crypt > 0) {
-                    $ugp_crypt_data = [
-                        'acctcode' => '200 400-04',
-                        'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
-                        'debit' => $total_ugp_crypt,
-                        'credit' => 0,
-                    ];
-
-                    array_push($ugp_accounts, $ugp_crypt_data);
-                }
-
-                if ($total_ugp_plan > 0) {
-                    $ugp_plan_data = [
+                    CRJjvEntry::create([
+                        'brcode' => $brcode,
+                        'bookcode' => $brcode,
+                        'start_period' => $start_period,
+                        'end_period' => $end_period,
+                        'jvno' => $jvno1,
                         'acctcode' => '200 400-02',
                         'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
-                        'debit' => $total_ugp_plan,
+                        'debit' =>  $debit,
                         'credit' => 0,
-                    ];
+                        'expansion' => 0,
+                        'remarks' => $rem
+                    ]);
+                }
 
-                    array_push($ugp_accounts, $ugp_plan_data);
+                if ($totalgprcrypt > 0) {
+                    array_push($jv_info[$jvno1], [
+                        'acctcode' => '200 400-04',
+                        'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
+                        'debit' => $totalgprcrypt > 0 ? number_format($totalgprcrypt, 2) : '-',
+                        'credit' => "-",
+                    ]);
+
+                    CRJjvEntry::create([
+                        'brcode' => $brcode,
+                        'bookcode' => $brcode,
+                        'start_period' => $start_period,
+                        'end_period' => $end_period,
+                        'jvno' => $jvno1,
+                        'acctcode' => '200 400-04',
+                        'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
+                        'debit' => $totalgprcrypt,
+                        'credit' => 0,
+                        'expansion' => 0,
+                        'remarks' => $rem
+                    ]);
+                }
+
+                if ($totalgprlot > 0 || $totalgprplan > 0 || $totalgprcrypt > 0) {
+                    if ($totalgprlot > 0) {
+                        $credit = $totalgprlot + $totalgprentomb;
+                        array_push($jv_info[$jvno1], [
+                            'acctcode' => '400 100-09',
+                            'acctname' => 'REALIZED GROSS PROFIT - LOT',
+                            'debit' => "-",
+                            'credit' => $credit > 0 ? number_format($credit, 2) : '-',
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno1,
+                            'acctcode' => '400 100-09',
+                            'acctname' => 'REALIZED GROSS PROFIT - LOT',
+                            'debit' => 0,
+                            'credit' => $credit,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+
+                    if ($totalgprcrypt > 0) {
+                        array_push($jv_info[$jvno1], [
+                            'acctcode' => '400 100-10',
+                            'acctname' => 'REALIZED GROSS PROFIT - CRYPT',
+                            'debit' => "-",
+                            'credit' => $totalgprcrypt > 0 ? number_format($totalgprcrypt, 2) : '-',
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno1,
+                            'acctcode' => '400 100-10',
+                            'acctname' => 'REALIZED GROSS PROFIT - CRYPT',
+                            'debit' => 0,
+                            'credit' => $totalgprcrypt,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+
+                    if ($totalgprplan > 0) {
+                        array_push($jv_info[$jvno1], [
+                            'acctcode' => '400 100-11',
+                            'acctname' => 'REALIZED GROSS PROFIT - PLAN',
+                            'debit' => "-",
+                            'credit' => $totalgprplan > 0 ? number_format($totalgprplan, 2) : '-',
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno1,
+                            'acctcode' => '400 100-11',
+                            'acctname' => 'REALIZED GROSS PROFIT - PLAN',
+                            'debit' => 0,
+                            'credit' => $totalgprplan,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+
+                    $tdebit = $totalgprlot + $totalgprcrypt + $totalgprentomb + $totalgprplan;
+                    $tcredit = $totalgprlot + $totalgprcrypt + $totalgprentomb + $totalgprplan;
+
+                    array_push($jv_info[$jvno1], [
+                        'acctcode' => '',
+                        'acctname' => 'TOTAL',
+                        'debit' => $tdebit > 0 ? number_format($tdebit, 2) : '-',
+                        'credit' => $tcredit > 0 ? number_format($tcredit, 2) : '-',
+                    ]);
+                }
+
+                // JV #3 = ADJUSTMENTS ON REBATES AND DISCOUNTS
+                if ($totaloutput > 0 || $totaldiscount > 0 || $totaldisc_crypt > 0 || $totalevat_crypt > 0) {
+                    $total_ugp_crypt = $totaldisc_crypt + $total_vat_disc1 + $totalevat_crypt;
+                    $total_ugp_entomb = $totaldisc_entomb + $total_vat_disc2 + $totalevat_entomb;
+                    $total_ugp_lot = $totaldiscount + $total_vat_disc + $totaloutput + $total_ugp_entomb;
+                    $total_ugp_plan = $totalevat_plan;
+
+                    if ($total_ugp_lot > 0) {
+                        array_push($jv_info[$jvno2], [
+                            'acctcode' => '200 400-01',
+                            'acctname' => 'UNREALIZED GROSS PROFIT LOT',
+                            'debit' => $total_ugp_lot > 0 ? number_format($total_ugp_lot, 2) : '-',
+                            'credit' => "-",
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno2,
+                            'acctcode' => '200 400-01',
+                            'acctname' => 'UNREALIZED GROSS PROFIT LOT',
+                            'debit' => $total_ugp_lot,
+                            'credit' => 0,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+
+                    if ($total_ugp_crypt > 0) {
+                        array_push($jv_info[$jvno2], [
+                            'acctcode' => '200 400-04',
+                            'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
+                            'debit' => $total_ugp_crypt > 0 ? number_format($total_ugp_crypt, 2) : '-',
+                            'credit' => "-",
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno2,
+                            'acctcode' => '200 400-04',
+                            'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
+                            'debit' => $total_ugp_crypt,
+                            'credit' => 0,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+
+                    if ($total_ugp_plan > 0) {
+                        array_push($jv_info[$jvno2], [
+                            'acctcode' => '200 400-02',
+                            'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
+                            'debit' => $total_ugp_plan > 0 ? number_format($total_ugp_plan, 2) : '-',
+                            'credit' => "-",
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno2,
+                            'acctcode' => '200 400-02',
+                            'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
+                            'debit' => $total_ugp_plan,
+                            'credit' => 0,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+                }
+
+                $dis_totaldiscount = $totaldiscount + $totaldisc_crypt + $totaldisc_entomb;
+
+                if ($dis_totaldiscount > 0) {
+                    $credit = $dis_totaldiscount + $total_vat_disc + $total_vat_disc1;
+
+                    array_push($jv_info[$jvno2], [
+                        'acctcode' => '502 210',
+                        'acctname' => 'REBATES AND DISCOUNTS',
+                        'debit' => "-",
+                        'credit' => $credit > 0 ? number_format($credit, 2) : '-',
+                    ]);
+
+                    CRJjvEntry::create([
+                        'brcode' => $brcode,
+                        'bookcode' => $brcode,
+                        'start_period' => $start_period,
+                        'end_period' => $end_period,
+                        'jvno' => $jvno2,
+                        'acctcode' => '502 210',
+                        'acctname' => 'REBATES AND DISCOUNTS',
+                        'debit' => 0,
+                        'credit' => $credit,
+                        'expansion' => 0,
+                        'remarks' => $rem
+                    ]);
+                }
+
+                $dis_totaloutput = $totaloutput + $totalevat_crypt + $totalevat_entomb + $totalevat_plan;
+
+                if ($dis_totaloutput > 0) {
+                    array_push($jv_info[$jvno2], [
+                        'acctcode' => '200 500-01',
+                        'acctname' => 'EVAT - OUTPUT TAX',
+                        'debit' => "-",
+                        'credit' => $dis_totaloutput > 0 ? number_format($dis_totaloutput, 2) : '-',
+                    ]);
+
+                    CRJjvEntry::create([
+                        'brcode' => $brcode,
+                        'bookcode' => $brcode,
+                        'start_period' => $start_period,
+                        'end_period' => $end_period,
+                        'jvno' => $jvno2,
+                        'acctcode' => '200 500-01',
+                        'acctname' => 'EVAT - OUTPUT TAX',
+                        'debit' => 0,
+                        'credit' => $dis_totaloutput,
+                        'expansion' => 0,
+                        'remarks' => $rem
+                    ]);
+                }
+
+                if ($totaloutput > 0 || $totaldiscount > 0 || $totaldisc_crypt > 0) {
+                    $tdebit = $dis_totaldiscount + $total_vat_disc + $total_vat_disc1 + $dis_totaloutput;
+                    $tcredit = $dis_totaldiscount + $total_vat_disc + $total_vat_disc1 + $dis_totaloutput;
+
+                    array_push($jv_info[$jvno2], [
+                        'acctcode' => '',
+                        'acctname' => 'TOTAL',
+                        'debit' => $tdebit > 0 ? number_format($tdebit, 2) : '-',
+                        'credit' => $tcredit > 0 ? number_format($tcredit, 2) : '-',
+                    ]);
                 }
             }
 
-            if ($totaldiscount > 0) {
-                $total_rebates_discount = floatval($totaldiscount + $total_vat_disc + $total_vat_disc1);
-
-                $ugp_plan_data = [
-                    'acctcode' => '200 400-02',
-                    'acctname' => 'REBATES AND DISCOUNTS',
-                    'debit' => 0,
-                    'credit' => $total_rebates_discount,
-                ];
-
-                array_push($ugp_accounts, $ugp_plan_data);
-            }
-
-            if ($totaloutput > 0) {
-                $ugp_plan_data = [
-                    'acctcode' => '200 400-02',
-                    'acctname' => 'EVAT - OUTPUT TAX',
-                    'debit' => 0,
-                    'credit' => $totaloutput,
-                ];
-
-                array_push($ugp_accounts, $ugp_plan_data);
-            }
-
-            $jv2_total_debit = floatval($totaldiscount + $total_vat_disc1 + $total_vat_disc + $totaloutput);
-            $jv2_total_credit = floatval($totaldiscount + $total_vat_disc + $total_vat_disc1 + $totaloutput);
-
-            $jv2_summary = ['debit' => $jv2_total_debit, 'credit' => $jv2_total_credit];
-
-            $jv2_info = ['data' => $ugp_accounts, 'summary' => $jv2_summary];
-
-            $summ_discount = floatval($totaldiscount + $totaldisc_crypt + $totaldisc_entomb);
-            $summ_output = floatval($totaloutput + $totalevat_crypt + $totalevat_entomb + $totalevat_plan);
-
-            $summary_details = (object) ['discount' => $summ_discount, 'output' => $summ_output];
-
-            $vat_details = (object) ['disc' => $total_vat_disc, 'disc1' => $total_vat_disc1];
-
-            $datasets = [
-                'gpr_details' => $grp_details,
-                'ugp_details' => $ugp_details,
-                'vat_details' => $vat_details,
-                'summary_details' => $summary_details,
-                'brcode' => $brcode,
-                'jvno' => $jvno,
-                'start_period' => $start_period,
-                'end_period' => $end_period,
-                'rem' => $rem,
-            ];
-            // CREATION OF JOURNAL VOUCHER
-            $this->createJournalVoucher($brcode, $jv1_info, $jv2_info,);
+            ksort($jv_info);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error processing JV #1: ' . $e->getMessage()], 500);
         }
 
-        $jv_info[$jvno . '-1'] = $jv1_info;
-        $jv_info[$jvno . '-3'] = $jv2_info;
+        // BREAKDOWN STARTS
+        $breakdown = array();
 
-        // FOR TESTING - BREAKDOWN LAYOUT DATA
         if (count($jv1arrdetails) > 0) {
-            $journal_voucher = array();
+            sort($jv1arrdetails);
             $txonlot = $txonplan = 0;
 
             foreach ($jv1arrdetails as $row) {
                 $xcontyear = $row["contyear"];
-                $xonlot = $row["onlot"];
-                $xonplan = $row["onplan"];
-                $txonlot += $xonlot;
-                $txonplan += $xonplan;
+                $xonlot = +$row["onlot"];
+                $xonplan = +$row["onplan"];
+                $txonlot += +$xonlot;
+                $txonplan += +$xonplan;
 
                 if ($xonlot <= 0) $xonlot = 0;
                 if ($xonplan <= 0) $xonplan = 0;
 
-                $data = [
+                array_push($breakdown, [
                     'xcontyear' => $xcontyear,
-                    'xonlot' => (float) $xonlot,
-                    'xonplan' => (float) $xonplan,
-                ];
-
-                array_push($journal_voucher, $data);
+                    'xonlot' => $xonlot > 0 ? number_format($xonlot, 2) : '-',
+                    'xonplan' => $xonplan > 0 ? number_format($xonplan, 2) : '-',
+                ]);
             }
 
-            $summary_jv = ['txonlot' => (float) $txonlot, 'txonplan' => (float) $txonplan];
+            // TOTAL
+            array_push($breakdown, [
+                'xcontyear' => 'TOTAL',
+                'xonlot' => $txonlot > 0 ? number_format($txonlot, 2) : '-',
+                'xonplan' => $txonplan > 0 ? number_format($txonplan, 2) : '-',
+            ]);
         }
 
         $header = [
             'draft' => '',
+            'jvno' => $jvno1,
             'title' => 'CASH RECEIPT JOURNAL',
             'print_name' => "CASH RECEIPT JOURNAL - LOTS",
             'branch_details' => $rsbr['branch_name'],
@@ -728,15 +905,11 @@ class CRJPrinting11Ctrl extends Controller
             'covered_period' => 'Covered Period ' . date('F Y', strtotime($start_period)),
         ];
 
-
-        ksort($jv_info);
-
-        // return $orsource_data;
-        // return $jv_info;
+        // return ['header' => $header, 'body' => $orsource_data, 'jv_info' => $jv_info, 'breakdown' => $breakdown];
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
-            ['header' => $header, 'body' => $orsource_data, 'jv_info' => $jv_info,]
+            ['header' => $header, 'body' => $orsource_data, 'breakdown' => $breakdown, 'jv_info' => $jv_info]
         )->setPaper('folio', 'landscape');
 
         return $pdf->stream('CRJ-LOTS_' . $end_period . ".pdf");
@@ -761,317 +934,6 @@ class CRJPrinting11Ctrl extends Controller
             ->first();
 
         return $rstotal->total ?? 0;
-    }
-
-    public function createJournalVoucher($grp_details, &$jv_info1, &$jv_info2, $datasets)
-    {
-        // INITIALIZE
-        $totalgprlot = $grp_details['totalgprlot'] ?? 0;
-        $totalgprcrypt = $grp_details['totalgprcrypt'] ?? 0;
-        $totalgprentomb = $grp_details['totalgprentomb'] ?? 0;
-        $totalgprplan = $grp_details['totalgprplan'] ?? 0;
-        $totaloutput = $grp_details['totaloutput'] ?? 0;
-
-        $brcode = $datasets['brcode'];
-        $jvno = $datasets['jvno'];
-        $start_period = $datasets['start_period'];
-        $end_period = $datasets['end_period'];
-        $rem = $datasets['rem'];
-
-        $jv1_summary = $jv2_summary = array();
-        $jvno1 = $jvno . "-01";
-        $jvno2 = $jvno . "-03";
-        $entries = array();
-
-        try {
-            DB::beginTransaction();
-
-            //-- JV #1 = Realization of GPR
-            CRJjvEntry::where('brcode', '=', $brcode)
-                ->where('bookcode', '=', $brcode)
-                ->where('expansion', '=', 0)
-                ->where('start_period', '=', $start_period)
-                ->where('end_period', '=', $end_period)
-                ->delete();
-
-            if ($totalgprlot > 0) {
-                array_push($ugp_accounts, [
-                    'acctcode' => '200 400-01',
-                    'acctname' => 'UNREALIZED GROSS PROFIT LOT',
-                    'debit' => floatval($totalgprlot + $totalgprentomb),
-                    'credit' => 0,
-                ]);
-
-                // INSERT GPR - LOT
-                $gpr_lot_data = [
-                    'brcode' => $brcode,
-                    'bookcode' => $brcode,
-                    'start_period' => $start_period,
-                    'end_period' => $end_period,
-                    'jvno' => $jvno1,
-                    'acctcode' => '200 400-01',
-                    'acctname' => 'UNREALIZED GROSS PROFIT LOT',
-                    'debit' => $totalgprlot + $gpr_details->entombment,
-                    'credit' => 0,
-                    'expansion' => 0,
-                    'remarks' => $remarks,
-                ];
-
-                array_push($entries, $gpr_lot_data);
-                CRJjvEntry::create($gpr_lot_data);
-            }
-
-            if ($totalgprcrypt > 0) {
-                array_push($ugp_accounts, [
-                    'acctcode' => '200 400-04',
-                    'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
-                    'debit' => (float) $totalgprcrypt,
-                    'credit' => 0,
-                ]);
-
-                // INSERT GPR - CRYPT
-                $gpr_crypt_data = [
-                    'brcode' => $brcode,
-                    'bookcode' => $brcode,
-                    'start_period' => $start_period,
-                    'end_period' => $end_period,
-                    'jvno' => $jvno1,
-                    'acctcode' => '200 400-04',
-                    'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
-                    'debit' => $totalgprcrypt,
-                    'credit' => 0,
-                    'expansion' => 0,
-                    'remarks' => $remarks,
-                ];
-
-                array_push($entries, $gpr_crypt_data);
-                CRJjvEntry::create($gpr_crypt_data);
-            }
-
-            if ($totalgprplan > 0) {
-                array_push($ugp_accounts, [
-                    'acctcode' => '200 400-02',
-                    'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
-                    'debit' => (float) $totalgprplan,
-                    'credit' => 0,
-                ]);
-
-                // INSERT GPR - PLAN
-                $gpr_plan_data = [
-                    'brcode' => $brcode,
-                    'bookcode' => $brcode,
-                    'start_period' => $start_period,
-                    'end_period' => $end_period,
-                    'jvno' => $jvno1,
-                    'acctcode' => '200 400-02',
-                    'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
-                    'debit' => $totalgprplan,
-                    'credit' => 0,
-                    'expansion' => 0,
-                    'remarks' => $remarks,
-                ];
-
-                array_push($entries, $gpr_plan_data);
-                CRJjvEntry::create($gpr_plan_data);
-            }
-
-            if ($totalgprlot > 0 || $totalgprplan > 0 || $totalgprcrypt > 0) {
-
-                if ($totalgprlot > 0) {
-                    array_push($ugp_accounts, [
-                        'acctcode' => '400 100-09',
-                        'acctname' => 'REALIZED GROSS PROFIT - LOT',
-                        'debit' => 0,
-                        'credit' => floatval($totalgprlot + $totalgprentomb),
-                    ]);
-
-                    $gpr_lot_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno1,
-                        'acctcode' => '400 100-09',
-                        'acctname' => 'REALIZED GROSS PROFIT - LOT',
-                        'debit' => 0,
-                        'credit' => $totalgprlot + $gpr_details->entombment,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $gpr_lot_data);
-                    CRJjvEntry::create($gpr_lot_data);
-                }
-
-                if ($totalgprcrypt > 0) {
-                    array_push($ugp_accounts, [
-                        'acctcode' => '400 100-10',
-                        'acctname' => 'REALIZED GROSS PROFIT - CRYPT',
-                        'debit' => 0,
-                        'credit' => floatval($totalgprcrypt),
-                    ]);
-
-                    $gpr_crypt_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno1,
-                        'acctcode' => '400 100-10',
-                        'acctname' => 'REALIZED GROSS PROFIT - CRYPT',
-                        'debit' => 0,
-                        'credit' => $totalgprcrypt,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $gpr_crypt_data);
-                    CRJjvEntry::create($gpr_crypt_data);
-                }
-
-                if ($totalgprplan > 0) {
-                    array_push($ugp_accounts, [
-                        'acctcode' => '400 100-11',
-                        'acctname' => 'REALIZED GROSS PROFIT - PLAN',
-                        'debit' => 0,
-                        'credit' => (float) $totalgprplan,
-                    ]);
-
-                    $gpr_plan_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno1,
-                        'acctcode' => '400 100-11',
-                        'acctname' => 'REALIZED GROSS PROFIT - PLAN',
-                        'debit' => 0,
-                        'credit' => $totalgprplan,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $gpr_plan_data);
-                    CRJjvEntry::create($gpr_plan_data);
-                }
-
-                $acct_totaldr = floatval($totalgprlot + $totalgprcrypt + $totalgprentomb + $totalgprplan);
-                $acct_totalcr = floatval($totalgprlot + $totalgprcrypt + $totalgprentomb + $totalgprplan);
-            }
-
-            $jv_info1 = ['data' => $ugp_accounts, 'summary' => [
-                'debit' => $acct_totaldr,
-                'credit' =>  $acct_totalcr
-            ]];
-
-            // JV #3 = ADJUSTMENTS ON REBATES AND DISCOUNTS
-            if (
-                $totaloutput > 0 || $totaldiscount > 0 ||
-                $totaldisc_crypt > 0 || $totalevat_crypt > 0
-            ) {
-
-                if ($ugp_details->ugp_lot > 0) {
-                    $ugp_lot_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno2,
-                        'acctcode' => '200 400-01',
-                        'acctname' => 'UNREALIZED GROSS PROFIT LOT',
-                        'debit' => $ugp_details->ugp_lot,
-                        'credit' => 0,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $ugp_lot_data);
-                    CRJjvEntry::create($ugp_lot_data);
-                }
-
-                if ($ugp_details->ugp_crypt > 0) {
-                    $ugp_crypt_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno2,
-                        'acctcode' => '200 400-04',
-                        'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
-                        'debit' => $ugp_details->ugp_crypt,
-                        'credit' => 0,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $ugp_crypt_data);
-                    CRJjvEntry::create($ugp_crypt_data);
-                }
-
-                if ($ugp_details->ugp_plan > 0) {
-                    $ugp_plan_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno2,
-                        'acctcode' => '400 100-11',
-                        'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
-                        'debit' => $ugp_details->ugp_plan,
-                        'credit' => 0,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $ugp_plan_data);
-                    CRJjvEntry::create($ugp_plan_data);
-                }
-            }
-
-            if ($summary_details->discount > 0) {
-                $rebates_discount = [
-                    'brcode' => $brcode,
-                    'bookcode' => $brcode,
-                    'start_period' => $start_period,
-                    'end_period' => $end_period,
-                    'jvno' => $jvno2,
-                    'acctcode' => '502 210',
-                    'acctname' => 'REBATES AND DISCOUNTS',
-                    'debit' => 0,
-                    'credit' => $summary_details->discount + $vat_details->disc1 + $vat_details->disc,
-                    'expansion' => 0,
-                    'remarks' => $remarks,
-                ];
-
-                array_push($entries, $rebates_discount);
-                CRJjvEntry::create($rebates_discount);
-            }
-
-
-            if ($summary_details->output > 0) {
-                $evat_output_tax = [
-                    'brcode' => $brcode,
-                    'bookcode' => $brcode,
-                    'start_period' => $start_period,
-                    'end_period' => $end_period,
-                    'jvno' => $jvno2,
-                    'acctcode' => '200 500-01',
-                    'acctname' => 'EVAT - OUTPUT TAX',
-                    'debit' => 0,
-                    'credit' => $summary_details->output,
-                    'expansion' => 0,
-                    'remarks' => $remarks,
-                ];
-
-                array_push($entries, $evat_output_tax);
-                CRJjvEntry::create($evat_output_tax);
-            }
-
-            DB::commit();
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
-        }
     }
 
     // GROSS PROFIT COMPUTATION - LOT
@@ -1148,17 +1010,17 @@ class CRJPrinting11Ctrl extends Controller
                 if ($header > 0) {
                     if ($prevareaid != $areaid) {
                         $gpr_lot_data[$area]['subtotal'] =  [
-                            'col11' => $col11,
-                            'col21' => $col21,
-                            'col31' => $col31,
-                            'col41' => $col41,
-                            'col51' => $col51,
-                            'col61' => $col61,
-                            'col71' => $col71,
-                            'col91' => $col91,
-                            'colx1' => $colx1,
-                            'col81' => $col81,
-                            'col101' => $col101,
+                            'col11' => $col11 > 0 ? number_format($col11, 2) : "-",
+                            'col21' => $col21 > 0 ? number_format($col21, 2) : "-",
+                            'col31' => $col31 > 0 ? number_format($col31, 2) : "-",
+                            'col41' => $col41 > 0 ? number_format($col41, 2) : "-",
+                            'col51' => $col51 > 0 ? number_format($col51, 2) : "-",
+                            'col61' => $col61 > 0 ? number_format($col61, 2) : "-",
+                            'col71' => $col71 > 0 ? number_format($col71, 2) : "-",
+                            'col91' => $col91 > 0 ? number_format($col91, 2) : "-",
+                            'colx1' => $colx1 > 0 ? number_format($colx1, 2) : "-",
+                            'col81' => $col81 > 0 ? number_format($col81, 2) : "-",
+                            'col101' => $col101 > 0 ? number_format($col101, 2) : "-",
                         ];
 
                         $area = "";
@@ -1177,7 +1039,7 @@ class CRJPrinting11Ctrl extends Controller
                     'brcode' => $brcode,
                     'areaid' => $areaid,
                     'contyear' => $contyear,
-                    'year' => $repyear
+                    'repyear' => $repyear
                 ];
 
                 // GPR AND DEVCOST
@@ -1392,18 +1254,18 @@ class CRJPrinting11Ctrl extends Controller
 
                     array_push($gpr_lot_data[$area]['data'], [
                         'contyear' => $contyear,
-                        'col1' => $col1,
-                        'col2' => $col2,
-                        'col3' => $col3,
-                        'col4' => $col4,
-                        'col5' => $col5,
-                        'col6' => $col6,
-                        'col7' => $col7,
-                        'col9a' => $col9a,
-                        'coldisc' => $coldisc,
-                        'col8' => $col8,
-                        'col9' => $col9,
-                        'col10' => $col10,
+                        'col1' => $col1 > 0 ? number_format($col1, 2) : '-',
+                        'col2' => $col2 > 0 ? number_format($col2, 2) : '-',
+                        'col3' => $col3 > 0 ? number_format($col3, 2) : '-',
+                        'col4' => $col4 > 0 ? number_format($col4, 2) : '-',
+                        'col5' => $col5 > 0 ? number_format($col5, 2) : '-',
+                        'col6' => $col6 > 0 ? number_format($col6, 2) : '-',
+                        'col7' => $col7 > 0 ? number_format($col7, 2) : '-',
+                        'col9a' => $col9a > 0 ? number_format($col9a, 2) : '-',
+                        'coldisc' => $coldisc > 0 ? number_format($coldisc, 2) : '-',
+                        'col8' => $col8 > 0 ? number_format($col8, 2) : '-',
+                        'col9' => $col9 > 0 ? number_format($col9, 2) : '-',
+                        'col10' => $col10 > 0 ? number_format($col10, 2) : '-',
                     ]);
                 }
 
@@ -1612,17 +1474,17 @@ class CRJPrinting11Ctrl extends Controller
 
                     array_push($plan_gpr_data['data'], [
                         'yr' => $yr,
-                        'col1' => $col1,
-                        'col2' => $col2,
-                        'col3' => $col3,
-                        'col4' => $col4,
-                        'col5' => $col5,
-                        'col6' => $col6,
-                        'col7' => $col7,
-                        'col7a' => $col7a,
-                        'col8' => $col8,
-                        'col9' => $col9,
-                        'col10' => $col10,
+                        'col1' => $col1 > 0 ? number_format($col1, 2) : '-',
+                        'col2' => $col2 > 0 ? number_format($col2, 2) : '-',
+                        'col3' => $col3 > 0 ? number_format($col3, 2) : '-',
+                        'col4' => $col4 > 0 ? number_format($col4, 2) : '-',
+                        'col5' => $col5 > 0 ? number_format($col5, 2) : '-',
+                        'col6' => $col6 > 0 ? number_format($col6, 2) : '-',
+                        'col7' => $col7 > 0 ? number_format($col7, 2) : '-',
+                        'col7a' => $col7a > 0 ? number_format($col7a, 2) : '-',
+                        'col8' => $col8 > 0 ? number_format($col8, 2) : '-',
+                        'col9' => $col9 > 0 ? number_format($col9, 2) : '-',
+                        'col10' => $col10 > 0 ? number_format($col10, 2) : '-',
                     ]);
                 }
             }
@@ -1630,29 +1492,29 @@ class CRJPrinting11Ctrl extends Controller
 
         if (isset($plan_gpr_data['data'])) {
             array_push($plan_gpr_data['subtotal'], [
-                'col11' => $col11,
-                'col21' => $col21,
-                'col31' => $col31,
-                'col41' => $col41,
-                'col51' => $col51,
-                'col61' => $col61,
-                'col71' => $col71,
-                'col81' => $col81,
-                'col91' => $col91,
-                'col101' => $col101,
+                'col11' => $col11 > 0 ? number_format($col11, 2) : '-',
+                'col21' => $col21 > 0 ? number_format($col21, 2) : '-',
+                'col31' => $col31 > 0 ? number_format($col31, 2) : '-',
+                'col41' => $col41 > 0 ? number_format($col41, 2) : '-',
+                'col51' => $col51 > 0 ? number_format($col51, 2) : '-',
+                'col61' => $col61 > 0 ? number_format($col61, 2) : '-',
+                'col71' => $col71 > 0 ? number_format($col71, 2) : '-',
+                'col81' => $col81 > 0 ? number_format($col81, 2) : '-',
+                'col91' => $col91 > 0 ? number_format($col91, 2) : '-',
+                'col101' => $col101 > 0 ? number_format($col101, 2) : '-',
             ]);
 
             array_push($plan_gpr_data['grandtotal'], [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-                'gcol61' => $gcol61,
-                'gcol71' => $gcol71,
-                'gcol81' => $gcol81,
-                'gcol91' => $gcol91,
-                'gcol101' => $gcol101,
+                'gcol11' => $gcol11 > 0 ? number_format($gcol11, 2) : '-',
+                'gcol21' => $gcol21 > 0 ? number_format($gcol21, 2) : '-',
+                'gcol31' => $gcol31 > 0 ? number_format($gcol31, 2) : '-',
+                'gcol41' => $gcol41 > 0 ? number_format($gcol41, 2) : '-',
+                'gcol51' => $gcol51 > 0 ? number_format($gcol51, 2) : '-',
+                'gcol61' => $gcol61 > 0 ? number_format($gcol61, 2) : '-',
+                'gcol71' => $gcol71 > 0 ? number_format($gcol71, 2) : '-',
+                'gcol81' => $gcol81 > 0 ? number_format($gcol81, 2) : '-',
+                'gcol91' => $gcol91 > 0 ? number_format($gcol91, 2) : '-',
+                'gcol101' => $gcol101 > 0 ? number_format($gcol101, 2) : '-',
             ]);
         }
 
@@ -1820,17 +1682,17 @@ class CRJPrinting11Ctrl extends Controller
 
                     array_push($plus_gpr_data, [
                         'yr' => $yr,
-                        'col1' => $col1,
-                        'col2' => $col2,
-                        'col3' => $col3,
-                        'col4' => $col4,
-                        'col5' => $col5,
-                        'col6' => $col6,
-                        'col7' => $col7,
-                        'col7a' => $col7a,
-                        'col8' => $col8,
-                        'col9' => $col9,
-                        'col10' => $col10,
+                        'col1' => $col1 > 0 ? number_format($col1, 2) : '-',
+                        'col2' => $col2 > 0 ? number_format($col2, 2) : '-',
+                        'col3' => $col3 > 0 ? number_format($col3, 2) : '-',
+                        'col4' => $col4 > 0 ? number_format($col4, 2) : '-',
+                        'col5' => $col5 > 0 ? number_format($col5, 2) : '-',
+                        'col6' => $col6 > 0 ? number_format($col6, 2) : '-',
+                        'col7' => $col7 > 0 ? number_format($col7, 2) : '-',
+                        'col7a' => $col7a > 0 ? number_format($col7a, 2) : '-',
+                        'col8' => $col8 > 0 ? number_format($col8, 2) : '-',
+                        'col9' => $col9 > 0 ? number_format($col9, 2) : '-',
+                        'col10' => $col10 > 0 ? number_format($col10, 2) : '-',
                     ]);
                 }
             }
@@ -1838,29 +1700,29 @@ class CRJPrinting11Ctrl extends Controller
 
         if (isset($plus_gpr_data['grand_total'])) {
             array_push($plus_gpr_data['subtotal'], [
-                'col1' => $col11,
-                'col2' => $col21,
-                'col3' => $col31,
-                'col4' => $col41,
-                'col5' => $col51,
-                'col6' => $col61,
-                'col7' => $col71,
-                'col8' => $col81,
-                'col9' => $col91,
-                'col10' => $col101,
+                'col1' => $col11 > 0 ? number_format($col11, 2) : '-',
+                'col2' => $col21 > 0 ? number_format($col21, 2) : '-',
+                'col3' => $col31 > 0 ? number_format($col31, 2) : '-',
+                'col4' => $col41 > 0 ? number_format($col41, 2) : '-',
+                'col5' => $col51 > 0 ? number_format($col51, 2) : '-',
+                'col6' => $col61 > 0 ? number_format($col61, 2) : '-',
+                'col7' => $col71 > 0 ? number_format($col71, 2) : '-',
+                'col8' => $col81 > 0 ? number_format($col81, 2) : '-',
+                'col9' => $col91 > 0 ? number_format($col91, 2) : '-',
+                'col10' => $col101 > 0 ? number_format($col101, 2) : '-',
             ]);
 
             array_push($plus_gpr_data['grand_total'], [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-                'gcol61' => $gcol61,
-                'gcol71' => $gcol71,
-                'gcol81' => $gcol81,
-                'gcol91' => $gcol91,
-                'gcol101' => $gcol101,
+                'gcol11' => $gcol11 > 0 ? number_format($gcol11, 2) : '-',
+                'gcol21' => $gcol21 > 0 ? number_format($gcol21, 2) : '-',
+                'gcol31' => $gcol31 > 0 ? number_format($gcol31, 2) : '-',
+                'gcol41' => $gcol41 > 0 ? number_format($gcol41, 2) : '-',
+                'gcol51' => $gcol51 > 0 ? number_format($gcol51, 2) : '-',
+                'gcol61' => $gcol61 > 0 ? number_format($gcol61, 2) : '-',
+                'gcol71' => $gcol71 > 0 ? number_format($gcol71, 2) : '-',
+                'gcol81' => $gcol81 > 0 ? number_format($gcol81, 2) : '-',
+                'gcol91' => $gcol91 > 0 ? number_format($gcol91, 2) : '-',
+                'gcol101' => $gcol101 > 0 ? number_format($gcol101, 2) : '-',
             ]);
         }
 
@@ -1966,7 +1828,7 @@ class CRJPrinting11Ctrl extends Controller
                     'brcode' => $brcode,
                     'areaid' => $areaid,
                     'contyear' => $contyear,
-                    'year' => $repyear
+                    'repyear' => $repyear
                 ];
 
                 // GPR AND DEVCOST
@@ -2048,12 +1910,12 @@ class CRJPrinting11Ctrl extends Controller
                     if ($col1 != 0 || $col2 != 0 || $col3 != 0 || $col4 != 0 || $col5 != 0 || $col6 != 0) {
                         array_push($discount_gpr_data[$area]['data'], [
                             'contyear' => $contyear,
-                            'col1' => $col1,
-                            'col2' => $col2,
-                            'col3' => $col3,
-                            'col4' => $col4,
-                            'col5' => $col5,
-                            'col6' => $col6,
+                            'col1' => $col1 > 0 ? number_format($col1, 2) : '-',
+                            'col2' => $col2 > 0 ? number_format($col2, 2) : '-',
+                            'col3' => $col3 > 0 ? number_format($col3, 2) : '-',
+                            'col4' => $col4 > 0 ? number_format($col4, 2) : '-',
+                            'col5' => $col5 > 0 ? number_format($col5, 2) : '-',
+                            'col6' => $col6 > 0 ? number_format($col6, 2) : '-',
                         ]);
                     }
                 }
@@ -2063,11 +1925,11 @@ class CRJPrinting11Ctrl extends Controller
                 if ($header < count($rs)) {
                     if (count($discount_gpr_data[$area]['data']) > 0) {
                         $discount_gpr_data[$area]['subtotal'] = [
-                            'col11' => $col11,
-                            'col21' => $col21,
-                            'col31' => $col31,
-                            'col41' => $col41,
-                            'col51' => $col51,
+                            'col11' => $col11 > 0 ? number_format($col11, 2) : '-',
+                            'col21' => $col21 > 0 ? number_format($col21, 2) : '-',
+                            'col31' => $col31 > 0 ? number_format($col31, 2) : '-',
+                            'col41' => $col41 > 0 ? number_format($col41, 2) : '-',
+                            'col51' => $col51 > 0 ? number_format($col51, 2) : '-',
                         ];
                     }
                 }
@@ -2077,11 +1939,11 @@ class CRJPrinting11Ctrl extends Controller
         if ($printba != "no") {
             if (isset($discount_gpr_data[$area]['data'])) {
                 $c['grandtotal'] = [
-                    'gcol11' => $gcol11,
-                    'gcol21' => $gcol21,
-                    'gcol31' => $gcol31,
-                    'gcol41' => $gcol41,
-                    'gcol51' => $gcol51,
+                    'gcol11' => $gcol11 > 0 ? number_format($gcol11, 2) : '-',
+                    'gcol21' => $gcol21 > 0 ? number_format($gcol21, 2) : '-',
+                    'gcol31' => $gcol31 > 0 ? number_format($gcol31, 2) : '-',
+                    'gcol41' => $gcol41 > 0 ? number_format($gcol41, 2) : '-',
+                    'gcol51' => $gcol51 > 0 ? number_format($gcol51, 2) : '-',
                 ];
             }
         }
@@ -2182,7 +2044,7 @@ class CRJPrinting11Ctrl extends Controller
         $brcode = $data['brcode'];
         $areaid = $data['areaid'];
         $contyear = $data['contyear'];
-        $year = $data['year'];
+        $repyear = $data['repyear'];
 
         $gpr = 0.5;
         $devcost = 3000;
@@ -2198,8 +2060,8 @@ class CRJPrinting11Ctrl extends Controller
             $devcost = round(floatval($rsgpr->devcost), 4);
         }
 
-        if ($year >= 2017) {
-            if ($contyear == $year) {
+        if ($repyear >= 2017) {
+            if ($contyear == $repyear) {
                 $myprevyear = $contyear - 1;
 
                 $rsgpr = areaGPR::select('gpr', 'devcost')
@@ -2255,7 +2117,6 @@ class CRJPrinting11Ctrl extends Controller
             }
         }
     }
-
 
     public function getBranch($brcode)
     {
