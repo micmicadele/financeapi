@@ -156,6 +156,7 @@
                                 @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
                     @endif
                     <tr style="font-size: 12px; line-height: 1.2;">
+                           <td width="20mm" align="center">{{$rfv_head->rfvnum}}</td>
                         <td width="18mm" align="right" style="padding-right:2mm;">
                             {{ number_format(floatval($rfv_head->rfvamount), 2) }}
                         </td>
