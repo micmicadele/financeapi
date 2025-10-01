@@ -490,7 +490,7 @@ class RFVController extends Controller
                         }
                     }
                 }
-                DB::beginTransaction();
+                DB::connection('tfinance')->beginTransaction();
 
                 $rfvHeadDetails = [
                     'printed' => 1,
@@ -525,7 +525,7 @@ class RFVController extends Controller
                     'refno' => $finalDate
                 ];
                 $maxrrf++;
-                DB::commit();
+                DB::connection('tfinance')->commit();
             }
 
             return $generatedRRF;
@@ -831,9 +831,14 @@ class RFVController extends Controller
             ->get();
         return $chcekDetails;
     }
-    public function printRRF($rrf_number, $refno, $brcode)
+    public function printRRF(Request $request)
     {
-        $branch_details = $this->libraries->getBranchDetails(trim($brcode));
+
+        $rrf_number = $request->rrf_number;
+        $refno = $request->refno;
+        $branch_code = $request->branch_code;
+
+        $branch_details = $this->libraries->getBranchDetails(trim($branch_code));
 
         $header = (object) [
             'rrf_number' => $rrf_number,
@@ -841,6 +846,31 @@ class RFVController extends Controller
             'business_name' => $branch_details?->BusName,
             'company' => trim($branch_details?->Company),
         ];
+
+        $rfvcode = "100 100-02-54";
+        $vpcode = "200 100";
+        $wtax = "200 500-04";
+        $advsupplier = "100 500-04";
+        $advconstructor = "100 500-06";
+
+        if ($header->company == "MORTUARY") {
+            $rfvcode = "100 100-02-03";
+            $vpcode = "200 100";
+            $wtax = "200 400-03";
+            $advconstructor = "100 500-05";
+        } else if ($header->company == "VENTURES") {
+            $rfvcode = "100 100-02-01";
+            $vpcode = "200 200";
+            $wtax = "200 400-03";
+            $advsupplier = "100 500-01";
+            $advconstructor = "";
+        } else if ($header->company == "KIA") {
+            $rfvcode = "100 100-02-02";
+            $vpcode = "200 200";
+            $wtax = "200 400-04";
+            $advsupplier = "100 500-01";
+            $advconstructor = "";
+        }
 
         $signatory = (object) [
             'rrfpreparedby' => '',
@@ -851,8 +881,8 @@ class RFVController extends Controller
             'rrfnotedbyposition' => ''
         ];
 
-        $signatories = RFVHead::select('rrfpreparedby', 'rrfcheckedby', 'rrfnotedby')
-            ->where('brcode', $brcode)
+        $signatory = RFVHead::select('rrfpreparedby', 'rrfcheckedby', 'rrfnotedby')
+            ->where('brcode', $branch_code)
             ->when($rrf_number, function ($query, $rrf_number) {
                 $query->where('rrfnum', $rrf_number);
             })
@@ -861,76 +891,185 @@ class RFVController extends Controller
             })
             ->first();
 
-        $rfvhead = RFVHead::where('brcode', $brcode)
+        $get_all_rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount, (SELECT COALESCE(sum(debit),0) as dr FROM tRfvBody WHERE tRfvBody.acctcode='" . $rfvcode . "' AND tRfvBody.debit > 0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as debit, (SELECT COALESCE(sum(credit),0) as cr FROM tRfvBody WHERE (tRfvBody.acctcode='" . $rfvcode . "' OR tRfvBody.acctcode='" . $vpcode . "') AND tRfvBody.credit>0 AND tRfvBody.rfvnum = trfvhead.rfvnum AND tRfvBody.brcode='" . $branch_code . "') as credit")
             ->when($rrf_number, function ($query, $rrf_number) {
                 $query->where('rrfnum', $rrf_number);
             })
             ->when($refno, function ($query, $refno) {
                 $query->orWhere('refno', $refno);
             })
+            ->where('trfvhead.brcode', '=', $branch_code)
+            ->orderBy('trfvhead.rfvnum', 'asc')
             ->get();
 
-        $acctcode = [];
-        $acctcode1 = [];
-        $totaladvancesrfv = 0;
-        $totaladvancesjv = 0;
-        $diffadvances = [];
+        $account_codes = [];
 
-        foreach ($rfvhead as $rfv) {
-            $rfvnum = trim($rfv->rfvnum);
-            $jvnum = trim($rfv->jvnum);
-            $rfvAcctCodes = RFVBody::select('acctcode')
-                ->distinct()
-                ->where('rfvnum', $rfvnum)
-                ->where('brcode', $brcode)
-                ->whereNotIn('acctcode', function ($query) use ($brcode) {
-                    $query->select('AcctCode')
-                        ->from('tCashAccts')
-                        ->where('BrCode', $brcode);
+        if ($get_all_rfv->isEmpty()) {
+            return response()->json([
+                'message' => 'No data found',
+            ]);
+        }
+        foreach ($get_all_rfv as &$rfv_head) {
+
+            // update
+            RFVBody::where('rfvnum', '=', $rfv_head->rfvnum)
+                ->where('brcode', '=', $branch_code)
+                ->where('credit', '>', 0)
+                ->whereIn('acctcode', function ($subQuery) use ($branch_code) {
+                    $subQuery->select(DB::connection('tfinance')->raw('DISTINCT acctcode'))
+                        ->from(DB::connection('tfinance')->getTablePrefix() . 'tCashAccts')
+                        ->where('brcode', '=', $branch_code);
                 })
-                ->pluck('acctcode')
-                ->map(fn($c) => trim($c))
-                ->toArray();
-            $acctcode = array_merge($acctcode, $rfvAcctCodes);
+                ->update([
+                    'acctcode' => $rfvcode,
+                    'acctname' => 'REVOLVING FUND',
+                ]);
 
-            $jvAcctCodes = JvBody::select('acctcode')
-                ->where('jvnum', $jvnum)
-                ->where('brcode', $brcode)
-                ->whereNot('acctcode', '01213')
-                ->pluck('acctcode')
-                ->map(fn($c) => trim($c))
-                ->toArray();
-            $acctcode1 = array_merge($acctcode1, $jvAcctCodes);
-            $advancesrfv = RFVBody::where('rfvnum', $rfvnum)
-                ->where('brcode', $brcode)
-                ->where('acctcode', '01213')
-                ->sum(DB::raw('debit + credit'));
 
-            $advancesjv = JvBody::where('jvnum', $jvnum)
-                ->where('brcode', $brcode)
-                ->where('acctcode', '01213')
-                ->sum(DB::raw('debit + credit'));
+            //SUM DEBIT CREDIT
+            $debit_sum = RFVBody::selectRaw("COALESCE(SUM(debit),0) as debit")
+                ->where('acctcode', '=', $rfvcode)
+                ->where('debit', '>', 0)
+                ->where('rfvnum', '=', $rfv_head->rfvnum)
+                ->where('brcode', '=', $branch_code)
+                ->first();
 
-            $totaladvancesrfv += $advancesrfv;
-            $totaladvancesjv += $advancesjv;
-            $diffadvances[] = $advancesrfv - $advancesjv;
-        }
-        if (empty($acctcode1)) {
-            $acountcode = array_unique($acctcode);
-            $acountcode1 = array_unique($acctcode);
-        } else {
-            $acountcode = array_unique(array_merge($acctcode, $acctcode1));
-            $acountcode1 = array_unique($acctcode);
-        }
-        if ($totaladvancesjv > 0) {
-            $diffadv = (float) $totaladvancesrfv - (float) $totaladvancesjv;
+            $credit_sum = RFVBody::selectRaw("COALESCE(SUM(credit),0) as credit")
+                ->where(function ($subQuery) use ($rfvcode, $vpcode) {
+                    $subQuery->where('acctcode', $rfvcode)
+                        ->orWhere('acctcode', $vpcode);
+                })
+                ->where('credit', '>', 0)
+                ->where('rfvnum', '=', $rfv_head->rfvnum)
+                ->where('brcode', '=', $branch_code)
+                ->first();
 
-            if ($diffadv <= 0) {
-                $acountcode = array_diff($acountcode, ['01213']);
+            $rfv_head->debit = floatval($debit_sum->debit);
+            $rfv_head->credit = floatval($credit_sum->credit);
+
+            if (!empty($credit_sum) && $credit_sum->credit > 0) {
+                $rfv_head->rfvamount = floatval($credit_sum->credit);
+                RFVHead::where('rfvnum', '=', $rfv_head->rfvnum)
+                    ->where('brcode', '=', $branch_code)
+                    ->update(['rfvamount' => floatval($credit_sum->credit)]);
+            }
+
+            // get accounts
+            $table_to_use = 'trfvbody';
+            $number_to_use = $rfv_head->rfvnum;
+            $column_to_use = 'rfvnum';
+
+            if ($rfv_head->jvnum > 0) {
+                $table_to_use = 'tJvBody';
+                $number_to_use = $rfv_head->jvnum;
+                // $column_to_use = 'jvnum';
+
+                // jv reference
+                $rfvAmountFromJV = DB::connection('tfinance')
+                    ->table($table_to_use)
+                    ->selectRaw("SUM(debit-credit) AS totalamount")
+                    ->where('jvnum', '=', $rfv_head->jvnum)
+                    ->where('brcode', '=', $branch_code)
+                    ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
+                        $query->where('debit', '<>', 0)
+                            ->orWhereNotIn('acctcode', function ($subquery) {
+                                $subquery->select('acctcode')
+                                    ->from('lbcashaccts');
+                            })
+                            ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
+                                $query->where('acctcode', '<>', $wtax)
+                                    ->orWhere('acctcode', '<>', $advsupplier)
+                                    ->orWhere('acctcode', '<>', $advconstructor);
+                            });
+                    })
+                    ->first();
+
+                $rfv_head->rfvamount = floatval($rfvAmountFromJV->totalamount);
+            }
+            $query_body = RFVBody::select('acctcode', 'debit', 'credit')
+                ->where($column_to_use, '=', $number_to_use)
+                ->get()
+                ->groupBy('acctcode')
+                ->map(function ($group) {
+                    $totalDebit = $group->sum('debit');
+                    $totalCredit = $group->sum('credit');
+                    return [
+                        'acctcode' => $group[0]->acctcode,
+                        'debit' => $totalDebit,
+                        'credit' => $totalCredit,
+                        'total' => $totalDebit + $totalCredit,
+                    ];
+                })
+                ->values();
+
+
+
+            $rfv_head->details = RFVBody::selectRaw('acctcode, SUM(debit) + SUM(credit) as total, SUM(credit) as credit, SUM(debit) as debit')
+                ->where('rfvnum', $rfv_head->rfvnum) // assuming this is set earlier
+                ->where('brcode', $branch_code)
+                ->where('acctcode', '<>', '02111')
+                ->where(function ($query) {
+                    $query->where('debit', '<>', 0)
+                        ->orWhereNotIn('acctcode', function ($subQuery) {
+                            $subQuery->select('acctcode')
+                                ->from('lbcashaccts');
+                        });
+                })
+                ->whereNotIn('acctcode', function ($subQuery) {
+                    $subQuery->select('acctcode')
+                        ->distinct()
+                        ->from('tCashAccts');
+                })
+                ->groupBy('acctcode')
+                ->get();
+
+            foreach ($rfv_head->details as $codes) {
+                $account_codes[$codes->acctcode][] = (object) ['credit' => $codes->credit, 'debit' => $codes->debit];
             }
         }
 
-        return $codeaccount = array_diff($acountcode, ['01213']);
+        $final_arr = [];
+
+        foreach ($account_codes as $key => $codes) {
+            $total_debit = 0;
+            $total_credit = 0;
+
+            foreach ($codes as $val) {
+                $total_credit += $val->credit;
+                $total_debit += $val->debit;
+            }
+
+            $account = CentralCOA::select('acctname')
+                ->where('acctcode', '=', $key)
+                ->where('eg_group', '=', $header->company == 'EGMPC' ? 'GARDENS' : $header->company)
+                ->first();
+
+            if (empty($account)) {
+                $account = DB::connection('tfinance')
+                    ->table($this->getDBName($header->company) . '.dbo.lbCoa')
+                    ->select('acctname')
+                    ->where('acctcode', '=', $key)
+                    ->first();
+
+                if (!empty($account)) {
+                    CentralCOA::create([
+                        'acctcode' => $key,
+                        'acctname' => $account->acctname,
+                        'eg_group' => $header->company == 'EGMPC' ? 'GARDENS' : $header->company
+                    ]);
+                }
+            }
+
+            $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
+        }
+
+        $pdf = Pdf::loadView(
+            'Finance.Gardens.PrintingForms.AccountsPayable.RRF',
+            ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
+        )->setPaper('letter', 'landscape');
+        // return $get_all_rfv;
+        return $pdf->stream('rrf_print_' . $branch_code . '_' . $rrf_number . ".pdf");
+
     }
     public function printRFV($rfv_number, $branch_code)
     {
@@ -944,7 +1083,7 @@ class RFVController extends Controller
         $branch_details = $this->libraries->getBranchDetails(trim($branch_code));
 
         $header = (object) [
-            'rfv_number' => $rfv_number,
+            'rrf_number' => $rfv_number,
             'branch_location' => $branch_details?->BrLoc,
             'branch_address' => $branch_details?->BrAddress,
             'business_name' => $branch_details?->BusName,
