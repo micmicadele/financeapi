@@ -42,11 +42,12 @@ Route::group(['prefix' => 'treasury'], function () {
     Route::post('/updateRFV', [RFVController::class, 'updateRFV']);
     Route::post('/replenish/{brcode}', [RFVController::class, 'replenish']);
     Route::post('/fetchAccountDetails', [RFVController::class, 'fetchAccountDetails']);
-    Route::post('/postData', [RFVController::class, 'postData']);
+    Route::post('/handleRFV', [RFVController::class, 'handleRFV']);
+    Route::post('printrrf/{rrfnumber}/{refno}/{brCode}', [RFVController::class, 'printRRF']);
 });
 
 Route::group(
-    ['prefix' => 'bank'],
+    ['prefix' => '/bank'],
     function () {
         Route::put('status/{id}', [BankController::class, 'updateBankStatus']);
         Route::post('/', [BankController::class, 'store']);
@@ -67,7 +68,7 @@ Route::group(
 );
 
 Route::group(
-    ['prefix' => 'deposit'],
+    ['prefix' => '/deposit'],
     function () {
         Route::get('account/{id}', [DepositsController::class, 'getBankAccount']);
         Route::post('/', [DepositsController::class, 'store']);

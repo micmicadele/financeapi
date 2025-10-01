@@ -52,14 +52,14 @@ Route::group(
                         Route::patch('/update/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'update']);
                         Route::post('/pre-print1', [PCVController::class, 'prePrint1']);
                         Route::post('/print-pcv', [PCVController::class, 'printPCV']);
-                        Route::post('pre-post1', [PCVController::class, 'prePost1']);
+                        Route::post('/pre-post1', [PCVController::class, 'prePost1']);
                         Route::post('/print-ho', [PCVController::class, 'printHeadOffice']);
                         Route::post('/print-2', [PCVController::class, 'print2']);
                         Route::post('/print-3', [PCVController::class, 'print3']);
-                        Route::post('post-ho', [PCVController::class, 'postHeadOffice']);
-                        Route::post('post-2', [PCVController::class, 'post2']);
-                        Route::post('save', [PCVController::class, 'savePCV']);
-                        Route::post('cancel', [PCVController::class, 'cancelPCV']);
+                        Route::post('/post-ho', [PCVController::class, 'postHeadOffice']);
+                        Route::post('/post-2', [PCVController::class, 'post2']);
+                        Route::post('/save', [PCVController::class, 'savePCV']);
+                        Route::post('/cancel', [PCVController::class, 'cancelPCV']);
                     }
                 );
             }
@@ -102,6 +102,7 @@ Route::group(
                     ['prefix' => '/transactions'],
                     function () {
                         Route::post('/fetch-pro-forma-entries', [DVUtilities::class, 'getProFormaEntries']);
+                        Route::post('/save-various-payees', [DVUtilities::class, 'saveVariousPayee']);
                         Route::post('/fetch-info-from-cfp', [DVUtilities::class, 'getInfoFromCertificate']);
                         Route::post('/fetch-dv-details', [DVController::class, 'getDVDetails']);
                         Route::post('/auto-compute-tax', [DVController::class, 'autoComputeTax']);
