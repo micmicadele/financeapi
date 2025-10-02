@@ -73,6 +73,14 @@
             'jv_info' => $jv_info,
         ])
 
+        <div style="page-break-after: always; "></div>
+
+        {{-- BREAKDOWN HERE --}}
+        @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.breakdown', [
+            'breakdown' => $breakdown,
+            'jvno' => $header['jvno'],
+        ])
+
         @include('Finance.components.page-footer', ['footer_details' => (array) $header])
 
     </page>
