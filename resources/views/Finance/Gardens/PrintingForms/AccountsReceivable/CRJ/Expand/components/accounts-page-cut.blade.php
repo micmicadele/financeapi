@@ -10,7 +10,7 @@
     $or_brname = $source_details[1];
 @endphp
 
-<div style="position:relative; width:100%; left:0mm; top:8mm; height:7mm; font-size:11px;">
+<div style="position:relative; left:0mm; top:8mm; height:7mm; font-size:11px;">
 
     <table width="100%">
         <tr>
@@ -21,7 +21,7 @@
         </tr>
     </table>
 
-    <table border='1' style='width:100%; font-size:11px; color:#222;'>
+    <table border='1' style='font-size:11px; color:#222;'>
         <tr>
             <td width=90 align="center">ACCOUNT CODE</td>
             <td width=230 align="center">ACCOUNT TITLE</td>
@@ -32,4 +32,4 @@
 
 </div>
 
-<table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:12mm; ">
+<table style="font-size:11px; position:relative; height:7mm; left:0mm; top:12mm; ">

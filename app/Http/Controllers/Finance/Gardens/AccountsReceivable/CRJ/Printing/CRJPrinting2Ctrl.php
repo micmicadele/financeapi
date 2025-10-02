@@ -61,7 +61,7 @@ class CRJPrinting2Ctrl extends Controller
             ->get();
 
         if (count($crj_details) <= 0) {
-            return response('Cash Receipt Journal is not found.', 404);
+            return response()->json(['message' => 'Cash Receipt Journal is not found.'], 404);
         }
 
         // ACCOUNT CODES
@@ -77,7 +77,7 @@ class CRJPrinting2Ctrl extends Controller
             ->get();
 
         if (count($coa) <= 0) {
-            return response('Account Codes is not found.', 404);
+            return response()->json(['message' => 'Account Codes is not found.'], 404);
         }
 
         foreach ($coa as $row) {
@@ -106,7 +106,7 @@ class CRJPrinting2Ctrl extends Controller
             ->get();
 
         if (count($gpr) <= 0) {
-            return response('Area Gross Profit is not found.', 404);
+            return response()->json(['message' => 'Area Gross Profit is not found.'], 404);
         }
 
         $bookcode = $gpr[0]->bookcode;
