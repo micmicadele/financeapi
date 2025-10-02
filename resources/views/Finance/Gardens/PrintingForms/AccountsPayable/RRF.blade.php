@@ -75,7 +75,7 @@
                         </td>
                      <td style="text-align: center; vertical-align: bottom; width: 30%;">
                              <div>
-                                <b> NO. {{ trim($header->rrf_number) }}</b>
+                                <b> NO. {{ trim($header->rrf_number) ?? trim($header->refno) }}</b>
                             </div>
                         </td>
                     </table>
