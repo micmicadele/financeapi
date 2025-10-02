@@ -67,7 +67,8 @@ class DateHelperCtrl extends Controller
         $curr_year = Carbon::parse($from)->format("Y");
         $prev_year = Carbon::parse($from)->subYear()->format("Y");
         $bookdate = Carbon::parse($from)->format("m/t/Y");
+        $yearmonth = Carbon::parse($from)->format("Y-m");
 
-        return ["date_from" => $date_from, "date_to" => $date_to, "last_month" => $last_month, "nextmonth" => $nextmonth, "nextmonth1" => $nextmonth1, "curr_month" => $curr_month, "curr_year" => $curr_year, "prev_year" => $prev_year, "bookdate" => $bookdate];
+        return ["date_from" => $date_from, "date_to" => $date_to, "last_month" => $last_month, "nextmonth" => $nextmonth, "nextmonth1" => $nextmonth1, "curr_month" => $curr_month, "curr_year" => $curr_year, "prev_year" => $prev_year, "bookdate" => $bookdate, "yearmonth" => $yearmonth];
     }
 }
