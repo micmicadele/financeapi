@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ;
 
+use App\Models\Finance\CRJjvEntry;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
@@ -90,7 +91,7 @@ class CashReceiptsJournalCtrl extends Controller
         $ordate1 = [$date1, $date2];
         $ordate2 = [$date11, $date21];
 
-        $arr = [];
+        $cn_data = [];
 
         $details = (object) [
             'brcode' => $brcode,
@@ -408,6 +409,7 @@ class CashReceiptsJournalCtrl extends Controller
                         ->distinct()
                         ->get();
 
+
                     if ($rslots[0]->lotprice == 0) {
                         // old code - krbs
                         // $sql = "SELECT DISTINCT tab1.areaid, tab1.areaname, tab1.lotid, tab1.contractprice as lotprice, tab1.contractprice as totalprice FROM tsllots LEFT JOIN (SELECT contractnumber, lotid, areaid, areaname, lotprice, totalprice, contractprice FROM tpnpa LEFT JOIN (SELECT tlotbuybody.buyerscode, tbl2.areaid, tbl2.lotid, tbl2.areaname, lotprice, totalprice FROM tlotbuybody LEFT JOIN (SELECT tlots.*, areaname FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid=lbbranchlotarea.areaid) As tbl2 ON tlotbuybody.lotid=tbl2.lotid) As tbl1 ON tpnpa.buyerscode=tbl1.buyerscode WHERE contractnumber='$contnum') As tab1 ON tsllots.contractnumber=tab1.contractnumber WHERE tsllots.brcode='$brcode' AND tsllots.contractnumber='$contnum'";
@@ -435,6 +437,7 @@ class CashReceiptsJournalCtrl extends Controller
                             ->distinct()
                             ->get();
                     }
+
 
                     //-- Ledger details
                     $rs1 = DB::table($db . '.dbo.tSlBody')
@@ -558,7 +561,6 @@ class CashReceiptsJournalCtrl extends Controller
                                 //-- CRJ Lot detail
                                 foreach ($rslots as $lot) {
                                     $lotcount++;
-                                    // TODO: ISSUE #2
                                     $contractprice += round(floatval($lot["totalprice"]), 2);
                                 }
 
@@ -568,7 +570,6 @@ class CashReceiptsJournalCtrl extends Controller
                                     $areaname = ($lot["areaname"]);
                                     $areaname = str_replace("?", "N", str_replace("Ñ", "N", $areaname));
                                     $lotprice = round(floatval($lot["lotprice"]), 2);
-                                    // TODO: ISSUE #2
                                     $totallotprice = round(floatval($lot["totalprice"]), 2);
 
                                     $rate = round($totallotprice / $contractprice, 4);
@@ -592,7 +593,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         $breakdown2 = 0;
                                     }
                                     return " cn1";
-                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
+                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $cn_data[] = "CN " . $contnum;
                                     if (is_nan($share1) == 1) $share1 = 0;
                                     if (is_nan($share2) == 1) $share2 = 0;
 
@@ -674,7 +675,7 @@ class CashReceiptsJournalCtrl extends Controller
                                     }
                                     return " cn2";
 
-                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
+                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $cn_data[] = "CN " . $contnum;
                                     if (is_nan($share1) == 1) $share1 = 0;
                                     if (is_nan($share2) == 1) $share2 = 0;
 
@@ -755,7 +756,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         $breakdown2 = 0;
                                     }
                                     return " cn3";
-                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
+                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $cn_data[] = "CN " . $contnum;
                                     if (is_nan($share1) == 1) $share1 = 0;
                                     if (is_nan($share2) == 1) $share2 = 0;
 
@@ -838,7 +839,7 @@ class CashReceiptsJournalCtrl extends Controller
                                         $breakdown2 = 0;
                                     }
                                     return " cn4";
-                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
+                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $cn_data[] = "CN " . $contnum;
                                     if (is_nan($share1) == 1) $share1 = 0;
                                     if (is_nan($share2) == 1) $share2 = 0;
 
@@ -925,7 +926,7 @@ class CashReceiptsJournalCtrl extends Controller
                                     }
 
                                     return " cn5";
-                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $arr[] = "CN " . $contnum;
+                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $cn_data[] = "CN " . $contnum;
                                     if (is_nan($share1) == 1) $share1 = 0;
                                     if (is_nan($share2) == 1) $share2 = 0;
 
@@ -1448,7 +1449,8 @@ class CashReceiptsJournalCtrl extends Controller
             // WHERE crj.ordate BETWEEN '$date1' AND '$date2' AND crj.brcode ='$brcode' AND p.Cancelled = 1";
 
             //-- For binan only
-            if ($brcode == "002") { //-- Replace old acct codes
+            if ($brcode == "002") {
+                //-- Replace old acct codes
                 $data = [
                     '100 100-02-14' => '01000',
                     '100 100-02-14' => '100 900-01',
@@ -1483,19 +1485,10 @@ class CashReceiptsJournalCtrl extends Controller
                     array_push($crj_sundries, ["Replace $old to $new"]);
                 }
             }
-            // DB::rollback();
-            // return response()->json("rollback", 400);
 
             DB::commit();
 
-            return response()->json([
-                'res' => $arr,
-                'crj_head' => $crj_head,
-                'crj_lots' => $crj_lots,
-                'crj_lots_details' => $crj_lots_details,
-                'crj_sundries' => $crj_sundries,
-                'cancel_contracts' => $cancel_contracts,
-            ], 200);
+            return response()->json(['new_contracts' => $cn_data], 200);
         } catch (QueryException $e) {
             DB::rollback();
             return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
@@ -1532,6 +1525,7 @@ class CashReceiptsJournalCtrl extends Controller
                 }
             }
         }
+
         return response()->json($myarr, 400);
     }
 
@@ -1542,37 +1536,33 @@ class CashReceiptsJournalCtrl extends Controller
 
         $brcode = $request->brcode;
         $date1 = $date_periods->start_period;
-        $date2 = $date_periods->ende_period;
+        $date2 = $date_periods->end_period;
         $ordate1 = [$date1, $date2];
-        $postedby = $request->wc_empid . " [" . date("mdYHi") . "]";
+        $postedby = (string) $request->EmpId . " [" . date("mdYHi") . "]";
         $jvno1 = date("Y-m", strtotime($date1)) . "-01";
         $jvno2 = date("Y-m", strtotime($date2)) . "-03";
         $today = date("m/d/Y");
-        $monthof = date("F Y", strtotime($_POST["date1"]));
-        $encoded = $request->wc_empid . " [" . date("mdYHi") . "]";
+        $monthof = date("F Y", strtotime($date1));
+        $encoded = (string) $request->EmpId . " [" . date("mdYHi") . "]";
 
         $rschk = tJvDvHead::where('brcode', $brcode)
             ->where('jvnumber', [$jvno1, $jvno2])
             ->get();
+
         if (!$rschk) {
-            return response()->json([
-                'message' => "ERROR: Either JV # $jvno1 OR $jvno2 exists!"
-            ], 200);
+            return response()->json(['message' => "ERROR: Either JV # $jvno1 OR $jvno2 exists!"], 200);
         }
 
         try {
 
             DB::beginTransaction();
 
-            $data = [
-                'posted' => 1,
-                'postedBy' => $postedby
-            ];
-
             CRJHead::where('brcode', $brcode)
                 ->whereBetween('ordate', $ordate1)
-                ->update($data);
-
+                ->update([
+                    'posted' => 1,
+                    'postedBy' => $postedby
+                ]);
 
             // Creation of JV
             $sign1 = "";
@@ -1591,14 +1581,14 @@ class CashReceiptsJournalCtrl extends Controller
             }
 
             //-- JV -> 01
-            $finTblCrjJventry = DB::table('fin_tbl_crj_jventry')
-                ->where('bookcode', $brcode)
+            $get_crj_jventry = CRJjvEntry::where('bookcode', $brcode)
                 ->where('date1', $date1)
                 ->where('date2', $date2)
-                ->where('jvno', $jvno1);
+                ->where('jvno', $jvno1)
+                ->get();
 
-            if ($finTblCrjJventry->count() > 0) {
-                //-- Head
+            if (count($get_crj_jventry) > 0) {
+
                 $data = [
                     'brcode' => $brcode,
                     'jvnumber' => $jvno1,
@@ -1626,14 +1616,15 @@ class CashReceiptsJournalCtrl extends Controller
 
                 tJvDvHead::create($data);
 
-                //-- Body
                 $arr = [];
-                foreach ($finTblCrjJventry as $row) {
+
+                foreach ($get_crj_jventry as $row) {
                     $found = "no";
                     $acctcode = trim($row["acctcode"]);
                     $acctname = trim(str_replace("'", "`", $row["acctname"]));
                     $debit = round(floatval($row["debit"]), 2);
                     $credit = round(floatval($row["credit"]), 2);
+
                     foreach ($arr as &$rec) {
                         if (trim($rec["acctcode"]) == $acctcode) {
                             $rec["debit"] = round(floatval($rec["debit"])) + $debit;
@@ -1641,6 +1632,7 @@ class CashReceiptsJournalCtrl extends Controller
                             $found = "yes";
                         }
                     }
+
                     if ($found == "no") {
                         $arr[] = [
                             "acctcode" => $acctcode,
@@ -1669,7 +1661,6 @@ class CashReceiptsJournalCtrl extends Controller
 
                     tJvDvBody::create($data);
 
-                    //-- BodyAr
                     $data = [
                         'brcode' => $brcode,
                         'jvnumber' => $jvno1,
@@ -1683,16 +1674,14 @@ class CashReceiptsJournalCtrl extends Controller
                 }
             }
 
-            //-- JV -> 03
-            $finTblCrjJventry = DB::table('fin_tbl_crj_jventry')
-                ->where('bookcode', $brcode)
+            $get_crj_jventry = CRJjvEntry::where('bookcode', $brcode)
                 ->where('date1', $date1)
                 ->where('date2', $date2)
                 ->where('jvno', $jvno2)
                 ->get();
 
-            if ($finTblCrjJventry->count() > 0) {
-                //-- Head
+            if (count($get_crj_jventry) > 0) {
+
                 $data = [
                     'brcode' => $brcode,
                     'jvnumber' => $jvno1,
@@ -1719,15 +1708,14 @@ class CashReceiptsJournalCtrl extends Controller
                 ];
 
                 tJvDvHead::create($data);
-
-                //-- Body
                 $arr = [];
-                foreach ($finTblCrjJventry as $row) {
+                foreach ($get_crj_jventry as $row) {
                     $found = "no";
                     $acctcode = trim($row["acctcode"]);
                     $acctname = trim(str_replace("'", "`", $row["acctname"]));
                     $debit = round(floatval($row["debit"]), 2);
                     $credit = round(floatval($row["credit"]), 2);
+
                     foreach ($arr as &$rec) {
                         if (trim($rec["acctcode"]) == $acctcode) {
                             $rec["debit"] = round(floatval($rec["debit"])) + $debit;
@@ -1735,6 +1723,7 @@ class CashReceiptsJournalCtrl extends Controller
                             $found = "yes";
                         }
                     }
+
                     if ($found == "no") {
                         $arr[] = [
                             "acctcode" => $acctcode,
@@ -1744,6 +1733,7 @@ class CashReceiptsJournalCtrl extends Controller
                         ];
                     }
                 }
+
                 foreach ($arr as $row) {
                     $acctcode = trim($row["acctcode"]);
                     $acctname = trim($row["acctname"]);
@@ -1775,26 +1765,25 @@ class CashReceiptsJournalCtrl extends Controller
                 }
             }
 
-            //-- Update areaid if empty
-            $rsupdate = CRJHead::leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.contractnumber', '=', 'fin_tbl_crjlot_detail.contractnumber')
-                ->select(
-                    DB::raw('DISTINCT(fin_tbl_crjhead.contractnumber) as contno'),
-                    'fin_tbl_crjhead.brcode',
-                    'fin_tbl_crjhead.contractnumber',
-                    'fin_tbl_crjlot_detail.areaid',
-                    'fin_tbl_crjhead.ornumber'
-                )
-                ->whereBetween('ordate', $ordate1)
-                ->where('fin_tbl_crjhead.contractnumber', '<>', '')
-                ->where('fin_tbl_crjlot_detail.areaid', '<>', '')
+            $rsupdate = CRJHead::select(
+                DB::raw('DISTINCT(fin_tbl_crjhead.contractnumber) as contno'),
+                'fin_tbl_crjhead.brcode',
+                'fin_tbl_crjhead.contractnumber',
+                'fin_tbl_crjlot_detail.areaid',
+                'fin_tbl_crjhead.ornumber'
+            )
+                ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.contractnumber', '=', 'fin_tbl_crjlot_detail.contractnumber')
                 ->where(function ($query) {
                     $query->whereNull('fin_tbl_crjhead.areaid')
                         ->orWhere('fin_tbl_crjhead.areaid', '=', '');
                 })
+                ->where('fin_tbl_crjhead.contractnumber', '<>', '')
+                ->where('fin_tbl_crjlot_detail.areaid', '<>', '')
+                ->whereBetween('ordate', $ordate1)
                 ->orderBy('fin_tbl_crjhead.contractnumber')
                 ->get();
 
-            if ($rsupdate->count() > 0) {
+            if (count($rsupdate) > 0) {
                 foreach ($rsupdate as $recarea) {
                     $xbrcode = trim($recarea["brcode"]);
                     $xcontno = trim($recarea["contno"]);
@@ -1810,12 +1799,10 @@ class CashReceiptsJournalCtrl extends Controller
 
             DB::commit();
 
-            return response()->json(['message' => "Please print JV No. $jvno1 and $jvno2"], 400);
+            return response()->json(['message' => "Please print JV No. $jvno1 and $jvno2"], 200);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json([
-                'message' => 'Error: ' . $e->getMessage()
-            ], 400);
+            return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
         }
     }
 
@@ -1840,18 +1827,16 @@ class CashReceiptsJournalCtrl extends Controller
             tJvDvBodyDetail::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
             tJvDvAr::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
 
-            $data = [
-                'posted' => 0,
-                'remarks' => $postedby,
-            ];
-
             CRJHead::where('brcode', $brcode)
                 ->whereBetween('ordate', [$date1, $date2])
-                ->update($data);
+                ->update([
+                    'posted' => 0,
+                    'remarks' => $postedby,
+                ]);
 
             DB::commit();
 
-            return response()->json(['message' => "CRJ Successfully unposted with JV # $jvno1 and $jvno2"], 400);
+            return response()->json(['message' => "CRJ Successfully unposted with JV # $jvno1 and $jvno2"], 200);
         } catch (\Exception $e) {
             // Something went wrong with the query
             DB::rollBack();

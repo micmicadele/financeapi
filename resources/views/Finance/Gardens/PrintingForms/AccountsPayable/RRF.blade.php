@@ -38,17 +38,15 @@
 </head>
 
 <body>
-<page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
-
-    <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
         @include('Finance.components.page-footer', [
-            'footer_details' => [
-                'print_name' => 'Revolving Fund Voucher',
-                'covered_period' => 'RFV # ' . trim($header->rrf_number),
-                'draft' => false,
-            ],
-        ])
-
+        'footer_details' => [
+            'print_name' => 'Revolving Fund Voucher',
+            'covered_period' => 'RFV # ' . trim($header->rrf_number),
+            'draft' => false,
+        ],
+    ])
+<page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
+    <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
         <table style="font-size:12px; text-align:center;">
             @php
             $logo = 'eg_logo.png';
@@ -89,27 +87,34 @@
             {{-- data --}}
             @php
                 $row_count = 0;
+                $page_num = 1;
+                $first_page_limit = 35;
+                $other_pages_limit = 42;
                 $total_vp = 0;
             @endphp
 
             @foreach ($body as $rfv_head)
                 @php
                     $total_vp += floatval($rfv_head->rfvamount);
+                    $limit = $page_num === 1 ? $first_page_limit : $other_pages_limit;
                 @endphp
-
 
                 @if (count($rfv_head->details) > 0)
 
                     @php $row_count++; @endphp
-                    @if ($row_count > 0 && $row_count % 26 === 0)
+                    @if ($row_count > $limit)
                         </table>
-
                         <div style="page-break-after: always;"></div>
                         <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
                             <table style="font-size:12px; text-align:center;">
                                 @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
+                        @php
+                            $row_count = 1;
+                            $page_num++;
+                            $limit = $other_pages_limit;
+                        @endphp
                     @endif
-                      <tr style="font-size: 12px; line-height: 1.2;">
+                    <tr style="font-size: 12px; line-height: 1.2;">
                         <td width="20mm" align="center">{{ $rfv_head->rfvnum }}</td>
                         <td width="18mm" align="right" style="padding-right:2mm;">
                             {{ number_format(floatval($rfv_head->rfvamount), 2) }}
@@ -125,17 +130,29 @@
                             {{ number_format(floatval($rfv_head->details[0]->total), 2) }}
                         </td>
                     </tr>
-
-                    {{-- Remaining details (counted too) --}}
+                    @php
+                        if(strlen(trim($rfv_head->remarks)) > 72 || strlen(trim($rfv_head->payee)) > 28) {
+                            $row_count++;
+                        }
+                    @endphp
+                    {{-- Remaining details --}}
                     @foreach ($rfv_head->details->skip(1) as $account)
-                        @php $row_count++; @endphp
-                        @if ($row_count > 0 && $row_count % 26 === 0)
+                        @php
+                            $row_count++;
+                            $limit = $page_num === 1 ? $first_page_limit : $other_pages_limit;
+                        @endphp
+                        @if ($row_count > $limit)
                             </table>
 
                             <div style="page-break-after: always;"></div>
                             <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
                                 <table style="font-size:12px; text-align:center;">
                                     @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
+                            @php
+                                $row_count = 1;
+                                $page_num++;
+                                $limit = $other_pages_limit;
+                            @endphp
                         @endif
                         <tr style="font-size: 12px; line-height: 1.2;">
                             <td colspan="4"></td>
@@ -146,16 +163,25 @@
                         </tr>
                     @endforeach
                 @else
-                    @php $row_count++; @endphp
-                    @if ($row_count > 0 && $row_count % 26 === 0)
+                    @php
+                        $row_count++;
+                        $limit = $page_num === 1 ? $first_page_limit : $other_pages_limit;
+                    @endphp
+                    @if ($row_count > $limit)
                         </table>
 
                         <div style="page-break-after: always;"></div>
                         <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
                             <table style="font-size:12px; text-align:center;">
                                 @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
+                        @php
+                            $row_count = 1;
+                            $page_num++;
+                            $limit = $other_pages_limit;
+                        @endphp
                     @endif
                     <tr style="font-size: 12px; line-height: 1.2;">
+                           <td width="20mm" align="center">{{$rfv_head->rfvnum}}</td>
                         <td width="18mm" align="right" style="padding-right:2mm;">
                             {{ number_format(floatval($rfv_head->rfvamount), 2) }}
                         </td>
@@ -168,6 +194,11 @@
                         <td width="25mm"></td>
                         <td width="25mm"></td>
                     </tr>
+                    @php
+                        if(strlen(trim($rfv_head->remarks)) > 72 || strlen(trim($rfv_head->payee)) > 28) {
+                            $row_count++;
+                        }
+                    @endphp
                 @endif
             @endforeach
         </table>
@@ -260,15 +291,6 @@
             </td>
         </tr>
     </table>
-
-    @include('Finance.components.page-footer', [
-        'footer_details' => [
-            'print_name' => 'Revolving Fund Voucher',
-            'covered_period' => 'RFV # ' . trim($header->rrf_number),
-            'draft' => false,
-        ],
-    ])
-
 </page>
 </body>
 </html>
