@@ -5,7 +5,7 @@
 @endphp
 
 <header>
-    <div style="position:absolute; width:100%; height:7mm; left:0mm; top:20mm;">
+    <div style="position:absolute; height:7mm; left:0mm; top:20mm;">
         <table width="100%">
             <tr>
                 <td align='left'><b style='font-size:10px;'>BOOK ENTRIES</b></td>
@@ -15,7 +15,7 @@
             </tr>
         </table>
 
-        <table border=1 style='width:100%; font-size:11px; color:#222;'>
+        <table border=1 style='font-size:11px; color:#222;'>
             <tr>
                 <td width=90 align="center">ACCOUNT CODE</td>
                 <td width=230 align="center">ACCOUNT TITLE</td>
