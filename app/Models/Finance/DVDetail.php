@@ -11,7 +11,25 @@ class DVDetail extends Model
     protected $connection = 'tfinance';
     protected $table = 'tDvDetail';
 
-    protected $fillable = [];
+    protected $fillable = [
+        'brcode',
+        'dvnumber',
+        'acctcode',
+        'acctname',
+        'taxpayer',
+        'tin',
+        'gross',
+        'dp',
+        'credit',
+        'debit',
+        'amtpaid',
+        'checknumber',
+        'details',
+        'remarks',
+        'atc_code',
+        'projectname',
+        'projectid',
+    ];
 
     public $timestamps = false;
 }

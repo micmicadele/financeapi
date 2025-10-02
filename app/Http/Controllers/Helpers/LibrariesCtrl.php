@@ -476,4 +476,55 @@ class LibrariesCtrl extends Controller
 
         return response()->json($accounts, 200);
     }
+
+    public function databaseEquivalentOfCompany($brcode)
+    {
+        $db_map = [
+            '001' => 'TFINANCE',
+            '200' => 'BCGT',
+            '400' => 'TFINANCE',
+            '500' => 'KIA',
+            '600' => 'PAWSEG',
+            '601' => 'PAWSEG',
+            '602' => 'PAWSEG',
+            '603' => 'PAWSEG',
+            '604' => 'PAWSEG',
+            '700' => 'MORTUARY',
+            '701' => 'MORTUARY',
+            '702' => 'MORTUARY',
+            '703' => 'MORTUARY',
+            '704' => 'MORTUARY',
+            '705' => 'MORTUARY',
+            '706' => 'MORTUARY',
+            '707' => 'MORTUARY',
+            '901' => 'CREMATORY',
+            '902' => 'CREMATORY',
+            '903' => 'CREMATORY',
+            '904' => 'CREMATORY',
+            '905' => 'CREMATORY',
+            '906' => 'CREMATORY',
+            '907' => 'CREMATORY',
+            // the rest is IARS_brcode
+            '000' => 'IARS_000',
+            '002' => 'IARS_002',
+            '003' => 'IARS_003',
+            '004' => 'IARS_004',
+            '005' => 'IARS_005',
+            '006' => 'IARS_006',
+            '007' => 'IARS_007',
+            '008' => 'IARS_008',
+            '009' => 'IARS_009',
+            '010' => 'IARS_010',
+            '011' => 'IARS_011',
+            '012' => 'IARS_012',
+            '018' => 'IARS',
+            '019' => 'IARS_019',
+            '020' => 'IARS_020',
+            '021' => 'IARS_021',
+            '022' => 'IARS_022',
+            '023' => 'IARS_023',
+        ];
+
+        return $db_map[$brcode] ?? null;
+    }
 }
