@@ -1051,7 +1051,6 @@ class CRJPrinting11Ctrl extends Controller
                 // CASH
                 $cash = $this->getTotalPayType($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'principal');
 
-
                 $rscount = CRJLotDetail::select('lotid', 'lotprice', 'principal')
                     ->whereIn('headuid', function ($query) use ($brcode, $orsource, $start_period, $end_period) {
                         $query->select('uid')
@@ -1273,17 +1272,17 @@ class CRJPrinting11Ctrl extends Controller
 
                 if ($header < count($rs)) {
                     $data = [
-                        'col11' => $col11,
-                        'col21' => $col21,
-                        'col31' => $col31,
-                        'col41' => $col41,
-                        'col51' => $col51,
-                        'col61' => $col61,
-                        'col71' => $col71,
-                        'col91' => $col91,
-                        'colx1' => $colx1,
-                        'col81' => $col81,
-                        'col101' => $col101,
+                        'col11' => $col11 > 0 ? number_format($col11, 2) : "-",
+                        'col21' => $col21 > 0 ? number_format($col21, 2) : "-",
+                        'col31' => $col31 > 0 ? number_format($col31, 2) : "-",
+                        'col41' => $col41 > 0 ? number_format($col41, 2) : "-",
+                        'col51' => $col51 > 0 ? number_format($col51, 2) : "-",
+                        'col61' => $col61 > 0 ? number_format($col61, 2) : "-",
+                        'col71' => $col71 > 0 ? number_format($col71, 2) : "-",
+                        'col91' => $col91 > 0 ? number_format($col91, 2) : "-",
+                        'colx1' => $colx1 > 0 ? number_format($colx1, 2) : "-",
+                        'col81' => $col81 > 0 ? number_format($col81, 2) : "-",
+                        'col101' => $col101 > 0 ? number_format($col101, 2) : "-",
                     ];
 
                     $gpr_lot_data[$area]['subtotal'] = $data;
@@ -1293,15 +1292,15 @@ class CRJPrinting11Ctrl extends Controller
 
         if (isset($gpr_lot_data[$area]['data'])) {
             $grand_total = [
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-                'gcol61' => $gcol61,
-                'gcol71' => $gcol71,
-                'gcol91' => $gcol91,
-                'gcolx1' => $gcolx1,
-                'gcol81' => $gcol81,
+                'gcol21' => $gcol21 > 0 ? number_format($gcol21, 2) : "-",
+                'gcol31' => $gcol31 > 0 ? number_format($gcol31, 2) : "-",
+                'gcol41' => $gcol41 > 0 ? number_format($gcol41, 2) : "-",
+                'gcol51' => $gcol51 > 0 ? number_format($gcol51, 2) : "-",
+                'gcol61' => $gcol61 > 0 ? number_format($gcol61, 2) : "-",
+                'gcol71' => $gcol71 > 0 ? number_format($gcol71, 2) : "-",
+                'gcol91' => $gcol91 > 0 ? number_format($gcol91, 2) : "-",
+                'gcolx1' => $gcolx1 > 0 ? number_format($gcolx1, 2) : "-",
+                'gcol81' => $gcol81 > 0 ? number_format($gcol81, 2) : "-",
             ];
 
             $gpr_lot_data['grand_total'] =  $grand_total;
@@ -1354,9 +1353,9 @@ class CRJPrinting11Ctrl extends Controller
             $totaldr4 = $totalcr4 = 0;
 
             $data = [
+                'yr' => $yr,
                 'brcode' => $brcode,
                 'dis_source' => $dis_source,
-                'repyear' => $repyear,
                 'start_period' => $start_period,
                 'end_period' => $end_period
             ];
@@ -1680,7 +1679,7 @@ class CRJPrinting11Ctrl extends Controller
                         }
                     }
 
-                    array_push($plus_gpr_data, [
+                    array_push($plus_gpr_data['data'], [
                         'yr' => $yr,
                         'col1' => $col1 > 0 ? number_format($col1, 2) : '-',
                         'col2' => $col2 > 0 ? number_format($col2, 2) : '-',
@@ -1958,12 +1957,10 @@ class CRJPrinting11Ctrl extends Controller
     public function getTotalDrCr($data, $paytype, &$total1, &$total2)
     {
         $brcode = $data['brcode'];
-        $year = $data['repyear'];
+        $yr = $data['yr'];
         $start_period = $data['start_period'];
         $end_period = $data['end_period'];
         $dis_source = $data['dis_source'];
-
-        $totaldr = $totalcr = 0;
 
         // CASH, INSTALLMENT, FP, DOWNPAYMENT
         $crj_sundries = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
@@ -1982,7 +1979,7 @@ class CRJPrinting11Ctrl extends Controller
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
             ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
             ->where('fin_tbl_crjsundries.remarks', 'trivantage')
-            ->where('fin_tbl_crjsundries.contractyear', $year)
+            ->where('fin_tbl_crjsundries.contractyear', $yr)
             ->where('fin_tbl_crjlot_detail.paytype', $paytype)
             ->where('fin_tbl_crjsundries.orsource', $dis_source)
             ->where('fin_tbl_crjsundries.brcode', $brcode)
@@ -2078,15 +2075,15 @@ class CRJPrinting11Ctrl extends Controller
         }
     }
 
-    public function getGPRAndDevCostByAreaName($data, $areaname, &$gpr, &$devcost)
+    public function getGPRAndDevCostByAreaName($data, $areaname, &$gpr_triv, &$devcost_triv)
     {
         $yr = $data['yr'];
         $brcode = $data['brcode'];
         $repyear = $data['repyear'];
         $contyear = $data['contyear'];
 
-        $gpr = 0.5;
-        $devcost = 3000;
+        $gpr_triv = 0.5;
+        $devcost_triv = 3000;
 
         $rsgpr = areaGPR::select('gpr', 'devcost')
             ->where('areaname', $areaname)
@@ -2095,8 +2092,8 @@ class CRJPrinting11Ctrl extends Controller
             ->first();
 
         if (!empty($rsgpr)) {
-            $gpr = floatval($rsgpr->gpr);
-            $devcost = floatval($rsgpr->devcost);
+            $gpr_triv = floatval($rsgpr->gpr);
+            $devcost_triv = floatval($rsgpr->devcost);
         }
 
         if ($repyear >= 2017) {
@@ -2111,8 +2108,8 @@ class CRJPrinting11Ctrl extends Controller
                     ->first();
 
                 if (!empty($rsgpr)) {
-                    $gpr = floatval($rsgpr->gpr);
-                    $devcost = floatval($rsgpr->devcost);
+                    $gpr_triv = floatval($rsgpr->gpr);
+                    $devcost_triv = floatval($rsgpr->devcost);
                 }
             }
         }
