@@ -7,6 +7,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\Working
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntryCtrl;
+use App\Http\Controllers\Treasury\AccountsPayable\DV\DVConsolidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVUtilities;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
@@ -92,7 +93,10 @@ Route::group(
                         Route::get('/tax-payers', [DVController::class, 'getTaxPayers']);
 
                         // util
+                        Route::post('/fetch-consolidation-details', [DVConsolidationCtrl::class, 'fetchConsolidation']);
+                        Route::post('/fetch-reference-details', [DVUtilities::class, 'extractDocumentDetails']);
                         Route::post('/fetch-util-suppliers', [DVUtilities::class, 'getSuppliers']);
+                        Route::post('fetch-reference', [DVUtilities::class, 'fetchDetails']);
                         Route::post('/fetch-var', [DVUtilities::class, 'getVar']);
                         Route::post('/pre-form', [DVUtilities::class, 'fetchFormData']);
                     }
@@ -102,6 +106,7 @@ Route::group(
                     ['prefix' => '/transactions'],
                     function () {
                         Route::post('/fetch-pro-forma-entries', [DVUtilities::class, 'getProFormaEntries']);
+                        Route::post('/save-detailed-accounts', [DVUtilities::class, 'saveDVAccountDetails']);
                         Route::post('/save-various-payees', [DVUtilities::class, 'saveVariousPayee']);
                         Route::post('/fetch-info-from-cfp', [DVUtilities::class, 'getInfoFromCertificate']);
                         Route::post('/fetch-dv-details', [DVController::class, 'getDVDetails']);
