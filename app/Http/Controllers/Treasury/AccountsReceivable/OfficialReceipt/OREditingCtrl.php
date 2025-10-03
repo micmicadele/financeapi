@@ -1,0 +1,386 @@
+<?php
+
+namespace App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Models\Finance\OREditRequests;
+use App\Models\Libraries\Finance\HoAcct;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+
+class OREditingCtrl extends Controller
+{
+    protected $libraries;
+
+    public function __construct()
+    {
+        $this->libraries = new LibrariesCtrl();
+    }
+
+    //fetch all OR for Editing
+    public function index(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'empid' => 'required',
+            ],
+            [
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $EmpID = $request->empid;
+
+        $branchAccess = $this->fetchBranchAcces($EmpID);
+
+        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status',)
+            ->leftJoin('PIS.dbo.lbBranch', 'requests.BrCode', '=', 'PIS.dbo.lbBranch.BrCode')
+            ->whereIn('requests.BrCode', $branchAccess)
+            ->where('requests.Status', 0)
+            ->orderBy('requests.OrNumber', 'desc')
+            ->get();
+
+        return response()->json($ORForEdit);
+    }
+
+    public function getBranchAccounts(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'brcode' => 'required',
+                'empid' => 'required',
+            ],
+            [
+                'brcode.required' => 'Branch Code is required.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 422);
+        }
+
+        //check if can connect to branch
+        try {
+            DB::connection($request->brcode)->getPdo();
+        } catch (\Exception $e) {
+            Log::error('Primary connection failed: ' . $e->getMessage());
+            return response()->json(['message' => 'Cannot connect to branch database.'], 404);
+        }
+
+        $accounts = DB::connection($request->brcode)
+            ->table('lbChartOfAccts')
+            ->select(DB::Raw('RTRIM(cde) as acctcode'), DB::raw('RTRIM(nme) as acctname'), DB::raw("RTRIM(cde) + ' - ' + RTRIM(nme) as custom_value"))
+            ->get();
+
+        return response()->json($accounts);
+    }
+
+    public function fetchORDetails(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'ornumber' => 'required',
+                'brcode' => 'required',
+                'empid' => 'required',
+            ],
+            [
+                'ornumber.required' => 'OR Number is required.',
+                'brcode.required' => 'Branch Code is required.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        //check if can connect to branch
+        try {
+            // Test the primary connection
+            DB::connection($request->brcode)->getPdo();
+        } catch (\Exception $e) {
+            Log::error('Primary connection failed: ' . $e->getMessage());
+            return response()->json(['message' => 'Cannot connect to branch database.'], 404);
+        }
+
+        try {
+            //
+            $orDetails = DB::connection($request->brcode)
+                ->table('tOrMast')
+                ->where('tOrMast.OrNumber', $request->ornumber)
+                ->where('tOrMast.BrCode', $request->brcode)
+                ->first();
+
+            if (empty($orDetails)) {
+                return response()->json(['message' => 'OR Number not found in the specified branch.']);
+            }
+
+            if ($orDetails->Cancelled == 1) {
+                return response()->json(['message' => 'This OR has been cancelled. Editing is not allowed.']);
+            }
+
+            if ($orDetails->Posted == 1) {
+                return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
+            }
+
+            $entries = DB::connection($request->brcode)
+                ->table('tOrDetail')
+                ->selectRaw('RTRIM(tOrDetail.GLCode) as acctcode, RTRIM(tOrDetail.GLName) as acctname, tOrDetail.Debit as debit, tOrDetail.Credit as credit')
+                ->where('tOrDetail.headuid', $orDetails->UniqueId)
+                ->where('tOrDetail.OrNumber', $request->ornumber)
+                ->where('tOrDetail.BrCode', $request->brcode)
+                ->get();
+
+            return response()->json(['head' => $orDetails, 'entries' => $entries]);
+        } catch (\Exception $e) {
+            Log::error('Error fetching OR details: ' . $e->getMessage());
+            return response()->json(['message' => 'Error fetching OR details.']);
+        }
+    }
+
+    public function cancelOR(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'ornumber' => 'required',
+                'brcode' => 'required',
+                'empid' => 'required',
+            ],
+            [
+                'ornumber.required' => 'OR Number is required.',
+                'brcode.required' => 'Branch Code is required.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        //check if can connect to branch
+        try {
+            // Test the primary connection
+            DB::connection($request->brcode)->getPdo();
+        } catch (\Exception $e) {
+            Log::error('Primary connection failed: ' . $e->getMessage());
+            return response()->json(['message' => 'Cannot connect to branch database.'], 404);
+        }
+
+        DB::connection($request->brcode)->beginTransaction();
+
+        try {
+            //check if statusd of OR is still 0
+            $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
+                ->where('BrCode', $request->brcode)
+                ->where('id', '==', $request->id)
+                ->where('Type', 'cancel')
+                ->where('Status', 1)
+                ->first();
+
+            if (!empty($existingRequest)) {
+                return response()->json(['message' => 'This OR has already been cancelled'], 400);
+            }
+
+            $orDetails = DB::connection($request->brcode)
+                ->table('tOrMast')
+                ->select('UniqueId')
+                ->where('tOrMast.OrNumber', $request->ornumber)
+                ->where('tOrMast.BrCode', $request->brcode)
+                ->first();
+
+            if (empty($orDetails)) {
+                return response()->json(['message' => 'OR Number not found in the specified branch. Editing was cancelled'], 404);
+            }
+
+            if ($orDetails->Cancelled == 1) {
+                return response()->json(['message' => 'This OR has been cancelled. Editing is not allowed.']);
+            }
+
+            if ($orDetails->Posted == 1) {
+                return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
+            }
+
+            DB::connection($request->brcode)
+                ->table('tOrMast')
+                ->select('UniqueId')
+                ->where('tOrMast.OrNumber', $request->ornumber)
+                ->where('tOrMast.BrCode', $request->brcode)
+                ->update(['Cancelled' => 1]);
+
+            OREditRequests::where('OrNumber', $request->ornumber)
+                ->where('BrCode', $request->brcode)
+                ->where('id', '==', $request->id)
+                ->where('Type', 'cancel')
+                ->where('Status', 0)
+                ->update(
+                    [
+                        'ApprovedBy' => $request->empid,
+                        'Status' => 1
+                    ]
+                );
+
+            DB::connection($request->brcode)->commit();
+            return response()->json(['message' => 'OR cancelled successfully.']);
+        } catch (\Exception $e) {
+            DB::connection($request->brcode)->rollBack();
+            Log::error('Error in cancellation of OR: ' . $e->getMessage());
+            return response()->json(['message' => 'Error saving OR details.']);
+        }
+    }
+
+    public function saveORDetails(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'OrNumber' => 'required',
+                'BrCode' => 'required',
+                'empid' => 'required',
+                'entries' => 'required|array|min:1',
+            ],
+            [
+                'OrNumber.required' => 'OR Number is required.',
+                'BrCode.required' => 'Branch Code is required.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+                'entries.required' => 'At least one entry is required for saving.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        //check if can connect to branch
+        try {
+            // Test the primary connection
+            DB::connection($request->brcode)->getPdo();
+        } catch (\Exception $e) {
+            Log::error('Primary connection failed: ' . $e->getMessage());
+            return response()->json(['message' => 'Cannot connect to branch database.'], 404);
+        }
+
+        DB::connection($request->brcode)->beginTransaction();
+        try {
+            //check if statusd of OR is still 0
+            $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
+                ->where('BrCode', $request->brcode)
+                ->where('id', '==', $request->id)
+                ->where('Type', 'edit')
+                ->where('Status', 1)
+                ->first();
+
+            if (!empty($existingRequest)) {
+                return response()->json(['message' => 'This OR has already been edited'], 400);
+            }
+
+            $orDetails = DB::connection($request->brcode)
+                ->table('tOrMast')
+                ->select('UniqueId')
+                ->where('tOrMast.OrNumber', $request->ornumber)
+                ->where('tOrMast.BrCode', $request->brcode)
+                ->first();
+
+            if (empty($orDetails)) {
+                return response()->json(['message' => 'OR Number not found in the specified branch. Editing was cancelled'], 404);
+            }
+
+            if ($orDetails->Cancelled == 1) {
+                return response()->json(['message' => 'This OR has been cancelled. Editing is not allowed.']);
+            }
+
+            if ($orDetails->Posted == 1) {
+                return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
+            }
+
+            return $request->all();
+            //check if sum of debit is equal to sum of credit
+            $totalDebit = 0;
+            $totalCredit = 0;
+
+            foreach ($request->entries as $entry) {
+                $totalDebit += floatval($entry['debit']);
+                $totalCredit += floatval($entry['credit']);
+            }
+
+            if (round($totalDebit, 2) != round($totalCredit, 2)) {
+                return response()->json(['message' => 'The total debit must be equal to total credit.'], 422);
+            }
+
+            $totalCash = floatval($orDetails->Amount) + floatval($orDetails->CARDAMOUNT) + floatval($orDetails->ChkAmount);
+
+            if (round($totalDebit, 2) != round($totalCash, 2)) {
+                return response()->json(['message' => 'New Entries are not equal to the total cash amount of the OR.'], 422);
+            }
+
+
+            //delete existing entries
+            DB::connection($request->brcode)
+                ->table('tOrDetail')
+                ->where('headuid', $orDetails->UniqueId)
+                ->where('OrNumber', $request->ornumber)
+                ->where('BrCode', $request->brcode)
+                ->delete();
+
+            foreach ($request->entries as $entry) {
+                DB::connection($request->brcode)
+                    ->table('tOrDetail')
+                    ->insert([
+                        'headuid' => $orDetails->UniqueId,
+                        'OrNumber' => $request->ornumber,
+                        'BrCode' => $request->brcode,
+                        'GLCode' => $entry['acctcode'],
+                        'GLName' => $entry['acctname'],
+                        'Debit' => $entry['debit'],
+                        'Credit' => $entry['credit'],
+                    ]);
+            }
+
+            // update request status to 1 - approved
+            OREditRequests::where('OrNumber', $request->ornumber)
+                ->where('BrCode', $request->brcode)
+                ->where('id', '==', $request->id)
+                ->where('Status', 0)
+                ->where('Type', 'edit')
+                ->update(
+                    [
+                        'ApprovedBy' => $request->empid,
+                        'Status' => 1
+                    ]
+                );
+
+            DB::connection($request->brcode)->commit();
+            return response()->json(['message' => 'OR details saved successfully.']);
+        } catch (\Exception $e) {
+            DB::connection($request->brcode)->rollBack();
+            Log::error('Error saving OR details: ' . $e->getMessage());
+            return response()->json(['message' => 'Error saving OR details.', 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    private function fetchBranchAcces($EmpID)
+    {
+        $branchList = [];
+        //fetch your access
+        $branches = HoAcct::select('brcode')
+            ->where('empid', $EmpID)
+            ->get();
+
+        foreach ($branches as $branch) {
+            $branchList[] = trim($branch->brcode);
+        }
+
+        return $branchList;
+    }
+}

@@ -24,6 +24,7 @@ Route::group(
         Route::post('/menu', [UsersController::class, "saveUserMenu"]);
     }
 );
+
 Route::group(['prefix' => 'treasury'], function () {
     Route::post('/alldata', [RFVController::class, 'fetchAllData']);
     Route::post('newrfv/{brCode}', [RFVController::class, 'newRFV']);
@@ -44,7 +45,6 @@ Route::group(['prefix' => 'treasury'], function () {
     Route::post('/fetchAccountDetails', [RFVController::class, 'fetchAccountDetails']);
     Route::post('/handleRFV', [RFVController::class, 'handleRFV']);
     Route::post('/printrrf', [RFVController::class, 'printRRF']);
-
 });
 
 Route::group(

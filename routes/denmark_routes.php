@@ -13,6 +13,7 @@ use App\Http\Controllers\Treasury\AccountsPayable\DV\DVUtilities;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
+use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\OREditingCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORHelperCtrl;
 use Illuminate\Support\Facades\Route;
 
@@ -213,6 +214,12 @@ Route::group(
                         Route::get('/get-or-series/{brcode}', [ORHelperCtrl::class, 'getORSeries']);
                         Route::get('/get-coa-list/{BrCode}', [ORHelperCtrl::class, 'getCOAList']);
                         Route::get('/get-all-series/{EmpId}', [ORHelperCtrl::class, 'getORSeriesOfBranches']);
+                        //for or editing
+                        Route::post('/fetch-branch-or-for-editing', [OREditingCtrl::class, 'index']);
+                        Route::post('/fetch-branch-or-details', [OREditingCtrl::class, 'fetchORDetails']);
+                        Route::post('/fetch-branch-accounts', [OREditingCtrl::class, 'getBranchAccounts']);
+                        Route::post('/cancel-branch-or', [OREditingCtrl::class, 'cancelOR']);
+                        //
                         Route::post('/fetch-or-details', [ORHelperCtrl::class, 'fetchORDetails']);
                         Route::post('/fetch-reference', [ORHelperCtrl::class, 'fetchReference']);
                         Route::post('/save-or-series', [ORHelperCtrl::class, 'saveNewOrSeries']);
@@ -220,11 +227,13 @@ Route::group(
                     }
                 );
 
-
                 //transactions
                 Route::group(
                     ['prefix' => '/transactions'],
                     function () {
+                        // save or
+                        Route::post('/save-or-details-branch', [OREditingCtrl::class, 'saveORDetails']);
+                        //
                         Route::post('/save-details', [ORController::class, 'saveOrDetails']);
                         Route::post('/get-details', [ORController::class, 'getOR']);
                         Route::post('/print-or', [ORHelperCtrl::class, 'printOR']);

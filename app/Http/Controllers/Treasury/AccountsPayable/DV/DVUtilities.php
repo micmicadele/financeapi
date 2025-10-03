@@ -1024,6 +1024,7 @@ class DVUtilities extends Controller
             ->get();
 
         $POReferences = [];
+
         foreach ($certBody as $item) {
             $POReferences[] = $item->PoNumber;
         }
@@ -1177,7 +1178,7 @@ class DVUtilities extends Controller
 
         $finalResult[] = $payableEntry;
 
-        return response()->json($finalResult, 200);
+        return response()->json(['entries' => $finalResult, 'details' => ['particulars' => "REPLENISHMENT OF REVOLVING FUND #" . $details->refnumber, 'terms' => '', 'tin']], 200);
     }
 
     private function fetchRPCF($details)
