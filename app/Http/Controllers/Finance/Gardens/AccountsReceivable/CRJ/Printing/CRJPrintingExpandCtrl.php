@@ -557,14 +557,14 @@ class CRJPrintingExpandCtrl extends Controller
             }
 
             $discount_data = [];
+
             if ($company_code == "001") {
                 // GROSS PROFIT COMPUTATION - DISCOUNT
                 $discount_data = $this->discountGrossProfitComputation($computation_data, $totaldiscount, $total_vat_disc, $totaldisc_crypt, $total_vat_disc1);
             }
-            return $discount_data;
         }
 
-        $header = (object) [
+        $header = [
             'branch_name' => $branch_details->branch_name,
             'branch_address' => $branch_details->branch_address,
             'start_period' => $start_period,
@@ -572,14 +572,15 @@ class CRJPrintingExpandCtrl extends Controller
             'print_name' => "CASH RECEIPT JOURNAL - EXPANSION",
             'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
             'draft' => '',
+            'title' => 'CASH RECEIPT JOURNAL - EXPANSION',
         ];
 
-        // return $orsource_data;
+        // return ['header' => $header, 'body' => $orsource_data, 'discount' => $discount_data];
         // return $data;
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.crj-expand',
-            ['header' => $header, 'body' => $orsource_data, 'jv_info' => [], 'gpc' => []]
+            ['header' => $header, 'body' => $orsource_data, 'discount' => $discount_data]
         )->setPaper('folio', 'landscape');
 
         return $pdf->stream('CRJ-LOTS_' . $end_period . ".pdf");
@@ -1630,7 +1631,7 @@ class CRJPrintingExpandCtrl extends Controller
                     ->where('areaid', $areaid)
                     ->first();
 
-                if ($rsgpr->RecordCount() > 0) {
+                if ($rsgpr) {
                     $gpr = round(floatval($rsgpr->gpr), 4);
                     $devcost = round(floatval($rsgpr->devcost), 2);
                 }
@@ -1675,7 +1676,7 @@ class CRJPrintingExpandCtrl extends Controller
                         $discyear1 = is_null($rownya["debit"]) ? 0 : round(floatval($rownya["debit"]), 2);
                         $discyear2 = is_null($rownya["credit"]) ? 0 : round(floatval($rownya["credit"]), 2);
 
-                        $rstotalnya = areaGPR::select('areaid', 'contractyear')
+                        $rstotalnya = CRJLotDetail::select('areaid', 'contractyear')
                             ->where('orsource', $disgrp_orsrc)
                             ->where('ornumber', $disgrp_ornum)
                             ->first();
