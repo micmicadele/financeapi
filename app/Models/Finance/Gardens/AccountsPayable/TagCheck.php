@@ -9,7 +9,7 @@ class TagCheck extends Model
 {
     use HasFactory;
     protected $connection = 'tfinance';
-    protected $table = 'tCancelledChk';
+    protected $table = 'tTagChck';
 
     protected $fillable = [
         'BrCode',
