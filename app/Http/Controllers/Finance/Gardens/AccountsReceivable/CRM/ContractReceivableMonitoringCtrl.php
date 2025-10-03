@@ -110,6 +110,25 @@ class ContractReceivableMonitoringCtrl extends Controller
         return trim(substr($string, 0, $length));
     }
 
+    public function mergeObject($template, $comparison)
+    {
+        $obj = [];
+        foreach ($template as $tempkey => $temp) {
+            foreach ($comparison as $compkey => $comp) {
+                if ($compkey == $tempkey) {
+                    if (!empty($comp)) {
+                        $obj[$tempkey] = $comp;
+                        break;
+                    }
+                } else if (!array_key_exists($tempkey, $obj)) {
+                    $obj[$tempkey] = $temp;
+                    break;
+                }
+            }
+        }
+        return $obj;
+    }
+
 
     public function mergeData($filledData)
     {
@@ -281,9 +300,10 @@ class ContractReceivableMonitoringCtrl extends Controller
 
             $crm = [];
             $initial_crm = CRM::where('BookCode', $brcode);
-            return (clone $initial_crm)->selectRaw("RTRIM(brcode) as brcode, RTRIM(bookcode) as bookcode, RTRIM(contnumber) as contnumber, CAST(contdate as DATE) as contdate, COALESCE(CAST(mi as float), 0) as MI, RTRIM(PayMode) as PayMode, COALESCE(CAST(endbal as float), 0) as endbal, COALESCE(CAST(trivendbal as float), 0) as trivendbal, COALESCE(CAST(EpiEndBal as float), 0) as EpiEndBal, RTRIM(areaid) as areaid, RTRIM(AreaName) as AreaName, others, DevCost")->whereDate("datefrom", '>=', $last_month)->where(function ($query) {
+            $prevmonth = (clone $initial_crm)->selectRaw("RTRIM(brcode) as BrCode, RTRIM(bookcode) as BookCode, RTRIM(contnumber) as ContNumber, CAST(contdate as DATE) as ContDate, COALESCE(CAST(mi as float), 0) as MI, RTRIM(PayMode) as PayMode, COALESCE(CAST(endbal as float), 0) as BegBal, COALESCE(CAST(trivendbal as float), 0) as TrivBegBal, COALESCE(CAST(EpiEndBal as float), 0) as EpiBegBal, RTRIM(areaid) as areaid, RTRIM(AreaName) as AreaName, others, DevCost")->whereDate("datefrom", '=', $last_month)->where(function ($query) {
                 $query->whereNot("EndBal", 0)->orWhereNot("TrivEndBal", 0)->orWhereNot("EpiEndBal", 0);
             })->orderBy("contnumber")->get();
+
 
             if ($brcode != '002' && $last_month > '2020-02-01') {
                 $check = $this->checkPrevMonth($brcode, $date_from);
@@ -317,7 +337,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                     "BookCode" => trim($data->BookCode),
                     "ContNumber" => trim($data->ContNumber),
                     "ContDate" => Carbon::parse($data->ContDate)->format("Y-m-d"),
-                    "Mi" => floatval($data->Mi),
+                    "Mi" => floatval($data->MI),
                     "PayMode" => trim($data->PayMode),
                     "BegBal" => floatval($data->BegBal),
                     "TrivBegBal" => floatval($data->TrivBegBal),
@@ -647,7 +667,6 @@ class ContractReceivableMonitoringCtrl extends Controller
         //-- Gather data from CRJ
         $util = new UtilitiesCtrl();
         $tempArray = $arrayData;
-        $crjArray = [];
         ["date_from" => $date_from, "date_to" => $date_to, "last_month" => $last_month] = $dates;
 
         $crj = CRJHead::select(DB::raw('DISTINCT fin_tbl_crjhead.contractnumber, fin_tbl_crjhead.brcode'))
@@ -737,7 +756,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                         $record = array_merge($this->templateData(), $record);
 
                         $tempArray[] =  $record;
-                        array_push($crjArray, $record);
                     } else {
                         //NOTE: Special Cases Recall with letter
                         $recall = RecallContract::where('BrCode', $brcode)
@@ -809,7 +827,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                                     $record = array_merge($this->templateData(), $record);
 
                                     $tempArray[] =  $record;
-                                    array_push($crjArray, $record);
                                 }
                             } else if ($BegBal != 0 && $recordFound == 'no') {
                                 //- INSERT CRJ ZERO ENDING BALANCE FROM PREVIOUS LOT
@@ -882,7 +899,6 @@ class ContractReceivableMonitoringCtrl extends Controller
                                             ];
                                             $record = array_merge($this->templateData(), $record);
                                             $tempArray[] =  $record;
-                                            array_push($crjArray, $record);
                                         }
                                     }
                                 }
@@ -1041,7 +1057,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 'message' => 'No CRJ data found.',
             ], 404);
         }
-        return $crjArray;
+        return $tempArray;
     }
 
     public function extractContract(Request $request)
@@ -1052,22 +1068,24 @@ class ContractReceivableMonitoringCtrl extends Controller
             $datehelper = new DateHelperCtrl();
             $dates = $datehelper->getDates($request->date_from, $request->date_to);
 
-            return $this->getCRM($request->brcode, $dates);
+            $checkcrm = $this->getCRM($request->brcode, $dates);
             if ($checkcrm->getStatusCode() == 400) return response()->json($checkcrm->getData(), 400);
             $crm = $checkcrm->getData();
-            $allarray = array_merge([], $this->mergeData($crm->crm));
-            // return $allarray;
-            return count($allarray);
 
+            $allarray = $this->mergeData($crm->crm);
             $allarray = $this->getSJ($request->brcode, $dates, $allarray);
-            return count($allarray);
-            // $allarray = array_merge($allarray, $this->mergeData($sj));
+            $allarray = $this->getCRJ($request->brcode, $dates, $allarray);
 
-            $crj = $this->getCRJ($request->brcode, $dates, $allarray);
-            $allarray = array_merge($allarray, $this->mergeData($crj));
+            $allarray = $this->getAdjustmentLot($request->brcode, $dates, $allarray);
+            $allarray = $this->getAdjusmentPlan($request->brcode, $dates, $allarray);
+            $allarray = $this->checkOtherAdjustment($request->brcode, $dates, $allarray);
+            $allarray = $this->checkDM($request->brcode, $dates, $allarray);
 
-            $adjlot = $this->getAdjustmentLot($request->brcode, $dates, $allarray);
-            $allarray = array_merge($allarray, $this->mergeData($adjlot));
+            // TO DO:
+            // Checking pa ng Adjustments
+            // Final checking ng data
+            // Save CRM
+            return $allarray;
 
             DB::connection("tfinance")->commit();
         } catch (\Exception $e) {
@@ -1076,12 +1094,156 @@ class ContractReceivableMonitoringCtrl extends Controller
         }
     }
 
+    // public function
+
+    public function checkDM($brcode, $dates, $array)
+    {
+        ["date_from" => $date_from, "date_to" => $date_to] = $dates;
+        $newarry = $array;
+        $dm = DMLot::selectRaw("RTRIM(contractnumber) as contractnumber, RTRIM(dmnumber) as dmnumber, COALESCE(CAST(lot as float), 0) as lot, COALESCE(CAST(trivplan as float), 0) as trivplan")
+            ->where("bookcode", $brcode)
+            ->where(function ($query) {
+                $query->whereNot("lot", 0)
+                    ->orWhereNot("trivplan", 0);
+            })
+            ->where(function ($query) {
+                $query->whereNot("contractnumber", "")
+                    ->orWhereNotNull("contractnumber");
+            })
+            ->whereBetween("dmdate", [$date_from, $date_to])
+            ->orderBy("contractnumber")
+            ->get();
+
+        if (count($dm) <= 0) return $newarry;
+
+        foreach ($dm as $obj) {
+            $contractnumber = $obj->contractnumber;
+            $dmnumber = $obj->dmnumber ?? "";
+            $lotadj = $obj->lot;
+            $trivplanadj = $obj->trivplan;
+
+            foreach ($newarry as $arr) {
+                if ($arr["ContNumber"] != $contractnumber) continue;
+                $adj1 =  round(floatval($arr["AdjEntry"]), 2);
+                $adj2 = round(floatval($arr["TrivAdj"]), 2);
+
+                $$arr["ContStatus"] = trim($arr["ContStatus"] . " DM#" . $dmnumber);
+                $arr["AdjEntry"] = round(floatval($adj1 + $lotadj), 2);
+                $arr["TrivAdj"] = round(floatval($adj2 + $trivplanadj), 2);
+                break;
+            }
+        }
+        return $newarry;
+    }
+
+    public function checkOtherAdjustment($brcode, $dates, $array)
+    {
+        ["date_from" => $date_from, "date_to" => $date_to, "yearmonth" => $yearmonth] = $dates;
+        $newarray = $array;
+        $connection = $brcode == "018" ? "IARS" : "IARS_" . $brcode;
+
+        $recall = RecallContract::select("ContNumber")->where("BrCode", $brcode)->whereBetween("RecallDate", [$date_from, $date_to]);
+
+        $cancel = CancelContract::select("contractnumber")->whereBetween("cancelDate", [$date_from, $date_to]);
+
+        $dmlot = DMLot::select("contractnumber")->where("BrCode", $brcode)->whereBetween("dmdate", [$date_from, $date_to]);
+
+        $slbody = DB::table("$connection.dbo.tSlBody")->select("RefNumber")
+            ->whereBetween("RefDate", [$date_from, $date_to]);
+
+        $jvdvar = JVDvAr::selectRaw("RTRIM(contractnumber) as contractnumber, SUBSTRING(jvnumber, 9, 4) as jv, RTRIM(acctcode) as acctcode, COALESCE(CAST(credit-debit as float), 0) as adjamount")
+            ->where("brcode", $brcode)
+            ->where(DB::raw("left(jvnumber, 7)"), $yearmonth)
+            ->where(function ($query) {
+                $query->whereNot("contractnumber")
+                    ->orWhereNotNull("contractnumber");
+            })
+            ->whereNotIN("jvnumber", $slbody)
+            ->whereNotIN("contractnumber", $recall)
+            ->whereNotIN("contractnumber", $cancel)
+            ->whereNotIN("contractnumber", $dmlot)
+            ->get();
+
+        if (count($jvdvar) <= 0) return $array;
+
+        foreach ($jvdvar as $dv) {
+            $contractnumber = $dv->contractnumber;
+            $jvnumber = $dv->jv ?? "";
+            $acctcode = $dv->acctcode ?? "";
+            $adjamount = $dv->adjamount;
+            $xadjamount = $adjamount;
+
+            foreach ($newarray as $obj) {
+                if ($obj["ContNumber"] != $contractnumber) continue;
+
+                $RecallBegBal = round(floatval($obj["CaBegBal"]), 2);
+                $RecallTrivBegBal = round(floatval($obj["TrivCaBegBal"]), 2);
+                $RecallEpiBegBal = round(floatval($obj["EpiCaBegBal"]), 2);
+                $adj1 = round(floatval($obj["JV"]), 2);
+                $adj2 = round(floatval($obj["TrivJV"]), 2);
+                $adj3 = round(floatval($obj["EpiJV"]), 2);
+                $adj1a = round(floatval($obj["AdjEntry"]), 2);
+                $adj2a = round(floatval($obj["TrivAdj"]), 2);
+                $adj3a = round(floatval($obj["EpiAdj"]), 2);
+
+                $obj["ContStatus"] = $obj["ContStatus"] . " JV#" . $jvnumber;
+
+                if ($acctcode == '100 200-01' || $acctcode == '100 200-04' || $acctcode == '100 200-05') {
+                    if ($RecallBegBal > 0) {
+                        $xadjamount = $adjamount < 0 ? $xadjamount *= -1 : $xadjamount;
+                        $adjamount = $RecallBegBal == $xadjamount ? 0 : $adjamount;
+                    }
+
+                    if ($adjamount < 0) {
+                        $xadjamount *= -1;
+                        $obj["JV"] = round(floatval($adj1 + $xadjamount), 2);
+                    } elseif ($adjamount > 0) {
+                        $obj["AdjEntry"] = round(floatval($adj1a + $xadjamount), 2);
+                    }
+                    break;
+                }
+                if ($acctcode == '100 200-02' || $acctcode == '100 200-03' || $acctcode == '100 200-06') {
+
+                    if ($RecallTrivBegBal > 0) {
+                        $xadjamount = $adjamount < 0 ? $xadjamount *= -1 : $xadjamount;
+                        $adjamount = $RecallTrivBegBal == $xadjamount ? 0 : $adjamount;
+                    }
+
+                    if ($adjamount < 0) {
+                        $xadjamount *= -1;
+                        $obj["TrivJV"] = round(floatval($adj2 + $xadjamount), 2);
+                    } elseif ($adjamount > 0) {
+                        $obj["TrivAdj"] = round(floatval($adj2a + $xadjamount), 2);
+                    }
+                    break;
+                }
+                if ($acctcode == '100 200-07') {
+
+                    if ($RecallEpiBegBal > 0) {
+                        $xadjamount = $adjamount < 0 ? $xadjamount *= -1 : $xadjamount;
+                        $adjamount = $RecallEpiBegBal == $xadjamount ? 0 : $adjamount;
+                    }
+
+                    if ($adjamount < 0) {
+                        $xadjamount *= -1;
+                        $obj["EpiJV"] = round(floatval($adj3 + $xadjamount), 2);
+                    } elseif ($adjamount > 0) {
+                        $obj["EpiAdj"] = round(floatval($adj3a + $xadjamount), 2);
+                    }
+                    break;
+                }
+
+                break;
+            }
+        }
+        return $newarray;
+    }
+
     public function getAdjusmentPlan($brcode, $dates, $array)
     {
         try {
             DB::connection("tfinance")->beginTransaction();
-            $temparray = $array;
-            $newarray = [];
+            $newarray = $array;
             ["date_from" => $date_from, "date_to" => $date_to] = $dates;
 
             $adjquery = JVSundries::whereBetween("bookdate", [$date_from, $date_to]);
@@ -1109,12 +1271,48 @@ class ContractReceivableMonitoringCtrl extends Controller
             // unset($adjustments);
 
             $adjustments = (clone $adjquery)
-                ->selectRaw("RTRIM(brcode) as brcode, RTRIM(contractnumber) as contractnumber, SUBSTRING(jvnumber, 9, 4) AS jv, RTRIM(principal) as principal")
+                ->selectRaw("RTRIM(brcode) as brcode, RTRIM(contractnumber) as contractnumber, SUBSTRING(jvnumber, 9, 4) AS jv, COALESCE(CAST(credit as float), 0) as credit, COALESCE(CAST(debit as float), 0) as debit")
                 ->whereIN("acctcode", ["100 200-02", "100 200-03", "100 200-06"])
                 ->orderBy("contractnumber")
                 ->get();
 
+            foreach ($adjustments as $adjustment) {
+                $disbrcode = $adjustment->brcode;
+                $contractnumber = $adjustment->contractnumber ?? "";
+                $jvnumber = $adjustment->jvnumber ?? "";
+                $credit = $adjustment->credit;
+                $debit = $credit != 0 ? $adjustment->credit : $adjustment->debit;
+
+                if ($contractnumber == "" && $debit == "") continue;
+                foreach ($newarray as $arr) {
+                    if ($arr["ContNumber"] != $contractnumber) continue;
+                    $trivadj = $arr["TrivAdj"] == 0 ? round(floatval($arr["TrivAdj"])) : 0;
+                    $arr["TrivAdj"] = round(floatval($trivadj + $debit), 2);
+                    break 2; // -- stop whole loop
+                }
+
+                $crm = CRM::selectRaw("RTRIM(BookCode) as BookCode, CAST(ContDate as Date) as ContDate, COALESCE(CAST(Mi as float), 0) as Mi, RTRIM(PayMode) as PayMode, RTRIM(AreaId) as AreaId, RTRIM(AreaName) as AreaName, CAST(Others as int) as Others, CAST(DevCost as int) as DevCost, COALESCE(CAST(TrivEndBal as float), 0) as TrivEndBal")->where("bookcode", $disbrcode)->where("ContNumber", $contractnumber)->where("bookcode", $brcode)->whereDate("datefrom", "<", $date_from)->orderByDesc("datefrom")->first();
+
+                if (!$crm) break;
+
+                array_push($newarray, [
+                    "BrCode" => $disbrcode,
+                    "BookCode" => $crm->BookCode,
+                    "ContNumber" => $contractnumber,
+                    "ContDate" => $crm->ContDate,
+                    "Mi" => $crm->Mi,
+                    "PayMode" => $crm->PayMode,
+                    "TrivCaBegBal" => $crm->TrivEndBal,
+                    "TrivAdj" => $debit,
+                    "AreaId" => $crm->AreaId,
+                    "AreaName" => $crm->AreaName,
+                    "ContYear" => $crm->Others,
+                    "ContStatus" => "JV#" . $jvnumber
+                ]);
+            }
+
             DB::connection("tfinance")->commit();
+            return $newarray;
         } catch (\Exception $e) {
             DB::connection("tfinance")->rollBack();
             throw $e;
@@ -1125,8 +1323,7 @@ class ContractReceivableMonitoringCtrl extends Controller
     {
         try {
             DB::connection("tfinance")->beginTransaction();
-            $temparray = $array;
-            $newarray = [];
+            $newarray = $array;
             ["date_from" => $date_from, "date_to" => $date_to] = $dates;
             $adjquery = JVLot::where("brcode", $brcode)->whereBetween("bookdate", [$date_from, $date_to]);
 
@@ -1163,7 +1360,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                 $principal = $adjustment->principal ?? "";
 
                 if ($contractnumber == "" && $principal == "") continue;
-                foreach ($temparray as $arr) {
+                foreach ($newarray as $arr) {
                     if ($arr["ContNumber"] != $contractnumber) continue;
                     $adjentry = $arr["AdjEntry"] == 0 ? round(floatval($arr["AdjEntry"])) : 0;
                     $arr["AdjEntry"] = round(floatval($adjentry + $principal), 2);
@@ -1190,7 +1387,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                     $AreaId = $sllots ? trim($sllots->areaid) : $AreaId;
                     $AreaName = $sllots ? trim($sllots->areaname) : $AreaName;
                 }
-                $result = [
+                array_push($newarray, [
                     "BrCode" => $disbrcode,
                     "BookCode" => $crm->BookCode,
                     "ContNumber" => $contractnumber,
@@ -1203,9 +1400,7 @@ class ContractReceivableMonitoringCtrl extends Controller
                     "AreaName" => $AreaName,
                     "ContYear" => $crm->Others,
                     "ContStatus" => "JV#" . $jvnumber
-                ];
-                array_push($temparray, $result);
-                array_push($newarray, $result);
+                ]);
             }
             DB::connection("tfinance")->commit();
             return $newarray;
