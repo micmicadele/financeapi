@@ -569,7 +569,7 @@ class CRJPrintingExpandCtrl extends Controller
         $gpr_lot_data = array();
         $lot_sub = array();
         $lot_grandtotal = array();
-k
+
         $brcode = $details['brcode'];
         $otherbrcode = $details['otherbrcode'];
         $dis_source = $details['dis_source'];
