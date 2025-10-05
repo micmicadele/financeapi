@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalHelpers;
+use App\Http\Controllers\Helpers\DBConfigCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;
@@ -16,6 +18,16 @@ use Illuminate\Support\Facades\DB;
 
 class CRJPrintingExpandCtrl extends Controller
 {
+    private DBConfigCtrl $db_conn;
+    private CashReceiptsJournalHelpers $helpers;
+
+    public function __construct()
+    {
+        $this->helpers = new CashReceiptsJournalHelpers();
+        $this->db_conn = new DBConfigCtrl();
+    }
+
+
     public function CRJPrintingExpand($company_code, $brcode, $start_period, $end_period)
     {
         set_time_limit(0);
@@ -340,7 +352,6 @@ class CRJPrintingExpandCtrl extends Controller
                             $dis_evat += round(floatval(str_replace(",", "", $x1)), 2);
                             $grandevat += round(floatval(str_replace(",", "", $x1)), 2);
                         }
-
                         foreach ($row["sunvat"] as $x1) {
                             $dis_evat += round(floatval(str_replace(",", "", $x1)), 2);
                             $grandevat += round(floatval(str_replace(",", "", $x1)), 2);
