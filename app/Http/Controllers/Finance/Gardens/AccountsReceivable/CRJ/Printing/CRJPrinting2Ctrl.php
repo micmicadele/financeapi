@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalHelpers;
+use App\Http\Controllers\Helpers\DBConfigCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
@@ -18,6 +20,16 @@ use Illuminate\Support\Facades\DB;
 
 class CRJPrinting2Ctrl extends Controller
 {
+    private DBConfigCtrl $db_conn;
+    private CashReceiptsJournalHelpers $helpers;
+
+    public function __construct()
+    {
+        $this->helpers = new CashReceiptsJournalHelpers();
+        $this->db_conn = new DBConfigCtrl();
+    }
+
+
     public function CRJPrinting2($company_code, $brcode, $start_period, $end_period)
     {
         set_time_limit(0);
@@ -112,7 +124,8 @@ class CRJPrinting2Ctrl extends Controller
         $bookcode = $gpr[0]->bookcode;
 
         // GET BRANCH
-        $branch_details = $this->getBranch($brcode);
+        $branch_details = $this->helpers->getBranch($brcode);
+
         $orsrcs = array();
         $dbase = "IARS_" . $brcode;
 
@@ -1654,19 +1667,6 @@ class CRJPrinting2Ctrl extends Controller
             ]);
         }
     }
-
-    public function getBranch($brcode)
-    {
-        $branch_detail = LBBranch::select('brloc', 'braddress')
-            ->where('brcode', $brcode)
-            ->first();
-
-        $branch_name = trim($branch_detail->brloc);
-        $branch_address = trim($branch_detail->braddress);
-
-        return ['branch_name' => $branch_name, 'branch_address' => $branch_address];
-    }
-
 
     public function getSundries($paytype, $type, $details)
     {

@@ -8,7 +8,10 @@ use App\Models\Admin\CertificationAcctEntry;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DvBodyAdvances;
 use App\Models\Finance\DVBodyDetail;
+use App\Models\Finance\DVDefaultSignatories;
 use App\Models\Finance\DvCheck;
+use App\Models\Finance\DVPayData;
+use App\Models\Finance\DVPayDataBonus;
 use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVDetail;
 use App\Models\Finance\DVHead;
@@ -173,19 +176,63 @@ class DVController extends Controller
 
     public function saveDVDetails(Request $request)
     {
-        $validation = Validator::make($request->all(), [
-            'dvnumber' => 'required',
-            'brcode' => 'required',
-            'details' => 'required|array',
-        ]);
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'dvnumber' => 'required',
+                'brcode' => 'required',
+                'tin' => 'required',
+                'particulars' => 'required',
+                'payee' => 'required',
+                'terms' => 'required',
+                'entries' => 'required|array',
+            ],
+            [
+                'dvnumber.required' => 'DV Number is required.',
+                'brcode.required' => 'Branch Code is required.',
+                'payee.required' => 'Payee is required.',
+                'tin.required' => 'TIN is required.',
+                'terms.required' => 'Terms is required.',
+                'particulars.required' => 'Particulars is required.',
+                'entries.required' => 'Accounting Entries is required.',
+                'entries.array' => 'Invalid Accounting Entries format.',
+            ]
+        );
+
+        $tempDVNumber = $request->dvnumber;
 
         if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
+            return response()->json(['message' => $validation->errors()->first()], 422);
         }
 
         if (substr($request->dvnumber, 0, 3) == 'tmp') {
-            $request['dvnumber'] = $this->dvHelper->getDVNumber($request->brcode);
+            $request['dvnumber'] = str_pad(intval($this->dvHelper->getDVNumber($request->brcode)), 8, "0", STR_PAD_LEFT);
         }
+
+        //check if credit and debit is equal
+        $totalDebit = 0;
+        $totalCredit = 0;
+
+        foreach ($request->entries as $detail) {
+            $totalDebit += floatval($detail['debit']);
+            $totalCredit += floatval($detail['credit']);
+        }
+
+        if (round($totalDebit, 2) != round($totalCredit, 2)) {
+            return response()->json(['message' => 'Total Debit and Total Credit must be equal.'], 400);
+        }
+
+        //signatories
+        DVDefaultSignatories::updateOrCreate(
+            ['brcode' => $request->brcode],
+            [
+                'preparedby' => $request->preparedby,
+                'checkedby' => $request->checkedby,
+                'auditedby' => $request->auditedby,
+                'recommendapp' => $request->recommendapp,
+                'approvedby' => $request->approvedby,
+            ]
+        );
 
         $dvnumber = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
 
@@ -198,18 +245,18 @@ class DVController extends Controller
             $this->deleteAllOldDVData($dvnumber, $request->brcode);
 
             //start process
-            DVHead::create((array) $request->head + ['dvnumber' => $dvnumber, 'brcode' => $request->brcode]);
+            DVHead::create($request->all() + ['dvnumber' => $dvnumber, 'brcode' => $request->brcode]);
 
-            foreach ($request->details as $detail) {
+            foreach ($request->entries as $detail) {
 
-                if ($detail->acctcode === '100 300') {
+                if ($detail['acctcode'] === '100 300') {
                     $isAdvances = 'yes';
                 }
 
                 DVBody::create((array) $detail + ['dvnumber' => $dvnumber, 'brcode' => $request->brcode]);
             }
 
-            $allReferenceNumbers = explode(',', $request->refNumber);
+            $allReferenceNumbers = explode(',', $request->referenceNo);
 
             foreach ($allReferenceNumbers as $refNumber) {
                 //update invoice entry
@@ -219,7 +266,7 @@ class DVController extends Controller
 
             //check dv detail
             $dvDetail = DVDetail::selectRaw("projectid, brcode, dvnumber, acctcode, acctname, taxpayer, tin, gross, debit, credit, amtpaid, checknumber, details, remarks, atc_code")
-                ->where('dvnumber', '=', $dvnumber)
+                ->where('dvnumber', '=', $tempDVNumber)
                 ->where('brcode', '=', $request->brcode)
                 ->get();
 
@@ -238,7 +285,7 @@ class DVController extends Controller
                 $maxID = DvBodyAdvances::max('projectid');
 
                 DVDetail::where('brcode', '=', $request->brcode)
-                    ->where('dvnumber', '=', $dvnumber)
+                    ->where('dvnumber', '=', $tempDVNumber)
                     ->update(['projectid' => $maxID ? $maxID + 1 : 1]);
             }
 
@@ -255,28 +302,28 @@ class DVController extends Controller
             }
 
             // update
-            DVBodyDetail::where('dvnumber', '=', $dvnumber)
+            DVBodyDetail::where('dvnumber', '=', $tempDVNumber)
                 ->where('brcode', '=', $request->brcode)
                 ->update([
                     'dvnumber' => $dvnumber,
                     'brcode' => $request->brcode,
                 ]);
 
-            DvBodyAdvances::where('dvnumber', '=', $dvnumber)
+            DvBodyAdvances::where('dvnumber', '=', $tempDVNumber)
                 ->where('brcode', '=', $request->brcode)
                 ->update([
                     'dvnumber' => $dvnumber,
                     'brcode' => $request->brcode,
                 ]);
 
-            DVChkVarious::where('dvnumber', '=', $dvnumber)
+            DVChkVarious::where('dvnumber', '=', $tempDVNumber)
                 ->where('brcode', '=', $request->brcode)
                 ->update([
                     'dvnumber' => $dvnumber,
                     'brcode' => $request->brcode,
                 ]);
 
-            DVDetail::where('dvnumber', '=', $dvnumber)
+            DVDetail::where('dvnumber', '=', $tempDVNumber)
                 ->where('brcode', '=', $request->brcode)
                 ->delete();
 
@@ -284,9 +331,19 @@ class DVController extends Controller
                 ->where('brcode', '=', $request->brcode)
                 ->delete();
 
+            if ($request->payfrom != '' && $request->payto != '') {
+                DVPayData::where('brcode', '=', $request->brcode)
+                    ->where('payfrom', '=', $request->payfrom)
+                    ->where('payto', '=', $request->payto)
+                    ->update([
+                        'dvnumber' => $dvnumber,
+                        'extracted' => 1
+                    ]);
+            }
+
             //if payfom is not empty then tag dvpaydata for payroll
             DB::connection('tfinance')->commit();
-            return response()->json(['message' => 'DV details saved successfully.', 'isAOE' => $isAdvances], 200);
+            return response()->json(['message' => 'DV details saved successfully.', 'isAOE' => $isAdvances, 'dvnumber' => $request->dvnumber], 200);
         } catch (\Exception $e) {
             DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 400);
@@ -460,10 +517,19 @@ class DVController extends Controller
 
     public function getDVDetails(Request $request)
     {
-        $validation = Validator::make($request->all(), [
-            'dvnumber' => 'required',
-            'brcode' => 'required',
-        ]);
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'dvnumber' => 'required',
+                'brcode' => 'required',
+                'empid' => 'required',
+            ],
+            [
+                'dvnumber.required' => 'DV Number is required.',
+                'brcode.required' => 'Branch Code is required.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
 
         if ($validation->fails()) {
             return response()->json(['errors' => $validation->errors()], 422);
@@ -479,7 +545,11 @@ class DVController extends Controller
             return response()->json(['message' => 'DV Head not found.'], 404);
         }
 
-        $body = '';
+        $head->dvdate = date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $head->dvdate)));
+
+        $head['entries'] = DVBody::where('dvnumber', '=', $request->dvnumber)
+            ->where('brcode', '=', $request->brcode)
+            ->get();
 
         return response()->json($head, 200);
     }

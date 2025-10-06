@@ -11,5 +11,10 @@ class DVPayData extends Model
     protected $connection = 'tfinance';
     protected $table = 'tDvPayData';
 
+    protected $fillable = [
+        'extracted',
+        'dvnumber',
+    ];
+
     public $timestamps = false;
 }

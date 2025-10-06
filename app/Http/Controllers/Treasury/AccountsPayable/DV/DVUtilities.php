@@ -868,6 +868,7 @@ class DVUtilities extends Controller
     private function fetchRRF($details)
     {
         $referenceNumbers = explode(',', $details->refnumber);
+        $particulars = "REPLENISHMENT OF REVOLVING FUND #" . implode(", ", $referenceNumbers);
 
         //remove 0 and trim all rrfnumbers
         $references = array_values(array_filter(array_map(function ($value) {
@@ -979,7 +980,12 @@ class DVUtilities extends Controller
 
         $finalResult[] = $payableEntry;
 
-        return response()->json($finalResult, 200);
+        return response()->json([
+            'entries' => $finalResult,
+            'payee' => '',
+            'tin' => '',
+            'particulars' => $particulars,
+        ], 200);
     }
 
     private function fetchCert($details)
@@ -992,7 +998,7 @@ class DVUtilities extends Controller
         }, $referenceNumbers)));
 
         //check if data exists
-        $certQuery = CertificationHead::select('description', 'remarks')
+        $certQuery = CertificationHead::select('description', 'remarks', 'supplier', 'tin')
             ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 20) AS numeric) IN (?))", [implode(',', $references)])
             ->whereRaw("LEFT(LTRIM(CertNumber),3) = ? ", ['tmp']);
 
@@ -1178,7 +1184,12 @@ class DVUtilities extends Controller
 
         $finalResult[] = $payableEntry;
 
-        return response()->json(['entries' => $finalResult, 'details' => ['particulars' => "REPLENISHMENT OF REVOLVING FUND #" . $details->refnumber, 'terms' => '', 'tin']], 200);
+        return response()->json([
+            'entries' => $finalResult,
+            'payee' => $certHead['supplier'],
+            'tin' => $certHead['tin'],
+            'particulars' => $certHead['particulars'],
+        ], 200);
     }
 
     private function fetchRPCF($details)
@@ -1281,6 +1292,11 @@ class DVUtilities extends Controller
 
         $finalResult[] = $payableEntry;
 
-        return response()->json($finalResult, 200);
+        return response()->json([
+            'entries' => $finalResult,
+            'payee' => '',
+            'tin' => 'xxx',
+            'particulars' => '',
+        ], 200);
     }
 }
