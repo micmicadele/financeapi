@@ -45,6 +45,10 @@ Route::group(['prefix' => 'treasury'], function () {
     Route::post('/fetchAccountDetails', [RFVController::class, 'fetchAccountDetails']);
     Route::post('/handleRFV', [RFVController::class, 'handleRFV']);
     Route::post('/printrrf', [RFVController::class, 'printRRF']);
+    Route::post('/cancelCheck', [RFVController::class, 'cancelCheck']);
+    Route::post('/releaseCheck', [RFVController::class, 'releaseCheck']);
+    Route::post('/printCheck', [RFVController::class, 'printCheck']);
+    Route::post('/CheckOptions', [RFVController::class, 'getCheckOptions']);
 });
 
 Route::group(
