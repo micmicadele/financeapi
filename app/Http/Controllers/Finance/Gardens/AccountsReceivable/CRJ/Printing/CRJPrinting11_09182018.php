@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalHelpers;
+use App\Http\Controllers\Helpers\DBConfigCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
@@ -18,6 +20,16 @@ use Illuminate\Support\Facades\DB;
 
 class CRJPrinting11_09182018 extends Controller
 {
+    private DBConfigCtrl $db_conn;
+    private CashReceiptsJournalHelpers $helpers;
+
+    public function __construct()
+    {
+        $this->helpers = new CashReceiptsJournalHelpers();
+        $this->db_conn = new DBConfigCtrl();
+    }
+
+
     public function CRJPrinting11_09182018($company_code, $brcode, $start_period, $end_period, $UserId)
     {
         set_time_limit(0);
@@ -45,7 +57,7 @@ class CRJPrinting11_09182018 extends Controller
         $remarks = trim($UserId) . " [" . date("mdYHi") . "]";
 
         // GET BRANCH DETAILS
-        $branch_details = $this->getBranch($brcode);
+        $branch_details = $this->helpers->getBranch($brcode);
 
         // GET CHART OF ACCOUNTS
         $newcoa = $this->getAccountCodes($brcode, $start_period, $end_period);
