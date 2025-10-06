@@ -34,6 +34,7 @@ class DVHead extends Model
         'encoded',
         'edited',
         'remarks',
+        'vatable',
     ];
 
     public $timestamps = false;
