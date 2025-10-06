@@ -195,7 +195,7 @@ class OREditingCtrl extends Controller
 
             $orDetails = DB::connection($request->brcode)
                 ->table('tOrMast')
-                ->select('UniqueId')
+                ->select('UniqueId', 'Cancelled', 'Posted')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode)
                 ->first();
@@ -221,7 +221,7 @@ class OREditingCtrl extends Controller
 
             OREditRequests::where('OrNumber', $request->ornumber)
                 ->where('BrCode', $request->brcode)
-                ->where('id', '==', $request->id)
+                ->where('id',  $request->id)
                 ->where('Type', 'cancel')
                 ->where('Status', 0)
                 ->update(
@@ -231,12 +231,20 @@ class OREditingCtrl extends Controller
                     ]
                 );
 
+            DB::connection($request->brcode)
+                ->table('notification')
+                ->insert([
+                    'status' => 0,
+                    'transaction_id' => $request->ornumber,
+                    'notification_type' => 5,
+                ]);
+
             DB::connection($request->brcode)->commit();
             return response()->json(['message' => 'OR cancelled successfully.']);
         } catch (\Exception $e) {
             DB::connection($request->brcode)->rollBack();
             Log::error('Error in cancellation of OR: ' . $e->getMessage());
-            return response()->json(['message' => 'Error saving OR details.']);
+            return response()->json(['message' => 'Error saving OR details.', 'error' => $e->getMessage()], 400);
         }
     }
 
@@ -324,6 +332,16 @@ class OREditingCtrl extends Controller
                 return response()->json(['message' => 'New Entries are not equal to the total cash amount of the OR.'], 422);
             }
 
+            //update tOrMast amounts
+            DB::connection($request->brcode)
+                ->table('tOrMast')
+                ->where('tOrMast.OrNumber', $request->ornumber)
+                ->where('tOrMast.BrCode', $request->brcode)
+                ->update([
+                    'Amount' => $request->Amount,
+                    'CARDAMOUNT' => $request->CARDAMOUNT,
+                    'ChkAmount' => $request->ChkAmount,
+                ]);
 
             //delete existing entries
             DB::connection($request->brcode)
@@ -359,6 +377,14 @@ class OREditingCtrl extends Controller
                         'Status' => 1
                     ]
                 );
+
+            DB::connection($request->brcode)
+                ->table('notification')
+                ->insert([
+                    'status' => 0,
+                    'transaction_id' => $request->ornumber,
+                    'notification_type' => 4,
+                ]);
 
             DB::connection($request->brcode)->commit();
             return response()->json(['message' => 'OR details saved successfully.']);
