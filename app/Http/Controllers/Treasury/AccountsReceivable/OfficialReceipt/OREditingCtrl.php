@@ -385,7 +385,7 @@ class OREditingCtrl extends Controller
                 ->insert([
                     'status' => 0,
                     'transaction_id' => $request->id,
-                    'notification_type' => 4,
+                    'notification_type' => 6,
                 ]);
 
             DB::connection($request->brcode)->commit();
