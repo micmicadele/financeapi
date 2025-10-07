@@ -89,7 +89,6 @@
 
                 @include('Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.components.pcv-header')
 
-                {{-- data --}}
                 @php
                     $row_count = 0;
                     $total_vp = 0;
@@ -177,93 +176,175 @@
                 @endforeach
             </table>
 
-            {{-- Summary Page --}}
-            <div style="page-break-after: always;"></div>
-
-            <div style="font-weight: bold; text-transform: uppercase; margin-bottom: 10mm;">
-                REPLENISHMENT OF REVOLVING FUND VOUCHER (SUMMARY)
-            </div>
-
 
         </div>
 
-        <div style="position:absolute;height:7mm; left:0mm; top:10mm;">
-            <table style="font-size:12px; text-align:center;">
+        {{-- Summary Page --}}
+        <div style="page-break-after: always;"></div>
+
+        <!-- Define header and footer blocks before your content -->
+        <header>
+            <table style="font-size:12px; text-align:center; width: 100%;">
                 <tr>
-                    <th width="50mm">CODE</th>
-                    <th width="160mm">ACCOUNT NAME</th>
-                    <th width="25mm">DEBIT</th>
-                    <th width="25mm">CREDIT</th>
-                </tr>
-
-                @php
-                    $total_debit = 0;
-                    $total_credit = 0;
-                @endphp
-
-                @foreach ($final as $summary)
-                    <tr style="font-size: 12px; line-height: 1.2;">
-                        <td width="48mm" align="left" style="padding-left:2mm;">
-                            {{ $summary['acctcode'] }}</td>
-                        <td width="158mm" align="left" style="padding-left:2mm;">
-                            {{ $summary['acctname'] }}</td>
-                        <td width="23mm" align="right" style="padding-right:2mm;">
-                            {{ floatval($summary['debit']) > 0 ? number_format($summary['debit'], 2) : '' }}
-                        </td>
-                        <td width="23mm" align="right" style="padding-right:2mm;">
-                            {{ floatval($summary['credit']) > 0 ? number_format($summary['credit'], 2) : '' }}
-                        </td>
-                    </tr>
-
-                    @php
-                        $total_debit += floatval($summary['debit']);
-                        $total_credit += floatval($summary['credit']);
-                    @endphp
-                @endforeach
-
-                @php
-                    $total_credit += floatval($total_vp);
-                @endphp
-
-                <tr style="border-top:1px solid black;">
-                    <td width="48mm" align="left" style="padding-left:2mm;">&nbsp;</td>
-                    <td width="158mm" align="right" style="padding-left:2mm;">TOTAL</td>
-                    <td width="23mm" align="right" style="padding-right:2mm;">
-                        {{ floatval($total_debit) > 0 ? number_format($total_debit, 2) : '' }}
-                    </td>
-                    <td width="23mm" align="right" style="padding-right:2mm;">
-                        {{ floatval($total_credit) > 0 ? number_format($total_credit, 2) : '' }}
+                    <td colspan="6">
+                        <table style="font-size: 14px; width: 100%;">
+                            <td style="text-align: left; vertical-align: top; width: 70%;">
+                                <div style="font-weight: bold; text-transform: uppercase;">
+                                    REPLENISHMENT OF REVOLVING FUND VOUCHER (SUMMARY)
+                                </div>
+                                <img src="{{ $logo }}" width="60" height="60" />
+                                <div style="text-transform: uppercase;">
+                                    <b>{{ trim($header->branch->BrLoc) }}</b><br />
+                                    {{ trim($header->branch->BrAddress) }}
+                                </div>
+                            </td>
+                            <td style="text-align: center; vertical-align: bottom; width: 30%;">
+                                <div>
+                                    <b> NO. {{ $header->rrfnum }}</b>
+                                </div>
+                            </td>
+                        </table>
                     </td>
                 </tr>
             </table>
-        </div>
 
-        {{-- Signatories --}}
-        <table border="1" style="position:fixed; font-size:12px; text-align:center; top: 175mm!important;">
-            <tr>
-                <th width="80mm">Prepared By</th>
-                <th width="80mm">Checked By</th>
-                <th width="80mm">Noted By</th>
+            <table border=1 style="position:relative; font-size:11px;">
+                <tr style="color:#000; font-size:12px; font-weight:800; text-align:center;">
+                    <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
+                    <td width="200" style="padding: 0 10px">ACCOUNT NAME</td>
+                    <td width="50" style="padding: 0 10px">DEBIT</td>
+                    <td width="50" style="padding: 0 10px">CREDIT</td>
+                </tr>
+            </table>
+        </header>
+
+        {{-- SUMMARY --}}
+        <table border=1 style="position:relative; font-size:11px; top:90px;">
+            @php
+                $sum_debit = 0;
+                $sum_credit = 0;
+                $sum_counter = 0;
+            @endphp
+
+            @foreach ($final as $item)
+                @php
+                    $sum_counter++;
+                    $sum_debit += $item['debit'] ?? 0;
+                    $sum_credit += $item['credit'] ?? 0;
+                @endphp
+
+                <tr>
+                    <td width="80" style="padding: 0 10px" align="left">{{ $item['acctcode'] }}</td>
+                    <td width="200" style="padding: 0 10px" align="left">{{ $item['acctname'] }}</td>
+                    <td width="50" style="padding: 0 10px" align="right">
+                        {{ number_format($item['debit'], 2) }}
+                    </td>
+                    <td width="50" style="padding: 0 10px" align="right">
+                        {{ number_format($item['credit'], 2) }}
+                    </td>
+                </tr>
+
+                @if ($sum_counter > 25)
+                    @php
+                        $sum_counter = 0;
+                    @endphp
+
+                    <!-- Define header and footer blocks before your content -->
+                    <header>
+                        <table style="font-size:12px; text-align:center; width: 100%;">
+                            <tr>
+                                <td colspan="6">
+                                    <table style="font-size: 14px; width: 100%;">
+                                        <td style="text-align: left; vertical-align: top; width: 70%;">
+                                            <div style="font-weight: bold; text-transform: uppercase;">
+                                                REPLENISHMENT OF REVOLVING FUND VOUCHER (SUMMARY)
+                                            </div>
+                                            <img src="{{ $logo }}" width="60" height="60" />
+                                            <div style="text-transform: uppercase;">
+                                                <b>{{ trim($header->branch->BrLoc) }}</b><br />
+                                                {{ trim($header->branch->BrAddress) }}
+                                            </div>
+                                        </td>
+                                        <td style="text-align: center; vertical-align: bottom; width: 30%;">
+                                            <div>
+                                                <b> NO. {{ $header->rrfnum }}</b>
+                                            </div>
+                                        </td>
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <table border=1 style="position:relative; font-size:11px;">
+                            <tr style="color:#000; font-size:12px; font-weight:800; text-align:center;">
+                                <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
+                                <td width="200" style="padding: 0 10px">ACCOUNT NAME</td>
+                                <td width="50" style="padding: 0 10px">DEBIT</td>
+                                <td width="50" style="padding: 0 10px">CREDIT</td>
+                            </tr>
+                        </table>
+                @endif
+            @endforeach
+
+            <tr style="font-weight: bold; border-top: 1px solid black;">
+                <td></td>
+                <td>TOTAL</td>
+                <td align="right">{{ number_format($sum_debit, 2) }}</td>
+                <td align="right">{{ number_format($sum_credit, 2) }}</td>
             </tr>
-            {{-- TODO: --}}
+
             <tr>
-                <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                    {{-- {{ $signatories->rrfpreparedby }} --}}
-                    </br>
-                    {{-- {{ $signatories->rrfpreparedbyposition }} --}}
-                </td>
-                <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                    {{-- {{ $signatories->rrfcheckedby }} --}}
-                    </br>
-                    {{-- {{ $signatories->rrfcheckedbyposition }} --}}
-                </td>
-                <td width="80mm" style="vertical-align: bottom; height:20mm;">
-                    {{-- {{ $signatories->rrfnotedby }} --}}
-                    </br>
-                    {{-- {{ $signatories->rrfnotedbyposition }} --}}
+                <td colspan="4" style="border-top: 3px double black; font-weight: bold;">
+                    <b>{{ $header['type'] }}</b>
                 </td>
             </tr>
         </table>
+
+        {{-- Signatories --}}
+        <table style="position:relative; font-size:12px; margin-top:35mm;" width="100%">
+            <tr>
+                <th colspan="2" style="text-align: left; width: 25%; border: none;">
+                    Prepared by :
+                </th>
+                <th colspan="2" style="text-align: left; width: 25%; border: none;">
+                    Checked By :
+                </th>
+                <th colspan="2" style="text-align: left; width: 25%; border: none;">
+                    Noted by :
+                </th>
+            </tr>
+
+            <tr>
+                <td colspan="2" style="width: 25%; height: 7mm; border: none;">
+                    &nbsp;
+                </td>
+                <td colspan="2" style="width: 25%; height: 7mm; border: none;">
+                    &nbsp;
+                </td>
+                <td colspan="2" style="width: 25%; height: 7mm; border: none;">
+                    &nbsp;
+                </td>
+            </tr>
+
+            <tr style="font-style: italic; font-size: 10px; text-align: center;">
+                <td style="width: 23%; border-top:0.5px solid black;">
+                    {{-- {{ $signatories['sign1'] ?? '' }} --}}
+                    <br />
+                </td>
+                <td style="border: none;"></td>
+                <td style="width: 23%; border-top:0.5px solid black;">
+                    {{-- {{ $signatories['sign2'] ?? '' }} --}}
+                    <br />
+                </td>
+                <td style="border: none;"></td>
+                <td style="width: 23%; border-top:0.5px solid black;">
+                    {{-- {{ $signatories['sign3'] ?? '' }} --}}
+                    <br />
+                </td>
+                <td style="border: none;"></td>
+            </tr>
+        </table>
+
 
         @include('Finance.components.page-footer', [
             'footer_details' => [
