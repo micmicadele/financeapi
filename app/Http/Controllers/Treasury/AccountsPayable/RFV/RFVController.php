@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use PhpParser\Node\Stmt\TryCatch;
+use PHPUnit\Framework\Constraint\IsEmpty;
 use Psy\Command\WhereamiCommand;
 
 class RFVController extends Controller
@@ -706,18 +707,29 @@ class RFVController extends Controller
     {
         $bankname = $request->bankName;
         $brcode = $request->brcode;
+        $type = $request->type;
 
-
-        $checkNumber = TagCheck::select('ChkNum')
+        $checkNumber = TagCheck::select('ChkNum', 'TagId')
             ->where('BankName', $bankname)
-            ->where('BrCode', $brcode)
-            ->where('TagId', '0')
-            ->where('Cancelled', 0)
-            ->orderBy('ChkNum')
+            ->where('BrCode', $brcode);
+
+
+        if ($type === 'RELEASE') {
+            $checkNumber
+                ->where('TagId', '1')
+                ->where('Cancelled', 0)
+                ->where('releasetag', 0);
+
+        } else {
+            $checkNumber
+                ->where('TagId', '0')
+                ->where('Cancelled', 0);
+
+        }
+        return $checkNumber->orderBy('ChkNum')
             ->pluck('ChkNum')
             ->toArray();
 
-        return $checkNumber;
     }
     public function cancelCheck(Request $request)
     {
@@ -772,28 +784,44 @@ class RFVController extends Controller
     }
     public function releaseCheck(Request $request)
     {
+
         $dateNow = now()->format('Y-m-d');
         $bankName = $request->bankName;
         $checkNumber = $request->checkNumber;
         $brcode = $request->brcode;
         $empid = $request->empid;
 
-        $checkPath = CheckBook::select('ChckPath')
-            ->where('BankName', $bankName)
-            ->where('BrCode', $brcode)
-            ->value('ChckPath');
+        // $checkPath = CheckBook::select('ChckPath')
+        //     ->where('BankName', $bankName)
+        //     ->where('BrCode', $brcode)
+        //     ->value('ChckPath');
 
-        $checkNumbers = TagCheck::select('ChkNum')
-            ->where('BankName', $bankName)
-            ->where('TagId', 0)
-            ->where('Cancelled', 0)
-            ->where('BrCode', $brcode)
-            ->orderBy('ChkNum')
-            ->pluck('ChkNum');
+        // $checkNumbers = TagCheck::select('ChkNum')
+        //     ->where('BankName', $bankName)
+        //     ->where('TagId', 0)
+        //     ->where('Cancelled', 0)
+        //     ->where('BrCode', $brcode)
+        //     ->orderBy('ChkNum')
+        //     ->pluck('ChkNum');
 
-        // if ($checkNumber) {
-        //     # code...
-        // }
+        ///Update
+        TagCheck::where('ChkNum', $checkNumber)
+            ->where('BrCode', $brcode)
+            ->where('BankName', $bankName)
+            ->update([
+                'releasetag' => 1,
+                'releasedate' => $dateNow,
+            ]);
+        RFVHead::where('chknumber', $checkNumber)
+            ->where('brcode', $brcode)
+            ->update([
+                'posted' => 1,
+            ]);
+
+        return response()->json([
+            'status' => 200,
+            'message' => "Check #{$checkNumber} released successfully.",
+        ]);
 
     }
     public function printCheck(Request $request)
@@ -882,7 +910,7 @@ class RFVController extends Controller
             throw $e;
         }
         $print_data = [
-            'payto' => $PayTo,
+            'payee' => $PayTo,
             'amount' => $amount,
             "str_amount" => $str_amount,
             'day1' => substr($day, 0, 1),
@@ -898,10 +926,80 @@ class RFVController extends Controller
             'count' => $count,
         ];
 
-        $print_data = (array) json_decode($request->data);
+        if ($request->filled('data')) {
+            $fromRequest = (array) json_decode($request->data, true);
+            $print_data = array_merge($print_data, $fromRequest);
+        }
         return Pdf::loadView('treasury.PrintingForms.AccountsPayable.CheckPreparation.CheckPrep', [...$print_data])
             ->setPaper("letter", "landscape")
             ->stream("check-prep.pdf");
+    }
+    public function newCheck(Request $request)
+    {
+        $bankName = $request->bankName;
+        $checkFrom = $request->checkFrom;
+        $checkTo = $request->checkTo;
+        $brcode = $request->brcode;
+        $date = now()->format('Y-m-d');
+
+
+        $lastCheckNo = $checkFrom - 1;
+        if (strlen($lastCheckNo) < strlen($checkFrom)) {
+            $lastCheckNo = str_pad($lastCheckNo, strlen($checkFrom), "0", STR_PAD_LEFT);
+        }
+        $checkBook = CheckBook::where('BankName', $bankName)
+            ->where('BrCode', $brcode)
+            ->first();
+
+        if (!$checkBook) {
+            // INSERT
+            CheckBook::create([
+                'BankName' => $bankName,
+                'ChkNumFr' => $checkFrom,
+                'ChkNumTo' => $checkTo,
+                'ChkStat' => 'U',
+                'BrCode' => $brcode,
+                'Remarks' => $date,
+            ]);
+        } else {
+            $chkfr = $checkBook->ChkNumFr;
+            $chkto = $checkBook->ChkNumTo;
+            $stat = $checkBook->ChkStat;
+
+            if ($stat === 'C' || $stat === 'U') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'There are still unused checks under this account!',
+                ], 400);
+            }
+
+            if (
+                ($chkfr <= $checkFrom && $checkFrom <= $chkto) ||
+                ($chkfr <= $checkTo && $checkTo <= $chkto)
+            ) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Series of Checks Exist!',
+                ], 400);
+            }
+
+            // UPDATE
+            $checkBook->update([
+                'ChkNumFr' => $checkFrom,
+                'ChkNumTo' => $checkTo,
+                'LastChkNum' => $lastCheckNo,
+                'Remarks' => $date,
+                'ChkStat' => 'U',
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Successfully Saved!',
+        ]);
+        if (!empty($check)) {
+            return $check;
+        }
     }
     public function getPayTo()
     {
