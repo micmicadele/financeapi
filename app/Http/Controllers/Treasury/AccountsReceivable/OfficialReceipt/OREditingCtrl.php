@@ -184,7 +184,7 @@ class OREditingCtrl extends Controller
             //check if statusd of OR is still 0
             $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
                 ->where('BrCode', $request->brcode)
-                ->where('id', '==', $request->id)
+                ->where('id', $request->id)
                 ->where('Type', 'cancel')
                 ->where('Status', 1)
                 ->first();
@@ -275,18 +275,18 @@ class OREditingCtrl extends Controller
         //check if can connect to branch
         try {
             // Test the primary connection
-            DB::connection($request->brcode)->getPdo();
+            DB::connection($request->BrCode)->getPdo();
         } catch (\Exception $e) {
             Log::error('Primary connection failed: ' . $e->getMessage());
             return response()->json(['message' => 'Cannot connect to branch database.'], 404);
         }
 
-        DB::connection($request->brcode)->beginTransaction();
+        DB::connection($request->BrCode)->beginTransaction();
         try {
             //check if statusd of OR is still 0
-            $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
-                ->where('BrCode', $request->brcode)
-                ->where('id', '==', $request->id)
+            $existingRequest = OREditRequests::where('OrNumber', $request->OrNumber)
+                ->where('BrCode', $request->BrCode)
+                ->where('id', $request->id)
                 ->where('Type', 'edit')
                 ->where('Status', 1)
                 ->first();
@@ -295,11 +295,10 @@ class OREditingCtrl extends Controller
                 return response()->json(['message' => 'This OR has already been edited'], 400);
             }
 
-            $orDetails = DB::connection($request->brcode)
+            $orDetails = DB::connection($request->BrCode)
                 ->table('tOrMast')
-                ->select('UniqueId')
-                ->where('tOrMast.OrNumber', $request->ornumber)
-                ->where('tOrMast.BrCode', $request->brcode)
+                ->where('tOrMast.OrNumber', $request->OrNumber)
+                ->where('tOrMast.BrCode', $request->BrCode)
                 ->first();
 
             if (empty($orDetails)) {
@@ -314,7 +313,7 @@ class OREditingCtrl extends Controller
                 return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
             }
 
-            return $request->all();
+
             //check if sum of debit is equal to sum of credit
             $totalDebit = 0;
             $totalCredit = 0;
@@ -324,53 +323,89 @@ class OREditingCtrl extends Controller
                 $totalCredit += floatval($entry['credit']);
             }
 
+
             if (round($totalDebit, 2) != round($totalCredit, 2)) {
                 return response()->json(['message' => 'The total debit must be equal to total credit.'], 422);
             }
 
-            $totalCash = floatval($orDetails->Amount) + floatval($orDetails->CARDAMOUNT) + floatval($orDetails->ChkAmount);
+            $totalCash = floatval($request->Amount) + floatval($request->CARDAMOUNT) + floatval($request->ChkAmount);
+
 
             if (round($totalDebit, 2) != round($totalCash, 2)) {
                 return response()->json(['message' => 'New Entries are not equal to the total cash amount of the OR.'], 422);
             }
 
-            //update tOrMast amounts
-            DB::connection($request->brcode)
-                ->table('tOrMast')
-                ->where('tOrMast.OrNumber', $request->ornumber)
-                ->where('tOrMast.BrCode', $request->brcode)
+            //insert row to hist
+            DB::connection($request->BrCode)
+                ->table('tOrMast_hist')
                 ->update([
                     'Amount' => $request->Amount,
                     'CARDAMOUNT' => $request->CARDAMOUNT,
                     'ChkAmount' => $request->ChkAmount,
                 ]);
 
-            //delete existing entries
-            DB::connection($request->brcode)
+
+            //update tOrMast amounts
+            DB::connection($request->BrCode)
+                ->table('tOrMast')
+                ->where('tOrMast.OrNumber', $request->OrNumber)
+                ->where('tOrMast.BrCode', $request->BrCode)
+                ->update([
+                    'Amount' => $request->Amount,
+                    'CARDAMOUNT' => $request->CARDAMOUNT,
+                    'ChkAmount' => $request->ChkAmount,
+                ]);
+
+            $oldEntries = DB::connection($request->BrCode)
                 ->table('tOrDetail')
                 ->where('headuid', $orDetails->UniqueId)
-                ->where('OrNumber', $request->ornumber)
-                ->where('BrCode', $request->brcode)
+                ->where('OrNumber', $request->OrNumber)
+                ->where('BrCode', $request->BrCode)
+                ->get();
+
+            foreach ($oldEntries as $entry) {
+                //add existing entries to a different table before deletion
+                DB::connection($request->BrCode)
+                    ->table('tOrDetail_hist')
+                    ->insert([
+                        'headuid' => $entry->headuid,
+                        'OrNumber' => $entry->OrNumber,
+                        'BrCode' => $entry->BrCode,
+                        'GLCode' => $entry->GLCode,
+                        'GLName' => $entry->GLName,
+                        'Debit' => $entry->Debit,
+                        'Credit' => $entry->Credit,
+                        'OrSource' => $entry->OrSource,
+                    ]);
+            }
+
+            //delete existing entries
+            DB::connection($request->BrCode)
+                ->table('tOrDetail')
+                ->where('headuid', $orDetails->UniqueId)
+                ->where('OrNumber', $request->OrNumber)
+                ->where('BrCode', $request->BrCode)
                 ->delete();
 
             foreach ($request->entries as $entry) {
-                DB::connection($request->brcode)
+                DB::connection($request->BrCode)
                     ->table('tOrDetail')
                     ->insert([
                         'headuid' => $orDetails->UniqueId,
-                        'OrNumber' => $request->ornumber,
-                        'BrCode' => $request->brcode,
+                        'OrNumber' => $request->OrNumber,
+                        'BrCode' => $request->BrCode,
                         'GLCode' => $entry['acctcode'],
                         'GLName' => $entry['acctname'],
                         'Debit' => $entry['debit'],
                         'Credit' => $entry['credit'],
+                        'OrSource' => $orDetails->OrSource,
                     ]);
             }
 
             // update request status to 1 - approved
-            OREditRequests::where('OrNumber', $request->ornumber)
-                ->where('BrCode', $request->brcode)
-                ->where('id', '==', $request->id)
+            OREditRequests::where('OrNumber', $request->OrNumber)
+                ->where('BrCode', $request->BrCode)
+                ->where('id', $request->id)
                 ->where('Status', 0)
                 ->where('Type', 'edit')
                 ->update(
@@ -380,7 +415,7 @@ class OREditingCtrl extends Controller
                     ]
                 );
 
-            DB::connection($request->brcode)
+            DB::connection($request->BrCode)
                 ->table('notification')
                 ->insert([
                     'status' => 0,
@@ -388,10 +423,10 @@ class OREditingCtrl extends Controller
                     'notification_type' => 6,
                 ]);
 
-            DB::connection($request->brcode)->commit();
+            DB::connection($request->BrCode)->commit();
             return response()->json(['message' => 'OR details saved successfully.']);
         } catch (\Exception $e) {
-            DB::connection($request->brcode)->rollBack();
+            DB::connection($request->BrCode)->rollBack();
             Log::error('Error saving OR details: ' . $e->getMessage());
             return response()->json(['message' => 'Error saving OR details.', 'error' => $e->getMessage()], 500);
         }
