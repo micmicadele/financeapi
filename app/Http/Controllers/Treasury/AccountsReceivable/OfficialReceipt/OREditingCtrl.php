@@ -229,6 +229,7 @@ class OREditingCtrl extends Controller
                 ->update(
                     [
                         'ApprovedBy' => $request->empid,
+                        'ApprovedDate' => date('Y-m-d H:i'),
                         'Status' => 1
                     ]
                 );
@@ -460,6 +461,7 @@ class OREditingCtrl extends Controller
                 ->update(
                     [
                         'ApprovedBy' => $request->empid,
+                        'ApprovedDate' => date('Y-m-d H:i'),
                         'Status' => 1
                     ]
                 );
