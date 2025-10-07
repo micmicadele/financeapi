@@ -322,13 +322,24 @@ class OREditingCtrl extends Controller
                 $totalCredit += floatval($entry['credit']);
             }
 
-
             if (round($totalDebit, 2) != round($totalCredit, 2)) {
                 return response()->json(['message' => 'The total debit must be equal to total credit.'], 422);
             }
 
             $totalCash = floatval($request->Amount) + floatval($request->CARDAMOUNT) + floatval($request->ChkAmount);
 
+            //if cc
+            if ($request->CARDAMOUNT > 0) {
+                $cardAmountFromTCredit = DB::connection($request->BrCode)
+                    ->table('tCreditCard')
+                    ->select('ccAmount')
+                    ->where('OrNumber', $request->OrNumber)
+                    ->first();
+
+                if (!empty($cardAmountFromTCredit)) {
+                    $totalCash = floatval($cardAmountFromTCredit->ccAmount);
+                }
+            }
 
             if (round($totalDebit, 2) != round($totalCash, 2)) {
                 return response()->json(['message' => 'New Entries are not equal to the total cash amount of the OR.'], 422);
