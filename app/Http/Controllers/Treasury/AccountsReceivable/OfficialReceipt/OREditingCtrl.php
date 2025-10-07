@@ -338,11 +338,7 @@ class OREditingCtrl extends Controller
             //insert row to hist
             DB::connection($request->BrCode)
                 ->table('tOrMast_hist')
-                ->update([
-                    'Amount' => $request->Amount,
-                    'CARDAMOUNT' => $request->CARDAMOUNT,
-                    'ChkAmount' => $request->ChkAmount,
-                ]);
+                ->insert($);
 
 
             //update tOrMast amounts
