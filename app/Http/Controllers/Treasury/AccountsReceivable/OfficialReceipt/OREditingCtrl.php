@@ -313,7 +313,6 @@ class OREditingCtrl extends Controller
                 return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
             }
 
-
             //check if sum of debit is equal to sum of credit
             $totalDebit = 0;
             $totalCredit = 0;
@@ -338,8 +337,39 @@ class OREditingCtrl extends Controller
             //insert row to hist
             DB::connection($request->BrCode)
                 ->table('tOrMast_hist')
-                ->insert($);
-
+                ->insert([
+                    'OrNumber' => $orDetails->OrNumber,
+                    'BrCode' => $orDetails->BrCode,
+                    'OrDate' => $orDetails->OrDate,
+                    'CheckNumber' => $orDetails->CheckNumber,
+                    'CheckDate' => $orDetails->CheckDate,
+                    'BankName' => $orDetails->BankName,
+                    'RecAddress' =>     $orDetails->RecAddress,
+                    'RefDoc' => $orDetails->RefDoc,
+                    'RefDocName' => $orDetails->RefDocName,
+                    'RefNumber' => $orDetails->RefNumber,
+                    'RecFromName' => $orDetails->RecFromName,
+                    'RecFrom' => $orDetails->RecFrom,
+                    'Amount' => $orDetails->Amount,
+                    'VAT' => $orDetails->VAT,
+                    'Posted' => $orDetails->Posted,
+                    'Cancelled' => $orDetails->Cancelled,
+                    'OrSource' => $orDetails->OrSource,
+                    'Remarks' => $orDetails->Remarks,
+                    'PrNumber' => $orDetails->PrNumber,
+                    'PrDate' => $orDetails->PrDate,
+                    'SoaNumber' => $orDetails->SoaNumber,
+                    'Ordinal' => $orDetails->Ordinal,
+                    'ChkAmount' => $orDetails->ChkAmount,
+                    'OrNoApplied' => $orDetails->OrNoApplied,
+                    'DateApplied' => $orDetails->DateApplied,
+                    'CARDAMOUNT' => $orDetails->CARDAMOUNT,
+                    'TrDate'    => $orDetails->TrDate,
+                    'Extracted' => $orDetails->Extracted,
+                    'paidfor' => $orDetails->paidfor,
+                    'paidforaddress' => $orDetails->paidforaddress,
+                    'notes' => $orDetails->notes,
+                ]);
 
             //update tOrMast amounts
             DB::connection($request->BrCode)
