@@ -49,7 +49,7 @@
     <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
         <table style="font-size:12px; text-align:center;">
             @php
-            $logo = 'eg_logo.png';
+            $logo = 'eg.png';
                if (trim($header->company) == 'VENTURES') {
             $logo = 'batven.png';
         } elseif (trim($header->company) == 'CREMATORY') {
@@ -64,21 +64,35 @@
             @endphp
             <tr>
                 <td colspan="6">
-                    <table style="font-size: 14px; width: 100%;">
-                        <td style="text-align: left; vertical-align: top; width: 70%;">
-                            <img src="{{ $logo }}" width="250" height="60" />
-                            <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF REVOLVING FUND VOUCHER</div>
-                            <div style="text-transform: uppercase;">
-                                {{ trim($header->business_name) }}
-                            </div>
+                    <table style="font-size: 12px; width: 100%">
+                        <tr>
+                            <td colspan=2>
+                                <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF REVOLVING FUND VOUCHER</div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan=2>
+                                <img src="{{ $logo }}" width="auto" height="50" />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="width: 75%">
+                                <div style="text-transform: uppercase; font-weight: bold;">{{ trim($header->business_name) }}</div>
+                                <div style="text-transform: uppercase;">{{ trim($header->branch_address) }}</div>
+                            </td>
+                            @if ($header->type != 'VIEW')
+                              <td>
+                                <div><b> NO. {{ trim($header->rrf_number) }}</b></div>
+                            </td>
+                            @else
+                              <td>
+                                <div><b> NO. {{ trim($header->refno) }}</b></div>
+                            </td>
+                            @endif
 
-                        </td>
-                     <td style="text-align: center; vertical-align: bottom; width: 30%;">
-                             <div>
-                                <b> NO. {{ trim($header->rrf_number) ?? trim($header->refno) }}</b>
-                            </div>
-                        </td>
+                        </tr>
                     </table>
+
                 </td>
             </tr>
 
