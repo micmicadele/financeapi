@@ -73,10 +73,20 @@ class AdvancesLiquidationCtrl extends Controller
                     ]);
                 }
 
-                JvBody::where("jvnum", $request->jvnum)->where("brcode", $request->brcode)->delete();
+                JvBody::where("jvnum", $jvnum)->where("brcode", $request->brcode)->delete();
 
                 foreach ($request->alform as $jv) {
-                    JvBody::create($jv);
+                    JvBody::create([
+                        "jvnum" => $jvnum,
+                        "acctcode" => $jv["acctcode"] ?? "",
+                        "acctname" => $jv["acctname"] ?? "",
+                        "gross" => $jv["gross"],
+                        "debit" => $jv["debit"] ?? 0,
+                        "credit" => $jv["credit"] ?? 0,
+                        "paidto" => $jv["paidto"] ?? "",
+                        "tin" => $jv["tin"] ?? "",
+                        "brcode" => $request->brcode
+                    ]);
                 }
             });
 
