@@ -41,7 +41,7 @@ class OREditingCtrl extends Controller
 
         $branchAccess = $this->fetchBranchAcces($EmpID);
 
-        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status',)
+        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status', 'requests.Type')
             ->leftJoin('PIS.dbo.lbBranch', 'requests.BrCode', '=', 'PIS.dbo.lbBranch.BrCode')
             ->whereIn('requests.BrCode', $branchAccess)
             ->where('requests.Status', 0)
@@ -49,6 +49,78 @@ class OREditingCtrl extends Controller
             ->get();
 
         return response()->json($ORForEdit);
+    }
+
+    public function disapproveRequest(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'ornumber' => 'required',
+                'brcode' => 'required',
+                'empid' => 'required',
+            ],
+            [
+                'ornumber.required' => 'OR Number is required.',
+                'brcode.required' => 'Branch Code is required.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        //check if can connect to branch
+        try {
+            // Test the primary connection
+            DB::connection($request->brcode)->getPdo();
+        } catch (\Exception $e) {
+            Log::error('Primary connection failed: ' . $e->getMessage());
+            return response()->json(['message' => 'Cannot connect to branch database.'], 404);
+        }
+
+        DB::connection($request->brcode)->beginTransaction();
+
+        try {
+            //check if statusd of OR is still 0
+            $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
+                ->where('BrCode', $request->brcode)
+                ->where('id', $request->id)
+                ->where('Status', '!=', 0)
+                ->first();
+
+            if (!empty($existingRequest)) {
+                return response()->json(['message' => 'This Request has already expired.'], 400);
+            }
+
+            OREditRequests::where('OrNumber', $request->ornumber)
+                ->where('BrCode', $request->brcode)
+                ->where('id',  $request->id)
+                ->where('Status', 0)
+                ->update(
+                    [
+                        'ApprovedBy' => $request->empid,
+                        'ApprovedDate' => date('Y-m-d H:i'),
+                        'Status' => 2
+                    ]
+                );
+
+            DB::connection($request->brcode)
+                ->table('notification')
+                ->insert([
+                    'status' => 0,
+                    'transaction_id' => $request->id,
+                    'notification_type' => 7,
+                ]);
+
+            DB::connection($request->brcode)->commit();
+            return response()->json(['message' => 'OR disapproved.']);
+        } catch (\Exception $e) {
+            DB::connection($request->brcode)->rollBack();
+            Log::error('Error in disapproval of OR: ' . $e->getMessage());
+            return response()->json(['message' => 'Error disapproving OR details.', 'error' => $e->getMessage()], 400);
+        }
     }
 
     public function getBranchAccounts(Request $request)
@@ -184,7 +256,7 @@ class OREditingCtrl extends Controller
             //check if statusd of OR is still 0
             $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
                 ->where('BrCode', $request->brcode)
-                ->where('id', '==', $request->id)
+                ->where('id', $request->id)
                 ->where('Type', 'cancel')
                 ->where('Status', 1)
                 ->first();
@@ -217,7 +289,9 @@ class OREditingCtrl extends Controller
                 ->select('UniqueId')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode)
-                ->update(['Cancelled' => 1]);
+                ->update(
+                    ['Cancelled' => 1]
+                );
 
             OREditRequests::where('OrNumber', $request->ornumber)
                 ->where('BrCode', $request->brcode)
@@ -227,6 +301,7 @@ class OREditingCtrl extends Controller
                 ->update(
                     [
                         'ApprovedBy' => $request->empid,
+                        'ApprovedDate' => date('Y-m-d H:i'),
                         'Status' => 1
                     ]
                 );
@@ -235,7 +310,7 @@ class OREditingCtrl extends Controller
                 ->table('notification')
                 ->insert([
                     'status' => 0,
-                    'transaction_id' => $request->ornumber,
+                    'transaction_id' => $request->id,
                     'notification_type' => 5,
                 ]);
 
@@ -244,7 +319,7 @@ class OREditingCtrl extends Controller
         } catch (\Exception $e) {
             DB::connection($request->brcode)->rollBack();
             Log::error('Error in cancellation of OR: ' . $e->getMessage());
-            return response()->json(['message' => 'Error saving OR details.', 'error' => $e->getMessage()], 400);
+            return response()->json(['message' => 'Error cancelling OR.', 'error' => $e->getMessage()], 400);
         }
     }
 
@@ -273,18 +348,18 @@ class OREditingCtrl extends Controller
         //check if can connect to branch
         try {
             // Test the primary connection
-            DB::connection($request->brcode)->getPdo();
+            DB::connection($request->BrCode)->getPdo();
         } catch (\Exception $e) {
             Log::error('Primary connection failed: ' . $e->getMessage());
             return response()->json(['message' => 'Cannot connect to branch database.'], 404);
         }
 
-        DB::connection($request->brcode)->beginTransaction();
+        DB::connection($request->BrCode)->beginTransaction();
         try {
             //check if statusd of OR is still 0
-            $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
-                ->where('BrCode', $request->brcode)
-                ->where('id', '==', $request->id)
+            $existingRequest = OREditRequests::where('OrNumber', $request->OrNumber)
+                ->where('BrCode', $request->BrCode)
+                ->where('id', $request->id)
                 ->where('Type', 'edit')
                 ->where('Status', 1)
                 ->first();
@@ -293,11 +368,10 @@ class OREditingCtrl extends Controller
                 return response()->json(['message' => 'This OR has already been edited'], 400);
             }
 
-            $orDetails = DB::connection($request->brcode)
+            $orDetails = DB::connection($request->BrCode)
                 ->table('tOrMast')
-                ->select('UniqueId')
-                ->where('tOrMast.OrNumber', $request->ornumber)
-                ->where('tOrMast.BrCode', $request->brcode)
+                ->where('tOrMast.OrNumber', $request->OrNumber)
+                ->where('tOrMast.BrCode', $request->BrCode)
                 ->first();
 
             if (empty($orDetails)) {
@@ -312,84 +386,170 @@ class OREditingCtrl extends Controller
                 return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
             }
 
-            return $request->all();
             //check if sum of debit is equal to sum of credit
             $totalDebit = 0;
             $totalCredit = 0;
+            $totalAmounts = 0;
 
             foreach ($request->entries as $entry) {
                 $totalDebit += floatval($entry['debit']);
                 $totalCredit += floatval($entry['credit']);
+
+                //check account
+                $mainCash = DB::connection($request->BrCode)
+                    ->table('tCashAccounts')
+                    ->select('AcctCode')
+                    ->where('AcctCode', $entry['acctcode'])
+                    ->where('BrCode', $orDetails->BrCode)
+                    ->first();
+
+                if (!empty($mainCash)) {
+                    $totalAmounts += floatval($entry['debit']);
+                }
+
+                //advances
+                $mainAdvances = DB::connection($request->BrCode)
+                    ->table('lbAdvancesAccounts')
+                    ->select('AcctCode')
+                    ->where('AcctCode', $entry['acctcode'])
+                    ->where('brcode', $orDetails->BrCode)
+                    ->first();
+
+                if (!empty($mainAdvances)) {
+                    $totalAmounts += floatval($entry['debit']);
+                }
             }
 
             if (round($totalDebit, 2) != round($totalCredit, 2)) {
                 return response()->json(['message' => 'The total debit must be equal to total credit.'], 422);
             }
 
-            $totalCash = floatval($orDetails->Amount) + floatval($orDetails->CARDAMOUNT) + floatval($orDetails->ChkAmount);
+            $totalCash = floatval($request->Amount) + floatval($request->CARDAMOUNT) + floatval($request->ChkAmount);
 
-            if (round($totalDebit, 2) != round($totalCash, 2)) {
+            if (round($totalAmounts, 2) != round($totalCash, 2)) {
                 return response()->json(['message' => 'New Entries are not equal to the total cash amount of the OR.'], 422);
             }
 
+            //insert row to hist
+            DB::connection($request->BrCode)
+                ->table('tOrMast_hist')
+                ->insert([
+                    'OrNumber' => $orDetails->OrNumber,
+                    'BrCode' => $orDetails->BrCode,
+                    'OrDate' => $orDetails->OrDate,
+                    'CheckNumber' => $orDetails->CheckNumber,
+                    'CheckDate' => $orDetails->CheckDate,
+                    'BankName' => $orDetails->BankName,
+                    'RecAddress' =>     $orDetails->RecAddress,
+                    'RefDoc' => $orDetails->RefDoc,
+                    'RefDocName' => $orDetails->RefDocName,
+                    'RefNumber' => $orDetails->RefNumber,
+                    'RecFromName' => $orDetails->RecFromName,
+                    'RecFrom' => $orDetails->RecFrom,
+                    'Amount' => $orDetails->Amount,
+                    'VAT' => $orDetails->VAT,
+                    'Posted' => $orDetails->Posted,
+                    'Cancelled' => $orDetails->Cancelled,
+                    'OrSource' => $orDetails->OrSource,
+                    'Remarks' => $orDetails->Remarks,
+                    'PrNumber' => $orDetails->PrNumber,
+                    'PrDate' => $orDetails->PrDate,
+                    'SoaNumber' => $orDetails->SoaNumber,
+                    'Ordinal' => $orDetails->Ordinal,
+                    'ChkAmount' => $orDetails->ChkAmount,
+                    'OrNoApplied' => $orDetails->OrNoApplied,
+                    'DateApplied' => $orDetails->DateApplied,
+                    'CARDAMOUNT' => $orDetails->CARDAMOUNT,
+                    'TrDate'    => $orDetails->TrDate,
+                    'Extracted' => $orDetails->Extracted,
+                    'paidfor' => $orDetails->paidfor,
+                    'paidforaddress' => $orDetails->paidforaddress,
+                    'notes' => $orDetails->notes,
+                ]);
+
             //update tOrMast amounts
-            DB::connection($request->brcode)
+            DB::connection($request->BrCode)
                 ->table('tOrMast')
-                ->where('tOrMast.OrNumber', $request->ornumber)
-                ->where('tOrMast.BrCode', $request->brcode)
+                ->where('tOrMast.OrNumber', $request->OrNumber)
+                ->where('tOrMast.BrCode', $request->BrCode)
                 ->update([
                     'Amount' => $request->Amount,
                     'CARDAMOUNT' => $request->CARDAMOUNT,
                     'ChkAmount' => $request->ChkAmount,
                 ]);
 
-            //delete existing entries
-            DB::connection($request->brcode)
+            $oldEntries = DB::connection($request->BrCode)
                 ->table('tOrDetail')
                 ->where('headuid', $orDetails->UniqueId)
-                ->where('OrNumber', $request->ornumber)
-                ->where('BrCode', $request->brcode)
+                ->where('OrNumber', $request->OrNumber)
+                ->where('BrCode', $request->BrCode)
+                ->get();
+
+            foreach ($oldEntries as $entry) {
+                //add existing entries to a different table before deletion
+                DB::connection($request->BrCode)
+                    ->table('tOrDetail_hist')
+                    ->insert([
+                        'headuid' => $entry->headuid,
+                        'OrNumber' => $entry->OrNumber,
+                        'BrCode' => $entry->BrCode,
+                        'GLCode' => $entry->GLCode,
+                        'GLName' => $entry->GLName,
+                        'Debit' => $entry->Debit,
+                        'Credit' => $entry->Credit,
+                        'OrSource' => $entry->OrSource,
+                    ]);
+            }
+
+            //delete existing entries
+            DB::connection($request->BrCode)
+                ->table('tOrDetail')
+                ->where('headuid', $orDetails->UniqueId)
+                ->where('OrNumber', $request->OrNumber)
+                ->where('BrCode', $request->BrCode)
                 ->delete();
 
             foreach ($request->entries as $entry) {
-                DB::connection($request->brcode)
+                DB::connection($request->BrCode)
                     ->table('tOrDetail')
                     ->insert([
                         'headuid' => $orDetails->UniqueId,
-                        'OrNumber' => $request->ornumber,
-                        'BrCode' => $request->brcode,
+                        'OrNumber' => $request->OrNumber,
+                        'BrCode' => $request->BrCode,
                         'GLCode' => $entry['acctcode'],
                         'GLName' => $entry['acctname'],
                         'Debit' => $entry['debit'],
                         'Credit' => $entry['credit'],
+                        'OrSource' => $orDetails->OrSource,
                     ]);
             }
 
             // update request status to 1 - approved
-            OREditRequests::where('OrNumber', $request->ornumber)
-                ->where('BrCode', $request->brcode)
-                ->where('id', '==', $request->id)
+            OREditRequests::where('OrNumber', $request->OrNumber)
+                ->where('BrCode', $request->BrCode)
+                ->where('id', $request->id)
                 ->where('Status', 0)
                 ->where('Type', 'edit')
                 ->update(
                     [
                         'ApprovedBy' => $request->empid,
+                        'ApprovedDate' => date('Y-m-d H:i'),
                         'Status' => 1
                     ]
                 );
 
-            DB::connection($request->brcode)
+            DB::connection($request->BrCode)
                 ->table('notification')
                 ->insert([
                     'status' => 0,
-                    'transaction_id' => $request->ornumber,
-                    'notification_type' => 4,
+                    'transaction_id' => $request->id,
+                    'notification_type' => 6,
                 ]);
 
-            DB::connection($request->brcode)->commit();
+            DB::connection($request->BrCode)->commit();
             return response()->json(['message' => 'OR details saved successfully.']);
         } catch (\Exception $e) {
-            DB::connection($request->brcode)->rollBack();
+            DB::connection($request->BrCode)->rollBack();
             Log::error('Error saving OR details: ' . $e->getMessage());
             return response()->json(['message' => 'Error saving OR details.', 'error' => $e->getMessage()], 500);
         }

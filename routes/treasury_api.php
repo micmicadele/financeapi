@@ -48,6 +48,7 @@ Route::group(['prefix' => 'treasury'], function () {
     Route::post('/cancelCheck', [RFVController::class, 'cancelCheck']);
     Route::post('/releaseCheck', [RFVController::class, 'releaseCheck']);
     Route::post('/printCheck', [RFVController::class, 'printCheck']);
+    Route::post('/newCheck', [RFVController::class, 'newCheck']);
     Route::post('/CheckOptions', [RFVController::class, 'getCheckOptions']);
 });
 

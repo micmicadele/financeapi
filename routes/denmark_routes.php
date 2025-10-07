@@ -216,6 +216,7 @@ Route::group(
                         Route::get('/get-all-series/{EmpId}', [ORHelperCtrl::class, 'getORSeriesOfBranches']);
                         //for or editing
                         Route::post('/fetch-branch-or-for-editing', [OREditingCtrl::class, 'index']);
+                        Route::post('/disapprove-branch-request', [OREditingCtrl::class, 'disapproveRequest']);
                         Route::post('/fetch-branch-or-details', [OREditingCtrl::class, 'fetchORDetails']);
                         Route::post('/fetch-branch-accounts', [OREditingCtrl::class, 'getBranchAccounts']);
                         Route::post('/cancel-branch-or', [OREditingCtrl::class, 'cancelOR']);
