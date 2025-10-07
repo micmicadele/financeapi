@@ -224,7 +224,26 @@ class RFVController extends Controller
                 ];
                 RFVBody::create($rfvBody);
             }
+            if (in_array($brcode, ['002', '011'])) {
+                if ($request->mybrcode == $brcode) {
+                    RFVHead::where('brcode', $brcode)
+                        ->where('rfvnum', $rfvnum)
+                        ->update([
+                            'posted' => 1,
+                            'printed' => 1
+                        ]);
+                }
+            }
 
+            TagCheck::insert([
+                'BrCode' => $brcode,
+                'ChkNum' => $chknumber,
+                'rfvNum' => $rfvnum,
+                'TagId' => 0,
+                'Remarks' => $date,
+                'BankName' => $bankname,
+                'Cancelled' => 0,
+            ]);
 
             DB::connection('tfinance')->commit();
             return response()->json(['message' => 'RFV saved successfully!', 'rfvnum' => $rfvnum]);
@@ -326,8 +345,7 @@ class RFVController extends Controller
         $date = Carbon::now()->format('m/d/Y');
         $final_array = [];
         // Example usage in a query
-        $checks = DB::connection('tfinance')->table('tTagChck')
-            ->where('TagId', 0)
+        $checks = TagCheck::where('TagId', 0)
             ->where('Cancelled', 0)
             ->where('BrCode', $brcode)
             ->whereDate('Remarks', '<=', Carbon::now())
@@ -641,6 +659,24 @@ class RFVController extends Controller
                     'details' => $account['particulars'] ?? $account['details'],
                 ]);
             }
+            $existingTag = TagCheck::where('BrCode', $request->brcode)
+                ->where('rfvNum', $request->rfvnum)
+                ->where('Cancelled', 0)
+                ->where('BankName', $request->bankname)
+                ->first();
+
+            if (!$existingTag) {
+                // Insert new record
+                TagCheck::insert([
+                    'BrCode' => $request->brcode,
+                    'ChkNum' => $request->chknumber,
+                    'rfvNum' => $request->rfvnum,
+                    'TagId' => 0,
+                    'Remarks' => $now,
+                    'BankName' => $request->bankname,
+                    'Cancelled' => 0,
+                ]);
+            }
 
             DB::connection('tfinance')->commit();
 
@@ -865,8 +901,8 @@ class RFVController extends Controller
             ->first();
         if ($rfv) {
             $PayTo = str_replace("Ñ", "enyesign1", trim($rfv->recipient));
-            $amount = number_format($rfv->rfvamount, 2);
-            $str_amount = strtoupper($util->convertNumberToCurrency($rfv->rfvamount));
+            $amount = round($rfv->rfvamount, 2);
+            $str_amount = strtoupper($util->convertNumberToCurrency($amount));
             $datetoday = Carbon::parse($rfv->chkdate);
             $misc = trim($rfv->rfvnum) . ":$checkNumber";
 
@@ -1156,8 +1192,9 @@ class RFVController extends Controller
         $branch_details = $this->libraries->getBranchDetails(trim($branch_code));
 
         $header = (object) [
+            'type' => $type,
             'rrf_number' => $rrf_number,
-            'branch_location' => $branch_details?->BrLoc,
+            'branch_address' => $branch_details?->BrLoc,
             'business_name' => $branch_details?->BusName,
             'refno' => $refno,
             'company' => trim($branch_details?->Company),
@@ -1428,7 +1465,7 @@ class RFVController extends Controller
     public function printRFV($rfv_number, $branch_code)
     {
         set_time_limit(0);
-        $libraries = new LibrariesCtrl();
+        $util = new UtilitiesController();
 
         if ($branch_code == '' || $rfv_number == '') {
             return response()->json(['message' => 'Please complete form!'], 400);
@@ -1512,8 +1549,9 @@ class RFVController extends Controller
 
         foreach ($get_all_rfv as $rfDetails) {
             $rfvNumber = $rfDetails->rfvnum;
+            $amount = round((float) $rfDetails->rfvamount, 2);
+            $rfDetails->amountStr = strtoupper($util->convertNumberToCurrency($amount));
 
-            $rfDetails->amountStr = $libraries->convertToWords($rfDetails->rfvamount);
 
             ///Update To Revolving Fund
             RFVBody::select('acctcode', 'acctname')
