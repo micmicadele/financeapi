@@ -121,6 +121,18 @@ class DVConsolidationCtrl extends Controller
             ], 404);
         }
 
+        if ((clone $query)
+            ->where('brcode', $details->brcode)
+            ->where('payfrom', $details->from)
+            ->where('payto', $details->to)
+            ->where('extracted', 1)
+            ->count() > 0
+        ) {
+            return response()->json([
+                'message' => 'Payroll data for the specified criteria has already been extracted to a DV.'
+            ], 400);
+        }
+
         $databaseToUse = $this->libraries->databaseEquivalentOfCompany($details->brcode);
 
         if (!$databaseToUse) {
@@ -130,7 +142,7 @@ class DVConsolidationCtrl extends Controller
         foreach ($groupings as &$group) {
             $acct = DB::connection('tfinance')
                 ->table($databaseToUse . '.dbo.' . (str_contains($databaseToUse, 'IARS') ? 'lbChartOfAccts' : 'lbCOA'))
-                ->select(str_contains($databaseToUse, 'IARS') ? 'nme as acctname' : 'acctname')
+                ->select(str_contains($databaseToUse, 'IARS') ? DB::raw('RTRIM(nme) as acctname') : DB::raw('RTRIM(acctname) as acctname'))
                 ->where(
                     (str_contains($databaseToUse, 'IARS') ? 'cde' : 'acctcode'),
                     (string) $group->acctcode
@@ -142,8 +154,9 @@ class DVConsolidationCtrl extends Controller
 
         return response()->json([
             'entries' => $groupings,
-            'payto' => 'CITYSTATE SAVINGS BANK, INC.',
+            'payee' => 'CITYSTATE SAVINGS BANK, INC.',
             'tin' => 'xxx',
+            'particulars' => "Payroll of EGMPC Employees for " . date('F', strtotime($details->from)) . " " . date('Y', strtotime($details->from)),
         ], 200);
     }
 

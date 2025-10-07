@@ -79,7 +79,7 @@
                             </td>
                             <td style="text-align: center; vertical-align: bottom; width: 30%;">
                                 <div>
-                                    <b> NO. {{ gmp_strval($header->rrfnum) }}</b>
+                                    <b> NO. {{ $header->rrfnum }}</b>
                                 </div>
                             </td>
                         </table>

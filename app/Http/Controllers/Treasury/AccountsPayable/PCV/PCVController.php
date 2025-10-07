@@ -571,7 +571,7 @@ class PCVController extends Controller
             $brcode = (string) $request->brcode;
             $empid = (string) $request->EmpId;
             $pcvnumbers = $request->pcvnumbers;
-            $temp_rrfnumber = $request->temp_rrfnumber;
+            $temp_rrfnumber = (string) $request->temp_rrfnumber;
 
             $rrf_row = PCVRRF::where('rrfnumber', $temp_rrfnumber)
                 ->where('brcode', $brcode)
@@ -581,7 +581,6 @@ class PCVController extends Controller
                 return response()->json(['message' => 'RRF number not found.'], 404);
             }
 
-            $rrfnumber = $rrf_row->rrfnumber;
 
             $pcvnums = is_array($pcvnumbers) ? $pcvnumbers : explode(',', $pcvnumbers);
             $pcvfile = "rrfno_{$temp_rrfnumber}_{$brcode}.pdf";
@@ -591,7 +590,7 @@ class PCVController extends Controller
             $signatories = $this->pcvHelper->getRRFSignatories($brcode, $empid);
 
             $branch_details = $this->libraries->getBranchDetails(trim($brcode));
-            $head->rrfnum = $rrfnumber;
+            $head->rrfnum = $temp_rrfnumber;
             $head->company = $branch_details->Company;
             $head->branch = $branch_details;
             $head->logo_size = $branch_details ? trim($branch_details->logo_size) : "";

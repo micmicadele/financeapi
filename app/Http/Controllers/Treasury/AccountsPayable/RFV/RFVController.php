@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVHelperCtrl;
+use App\Models\Finance\Gardens\AccountsPayable\CancelledCheck;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
+use App\Models\Finance\Gardens\AccountsPayable\TagCheck;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
@@ -23,6 +26,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use PhpParser\Node\Stmt\TryCatch;
 use Psy\Command\WhereamiCommand;
 
 class RFVController extends Controller
@@ -538,7 +542,6 @@ class RFVController extends Controller
                     'rrfNum' => $maxrrf,
                     'refno' => $finalDate
                 ];
-                $maxrrf++;
                 DB::connection('tfinance')->commit();
             }
 
@@ -655,7 +658,7 @@ class RFVController extends Controller
         $brCode = $request->brCode;
 
         $checkBook = CheckBook::where('BankName', $bank)
-            ->where('BrCode', $brCode)
+            // ->where('BrCode', $brCode)
             ->where('ChkStat', 'C')
             ->first();
 
@@ -699,7 +702,207 @@ class RFVController extends Controller
             'checkNum' => $ChckNum,
         ]);
     }
+    public function getCheckOptions(Request $request)
+    {
+        $bankname = $request->bankName;
+        $brcode = $request->brcode;
 
+
+        $checkNumber = TagCheck::select('ChkNum')
+            ->where('BankName', $bankname)
+            ->where('BrCode', $brcode)
+            ->where('TagId', '0')
+            ->where('Cancelled', 0)
+            ->orderBy('ChkNum')
+            ->pluck('ChkNum')
+            ->toArray();
+
+        return $checkNumber;
+    }
+    public function cancelCheck(Request $request)
+    {
+
+        $dateNow = now()->format('Y-m-d');
+        $bankName = $request->bankName;
+        $checkNumber = $request->checkNumber;
+        $brcode = $request->brcode;
+        $empid = $request->empid;
+
+        DB::beginTransaction();
+        try {
+            CancelledCheck::create([
+                'BankName' => $bankName,
+                'ChkNum' => $checkNumber,
+                'CancelDate' => $dateNow,
+                'BrCode' => $brcode,
+                'CancelledBy' => $empid,
+            ]);
+
+
+            $rfvNum = TagCheck::where('BankName', $bankName)
+                ->where('ChkNum', $checkNumber)
+                ->where('BrCode', $brcode)
+                ->tap(fn($q) => $q->update(['Cancelled' => 1]))
+                ->value('rfvNum');
+
+
+            if ($rfvNum) {
+                RFVHead::where('rfvnum', $rfvNum)
+                    ->where('BrCode', $brcode)
+                    ->update([
+                        'chknumber' => '',
+                        'bankname' => '',
+                        'posted' => 0,
+                    ]);
+
+                JVHead::where('rfvnum', $rfvNum)
+                    ->where('BrCode', $brcode)
+                    ->update(['posted' => 0]);
+            }
+
+            DB::commit();
+            return response()->json(['message' => "Succesfully Canceled checknumber $checkNumber"]);
+
+        } catch (QueryException $e) {
+            DB::connection('tfinance')->rollback();
+            return response()->json([
+                'message' => 'Error: ' . $e->getMessage()
+            ], 400);
+        }
+    }
+    public function releaseCheck(Request $request)
+    {
+        $dateNow = now()->format('Y-m-d');
+        $bankName = $request->bankName;
+        $checkNumber = $request->checkNumber;
+        $brcode = $request->brcode;
+        $empid = $request->empid;
+
+        $checkPath = CheckBook::select('ChckPath')
+            ->where('BankName', $bankName)
+            ->where('BrCode', $brcode)
+            ->value('ChckPath');
+
+        $checkNumbers = TagCheck::select('ChkNum')
+            ->where('BankName', $bankName)
+            ->where('TagId', 0)
+            ->where('Cancelled', 0)
+            ->where('BrCode', $brcode)
+            ->orderBy('ChkNum')
+            ->pluck('ChkNum');
+
+        // if ($checkNumber) {
+        //     # code...
+        // }
+
+    }
+    public function printCheck(Request $request)
+    {
+        $util = new UtilitiesController();
+        $dateNow = now()->format('Y-m-d');
+        $bankName = $request->bankName;
+        $checkNumber = $request->checkNumber;
+        $brcode = $request->brcode;
+        $empid = $request->empid;
+        $PayTo = '';
+        $amount = null;
+        $datetoday = null;
+        $misc = null;
+
+        $checkPath = CheckBook::select('ChckPath')
+            ->where('BankName', $bankName)
+            ->where('BrCode', $brcode)
+            ->value('ChckPath');
+
+        $request;
+        $jv = RFVHead::from('trfvhead as a')
+            ->leftJoin('tjvhead as b', function ($join) {
+                $join->on('a.rfvnum', '=', 'b.rfvnum')
+                    ->on('a.brcode', '=', 'b.brcode');
+            })
+            ->selectRaw('COUNT(b.jvnum) as bilang, b.jvnum')
+            ->where('a.chknumber', $checkNumber)
+            ->where('a.BrCode', $brcode)
+            ->where('a.bankname', $bankName)
+            ->where('b.cancelled', 0)
+            ->groupBy('b.jvnum')
+            ->first();
+
+        $jvnum = $jv->jvnum ?? null;
+        $count = $jv->bilang ?? 0;
+
+        $rfv = RfvHead::where('chknumber', $checkNumber)
+            ->where('bankname', $bankName)
+            ->select('rfvamount', 'recipient', 'chkdate', 'rfvnum')
+            ->first();
+        if ($rfv) {
+            $PayTo = str_replace("Ñ", "enyesign1", trim($rfv->recipient));
+            $amount = number_format($rfv->rfvamount, 2);
+            $str_amount = strtoupper($util->convertNumberToCurrency($rfv->rfvamount));
+            $datetoday = Carbon::parse($rfv->chkdate);
+            $misc = trim($rfv->rfvnum) . ":$checkNumber";
+
+            $pos1 = stripos($PayTo, "[", 0);
+            if ($pos1 > 0) {
+                $PayTo = substr($PayTo, 0, $pos1);
+            }
+
+            ///Break Date
+            $day = str_pad($datetoday->format('d'), 2, '0', STR_PAD_LEFT);
+            $month = str_pad($datetoday->format('m'), 2, '0', STR_PAD_LEFT);
+            $year = $datetoday->format('Y');
+
+        }
+
+        DB::beginTransaction();
+        try {
+            TagCheck::where('ChkNum', $checkNumber)
+                ->where('BrCode', $brcode)
+                ->where('BankName', $bankName)
+                ->update([
+                    'TagId' => 1,
+                    'TagDate' => $dateNow,
+                ]);
+
+            RfvHead::where('chknumber', $checkNumber)
+                ->where('brcode', $brcode)
+                ->update([
+                    'posted' => 1,
+                    'postedby' => "$empid ($dateNow)",
+                ]);
+            if ($count == 1 && $jvnum) {
+                JvHead::where('jvnum', $jvnum)
+                    ->where('brcode', $brcode)
+                    ->update(['posted' => 1]);
+            }
+
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+        $print_data = [
+            'payto' => $PayTo,
+            'amount' => $amount,
+            "str_amount" => $str_amount,
+            'day1' => substr($day, 0, 1),
+            'day2' => substr($day, 1, 1),
+            'month1' => substr($month, 0, 1),
+            'month2' => substr($month, 1, 1),
+            'year1' => substr($year, 0, 1),
+            'year2' => substr($year, 1, 1),
+            'year3' => substr($year, 2, 1),
+            'year4' => substr($year, 3, 1),
+            'date' => $datetoday,
+            'misc' => $misc,
+            'count' => $count,
+        ];
+
+        $print_data = (array) json_decode($request->data);
+        return Pdf::loadView('treasury.PrintingForms.AccountsPayable.CheckPreparation.CheckPrep', [...$print_data])
+            ->setPaper("letter", "landscape")
+            ->stream("check-prep.pdf");
+    }
     public function getPayTo()
     {
         $taxPayer = TaxPayers::selectRaw('LTRIM(RTRIM(RegName)) AS RegName, LTRIM(RTRIM(TIN1)) AS TIN1, LTRIM(RTRIM(TIN)) AS TIN')
@@ -847,7 +1050,7 @@ class RFVController extends Controller
     }
     public function printRRF(Request $request)
     {
-
+        $type = $request->type;
         $rrf_number = $request->rrf_number;
         $refno = $request->refno;
         $branch_code = $request->branch_code;
@@ -858,6 +1061,7 @@ class RFVController extends Controller
             'rrf_number' => $rrf_number,
             'branch_location' => $branch_details?->BrLoc,
             'business_name' => $branch_details?->BusName,
+            'refno' => $refno,
             'company' => trim($branch_details?->Company),
         ];
 
@@ -898,15 +1102,18 @@ class RFVController extends Controller
         if ($request->refno && $request->rrf_number) {
             $signatory = RFVHead::select('rrfpreparedby', 'rrfcheckedby', 'rrfnotedby')
                 ->where('brcode', $branch_code)
-                ->where('rrfnum', $rrf_number)
+                ->where('refno', $refno)
                 ->first();
         } else {
             $signatory = RFVHead::select('rrfpreparedby', 'rrfcheckedby', 'rrfnotedby')
                 ->where('brcode', $branch_code)
-                ->where('refno', $refno)
+                ->where('rrfnum', $rrf_number)
                 ->first();
         }
 
+        // $get_all_rfv = RFVHead::where('brcode', $branch_code)
+        //     ->where('refno', $refno)
+        //     ->get();
 
         $get_all_rfv = RFVHead::selectRaw("
         RTRIM(trfvhead.recipient) as payee,
@@ -932,10 +1139,11 @@ class RFVController extends Controller
         ) as credit
     ")
             ->where('trfvhead.brcode', '=', $branch_code);
-        if ($rrf_number) {
-            $get_all_rfv->where('rrfnum', $rrf_number);
-        } elseif ($refno) {
+        if ($request->refno && $request->rrf_number) {
             $get_all_rfv->where('refno', $refno);
+
+        } else {
+            $get_all_rfv->where('rrfnum', $rrf_number);
         }
 
         $get_all_rfv = $get_all_rfv
@@ -950,6 +1158,7 @@ class RFVController extends Controller
                 'message' => 'No data found',
             ]);
         }
+
         foreach ($get_all_rfv as &$rfv_head) {
 
             // update
@@ -1109,6 +1318,7 @@ class RFVController extends Controller
             }
             $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
         }
+        // return $final_arr;
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RRF',
             ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
