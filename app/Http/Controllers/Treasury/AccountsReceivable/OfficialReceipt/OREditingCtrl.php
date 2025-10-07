@@ -217,7 +217,9 @@ class OREditingCtrl extends Controller
                 ->select('UniqueId')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode)
-                ->update(['Cancelled' => 1]);
+                ->update(
+                    ['Cancelled' => 1]
+                );
 
             OREditRequests::where('OrNumber', $request->ornumber)
                 ->where('BrCode', $request->brcode)
@@ -235,7 +237,7 @@ class OREditingCtrl extends Controller
                 ->table('notification')
                 ->insert([
                     'status' => 0,
-                    'transaction_id' => $request->ornumber,
+                    'transaction_id' => $request->id,
                     'notification_type' => 5,
                 ]);
 
@@ -382,7 +384,7 @@ class OREditingCtrl extends Controller
                 ->table('notification')
                 ->insert([
                     'status' => 0,
-                    'transaction_id' => $request->ornumber,
+                    'transaction_id' => $request->id,
                     'notification_type' => 4,
                 ]);
 
