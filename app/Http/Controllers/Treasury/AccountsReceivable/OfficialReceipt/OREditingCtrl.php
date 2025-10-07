@@ -316,10 +316,35 @@ class OREditingCtrl extends Controller
             //check if sum of debit is equal to sum of credit
             $totalDebit = 0;
             $totalCredit = 0;
+            $totalAmounts = 0;
 
             foreach ($request->entries as $entry) {
                 $totalDebit += floatval($entry['debit']);
                 $totalCredit += floatval($entry['credit']);
+
+                //check account
+                $mainCash = DB::connection($request->BrCode)
+                    ->table('tCashAccounts')
+                    ->select('AcctCode')
+                    ->where('AcctCode', $entry['acctcode'])
+                    ->where('BrCode', $orDetails->BrCode)
+                    ->first();
+
+                if (!empty($mainCash)) {
+                    $totalAmounts += floatval($entry['debit']);
+                }
+
+                //advances
+                $mainAdvances = DB::connection($request->BrCode)
+                    ->table('lbAdvancesAccounts')
+                    ->select('AcctCode')
+                    ->where('AcctCode', $entry['acctcode'])
+                    ->where('brcode', $orDetails->BrCode)
+                    ->first();
+
+                if (!empty($mainAdvances)) {
+                    $totalAmounts += floatval($entry['debit']);
+                }
             }
 
             if (round($totalDebit, 2) != round($totalCredit, 2)) {
@@ -328,20 +353,7 @@ class OREditingCtrl extends Controller
 
             $totalCash = floatval($request->Amount) + floatval($request->CARDAMOUNT) + floatval($request->ChkAmount);
 
-            //if cc
-            if ($request->CARDAMOUNT > 0) {
-                $cardAmountFromTCredit = DB::connection($request->BrCode)
-                    ->table('tCreditCard')
-                    ->select('ccAmount')
-                    ->where('OrNumber', $request->OrNumber)
-                    ->first();
-
-                if (!empty($cardAmountFromTCredit)) {
-                    $totalCash = floatval($cardAmountFromTCredit->ccAmount);
-                }
-            }
-
-            if (round($totalDebit, 2) != round($totalCash, 2)) {
+            if (round($totalAmounts, 2) != round($totalCash, 2)) {
                 return response()->json(['message' => 'New Entries are not equal to the total cash amount of the OR.'], 422);
             }
 
