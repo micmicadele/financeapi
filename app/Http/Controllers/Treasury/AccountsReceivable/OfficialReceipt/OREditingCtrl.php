@@ -41,7 +41,7 @@ class OREditingCtrl extends Controller
 
         $branchAccess = $this->fetchBranchAcces($EmpID);
 
-        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status',)
+        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status', 'requests.Type')
             ->leftJoin('PIS.dbo.lbBranch', 'requests.BrCode', '=', 'PIS.dbo.lbBranch.BrCode')
             ->whereIn('requests.BrCode', $branchAccess)
             ->where('requests.Status', 0)
@@ -49,6 +49,78 @@ class OREditingCtrl extends Controller
             ->get();
 
         return response()->json($ORForEdit);
+    }
+
+    public function disapproveRequest(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'ornumber' => 'required',
+                'brcode' => 'required',
+                'empid' => 'required',
+            ],
+            [
+                'ornumber.required' => 'OR Number is required.',
+                'brcode.required' => 'Branch Code is required.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        //check if can connect to branch
+        try {
+            // Test the primary connection
+            DB::connection($request->brcode)->getPdo();
+        } catch (\Exception $e) {
+            Log::error('Primary connection failed: ' . $e->getMessage());
+            return response()->json(['message' => 'Cannot connect to branch database.'], 404);
+        }
+
+        DB::connection($request->brcode)->beginTransaction();
+
+        try {
+            //check if statusd of OR is still 0
+            $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
+                ->where('BrCode', $request->brcode)
+                ->where('id', $request->id)
+                ->where('Status', '!=', 0)
+                ->first();
+
+            if (!empty($existingRequest)) {
+                return response()->json(['message' => 'This Request has already expired.'], 400);
+            }
+
+            OREditRequests::where('OrNumber', $request->ornumber)
+                ->where('BrCode', $request->brcode)
+                ->where('id',  $request->id)
+                ->where('Status', 0)
+                ->update(
+                    [
+                        'ApprovedBy' => $request->empid,
+                        'ApprovedDate' => date('Y-m-d H:i'),
+                        'Status' => 2
+                    ]
+                );
+
+            DB::connection($request->brcode)
+                ->table('notification')
+                ->insert([
+                    'status' => 0,
+                    'transaction_id' => $request->id,
+                    'notification_type' => 7,
+                ]);
+
+            DB::connection($request->brcode)->commit();
+            return response()->json(['message' => 'OR disapproved.']);
+        } catch (\Exception $e) {
+            DB::connection($request->brcode)->rollBack();
+            Log::error('Error in disapproval of OR: ' . $e->getMessage());
+            return response()->json(['message' => 'Error disapproving OR details.', 'error' => $e->getMessage()], 400);
+        }
     }
 
     public function getBranchAccounts(Request $request)
@@ -247,7 +319,7 @@ class OREditingCtrl extends Controller
         } catch (\Exception $e) {
             DB::connection($request->brcode)->rollBack();
             Log::error('Error in cancellation of OR: ' . $e->getMessage());
-            return response()->json(['message' => 'Error saving OR details.', 'error' => $e->getMessage()], 400);
+            return response()->json(['message' => 'Error cancelling OR.', 'error' => $e->getMessage()], 400);
         }
     }
 
