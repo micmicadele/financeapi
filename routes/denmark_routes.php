@@ -95,6 +95,7 @@ Route::group(
 
                         // util
                         Route::post('/fetch-consolidation-details', [DVConsolidationCtrl::class, 'fetchConsolidation']);
+                        Route::post('/fetch-complete-dv-details', [DVController::class, 'fetchDetailsFromExistingDV']);
                         Route::post('/fetch-reference-details', [DVUtilities::class, 'extractDocumentDetails']);
                         Route::post('/fetch-util-suppliers', [DVUtilities::class, 'getSuppliers']);
                         Route::post('fetch-reference', [DVUtilities::class, 'fetchDetails']);
