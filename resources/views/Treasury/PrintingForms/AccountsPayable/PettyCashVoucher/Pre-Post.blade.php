@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="UTF-8">
-<title>RRF</title>
+<title>PREVIEW RRF</title>
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -64,7 +64,7 @@
                 ],
             ])
 
-            <table style="font-size:12px; text-align:center;">
+            <table style="font-size:11px; text-align:center;">
                 <tr>
                     <td colspan="6">
                         <table style="font-size: 14px; width: 100%;">
@@ -104,12 +104,12 @@
                             <div style="page-break-after: always;"></div>
 
                             <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
-                                <table style="font-size:12px; text-align:center;">
+                                <table style="font-size:11px; text-align:center;">
 
                                     @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
                         @endif
 
-                        <tr style="font-size: 12px; line-height: 1.2;">
+                        <tr style="font-size: 11px; line-height: 1.2;">
                             <td width="20mm" align="center">{{ $data->pcvnum }}</td>
                             <td width="18mm" align="right" style="padding-right:2mm;">
                                 {{ number_format(floatval($data->pcvamount), 2) }}
@@ -135,10 +135,10 @@
                                 <div style="page-break-after: always;"></div>
 
                                 <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
-                                    <table style="font-size:12px; text-align:center;">
+                                    <table style="font-size:11px; text-align:center;">
                                         @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
                             @endif
-                            <tr style="font-size: 12px; line-height: 1.2;">
+                            <tr style="font-size: 11px; line-height: 1.2;">
                                 <td colspan="4"></td>
                                 <td width="25mm" align="left">{{ $account->acctcode }}</td>
                                 <td width="25mm" align="right" style="padding-right:2mm;">
@@ -155,11 +155,11 @@
                             <div style="page-break-after: always;"></div>
 
                             <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
-                                <table style="font-size:12px; text-align:center;">
+                                <table style="font-size:11px; text-align:center;">
                                     @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rrf-table-header')
                         @endif
 
-                        <tr style="font-size: 12px; line-height: 1.2;">
+                        <tr style="font-size: 11px; line-height: 1.2;">
                             <td width="18mm" align="right" style="padding-right:2mm;">
                                 {{ number_format(floatval($data->pcvamount), 2) }}
                             </td>
@@ -184,15 +184,14 @@
 
         <!-- Define header and footer blocks before your content -->
         <header>
-            <table style="font-size:12px; text-align:center; width: 100%;">
+            <table style="font-size:11px; text-align:center; width: 100%;">
                 <tr>
                     <td colspan="6">
-                        <table style="font-size: 14px; width: 100%;">
+                        <table style="font-size:14px; width: 100%;">
                             <td style="text-align: left; vertical-align: top; width: 70%;">
                                 <div style="font-weight: bold; text-transform: uppercase;">
                                     REPLENISHMENT OF REVOLVING FUND VOUCHER (SUMMARY)
                                 </div>
-                                <img src="{{ $logo }}" width="60" height="60" />
                                 <div style="text-transform: uppercase;">
                                     <b>{{ trim($header->branch->BrLoc) }}</b><br />
                                     {{ trim($header->branch->BrAddress) }}
@@ -209,7 +208,7 @@
             </table>
 
             <table border=1 style="position:relative; font-size:11px;">
-                <tr style="color:#000; font-size:12px; font-weight:800; text-align:center;">
+                <tr style="color:#000; font-size:11px; font-weight:800; text-align:center;">
                     <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
                     <td width="200" style="padding: 0 10px">ACCOUNT NAME</td>
                     <td width="50" style="padding: 0 10px">DEBIT</td>
@@ -219,7 +218,7 @@
         </header>
 
         {{-- SUMMARY --}}
-        <table border=1 style="position:relative; font-size:11px; top:90px;">
+        <table style="position:relative; font-size:11px; top:30px;">
             @php
                 $sum_debit = 0;
                 $sum_credit = 0;
@@ -249,59 +248,34 @@
                         $sum_counter = 0;
                     @endphp
 
-                    <!-- Define header and footer blocks before your content -->
                     <header>
-                        <table style="font-size:12px; text-align:center; width: 100%;">
-                            <tr>
-                                <td colspan="6">
-                                    <table style="font-size: 14px; width: 100%;">
-                                        <td style="text-align: left; vertical-align: top; width: 70%;">
-                                            <div style="font-weight: bold; text-transform: uppercase;">
-                                                REPLENISHMENT OF REVOLVING FUND VOUCHER (SUMMARY)
-                                            </div>
-                                            <img src="{{ $logo }}" width="60" height="60" />
-                                            <div style="text-transform: uppercase;">
-                                                <b>{{ trim($header->branch->BrLoc) }}</b><br />
-                                                {{ trim($header->branch->BrAddress) }}
-                                            </div>
-                                        </td>
-                                        <td style="text-align: center; vertical-align: bottom; width: 30%;">
-                                            <div>
-                                                <b> NO. {{ $header->rrfnum }}</b>
-                                            </div>
-                                        </td>
-                                    </table>
-                                </td>
-                            </tr>
-                        </table>
-
                         <table border=1 style="position:relative; font-size:11px;">
-                            <tr style="color:#000; font-size:12px; font-weight:800; text-align:center;">
+                            <tr style="color:#000; font-size:11px; font-weight:800; text-align:center;">
                                 <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
                                 <td width="200" style="padding: 0 10px">ACCOUNT NAME</td>
                                 <td width="50" style="padding: 0 10px">DEBIT</td>
                                 <td width="50" style="padding: 0 10px">CREDIT</td>
                             </tr>
                         </table>
+                    </header>
                 @endif
             @endforeach
 
-            <tr style="font-weight: bold; border-top: 1px solid black;">
+            <tr style="font-weight: bold;">
                 <td></td>
-                <td>TOTAL</td>
-                <td align="right">{{ number_format($sum_debit, 2) }}</td>
-                <td align="right">{{ number_format($sum_credit, 2) }}</td>
-            </tr>
-
-            <tr>
-                <td colspan="4" style="border-top: 3px double black; font-weight: bold;">
-                    <b>{{ $header['type'] }}</b>
+                <td align="right">TOTAL</td>
+                <td align="right" style="padding: 0 10px; border-top: 1px solid black;">
+                    {{ number_format($sum_debit, 2) }}
+                </td>
+                <td align="right" style="padding: 0 10px; border-top: 1px solid black;">
+                    {{ number_format($sum_credit, 2) }}
                 </td>
             </tr>
+
         </table>
 
         {{-- Signatories --}}
-        <table style="position:relative; font-size:12px; margin-top:35mm;" width="100%">
+        <table style="position:relative; font-size:11px; margin-top:35mm;" width="100%">
             <tr>
                 <th colspan="2" style="text-align: left; width: 25%; border: none;">
                     Prepared by :
@@ -326,7 +300,7 @@
                 </td>
             </tr>
 
-            <tr style="font-style: italic; font-size: 10px; text-align: center;">
+            <tr style="font-style: italic; font-size: 11px; text-align: center;">
                 <td style="width: 23%; border-top:0.5px solid black;">
                     {{-- {{ $signatories['sign1'] ?? '' }} --}}
                     <br />

@@ -70,40 +70,41 @@
 
             @foreach ($body as $item)
                 <tr>
-                    <td width="43" class="cell-padding" style="text-align:center;">{{ $item['pcvnum'] }}</td>
+                    <td width="43" class="cell-padding" style="text-align:center;">
+                        {{ $item['pcvnum'] }}
+                    </td>
                     <td width="63" class="cell-padding" style="text-align:right;">
                         {{ number_format($item['pcvamt'], 2) }}</td>
-                    <td width="132" class="cell-padding" style="text-align:left;">{{ $item['payee'] }}</td>
-                    <td width="212" class="cell-padding" style="text-align:left;">{{ $item['particular'] }}</td>
+                    <td width="132" class="cell-padding" style="text-align:left;">
+                        {{ $item['payee'] }}
+                    </td>
+                    <td width="212" class="cell-padding" style="text-align:left;">
+                        {{ $item['particular'] }}
+                    </td>
                     <td width="102" class="cell-padding" style="text-align:left;">
                         @foreach ($item['acctcode'] as $acctcode)
                             {{ $acctcode }}<br>
-                            @php
-                                $counter++;
-                            @endphp
+                            @php $counter++; @endphp
                         @endforeach
                     </td>
                     <td width="60" class="cell-padding" style="text-align:right;">
                         @foreach ($item['debit'] as $debit)
                             {{ number_format($debit, 2) }}<br>
-                            @php
-                                $total_debit += $debit;
-                            @endphp
+
+                            @php $total_debit += $debit; @endphp
                         @endforeach
                     </td>
                     <td width="60" class="cell-padding" style="text-align:right;">
                         @foreach ($item['credit'] as $credit)
                             {{ number_format($credit, 2) }}<br>
-                            @php
-                                $total_credit += $credit;
-                            @endphp
+
+                            @php $total_credit += $credit; @endphp
                         @endforeach
                     </td>
                 </tr>
                 <tr>
-                    @php
-                        $counter++;
-                    @endphp
+                    @php $counter++; @endphp
+
                     <td colspan="4" style="text-align:right;"></td>
                     <td style="background-color: #eee;"><b> TOTAL</b></td>
                     <td style="text-align:right;background-color: #eee;" width="70" class="cell-padding">
@@ -115,9 +116,7 @@
                 </tr>
 
                 @if ($counter > 25)
-                    @php
-                        $counter = 0;
-                    @endphp
+                    @php $counter = 0; @endphp
 
                     @include('Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.components.rrf-cut', [
                         'header' => $header,
@@ -132,7 +131,7 @@
 
         <!-- Define header and footer blocks before your content -->
         <header>
-            <table style="font-size:12px; text-align:center; width: 100%;">
+            <table style="font-size:11px; text-align:center; width: 100%;">
                 <tr>
                     <td colspan="6">
                         <table style="font-size: 14px; width: 100%;">
@@ -140,7 +139,6 @@
                                 <div style="font-weight: bold; text-transform: uppercase;">
                                     REPLENISHMENT OF PETTY CASH FUND
                                 </div>
-                                <img src="{{ $logo }}" width="60" height="60" />
                                 <div style="text-transform: uppercase;">
                                     <b>{{ trim($header['branch_details']->BrLoc) }}</b><br />
                                     {{ trim($header['branch_details']->BrAddress) }}
@@ -156,8 +154,8 @@
                 </tr>
             </table>
 
-            <table border=1 style="position:relative; font-size:11px;">
-                <tr style="color:#000; font-size:12px; font-weight:800; text-align:center;">
+            <table border=1 style="position:relative; font-size:11px; margin-top:30px;">
+                <tr style="color:#000; font-size:11px; font-weight:800; text-align:center;">
                     <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
                     <td width="200" style="padding: 0 10px">ACCOUNT NAME</td>
                     <td width="50" style="padding: 0 10px">DEBIT</td>
@@ -167,7 +165,7 @@
         </header>
 
         {{-- SUMMARY --}}
-        <table border=1 style="position:relative; font-size:11px; top:90px;">
+        <table style="position:relative; font-size:11px; top:60px;">
             @php
                 $sum_debit = 0;
                 $sum_credit = 0;
@@ -192,10 +190,8 @@
                     </td>
                 </tr>
 
-                @if ($sum_counter > 25)
-                    @php
-                        $sum_counter = 0;
-                    @endphp
+                @if ($sum_counter > 20)
+                    @php $sum_counter = 0; @endphp
 
                     @include(
                         'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.components.rrf-sum-cut',
@@ -207,8 +203,8 @@
             <tr style="font-weight: bold; border-top: 1px solid black;">
                 <td></td>
                 <td>TOTAL</td>
-                <td align="right">{{ number_format($sum_debit, 2) }}</td>
-                <td align="right">{{ number_format($sum_credit, 2) }}</td>
+                <td align="right" style="padding: 0 10px">{{ number_format($sum_debit, 2) }}</td>
+                <td align="right" style="padding: 0 10px">{{ number_format($sum_credit, 2) }}</td>
             </tr>
 
             <tr>
@@ -219,7 +215,7 @@
         </table>
 
         {{-- SIGNATORIES --}}
-        <table style="position:relative; font-size:12px; margin-top:24mm;" width="100%">
+        <table style="position:relative; font-size:11px; margin-top:24mm;" width="100%">
             <tr>
                 <th colspan="2" style="text-align: left; width: 25%;">
                     Prepared by :
@@ -244,7 +240,7 @@
                 </td>
             </tr>
 
-            <tr style="font-style: italic; font-size: 10px; text-align: center;">
+            <tr style="font-style: italic; font-size: 11px; text-align: center;">
                 <td style="width: 23%; border-top:0.5px solid black;">
                     {{ $signatories['sign1'] ?? '' }}
                     <br />
@@ -263,7 +259,6 @@
             </tr>
 
         </table>
-
 
         @include('Finance.components.page-footer', ['footer_details' => (array) $header])
 
