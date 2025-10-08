@@ -69,6 +69,11 @@
             </style>
 
             @foreach ($body as $item)
+                @php
+                    $total_debit = 0;
+                    $total_credit = 0;
+                @endphp
+
                 <tr>
                     <td width="43" class="cell-padding" style="text-align:center;">
                         {{ $item['pcvnum'] }}
@@ -107,10 +112,10 @@
 
                     <td colspan="4" style="text-align:right;"></td>
                     <td style="background-color: #eee;"><b> TOTAL</b></td>
-                    <td style="text-align:right;background-color: #eee;" width="70" class="cell-padding">
+                    <td style="background-color: #eee;" align="right" width="70" class="cell-padding">
                         <b>{{ number_format($total_debit, 2) }}</b>
                     </td>
-                    <td style="text-align:right;background-color: #eee;" width="70" class="cell-padding">
+                    <td style="background-color: #eee;" align="right" width="70" class="cell-padding">
                         <b>{{ number_format($total_credit, 2) }}</b>
                     </td>
                 </tr>

@@ -120,7 +120,9 @@
                             <td width="118mm" align="left" style="padding-left:2mm;">
                                 {{ trim($data->particular) }}
                             </td>
-                            <td width="25mm" align="left">{{ $data->details[0]->acctcode }}</td>
+                            <td width="25mm" align="left">
+                                {{ $data->details[0]->acctcode }}
+                            </td>
                             <td width="25mm" align="right" style="padding-right:2mm;">
                                 {{ number_format(floatval($data->details[0]->total), 2) }}
                             </td>
@@ -236,10 +238,10 @@
                     <td width="80" style="padding: 0 10px" align="left">{{ $item['acctcode'] }}</td>
                     <td width="200" style="padding: 0 10px" align="left">{{ $item['acctname'] }}</td>
                     <td width="50" style="padding: 0 10px" align="right">
-                        {{ number_format($item['debit'], 2) }}
+                        {{ $item['debit'] != 0 ? number_format($item['debit'], 2) : '-' }}
                     </td>
                     <td width="50" style="padding: 0 10px" align="right">
-                        {{ number_format($item['credit'], 2) }}
+                        {{ $item['credit'] != 0 ? number_format($item['credit'], 2) : '-' }}
                     </td>
                 </tr>
 
@@ -265,10 +267,10 @@
                 <td></td>
                 <td align="right">TOTAL</td>
                 <td align="right" style="padding: 0 10px; border-top: 1px solid black;">
-                    {{ number_format($sum_debit, 2) }}
+                    {{ $sum_debit != 0 ? number_format($sum_debit, 2) : '-' }}
                 </td>
                 <td align="right" style="padding: 0 10px; border-top: 1px solid black;">
-                    {{ number_format($sum_credit, 2) }}
+                    {{ $sum_credit != 0 ? number_format($sum_credit, 2) : '-' }}
                 </td>
             </tr>
 
