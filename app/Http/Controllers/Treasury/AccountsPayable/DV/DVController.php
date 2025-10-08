@@ -542,16 +542,61 @@ class DVController extends Controller
             ->first();
 
         if (empty($head)) {
-            return response()->json(['message' => 'DV Head not found.'], 404);
+            return response()->json(['message' => 'DV not found.'], 404);
         }
 
         $head->dvdate = date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $head->dvdate)));
+        $head->duedate = date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $head->duedate)));
 
         $head['entries'] = DVBody::where('dvnumber', '=', $request->dvnumber)
             ->where('brcode', '=', $request->brcode)
             ->get();
 
+
         return response()->json($head, 200);
+    }
+
+    public function fetchDetailsFromExistingDV(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'dvnumber' => 'required',
+                'brcode' => 'required',
+                'empid' => 'required',
+            ],
+            [
+                'dvnumber.required' => 'DV Number is required.',
+                'brcode.required' => 'Branch Code is required.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $request['dvnumber'] = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
+
+        $head = DVHead::where('dvnumber', '=', $request->dvnumber)
+            ->where('brcode', '=', $request->brcode)
+            ->first();
+
+        if (empty($head)) {
+            return response()->json(['message' => 'DV not found.'], 404);
+        }
+
+        //get payees
+        $payees = DVChkVarious::where('brcode', $request->brcode)
+            ->where('dvnumber', $request->dvnumber)
+            ->get();
+
+        //get account detail
+        $account = DVDetail::where('brcode', $request->brcode)
+            ->where('dvnumber', $request->dvnumber)
+            ->get();
+
+        return response()->json(['payees' => $payees, 'account' => $account], 200);
     }
 
     //print dv
