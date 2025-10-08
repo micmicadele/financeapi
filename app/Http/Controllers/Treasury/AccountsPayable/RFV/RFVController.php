@@ -55,7 +55,7 @@ class RFVController extends Controller
             ->limit(200)
             ->get()
             ->map(function ($item) {
-                $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                $item->rfvdate = Carbon::parse($item->rfvdate)->format('Y-m-d');
                 return $item;
             });
     }
@@ -689,84 +689,109 @@ class RFVController extends Controller
 
     public function getCheckNumber(Request $request)
     {
-
-
         $bank = $request->bankName;
         $brCode = $request->brCode;
 
-        $checkBook = CheckBook::where('BankName', $bank)
-            // ->where('BrCode', $brCode)
-            ->where('ChkStat', 'C')
-            ->first();
-
-
-        $bankName = trim($checkBook->BankName);
-        $lastChkNum = trim($checkBook->LastChkNum);
-        $chkNumTo = trim($checkBook->ChkNumTo);
-        $chkNumFr = trim($checkBook->ChkNumFr);
-        $ChckNum = '';
-        $length = CheckBook::where('BankName', $bank)
-            ->where('ChkNumFr', $chkNumFr)
-            ->where('ChkStat', 'C')
+        $hasAvailable = CheckBook::where('BankName', $bank)
             ->where('BrCode', $brCode)
-            ->selectRaw('LEN(LastChkNum) as bilangin')
-            ->value('bilangin');
+            ->whereNotIn('ChkStat', ['D'])
+            ->where('Status', 0)
+            ->exists();
 
-        if (empty($lastChkNum)) {
-            $ChckNum = $chkNumFr;
-        } elseif ($lastChkNum < $chkNumTo) {
+        if (!$hasAvailable) {
+            return response()->json([
+                'message' => "Series of Check Numbers are all used under {$bank}"
+            ], );
+        }
 
-            $val = (int) $lastChkNum + 1;
-
-            $ChckNum = str_pad($val, $length, '0', STR_PAD_LEFT);
-        } elseif ($lastChkNum == $chkNumTo) {
-            $currentChk2 = CheckBook::where('BankName', $bank)
+        DB::beginTransaction();
+        try {
+            $currentChk = CheckBook::where('BankName', $bank)
                 ->where('BrCode', $brCode)
                 ->whereNotIn('ChkStat', ['D'])
+                ->where('Status', 0)
                 ->min('ChkNumFr');
 
-            if (!$currentChk2) {
-                return response()->json([
-                    'error' => "Series of Check Number are all used under {$bank}"
-                ], 400);
+            CheckBook::where('BankName', $bank)
+                ->where('ChkNumFr', $currentChk)
+                ->where('BrCode', $brCode)
+                ->update(['ChkStat' => 'C']);
+
+            $book = CheckBook::where('BankName', $bank)
+                ->where('ChkNumFr', $currentChk)
+                ->where('ChkStat', 'C')
+                ->where('BrCode', $brCode)
+                ->where('Status', 0)
+                ->first();
+
+            if (!$book) {
+                DB::rollBack();
+                return response()->json(['message' => 'No valid checkbook found.'], );
             }
 
-            $ChckNum = $currentChk2;
-        }
+            $bankName = trim($book->BankName);
+            $lastChkNum = trim($book->LastChkNum ?? '');
+            $chkNumFr = trim($book->ChkNumFr);
+            $chkNumTo = trim($book->ChkNumTo);
 
-        return response()->json([
-            'bankName' => $bankName,
-            'checkNum' => $ChckNum,
-        ]);
+            $length = strlen($book->LastChkNum ?? $chkNumFr);
+
+            if (empty($lastChkNum)) {
+                $ChckNum = $chkNumFr;
+            } elseif ($lastChkNum < $chkNumTo) {
+                $val = (int) $lastChkNum + 1;
+                $ChckNum = str_pad($val, $length, '0', STR_PAD_LEFT);
+            } elseif ($lastChkNum == $chkNumTo) {
+                $nextChk = CheckBook::where('BankName', $bank)
+                    ->where('BrCode', $brCode)
+                    ->whereNotIn('ChkStat', ['D'])
+                    ->where('Status', 0)
+                    ->min('ChkNumFr');
+
+                if (!$nextChk) {
+                    DB::rollBack();
+                    return response()->json([
+                        'message' => "Series of Check Numbers are all used under {$bank}"
+                    ], );
+                }
+
+                $ChckNum = $nextChk;
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'bankName' => $bankName,
+                'checkNum' => $ChckNum,
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
     }
+
     public function getCheckOptions(Request $request)
     {
-        $bankname = $request->bankName;
-        $brcode = $request->brcode;
-        $type = $request->type;
+        $bankName = $request->bankName;
+        $brCode = $request->brcode;
+        $type = strtoupper($request->type);
 
-        $checkNumber = TagCheck::select('ChkNum', 'TagId')
-            ->where('BankName', $bankname)
-            ->where('BrCode', $brcode);
-
+        $query = TagCheck::select('ChkNum')
+            ->where('BankName', $bankName)
+            ->where('BrCode', $brCode)
+            ->where('Cancelled', 0);
 
         if ($type === 'RELEASE') {
-            $checkNumber
-                ->where('TagId', '1')
-                ->where('Cancelled', 0)
-                ->where('releasetag', 0);
-
-        } else {
-            $checkNumber
-                ->where('TagId', '0')
-                ->where('Cancelled', 0);
-
+            $query->where('TagId', 1)->where('releasetag', 0);
+        } elseif ($type === 'CANCEL') {
+            // no extra filters
+        } elseif ($type === 'PRINT') {
+            $query->where('TagId', 0);
         }
-        return $checkNumber->orderBy('ChkNum')
-            ->pluck('ChkNum')
-            ->toArray();
 
+        return $query->orderBy('ChkNum')->pluck('ChkNum')->toArray();
     }
+
     public function cancelCheck(Request $request)
     {
 
@@ -786,14 +811,18 @@ class RFVController extends Controller
                 'CancelledBy' => $empid,
             ]);
 
-
-            $rfvNum = TagCheck::where('BankName', $bankName)
+            $tagCheck = TagCheck::where('BankName', $bankName)
                 ->where('ChkNum', $checkNumber)
-                ->where('BrCode', $brcode)
-                ->tap(fn($q) => $q->update(['Cancelled' => 1]))
-                ->value('rfvNum');
+                ->where('BrCode', $brcode);
 
+            $tagCheck->update(['Cancelled' => 1]);
+            $rfvNum = $tagCheck->value('rfvNum');
 
+            $rfvDetails = RFVHead::select('rfvnum', 'rfvdate', 'brcode')
+                ->where('rfvnum', $rfvNum)
+                ->where('brcode', $brcode)
+                ->where('chknumber', $checkNumber)
+                ->first();
             if ($rfvNum) {
                 RFVHead::where('rfvnum', $rfvNum)
                     ->where('BrCode', $brcode)
@@ -802,14 +831,13 @@ class RFVController extends Controller
                         'bankname' => '',
                         'posted' => 0,
                     ]);
-
                 JVHead::where('rfvnum', $rfvNum)
                     ->where('BrCode', $brcode)
                     ->update(['posted' => 0]);
             }
 
             DB::commit();
-            return response()->json(['message' => "Succesfully Canceled checknumber $checkNumber"]);
+            return response()->json(['message' => "Succesfully Canceled checknumber $checkNumber", 'rfvDetails' => $rfvDetails]);
 
         } catch (QueryException $e) {
             DB::connection('tfinance')->rollback();
@@ -855,9 +883,8 @@ class RFVController extends Controller
             ]);
 
         return response()->json([
-            'status' => 200,
             'message' => "Check #{$checkNumber} released successfully.",
-        ]);
+        ], 200);
 
     }
     public function printCheck(Request $request)
@@ -1091,7 +1118,7 @@ class RFVController extends Controller
         $hoacct = HoAcct::where('empid', $empid)->get(['brcode', 'brname']);
 
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
-            return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient')
+            return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'posted')
                 ->whereDate('rfvdate', $dateNow)
                 ->whereIn('brcode', $hoacct->pluck('brcode'))
                 ->orderBy('rfvdate', 'desc')
@@ -1099,13 +1126,13 @@ class RFVController extends Controller
                 ->limit(200)
                 ->get()
                 ->map(function ($item) use ($hoacct) {
-                    $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                    $item->rfvdate = Carbon::parse($item->rfvdate)->format('Y-m-d');
                     $item->brname = optional($hoacct->firstWhere('brcode', $item->brcode))->brname;
                     return $item;
                 });
         }
 
-        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient')
+        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient', 'posted')
             ->whereIn('brcode', $hoacct->pluck('brcode'));
 
         if (!empty($brCode)) {
@@ -1125,7 +1152,7 @@ class RFVController extends Controller
             ->orderBy('rfvnum', 'desc')
             ->get()
             ->map(function ($item) use ($hoacct) {
-                $item->rfvdate = \Carbon\Carbon::parse($item->rfvdate)->format('Y-m-d');
+                $item->rfvdate = Carbon::parse($item->rfvdate)->format('Y-m-d');
                 $item->brname = optional($hoacct->firstWhere('brcode', $item->brcode))->brname;
                 return $item;
             });

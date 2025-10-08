@@ -70,11 +70,11 @@
                                 <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF REVOLVING FUND VOUCHER</div>
                             </td>
                         </tr>
-                        <tr>
+                        <!-- <tr>
                             <td colspan=2>
                                 <img src="{{ $logo }}" width="auto" height="50" />
                             </td>
-                        </tr>
+                        </tr> -->
                         <tr>
                             <td style="width: 75%">
                                 <div style="text-transform: uppercase; font-weight: bold;">{{ trim($header->business_name) }}</div>
