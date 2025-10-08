@@ -3,13 +3,12 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\PCV;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\UsersController;
-use App\Models\CashAccounts;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
+use App\Models\Treasury\CashAccounts;
 use App\Models\Treasury\PCVRRF;
 use App\Models\Treasury\PCVBody;
 use App\Models\Treasury\PCVHead;
@@ -20,13 +19,11 @@ use Illuminate\Support\Facades\DB;
 
 class PCVController extends Controller
 {
-    private $libraries;
     private $pcvHelper;
     private $auth;
 
     public function __construct()
     {
-        $this->libraries = new LibrariesCtrl();
         $this->pcvHelper = new PCVHelperCtrl();
         $this->auth = new UsersController();
     }
@@ -252,7 +249,7 @@ class PCVController extends Controller
             ->first();
 
         if (!$pcv) {
-            return response()->json(['message' => 'PCV not found'], 404);
+            return response()->json(['message' => 'PCV not found']);
         }
 
         $pcv->particular =  trim($pcv->particular);
@@ -485,8 +482,8 @@ class PCVController extends Controller
     {
         set_time_limit(0);
 
-        $brcode = $request->brcode;
-        $pcvnum = $request->pcvnumber;
+        $brcode = $request->BrCode;
+        $pcvnum = $request->pcvNumber;
 
         $head = PCVHead::where('brcode', $brcode)
             ->where('pcvnum', $pcvnum)
@@ -496,7 +493,7 @@ class PCVController extends Controller
             return response()->json(['message' => 'PCV not found'], 400);
         }
 
-        $head->branch = $this->libraries->getBranchDetails(trim($brcode));
+        $head->branch = $this->pcvHelper->getBranchDetails(trim($brcode));
 
         $signatories = $this->pcvHelper->getSignatories($brcode, $pcvnum);
 
@@ -573,14 +570,13 @@ class PCVController extends Controller
             $pcvnumbers = $request->pcvnumbers;
             $temp_rrfnumber = (string) $request->temp_rrfnumber;
 
-            $rrf_row = PCVRRF::where('rrfnumber', $temp_rrfnumber)
-                ->where('brcode', $brcode)
+            $rrf_row = PCVRRF::where('brcode', $brcode)
+                ->where('rrfnumber', $temp_rrfnumber)
                 ->first();
 
             if (!$rrf_row) {
                 return response()->json(['message' => 'RRF number not found.'], 404);
             }
-
 
             $pcvnums = is_array($pcvnumbers) ? $pcvnumbers : explode(',', $pcvnumbers);
             $pcvfile = "rrfno_{$temp_rrfnumber}_{$brcode}.pdf";
@@ -589,7 +585,7 @@ class PCVController extends Controller
 
             $signatories = $this->pcvHelper->getRRFSignatories($brcode, $empid);
 
-            $branch_details = $this->libraries->getBranchDetails(trim($brcode));
+            $branch_details = $this->pcvHelper->getBranchDetails(trim($brcode));
             $head->rrfnum = $temp_rrfnumber;
             $head->company = $branch_details->Company;
             $head->branch = $branch_details;
@@ -708,7 +704,7 @@ class PCVController extends Controller
         $head = (object) [];
         $signatories = $this->pcvHelper->getRRFSignatories($brcode, $empid);
 
-        $branch_details = $this->libraries->getBranchDetails(trim($brcode));
+        $branch_details = $this->pcvHelper->getBranchDetails(trim($brcode));
         $head->rrfnum = $rrfnumber;
         $head->branch = $branch_details;
         $head->logo_size = $branch_details ? trim($branch_details->logo_size) : "";
@@ -840,13 +836,13 @@ class PCVController extends Controller
     // PCV_POST_HO.PHP --- POST
     public function postHeadOffice(Request $request)
     {
-        $brcode = $request->brcode;
+        $brcode = $request->BrCode;
         $encoded = (string) $request->EmpId . " [" . date('m/d/Y H:i') . "]";
 
         $empname = $this->pcvHelper->getEmployeeName((int) $request->EmpId)->empname ?? '';
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
 
-        $company = $branch_details->company ?? "";
+        $company = $branch_details->Company ?? "";
 
         if ($company == "MORTUARY") {
             $vpcode = "200 100";
@@ -958,7 +954,7 @@ class PCVController extends Controller
 
             DB::commit();
 
-            return response()->json(['message' => 'Successfully saved.', 'dvnumber' => $newdv]);
+            return response()->json(['message' => 'Successfully saved.', 'dvnumber' => $newdv], 200);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['error' => $e->getMessage()], 500);

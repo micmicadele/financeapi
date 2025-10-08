@@ -267,7 +267,7 @@ class PCVHelperCtrl extends Controller
         }
     }
 
-     public function getHOCOA()
+    public function getHOCOA()
     {
         $coa = LBCoa::selectRaw(
             "acctcode, acctname, CONCAT(acctcode, ' | ', acctname) as custom_value"
@@ -280,8 +280,12 @@ class PCVHelperCtrl extends Controller
         return response()->json($coa);
     }
 
-    public function getBranchDetails(string $br_code)
+    public function getBranchDetails(?string $br_code)
     {
+        if (!$br_code) {
+            return (object) ['Company' => '', 'BrLoc' => '', 'BrCode' => ''];
+        }
+
         return LBBranch::find($br_code);
     }
 

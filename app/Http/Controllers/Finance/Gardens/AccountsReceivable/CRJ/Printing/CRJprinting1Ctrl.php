@@ -31,7 +31,7 @@ class CRJPrinting1Ctrl extends Controller
     }
 
 
-    public function CRJPrint1($company_code, $brcode, $start_period, $end_period)
+    public function CRJPrinting1($company_code, $brcode, $start_period, $end_period)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
@@ -56,8 +56,8 @@ class CRJPrinting1Ctrl extends Controller
         $totaloutput = 0;
         $totaldiscount = 0;
 
-        $sql = "SELECT * FROM fin_tbl_crjhead WHERE (brcode = '$brcode') AND (uid IN (SELECT DISTINCT TOP (100) PERCENT fin_tbl_crjhead_1.uid
-            FROM fin_tbl_crjhead AS fin_tbl_crjhead_1 LEFT OUTER JOIN fin_tbl_areagpr ON fin_tbl_crjhead_1.areaid = fin_tbl_areagpr.areaid
+        $sql = "SELECT * FROM TFINANCE.dbo.fin_tbl_crjhead WHERE (brcode = '$brcode') AND (uid IN (SELECT DISTINCT TOP (100) PERCENT fin_tbl_crjhead_1.uid
+            FROM TFINANCE.dbo.fin_tbl_crjhead AS fin_tbl_crjhead_1 LEFT OUTER JOIN TFINANCE.dbo.fin_tbl_areagpr ON fin_tbl_crjhead_1.areaid = fin_tbl_areagpr.areaid
             WHERE (fin_tbl_areagpr.bookcode<>'$brcode') AND (fin_tbl_crjhead_1.brcode='$brcode') OR (fin_tbl_crjhead_1.brcode='$brcode') AND (fin_tbl_areagpr.expansion = 1)
             ORDER BY fin_tbl_crjhead_1.uid)) AND (ordate BETWEEN '$date1' AND '$date2') ORDER BY orsource, ornumber";
         $rs = DB::select($sql);
@@ -65,6 +65,8 @@ class CRJPrinting1Ctrl extends Controller
         if (!$rs) {
             return response()->json(['message' => 'No records found'], 400);
         }
+
+        return $rs;
 
         // Account Codes
         $rscoa = CRJSundries::leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')

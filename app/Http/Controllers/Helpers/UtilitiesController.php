@@ -114,12 +114,13 @@ class UtilitiesController extends Controller
 
     public function convertNumberToCurrency($num)
     {
-        $wholenum = "";
+        $wholenum = null;
 
         // -- This allows function to convert also decimal point
         if (str_contains($num, '.')) {
             $split = explode(".", $num);
-            $wholenum = NumberToWords::transformNumber('en', $split[0]) . ' pesos and ' . NumberToWords::transformNumber('en', $split[1]) . ' centavos';
+            $centavos = $split[1] == 0 ? "." : ' and ' . NumberToWords::transformNumber('en', $split[1]) . ' centavos.';
+            $wholenum = NumberToWords::transformNumber('en', $split[0]) . ' pesos' . $centavos;
         }
 
         return $wholenum ?? NumberToWords::transformNumber('en', $num) . ' pesos';

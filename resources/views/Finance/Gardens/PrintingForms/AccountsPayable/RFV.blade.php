@@ -115,23 +115,27 @@
     @foreach ($chunks as $pageIndex => $pageRows)
         <div>
             @for ($i = 0; $i < 2; $i++)
-                <table class="no-border" style="width: 100%;">
+                <table style="font-size: 12px; width: 100%">
                     <tr>
-                        <!-- Left Side -->
-                        <td style="text-align: left; vertical-align: top; width: 70%;">
-                             <div style="font-weight: bold; text-transform: uppercase;">REVOLVING FUND VOUCHER</div>
-                            <img src="{{ $logo }}" width="auto" height="50" />
-                            <div style="text-transform: uppercase; font-weight: bold">{{ trim($header->business_name) }}</div>
-                              <div style="text-transform: uppercase;">{{ trim($header->branch_address) }}</div>
+                        <td colspan=2>
+                            <div style="font-weight: bold; text-transform: uppercase;">REVOLVING FUND VOUCHER</div>
                         </td>
-
-                        <!-- Right Side -->
-                        <td style="text-align: left; vertical-align: bottom; width: 30%;">
-                            <div style="font-weight: bold;">NO. {{ trim($header->rfv_number) }}</div>
+                    </tr>
+                    <tr>
+                        <td colspan=2>
+                            <img src="{{ $logo }}" width="auto" height="50" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="width: 75%">
+                            <div style="text-transform: uppercase; font-weight: bold;">{{ trim($header->business_name) }}</div>
+                            <div style="text-transform: uppercase;">{{ trim($header->branch_address) }}</div>
+                        </td>
+                        <td>
+                            <div><b> NO. {{ trim($header->rfv_number) }}</b></div>
                         </td>
                     </tr>
                 </table>
-
                 <table class="no-border" style="width: 100%;">
                     @foreach ($body as $rfv_head)
                         <tr class="rfv-head">

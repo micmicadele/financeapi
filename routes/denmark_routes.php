@@ -52,9 +52,9 @@ Route::group(
                         Route::get('/edit/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'edit']);
                         Route::get('/pcv-number/brcode-{BrCode}', [PCVController::class, 'create']);
                         Route::patch('/update/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'update']);
+                        Route::post('/pre-post1', [PCVController::class, 'prePost1']);
                         Route::post('/pre-print1', [PCVController::class, 'prePrint1']);
                         Route::post('/print-pcv', [PCVController::class, 'printPCV']);
-                        Route::post('/pre-post1', [PCVController::class, 'prePost1']);
                         Route::post('/print-ho', [PCVController::class, 'printHeadOffice']);
                         Route::post('/print-2', [PCVController::class, 'print2']);
                         Route::post('/print-3', [PCVController::class, 'print3']);
