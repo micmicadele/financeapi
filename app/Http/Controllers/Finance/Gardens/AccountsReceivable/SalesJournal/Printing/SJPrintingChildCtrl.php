@@ -90,7 +90,7 @@ class SJPrintingChildCtrl extends Controller
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete');
         // return $arrnolots;
 
-        return $this->SJEntry($details, $branch_code, 2, $arrsj, $arrjvent, $trivtypes, $sjentry, $final_array);
+        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrjvent, $trivtypes, $sjentry, $final_array);
         // return $arrjvent;
         $this->JVEntry($details, $branch_code, 2, $arrsj, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
 
@@ -1036,7 +1036,7 @@ class SJPrintingChildCtrl extends Controller
                             $appraisal += round(floatval($lot_transaction_type->appraisal), 2);
                             //change remarks
                             $base_array->contract_date = '';
-                            $base_array->contract_number = $previous_contract_number;
+                            // $base_array->contract_number = $previous_contract_number;
                             $base_array->no_of_lots = $previous_lots;
                             $base_array->lot_price = $appraisal;
                             $base_array->remarks = $transaction_type;

@@ -508,7 +508,7 @@ class SJPrintingEpiMotherCtrl extends Controller
                                 $appraisal += round(floatval($lot_transaction_type->appraisal), 2);
                                 //change remarks
                                 $base_array->contract_date = '';
-                                $base_array->contract_number = $previous_contract_number;
+                                // $base_array->contract_number = $previous_contract_number;
                                 $base_array->no_of_lots = $previous_lots;
                                 $base_array->lot_price = $appraisal;
                                 $base_array->remarks = $transaction_type;
