@@ -1,6 +1,6 @@
   <!-- Define header and footer blocks before your content -->
   <header>
-      <table style="font-size:12px; text-align:center; width: 100%;">
+      <table style="font-size:11px; text-align:center; width: 100%;">
           <tr>
               <td colspan="6">
                   <table style="font-size: 14px; width: 100%;">
@@ -26,8 +26,8 @@
 
       <div style="position:absolute; width:100%; left:0mm; top:37mm; height:7mm; font-size:11px;">
 
-          <table border="1" style='border:1px solid black; font-size:12px; font-weight:600;'>
-              <tr style='color:#000; font-size:12px; font-weight:800; text-align:center;'>
+          <table border="1" style='border:1px solid black; font-size:11px; font-weight:600;'>
+              <tr style='color:#000; font-size:11px; font-weight:800; text-align:center;'>
                   <td width=50>PCV#</td>
                   <td width=70>AMOUNT</td>
                   <td width=140>PAYEE</td>

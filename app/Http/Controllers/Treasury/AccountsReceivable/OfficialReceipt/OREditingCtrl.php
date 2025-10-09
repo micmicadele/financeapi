@@ -41,7 +41,7 @@ class OREditingCtrl extends Controller
 
         $branchAccess = $this->fetchBranchAcces($EmpID);
 
-        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status', 'requests.Type')
+        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status', 'requests.Type', 'requests.Remarks')
             ->leftJoin('PIS.dbo.lbBranch', 'requests.BrCode', '=', 'PIS.dbo.lbBranch.BrCode')
             ->whereIn('requests.BrCode', $branchAccess)
             ->where('requests.Status', 0)
@@ -311,7 +311,7 @@ class OREditingCtrl extends Controller
                 ->insert([
                     'status' => 0,
                     'transaction_id' => $request->id,
-                    'notification_type' => 5,
+                    'notification_type' => 6,
                 ]);
 
             DB::connection($request->brcode)->commit();
@@ -440,7 +440,7 @@ class OREditingCtrl extends Controller
                     'CheckNumber' => $orDetails->CheckNumber,
                     'CheckDate' => $orDetails->CheckDate,
                     'BankName' => $orDetails->BankName,
-                    'RecAddress' =>     $orDetails->RecAddress,
+                    'RecAddress' => $orDetails->RecAddress,
                     'RefDoc' => $orDetails->RefDoc,
                     'RefDocName' => $orDetails->RefDocName,
                     'RefNumber' => $orDetails->RefNumber,
@@ -473,9 +473,37 @@ class OREditingCtrl extends Controller
                 ->where('tOrMast.OrNumber', $request->OrNumber)
                 ->where('tOrMast.BrCode', $request->BrCode)
                 ->update([
+                    'OrNumber' => $request->OrNumber,
+                    'BrCode' => $request->BrCode,
+                    'OrDate' => $request->OrDate,
+                    'CheckNumber' => $request->CheckNumber,
+                    'CheckDate' => $request->CheckDate,
+                    'BankName' => $request->BankName,
+                    'RecAddress' => $request->RecAddress,
+                    'RefDoc' => $request->RefDoc,
+                    'RefDocName' => $request->RefDocName,
+                    'RefNumber' => $request->RefNumber,
+                    'RecFromName' => $request->RecFromName,
+                    'RecFrom' => $request->RecFrom,
                     'Amount' => $request->Amount,
-                    'CARDAMOUNT' => $request->CARDAMOUNT,
+                    'VAT' => $request->VAT,
+                    'Posted' => $request->Posted,
+                    'Cancelled' => $request->Cancelled,
+                    'OrSource' => $request->OrSource,
+                    'Remarks' => $request->Remarks,
+                    'PrNumber' => $request->PrNumber,
+                    'PrDate' => $request->PrDate,
+                    'SoaNumber' => $request->SoaNumber,
+                    'Ordinal' => $request->Ordinal,
                     'ChkAmount' => $request->ChkAmount,
+                    'OrNoApplied' => $request->OrNoApplied,
+                    'DateApplied' => $request->DateApplied,
+                    'CARDAMOUNT' => $request->CARDAMOUNT,
+                    'TrDate'    => $request->TrDate,
+                    'Extracted' => $request->Extracted,
+                    'paidfor' => $request->paidfor,
+                    'paidforaddress' => $request->paidforaddress,
+                    'notes' => $request->notes,
                 ]);
 
             $oldEntries = DB::connection($request->BrCode)
@@ -495,8 +523,8 @@ class OREditingCtrl extends Controller
                         'BrCode' => $entry->BrCode,
                         'GLCode' => $entry->GLCode,
                         'GLName' => $entry->GLName,
-                        'Debit' => $entry->Debit,
-                        'Credit' => $entry->Credit,
+                        'Debit' => $entry->Debit ?? 0,
+                        'Credit' => $entry->Credit ?? 0,
                         'OrSource' => $entry->OrSource,
                     ]);
             }
@@ -518,8 +546,8 @@ class OREditingCtrl extends Controller
                         'BrCode' => $request->BrCode,
                         'GLCode' => $entry['acctcode'],
                         'GLName' => $entry['acctname'],
-                        'Debit' => $entry['debit'],
-                        'Credit' => $entry['credit'],
+                        'Debit' => $entry['debit'] ?? 0,
+                        'Credit' => $entry['credit'] ?? 0,
                         'OrSource' => $orDetails->OrSource,
                     ]);
             }
@@ -543,7 +571,7 @@ class OREditingCtrl extends Controller
                 ->insert([
                     'status' => 0,
                     'transaction_id' => $request->id,
-                    'notification_type' => 6,
+                    'notification_type' => 5,
                 ]);
 
             DB::connection($request->BrCode)->commit();
