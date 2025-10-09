@@ -523,8 +523,8 @@ class OREditingCtrl extends Controller
                         'BrCode' => $entry->BrCode,
                         'GLCode' => $entry->GLCode,
                         'GLName' => $entry->GLName,
-                        'Debit' => $entry->Debit,
-                        'Credit' => $entry->Credit,
+                        'Debit' => $entry->Debit ?? 0,
+                        'Credit' => $entry->Credit ?? 0,
                         'OrSource' => $entry->OrSource,
                     ]);
             }
@@ -546,8 +546,8 @@ class OREditingCtrl extends Controller
                         'BrCode' => $request->BrCode,
                         'GLCode' => $entry['acctcode'],
                         'GLName' => $entry['acctname'],
-                        'Debit' => $entry['debit'],
-                        'Credit' => $entry['credit'],
+                        'Debit' => $entry['debit'] ?? 0,
+                        'Credit' => $entry['credit'] ?? 0,
                         'OrSource' => $orDetails->OrSource,
                     ]);
             }
