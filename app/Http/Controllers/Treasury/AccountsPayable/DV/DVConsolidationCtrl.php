@@ -221,7 +221,7 @@ class DVConsolidationCtrl extends Controller
     private function fetchConsolidated13th($details)
     {   //set account name
         $groupings = [];
-
+ 
         foreach ($groupings as &$group) {
             $acct = LBCoa::select('acctname')
                 ->where('acctcode', (string) $group['acctcode'])
