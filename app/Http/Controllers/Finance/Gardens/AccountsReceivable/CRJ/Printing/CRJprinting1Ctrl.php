@@ -526,6 +526,7 @@ class CRJPrinting1Ctrl extends Controller
                 $orsource_data[$dis_source . '^' . $dis_srcname]['orsource'] = $orsourcee;
                 $orsource_data[$dis_source . '^' . $dis_srcname]['accounts'] = $accounts;
                 $orsource_data[$dis_source . '^' . $dis_srcname]['lots'] = $lots;
+                //
                 $orsource_data[$dis_source . '^' . $dis_srcname]['plan_plus'] = $plan_plus;
                 $orsource_data[$dis_source . '^' . $dis_srcname]['discount'] = $discount;
             }
