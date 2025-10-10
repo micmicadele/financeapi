@@ -35,7 +35,7 @@ class DateHelperCtrl extends Controller
 
     public function getDateFormats($date)
     {
-        $parse_date = Carbon::parse($date);
+        $parse_date = Carbon::parse($this->fixDateFormat($date));
 
         return response()->json((object)  [
             "month" => (clone $parse_date)->format("m"),
@@ -58,16 +58,16 @@ class DateHelperCtrl extends Controller
 
     public function getDates($from, $to)
     {
-        $date_from = Carbon::parse($from)->format("m/d/Y");
-        $date_to = Carbon::parse($to)->format("m/d/Y");
-        $nextmonth = Carbon::parse($to)->addDay()->format("m/d/Y");
-        $nextmonth1 = Carbon::parse($to)->addDay()->format("m/t/Y");
-        $last_month = Carbon::parse($from)->subMonth()->format("m/d/Y");
-        $curr_month = Carbon::parse($from)->format("n");
-        $curr_year = Carbon::parse($from)->format("Y");
-        $prev_year = Carbon::parse($from)->subYear()->format("Y");
-        $bookdate = Carbon::parse($from)->format("m/t/Y");
-        $yearmonth = Carbon::parse($from)->format("Y-m");
+        $date_from = Carbon::parse($this->fixDateFormat($from))->format("m/d/Y");
+        $date_to = Carbon::parse($this->fixDateFormat($to))->format("m/d/Y");
+        $nextmonth = Carbon::parse($this->fixDateFormat($to))->addDay()->format("m/d/Y");
+        $nextmonth1 = Carbon::parse($this->fixDateFormat($to))->addDay()->format("m/t/Y");
+        $last_month = Carbon::parse($this->fixDateFormat($from))->subMonth()->format("m/d/Y");
+        $curr_month = Carbon::parse($this->fixDateFormat($from))->format("n");
+        $curr_year = Carbon::parse($this->fixDateFormat($from))->format("Y");
+        $prev_year = Carbon::parse($this->fixDateFormat($from))->subYear()->format("Y");
+        $bookdate = Carbon::parse($this->fixDateFormat($from))->format("m/t/Y");
+        $yearmonth = Carbon::parse($this->fixDateFormat($from))->format("Y-m");
 
         return ["date_from" => $date_from, "date_to" => $date_to, "last_month" => $last_month, "nextmonth" => $nextmonth, "nextmonth1" => $nextmonth1, "curr_month" => $curr_month, "curr_year" => $curr_year, "prev_year" => $prev_year, "bookdate" => $bookdate, "yearmonth" => $yearmonth];
     }
