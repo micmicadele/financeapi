@@ -588,7 +588,7 @@ class SJPrintingEpiChildCtrl extends Controller
                                 $apprinc += round(floatval($lot_transaction_type->appraisal), 2);
                                 //change remarks
                                 $base_array->contract_date = '';
-                                $base_array->contract_number = $previous_contract_number;
+                                // $base_array->contract_number = $previous_contract_number;
                                 $base_array->no_of_lots = $previous_lots;
                                 $base_array->lot_price = $apprinc;
                                 $base_array->remarks = $transaction_type;
@@ -652,10 +652,15 @@ class SJPrintingEpiChildCtrl extends Controller
                             $arrnolots[] = ["areaid" => $area_id, "nolots" => $inst_area_lot, "type" => strtolower($array_key), "devcost" => $devcost];
                         }
                     }
+                    if (isset($final_array['LOT'][$array_key][$br_name][$area_name])) {
+                        usort($final_array['LOT'][$array_key][$br_name][$area_name], function ($a, $b) {
+                            return strcmp($a->contract_number, $b->contract_number);
+                        });
+                    }
                 }
-                if ($array_key != "COMPLETE") {
-                    $arrentry[] = ["contrec" => $inst_total_contrec, "docfee" => $inst_total_docfee, "pcf" => $inst_total_pcf, "sales" => $inst_total_sales, "type" => strtolower($array_key), "payfor" => "crypt", "triv" => "", "misc" => $inst_total_misc];
-                }
+            }
+            if ($array_key != "COMPLETE") {
+                $arrentry[] = ["contrec" => $inst_total_contrec, "docfee" => $inst_total_docfee, "pcf" => $inst_total_pcf, "sales" => $inst_total_sales, "type" => strtolower($array_key), "payfor" => "crypt", "triv" => "", "misc" => $inst_total_misc];
             }
         }
     }
@@ -693,6 +698,7 @@ class SJPrintingEpiChildCtrl extends Controller
         $lot_details = SalesJournalLot::select('transtype', 'appraisal')
             ->where('headuid', $head_uid)
             ->where(DB::raw('CAST(areaid AS INT)'), '=', $area_id)
+            ->orderBy('areaname')
             ->first();
 
         return $lot_details;
@@ -758,16 +764,19 @@ class SJPrintingEpiChildCtrl extends Controller
 
             $sj_lot = SalesJournalLot::whereIn('headuid', $sj_head)
                 ->where('saletype', $sale_type)
+                ->orderBy('areaname')
                 ->first();
         } else {
             ///Complete
             $sj_head = SalesJournalHead::where('brcode', $branch_code)
                 ->whereBetween('contdate', [$details->date1, $details->date2])
                 ->where('epi', 1)
+                ->orderBy('contno')
                 ->pluck('uid')
                 ->toArray();
 
             $sj_lot = SalesJournalLot::whereIn('headuid', $sj_head)
+                ->orderBy('areaname')
                 ->first();
         }
         return $sj_lot;
