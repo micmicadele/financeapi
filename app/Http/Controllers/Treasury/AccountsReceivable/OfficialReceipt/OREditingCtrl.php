@@ -192,6 +192,7 @@ class OREditingCtrl extends Controller
                 ->table('tOrMast')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode)
+                ->orderBy('UniqueId', 'desc')
                 ->first();
 
             if (empty($orDetails)) {
