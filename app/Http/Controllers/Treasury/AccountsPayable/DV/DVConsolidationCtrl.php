@@ -174,7 +174,7 @@ class DVConsolidationCtrl extends Controller
     private function fetchConsolidated($details)
     {
         switch ($details->subtype) {
-            case 'payroll':
+            case 'salaries':
                 return $this->fetchConsolidatedPayroll($details);
             case '13th':
                 return $this->fetchConsolidated13th($details);
@@ -221,7 +221,7 @@ class DVConsolidationCtrl extends Controller
     private function fetchConsolidated13th($details)
     {   //set account name
         $groupings = [];
- 
+
         foreach ($groupings as &$group) {
             $acct = LBCoa::select('acctname')
                 ->where('acctcode', (string) $group['acctcode'])
