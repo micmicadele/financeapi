@@ -497,7 +497,7 @@ class PCVController extends Controller
 
         $signatories = $this->pcvHelper->getSignatories($brcode, $pcvnum);
 
-        $pcvDetails = PCVBody::selectRaw("(debit) As debit, (credit) As credit, acctcode, acctname, atc_code")
+        $pcvDetails = PCVBody::selectRaw("debit, credit, acctcode, acctname, atc_code")
             ->where('pcvnum', $pcvnum)
             ->where('brcode', $brcode)
             ->get();
@@ -688,151 +688,6 @@ class PCVController extends Controller
         }
     }
 
-    // OLD PRE PRINT
-    public function prePrint12($brcode, $empid, $pcvnumbers)
-    {
-        set_time_limit(0);
-
-        $rrfnumber = PCVRRF::where('rrfnumber', 'LIKE',   $empid . '%')
-            ->where('brcode', $brcode)
-            ->orderBy('rrfnumber', 'DESC')
-            ->first()->rrfnumber;
-
-        $pcvnums = is_array($pcvnumbers) ? $pcvnumbers : explode(',', $pcvnumbers);
-        $pcvfile = "rrfno_" . $rrfnumber . "_" . $brcode . ".pdf";
-
-        $head = (object) [];
-        $signatories = $this->pcvHelper->getRRFSignatories($brcode, $empid);
-
-        $branch_details = $this->pcvHelper->getBranchDetails(trim($brcode));
-        $head->rrfnum = $rrfnumber;
-        $head->branch = $branch_details;
-        $head->logo_size = $branch_details ? trim($branch_details->logo_size) : "";
-        $mydb = $branch_details ? strtoupper(trim($branch_details->mydb)) : "";
-
-        $acctcodes = PCVHead::select('acctcode')
-            ->leftJoin('tpcvbody', function ($join) {
-                $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
-                    ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
-            })
-            ->where('tpcvhead.posted', 0)
-            ->where('tpcvhead.cancelled', 0)
-            ->where('tpcvhead.brcode', $brcode)
-            ->whereIn('tpcvhead.pcvnum', $pcvnums)
-            ->whereNotIn('acctcode', function ($query) use ($mydb) {
-                $query->select('acctcode')->from("$mydb.dbo.lbcashaccts");
-            })
-            ->distinct()
-            ->get();
-
-        $mytable = array(array());
-
-        //-- Table header
-        $mytable[0][0] = "PCV No.";
-        $mytable[0][1] = "AMOUNT";
-        $mytable[0][2] = "PAYEE";
-        $mytable[0][3] = "PARTICULARS";
-        //-- Column total
-        $mytable[1000][0] = "TOTAL";
-        $cols = 3;
-        foreach ($acctcodes as $data) {
-            $cols += 1;
-            $acctcode = trim($data->acctcode);
-            $mytable[0][$cols] = $acctcode;
-            $mytable[1000][$cols] = "";
-        }
-
-        //-- Table body
-        $rows = 0;
-        $pcvtotal = 0;
-        for ($i = 0; $i < count($pcvnums); $i++) {
-            if ($pcvnums[$i] != "") {
-                $rows += 1;
-                $pcvnum = intval($pcvnums[$i]);
-
-                $pcv_head = PCVHead::leftJoin('tpcvbody', function ($join) {
-                    $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
-                        ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
-                })
-                    ->where('tpcvhead.brcode', $brcode)
-                    ->where('tpcvhead.pcvnum', $pcvnum)
-                    ->get();
-
-                if (!empty($pcv_head)) {
-                    $pcvamt = round(floatval($pcv_head[0]->pcvamount), 2);
-                    $payee1 = explode("|", trim($pcv_head[0]->payee));
-                    $payee = $payee1[0];
-                    $particular = trim($pcv_head[0]->particular);
-
-                    $posbracket = stripos($payee, "[");
-                    if ($posbracket > 0) {
-                        $payee = substr($payee, 0, $posbracket);
-                    }
-
-                    // Initialize array
-                    for ($j = 0; $j <= $cols; $j++) {
-                        $mytable[$rows][$j] = "";
-                    }
-
-                    foreach ($pcv_head as $data) {
-                        $acctcode = trim($data->acctcode);
-                        $amount = round(floatval($data->debit), 2) +
-                            round(floatval($data->credit), 2);
-                        $acctkey = array_search($acctcode, $mytable[0]);
-
-                        $oldval = round(floatval(str_replace(",", "", $mytable[$rows][$acctkey])), 2);
-                        $mytable[$rows][$acctkey] = floatval($amount + $oldval, 2);
-                        $mytable[1000][$acctkey] = round(floatval($mytable[1000][$acctkey]), 2) + $amount;
-                    }
-
-                    $pcvtotal += $pcvamt;
-                    $mytable[1000][3] = '';
-                    $mytable[1000][2] = '';
-                    $mytable[1000][1] = $pcvtotal;
-                    $mytable[1000][0] = "TOTAL";
-                    $mytable[$rows][0] = $pcvnum;
-                    $mytable[$rows][1] = floatval($pcvamt, 2);
-                    $mytable[$rows][2] = $payee;
-                    $mytable[$rows][3] = $particular;
-                }
-            }
-        }
-
-        // SUMMARY
-        $sumbody = [];
-
-        foreach ($acctcodes as $accounts) {
-            $acctcode = trim($accounts['acctcode']);
-
-            $tCashAcct = DB::table('TFINANCE.dbo.tCashAccts')
-                ->where('acctcode', $acctcode)
-                ->where('brcode', $brcode)
-                ->first();
-            if (empty($tCashAcct)) {
-                $acctname = DB::table("$mydb.dbo.lbCoA")
-                    ->where('acctcode', $acctcode)
-                    ->value('acctname');
-                $acctname = !$acctname ? "NOT DEFINED" : trim($acctname);
-
-                $this->pcvHelper->getPCVBodyTotal('pcv', $brcode, $pcvnums, $acctcode, $acctname, $sumbody);
-            }
-        }
-
-        $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pre-post1',
-            [
-                'header' => $head,
-                'mytable' => $mytable,
-                'cols' => $cols,
-                'sumbody' => $sumbody,
-                'signatories' => $signatories,
-                'norows' => count($acctcodes) < 10 ? 10 : count($acctcodes)
-            ]
-        )->setPaper('letter', 'landscape');
-
-        return $pdf->stream($pcvfile);
-    }
-
     // PCV_POST_HO.PHP --- POST
     public function postHeadOffice(Request $request)
     {
@@ -993,7 +848,7 @@ class PCVController extends Controller
 
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
 
-        $company = $branch_details->company ?? "";
+        $company = $branch_details->Company ?? "";
 
         if ($company == "MORTUARY") {
             $vpcode = "200 100";
@@ -1008,6 +863,7 @@ class PCVController extends Controller
         $signatories = [];
 
         $this->pcvHelper->getRRFDetails($brcode, $temp_rrfnumber, $signatories);
+        $mydb = $branch_details ? strtoupper(trim($branch_details->mydb)) : "";
 
         $pcvfile = "rrfno_" . $new_rrf . "_" . $brcode . ".pdf";
 
@@ -1017,9 +873,6 @@ class PCVController extends Controller
             ->orderBy('pcvdate')
             ->pluck('pcvnum');
 
-
-        $disbody = [];
-        $sumbody = [];
 
         if (count($pcv_details) > 0) {
             $rows = 0;
@@ -1048,7 +901,7 @@ class PCVController extends Controller
 
                 $pcvtotal += $pcvamt;
 
-                $sum_pcvbody = PCVBody::select(
+                $pcv_details->details = PCVBody::select(
                     'acctcode',
                     DB::raw('SUM(debit) as dr'),
                     DB::raw('SUM(credit) as cr')
@@ -1062,63 +915,45 @@ class PCVController extends Controller
                 $arr_debit = [];
                 $arr_credit = [];
 
-                if (!empty($sum_pcvbody)) {
+                if (!empty($pcv_details->details)) {
                     $sub_debit = 0;
                     $sub_credit = 0;
 
-                    foreach ($sum_pcvbody as $data) {
-                        $acctcode = trim($data->acctcode);
-                        $debit = round(floatval($data->dr), 2);
-                        $credit = round(floatval($data->cr), 2);
-                        $sub_debit += $debit;
-                        $sub_credit += $credit;
+                    foreach ($pcv_details->details as $codes) {
+                        $acctcode = trim($codes->acctcode);
 
-                        $debit = $debit > 0 ? floatval($debit) : 0;
-                        $credit = $credit > 0 ? floatval($credit) : 0;
-
-                        array_push($arr_acctcode,  $acctcode ?? "");
-                        array_push($arr_debit,  $debit ?? 0);
-                        array_push($arr_credit,  $credit ?? 0);
+                        $account_codes[$codes->acctcode][] = (object) [
+                            'credit' => $codes->credit,
+                            'debit' => $codes->debit,
+                        ];
                     }
-                }
 
-                $disbody[] = [
-                    'pcvnum' => $pcvnum,
-                    'pcvamt' => $pcvamt,
-                    'particular' => $particular,
-                    'payee' => $payee,
-                    'acctcode' => $arr_acctcode,
-                    'debit' => $arr_debit,
-                    'credit' => $arr_credit,
-                ];
+                    $body[] = $pcv_details;
+                }
             }
+
+            $sumbody = [];
         }
 
         // SUMMARY
-        $sumrowcnt = 0;
         $totaldebit = 0;
         $totalcredit = 0;
-        $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $temp_rrfnumber, 1);
 
-        if (count($acctcodes) > 0) {
-            $sumrowcnt = 0;
+        foreach ($account_codes as $key => $data) {
+            $acctcode = trim($key);
 
-            foreach ($acctcodes as $acctcode) {
-                $acctcode = trim($acctcode);
+            $tCashAcct = DB::table('TFINANCE.dbo.tCashAccts')
+                ->where('acctcode', $acctcode)
+                ->where('brcode', $brcode)
+                ->first();
 
-                $cash_accounts = DB::table('TFINANCE.dbo.tCashAccts')
+            if (empty($tCashAcct)) {
+                $acctname = DB::table("$mydb.dbo.lbCoA")
                     ->where('acctcode', $acctcode)
-                    ->where('brcode', $brcode)
-                    ->get();
+                    ->value('acctname');
+                $acctname = !$acctname ? "NOT DEFINED" : trim($acctname);
 
-                if (count($cash_accounts) <= 0) {
-                    $account = PCVBody::where('acctcode', $acctcode)
-                        ->orderBy('pcvnum', 'desc')
-                        ->first();
-                    $acctname = !$account ? "" : trim($account->acctname);
-
-                    $this->pcvHelper->getPCVBodyTotal('rrf', $brcode, $temp_rrfnumber, $acctcode, $acctname, $sumbody, $totaldebit, $totalcredit);
-                }
+                $this->pcvHelper->getPCVBodyTotal('rrf', $brcode, $new_rrf, $acctcode, $acctname, $sumbody);
             }
 
             $cash1 = $totaldebit - $totalcredit;
@@ -1133,12 +968,13 @@ class PCVController extends Controller
             ]);
         }
 
-        $header = [
+        $header = (object) [
             'dvnumber' => $dvnumber,
             'draft' => '',
+            'company' => $company,
             'print_name' => 'REPLENISHMENT OF PETTY CASH FUND',
             'covered_period' => '',
-            'branch_details' => $branch_details,
+            'branch' => $branch_details,
             'rrfnum' => $new_rrf,
             'period_covered' => date('F d, Y'),
             'type' => 'DV No. ' . $dvnumber
@@ -1146,7 +982,12 @@ class PCVController extends Controller
 
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
-            ['header' => $header, 'body' => $disbody, 'summary' => $sumbody, 'signatories' => $signatories]
+            [
+                'header' => $header,
+                'body' => $body,
+                'final' => $sumbody,
+                'signatories' => $signatories
+            ]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream($pcvfile);
