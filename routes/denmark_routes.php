@@ -25,7 +25,6 @@ Route::group(
             ['prefix' => '/petty-cash-voucher'],
             function () {
                 Route::get('/', [PCVController::class, 'index']);
-                Route::get('/brcode-{brcode}/month-{month}/year-{year}', [PCVController::class, 'pcvByBranchMonthYear']);
                 Route::post('/filter-dashboard', [PCVController::class, 'filterDashboard']);
 
                 // utilities

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="UTF-8">
-<title>RRF</title>
+<title>PREVIEW RRF</title>
 
 <head>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
@@ -87,7 +87,7 @@
                     </td>
                 </tr>
 
-                {{-- @include('Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.components.pcv-header') --}}
+                @include('Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.components.pcv-header')
 
                 @php
                     $row_count = 0;
@@ -180,7 +180,7 @@
 
         </div>
 
-        @include('Finance.components.page-footer', ['footer_details' => (array) $header])
+        {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
 
         {{-- Summary Page --}}
         <div style="page-break-after: always;"></div>
