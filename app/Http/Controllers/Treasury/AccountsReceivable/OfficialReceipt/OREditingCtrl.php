@@ -140,18 +140,37 @@ class OREditingCtrl extends Controller
             return response()->json(['message' => $validation->errors()->first()], 422);
         }
 
-        //check if can connect to branch
-        try {
-            DB::connection($request->brcode)->getPdo();
-        } catch (\Exception $e) {
-            Log::error('Primary connection failed: ' . $e->getMessage());
-            return response()->json(['message' => 'Cannot connect to branch database.'], 404);
-        }
+        // //check if can connect to branch
+        // try {
+        //     DB::connection($request->brcode)->getPdo();
+        // } catch (\Exception $e) {
+        //     Log::error('Primary connection failed: ' . $e->getMessage());
+        //     return response()->json(['message' => 'Cannot connect to branch database.'], 404);
+        // }
 
-        $accounts = DB::connection($request->brcode)
-            ->table('lbChartOfAccts')
-            ->select(DB::Raw('RTRIM(cde) as acctcode'), DB::raw('RTRIM(nme) as acctname'), DB::raw("RTRIM(cde) + ' - ' + RTRIM(nme) as custom_value"))
+        $accounts = DB::connection('tfinance')
+            ->table('lbCoa')
+            ->select(DB::Raw('RTRIM(acctcode) as acctcode'), DB::raw('RTRIM(acctname) as acctname'), DB::raw("RTRIM(acctcode) + ' - ' + RTRIM(acctname) as custom_value"))
             ->get();
+
+        //push other codes
+        //         100 200
+        // DOWN PAYMENT
+        // FULL PAYMENT
+        // INSTALLMENT PAYMENT
+        // TOTAL PRICE [AT NEED]
+        // TOTAL PRICE [SPOT CASH]
+        $otherAccts = [
+            ['acctcode' => '100 200', 'acctname' => 'DOWN PAYMENT', 'custom_value' => '100 200 - DOWN PAYMENT'],
+            ['acctcode' => '100 200', 'acctname' => 'FULL PAYMENT', 'custom_value' => '100 200 - FULL PAYMENT'],
+            ['acctcode' => '100 200', 'acctname' => 'INSTALLMENT PAYMENT', 'custom_value' => '100 200 - INSTALLMENT PAYMENT'],
+            ['acctcode' => '100 200', 'acctname' => 'TOTAL PRICE [AT NEED]', 'custom_value' => '100 200 - TOTAL PRICE [AT NEED]'],
+            ['acctcode' => '100 200', 'acctname' => 'TOTAL PRICE [SPOT CASH]', 'custom_value' => '100 200 - TOTAL PRICE [SPOT CASH]'],
+        ];
+
+        foreach ($otherAccts as $acct) {
+            $accounts->push((object)$acct);
+        }
 
         return response()->json($accounts);
     }
@@ -195,15 +214,15 @@ class OREditingCtrl extends Controller
                 ->first();
 
             if (empty($orDetails)) {
-                return response()->json(['message' => 'OR Number not found in the specified branch.']);
+                return response()->json(['message' => 'OR Number not found in the specified branch.'], 404);
             }
 
             if ($orDetails->Cancelled == 1) {
-                return response()->json(['message' => 'This OR has been cancelled. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been cancelled. Editing is not allowed.'], 422);
             }
 
             if ($orDetails->Posted == 1) {
-                return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been posted. Editing is not allowed.'], 422);
             }
 
             $entries = DB::connection($request->brcode)
@@ -214,10 +233,41 @@ class OREditingCtrl extends Controller
                 ->where('tOrDetail.BrCode', $request->brcode)
                 ->get();
 
+
+            foreach ($entries as $acct) {
+                //check if cash acct
+                $isNotChangeable = 0;
+
+                $cashAcct = DB::connection($request->brcode)
+                    ->table('tCashAccounts')
+                    ->select('AcctCode')
+                    ->where('AcctCode', $acct->acctcode)
+                    ->where('BrCode', $request->brcode)
+                    ->first();
+
+                if (!empty($cashAcct)) {
+                    $isNotChangeable = 1;
+                } else {
+                    //advances
+                    $advancesAcct = DB::connection($request->brcode)
+                        ->table('lbAdvancesAccounts')
+                        ->select('AcctCode')
+                        ->where('AcctCode', $acct->acctcode)
+                        ->where('brcode', $request->brcode)
+                        ->first();
+
+                    if (!empty($advancesAcct)) {
+                        $isNotChangeable = 1;
+                    }
+                }
+
+                $acct->isNotChangeable = $isNotChangeable;
+            }
+
             return response()->json(['head' => $orDetails, 'entries' => $entries]);
         } catch (\Exception $e) {
             Log::error('Error fetching OR details: ' . $e->getMessage());
-            return response()->json(['message' => 'Error fetching OR details.']);
+            return response()->json(['message' => 'Error fetching OR details.', 'error' => $e->getMessage()], 400);
         }
     }
 
