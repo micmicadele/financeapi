@@ -1017,7 +1017,6 @@ class PCVController extends Controller
             ->orderBy('pcvdate')
             ->pluck('pcvnum');
 
-
         $disbody = [];
         $sumbody = [];
 

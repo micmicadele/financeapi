@@ -32,6 +32,12 @@
         body {
             font-size: 11px;
         }
+
+
+        .border th,
+        .border td {
+            border: 1px solid black;
+        }
     </style>
 </head>
 
@@ -98,46 +104,74 @@
     </table>
 
     <table class="w-full border-spacing-none">
-        <thead class="border">
-            <tr>
+        <thead>
+            <tr class="border">
                 <th class="pa-xs" width="15%">Account Code</th>
-                <th class="pa-xs" width="45%">Account Name</th>
-                <th class="pa-xs" width="20%">Debit</th>
-                <th class="pa-xs" width="20%">Credit</th>
+                <th class="pa-xs" width="65%">Account Name</th>
+                <th class="pa-xs" width="10%">Debit</th>
+                <th class="pa-xs" width="10%">Credit</th>
             </tr>
         </thead>
-        <tbody class="border">
+        {{-- add border to outside --}}
+        <tbody style="border: 1px solid black; line-height: 1em">
+            {{-- loop through body --}}
             @foreach ($body as $account)
                 @php
                     $tdebit += $account['debit'];
                     $tcredit += $account['credit'];
                 @endphp
                 <tr>
-                    <td class="pa-xs text-center">{{ $account['acctcode'] }}</td>
-                    <td class="pa-xs">{{ $account['acctname'] }}</td>
-                    <td class="pa-xs text-right">{{ formatCurrency($account['debit']) }}</td>
+                    <td class="pa-xs text-left" style="border-right: 1px solid black">{{ $account['acctcode'] }}</td>
+                    <td class="pa-xs text-left" style="border-right: 1px solid black">{{ $account['acctname'] }}</td>
+                    <td class="pa-xs text-right" style="border-right: 1px solid black">
+                        {{ formatCurrency($account['debit']) }}</td>
                     <td class="pa-xs text-right">{{ formatCurrency($account['credit']) }}</td>
                 </tr>
             @endforeach
+
+            @php
+                $totalRows = 20 - count($body);
+
+                if ($totalRows < 0) {
+                    $totalRows = 0;
+                }
+            @endphp
+
+            @for ($i = 0; $i < $totalRows; $i++)
+                <tr>
+                    <td class="pa-xs text-left" style="border-right: 1px solid black">&nbsp;</td>
+                    <td class="pa-xs text-left" style="border-right: 1px solid black">&nbsp;</td>
+                    <td class="pa-xs text-right" style="border-right: 1px solid black">&nbsp;</td>
+                    <td class="pa-xs text-right">&nbsp;</td>
+                </tr>
+            @endfor
+
             <tr>
-                <td colspan="4"></td>
-            </tr>
-            <tr>
-                <td colspan="2" class="pa-xs text-right font-bold">TOTAL AMOUNT DEBITED/CREDITED</td>
-                <td class="pa-xs text-right font-bold">{{ formatCurrency($tdebit) }}</td>
-                <td class="pa-xs text-right font-bold">{{ formatCurrency($tcredit) }}</td>
+                <td colspan="2" class="pa-xs text-right font-bold" style="border-top:1px solid black;">TOTAL:</td>
+                <td class="pa-xs text-right font-bold" style="border-top:1px solid black;">
+                    {{ formatCurrency($tdebit) }}</td>
+                <td class="pa-xs text-right font-bold" style="border-top:1px solid black;">
+                    {{ formatCurrency($tcredit) }}</td>
             </tr>
             @php
                 $amountdue = $head->rfvamount - $tcredit;
             @endphp
             <tr>
-                <td colspan="3" class="pa-xs text-right">CA AMOUNT</td>
+                <td colspan="2" class="pa-xs text-right">CA AMOUNT
+                </td>
+                <td>
+                    &nbsp;
+                </td>
                 <td class="pa-xs text-right font-bold">
                     {{ $head->rfvamount == 0 ? '0.00' : formatCurrency($head->rfvamount) }}
                 </td>
             </tr>
             <tr>
-                <td colspan="3" class="pa-xs text-right font-bold">DUE TO/FROM EMPLOYEE</td>
+                <td colspan="2" class="pa-xs text-right font-bold">
+                    DUE TO/FROM EMPLOYEE</td>
+                <td>
+                    &nbsp;
+                </td>
                 <td class="pa-xs text-right font-bold">{{ $amountdue == 0 ? '0.00' : formatCurrency(abs($amountdue)) }}
                 </td>
             </tr>
