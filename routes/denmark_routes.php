@@ -49,19 +49,19 @@ Route::group(
                 Route::group(
                     ['prefix' => '/transactions'],
                     function () {
+                        Route::patch('/update/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'update']);
                         Route::get('/edit/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'edit']);
                         Route::get('/pcv-number/brcode-{BrCode}', [PCVController::class, 'create']);
-                        Route::patch('/update/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'update']);
-                        Route::post('/pre-post1', [PCVController::class, 'prePost1']);
                         Route::post('/pre-print1', [PCVController::class, 'prePrint1']);
                         Route::post('/print-pcv', [PCVController::class, 'printPCV']);
+                        Route::post('/pre-post1', [PCVController::class, 'prePost1']);
                         Route::post('/print-ho', [PCVController::class, 'printHeadOffice']);
                         Route::post('/print-2', [PCVController::class, 'print2']);
                         Route::post('/print-3', [PCVController::class, 'print3']);
                         Route::post('/post-ho', [PCVController::class, 'postHeadOffice']);
                         Route::post('/post-2', [PCVController::class, 'post2']);
-                        Route::post('/save', [PCVController::class, 'savePCV']);
                         Route::post('/cancel', [PCVController::class, 'cancelPCV']);
+                        Route::post('/save', [PCVController::class, 'savePCV']);
                     }
                 );
             }
