@@ -15,6 +15,8 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
 use function Laravel\Prompts\select;
 
 class AdvancesLiquidationCtrl extends Controller
@@ -30,6 +32,58 @@ class AdvancesLiquidationCtrl extends Controller
             ->whereBetween("tjvhead.jvdate", [$request->datefrom, $request->dateto])
             ->where("tHOacct.empid", $request->empid);
         return response()->json($request->brcode == "1234" ? $initial_data->get() : $initial_data->where("trfvhead.brcode", $request->brcode)->get());
+    }
+
+    public function cancelAL(Request $request)
+    {
+        //validate if with jvnum or brcode
+        $validator = Validator::make($request->all(), [
+            'jvnum' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        //check if jv exists
+
+        $exists = JvHead::select('cancelled', 'posted')
+            ->where("jvnum", $request->jvnum)
+            ->where("brcode", $request->brcode)
+            ->first();
+
+        if (empty($exists)) {
+            return response()->json(['message' => 'No record found.'], 422);
+        }
+
+        if ($exists->posted == 1 || $exists->cancelled == 1) {
+            return response()->json(['message' => 'Cannot cancel this AL.'], 422);
+        }
+
+
+        DB::connection('tfinance')->beginTransaction();
+        try {
+
+            JvHead::where("jvnum", $request->jvnum)
+                ->where("brcode", $request->brcode)
+                ->update([
+                    "cancelled" => 1,
+                    "cancelledby" => $request->empid . ' ("' . Carbon::now()->format("m/d/Y") . '" ' . date('H:i:s') . ')',
+                ]);
+
+            RFVHead::where("jvnum", $request->jvnum)
+                ->where("brcode", $request->brcode)
+                ->update([
+                    "jvnum" => 0,
+                ]);
+
+            DB::connection('tfinance')->commit();
+            return response()->json(["message" => "Successfully Cancelled!"]);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(["message" => $e->getMessage(), "status" => 401]);
+        }
     }
 
     public function getMaxJV($brcode)
