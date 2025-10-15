@@ -29,10 +29,13 @@ use App\Models\Finance\tJvDvHead;
 use App\Models\Finance\tLotBuybody;
 use App\Models\Finance\tLotPrice;
 use App\Models\Finance\tLots;
+use App\Models\Finance\tOP_Modified;
+use App\Models\Finance\tOrderpayment;
 use App\Models\Finance\tPNPA;
 use App\Models\Finance\tSlBody;
 use App\Models\Finance\tSlHead;
 use App\Models\Finance\tSlLots;
+use App\Models\Finance\tTrivplan;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +74,7 @@ class SalesJournalCtrl extends Controller
     public function getAllData(Request $request)
     {
         $helper = new DateHelperCtrl();
-        $database = '003';
+        $database = 'sqlsrv';
 
         $details = (array) [
             'branch_code' => trim($request->BrCode),
@@ -108,7 +111,7 @@ class SalesJournalCtrl extends Controller
 
         try {
             //--All contracts
-            $CONTRACTS = DB::connection('003')->table('tPNPA')->select(
+            $CONTRACTS = tPNPA::select(
                 'contractnumber',
                 'buyerscode',
                 'opnumber',
@@ -161,7 +164,7 @@ class SalesJournalCtrl extends Controller
 
                     $head_uid = $rsuid->uid;
                     //-- Lot
-                    $lotBuyBodies = DB::connection('003')->table('tLotBuybody')->leftJoin(
+                    $lotBuyBodies = tLotBuybody::leftJoin(
                         DB::raw('(SELECT tlots.lotid, lbbranchlotarea.areaname, tlots.areaid, tlots.lotstart, tlots.lotend, tlots.crypt_class FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid = lbbranchlotarea.areaid) as tab1'),
                         'tlotbuybody.lotid',
                         '=',
@@ -189,7 +192,7 @@ class SalesJournalCtrl extends Controller
                         $var10 = $lotId->crypt_class;
                         $dis_totalcontprice1 += $var2;
 
-                        $eternalPlan = DB::connection('003')->table('tExpand')->where('BrCode', '=', $details['branch_code'])
+                        $eternalPlan = tExpand::where('BrCode', '=', $details['branch_code'])
                             ->where('AreaId', '=', $var3)
                             ->where('reporttag', '=', 'EPI')
                             ->first();
@@ -216,9 +219,7 @@ class SalesJournalCtrl extends Controller
                         SalesJournalLot::create($sales_lot);
                     }
 
-                    $trivPlans = DB::connection('003')
-                        ->table('tTrivplan')
-                        ->select('TrivAmount', 'TrivType')
+                    $trivPlans = tTrivplan::select('TrivAmount', 'TrivType')
                         ->where('ContractNumber', $contract_number)
                         ->get();
 
@@ -250,23 +251,22 @@ class SalesJournalCtrl extends Controller
                     continue;
                 }
                 //--OP
-                $rsop = DB::connection($database)
-                    ->table('top_modified')
-                    ->select(
-                        'totalamount',
-                        'atneed',
-                        DB::raw('spotcash AS cashsale'),
-                        DB::raw('promoamt AS discount'),
-                        DB::raw('(contprice - trivantage) AS contractprice'),
-                        'saleid',
-                        'terms',
-                        DB::raw('mi AS amortization'),
-                        DB::raw('(TotalDocFee) AS docfee'),
-                        'tab1.transsale',
-                        'tab1.interestrate',
-                        DB::raw('tab1.remarks AS prevcn'),
-                        'tab1.jl'
-                    )
+                $rsop = tOP_Modified::select(
+                    'trivantage',
+                    'totalamount',
+                    'atneed',
+                    DB::raw('spotcash AS cashsale'),
+                    DB::raw('promoamt AS discount'),
+                    DB::raw('(contprice - trivantage) AS contractprice'),
+                    'saleid',
+                    'terms',
+                    DB::raw('mi AS amortization'),
+                    DB::raw('(TotalDocFee) AS docfee'),
+                    'tab1.transsale',
+                    'tab1.interestrate',
+                    DB::raw('tab1.remarks AS prevcn'),
+                    'tab1.jl'
+                )
                     ->leftJoin(DB::raw('(
         SELECT transsale, opnumber, tslhead.interestrate, tslhead.remarks, tpnpa.jl
         FROM tslhead
@@ -275,10 +275,34 @@ class SalesJournalCtrl extends Controller
                     ->where('top_modified.opnumber', $op_number)
                     ->first();
 
+                if (!$rsop) {
+                    $rsop = tOrderpayment::select(
+                        'totalamount',
+                        'atneed',
+                        'cashsale',
+                        'discount',
+                        'contractprice',
+                        'saleid',
+                        'terms',
+                        'amortization',
+                        'docfee',
+                        'tab1.transsale',
+                        'tab1.interestrate',
+                        DB::raw('tab1.remarks as prevcn'),
+                        'tab1.jl'
+                    )
+                        ->leftJoin(DB::raw('(
+                    SELECT transsale, opnumber, tslhead.interestrate, tslhead.remarks, tpnpa.jl
+                    FROM tslhead
+                    LEFT JOIN tpnpa ON tslhead.contractnumber = tpnpa.contractnumber
+                ) as tab1'), 'tOrderPayment.opnumber', '=', 'tab1.opnumber')
+                        ->where('tOrderPayment.opnumber', $op_number)
+                        ->first();
+                }
 
 
                 if (!$rsop) {
-                    $rsop = DB::connection('003')->table('tPNPA')->select(
+                    $rsop = tPNPA::select(
                         'tPNPA.ContractPrice as totalamount',
                         'tPNPA.Cancelled as atneed',
                         'tPNPA.Cancelled as cashsale',
@@ -319,12 +343,13 @@ class SalesJournalCtrl extends Controller
                     // if ($buyers_code === '004-020537') {
                     // $docfee = 4000;
                     // }
+
                     $netprice = $contprice - $docfee;
                     $dis_pcf = round($netprice * 0.1, 2);
                     $dis_vat = $netprice - round($netprice / 1.12, 2);
                     $dis_sales = $contprice - $dis_pcf;
 
-                    $rsjl = DB::connection('003')->table('tJuansLife')->where('contract', $contract_number)
+                    $rsjl = tJuansLife::where('contract', $contract_number)
                         ->first();
 
                     $jl = $rsjl ? 1 : 0;
@@ -332,16 +357,12 @@ class SalesJournalCtrl extends Controller
                     if ($trans == "UPGRADE" || $trans == "UPGRADED") {
                         if ($prevcn != "") {
 
-                            $rsprevcn = $rsop = DB::connection($database)
-                                ->table('tSLHead')
-                                ->select('contractprice')
+                            $rsprevcn = tSlHead::select('contractprice')
                                 ->where('contractnumber', $prevcn)
                                 ->first();
                             $prevcp = $rsprevcn ? round(floatval($rsprevcn->contractprice ?? 0), 2) : 0;
 
-                            $rsprevcn = DB::connection($database)
-                                ->table('tSLLots')
-                                ->select('lots')
+                            $rsprevcn = tSlLots::select('lots')
                                 ->where('contractnumber', $prevcn)
                                 ->get();
 
@@ -359,11 +380,11 @@ class SalesJournalCtrl extends Controller
                             }
 
                             // Appraisal increase
-                            $prev_lot_from_buy_body = DB::connection('003')->table('tPNPA')->where('contractnumber', $prevcn)
+                            $prev_lot_from_buy_body = tPNPA::where('contractnumber', $prevcn)
                                 ->pluck('buyerscode')
                                 ->toArray();
 
-                            $previousLots = DB::connection('003')->table('tlotBuyBody')->select('lotid', 'totalprice')
+                            $previousLots = tLotBuybody::select('lotid', 'totalprice')
                                 ->whereIn('buyerscode', $prev_lot_from_buy_body)
                                 ->get();
 
@@ -372,7 +393,7 @@ class SalesJournalCtrl extends Controller
                                 $dis_tprice = $plot->totalprice;
                                 $dis_nprice = 0;
 
-                                $lot = DB::connection('003')->table('tLots')->selectRaw('(lotend - lotstart + 1) as nolots, blk, areaid, sectid, lotclass')
+                                $lot = tLots::selectRaw('(lotend - lotstart + 1) as nolots, blk, areaid, sectid, lotclass')
                                     ->where('lotid', $dis_lotid)
                                     ->first();
 
@@ -384,8 +405,7 @@ class SalesJournalCtrl extends Controller
                                     $dis_class = $lot->lotclass;
                                     $dis_perlot = 0;
 
-                                    $lotPrice = DB::connection('003')->table('tLotPrice')
-                                        ->where('areaid', $dis_area)
+                                    $lotPrice = tLotPrice::where('areaid', $dis_area)
                                         ->where('sectid', $dis_sect)
                                         ->where(function ($query) use ($dis_blk) {
                                             $query->where('blk', $dis_blk)->orWhere('blk', 'ALL');
@@ -430,7 +450,7 @@ class SalesJournalCtrl extends Controller
                     $dis_sales -= $appinc;
                     $netprice += $addtolot;
 
-                    $rs_fp = DB::connection('003')->table('tSlBody')->where('ContractNumber', $contract_number)
+                    $rs_fp = tSlBody::where('ContractNumber', $contract_number)
                         ->where('RunBal', 0)
                         ->whereBetween(DB::raw('CAST(RefDate AS DATE)'), [$details['date1'], $details['date2']])
                         ->orderByDesc('UniqueId')
@@ -504,7 +524,7 @@ class SalesJournalCtrl extends Controller
                         $mypcf = $dis_pcf;
 
                         //-- Lot
-                        $results = DB::connection('003')->table('tlotBuyBody')->leftJoin('tlots', 'tlotbuybody.lotid', '=', 'tlots.lotid')
+                        $results = tLotBuybody::leftJoin('tlots', 'tlotbuybody.lotid', '=', 'tlots.lotid')
                             ->leftJoin('lbBranchLotArea', 'tlots.areaid', '=', 'lbBranchLotArea.areaid')
                             ->where('tlotbuybody.buyerscode', $buyers_code)
                             ->select(
@@ -678,7 +698,7 @@ class SalesJournalCtrl extends Controller
 
                     //--CASH
                     if ($cash > 0) {
-                        $resultsCash = DB::connection('003')->table('tCashSales')->select(
+                        $resultsCash = tCashSales::select(
                             'tcashsales.lotid',
                             'tcashsales.lotprice',
                             'tcashsales.cashsale',
@@ -727,7 +747,7 @@ class SalesJournalCtrl extends Controller
                                         'nolots' => $remainlots,
                                     ]);
 
-                                $resultsLot = DB::connection('003')->table('tLotBuybody')->leftJoin(
+                                $resultsLot = tLotBuybody::leftJoin(
                                     DB::raw('(SELECT tlots.lotid, lbbranchlotarea.areaname, tlots.areaid, tlots.lotstart, tlots.lotend FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid = lbbranchlotarea.areaid) AS tab1'),
                                     'tlotbuybody.lotid',
                                     '=',
@@ -824,7 +844,7 @@ class SalesJournalCtrl extends Controller
             return $with_data;
         }
 
-        $signatories = (object)
+        $signatories = (object) 
             [
                 'sign1' => '',
                 'sign2' => '',

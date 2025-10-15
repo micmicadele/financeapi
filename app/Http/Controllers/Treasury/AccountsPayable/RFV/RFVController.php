@@ -15,7 +15,6 @@ use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
-use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\JvBody;
@@ -26,9 +25,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use PhpParser\Node\Stmt\TryCatch;
-use PHPUnit\Framework\Constraint\IsEmpty;
-use Psy\Command\WhereamiCommand;
 
 class RFVController extends Controller
 {
@@ -37,6 +33,7 @@ class RFVController extends Controller
     private $dateHelper;
     private $dvHelper;
     private $rfvHelper;
+
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
@@ -45,6 +42,7 @@ class RFVController extends Controller
         $this->dvHelper = new DVHelperCtrl();
         $this->rfvHelper = new RFVHelperCtrl();
     }
+
     public function searchRFV($empid, $rfvnum)
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
@@ -59,11 +57,13 @@ class RFVController extends Controller
                 return $item;
             });
     }
+
     public function latestRFV($brcode)
     {
         $maxRfvNum = RFVHead::where('brcode', $brcode)->max('rfvnum');
         return $maxRfvNum ? $maxRfvNum + 1 : '';
     }
+
     public function getBankDetials($brCode)
     {
         $bankDetails = CheckBook::where('brcode', $brCode)
@@ -75,9 +75,9 @@ class RFVController extends Controller
         }
         return $bankDetails;
     }
+
     public function save(Request $request)
     {
-
         $request->validate([
             'brcode' => 'required|string',
             'rfvdate' => 'required|date',
@@ -121,11 +121,9 @@ class RFVController extends Controller
         $particular = $request->particular;
         $Accounts = $request->Accounts;
 
-
         if (!$Accounts) {
             return response()->json(['message' => 'No account code entry found! Data will not be save.']);
         }
-
 
         $maxRfvNum = RFVHead::where('brcode', $brcode)->max('rfvnum');
         $now = Carbon::now()->format('m/d/Y H:i:s');
@@ -148,6 +146,7 @@ class RFVController extends Controller
         } else {
             $checkBook = null;
         }
+
         if ($checkBook) {
             $LastChk = trim($checkBook->LastChk);
             $chkFr = trim($checkBook->ChkNumFr);
@@ -340,8 +339,6 @@ class RFVController extends Controller
 
     public function replenish($brcode)
     {
-
-
         $date = Carbon::now()->format('m/d/Y');
         $final_array = [];
         // Example usage in a query
@@ -396,6 +393,7 @@ class RFVController extends Controller
         }
         return $final_array;
     }
+
     public function fetchAccountDetails(Request $request)
     {
         $rfvnum = $request->rfvnum;
@@ -462,6 +460,7 @@ class RFVController extends Controller
             'body' => $body,
         ];
     }
+
     public function handleRFV(Request $request)
     {
         set_time_limit(0);
@@ -552,7 +551,6 @@ class RFVController extends Controller
                             'posted' => 1,
                             'printed' => 1,
                         ]);
-
                 }
                 RFVHead::where('rfvnum', $rfvnum)
                     ->where('brcode', $brcode)
@@ -571,9 +569,7 @@ class RFVController extends Controller
                 'message' => 'Error: ' . $e->getMessage()
             ], 400);
         }
-
     }
-
 
     public function updateRFV(Request $request)
     {
@@ -701,7 +697,7 @@ class RFVController extends Controller
         if (!$hasAvailable) {
             return response()->json([
                 'message' => "Series of Check Numbers are all used under {$bank}"
-            ], );
+            ],);
         }
 
         DB::beginTransaction();
@@ -726,7 +722,7 @@ class RFVController extends Controller
 
             if (!$book) {
                 DB::rollBack();
-                return response()->json(['message' => 'No valid checkbook found.'], );
+                return response()->json(['message' => 'No valid checkbook found.'],);
             }
 
             $bankName = trim($book->BankName);
@@ -752,7 +748,7 @@ class RFVController extends Controller
                     DB::rollBack();
                     return response()->json([
                         'message' => "Series of Check Numbers are all used under {$bank}"
-                    ], );
+                    ],);
                 }
 
                 $ChckNum = $nextChk;
@@ -838,7 +834,6 @@ class RFVController extends Controller
 
             DB::commit();
             return response()->json(['message' => "Succesfully Canceled checknumber $checkNumber", 'rfvDetails' => $rfvDetails]);
-
         } catch (QueryException $e) {
             DB::connection('tfinance')->rollback();
             return response()->json([
@@ -885,7 +880,6 @@ class RFVController extends Controller
         return response()->json([
             'message' => "Check #{$checkNumber} released successfully.",
         ], 200);
-
     }
     public function printCheck(Request $request)
     {
@@ -942,7 +936,6 @@ class RFVController extends Controller
             $day = str_pad($datetoday->format('d'), 2, '0', STR_PAD_LEFT);
             $month = str_pad($datetoday->format('m'), 2, '0', STR_PAD_LEFT);
             $year = $datetoday->format('Y');
-
         }
 
         DB::beginTransaction();
@@ -997,6 +990,7 @@ class RFVController extends Controller
             ->setPaper("letter", "landscape")
             ->stream("check-prep.pdf");
     }
+
     public function newCheck(Request $request)
     {
         $bankName = $request->bankName;
@@ -1073,7 +1067,6 @@ class RFVController extends Controller
         return $taxPayer;
     }
 
-
     public function updateVat(Request $request)
     {
         $rfvNum = $request->input("rfvnum");
@@ -1082,6 +1075,7 @@ class RFVController extends Controller
             'vatable' => $vatable
         ]);
     }
+
     public function getSignatories($brcode)
     {
         $signatories = RFVHead::select([
@@ -1157,6 +1151,7 @@ class RFVController extends Controller
                 return $item;
             });
     }
+
     public function getAccountCode()
     {
         $acctDetails = LBCoa::select('acctcode as cde', 'acctname as nme')
@@ -1209,6 +1204,7 @@ class RFVController extends Controller
             ->get();
         return $chcekDetails;
     }
+
     public function printRRF(Request $request)
     {
         $type = $request->type;
@@ -1303,7 +1299,6 @@ class RFVController extends Controller
             ->where('trfvhead.brcode', '=', $branch_code);
         if ($request->refno && $request->rrf_number) {
             $get_all_rfv->where('refno', $refno);
-
         } else {
             $get_all_rfv->where('rrfnum', $rrf_number);
         }
@@ -1487,7 +1482,6 @@ class RFVController extends Controller
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('rrf_print_' . $branch_code . '_' . $rrf_number . ".pdf");
-
     }
     public function printRFV($rfv_number, $branch_code)
     {
@@ -1722,6 +1716,7 @@ class RFVController extends Controller
             '2307_form_' . $branch_code . '_' . $rfv_number . ".pdf"
         );
     }
+
     private function getDBName($company)
     {
         switch (strtoupper($company)) {

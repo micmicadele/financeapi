@@ -63,7 +63,6 @@ class PCVHelperCtrl extends Controller
                 ],
             ];
 
-
             foreach ($new_data as $key => &$data) {
                 $data['wname'] = $this->getEmployeeName((string) $data['name'])->empname;
             }
@@ -362,6 +361,8 @@ class PCVHelperCtrl extends Controller
 
     public function getRate($atc, $tin)
     {
+        //pad 0's to make it 13 digits
+        $tin = str_pad((int) $tin, 13, '0', STR_PAD_LEFT);
 
         $rate_details = DB::table('TFINANCE.dbo.reg_atcs')
             ->where('atc_code', $atc)

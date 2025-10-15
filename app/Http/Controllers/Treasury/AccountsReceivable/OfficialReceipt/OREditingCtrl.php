@@ -81,7 +81,6 @@ class OREditingCtrl extends Controller
         }
 
         DB::connection($request->brcode)->beginTransaction();
-
         try {
             //check if statusd of OR is still 0
             $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
@@ -192,6 +191,7 @@ class OREditingCtrl extends Controller
                 ->table('tOrMast')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode)
+                ->orderBy('UniqueId', 'desc')
                 ->first();
 
             if (empty($orDetails)) {
@@ -270,6 +270,7 @@ class OREditingCtrl extends Controller
                 ->select('UniqueId', 'Cancelled', 'Posted')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode)
+                ->orderBy('UniqueId', 'desc')
                 ->first();
 
             if (empty($orDetails)) {
@@ -289,6 +290,8 @@ class OREditingCtrl extends Controller
                 ->select('UniqueId')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode)
+                ->where('tOrMast.Posted', 0)
+                ->where('tOrMast.Cancelled', 0)
                 ->update(
                     ['Cancelled' => 1]
                 );
@@ -372,6 +375,7 @@ class OREditingCtrl extends Controller
                 ->table('tOrMast')
                 ->where('tOrMast.OrNumber', $request->OrNumber)
                 ->where('tOrMast.BrCode', $request->BrCode)
+                ->orderBy('UniqueId', 'desc')
                 ->first();
 
             if (empty($orDetails)) {
@@ -472,6 +476,8 @@ class OREditingCtrl extends Controller
                 ->table('tOrMast')
                 ->where('tOrMast.OrNumber', $request->OrNumber)
                 ->where('tOrMast.BrCode', $request->BrCode)
+                ->where('tOrMast.Posted', 0)
+                ->where('tOrMast.Cancelled', 0)
                 ->update([
                     'OrNumber' => $request->OrNumber,
                     'BrCode' => $request->BrCode,
