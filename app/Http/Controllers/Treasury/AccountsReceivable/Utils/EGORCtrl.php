@@ -295,6 +295,7 @@ class EGORCtrl extends Controller
 
                 if (!empty($mainCash)) {
                     $totalAmounts += floatval($entry['debit']);
+                    continue;
                 }
 
                 //advances
@@ -307,6 +308,7 @@ class EGORCtrl extends Controller
 
                 if (!empty($mainAdvances)) {
                     $totalAmounts += floatval($entry['debit']);
+                    continue;
                 }
             }
 
