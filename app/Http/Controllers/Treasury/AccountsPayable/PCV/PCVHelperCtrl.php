@@ -316,8 +316,6 @@ class PCVHelperCtrl extends Controller
             $rfvcode = "100 100-02-02";
             $vpcode = "200 200";
         }
-
-        return [$rfvcode, $vpcode];
     }
 
     public function getInitial($word)

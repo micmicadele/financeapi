@@ -8,16 +8,16 @@
     <div style="position:relative; width:100%; height:7mm; left:0mm; top:27mm;">
         <table width="100%">
             <tr>
-                <td align='left'><b style='font-size:15px;'>GROSS PROFIT COMPUTATION - LOT</b></td>
+                <td align='left'><b style='font-size:12px;'>GROSS PROFIT COMPUTATION - LOT</b></td>
                 <td align='right'>
                     <b style='font-size:10px;'>OR SOURCE: {{ $or_brname }} [{{ $or_brcode }} ]</b>
                 </td>
             </tr>
         </table>
 
-        <table border=1 style='width:100%; font-size:11px; color:#222;'>
+        <table border=1 style='width:100%; font-size:9px; color:#222;'>
             <tr>
-                <td width=40 align="center">YEAR</td>
+                <td width=62 align="center">YEAR</td>
                 <td width=62 align="center">CASH SALES</td>
                 <td width=62 align="center">PCF / VAT</td>
                 <td width=62 align="center">DEV COST</td>
