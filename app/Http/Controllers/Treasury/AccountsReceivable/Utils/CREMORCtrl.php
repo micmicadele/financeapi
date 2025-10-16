@@ -147,15 +147,15 @@ class CREMORCtrl extends Controller
                 ->first();
 
             if (empty($orDetails)) {
-                return response()->json(['message' => 'OR Number not found in the specified branch. Editing was cancelled'], 404);
+                return response()->json(['message' => 'OR Number not found in the specified branch. Cancellation was cancelled'], 404);
             }
 
             if ($orDetails->orstatus == 2) {
-                return response()->json(['message' => 'This OR has been cancelled. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been cancelled. Cancellation is not allowed.']);
             }
 
             if ($orDetails->orstatus == 1) {
-                return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been posted. Cancellation is not allowed.']);
             }
 
             DB::connection('crematory')

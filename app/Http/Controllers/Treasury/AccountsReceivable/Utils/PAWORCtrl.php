@@ -42,11 +42,16 @@ class PAWORCtrl extends Controller
 
         try {
             //
-            $orDetails = DB::connection('paw')
+            $query = DB::connection('paw')
                 ->table('tOrHead')
                 ->where('tOrHead.ornumber', $request->ornumber)
-                ->where('tOrHead.brcode', $request->brcode)
-                ->orderBy('id', 'desc')
+                ->where('tOrHead.brcode', $request->brcode);
+
+            if ($request->has('uniqueID') && $request->uniqueID != '') {
+                $query = $query->where('tOrHead.id', $request->uniqueID);
+            }
+
+            $orDetails = $query->orderBy('id', 'desc')
                 ->first();
 
             if (empty($orDetails)) {
@@ -66,7 +71,7 @@ class PAWORCtrl extends Controller
                 ->selectRaw('RTRIM(tOrBody.acctcode) as acctcode, RTRIM(tOrBody.acctname) as acctname, tOrBody.debit as debit, tOrBody.credit as credit')
                 ->where('tOrBody.ornumber', $request->ornumber)
                 ->where('tOrBody.brcode', $request->brcode)
-                ->where('tOrBody.headid', $orDetails->uid)
+                ->where('tOrBody.headid', $orDetails->id)
                 ->get();
 
             foreach ($entries as $acct) {
@@ -87,7 +92,7 @@ class PAWORCtrl extends Controller
                 $acct->isNotChangeable = $isNotChangeable;
             }
 
-            return response()->json(['head' => $orDetails, 'entries' => $entries]);
+            return response()->json(['head' => $orDetails, 'entries' => $entries, 'company' => 'PAW']);
         } catch (\Exception $e) {
             Log::error('Error fetching OR details: ' . $e->getMessage());
             return response()->json(['message' => 'Error fetching OR details.', 'error' => $e->getMessage()], 400);
@@ -124,7 +129,6 @@ class PAWORCtrl extends Controller
         }
 
         DB::connection('paw')->beginTransaction();
-
         try {
             //check if statusd of OR is still 0
             $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
@@ -138,24 +142,29 @@ class PAWORCtrl extends Controller
                 return response()->json(['message' => 'This OR has already been cancelled'], 400);
             }
 
-            $orDetails = DB::connection('paw')
+            $query = DB::connection('paw')
                 ->table('tOrHead')
                 ->select('id', 'orstatus')
                 ->where('tOrHead.ornumber', $request->ornumber)
-                ->where('tOrHead.brcode', $request->brcode)
-                ->orderBy('id', 'desc')
+                ->where('tOrHead.brcode', $request->brcode);
+
+            if ($request->has('uniqueID') && $request->uniqueID != '') {
+                $query = $query->where('tOrHead.id', $request->uniqueID);
+            }
+
+            $orDetails = $query->orderBy('id', 'desc')
                 ->first();
 
             if (empty($orDetails)) {
-                return response()->json(['message' => 'OR Number not found in the specified branch. Editing was cancelled'], 404);
+                return response()->json(['message' => 'OR Number not found in the specified branch. Cancellation was cancelled'], 404);
             }
 
             if ($orDetails->orstatus == 2) {
-                return response()->json(['message' => 'This OR has been cancelled. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been cancelled. Cancellation is not allowed.']);
             }
 
             if ($orDetails->orstatus == 1) {
-                return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been posted. Cancellation is not allowed.']);
             }
 
             DB::connection('paw')
@@ -163,6 +172,7 @@ class PAWORCtrl extends Controller
                 ->select('id')
                 ->where('tOrHead.ornumber', $request->ornumber)
                 ->where('tOrHead.brcode', $request->brcode)
+                ->where('tOrHead.id', $orDetails->id)
                 ->where('tOrHead.orstatus', 0)
                 ->update(
                     ['orstatus' => 2]
@@ -243,11 +253,16 @@ class PAWORCtrl extends Controller
                 return response()->json(['message' => 'This OR has already been edited'], 400);
             }
 
-            $orDetails = DB::connection('paw')
+            $query = DB::connection('paw')
                 ->table('tOrHead')
                 ->where('tOrHead.ornumber', $request->ornumber)
-                ->where('tOrHead.brcode', $request->brcode)
-                ->orderBy('id', 'desc')
+                ->where('tOrHead.brcode', $request->brcode);
+
+            if ($request->has('ORuniqueID') && $request->ORuniqueID != '') {
+                $query = $query->where('tOrHead.id', $request->ORuniqueID);
+            }
+
+            $orDetails = $query->orderBy('id', 'desc')
                 ->first();
 
             if (empty($orDetails)) {
@@ -308,13 +323,12 @@ class PAWORCtrl extends Controller
                     'checknumber' => $orDetails->checknumber,
                     'checkdate' => $orDetails->checkdate,
                     'checkbank' => $orDetails->checkbank,
-                    'oramount' => $orDetails->oramount,
+                    'oramount' => floatval($orDetails->oramount),
                     'bankdeponame' => $orDetails->bankdeponame,
-                    'bankdepoamt' => $orDetails->bankdepoamt,
-                    'oramt' => $orDetails->oramt,
-                    'chkamount' => $orDetails->chkamount,
-                    'ccamount' => $orDetails->ccamount,
-                    'cashamount' => $orDetails->cashamount,
+                    'bankdepoamt' => floatval($orDetails->bankdepoamt),
+                    'chkamount' => floatval($orDetails->chkamount),
+                    'ccamount' => floatval($orDetails->ccamount),
+                    'cashamount' => floatval($orDetails->cashamount),
                     'vat' => $orDetails->vat,
                     'paytype' => $orDetails->paytype,
                     'orstatus' => $orDetails->orstatus,
@@ -332,6 +346,7 @@ class PAWORCtrl extends Controller
                 ->table('tOrHead')
                 ->where('tOrHead.ornumber', $request->ornumber)
                 ->where('tOrHead.brcode', $request->brcode)
+                ->where('tOrHead.id', $orDetails->id)
                 ->where('tOrHead.orstatus', 0)
                 ->update([
                     'brcode' => $request->brcode,
@@ -344,13 +359,12 @@ class PAWORCtrl extends Controller
                     'checknumber' => $request->checknumber,
                     'checkdate' => $request->checkdate,
                     'checkbank' => $request->checkbank,
-                    'oramount' => $request->oramount,
+                    'oramount' => floatval($request->oramount),
                     'bankdeponame' => $request->bankdeponame,
-                    'bankdepoamt' => $request->bankdepoamt,
-                    'oramt' => $request->oramt,
-                    'chkamount' => $request->chkamount,
-                    'ccamount' => $request->ccamount,
-                    'cashamount' => $request->cashamount,
+                    'bankdepoamt' => floatval($request->bankdepoamt),
+                    'chkamount' => floatval($request->chkamount),
+                    'ccamount' => floatval($request->ccamount),
+                    'cashamount' => floatval($request->cashamount),
                     'vat' => $request->vat,
                     'paytype' => $request->paytype,
                     'orstatus' => $request->orstatus,

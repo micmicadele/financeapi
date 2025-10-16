@@ -49,14 +49,14 @@ class OREditingCtrl extends Controller
         );
 
         if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
+            return response()->json(['message' => $validation->errors()], 422);
         }
 
         $EmpID = $request->empid;
 
         $branchAccess = $this->fetchBranchAcces($EmpID);
 
-        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status', 'requests.Type', 'requests.Remarks')
+        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status', 'requests.Type', 'requests.Remarks', 'requests.OrUniqueId')
             ->leftJoin('PIS.dbo.lbBranch', 'requests.BrCode', '=', 'PIS.dbo.lbBranch.BrCode')
             ->whereIn('requests.BrCode', $branchAccess)
             ->where('requests.Status', 0)
@@ -83,7 +83,7 @@ class OREditingCtrl extends Controller
         );
 
         if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
+            return response()->json(['message' => $validation->errors()], 422);
         }
 
         //check if can connect to branch
@@ -191,7 +191,7 @@ class OREditingCtrl extends Controller
         );
 
         if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
+            return response()->json(['message' => $validation->errors()], 422);
         }
 
         //check company
@@ -230,7 +230,7 @@ class OREditingCtrl extends Controller
         );
 
         if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
+            return response()->json(['message' => $validation->errors()], 422);
         }
 
         $branchDetails = $this->libraries->getBranchDetails($request->brcode);
@@ -253,27 +253,33 @@ class OREditingCtrl extends Controller
 
     public function saveORDetails(Request $request)
     {
-        $validation = Validator::make(
-            $request->all(),
-            [
-                'OrNumber' => 'required',
-                'BrCode' => 'required',
-                'empid' => 'required',
-                'entries' => 'required|array|min:1',
-            ],
-            [
-                'OrNumber.required' => 'OR Number is required.',
-                'BrCode.required' => 'Branch Code is required.',
-                'empid.required' => 'You are not authenticated, please re-login.',
-                'entries.required' => 'At least one entry is required for saving.',
-            ]
-        );
+        // $validation = Validator::make(
+        //     $request->all(),
+        //     [
+        //         'OrNumber' => 'required',
+        //         'empid' => 'required',
+        //         'entries' => 'required|array|min:1',
+        //     ],
+        //     [
+        //         'OrNumber.required' => 'OR Number is required.',
+        //         'empid.required' => 'You are not authenticated, please re-login.',
+        //         'entries.required' => 'At least one entry is required for saving.',
+        //     ]
+        // );
 
-        if ($validation->fails()) {
-            return response()->json(['errors' => $validation->errors()], 422);
+        // if ($validation->fails()) {
+        //     return response()->json(['message' => $validation->errors()], 422);
+        // }
+
+        $branchCode = !empty($request?->BrCode)
+            ? $request->BrCode
+            : ($request?->brcode ?? null);
+
+        if (is_null($branchCode)) {
+            return response()->json(['message' => 'Branch Code is required.'], 422);
         }
 
-        $branchDetails = $this->libraries->getBranchDetails($request->BrCode);
+        $branchDetails = $this->libraries->getBranchDetails($branchCode);
 
         switch ($branchDetails->Company) {
             case 'EGMPC':

@@ -42,12 +42,18 @@ class EGORCtrl extends Controller
 
         try {
             //
-            $orDetails = DB::connection($request->brcode)
+            $query = DB::connection($request->brcode)
                 ->table('tOrMast')
                 ->where('tOrMast.OrNumber', $request->ornumber)
-                ->where('tOrMast.BrCode', $request->brcode)
-                ->orderBy('UniqueId', 'desc')
+                ->where('tOrMast.BrCode', $request->brcode);
+
+            if ($request->has('uniqueID') && $request->uniqueID != '') {
+                $query = $query->where('tOrMast.UniqueId', $request->uniqueID);
+            }
+
+            $orDetails = $query->orderBy('UniqueId', 'desc')
                 ->first();
+
 
             if (empty($orDetails)) {
                 return response()->json(['message' => 'OR Number not found in the specified branch.'], 404);
@@ -100,7 +106,7 @@ class EGORCtrl extends Controller
                 $acct->isNotChangeable = $isNotChangeable;
             }
 
-            return response()->json(['head' => $orDetails, 'entries' => $entries]);
+            return response()->json(['head' => $orDetails, 'entries' => $entries, 'company' => 'EGMPC']);
         } catch (\Exception $e) {
             Log::error('Error fetching OR details: ' . $e->getMessage());
             return response()->json(['message' => 'Error fetching OR details.', 'error' => $e->getMessage()], 400);
@@ -151,24 +157,29 @@ class EGORCtrl extends Controller
                 return response()->json(['message' => 'This OR has already been cancelled'], 400);
             }
 
-            $orDetails = DB::connection($request->brcode)
+            $query = DB::connection($request->brcode)
                 ->table('tOrMast')
                 ->select('UniqueId', 'Cancelled', 'Posted')
                 ->where('tOrMast.OrNumber', $request->ornumber)
-                ->where('tOrMast.BrCode', $request->brcode)
-                ->orderBy('UniqueId', 'desc')
+                ->where('tOrMast.BrCode', $request->brcode);
+
+            if ($request->has('uniqueID') && $request->uniqueID != '') {
+                $query = $query->where('tOrMast.UniqueId', $request->uniqueID);
+            }
+
+            $orDetails = $query->orderBy('UniqueId', 'desc')
                 ->first();
 
             if (empty($orDetails)) {
-                return response()->json(['message' => 'OR Number not found in the specified branch. Editing was cancelled'], 404);
+                return response()->json(['message' => 'OR Number not found in the specified branch. Cancellation was cancelled'], 404);
             }
 
             if ($orDetails->Cancelled == 1) {
-                return response()->json(['message' => 'This OR has been cancelled. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been cancelled. Cancellation is not allowed.']);
             }
 
             if ($orDetails->Posted == 1) {
-                return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been posted. Cancellation is not allowed.']);
             }
 
             DB::connection($request->brcode)
@@ -176,6 +187,7 @@ class EGORCtrl extends Controller
                 ->select('UniqueId')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode)
+                ->where('tOrMast.UniqueId', $orDetails->UniqueId)
                 ->where('tOrMast.Posted', 0)
                 ->where('tOrMast.Cancelled', 0)
                 ->update(
@@ -257,11 +269,16 @@ class EGORCtrl extends Controller
                 return response()->json(['message' => 'This OR has already been edited'], 400);
             }
 
-            $orDetails = DB::connection($request->BrCode)
+            $query = DB::connection($request->BrCode)
                 ->table('tOrMast')
                 ->where('tOrMast.OrNumber', $request->OrNumber)
-                ->where('tOrMast.BrCode', $request->BrCode)
-                ->orderBy('UniqueId', 'desc')
+                ->where('tOrMast.BrCode', $request->BrCode);
+
+            if ($request->has('ORuniqueID') && $request->ORuniqueID != '') {
+                $query = $query->where('tOrMast.UniqueId', $request->ORuniqueID);
+            }
+
+            $orDetails = $query->orderBy('UniqueId', 'desc')
                 ->first();
 
             if (empty($orDetails)) {
@@ -364,6 +381,7 @@ class EGORCtrl extends Controller
                 ->table('tOrMast')
                 ->where('tOrMast.OrNumber', $request->OrNumber)
                 ->where('tOrMast.BrCode', $request->BrCode)
+                ->where('tOrMast.UniqueId', $orDetails->UniqueId)
                 ->where('tOrMast.Posted', 0)
                 ->where('tOrMast.Cancelled', 0)
                 ->update([
