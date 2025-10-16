@@ -374,18 +374,20 @@ class DVConsolidationCtrl extends Controller
                 ->where('payto', $details->to)
                 ->first();
 
-            if ($advances && (($advances->snetpay ?? 0) > 0)) {
-                $totalCredit += $advances->snetpay;
+            $advancesAmount = ($advances?->snetpay ?? 0);
+
+            if ($advances && $advancesAmount > 0) {
+                $totalCredit += $advancesAmount;
 
                 $existingIndex = array_search($coaDetails->advances_code, array_column($groupings, 'acctcode'));
                 if ($existingIndex !== false) {
-                    $groupings[$existingIndex]['credit'] += $amount->snetpay;
+                    $groupings[$existingIndex]['credit'] += $advancesAmount;
                 } else {
                     $groupings[] = [
                         'acctcode' => $coaDetails->advances_code,
                         'acctname' => $coaDetails->advances_name,
                         'debit' => 0,
-                        'credit' => $amount->snetpay,
+                        'credit' => $advancesAmount,
                     ];
                 }
             }
