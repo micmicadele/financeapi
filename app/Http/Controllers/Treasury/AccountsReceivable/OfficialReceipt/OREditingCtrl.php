@@ -273,7 +273,7 @@ class OREditingCtrl extends Controller
             return response()->json(['errors' => $validation->errors()], 422);
         }
 
-        $branchDetails = $this->libraries->getBranchDetails($request->brcode);
+        $branchDetails = $this->libraries->getBranchDetails($request->BrCode);
 
         switch ($branchDetails->Company) {
             case 'EGMPC':
