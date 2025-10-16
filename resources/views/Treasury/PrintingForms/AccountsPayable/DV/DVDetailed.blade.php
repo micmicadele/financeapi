@@ -99,7 +99,7 @@
             <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
                 <tr>
                     <td style='text-align: left; width: 80%; font-size:9px;'>
-                        <b>{{ date('j-F Y h:i a') }}</b>
+                        Treasury | Run Date: <b>{{ date('j-F Y h:i a') }}</b>
                     </td>
                     <td style="text-align: right; width: 20%; font-size:9px;">
                         <strong class="page-number"></strong>
@@ -172,7 +172,7 @@
             <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
                 <tr>
                     <td style='text-align: left; width: 80%; font-size:9px;'>
-                        <b>{{ date('j-F Y h:i a') }}</b>
+                        Treasury | Run Date: <b>{{ date('j-F Y h:i a') }}</b>
                     </td>
                     <td style="text-align: right; width: 20%; font-size:9px;">
                         <strong class="page-number"></strong>

@@ -18,7 +18,6 @@
         <tr>
             <td style="text-align: left; width: 80%; font-size:9px;">
                 <b>
-
                     {{ $content }}
                 </b>
             </td>

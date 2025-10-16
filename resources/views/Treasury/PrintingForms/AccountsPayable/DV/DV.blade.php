@@ -102,6 +102,7 @@
                 <td style="width: 85%; text-align:left; padding-right:10mm;">
                     {{ $header->dvdate }}
                 </td>
+
             </tr>
 
             <tr>
@@ -284,7 +285,7 @@
             <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
                 <tr>
                     <td style='text-align: left; width: 90%; font-size:9px;'>
-                        Date Printed: <b>{{ $header->dateprinted }}</b>
+                        Treasury | Date Printed: <b>{{ $header->dateprinted }}</b>
                         {{ $header->remi ? '| ' . $header->remi : '' }}
                     </td>
                     <td style="text-align: right; width: 10%; font-size:9px;">
