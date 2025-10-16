@@ -102,7 +102,6 @@
                 <td style="width: 85%; text-align:left; padding-right:10mm;">
                     {{ $header->dvdate }}
                 </td>
-
             </tr>
 
             <tr>

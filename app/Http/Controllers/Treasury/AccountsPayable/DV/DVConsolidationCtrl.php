@@ -275,7 +275,7 @@ class DVConsolidationCtrl extends Controller
                 ->where('tPayMaster.payco', $item->payco)
                 ->where('tPayMaster.pmonth', $details->pmonth)
                 ->where('tPayMaster.pyear', $details->pyear)
-                ->where('tEmployee', '!=', 20008)
+                ->where('tEmployee.EmpID', '!=', 20008)
                 ->first();
 
             $semi = SMPayMaster::selectRaw("SUM(tSMPayMaster.netpay) as snetpay")
@@ -308,7 +308,7 @@ class DVConsolidationCtrl extends Controller
             ->where('tDvPayData.payfrom', $details->from)
             ->where('tDvPayData.payto', $details->to)
             ->where('tDvPayData.remarks', 'PAYROLL')
-            ->whereRaw('LEFT(acctname, 18) = ?', 'SALARIES AND WAGES')
+            ->whereRaw('LEFT(acctname, 18) = ?', ['SALARIES AND WAGES'])
             ->distinct()
             ->get();
 
@@ -355,14 +355,14 @@ class DVConsolidationCtrl extends Controller
             ->where('tDvPayData.payfrom', $details->from)
             ->where('tDvPayData.payto', $details->to)
             ->where('tDvPayData.remarks', 'PAYROLL')
-            ->whereRaw('LEFT(acctname, 18) != ?', 'SALARIES AND WAGES')
+            ->whereRaw('LEFT(acctname, 18) != ?', ['SALARIES AND WAGES'])
             ->distinct()
             ->get();
 
         foreach ($HoExpense as $item) {
             $coaDetails = DB::connection('tfinance')
-                ->table('LBPREDVENTRY')
-                ->select('COAGROUP', trim($item->coadatabase))
+                ->table('PIS.dbo.lbPreDVEntry')
+                ->where('coagroup', trim($item->coadatabase))
                 ->first();
 
             //advances
@@ -374,7 +374,7 @@ class DVConsolidationCtrl extends Controller
                 ->where('payto', $details->to)
                 ->first();
 
-            if ($advances || ($advances && ($advances->snetpay ?? 0) > 0)) {
+            if ($advances && (($advances->snetpay ?? 0) > 0)) {
                 $totalCredit += $advances->snetpay;
 
                 $existingIndex = array_search($coaDetails->advances_code, array_column($groupings, 'acctcode'));
@@ -397,7 +397,7 @@ class DVConsolidationCtrl extends Controller
                 ->where('tPayMaster.payco', $item->payco)
                 ->where('tPayMaster.pmonth', $details->pmonth)
                 ->where('tPayMaster.pyear', $details->pyear)
-                ->where('tEmployee', '!=', 20008)
+                ->where('tEmployee.EmpID', '!=', 20008)
                 ->first();
 
             $semi_sss = SMPayMaster::selectRaw("SUM(tSMPayMaster.ssscont) as snetpay")
@@ -406,6 +406,7 @@ class DVConsolidationCtrl extends Controller
                 ->where('tSMPayMaster.payco', $item->payco)
                 ->where('tSMPayMaster.startperiod', $details->from)
                 ->where('tSMPayMaster.endperiod', $details->to)
+                ->where('tEmployee.EmpID', '!=', 20008)
                 ->first();
 
             $sss = ($monthlies_sss?->snetpay ?? 0) + ($semi_sss?->snetpay ?? 0);
@@ -433,7 +434,7 @@ class DVConsolidationCtrl extends Controller
                 ->where('tPayMaster.payco', $item->payco)
                 ->where('tPayMaster.pmonth', $details->pmonth)
                 ->where('tPayMaster.pyear', $details->pyear)
-                ->where('tEmployee', '!=', 20008)
+                ->where('tEmployee.EmpID', '!=', 20008)
                 ->first();
 
             $semi_phealth = SMPayMaster::selectRaw("SUM(tSMPayMaster.medcont) as snetpay")
@@ -469,7 +470,7 @@ class DVConsolidationCtrl extends Controller
                 ->where('tPayMaster.payco', $item->payco)
                 ->where('tPayMaster.pmonth', $details->pmonth)
                 ->where('tPayMaster.pyear', $details->pyear)
-                ->where('tEmployee', '!=', 20008)
+                ->where('tEmployee.EmpID', '!=', 20008)
                 ->first();
 
             $semi_pagibig = SMPayMaster::selectRaw("SUM(tSMPayMaster.hdmfcont) as snetpay")
@@ -505,7 +506,7 @@ class DVConsolidationCtrl extends Controller
                 ->where('tPayMaster.payco', $item->payco)
                 ->where('tPayMaster.pmonth', $details->pmonth)
                 ->where('tPayMaster.pyear', $details->pyear)
-                ->where('tEmployee', '!=', 20008)
+                ->where('tEmployee.EmpID', '!=', 20008)
                 ->first();
 
             $semi_cfund = SMPayMaster::selectRaw("SUM(tSMPayMaster.cfund) as snetpay")
@@ -542,7 +543,8 @@ class DVConsolidationCtrl extends Controller
                 ->where('tEmployee.payco', $item->payco)
                 ->where('tloanhist.pmonth', $details->pmonth)
                 ->where('tloanhist.pyear', $details->pyear)
-                ->where('tEmployee', '!=', 20008)
+                ->where('tloanhist.ltypeid', '1')
+                ->where('tEmployee.EmpID', '!=', 20008)
                 ->where('tloanhist.from_payroll', 1)
                 ->first();
 
@@ -552,6 +554,7 @@ class DVConsolidationCtrl extends Controller
                 ->where('tEmployee.payco', $item->payco)
                 ->where('tSMLoanHist.startperiod', $details->from)
                 ->where('tSMLoanHist.endperiod', $details->to)
+                ->where('tSMLoanHist.ltypeid', '1')
                 ->where('tSMLoanHist.from_payroll', 1)
                 ->first();
 
@@ -633,7 +636,7 @@ class DVConsolidationCtrl extends Controller
                 ->where('tPayMaster.payco', $item->payco)
                 ->where('tPayMaster.pmonth', $details->pmonth)
                 ->where('tPayMaster.pyear', $details->pyear)
-                ->where('tEmployee', '!=', 20008);
+                ->where('tEmployee.EmpID', '!=', 20008);
 
             $nonNegativeTaxAmount = (clone $taxQuery)
                 ->where('tPayMaster.wtax', '>', 0)
@@ -670,10 +673,10 @@ class DVConsolidationCtrl extends Controller
                 ->where('tEmployee.payco', $item->payco)
                 ->where('tloanhist.pmonth', $details->pmonth)
                 ->where('tloanhist.pyear', $details->pyear)
-                ->where('tEmployee', '!=', 20008)
+                ->where('tEmployee.EmpID', '!=', 20008)
                 ->whereIn('tloanhist.loanid', [6, 7, 8])
                 ->where('tloanhist.from_payroll', 1)
-                ->groupBy()
+                ->groupBy('ltypeid')
                 ->get();
 
             foreach ($loanAmounts as $loan) {
@@ -780,7 +783,7 @@ class DVConsolidationCtrl extends Controller
                     ->where('tEmployee.payco', $item->payco)
                     ->where('tinsurancehist.pmonth', $details->pmonth)
                     ->where('tinsurancehist.pyear', $details->pyear)
-                    ->where('tEmployee', '!=', 20008)
+                    ->where('tEmployee.EmpID', '!=', 20008)
                     ->whereIn('tinsurancehist.insid', $insuranceType['insID'])
                     ->first();
 
@@ -849,6 +852,8 @@ class DVConsolidationCtrl extends Controller
         ];
 
 
+        $newSet = [];
+
         //set account name
         foreach ($groupings as &$group) {
             $acct = LBCoa::select('acctname')
@@ -866,10 +871,20 @@ class DVConsolidationCtrl extends Controller
             }
 
             $group['acctname'] = $acct?->acctname ? $acct->acctname : 'NOT DEFINED';
+
+            //combine multiple same acctcode
+            $existingIndex = array_search($group['acctcode'], array_column($newSet, 'acctcode'));
+
+            if ($existingIndex !== false) {
+                $newSet[$existingIndex]['debit'] += $group['debit'];
+                $newSet[$existingIndex]['credit'] += $group['credit'];
+            } else {
+                $newSet[] = $group;
+            }
         }
 
         return response()->json([
-            'entries' => $groupings,
+            'entries' => $newSet,
             'payee' => 'CITYSTATE SAVINGS BANK, INC.',
             'tin' => 'xxx',
             'particulars' => "Payroll of EGMPC Employees for " . $details['pmonth'] . " " . $details['pyear'],
