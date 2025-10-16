@@ -38,9 +38,9 @@
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
 
-        @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.main-header', [
+        {{-- @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.main-header', [
             'header' => $header,
-        ])
+        ]) --}}
 
         @foreach ($body as $parent => $child)
             @foreach ($child as $child_key => $child_val)
@@ -61,7 +61,7 @@
                 ])
 
                 {{-- GPC HERE --}}
-                @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.accounts-body', [
+                @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.gpc-body', [
                     'child_key' => $child_key,
                     'child' => $child,
                 ])
@@ -73,15 +73,18 @@
             'jv_info' => $jv_info,
         ])
 
-        <div style="page-break-after: always; "></div>
 
-        {{-- BREAKDOWN HERE --}}
-        @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.breakdown', [
-            'breakdown' => $breakdown,
-            'jvno' => $header['jvno'],
-        ])
+        @if ($breakdown && count($breakdown) > 0)
+            <div style="page-break-after: always; "></div>
 
-        @include('Finance.components.page-footer', ['footer_details' => (array) $header])
+            {{-- BREAKDOWN HERE --}}
+            @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.breakdown', [
+                'breakdown' => $breakdown,
+                'jvno' => $header['jvno'],
+            ])
+        @endif
+
+        {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
 
     </page>
 </body>

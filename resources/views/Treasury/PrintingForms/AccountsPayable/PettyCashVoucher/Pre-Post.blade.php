@@ -58,7 +58,7 @@
         <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
             @include('Finance.components.page-footer', [
                 'footer_details' => [
-                    'print_name' => 'Revolving Fund Voucher',
+                    'print_name' => 'PETTY CASH VOUCHER',
                     'covered_period' => 'RRF # ' . trim($header->rrfnum),
                     'draft' => false,
                 ],
@@ -178,8 +178,9 @@
                 @endforeach
             </table>
 
-
         </div>
+
+        {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
 
         {{-- Summary Page --}}
         <div style="page-break-after: always;"></div>
@@ -192,7 +193,7 @@
                         <table style="font-size:14px; width: 100%;">
                             <td style="text-align: left; vertical-align: top; width: 70%;">
                                 <div style="font-weight: bold; text-transform: uppercase;">
-                                    REPLENISHMENT OF REVOLVING FUND VOUCHER (SUMMARY)
+                                    REPLENISHMENT OF PETTY CASH FUND (SUMMARY)
                                 </div>
                                 <div style="text-transform: uppercase;">
                                     <b>{{ trim($header->branch->BrLoc) }}</b><br />
@@ -264,7 +265,7 @@
             @endforeach
 
             <tr style="font-weight: bold;">
-                <td></td>
+                <td>&nbsp;</td>
                 <td align="right">TOTAL</td>
                 <td align="right" style="padding: 0 10px; border-top: 1px solid black;">
                     {{ $sum_debit != 0 ? number_format($sum_debit, 2) : '-' }}
@@ -273,7 +274,6 @@
                     {{ $sum_credit != 0 ? number_format($sum_credit, 2) : '-' }}
                 </td>
             </tr>
-
         </table>
 
         {{-- Signatories --}}
@@ -321,10 +321,9 @@
             </tr>
         </table>
 
-
         @include('Finance.components.page-footer', [
             'footer_details' => [
-                'print_name' => 'Revolving Fund Voucher',
+                'print_name' => 'PETTY CASH VOUCHER',
                 'covered_period' => 'RRF # ' . trim($header->rrfnum),
                 'draft' => false,
             ],
