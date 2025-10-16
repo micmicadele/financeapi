@@ -177,9 +177,9 @@ class DVConsolidationCtrl extends Controller
             case 'salaries':
                 return $this->fetchConsolidatedPayroll($details);
             case '13th':
-                return $this->fetchConsolidated13th($details);
+                return $this->fetchConsolidatedBonus($details, '13th');
             case 'bonus':
-                return $this->fetchConsolidatedBonus($details);
+                return $this->fetchConsolidatedBonus($details, 'bonus');
                 break;
             default:
                 return response()->json([
@@ -188,10 +188,118 @@ class DVConsolidationCtrl extends Controller
         }
     }
 
-    private function fetchConsolidatedBonus($details)
-    {   //set account name
-        $groupings = [];
+    private function fetchConsolidatedBonus($details, $type)
+    {
+        //consolidated
+        $details['pmonth'] = date('F', strtotime($details->from));
+        $details['pyear'] = date('Y', strtotime($details->from));
 
+        $category = $type == '13th' ? '13TH MONTH PAY' : 'BONUS';
+
+        $groupings = [];
+        $totalDebit = 0;
+        $totalCredit = 0;
+
+        $nonHo = DVPayDataBonus::selectRaw("tDvPayDataBonus.division, tDvPayDataBonus.payco, consocode, consoname")
+            ->leftJoin('PIS.dbo.lbDVPayCo ', 'tDvPayDataBonus.brcode', '=', 'lbDVPayCo.brcode')
+            ->whereNotIn('tDvPayDataBonus.brcode', ['001', '011', '200', '500'])
+            ->where('tDvPayDataBonus.payfrom', $details->from)
+            ->where('tDvPayDataBonus.payto', $details->to)
+            ->where('tDvPayDataBonus.category', $category)
+            ->distinct()
+            ->get();
+
+        foreach ($nonHo as $item) {
+            //
+            $amount = DB::connection('pis')
+                ->table('tBonus')
+                ->selectRaw("SUM(tBonus.net) as snetpay")
+                ->where('tBonus.division', $item->division)
+                ->where('tBonus.payco', $item->payco)
+                ->where('tBonus.pmonth', $details->pmonth)
+                ->where('tBonus.pyear', $details->pyear)
+                ->first();
+
+            if (!$amount || ($amount && ($amount->snetpay ?? 0) <= 0)) {
+                continue;
+            }
+
+            $totalDebit += $amount->snetpay;
+
+            $groupings[] = [
+                'acctcode' => $item->consocode,
+                'acctname' => $item->consoname,
+                'debit' => $amount->snetpay,
+                'credit' => 0,
+            ];
+        }
+
+        $ho = DVPayDataBonus::selectRaw("division, payco, acctcode ,acctname,level1,level2")
+            ->whereIn('tDvPayDataBonus.brcode', ['001', '011'])
+            ->where('tDvPayDataBonus.payfrom', $details->from)
+            ->where('tDvPayDataBonus.payto', $details->to)
+            ->where('tDvPayDataBonus.category', $category)
+            ->whereRaw('LEFT(acctname, 18) = ?', ['SALARIES AND WAGES'])
+            ->distinct()
+            ->get();
+
+        foreach ($ho as $item) {
+            $amount = DVPayDataBonus::selectRaw("SUM(debit + credit) as snetpay")
+                ->where('division', $item->division)
+                ->where('payco', $item->payco)
+                ->where('acctcode', $item->acctcode)
+                ->where('payfrom', $details->from)
+                ->where('payto', $details->to)
+                ->where('level1', $item->level1)
+                ->where('level2', $item->level2)
+                ->where('category', $category)
+                ->first();
+
+            if (!$amount || ($amount && ($amount->snetpay ?? 0) <= 0)) {
+                continue;
+            }
+
+            $totalDebit += $amount->snetpay;
+
+            $groupings[] = [
+                'acctcode' => $item->consocode,
+                'acctname' => $item->consoname,
+                'debit' => $amount->snetpay,
+                'credit' => 0,
+            ];
+        }
+
+        //ktf
+        $ktf = DVPayDataBonus::selectRaw("SUM(debit + credit) as snetpay")
+            ->where('payfrom', $details->from)
+            ->where('payto', $details->to)
+            ->where('acctcode', '200 600-11')
+            ->where('brcode', '011')
+            ->first();
+
+        if ($ktf && ($ktf->snetpay ?? 0) > 0) {
+            $totalCredit += $ktf->snetpay;
+
+            $groupings[] = [
+                'acctcode' => $item->consocode,
+                'acctname' => $item->consoname,
+                'debit' => 0,
+                'credit' => $ktf->snetpay,
+            ];
+        }
+
+        if ($totalDebit - $totalCredit > 0) {
+            $groupings[] = [
+                'acctcode' => '200 100',
+                'acctname' => 'Vouchers Payable',
+                'debit' => 0,
+                'credit' => $totalDebit - $totalCredit,
+            ];
+        }
+
+        $newSet = [];
+
+        //set account name
         foreach ($groupings as &$group) {
             $acct = LBCoa::select('acctname')
                 ->where('acctcode', (string) $group['acctcode'])
@@ -208,43 +316,23 @@ class DVConsolidationCtrl extends Controller
             }
 
             $group['acctname'] = $acct?->acctname ? $acct->acctname : 'NOT DEFINED';
-        }
 
-        return response()->json([
-            'entries' => $groupings,
-            'payee' => 'CITYSTATE SAVINGS BANK, INC.',
-            'tin' => 'xxx',
-            'particulars' => "Employees benefits of EGMPC Employees for " . $details['pmonth'] . " " . $details['pyear'],
-        ], 200);
-    }
+            //combine multiple same acctcode
+            $existingIndex = array_search($group['acctcode'], array_column($newSet, 'acctcode'));
 
-    private function fetchConsolidated13th($details)
-    {   //set account name
-        $groupings = [];
-
-        foreach ($groupings as &$group) {
-            $acct = LBCoa::select('acctname')
-                ->where('acctcode', (string) $group['acctcode'])
-                ->first();
-
-            if (empty($acct)) {
-                $acct = DB::connection('tfinance')
-                    ->table('lbDVPayConsoCOA')
-                    ->selectRaw('lbCoA.acctcode, lbCoA.acctname')
-                    ->leftJoin('lbCoA', 'lbDVPayConsoCOA.acctcode', '=', 'lbCoA.acctcode')
-                    ->where('lbDVPayConsoCOA.consocode', (string) $group['acctcode'])
-                    ->where('lbDVPayConsoCOA.consoname', (string) $group['acctname'])
-                    ->first();
+            if ($existingIndex !== false) {
+                $newSet[$existingIndex]['debit'] += $group['debit'];
+                $newSet[$existingIndex]['credit'] += $group['credit'];
+            } else {
+                $newSet[] = $group;
             }
-
-            $group['acctname'] = $acct?->acctname ? $acct->acctname : 'NOT DEFINED';
         }
 
         return response()->json([
-            'entries' => $groupings,
+            'entries' => $newSet,
             'payee' => 'CITYSTATE SAVINGS BANK, INC.',
             'tin' => 'xxx',
-            'particulars' => "13th Month Pay of EGMPC Employees for " . $details['pmonth'] . " " . $details['pyear'],
+            'particulars' => ucfirst(strtolower($category)) . " of EGMPC Employees for " . $details['pmonth'] . " " . $details['pyear'],
         ], 200);
     }
 
