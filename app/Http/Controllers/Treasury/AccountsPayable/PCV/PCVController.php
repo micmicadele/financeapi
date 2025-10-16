@@ -453,6 +453,26 @@ class PCVController extends Controller
         }
     }
 
+    public function cancelPCV(Request $request)
+    {
+        $brcode = $request->brcode;
+        $pcvnum = $request->pcvnum;
+
+        try {
+            DB::beginTransaction();
+
+            PCVHead::where('brcode', $brcode)
+                ->where('pcvnum', $pcvnum)
+                ->update(['cancelled' => 1]);
+
+            DB::commit();
+            return response()->json(['message' => 'PCV cancelled successfully.'], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error cancelling PCV: ' . $e->getMessage()], 500);
+        }
+    }
+
     // PCV_PRINT.PHP
     public function printPCV(Request $request)
     {
@@ -607,10 +627,17 @@ class PCVController extends Controller
 
                     foreach ($pcv_head->details as $codes) {
                         $acctcode = trim($codes->acctcode);
+                        $debit = round(floatval($codes->debit), 2);
+                        $credit = round(floatval($codes->credit), 2);
+
+                        $codes->debit = $debit;
+                        $codes->credit = $credit;
+                        $codes->total = $debit + $credit;
 
                         $account_codes[$codes->acctcode][] = (object) [
-                            'credit' => $codes->credit,
-                            'debit' => $codes->debit,
+                            'credit' => $credit,
+                            'debit' => $debit,
+                            'total' => $codes->total,
                         ];
                     }
 
@@ -900,10 +927,17 @@ class PCVController extends Controller
 
                     foreach ($pcv_details->details as $codes) {
                         $acctcode = trim($codes->acctcode);
+                        $debit = round(floatval($codes->debit), 2);
+                        $credit = round(floatval($codes->credit), 2);
+
+                        $codes->debit = $debit;
+                        $codes->credit = $credit;
+                        $codes->total = $debit + $credit;
 
                         $account_codes[$codes->acctcode][] = (object) [
-                            'credit' => $codes->credit,
-                            'debit' => $codes->debit,
+                            'credit' => $credit,
+                            'debit' => $debit,
+                            'total' => $codes->total,
                         ];
                     }
 
@@ -956,7 +990,7 @@ class PCVController extends Controller
             ];
 
             $pdf = Pdf::loadView(
-                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pre-post',
+                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
                 [
                     'header' => $head,
                     'body' => $body,
@@ -1210,10 +1244,17 @@ class PCVController extends Controller
 
                     foreach ($result->details as $codes) {
                         $acctcode = trim($codes->acctcode);
+                        $debit = round(floatval($codes->debit), 2);
+                        $credit = round(floatval($codes->credit), 2);
+
+                        $codes->debit = $debit;
+                        $codes->credit = $credit;
+                        $codes->total = $debit + $credit;
 
                         $account_codes[$codes->acctcode][] = (object) [
-                            'credit' => $codes->credit,
-                            'debit' => $codes->debit,
+                            'credit' => $credit,
+                            'debit' => $debit,
+                            'total' => $codes->total,
                         ];
                     }
 
@@ -1283,7 +1324,7 @@ class PCVController extends Controller
             ];
 
             $pdf = Pdf::loadView(
-                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pre-post',
+                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
                 [
                     'header' => $head,
                     'body' => $body,
@@ -1383,10 +1424,17 @@ class PCVController extends Controller
 
                 foreach ($result->details as $codes) {
                     $acctcode = trim($codes->acctcode);
+                    $debit = round(floatval($codes->debit), 2);
+                    $credit = round(floatval($codes->credit), 2);
+
+                    $codes->debit = $debit;
+                    $codes->credit = $credit;
+                    $codes->total = $debit + $credit;
 
                     $account_codes[$codes->acctcode][] = (object) [
-                        'credit' => $codes->credit,
-                        'debit' => $codes->debit,
+                        'credit' => $credit,
+                        'debit' => $debit,
+                        'total' => $codes->total,
                     ];
                 }
 
@@ -1442,7 +1490,7 @@ class PCVController extends Controller
             ];
 
             $pdf = Pdf::loadView(
-                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pre-post',
+                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.rrf-print',
                 [
                     'header' => $head,
                     'body' => $body,
@@ -1454,26 +1502,6 @@ class PCVController extends Controller
             return $pdf->stream($pcvfile);
         } catch (\Exception $e) {
             return response()->json(['message' => 'Error generating PDF: ' . $e->getMessage()], 500);
-        }
-    }
-
-    public function cancelPCV(Request $request)
-    {
-        $brcode = $request->brcode;
-        $pcvnum = $request->pcvnum;
-
-        try {
-            DB::beginTransaction();
-
-            PCVHead::where('brcode', $brcode)
-                ->where('pcvnum', $pcvnum)
-                ->update(['cancelled' => 1]);
-
-            DB::commit();
-            return response()->json(['message' => 'PCV cancelled successfully.'], 200);
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return response()->json(['message' => 'Error cancelling PCV: ' . $e->getMessage()], 500);
         }
     }
 }
