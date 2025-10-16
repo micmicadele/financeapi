@@ -107,7 +107,10 @@ class CheckPrepController extends Controller
     {
         $branch = LBBranch::select("company")->where("brcode", $brcode)->first();
         $paid = DVCheckData::where("brcode", $brcode)->where("dvnumber", intval($dvnumber))->where("checkstatus", "<", 3)->sum("checkamount");
+
         $paid = $paid ? floatval($paid) : 0.00;
+
+        $dvnumber = str_pad(intval($dvnumber), 8, "0", STR_PAD_LEFT);
 
         $dv = DVHead::selectRaw("tDvHead.dvdate, tDvHead.payee, tDvBody.acctcode, tDvBody.credit, tDvHead.tin")
             ->leftJoin("tDvBody", function ($query) {
@@ -115,12 +118,15 @@ class CheckPrepController extends Controller
                     ->on("tDvHead.brcode", "=", "tDvBody.brcode");
             })
             ->where("tDvHead.brcode", $brcode)
-            ->where("tDvHead.dvnumber", intval($dvnumber))
+            ->where("tDvHead.dvnumber", $dvnumber)
             ->where("tDvHead.cancelled", 0)
             ->where("tDvBody.credit", ">", 0)
             ->get();
 
-        if (!$dv) return response()->json(["payee" => "", "paidamount" => 0, "dvamount" => 0, "checkamount" => 0, "tin" => "", "payees" => []]);
+        if (count($dv) <= 0) {
+            return response()->json(["payee" => "", "paidamount" => 0, "dvamount" => 0, "checkamount" => 0, "tin" => "", "payees" => []]);
+        }
+
         $payees = $this->getVariousPayee($brcode, $dvnumber);
 
         // -- Get first payee
