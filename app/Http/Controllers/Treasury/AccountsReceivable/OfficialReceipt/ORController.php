@@ -3,6 +3,12 @@
 namespace App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Http\Controllers\Treasury\AccountsReceivable\Utils\CHAPELSORCtrl;
+use App\Http\Controllers\Treasury\AccountsReceivable\Utils\CREMORCtrl;
+use App\Http\Controllers\Treasury\AccountsReceivable\Utils\EGORCtrl;
+use App\Http\Controllers\Treasury\AccountsReceivable\Utils\PAWORCtrl;
+use App\Http\Controllers\Treasury\AccountsReceivable\Utils\VENTURESORCtrl;
 use App\Models\Finance\Gardens\HoOrDetails;
 use App\Models\Finance\Gardens\HoOrMaster;
 use App\Models\Finance\Gardens\HoOrNumber;
@@ -32,13 +38,25 @@ class ORController extends Controller
         // Add other custom messages as needed
     ];
 
+    protected $libraries;
+    protected $egOR;
     private $orHelper;
     private $today;
+    protected $pawOR;
+    protected $cremOR;
+    protected $chapelsOR;
+    protected $venturesOR;
 
     public function __construct()
     {
         $this->orHelper = new ORHelperCtrl();
         $this->today = date("Y-m-d H:i");
+        $this->libraries = new LibrariesCtrl();
+        $this->egOR = new EGORCtrl();
+        $this->pawOR = new PAWORCtrl();
+        $this->cremOR = new CREMORCtrl();
+        $this->chapelsOR = new CHAPELSORCtrl();
+        $this->venturesOR = new VENTURESORCtrl();
     }
 
     public function getOR(Request $request)
@@ -79,7 +97,20 @@ class ORController extends Controller
             return response()->json(['message' => 'OR number already exists for this branch.'], 400);
         }
 
-        DB::beginTransaction();
+        //check if entries are equal
+        $totalDebit = 0;
+        $totalCredit = 0;
+
+        foreach ($request->Accounts as $detail) {
+            $totalDebit += $detail['debit'] ?? 0;
+            $totalCredit += $detail['credit'] ?? 0;
+        }
+
+        if (round($totalDebit, 2) != round($totalCredit, 2)) {
+            return response()->json(['message' => 'Total debit and credit amounts must be equal.'], 400);
+        }
+
+        DB::connection('tfinance')->beginTransaction();
         try {
 
             //save_head
@@ -107,10 +138,37 @@ class ORController extends Controller
                 HoOrDetails::create((array) $data_body);
             }
 
-            DB::commit();
-            return response()->json(['message' => 'OR saved successfully.'], 200);
+            $status = 0;
+            //check if can connect to brcode
+            try {
+                DB::connection($request->brcode)->getPdo();
+                $status = 1;
+
+                //insert to branch
+                $branchDetails = $this->libraries->getBranchDetails($request->brcode);
+
+                switch ($branchDetails->Company) {
+                    case 'EGMPC':
+                        return $this->egOR->getBranchAccounts($request);
+                    case 'GARDEN PAWS':
+                        return $this->pawOR->getBranchAccounts($request);
+                    case 'CREMATORY':
+                        return $this->cremOR->getBranchAccounts($request);
+                    case 'MORTUARY':
+                        return $this->chapelsOR->getBranchAccounts($request);
+                    case 'VENTURES':
+                        return $this->venturesOR->getBranchAccounts($request);
+                    default:
+                        return response()->json(['message' => 'Company not recognized. Please try again and if issue persists contact MIS.'], 400);
+                }
+            } catch (\Exception $e) {
+                $status = 0;
+            }
+
+            DB::connection('tfinance')->commit();
+            return response()->json(['message' => 'OR saved successfully.', 'was_inserted' => $status], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'An error occurred: ' . $e->getMessage()], 500);
         }
     }
@@ -167,7 +225,6 @@ class ORController extends Controller
 
     public function generateDCR($start_period, $end_period, $BrCode)
     {
-
         $branch_details = LBBranch::where('BrCode', $BrCode)
             ->select('BusName')
             ->first();
@@ -280,4 +337,7 @@ class ORController extends Controller
 
         return $pdf->stream('OR-DCR' . trim($BrCode) . '-' . trim($start_period) . '-' . trim($end_period) . '.pdf');
     }
+
+    // fetch branch accounts
+
 }
