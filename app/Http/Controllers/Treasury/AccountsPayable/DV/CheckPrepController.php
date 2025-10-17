@@ -207,13 +207,17 @@ class CheckPrepController extends Controller
                         ->update(["LastChkNum" => $dv['checknumber']]);
 
                     $dvbody = DVBodyDetail::where("dvnumber", $dv['dvnumber'])->where("brcode", $request->brcode)->first();
-                    if ($dvbody) {
+                    if (!empty($dvbody)) {
                         $initial_query = DVBodyDetail::where("dvnumber", $dv['dvnumber'])->where("tin", $request->tin)->where("acctcode", "02111");
                         $detail = (clone $initial_query)->first();
-                        (clone $initial_query)->update([
-                            "amtpaid" => floatval($dv["checkamount"]) + $detail->amtpaid,
-                            "checknumber" => $dv['checknumber']
-                        ]);
+
+                        if (!empty($detail)) {
+
+                            (clone $initial_query)->update([
+                                "amtpaid" => floatval($dv["checkamount"]) + $detail->amtpaid,
+                                "checknumber" => $dv['checknumber']
+                            ]);
+                        }
                     }
 
                     DVHead::where("brcode", $request->brcode)

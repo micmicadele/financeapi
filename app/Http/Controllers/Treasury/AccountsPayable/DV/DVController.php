@@ -672,14 +672,14 @@ class DVController extends Controller
 
         if ($checktin != '') {
             $taxPayerName = TaxPayers::selectRaw("CONCAT(FirstName,' ',MiddleName,' ',LastName,' ',Suffix) AS Payee")
-                ->where('TIN', '=', $checktin)
+                ->where('TIN', '=', trim($checktin))
                 ->where('Individual', '=', 1)
                 ->first();
 
             if (!empty($taxPayerName)) {
                 $header->CheckName = "Check Name :" . trim($taxPayerName->Payee);
             } else {
-                $header->CheckName = 'Check Name :' . trim($payee);
+                $header->CheckName = 'Check Name :' . (strtoupper(trim($checkName[0])));
             }
         }
 
