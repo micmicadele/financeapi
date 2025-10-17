@@ -11,6 +11,14 @@ class JVDvAr extends Model
 
     protected $table = 'tJvDvAr';
     protected $connection = 'tfinance';
+    protected $fillable = [
+        'brcode',
+        'jvnumber',
+        'acctcode',
+        'acctname',
+        'debit',
+        'credit',
+    ];
 
     public $timestamps = false;
 }

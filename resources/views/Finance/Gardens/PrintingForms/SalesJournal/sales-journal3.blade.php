@@ -50,11 +50,19 @@
             content: "Page " counter(page) "
 
         }
-
+          .remarks-cell {
+        font-size: 6px;
+        font-weight: bold;
+        word-wrap: break-word;
+        white-space: normal;
+        overflow-wrap: break-word;
+        text-align: center;
+        line-height: 1.2;
+    }
+        /* Optional: highlight upgrade remarks */
         .page-break {
             page-break-before: always;
             page-break-after: always;
-
         }
     </style>
 
@@ -170,6 +178,7 @@
                             @endif
                             {{-- lot loop --}}
                             @php
+
                                 $total_lots = 0;
                                 $total_lot_price = 0;
                                 $total_doc_fee = 0;
@@ -184,9 +193,9 @@
                                             @if ($mother_key == 'LOT')
                                                     @foreach ($lots as $lot)
                                                             <tr>
-                                                                <td align='center' width="20mm">{{ $lot->contract_date }}</td>
-                                                                <td align='center' width="22mm">{{ $lot->contract_number }}</td>
-                                                                <td align='left' width="55mm">{{ $lot->buyer }}</td>
+                                                                <td align='center' width="18mm">{{ $lot->contract_date }}</td>
+                                                                <td align='center' width="20mm">{{ $lot->contract_number }}</td>
+                                                                <td align='left' width="50mm">{{ $lot->buyer }}</td>
                                                                 <td align='center' width="10mm">
                                                                     @if ($mother_key == 'LOT')
                                                                         {{ $lot->no_of_lots > 0 ? $lot->no_of_lots : '-' }}
@@ -217,10 +226,12 @@
                                                                 <td align='right' width="20mm">
                                                                     {{ $lot->sales > 0 ? number_format($lot->sales, 2) : '-' }}
                                                                 </td>
-                                                                <td align='center' width="10mm">{{ $lot->remarks }}</td>
+                                                           <td width="20mm" class="{{ Str::contains         ($lot->remarks, 'UPGRADE') ? 'remarks-cell' : '' }}"><b>{!! nl2br(e($lot->remarks)) !!}</b>
+                                                            </td>
                                                             </tr>
                                                             @php
-
+                                                               if (stripos($lot->remarks, 'UPGRADE') !== false) {
+                                                               $row_count += 2;}
                                                                 $total_lots += $lot->no_of_lots > 0 ? $lot->no_of_lots : 0;
                                                                 $total_lot_price += $lot->lot_price > 0 ? $lot->lot_price : 0;
                                                                 $total_doc_fee += $lot->doc_fee > 0 ? $lot->doc_fee : 0;
@@ -236,7 +247,7 @@
                                                                 }
                                                             @endphp
 
-                                                             @if (($area_count_per_page > 7 || ($row_count > 58 && $total_rows != 58)))
+                                                             @if (($area_count_per_page > 7 || ($row_count > 60 && $total_rows != 60)))
                                                                     @php
                                                                         $row_count = 1;
                                                                         $area_count_per_page = 0;
@@ -361,7 +372,7 @@
                                             $total_group_pcf += $total_pcf;
                                             $total_group_sales += $total_sales;
 
-                                            $row_count += 5;
+                                            $row_count += 4;
 
                                         @endphp
                                         {{-- end area loop --}}

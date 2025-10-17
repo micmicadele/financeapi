@@ -78,6 +78,21 @@ return [
             'sslmode' => 'prefer',
         ],
 
+        'iams' => [
+            'driver' => 'sqlsrv',
+            'url' => env('DATABASE_URL'),
+            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'port' => env('DB_PORT', '1433'),
+            'database' => 'IAMS',
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'encrypt' => env('DB_ENCRYPT', 'no'),
+            'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
+        ],
+
         'tfinance' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
@@ -126,7 +141,7 @@ return [
         '018' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.18.2',
+            'host' => env('PRODUCTION_MODE') ? '192.168.18.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS',
             'username' => env('DB_USERNAME', 'forge'),
@@ -141,7 +156,7 @@ return [
         '000' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.28.2',
+            'host' => env('PRODUCTION_MODE') ? '192.168.28.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_000',
             'username' => env('DB_USERNAME', 'forge'),
@@ -156,7 +171,7 @@ return [
         '002' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.102.2',
+            'host' => env('PRODUCTION_MODE') ? '192.168.102.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_002',
             'username' => env('DB_USERNAME', 'forge'),
@@ -171,7 +186,7 @@ return [
         '003' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.3.4',
+            'host' => env('PRODUCTION_MODE') ? '192.168.3.4' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_003',
             'username' => env('DB_USERNAME', 'forge'),
@@ -186,7 +201,7 @@ return [
         '004' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.4.2',
+            'host' => env('PRODUCTION_MODE') ? '192.168.4.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_004',
             'username' => env('DB_USERNAME', 'forge'),
@@ -200,7 +215,7 @@ return [
         '005' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.5.7',
+            'host' => env('PRODUCTION_MODE') ? '192.168.5.7' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_005',
             'username' => env('DB_USERNAME', 'forge'),
@@ -214,7 +229,7 @@ return [
         '009' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.9.2',
+            'host' => env('PRODUCTION_MODE') ? '192.168.9.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_009',
             'username' => env('DB_USERNAME', 'forge'),
@@ -228,7 +243,7 @@ return [
         '010' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.10.2',
+            'host' => env('PRODUCTION_MODE') ? '192.168.10.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_010',
             'username' => env('DB_USERNAME', 'forge'),
@@ -242,7 +257,7 @@ return [
         '011' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.11.2',
+            'host' => env('PRODUCTION_MODE') ? '192.168.11.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_011',
             'username' => env('DB_USERNAME', 'forge'),
@@ -256,7 +271,7 @@ return [
         '019' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.19.2',
+            'host' => env('PRODUCTION_MODE') ? '192.168.19.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_019',
             'username' => env('DB_USERNAME', 'forge'),
@@ -270,7 +285,7 @@ return [
         '020' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.20.2',
+            'host' => env('PRODUCTION_MODE') ? '192.168.20.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_020',
             'username' => env('DB_USERNAME', 'forge'),
@@ -284,7 +299,7 @@ return [
         '021' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => '192.168.1.2',
+            'host' => env('PRODUCTION_MODE') ? '192.168.1.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'IARS_021',
             'username' => env('DB_USERNAME', 'forge'),

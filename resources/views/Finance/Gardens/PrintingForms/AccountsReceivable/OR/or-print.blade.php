@@ -229,7 +229,7 @@
                     <b>INVOICE</b>
                 </div>
             </div>
-            <div style='position:absolute; width:100mm; height:5mm; top:15mm; font-size:12px; text-align: left;'>
+            <div style='position:absolute; width:80mm; height:5mm; top:15mm; font-size:12px; text-align: left;'>
                 {{ $head->RecFromName }}
             </div>
             <div style='position:absolute; width:100mm; height:5mm; top:15mm; font-size:12px; text-align: right;'>

@@ -1,15 +1,19 @@
 <?php
 
-namespace App\Http\Controllers\Treasury\AccountsReceivable\OR;
+namespace App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\Gardens\HoOrMaster;
 use App\Models\Finance\Gardens\HoOrNumber;
 use App\Models\Finance\Gardens\HoOrDetails;
+use App\Models\Libraries\Finance\CentralCOA;
+use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\PIS\Employee;
+use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class ORHelperCtrl extends Controller
 {
@@ -21,30 +25,82 @@ class ORHelperCtrl extends Controller
         $this->today = date("Y-m-d H:i");
     }
 
-    //
-    public function getCOAList($company)
+    public function getORSeriesOfBranches($EmpId)
     {
-        $data = DB::connection($company)
-            ->table('lbCoA')
-            ->select('acctcode', 'acctname')
+        $BrAccess =  HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code')
+            ->leftJoin('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'tHoAcct.brcode')
+            ->where('tHoAcct.empid', '=', $EmpId)
+            ->orderBy('LBBranch.BrLoc')
+            ->get();
+
+        $orSeries = HoOrNumber::select(DB::raw('RTRIM(lbBranch.BrCode) as BrCode'), 'lbBranch.BrLoc', 'LastNumber')
+            ->leftJoin('PIS.dbo.lbBranch', 'PIS.dbo.lbBranch.BrCode', '=', 'tOrNumber.BrCode')
+            ->whereIn('tOrNumber.BrCode', $BrAccess->pluck('branch_code'))
+            ->get();
+
+        return response()->json($orSeries);
+    }
+
+    public function saveNewOrSeries(Request $request)
+    {
+        $BrCode = $request->BrCode;
+        $LastNumber = intval($request->LastNumber);
+
+        if (empty($BrCode) || $LastNumber < 0) {
+            return response()->json(['message' => 'Invalid branch code or last number'], 400);
+        }
+
+        $lastOr = HoOrNumber::find($BrCode);
+
+
+        if (!empty($lastOr) && ($lastOr->LastNumber >= $LastNumber)) {
+            return response()->json(['message' => 'New OR number must be greater than the current OR number'], 400);
+        }
+
+        try {
+
+            HoOrNumber::updateOrCreate(
+                ['BrCode' => $BrCode],
+                ['LastNumber' => $LastNumber]
+            );
+
+            return response()->json(['message' => 'OR series updated successfully.']);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Validation failed: ' . $e->getMessage()], 500);
+        }
+    }
+
+    //
+    public function getCOAList($BrCode)
+    {
+        $branchDetails = LBBranch::select('Company')
+            ->where('BrCode', trim($BrCode))
+            ->first();
+
+        if (empty($branchDetails)) {
+            return response()->json([]);
+        }
+
+        $data = CentralCOA::selectRaw("RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname")
+            ->where('eg_group', '=', trim($branchDetails->Company) == 'EGMPC' ? 'GARDENS' : trim($branchDetails->Company))
             ->orderBy('acctcode', 'asc')
             ->get();
 
         return response()->json($data);
     }
 
-    public function getCashAccounts($company, $acctcode)
+    public function getCashAccounts($brcode, $acctcode)
     {
-        $isCash = 0;
+        $isCash = false;
 
-        $data = DB::connection($company)
+        $data = DB::connection($brcode)
             ->table('lbCashAccts')
             ->select('AcctCode')
             ->where('AcctCode', $acctcode)
             ->first();
 
         if (!empty($data)) {
-            $isCash = 1;
+            $isCash = true;
         }
 
         return response()->json($isCash);
@@ -54,20 +110,22 @@ class ORHelperCtrl extends Controller
     {
         $last_number = 0;
 
+        $BranchCode = str_pad($brcode, 3, "0", STR_PAD_LEFT);
+
         $check_latest_or = HoOrNumber::select('LastNumber')
-            ->where('brcode', $brcode)
+            ->where('brcode', $BranchCode)
             ->first();
 
         if (empty($check_latest_or)) {
             HoOrNumber::create([
-                'brcode' => $brcode,
+                'brcode' => $BranchCode,
                 'LastNumber' => $last_number
             ]);
         }
 
         $last_number = intval($check_latest_or?->LastNumber ? $check_latest_or->LastNumber : 0) + 1;
 
-        return response()->json(['last_number' => $last_number, 'brcode' => $brcode]);
+        return response()->json(['last_number' => $last_number, 'brcode' => $BranchCode]);
     }
 
     public function cancelOR(Request $request)
@@ -113,26 +171,30 @@ class ORHelperCtrl extends Controller
         }
     }
 
-    public function fetchReference($type, $brCode, $referenceNumber)
+    public function fetchReference(Request $request)
     {
+        $type = $request->type;
+        $referenceNumber = $request->referenceNumber;
+        $brCode = $request->brCode;
+
         $params = [
-            'dv' => ['table' => 'tDvHead', 'column' => 'dvnumber', 'select' => 'payee'],
-            'cn' => ['table' => 'tPNPA', 'column' => 'ContractNumber', 'select' => "CONCAT(rtrim(FirstName), ' ', rtrim(LastName)) AS cname"],
+            7 => ['table' => 'tDvHead', 'column' => 'dvnumber', 'select' => 'payee'],
+            4 => ['table' => 'tPNPA', 'column' => 'ContractNumber', 'select' => "CONCAT(rtrim(FirstName), ' ', rtrim(LastName)) AS payee"],
         ];
 
         if (!array_key_exists($type, $params)) {
             return response()->json(['message' => 'Invalid reference type'], 400);
         }
 
-        $connection = $type === 'dv' ? 'sqlsrv' : 'branch_iars';
+        $connection = $type === 7 ? 'tfinance' : $brCode;
 
         $query = DB::connection($connection)
             ->table($params[$type]['table'])
             ->selectRaw($params[$type]['select']);
 
-        if ($type === 'dv') {
+        if ($type === 7) {
             $query->where('BrCode', $brCode)
-                ->whereLike($params[$type]['column'], '%' . $referenceNumber . '%');
+                ->where($params[$type]['column'], 'LIKE', '%' . $referenceNumber . '%');
         } else {
             $query->where('ContractNumber', $referenceNumber);
         }
@@ -168,8 +230,12 @@ class ORHelperCtrl extends Controller
         return response()->json($orDetails);
     }
 
-    public function printOR($OrNumber, $BrCode, $UniqueId)
+    public function printOR(Request $request)
     {
+        $OrNumber = $request->OrNumber;
+        $BrCode = $request->BrCode;
+        $UniqueId = $request->UniqueId;
+
         $orDetails = HoOrMaster::selectRaw(
             "*, (SELECT SUM(Debit) FROM tOrDetail WHERE tOrDetail.OrNumber = tOrMast.OrNumber AND tOrDetail.BrCode = tOrMast.BrCode and tOrDetail.Debit != 0 AND tOrDetail.GLName like '%SENIOR%') AS SRPWD, (SELECT SUM(Credit) FROM tOrDetail WHERE tOrDetail.OrNumber = tOrMast.OrNumber AND tOrDetail.BrCode = tOrMast.BrCode and tOrDetail.Credit != 0) AS TotalCredit"
         )

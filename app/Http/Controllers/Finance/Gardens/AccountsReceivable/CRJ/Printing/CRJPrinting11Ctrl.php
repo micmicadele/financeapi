@@ -3,88 +3,85 @@
 namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalHelpers;
+use App\Http\Controllers\Helpers\DBConfigCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
-use App\Models\Finance\fin_tbl_crjlot_detail;
 use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
-use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CRJPrinting11Ctrl extends Controller
 {
+    private DBConfigCtrl $db_conn;
+    private CashReceiptsJournalHelpers $helpers;
 
+    public function __construct()
+    {
+        $this->helpers = new CashReceiptsJournalHelpers();
+        $this->db_conn = new DBConfigCtrl();
+    }
 
     public function CRJPrinting11($company_code, $brcode, $start_period, $end_period, $UserId)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
-        $branch_name = "";
-        $branch_address = "";
-        $crj_data = array();
-        $newcoa = array();
-        $jv1_details = array();
-        $jv3_details = array();
-        $grand_debit = 0;
-        $grand_credit = 0;
-        $total_vat_disc = 0;
-        $total_vat_disc1 = 0;
-        $total_vat_disc2 = 0;
         $total_vat_plan = 0;
+        $granddr = $grandcr = 0;
+        $crjdata = $newcoa = $jv1arrdetails = array();
+        $total_vat_disc = $total_vat_disc1 = $total_vat_disc2 = 0;
 
-        $database = "tFinance";
-        $database1 = "IARS";
+        $db1 = "IARS";
+        if ($brcode == "001") {
+            return response()->json(['message' => 'Error: Head Office?'], 400);
+        }
 
-        // if ($brcode == "001") {
-        //     return response()->json(['message' => 'Error: Head Office?'], 400);
-        // }
-        if ($brcode != "018") $database1 = "IARS_" . $brcode;
+        if ($brcode != "018")
+            $db1 = "IARS_" . $brcode;
+        if (empty($company_code)) $company_code = 'xxx';
 
         // CRYPTS AND ENTOMBMENTS 09192018
-        $lot_types = DB::connection($database1)
-            ->table('tLots')
-            ->select('AreaId', 'LotType')
+        $rsltype = DB::table($db1 . '.dbo.tLots')
+            ->selectRaw('RTRIM(AreaId) as AreaId, RTRIM(LotType) as LotType')
             ->whereIn('LotType', ['entombment', 'crypt'])
             ->distinct()
             ->get();
 
         $jvno = date("Y-m", strtotime($start_period));
-        $year = date("Y", strtotime($end_period));
+        $repyear = date("Y", strtotime($end_period));
 
-        $total_gpr_lot = 0;
-        $total_gpr_plan = 0;
-        $total_output = 0;
-        $total_discount = 0;
-        $total_gpr_crypt = 0;
-        $total_gpr_entombment = 0; // 09192018
-        $total_discount_crypt = 0;
-        $total_discount_entombment = 0; // 09192018
-        $total_evat_crypt = 0;
-        $total_evat_entombment = 0; // 09192018
-        $total_evat_plan = 0; // 09192018
+        $totaloutput = 0;
+        $totalgprlot = 0;
+        $totalgprplan = 0;
+        $totaldiscount = 0;
+        $totalgprcrypt = 0;
+        $totalevat_crypt = 0;
+        $totaldisc_crypt = 0;
+        $totalgprentomb = 0; // 09192018
+        $totaldisc_entomb = 0; // 09192018
+        $totalevat_entomb = 0; // 09192018
+        $totalevat_plan = 0; // 09192018
 
-        $remarks = trim($UserId) . " [" . date("mdYHi") . "]";
+        $rem = (string) trim($UserId) . " [" . date("mdYHi") . "]";
 
         // CRJ DATA
-        $crj_details = CRJHead::select(
+        $rs = CRJHead::select(
             'uid',
+            'payee',
+            'ordate',
+            'amount',
             'orsource',
             'ornumber',
-            'ordate',
+            'orstatus',
             'contractnumber',
-            'payee',
-            'amount',
-            'orstatus'
         )
-            ->where('brcode', $brcode)
             ->whereNotIn('uid', function ($query) use ($brcode) {
                 $query->select('fin_tbl_crjhead_1.uid')
                     ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
@@ -97,70 +94,68 @@ class CRJPrinting11Ctrl extends Controller
                     ->distinct();
             })
             ->whereBetween('ordate', [$start_period, $end_period])
+            ->where('brcode', $brcode)
             ->orderBy('fin_tbl_crjhead.orsource')
             ->orderBy('fin_tbl_crjhead.ornumber')
             ->get();
 
-        // if (count($crj_details) <= 0) {
-        //     return response()->json(['message' => 'Cash Receipt Journal is not found.'], 400);
-        // }
+        if (count($rs) <= 0) {
+            return response()->json(['message' => 'Cash Receipt Journal is not found.'], 404);
+        }
 
         // ACCOUNT CODES
-        $coa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
+        $rscoa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
-            ->where('fin_tbl_crjhead.brcode', $brcode)
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
             ->where('fin_tbl_crjsundries.acctcode', '!=', '100 200-01')
+            ->where('fin_tbl_crjhead.brcode', $brcode)
             ->orderBy('fin_tbl_crjsundries.acctcode')
             ->distinct()
             ->get();
 
-        // if (!$coa) {
-        //     return response()->json(['message' => 'Error: No account codes found.'], 400);
-        // }
+        if (!$rscoa) {
+            return response()->json(['message' => 'Error: No account codes found.'], 400);
+        }
 
-        foreach ($coa as $row) {
+        foreach ($rscoa as $row) {
             $acctcode = $row['acctcode'];
             $acctname = $row['acctname'];
-
             $acctname = str_replace("'", "`", $acctname);
             $acctname = str_replace("/", "|", $acctname);
-
             $newcoa[] = array("acctcode" => $acctcode, "acctname" => $acctname, "debit" => 0, "credit" => 0);
         }
 
         $newcoa[] = array("acctcode" => "100 200-01", "acctname" => "CONTRACTS RECEIVABLE LOT", "debit" => 0, "credit" => 0);
         $newcoa[] = array("acctcode" => "100 200-04", "acctname" => "CONTRACTS RECEIVABLE CRYPT", "debit" => 0, "credit" => 0);
-        // $newcoa[] = array("acctcode"=>"100 200-05", "acctname"=>"CONTRACTS RECEIVABLE ENTOMBMENT", "debit"=>0, "credit"=>0);  // 09192018
         $newcoa[] = array("acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE EPI CRYPT", "debit" => 0, "credit" => 0);
         $newcoa[] = array("acctcode" => "400 200-01", "acctname" => "INTEREST INCOME - LOT", "debit" => 0, "credit" => 0);
         $newcoa[] = array("acctcode" => "400 200-02", "acctname" => "INTEREST INCOME - CRYPT", "debit" => 0, "credit" => 0);
-        // $newcoa[] = array("acctcode"=>"400 200-04", "acctname"=>"INTEREST INCOME - ENTOMBMENT", "debit"=>0, "credit"=>0);  // 09192018
         $newcoa[] = array("acctcode" => "200 500-01", "acctname" => "EVAT - OUTPUT TAX", "debit" => 0, "credit" => 0);
 
-        $detail_principal = 0;
-        $detail_interest = 0;
-        $detail_debit = 0;
-        $detail_credit = 0;
+        $detailpri = 0;
+        $detailint = 0;
+        $detaildr = 0;
+        $detailcr = 0;
 
         // LOOP THROUGH CRJ DATA
-        foreach ($crj_details as $row) {
+        foreach ($rs as $row) {
             $uid = $row['uid'];
             $orsource = $row['orsource'];
             $ornumber = $row['ornumber'];
-            $ordate = substr($row['ordate'], 0, 10);
-            $contnumber = trim($row['contractnumber']);
-            $payee = ucwords(strtolower($row['payee']));
             $amount = floatval($row['amount']);
             $orstatus = trim($row['orstatus']);
+            $contnumber = trim($row['contractnumber']);
+            $payee = ucwords(strtolower($row['payee']));
+            $ordate = substr($row['ordate'], 0, 10);
 
             // RESET
             $coltype = $principal = $interest = $intvat = $acctcode = $debit = $credit = $sunvat = array();
 
             // CHECK IF CONTRACT IS EPI
-            $epi = SJHead::where('brcode', $brcode)
+            $epi = SJHead::select('epi')
                 ->where('contno', $contnumber)
+                ->where('brcode', $brcode)
                 ->where('epi', 1)
                 ->first();
 
@@ -169,14 +164,14 @@ class CRJPrinting11Ctrl extends Controller
             // CHECK IF LOT OR ANYTHING ELSE 09192018
             if ($lot_type != "epi") {
 
-                $lot_detail = CRJLotDetail::select('areaid')
+                $rs_lot_type = CRJLotDetail::select('AreaId')
                     ->where('headuid', $uid)
                     ->first();
 
-                if (!empty($lot_detail)) {
-                    $my_areaid = trim($lot_detail->AreaId);
+                if (!empty($rs_lot_type)) {
+                    $my_areaid = trim($rs_lot_type->AreaId);
 
-                    foreach ($lot_types as $val) {
+                    foreach ($rsltype as $val) {
                         $comp_areaid = trim($val->AreaId);
                         $comp_type = strtolower(trim($val->LotType));
 
@@ -186,36 +181,46 @@ class CRJPrinting11Ctrl extends Controller
                         }
                     }
                 }
+
+                // 2025-09-29 CHECKING EPI TAG FROM TLOTS
+                $check_epi_tag = DB::table($db1 . '.dbo.tLots')
+                    ->where('AreaId', $my_areaid)
+                    ->where('LotType', 'epi')
+                    ->first();
+
+                $lot_type = ($lot_type == "" && !empty($check_epi_tag)) ? "epi" : $lot_type;
             }
 
-            $check_crj_head = CRJHead::where('brcode', $brcode)
+            $rs1 = CRJHead::select('uid')
                 ->where('orsource', $orsource)
                 ->where('ornumber', $ornumber)
+                ->where('brcode', $brcode)
                 ->where('uid', $uid)
-                ->get();
+                ->first();
 
-            if (count($check_crj_head) > 0) {
-
-                $crl_lot = CRJLot::where('brcode', $brcode)
+            if (!empty($rs1)) {
+                // LOTS
+                $rs2 = CRJLot::select('paytype', 'principal', 'interest', 'vat')
+                    ->where('paytype', '<>', 'reserve')
                     ->where('orsource', $orsource)
                     ->where('ornumber', $ornumber)
+                    ->where('brcode', $brcode)
                     ->where('headuid', $uid)
-                    ->where('paytype', '<>', 'reserve')
                     ->get();
 
-                if (count($crl_lot) > 0) {
+                if (count($rs2) > 0) {
 
-                    foreach ($crl_lot as $row2) {
+                    foreach ($rs2 as $row2) {
                         array_push($coltype, $row2['paytype']);
-                        if (floatval($row2['principal']) == 0) $p1 = "";
-                        else $p1 = floatval($row2['principal']);
-                        if (floatval($row2['interest']) == 0) $p2 = "";
-                        else $p2 = floatval($row2['interest']);
-                        if (floatval($row2['vat']) == 0) $p3 = "";
-                        else $p3 = floatval($row2['vat']);
+                        if (floatval($row2['principal']) == 0) $p1 = "-";
+                        else $p1 = number_format($row2['principal'], 2);
+                        if (floatval($row2['interest']) == 0) $p2 = "-";
+                        else $p2 = number_format($row2['interest'], 2);
+                        if (floatval($row2['vat']) == 0) $p3 = "-";
+                        else $p3 = number_format($row2['vat'], 2);
 
-                        $detail_principal += floatval($row2['principal']);
-                        $detail_interest += floatval($row2['interest']);
+                        $detailpri += floatval($row2['principal']);
+                        $detailint += floatval($row2['interest']);
 
                         array_push($principal, $p1);
                         array_push($interest, $p2);
@@ -223,30 +228,32 @@ class CRJPrinting11Ctrl extends Controller
                     }
                 }
 
-                $crj_sundries = CRJSundries::where('brcode', $brcode)
+                // SUNDRIES
+                $rs3 = CRJSundries::select('acctcode', 'debit', 'credit', 'vat')
                     ->where('orsource', $orsource)
                     ->where('ornumber', $ornumber)
+                    ->where('brcode', $brcode)
                     ->where('headuid', $uid)
                     ->get();
 
-                if (count($crj_sundries) > 0) {
-                    foreach ($crj_sundries as $row3) {
+                if (count($rs3) > 0) {
+                    foreach ($rs3 as $row3) {
                         $dis_acde = trim($row3['acctcode']);
                         $dis_debit = floatval($row3['debit']);
                         $dis_credit = floatval($row3['credit']);
-                        $grand_debit += $dis_debit;
-                        $grand_credit += $dis_credit;
-                        $detail_debit += $dis_debit;
-                        $detail_credit += $dis_credit;
+                        $granddr += $dis_debit;
+                        $grandcr += $dis_credit;
+                        $detaildr += $dis_debit;
+                        $detailcr += $dis_credit;
 
                         array_push($acctcode, $row3['acctcode']);
 
-                        if (floatval($row3['debit']) == 0) $p1 = "";
-                        else $p1 = floatval($row3['debit']);
-                        if (floatval($row3['credit']) == 0) $p2 = "";
-                        else $p2 = floatval($row3['credit']);
-                        if (floatval($row3['vat']) == 0) $p3 = "";
-                        else $p3 = floatval($row3['vat']);
+                        if (floatval($row3['debit']) == 0) $p1 = "-";
+                        else $p1 = number_format($row3['debit'], 2);
+                        if (floatval($row3['credit']) == 0) $p2 = "-";
+                        else $p2 = number_format($row3['credit'], 2);
+                        if (floatval($row3['vat']) == 0) $p3 = "-";
+                        else $p3 = number_format($row3['vat'], 2);
 
                         array_push($debit, $p1);
                         array_push($credit, $p2);
@@ -265,9 +272,9 @@ class CRJPrinting11Ctrl extends Controller
             }
 
             // 09192018
-            $data = [
+            array_push($crjdata,  [
                 'brcode' => $brcode,
-                'orsource' => $orsource,
+                'orsrc' => $orsource,
                 'ordate' => $ordate,
                 'ornum' => $ornumber,
                 'contnum' => $contnumber,
@@ -284,181 +291,119 @@ class CRJPrinting11Ctrl extends Controller
                 'intvat' => $intvat,
                 'sunvat' => $sunvat,
                 'ltype' => $lot_type
-            ];
-
-            array_push($crj_data, $data);
+            ]);
         }
 
         // BRANCH
-        $branch_details = $this->getBranch($brcode);
+        $rsbr = $this->helpers->getBranch($brcode);
 
         $or_source_data = array();
         $orsource_data = array();
 
         // OR SOURCES
-        $or_sources = CRJHead::select('orsource')
-            ->where('brcode', $brcode)
+        $orsrcs = CRJHead::where('brcode', $brcode)
             ->whereBetween('ordate', [$start_period, $end_period])
             ->orderBy('orsource')
             ->distinct()
-            ->get();
+            ->pluck('orsource');
 
-        foreach ($or_sources as $val) {
-            $or_code = trim($val->orsource);
-            $or_name = "";
+        foreach ($orsrcs as $orsource) {
+            $dis_source = trim($orsource);
+            $dis_srcname = "";
 
-            $get_source_name = ORSource::select('sourcename')
-                ->where('sourcecode', $or_code)
+            $srcname = ORSource::select('sourcename')
+                ->where('sourcecode', $dis_source)
                 ->first();
 
-            if (!empty($get_source_name)) {
-                $or_name = is_null($get_source_name->sourcename) ? ""
-                    : strtoupper(trim($get_source_name->sourcename));
+            if (!empty($srcname)) {
+                $dis_srcname = is_null($srcname->sourcename) ? ""
+                    : strtoupper(trim($srcname->sourcename));
             }
 
-            // if (!isset($orsource_data[$or_code . '^' . $or_name]))
-            //     $orsource_data[$or_code . '^' . $or_name]['orsource'] =
-            //         $orsource_data[$or_code . '^' . $or_name]['accounts'] =
-            //         $orsource_data[$or_code . '^' . $or_name]['gpc'] = array();
-
             // DETAILS
-            $detail_principal = $detail_interest = $detail_debit = $detail_credit = 0;
-            $grand_debit = $grand_credit = $grand_evat = 0;
-            $total_principal = 0;
-            $total_interest = 0;
-            $summary_orsource = array();
-
-            $sumtotal_crypt = 0;
-            $sumtotal_epi_crypt = 0;
-            $sumtotal_entomb = 0;
-            $sumtotal_icrypt = 0;
-            $sumtotal_epi_icrypt = 0;
-            $sumtotal_ientomb = 0;
-            $sumtotalprin = 0;
-            $sumtotalinte = 0;
-            $sumtotalvat = 0;
-            $sumtotaldr = 0;
-            $sumtotalcr = 0;
-
+            $detailpri = 0;
+            $detailint = 0;
+            $detaildr = 0;
+            $detailcr = 0;
+            $granddr = 0;
+            $grandcr = 0;
+            $grandevat = 0;
+            $totalprincipal = 0;
+            $totalinterest = 0;
 
             // ORIGINAL LOTS STARTS
-            foreach ($crj_data as $row) {
+            foreach ($crjdata as $row) {
+                if (trim($row['orsrc']) == $dis_source) {
 
-                if (trim($row['orsource']) == $or_code) {
                     $dis_acde = $row['acctcode'];
                     $dis_evat = 0;
 
                     if (trim($row['orstatus']) == "CANCELLED") $contnumprint = $row['orstatus'];
                     else $contnumprint = $row['contnum'];
 
-                    // TODO: FROM BOTTOM TO HERE, SAME LOOP NAMAN - krbs
                     $dis_ltype = trim($row["ltype"]); // 09192018
 
-                    foreach ($row['principal'] as $x1) {
-                        if ($dis_ltype == "lot") $sumtotalprin += floatval(str_replace(",", "", $x1)); //09192018
-                        if ($dis_ltype == "crypt") $sumtotal_crypt += floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "epi") $sumtotal_epi_crypt += floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "entombment") $sumtotalprin += floatval(str_replace(",", "", $x1));
-                        $sumtotalcr += floatval(str_replace(",", "", $x1));
-                    }
-                    foreach ($row['interest'] as $x1) {
-                        if ($dis_ltype == "lot") $sumtotalinte += floatval(str_replace(",", "", $x1)); //09192018
-                        if ($dis_ltype == "crypt") $sumtotal_icrypt += floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "epi") $sumtotal_epi_icrypt += floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "entombment") $sumtotalinte += floatval(str_replace(",", "", $x1));
-                        $sumtotalcr += floatval(str_replace(",", "", $x1));
-                    }
                     foreach ($row['intvat'] as $x1) {
-                        if ($dis_ltype == "lot") $sumtotalinte -= floatval(str_replace(",", "", $x1)); //09192018
-                        if ($dis_ltype == "crypt") $sumtotal_icrypt -= floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "epi") $sumtotal_epi_icrypt -= floatval(str_replace(",", "", $x1));
-                        if ($dis_ltype == "entombment") $sumtotalinte -= floatval(str_replace(",", "", $x1));
-                        $sumtotalvat += floatval(str_replace(",", "", $x1));
+                        $dis_evat += floatval($x1);
+                        $grandevat += floatval($x1);
                     }
-                    for ($h = 0; $h < count($row['acctcode']); $h++) {
-                        $suma_acde = trim($row['acctcode'][$h]);
-                        $suma_dr =  floatval(str_replace(",", "", $row['debit'][$h]));
-                        $suma_cr =  floatval(str_replace(",", "", $row['credit'][$h]));
-                        $suma_vat = floatval(str_replace(",", "", $row['sunvat'][$h]));
-                        $sumtotalcr += $suma_cr;
-                        $sumtotaldr += $suma_dr;
-
-                        $suma_cr -= $suma_vat;
-                        $sumtotalvat += $suma_vat;
-
-                        foreach ($newcoa as &$nc) {
-                            $comp_acde = trim($nc["acctcode"]);
-
-                            if ($comp_acde == $suma_acde) {
-                                $newdr = floatval(str_replace(",", "", $nc["debit"])) + $suma_dr;
-                                $newcr = floatval(str_replace(",", "", $nc["credit"])) + $suma_cr;
-                                $nc["debit"] = $newdr;
-                                $nc["credit"] = $newcr;
-                                break;
-                            }
-                        }
+                    foreach ($row['sunvat'] as $x1) {
+                        $dis_evat += floatval($x1);
+                        $grandevat += floatval($x1);
                     }
-                }
 
-                foreach ($row['intvat'] as $x1) {
-                    $dis_evat += floatval($x1);
-                    $grand_evat += floatval($x1);
-                }
-                foreach ($row['sunvat'] as $x1) {
-                    $dis_evat += floatval($x1);
-                    $grand_evat += floatval($x1);
-                }
+                    if ($dis_evat == 0) $myevat = 0;
+                    else $myevat = $dis_evat;
 
-                if ($dis_evat == 0) $myevat = 0;
-                else $myevat = $dis_evat;
+                    array_push($or_source_data, [
+                        'ordate' => $row['ordate'],
+                        'ornum' => $row['ornum'],
+                        'contnum' => $contnumprint,
+                        'payee' => $row['payee'],
+                        'paytype' => $row['paytype'],
+                        'principal' => $row['principal'],
+                        'intvat' => $row['interest'],
+                        'acctcode' => $row['acctcode'],
+                        'debit' => $row['debit'],
+                        'credit' => $row['credit'],
+                        'evat' => $myevat != 0 ? number_format($myevat, 2) : "-",
+                    ]);
 
-                $data = [
-                    'ordate' => $row['ordate'],
-                    'ornum' => $row['ornum'],
-                    'contnum' => $contnumprint,
-                    'payee' => $row['payee'],
-                    'paytype' => $row['paytype'],
-                    'principal' => $row['principal'],
-                    'interest' => $row['interest'],
-                    'acctcode' => $row['acctcode'],
-                    'debit' => $row['debit'],
-                    'credit' => $row['credit'],
-                    'evat' => $myevat,
-                ];
-
-                array_push($or_source_data, $data);
-
-                foreach ($row['principal'] as $x1) {
-                    $total_principal += floatval(str_replace(",", "", $x1));
-                    $detail_principal += floatval(str_replace(",", "", $x1));
-                    $grand_credit += floatval(str_replace(",", "", $x1));
-                }
-                foreach ($row['interest'] as $x1) {
-                    $total_interest += floatval(str_replace(",", "", $x1));
-                    $detail_interest += floatval(str_replace(",", "", $x1));
-                    $grand_credit += floatval(str_replace(",", "", $x1));
-                }
-                foreach ($row['debit'] as $x1) {
-                    $detail_debit += floatval(str_replace(",", "", $x1));
-                    $grand_debit += floatval(str_replace(",", "", $x1));
-                }
-                foreach ($row['credit'] as $x1) {
-                    $detail_credit += floatval(str_replace(",", "", $x1));
-                    $grand_credit += floatval(str_replace(",", "", $x1));
+                    foreach ($row["principal"] as $x1) {
+                        $totalprincipal += round(floatval(str_replace(",", "", $x1)), 2);
+                        $detailpri += round(floatval(str_replace(",", "", $x1)), 2);
+                        $grandcr += round(floatval(str_replace(",", "", $x1)), 2);
+                    }
+                    foreach ($row["interest"] as $x1) {
+                        $totalinterest += round(floatval(str_replace(",", "", $x1)), 2);
+                        $detailint += round(floatval(str_replace(",", "", $x1)), 2);
+                        $grandcr += round(floatval(str_replace(",", "", $x1)), 2);
+                    }
+                    foreach ($row["debit"] as $x1) {
+                        $detaildr += round(floatval(str_replace(",", "", $x1)), 2);
+                        $granddr += round(floatval(str_replace(",", "", $x1)), 2);
+                    }
+                    foreach ($row["credit"] as $x1) {
+                        $detailcr += round(floatval(str_replace(",", "", $x1)), 2);
+                        $grandcr += round(floatval(str_replace(",", "", $x1)), 2);
+                    }
                 }
             }
 
             $summary_orsource = [
-                'principal' => $detail_principal,
-                'interest' => $detail_interest,
-                'debit' => $detail_debit,
-                'credit' => $detail_credit,
-                'evat' => $grand_evat
+                'principal' => $detailpri != 0 ? number_format($detailpri, 2) : "-",
+                'interest' => $detailint != 0 ? number_format($detailint, 2) : "-",
+                'debit' => $detaildr != 0 ? number_format($detaildr, 2) : "-",
+                'credit' => $detailcr != 0 ? number_format($detailcr, 2) : "-",
+                'evat' => $grandevat != 0 ? number_format($grandevat, 2) : "-"
             ];
 
-            $orsourcee = array_merge(['summary' => $summary_orsource], ['data' => $or_source_data]);
+            $orsourcee = [
+                'data' => $or_source_data,
+                'summary' => $summary_orsource,
+            ];
 
-            $grand_credit += $total_principal + $total_interest;
+            $grandcr += $totalprincipal + $totalinterest;
 
             // BOOK ENTRIES --------------------------------------------------------
             foreach ($newcoa as &$discoa) {
@@ -478,57 +423,62 @@ class CRJPrinting11Ctrl extends Controller
             $sumtotaldr = 0;
             $sumtotalcr = 0;
 
-            // foreach ($crj_data as $row) {
+            foreach ($crjdata as $suma) {
 
-            //     if (trim($row["orsource"]) == $or_code) {
-            //         $dis_ltype = trim($row["ltype"]); // 09192018
+                if (trim($suma["orsrc"]) == $dis_source) {
+                    $dis_ltype = trim($suma["ltype"]); // 09192018
 
-            //         foreach ($row['principal'] as $x1) {
-            //             if ($dis_ltype == "lot") $sumtotalprin += floatval(str_replace(",", "", $x1)); //09192018
-            //             if ($dis_ltype == "crypt") $sumtotal_crypt += floatval(str_replace(",", "", $x1));
-            //             if ($dis_ltype == "epi") $sumtotal_epi_crypt += floatval(str_replace(",", "", $x1));
-            //             if ($dis_ltype == "entombment") $sumtotalprin += floatval(str_replace(",", "", $x1));
-            //             $sumtotalcr += floatval(str_replace(",", "", $x1));
-            //         }
-            //         foreach ($row['interest'] as $x1) {
-            //             if ($dis_ltype == "lot") $sumtotalinte += floatval(str_replace(",", "", $x1)); //09192018
-            //             if ($dis_ltype == "crypt") $sumtotal_icrypt += floatval(str_replace(",", "", $x1));
-            //             if ($dis_ltype == "epi") $sumtotal_epi_icrypt += floatval(str_replace(",", "", $x1));
-            //             if ($dis_ltype == "entombment") $sumtotalinte += floatval(str_replace(",", "", $x1));
-            //             $sumtotalcr += floatval(str_replace(",", "", $x1));
-            //         }
-            //         foreach ($row['intvat'] as $x1) {
-            //             if ($dis_ltype == "lot") $sumtotalinte -= floatval(str_replace(",", "", $x1)); //09192018
-            //             if ($dis_ltype == "crypt") $sumtotal_icrypt -= floatval(str_replace(",", "", $x1));
-            //             if ($dis_ltype == "epi") $sumtotal_epi_icrypt -= floatval(str_replace(",", "", $x1));
-            //             if ($dis_ltype == "entombment") $sumtotalinte -= floatval(str_replace(",", "", $x1));
-            //             $sumtotalvat += floatval(str_replace(",", "", $x1));
-            //         }
-            //         for ($h = 0; $h < count($row['acctcode']); $h++) {
-            //             $suma_acde = trim($row['acctcode'][$h]);
-            //             $suma_dr =  floatval(str_replace(",", "", $row['debit'][$h]));
-            //             $suma_cr =  floatval(str_replace(",", "", $row['credit'][$h]));
-            //             $suma_vat = floatval(str_replace(",", "", $row['sunvat'][$h]));
-            //             $sumtotalcr += $suma_cr;
-            //             $sumtotaldr += $suma_dr;
+                    foreach ($suma['principal'] as $x1) {
+                        if ($dis_ltype == "lot") $sumtotalprin += floatval(str_replace(",", "", $x1)); //09192018
+                        if ($dis_ltype == "crypt") $sumtotal_crypt += floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "epi") $sumtotal_epi_crypt += floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "entombment") $sumtotalprin += floatval(str_replace(",", "", $x1));
+                        $sumtotalcr += floatval(str_replace(",", "", $x1));
+                    }
+                    foreach ($suma['interest'] as $x1) {
+                        if ($dis_ltype == "lot") $sumtotalinte += floatval(str_replace(",", "", $x1)); //09192018
+                        if ($dis_ltype == "crypt") $sumtotal_icrypt += floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "epi") $sumtotal_epi_icrypt += floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "entombment") $sumtotalinte += floatval(str_replace(",", "", $x1));
+                        $sumtotalcr += floatval(str_replace(",", "", $x1));
+                    }
+                    foreach ($suma['intvat'] as $x1) {
+                        if ($dis_ltype == "lot") $sumtotalinte -= floatval(str_replace(",", "", $x1)); //09192018
+                        if ($dis_ltype == "crypt") $sumtotal_icrypt -= floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "epi") $sumtotal_epi_icrypt -= floatval(str_replace(",", "", $x1));
+                        if ($dis_ltype == "entombment") $sumtotalinte -= floatval(str_replace(",", "", $x1));
+                        $sumtotalvat += floatval(str_replace(",", "", $x1));
+                    }
+                    for ($h = 0; $h < count($suma['acctcode']); $h++) {
+                        $suma_acde = trim($suma['acctcode'][$h]);
+                        $suma_dr =  floatval(str_replace(",", "", $suma['debit'][$h]));
+                        $suma_cr =  floatval(str_replace(",", "", $suma['credit'][$h]));
+                        $suma_vat = floatval(str_replace(",", "", $suma['sunvat'][$h]));
+                        $sumtotalcr += $suma_cr;
+                        $sumtotaldr += $suma_dr;
 
-            //             $suma_cr -= $suma_vat;
-            //             $sumtotalvat += $suma_vat;
+                        // added evat sundries entry to total evat summary
+                        if ($suma_acde == '200 500-01') {
+                            $sumtotalvat += $suma_cr;
+                        }
 
-            //             foreach ($newcoa as &$nc) {
-            //                 $comp_acde = trim($nc["acctcode"]);
+                        $suma_cr -= $suma_vat;
+                        $sumtotalvat += $suma_vat;
 
-            //                 if ($comp_acde == $suma_acde) {
-            //                     $newdr = floatval(str_replace(",", "", $nc["debit"])) + $suma_dr;
-            //                     $newcr = floatval(str_replace(",", "", $nc["credit"])) + $suma_cr;
-            //                     $nc["debit"] = $newdr;
-            //                     $nc["credit"] = $newcr;
-            //                     break;
-            //                 }
-            //             }
-            //         }
-            //     }
-            // }
+                        foreach ($newcoa as &$nc) {
+                            $comp_acde = trim($nc["acctcode"]);
+
+                            if ($comp_acde == $suma_acde) {
+                                $newdr = floatval(str_replace(",", "", $nc["debit"])) + $suma_dr;
+                                $newcr = floatval(str_replace(",", "", $nc["credit"])) + $suma_cr;
+                                $nc["debit"] = $newdr;
+                                $nc["credit"] = $newcr;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
 
             foreach ($newcoa as &$nc) {
                 $comp_acde = trim($nc["acctcode"]);
@@ -536,29 +486,26 @@ class CRJPrinting11Ctrl extends Controller
                 if ($comp_acde == "100 200-01") $nc["credit"] = $sumtotalprin + $sumtotal_entomb;
                 if ($comp_acde == "100 200-04") $nc["credit"] = $sumtotal_crypt; // 09192018
                 if ($comp_acde == "100 200-07") $nc["credit"] = $sumtotal_epi_crypt;
-                // if ($comp_acde=="100 200-05") $nc["credit"] = $sumtotal_entomb;
                 if ($comp_acde == "400 200-01") $nc["credit"] = $sumtotalinte + $sumtotal_ientomb;
                 if ($comp_acde == "400 200-02") $nc["credit"] = $sumtotal_icrypt + $sumtotal_epi_icrypt;
-                // if ($comp_acde=="400 200-04") $nc["credit"] = $sumtotal_ientomb;
             }
 
             $acde = array();
-
             foreach ($newcoa as $key => $row) {
                 $acde[$key] = $row["acctcode"];
             }
 
             array_multisort($acde, SORT_ASC, $newcoa);
 
+            // INITIALIZE
             $accounts = $accounts_data = $summary_accounts = array();
-
-            if (!isset($accounts_data)) $accounts_data[$or_name] = array();
+            if (!isset($accounts_data)) $accounts_data[$dis_srcname] = array();
 
             foreach ($newcoa as $row) {
                 $acctcode = $row["acctcode"];
                 $acctname = $row["acctname"];
-                $debit = floatval($row["debit"]);
-                $credit = floatval($row["credit"]);
+                $debit = round(floatval($row["debit"]), 2);
+                $credit = round(floatval($row["credit"]), 2);
 
                 if ($debit == 0) $pdr = 0;
                 else $pdr = $debit;
@@ -569,16 +516,16 @@ class CRJPrinting11Ctrl extends Controller
                     array_push($accounts_data, [
                         'acctcode' => $acctcode,
                         'acctname' => $acctname,
-                        'pdr' => $pdr,
-                        'pcr' => $pcr,
+                        'pdr' => $pdr != 0 ? number_format($pdr, 2) : '-',
+                        'pcr' => $pcr != 0 ? number_format($pcr, 2) : '-',
                     ]);
                 }
             }
 
             if (count($accounts_data) > 0) {
                 $summary_accounts = [
-                    'debit' => (float) $sumtotaldr,
-                    'credit' => (float) $sumtotalcr
+                    'debit' => $sumtotaldr != 0 ? number_format($sumtotaldr, 2) : '-',
+                    'credit' => $sumtotalcr != 0 ? number_format($sumtotalcr, 2) : '-'
                 ];
 
                 $accounts = array_merge(['data' => $accounts_data], ['summary' => $summary_accounts]);
@@ -587,320 +534,404 @@ class CRJPrinting11Ctrl extends Controller
             // STARTS
             $gpc = array();
             $lot_details = $plan_details = $plus_details = $discount_details = array();
-            $lots = $plan = $plus = array();
 
             if ($company_code != "xxx") {
+                $computation_data = [
+                    'jvno' => $jvno,
+                    'brcode' => $brcode,
+                    'repyear' => $repyear,
+                    'rsltype' => $rsltype,
+                    'dis_source' => $dis_source,
+                    'start_period' => $start_period,
+                    'end_period' => $end_period,
+                ];
 
                 // GROSS PROFIT COMPUTATION - LOT
-                $lot_details = $this->lotGrossProfitComputation($brcode, $year, $start_period, $end_period, $or_code, $lot_types, $jv1_details);
-                $total_gpr_crypt += $lot_details['total_gpr_crypt'];
-                $total_output += $lot_details['total_output'];
-                $total_gpr_lot += $lot_details['total_gpr_lot'];
-                $total_evat_crypt += $lot_details['total_evat_crypt'];
+                $lot_details = $this->lotGrossProfitComputation($computation_data,  $contyear, $totalgprcrypt, $totaloutput, $totalgprlot, $totalevat_crypt, $jv1arrdetails);
+                $computation_data['contyear'] = $contyear;
 
                 // GROSS PROFIT COMPUTATION - PLAN
-                $plan_details = $this->planGrossProfitComputation($brcode, $lot_details['contyear'], $year, $start_period, $end_period, $or_code, $jv1_details);
-                $total_evat_plan += $plan_details['total_evat_plan'];
-                $total_gpr_plan += $plan_details['total_gpr_plan'];
+                $plan_details = $this->planGrossProfitComputation($computation_data, $totalevat_plan, $totalgprplan, $jv1arrdetails);
 
                 // GROSS PROFIT COMPUTATION - PLUS (TRIVANTAGE PLUS)
-                $plus_details = $this->plusGrossProfitComputation($brcode, $lot_details['contyear'], $year, $start_period, $end_period, $or_code, $jv1_details);
-                $total_gpr_plan += $plus_details['total_gpr_plan'];
-                $total_evat_plan += $plus_details['total_evat_plan'];
-
-                if ($plan_details['plan_grandtotal'] != [] || $plus_details['plus_grandtotal'] != []) {
-                    $grand_total = [
-                        'gcol11' => $plan_details['plan_grandtotal']['gcol11'] + $plus_details['plus_grandtotal']['gcol11'],
-                        'gcol21' => $plan_details['plan_grandtotal']['gcol21'] + $plus_details['plus_grandtotal']['gcol21'],
-                        'gcol31' => $plan_details['plan_grandtotal']['gcol31'] + $plus_details['plus_grandtotal']['gcol31'],
-                        'gcol41' => $plan_details['plan_grandtotal']['gcol41'] + $plus_details['plus_grandtotal']['gcol41'],
-                        'gcol51' => $plan_details['plan_grandtotal']['gcol51'] + $plus_details['plus_grandtotal']['gcol51'],
-                        'gcol61' => $plan_details['plan_grandtotal']['gcol61'] + $plus_details['plus_grandtotal']['gcol61'],
-                        'gcol71' => $plan_details['plan_grandtotal']['gcol71'] + $plus_details['plus_grandtotal']['gcol71'],
-                        'gcol81' => $plan_details['plan_grandtotal']['gcol81'] + $plus_details['plus_grandtotal']['gcol81'],
-                        'gcol91' => $plan_details['plan_grandtotal']['gcol91'] + $plus_details['plus_grandtotal']['gcol91'],
-                        'gcol101' => $plan_details['plan_grandtotal']['gcol101'] + $plus_details['plus_grandtotal']['gcol101'],
-                    ];
-                }
+                $plus_details = $this->plusGrossProfitComputation($computation_data, $totalgprplan, $totalevat_plan, $jv1arrdetails);
 
                 // GROSS PROFIT COMPUTATION - PLUS (TRIVANTAGE PLUS)
-                $discount_details = $this->discountGrossProfitComputation($brcode, $year, $start_period, $end_period, $or_code, $lot_types);
-                $total_discount += $discount_details['total_discount'];
-                $total_vat_disc1 += $discount_details['total_vat_disc1'];
-                $total_vat_disc += $discount_details['total_vat_disc'];
-                $total_discount_crypt += $discount_details['total_discount_crypt'];
-
-                $jv1_details = array_merge($lot_details['jv1_details'], $plan_details['jv1_details'], $plus_details['jv1_details']);
+                $discount_details = $this->discountGrossProfitComputation($computation_data, $totaldiscount, $total_vat_disc1, $total_vat_disc, $totaldisc_crypt);
 
                 $gpc = [
-                    'lots' => $lot_details['lot_gpr_data'] ?? [],
-                    'plan' => $plan_details['plan_gpr_data'] ?? [],
-                    'plus' => $plus_details['plus_gpr_data'] ?? [],
+                    'lots' => $lot_details ?? [],
+                    'plan' => $plan_details ?? [],
+                    'plus' => $plus_details ?? [],
+                    'disc' => $discount_details ?? [],
                 ];
             }
 
-            $orsource_data[$or_code . '^' . $or_name]['orsource'] = $orsourcee;
-            $orsource_data[$or_code . '^' . $or_name]['accounts'] = $accounts;
-            $orsource_data[$or_code . '^' . $or_name]['gpc'] = $gpc;
+            $orsource_data[$dis_source . '^' . $dis_srcname]['orsource'] = $orsourcee;
+            $orsource_data[$dis_source . '^' . $dis_srcname]['accounts'] = $accounts;
+            $orsource_data[$dis_source . '^' . $dis_srcname]['gpc'] = $gpc;
         }
 
-        $ugp_accounts =  array();
-        $jv1_info = $jv2_info = array();
-        $jv_info[$jvno . '-1'] = $jv_info[$jvno . '-3'] = array();
 
-        // JV DATA LAYOUT AND CREATION
-        if ($total_gpr_lot > 0 || $total_gpr_plan > 0 || $total_gpr_crypt > 0 || $total_gpr_entombment > 0 || $total_output > 0 || $total_discount > 0) {
+        try {
+            DB::beginTransaction();
 
-            $grp_details = (object) [
-                'lot' => $total_gpr_lot,
-                'crypt' => $total_gpr_crypt,
-                'entombment' => $total_gpr_entombment,
-                'plan' => $total_gpr_plan,
-                'output' => $total_output,
-            ];
+            // JV DATA LAYOUT AND CREATION
+            if (
+                $totalgprlot > 0 || $totalgprplan > 0 ||
+                $totalgprcrypt > 0 || $totalgprentomb > 0 ||
+                $totaloutput > 0 || $totaldiscount > 0
+            ) {
 
-            $ugp_details = (object) [
-                'ugp_crypt' => 0,
-                'ugp_entomb' => 0,
-                'ugp_lot' => 0,
-                'ugp_plan' => 0,
-            ];
+                $jvno1 = $jvno . "-01";
+                $jvno2 = $jvno . "-03";
 
-            if ($total_gpr_lot > 0) {
-                $gpr_lot = floatval($total_gpr_lot + $total_gpr_entombment);
+                $jv_info[$jvno1] = $jv_info[$jvno2] = array();
 
-                $ugp_lot_data = [
-                    'acctcode' => '200 400-01',
-                    'acctname' => 'UNREALIZED GROSS PROFIT LOT',
-                    'debit' => $gpr_lot,
-                    'credit' => 0,
-                ];
+                //-- JV #1 = Realization of GPR
+                CRJjvEntry::where('brcode', $brcode)
+                    ->where('date1', $start_period)
+                    ->where('date2', $end_period)
+                    ->where('bookcode', $brcode)
+                    ->where('expansion', 0)
+                    ->delete();
 
-                array_push($ugp_accounts, $ugp_lot_data);
-            }
+                $jvno1 = $jvno . "-01";
 
-            if ($total_gpr_crypt > 0) {
-                $ugp_crypt_data = [
-                    'acctcode' => '200 400-04',
-                    'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
-                    'debit' => (float) $total_gpr_crypt,
-                    'credit' => 0,
-                ];
+                if ($totalgprlot > 0) {
+                    $debit = $totalgprlot + $totalgprentomb;
 
-                array_push($ugp_accounts, $ugp_crypt_data);
-            }
-
-            if ($total_gpr_plan > 0) {
-                $ugp_plan_data = [
-                    'acctcode' => '200 400-02',
-                    'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
-                    'debit' => (float) $total_gpr_plan,
-                    'credit' => 0,
-                ];
-
-                array_push($ugp_accounts, $ugp_plan_data);
-            }
-
-
-            if ($total_gpr_lot > 0 || $total_gpr_plan > 0 || $total_gpr_crypt > 0) {
-
-                if ($total_gpr_lot > 0) {
-                    $gpr_lot = floatval($total_gpr_lot + $total_gpr_entombment);
-
-                    $ugp_lot_data = [
-                        'acctcode' => '400 100-09',
-                        'acctname' => 'REALIZED GROSS PROFIT - LOT',
-                        'debit' => 0,
-                        'credit' => $gpr_lot,
-                    ];
-
-                    array_push($ugp_accounts, $ugp_lot_data);
-                }
-
-                if ($total_gpr_crypt > 0) {
-                    $ugp_crypt_data = [
-                        'acctcode' => '400 100-10',
-                        'acctname' => 'REALIZED GROSS PROFIT - CRYPT',
-                        'debit' => 0,
-                        'credit' => (float) $total_gpr_crypt,
-                    ];
-
-                    array_push($ugp_accounts, $ugp_crypt_data);
-                }
-
-                if ($total_gpr_plan > 0) {
-                    $ugp_plan_data = [
-                        'acctcode' => '400 100-11',
-                        'acctname' => 'REALIZED GROSS PROFIT - PLAN',
-                        'debit' => 0,
-                        'credit' => (float) $total_gpr_plan,
-                    ];
-
-                    array_push($ugp_accounts, $ugp_plan_data);
-                }
-
-                $gpr_total_debit = floatval($total_gpr_lot + $total_gpr_crypt + $total_gpr_entombment + $total_gpr_plan);
-                $gpr_total_credit = floatval($total_gpr_lot + $total_gpr_crypt + $total_gpr_entombment + $total_gpr_plan);
-
-                $jv1_summary = ['debit' => $gpr_total_debit, 'credit' =>  $gpr_total_credit];
-            }
-
-            $jv1_info = ['data' => $ugp_accounts, 'summary' => $jv1_summary];
-
-            // JV #3 = ADJUSTMENTS ON REBATES AND DISCOUNTS
-            if ($total_output > 0 || $total_discount > 0 || $total_discount_crypt > 0 || $total_evat_crypt > 0) {
-                $ugp_accounts = array();
-
-                $total_ugp_crypt = floatval($total_discount_crypt + $total_vat_disc1 + $total_evat_crypt);
-                $total_ugp_entomb = floatval($total_discount_entombment + $total_vat_disc2 + $total_evat_entombment);
-                $total_ugp_lot = floatval($total_discount + $total_vat_disc + $total_output + $total_ugp_entomb);
-                $total_ugp_plan = floatval($total_evat_plan);
-
-                $ugp_details = (object) [
-                    'ugp_crypt' => $total_ugp_crypt,
-                    'ugp_entomb' => $total_ugp_entomb,
-                    'ugp_lot' => $total_ugp_lot,
-                    'ugp_plan' => $total_ugp_plan,
-                ];
-
-                if ($total_ugp_lot > 0) {
-                    $ugp_lot_data = [
+                    array_push($jv_info[$jvno1], [
                         'acctcode' => '200 400-01',
                         'acctname' => 'UNREALIZED GROSS PROFIT LOT',
-                        'debit' => $total_ugp_lot,
-                        'credit' => 0,
-                    ];
+                        'debit' => $debit != 0 ? number_format($debit, 2) : '-',
+                        'credit' => "-",
+                    ]);
 
-                    array_push($ugp_accounts, $ugp_lot_data);
-                }
-
-                if ($total_ugp_crypt > 0) {
-                    $ugp_crypt_data = [
-                        'acctcode' => '200 400-04',
-                        'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
-                        'debit' => $total_ugp_crypt,
-                        'credit' => 0,
-                    ];
-
-                    array_push($ugp_accounts, $ugp_crypt_data);
-                }
-
-                if ($total_ugp_plan > 0) {
-                    $ugp_plan_data = [
+                    CRJjvEntry::create([
+                        'brcode' => $brcode,
+                        'bookcode' => $brcode,
+                        'start_period' => $start_period,
+                        'end_period' => $end_period,
+                        'jvno' => $jvno1,
                         'acctcode' => '200 400-02',
                         'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
-                        'debit' => $total_ugp_plan,
+                        'debit' =>  $debit,
                         'credit' => 0,
-                    ];
+                        'expansion' => 0,
+                        'remarks' => $rem
+                    ]);
+                }
 
-                    array_push($ugp_accounts, $ugp_plan_data);
+                if ($totalgprcrypt > 0) {
+                    array_push($jv_info[$jvno1], [
+                        'acctcode' => '200 400-04',
+                        'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
+                        'debit' => $totalgprcrypt != 0 ? number_format($totalgprcrypt, 2) : '-',
+                        'credit' => "-",
+                    ]);
+
+                    CRJjvEntry::create([
+                        'brcode' => $brcode,
+                        'bookcode' => $brcode,
+                        'start_period' => $start_period,
+                        'end_period' => $end_period,
+                        'jvno' => $jvno1,
+                        'acctcode' => '200 400-04',
+                        'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
+                        'debit' => $totalgprcrypt,
+                        'credit' => 0,
+                        'expansion' => 0,
+                        'remarks' => $rem
+                    ]);
+                }
+
+                if ($totalgprlot > 0 || $totalgprplan > 0 || $totalgprcrypt > 0) {
+                    if ($totalgprlot > 0) {
+                        $credit = $totalgprlot + $totalgprentomb;
+                        array_push($jv_info[$jvno1], [
+                            'acctcode' => '400 100-09',
+                            'acctname' => 'REALIZED GROSS PROFIT - LOT',
+                            'debit' => "-",
+                            'credit' => $credit != 0 ? number_format($credit, 2) : '-',
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno1,
+                            'acctcode' => '400 100-09',
+                            'acctname' => 'REALIZED GROSS PROFIT - LOT',
+                            'debit' => 0,
+                            'credit' => $credit,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+
+                    if ($totalgprcrypt > 0) {
+                        array_push($jv_info[$jvno1], [
+                            'acctcode' => '400 100-10',
+                            'acctname' => 'REALIZED GROSS PROFIT - CRYPT',
+                            'debit' => "-",
+                            'credit' => $totalgprcrypt != 0 ? number_format($totalgprcrypt, 2) : '-',
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno1,
+                            'acctcode' => '400 100-10',
+                            'acctname' => 'REALIZED GROSS PROFIT - CRYPT',
+                            'debit' => 0,
+                            'credit' => $totalgprcrypt,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+
+                    if ($totalgprplan > 0) {
+                        array_push($jv_info[$jvno1], [
+                            'acctcode' => '400 100-11',
+                            'acctname' => 'REALIZED GROSS PROFIT - PLAN',
+                            'debit' => "-",
+                            'credit' => $totalgprplan != 0 ? number_format($totalgprplan, 2) : '-',
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno1,
+                            'acctcode' => '400 100-11',
+                            'acctname' => 'REALIZED GROSS PROFIT - PLAN',
+                            'debit' => 0,
+                            'credit' => $totalgprplan,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+
+                    $tdebit = $totalgprlot + $totalgprcrypt + $totalgprentomb + $totalgprplan;
+                    $tcredit = $totalgprlot + $totalgprcrypt + $totalgprentomb + $totalgprplan;
+
+                    array_push($jv_info[$jvno1], [
+                        'acctcode' => '',
+                        'acctname' => 'TOTAL',
+                        'debit' => $tdebit != 0 ? number_format($tdebit, 2) : '-',
+                        'credit' => $tcredit != 0 ? number_format($tcredit, 2) : '-',
+                    ]);
+                }
+
+                // JV #3 = ADJUSTMENTS ON REBATES AND DISCOUNTS
+                if ($totaloutput > 0 || $totaldiscount > 0 || $totaldisc_crypt > 0 || $totalevat_crypt > 0) {
+                    $total_ugp_crypt = $totaldisc_crypt + $total_vat_disc1 + $totalevat_crypt;
+                    $total_ugp_entomb = $totaldisc_entomb + $total_vat_disc2 + $totalevat_entomb;
+                    $total_ugp_lot = $totaldiscount + $total_vat_disc + $totaloutput + $total_ugp_entomb;
+                    $total_ugp_plan = $totalevat_plan;
+
+                    if ($total_ugp_lot > 0) {
+                        array_push($jv_info[$jvno2], [
+                            'acctcode' => '200 400-01',
+                            'acctname' => 'UNREALIZED GROSS PROFIT LOT',
+                            'debit' => $total_ugp_lot != 0 ? number_format($total_ugp_lot, 2) : '-',
+                            'credit' => "-",
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno2,
+                            'acctcode' => '200 400-01',
+                            'acctname' => 'UNREALIZED GROSS PROFIT LOT',
+                            'debit' => $total_ugp_lot,
+                            'credit' => 0,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+
+                    if ($total_ugp_crypt > 0) {
+                        array_push($jv_info[$jvno2], [
+                            'acctcode' => '200 400-04',
+                            'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
+                            'debit' => $total_ugp_crypt != 0 ? number_format($total_ugp_crypt, 2) : '-',
+                            'credit' => "-",
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno2,
+                            'acctcode' => '200 400-04',
+                            'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
+                            'debit' => $total_ugp_crypt,
+                            'credit' => 0,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+
+                    if ($total_ugp_plan > 0) {
+                        array_push($jv_info[$jvno2], [
+                            'acctcode' => '200 400-02',
+                            'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
+                            'debit' => $total_ugp_plan != 0 ? number_format($total_ugp_plan, 2) : '-',
+                            'credit' => "-",
+                        ]);
+
+                        CRJjvEntry::create([
+                            'brcode' => $brcode,
+                            'bookcode' => $brcode,
+                            'start_period' => $start_period,
+                            'end_period' => $end_period,
+                            'jvno' => $jvno2,
+                            'acctcode' => '200 400-02',
+                            'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
+                            'debit' => $total_ugp_plan,
+                            'credit' => 0,
+                            'expansion' => 0,
+                            'remarks' => $rem
+                        ]);
+                    }
+                }
+
+                $dis_totaldiscount = $totaldiscount + $totaldisc_crypt + $totaldisc_entomb;
+
+                if ($dis_totaldiscount > 0) {
+                    $credit = $dis_totaldiscount + $total_vat_disc + $total_vat_disc1;
+
+                    array_push($jv_info[$jvno2], [
+                        'acctcode' => '502 210',
+                        'acctname' => 'REBATES AND DISCOUNTS',
+                        'debit' => "-",
+                        'credit' => $credit != 0 ? number_format($credit, 2) : '-',
+                    ]);
+
+                    CRJjvEntry::create([
+                        'brcode' => $brcode,
+                        'bookcode' => $brcode,
+                        'start_period' => $start_period,
+                        'end_period' => $end_period,
+                        'jvno' => $jvno2,
+                        'acctcode' => '502 210',
+                        'acctname' => 'REBATES AND DISCOUNTS',
+                        'debit' => 0,
+                        'credit' => $credit,
+                        'expansion' => 0,
+                        'remarks' => $rem
+                    ]);
+                }
+
+                $dis_totaloutput = $totaloutput + $totalevat_crypt + $totalevat_entomb + $totalevat_plan;
+
+                if ($dis_totaloutput > 0) {
+                    array_push($jv_info[$jvno2], [
+                        'acctcode' => '200 500-01',
+                        'acctname' => 'EVAT - OUTPUT TAX',
+                        'debit' => "-",
+                        'credit' => $dis_totaloutput != 0 ? number_format($dis_totaloutput, 2) : '-',
+                    ]);
+
+                    CRJjvEntry::create([
+                        'brcode' => $brcode,
+                        'bookcode' => $brcode,
+                        'start_period' => $start_period,
+                        'end_period' => $end_period,
+                        'jvno' => $jvno2,
+                        'acctcode' => '200 500-01',
+                        'acctname' => 'EVAT - OUTPUT TAX',
+                        'debit' => 0,
+                        'credit' => $dis_totaloutput,
+                        'expansion' => 0,
+                        'remarks' => $rem
+                    ]);
+                }
+
+                if ($totaloutput > 0 || $totaldiscount > 0 || $totaldisc_crypt > 0) {
+                    $tdebit = $dis_totaldiscount + $total_vat_disc + $total_vat_disc1 + $dis_totaloutput;
+                    $tcredit = $dis_totaldiscount + $total_vat_disc + $total_vat_disc1 + $dis_totaloutput;
+
+                    array_push($jv_info[$jvno2], [
+                        'acctcode' => '',
+                        'acctname' => 'TOTAL',
+                        'debit' => $tdebit != 0 ? number_format($tdebit, 2) : '-',
+                        'credit' => $tcredit != 0 ? number_format($tcredit, 2) : '-',
+                    ]);
                 }
             }
 
-            if ($total_discount > 0) {
-                $total_rebates_discount = floatval($total_discount + $total_vat_disc + $total_vat_disc1);
-
-                $ugp_plan_data = [
-                    'acctcode' => '200 400-02',
-                    'acctname' => 'REBATES AND DISCOUNTS',
-                    'debit' => 0,
-                    'credit' => $total_rebates_discount,
-                ];
-
-                array_push($ugp_accounts, $ugp_plan_data);
-            }
-
-            if ($total_output > 0) {
-                $ugp_plan_data = [
-                    'acctcode' => '200 400-02',
-                    'acctname' => 'EVAT - OUTPUT TAX',
-                    'debit' => 0,
-                    'credit' => $total_output,
-                ];
-
-                array_push($ugp_accounts, $ugp_plan_data);
-            }
-
-            $jv2_total_debit = floatval($total_discount + $total_vat_disc1 + $total_vat_disc + $total_output);
-            $jv2_total_credit = floatval($total_discount + $total_vat_disc + $total_vat_disc1 + $total_output);
-
-            $jv2_summary = ['debit' => $jv2_total_debit, 'credit' => $jv2_total_credit];
-
-            $jv2_info = ['data' => $ugp_accounts, 'summary' => $jv2_summary];
-
-            $summ_discount = floatval($total_discount + $total_discount_crypt + $total_discount_entombment);
-            $summ_output = floatval($total_output + $total_evat_crypt + $total_evat_entombment + $total_evat_plan);
-
-            $summary_details = (object) ['discount' => $summ_discount, 'output' => $summ_output];
-
-            $vat_details = (object) ['disc' => $total_vat_disc, 'disc1' => $total_vat_disc1];
-
-            // CREATION OF JOURNAL VOUCHER
-            $this->createJournalVoucher($brcode, $start_period, $end_period, $jvno, $remarks, $grp_details, $ugp_details, $vat_details, $summary_details);
+            ksort($jv_info);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error processing JV #1: ' . $e->getMessage()], 500);
         }
 
-        $jv_info[$jvno . '-1'] = $jv1_info;
-        $jv_info[$jvno . '-3'] = $jv2_info;
+        // BREAKDOWN STARTS
+        $breakdown = array();
 
-        // FOR TESTING - BREAKDOWN LAYOUT DATA
-        if (count($jv1_details) > 0) {
-            $journal_voucher = array();
+        if (count($jv1arrdetails) > 0) {
+            sort($jv1arrdetails);
             $txonlot = $txonplan = 0;
 
-            foreach ($jv1_details as $row) {
+            foreach ($jv1arrdetails as $row) {
                 $xcontyear = $row["contyear"];
-                $xonlot = $row["onlot"];
-                $xonplan = $row["onplan"];
-                $txonlot += $xonlot;
-                $txonplan += $xonplan;
+                $xonlot = +$row["onlot"];
+                $xonplan = +$row["onplan"];
+                $txonlot += +$xonlot;
+                $txonplan += +$xonplan;
 
                 if ($xonlot <= 0) $xonlot = 0;
                 if ($xonplan <= 0) $xonplan = 0;
 
-                $data = [
+                array_push($breakdown, [
                     'xcontyear' => $xcontyear,
-                    'xonlot' => (float) $xonlot,
-                    'xonplan' => (float) $xonplan,
-                ];
-
-                array_push($journal_voucher, $data);
+                    'xonlot' => $xonlot != 0 ? number_format($xonlot, 2) : '-',
+                    'xonplan' => $xonplan != 0 ? number_format($xonplan, 2) : '-',
+                ]);
             }
 
-            $summary_jv = ['txonlot' => (float) $txonlot, 'txonplan' => (float) $txonplan];
+            // TOTAL
+            array_push($breakdown, [
+                'xcontyear' => 'TOTAL',
+                'xonlot' => $txonlot != 0 ? number_format($txonlot, 2) : '-',
+                'xonplan' => $txonplan != 0 ? number_format($txonplan, 2) : '-',
+            ]);
         }
 
         $header = [
             'draft' => '',
+            'jvno' => $jvno1,
             'title' => 'CASH RECEIPT JOURNAL',
             'print_name' => "CASH RECEIPT JOURNAL - LOTS",
-            'branch_details' => $branch_details['branch_name'],
+            'branch_details' => $rsbr['branch_name'],
             'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
             'covered_period' => 'Covered Period ' . date('F Y', strtotime($start_period)),
         ];
 
-
-        ksort($jv_info);
-
-        // return $orsource_data;
-        // return $jv_info;
+        // return ['header' => $header, 'body' => $orsource_data, 'jv_info' => $jv_info, 'breakdown' => $breakdown];
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
-            ['header' => $header, 'body' => $orsource_data, 'jv_info' => $jv_info,]
+            ['header' => $header, 'body' => $orsource_data, 'breakdown' => $breakdown, 'jv_info' => $jv_info]
         )->setPaper('folio', 'landscape');
 
         return $pdf->stream('CRJ-LOTS_' . $end_period . ".pdf");
     }
 
-    public function getPrincipal($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, $paytype)
+    public function getTotalPayType($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, $paytype)
     {
         // CASH, FP, DOWNPAYMENT, INSTALLMENT
-        $crj_total_cash = CRJLotDetail::select(DB::raw('SUM(principal) as total'))
-            ->where('brcode', $brcode)
-            ->where('orsource', $orsource)
-            ->where('areaid', $areaid)
-            ->where('paytype', $paytype)
-            ->where('contractyear', $contyear)
+        $rstotal = CRJLotDetail::selectRaw('SUM(principal) as total')
             ->whereIn('headuid', function ($query) use ($brcode, $orsource, $start_period, $end_period) {
                 $query->select('uid')
                     ->from('fin_tbl_crjhead')
@@ -908,278 +939,41 @@ class CRJPrinting11Ctrl extends Controller
                     ->where('orsource', $orsource)
                     ->whereBetween('ordate', [$start_period, $end_period]);
             })
+            ->where('contractyear', $contyear)
+            ->where('orsource', $orsource)
+            ->where('paytype', $paytype)
+            ->where('brcode', $brcode)
+            ->where('areaid', $areaid)
             ->first();
 
-        return is_null($crj_total_cash->total) ? 0 : floatval($crj_total_cash->total);
-    }
-
-    public function createJournalVoucher($brcode, $start_period, $end_period, $jvno, $remarks, $gpr_details, $ugp_details, $vat_details, $summary_details)
-    {
-        $jvno1 = $jvno . "-01";
-        $jvno2 = $jvno . "-03";
-        $entries = array();
-
-        try {
-            DB::beginTransaction();
-
-            CRJjvEntry::where('brcode', '=', $brcode)
-                ->where('bookcode', '=', $brcode)
-                ->where('expansion', '=', 0)
-                ->where('start_period', '=', $start_period)
-                ->where('end_period', '=', $end_period)
-                ->delete();
-
-            if ($gpr_details->lot > 0) {
-                $gpr_lot_data = [
-                    'brcode' => $brcode,
-                    'bookcode' => $brcode,
-                    'start_period' => $start_period,
-                    'end_period' => $end_period,
-                    'jvno' => $jvno1,
-                    'acctcode' => '200 400-01',
-                    'acctname' => 'UNREALIZED GROSS PROFIT LOT',
-                    'debit' => $gpr_details->lot + $gpr_details->entombment,
-                    'credit' => 0,
-                    'expansion' => 0,
-                    'remarks' => $remarks,
-                ];
-
-                array_push($entries, $gpr_lot_data);
-                CRJjvEntry::create($gpr_lot_data);
-            }
-
-            if ($gpr_details->crypt > 0) {
-                $gpr_crypt_data = [
-                    'brcode' => $brcode,
-                    'bookcode' => $brcode,
-                    'start_period' => $start_period,
-                    'end_period' => $end_period,
-                    'jvno' => $jvno1,
-                    'acctcode' => '200 400-04',
-                    'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
-                    'debit' => $gpr_details->crypt,
-                    'credit' => 0,
-                    'expansion' => 0,
-                    'remarks' => $remarks,
-                ];
-
-                array_push($entries, $gpr_crypt_data);
-                CRJjvEntry::create($gpr_crypt_data);
-            }
-
-            if ($gpr_details->plan > 0) {
-                $gpr_plan_data = [
-                    'brcode' => $brcode,
-                    'bookcode' => $brcode,
-                    'start_period' => $start_period,
-                    'end_period' => $end_period,
-                    'jvno' => $jvno1,
-                    'acctcode' => '200 400-02',
-                    'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
-                    'debit' => $gpr_details->plan,
-                    'credit' => 0,
-                    'expansion' => 0,
-                    'remarks' => $remarks,
-                ];
-
-                array_push($entries, $gpr_plan_data);
-                CRJjvEntry::create($gpr_plan_data);
-            }
-
-            if ($gpr_details->lot > 0 || $gpr_details->plan > 0 || $gpr_details->crypt > 0) {
-
-                if ($gpr_details->lot > 0) {
-                    $gpr_lot_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno1,
-                        'acctcode' => '400 100-09',
-                        'acctname' => 'REALIZED GROSS PROFIT - LOT',
-                        'debit' => 0,
-                        'credit' => $gpr_details->lot + $gpr_details->entombment,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $gpr_lot_data);
-                    CRJjvEntry::create($gpr_lot_data);
-                }
-
-                if ($gpr_details->crypt > 0) {
-                    $gpr_crypt_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno1,
-                        'acctcode' => '400 100-10',
-                        'acctname' => 'REALIZED GROSS PROFIT - CRYPT',
-                        'debit' => 0,
-                        'credit' => $gpr_details->crypt,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $gpr_crypt_data);
-                    CRJjvEntry::create($gpr_crypt_data);
-                }
-
-                if ($gpr_details->plan > 0) {
-                    $gpr_plan_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno1,
-                        'acctcode' => '400 100-11',
-                        'acctname' => 'REALIZED GROSS PROFIT - PLAN',
-                        'debit' => 0,
-                        'credit' => $gpr_details->plan,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $gpr_plan_data);
-                    CRJjvEntry::create($gpr_plan_data);
-                }
-            }
-
-            // JV #3 = ADJUSTMENTS ON REBATES AND DISCOUNTS
-            if ($gpr_details->output > 0 || $gpr_details->discount > 0 || $gpr_details->discount_crypt > 0 || $gpr_details->evat_crypt > 0) {
-
-                if ($ugp_details->ugp_lot > 0) {
-                    $ugp_lot_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno2,
-                        'acctcode' => '200 400-01',
-                        'acctname' => 'UNREALIZED GROSS PROFIT LOT',
-                        'debit' => $ugp_details->ugp_lot,
-                        'credit' => 0,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $ugp_lot_data);
-                    CRJjvEntry::create($ugp_lot_data);
-                }
-
-                if ($ugp_details->ugp_crypt > 0) {
-                    $ugp_crypt_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno2,
-                        'acctcode' => '200 400-04',
-                        'acctname' => 'UNREALIZED GROSS PROFIT CRYPT',
-                        'debit' => $ugp_details->ugp_crypt,
-                        'credit' => 0,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $ugp_crypt_data);
-                    CRJjvEntry::create($ugp_crypt_data);
-                }
-
-                if ($ugp_details->ugp_plan > 0) {
-                    $ugp_plan_data = [
-                        'brcode' => $brcode,
-                        'bookcode' => $brcode,
-                        'start_period' => $start_period,
-                        'end_period' => $end_period,
-                        'jvno' => $jvno2,
-                        'acctcode' => '400 100-11',
-                        'acctname' => 'UNREALIZED GROSS PROFIT PLAN',
-                        'debit' => $ugp_details->ugp_plan,
-                        'credit' => 0,
-                        'expansion' => 0,
-                        'remarks' => $remarks,
-                    ];
-
-                    array_push($entries, $ugp_plan_data);
-                    CRJjvEntry::create($ugp_plan_data);
-                }
-            }
-
-            if ($summary_details->discount > 0) {
-                $rebates_discount = [
-                    'brcode' => $brcode,
-                    'bookcode' => $brcode,
-                    'start_period' => $start_period,
-                    'end_period' => $end_period,
-                    'jvno' => $jvno2,
-                    'acctcode' => '502 210',
-                    'acctname' => 'REBATES AND DISCOUNTS',
-                    'debit' => 0,
-                    'credit' => $summary_details->discount + $vat_details->disc1 + $vat_details->disc,
-                    'expansion' => 0,
-                    'remarks' => $remarks,
-                ];
-
-                array_push($entries, $rebates_discount);
-                CRJjvEntry::create($rebates_discount);
-            }
-
-
-            if ($summary_details->output > 0) {
-                $evat_output_tax = [
-                    'brcode' => $brcode,
-                    'bookcode' => $brcode,
-                    'start_period' => $start_period,
-                    'end_period' => $end_period,
-                    'jvno' => $jvno2,
-                    'acctcode' => '200 500-01',
-                    'acctname' => 'EVAT - OUTPUT TAX',
-                    'debit' => 0,
-                    'credit' => $summary_details->output,
-                    'expansion' => 0,
-                    'remarks' => $remarks,
-                ];
-
-                array_push($entries, $evat_output_tax);
-                CRJjvEntry::create($evat_output_tax);
-            }
-
-            DB::commit();
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ], 400);
-        }
+        return $rstotal->total ?? 0;
     }
 
     // GROSS PROFIT COMPUTATION - LOT
-    public function lotGrossProfitComputation($brcode, $year, $start_period, $end_period, $or_code, $lot_types, $jv1_details)
+    public function lotGrossProfitComputation($data,  &$contyear, &$totalgprcrypt, &$totaloutput, &$totalgprlot, &$totalevat_crypt, &$jv1arrdetails)
     {
+        $brcode = $data['brcode'];
+        $repyear = $data['repyear'];
+        $start_period = $data['start_period'];
+        $end_period = $data['end_period'];
+        $dis_source = $data['dis_source'];
+        $rsltype = $data['rsltype'];
+
         $gpr_lot_data = array();
         $header = 0;
-        $contyear = 0;
 
-        $previous_orsource = "";
-        $previous_areaid = "";
+        $prevorsrc = "";
+        $prevareaid = "";
         $area = "";
-        $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0;
-        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = $gcolx1 = 0;
+        $col11 = $col21 = $col31 = $col41 = $col51 = 0;
+        $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0;
+        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = 0;
+        $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = $gcolx1 = 0;
         $cashlot = 0;
 
-        $total_gpr_crypt = 0;
-        $total_output = 0;
-        $total_gpr_lot = 0;
-        $total_evat_crypt = 0;
-
-        $sub_total = array();
-
-        $crj_lot_detail = fin_tbl_crjlot_detail::select(
-            'fin_tbl_crjlot_detail.orsource',
+        $rs = CRJLotDetail::select(
             'fin_tbl_crjlot_detail.areaid',
+            'fin_tbl_crjlot_detail.orsource',
             'fin_tbl_crjlot_detail.areaname',
             'fin_tbl_crjlot_detail.contractyear'
         )
@@ -1194,39 +988,32 @@ class CRJPrinting11Ctrl extends Controller
                             ->orWhere('fin_tbl_areagpr.expansion', 1);
                     });
             })
-            ->where('fin_tbl_crjhead.brcode', $brcode)
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
             ->where('fin_tbl_crjlot_detail.areaid', '<>', '0029')
+            ->where('fin_tbl_crjhead.brcode', $brcode)
             ->orderBy('fin_tbl_crjlot_detail.orsource')
             ->orderBy('fin_tbl_crjlot_detail.areaname')
             ->orderBy('fin_tbl_crjlot_detail.contractyear')
             ->distinct()
             ->get();
 
-        foreach ($crj_lot_detail as $row) {
+        foreach ($rs as $row) {
             $orsource = trim($row['orsource']);
 
-            if ($orsource == $or_code) {
+            if ($orsource == $dis_source) {
+                $contyear = $row['contractyear'];
                 $areaid = trim($row['areaid']);
                 $areaname = trim($row['areaname']);
-                $contyear = $row['contractyear'];
-                $discount = $cash_lot = $cash = $fp = $down_payment = $installment = 0;
+
+                $gpr = 0.5;
+                $devcost = 3000;
                 $dis_ltype = "lot";
+                $disc = $cashlot = $cash = $fp = $dp = $inst = 0;
 
-                // CASH
-                $cash = $this->getPrincipal($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'fp');
-                // FINANCIAL POSITION
-                $fp = $this->getPrincipal($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'fp');
-                // DOWNPAYMENT
-                $down_payment = $this->getPrincipal($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'dp');
-                // INSTALLMENT
-                $installment = $this->getPrincipal($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'installment');
-
-                // 09192018
-                foreach ($lot_types as $lot) {
-                    $comp_areaid = trim($lot->AreaId);
-                    $comp_type = strtolower(trim($lot->LotType));
-
+                //-- 09192018
+                foreach ($rsltype as $reco) {
+                    $comp_areaid = trim($reco->AreaId);
+                    $comp_type = strtolower(trim($reco->LotType));
                     if ($comp_areaid == $areaid) {
                         $dis_ltype = $comp_type;
                         break;
@@ -1234,52 +1021,50 @@ class CRJPrinting11Ctrl extends Controller
                 }
 
                 if ($header > 0) {
-                    if ($previous_areaid != $areaid) {
-                        $data = [
-                            'col11' => $col11,
-                            'col21' => $col21,
-                            'col31' => $col31,
-                            'col41' => $col41,
-                            'col51' => $col51,
-                            'col61' => $col61,
-                            'col71' => $col71,
-                            'col91' => $col91,
-                            'colx1' => $colx1,
-                            'col81' => $col81,
-                            'col101' => $col101,
+                    if ($prevareaid != $areaid) {
+                        $gpr_lot_data[$area]['subtotal'] =  [
+                            'col11' => $col11 != 0 ? number_format($col11, 2) : "-",
+                            'col21' => $col21 != 0 ? number_format($col21, 2) : "-",
+                            'col31' => $col31 != 0 ? number_format($col31, 2) : "-",
+                            'col41' => $col41 != 0 ? number_format($col41, 2) : "-",
+                            'col51' => $col51 != 0 ? number_format($col51, 2) : "-",
+                            'col61' => $col61 != 0 ? number_format($col61, 2) : "-",
+                            'col71' => $col71 != 0 ? number_format($col71, 2) : "-",
+                            'col91' => $col91 != 0 ? number_format($col91, 2) : "-",
+                            'colx1' => $colx1 != 0 ? number_format($colx1, 2) : "-",
+                            'col81' => $col81 != 0 ? number_format($col81, 2) : "-",
+                            'col101' => $col101 != 0 ? number_format($col101, 2) : "-",
                         ];
 
-                        $gpr_lot_data[$area]['summary'] = $data;
-
                         $area = "";
-                        $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0;
+                        $col11 = $col21 = $col31 = $col41 = $col51 = 0;
+                        $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0;
                     }
                 }
 
-                if ($previous_areaid != $areaid) {
-                    $previous_areaid = $areaid;
-                    if ($previous_orsource != $orsource) $previous_orsource = $orsource;
+                if ($prevareaid != $areaid) {
+                    $prevareaid = $areaid;
+                    if ($prevorsrc != $orsource) $prevorsrc = $orsource;
                     $area = $areaid . ' - ' . $areaname;
                 }
 
-                if (!isset($gpr_lot_data[$area]))
-                    $gpr_lot_data[$area]['data'] = $gpr_lot_data[$area]['summary'] = array();
-
-                /*
-                502 210 - REBATES
-                503 370 - INTERMENT
-                503 380 - SENIOR
-                600 480 - EMPLOYEE
-                */
+                $gprdevcost = [
+                    'brcode' => $brcode,
+                    'areaid' => $areaid,
+                    'contyear' => $contyear,
+                    'repyear' => $repyear
+                ];
 
                 // GPR AND DEVCOST
-                $grp_devcost = $this->getGPRAndDevCostByAreaId($brcode, $areaid, $contyear, $year);
+                $this->getGPRAndDevCostByAreaId($gprdevcost, $gpr, $devcost);
 
-                $crj_lot = CRJLotDetail::where('brcode', $brcode)
-                    ->where('orsource', $orsource)
-                    ->where('areaid', $areaid)
-                    ->where('paytype', 'cash')
-                    ->where('contractyear', $contyear)
+                if (!isset($gpr_lot_data[$area]))
+                    $gpr_lot_data[$area]['data'] = $gpr_lot_data[$area]['subtotal'] = array();
+
+                // CASH
+                $cash = $this->getTotalPayType($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'principal');
+
+                $rscount = CRJLotDetail::select('lotid', 'lotprice', 'principal')
                     ->whereIn('headuid', function ($query) use ($brcode, $orsource, $start_period, $end_period) {
                         $query->select('uid')
                             ->from('fin_tbl_crjhead')
@@ -1287,48 +1072,39 @@ class CRJPrinting11Ctrl extends Controller
                             ->where('orsource', $orsource)
                             ->whereBetween('ordate', [$start_period, $end_period]);
                     })
+                    ->where('contractyear', $contyear)
+                    ->where('orsource', $orsource)
+                    ->where('brcode', $brcode)
+                    ->where('areaid', $areaid)
+                    ->where('paytype', 'cash')
                     ->get();
 
-                foreach ($crj_lot as $rslote) {
+                foreach ($rscount as $rslote) {
                     $dis_lotid = explode(0, $rslote['lotid']);
 
                     if (count($dis_lotid) > 3) {
                         $pernolots = intval($dis_lotid[3]) - intval($dis_lotid[2]) + 1;
-                        $perlot50 = floatval($rslote['lotprice']) * 0.775;
-                        $perdisc = floatval($rslote['principal']) / $pernolots;
-                        $perprin = floatval($rslote['principal']);
+                        $perlot50 = round(floatval($rslote['lotprice']) * 0.775, 2);
+                        $perdisc = round(floatval($rslote['principal']) / $pernolots, 2);
+                        $perprin = round(floatval($rslote['principal']), 2);
 
-                        // EXCESS
+                        // BUTAL
                         if ($perdisc < $perlot50) {
                             $perlot1 = floatval($rslote['lotprice']) - 15000;
 
                             for ($i = 1; $i <= $pernolots; $i++) {
                                 $est1 = $perlot1 * $i;
-                                $est2 = floatval($rslote['lotprice']) * $i;
-
+                                $est2 = round(floatval($rslote['lotprice']), 2) * $i;
                                 if ($perprin >= $est1 && $perprin <= $est2) {
                                     $cashlot += $i;
                                     break;
                                 }
                             }
-                        } else {
-                            $cashlot += $pernolots;
-                        }
-                    } else {
-                        $cashlot++;
-                    }
+                        } else  $cashlot += $pernolots;
+                    } else $cashlot++;
                 }
 
-                $crj_total_lot = CRJLotDetail::select(
-                    DB::raw('SUM(addlot) AS addlot'),
-                    DB::raw('SUM(dedlot) AS dedlot'),
-                    DB::raw('SUM(newpcf) AS newpcf')
-                )
-                    ->where('brcode', $brcode)
-                    ->where('orsource', $orsource)
-                    ->where('areaid', $areaid)
-                    ->where('paytype', 'cash')
-                    ->where('contractyear', $contyear)
+                $rscount = CRJLotDetail::selectRaw('SUM(addlot) AS total1, SUM(dedlot) AS total2, SUM(newpcf) AS total3')
                     ->whereIn('headuid', function ($query) use ($brcode, $orsource, $start_period, $end_period) {
                         $query->select('uid')
                             ->from('fin_tbl_crjhead')
@@ -1336,11 +1112,16 @@ class CRJPrinting11Ctrl extends Controller
                             ->where('orsource', $orsource)
                             ->whereBetween('ordate', [$start_period, $end_period]);
                     })
+                    ->where('contractyear', $contyear)
+                    ->where('orsource', $orsource)
+                    ->where('brcode', $brcode)
+                    ->where('areaid', $areaid)
+                    ->where('paytype', 'cash')
                     ->first();
 
-                $cashlot1 = is_null($crj_total_lot->addlot) ? 0 : intval($crj_total_lot->addlot);
-                $cashlot2 = is_null($crj_total_lot->dedlot) ? 0 : intval($crj_total_lot->dedlot);
-                $cashlot3 = is_null($crj_total_lot->newpcf) ? 0 : intval($crj_total_lot->newpcf);
+                $cashlot1 = is_null($rscount->total1) ? 0 : intval($rscount->total1);
+                $cashlot2 = is_null($rscount->total2) ? 0 : intval($rscount->total2);
+                $cashlot3 = is_null($rscount->total3) ? 0 : intval($rscount->total3);
 
                 // GATHER PCF AMOUT FROM SJ
                 /**03-23-2022, nagddisplay sa previos year ng pcf amount at gpr ng negative na amount na para dapat sa current year na new sale lang
@@ -1350,24 +1131,21 @@ class CRJPrinting11Ctrl extends Controller
                 $rssj = null;
                  **/
 
-                /**uncomment, 03-23-2022**/
-                $cash_pcf = $cash * 0.1;
+                $cash_pcf = round($cash * 0.1, 2);
                 /**uncomment, 03-23-2022**/
                 if ($cashlot3 != 0) $cash_pcf = $cashlot3;
+                /**uncomment, 03-23-2022**/
                 $cash_vat = $cash - $cash / 1.12;
-                $cash_dev = $grp_devcost['devcost'] * ($cashlot + $cashlot1 - $cashlot2);
-                $cash_net_of_pcf_vat = $cash - ($cash_pcf + $cash_vat);
-                $cash_gross_profit = $cash_net_of_pcf_vat - $cash_dev;
+                $cash_dev = $devcost * ($cashlot + $cashlot1 - $cashlot2);
+                $cash_netofpcfvat = $cash - ($cash_pcf + $cash_vat);
+                $cash_grossprofit = $cash_netofpcfvat - $cash_dev;
 
                 // DISCOUNT
-                $discount_year1 = 0;
-                $discount_year2 = 0;
-                $discount = 0;
+                $discyear1 = 0;
+                $discyear2 = 0;
+                $disc = 0;
 
-                $crj_sundries = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
-                    ->where('brcode', $brcode)
-                    ->where('acctcode', '502 210')
-                    ->where('orsource', $orsource)
+                $rsornya = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
                     ->whereIn('headuid', function ($query) use ($brcode, $orsource, $start_period, $end_period) {
                         $query->select('uid')
                             ->from('fin_tbl_crjhead')
@@ -1375,476 +1153,322 @@ class CRJPrinting11Ctrl extends Controller
                             ->where('orsource', $orsource)
                             ->whereBetween('ordate', [$start_period, $end_period]);
                     })
+                    ->where('acctcode', '502 210')
+                    ->where('orsource', $orsource)
+                    ->where('brcode', $brcode)
                     ->get();
 
-                if (count($crj_sundries) > 0) {
-
-                    foreach ($crj_sundries as $rownya) {
-                        $disgrp_orsource = $rownya['orsource'];
+                if (count($rsornya) > 0) {
+                    foreach ($rsornya as $rownya) {
+                        $disgrp_orsrc = $rownya['orsource'];
                         $disgrp_ornum = $rownya['ornumber'];
-                        $discount_year1 = is_null($rownya['debit']) ? 0 : floatval($rownya['debit']);
-                        $discount_year2 = is_null($rownya['credit']) ? 0 : floatval($rownya['credit']);
+                        $discyear1 = is_null($rownya['debit']) ? 0 : round(floatval($rownya['debit']), 2);
+                        $discyear2 = is_null($rownya['credit']) ? 0 : round(floatval($rownya['credit']), 2);
 
-                        $contract = CRJLotDetail::select('areaid', 'contractyear')
-                            ->where('orsource', $disgrp_orsource)
+                        $rstotalnya = CRJLotDetail::select('areaid', 'contractyear')
+                            ->where('orsource', $disgrp_orsrc)
                             ->where('ornumber', $disgrp_ornum)
                             ->first();
 
-                        if (trim($contract->areaid) == trim($areaid) && intval($contract->contractyear) == $contyear) {
-                            $discount += $discount_year1 - $discount_year2;
+                        if (
+                            trim($rstotalnya->areaid) == trim($areaid) &&
+                            intval($rstotalnya->contractyear) == $contyear
+                        ) {
+                            $disc += $discyear1 - $discyear2;
                         }
                     }
                 }
 
-                $installment_pcf = ($down_payment + $fp + $installment - $discount) * 0.1;
-                $installment_vat = ($down_payment + $fp + $installment - $discount) - ($down_payment + $fp + $installment - $discount) / 1.12;
-                $installment_gross_profit = (($down_payment + $fp + $installment - $discount) - ($installment_pcf + $installment_vat)) * $grp_devcost['gpr'];
+                // FINANCIAL POSITION
+                $fp = $this->getTotalPayType($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'fp');
+                // DOWNPAYMENT
+                $dp = $this->getTotalPayType($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'dp');
+                // INSTALLMENT
+                $inst = $this->getTotalPayType($brcode, $areaid, $contyear, $orsource, $start_period, $end_period, 'installment');
 
-                $col1 = $cash == 0 ? 0 : $cash;
-                $col2 = ($cash_pcf + $cash_vat) <= 0 ? 0 : $cash_pcf + $cash_vat;
-                $col3 = $cash_dev == 0 ? 0 : $cash_dev;
-                $col4 = $cash_gross_profit == 0 ? 0 : $cash_gross_profit;
-                $col5 = $down_payment == 0 ? 0 : $down_payment;
-                $col6 = $fp == 0 ? 0 : $fp;
-                $col7 = $installment == 0 ? 0 : $installment;
-                $col8 = ($installment_pcf + $installment_vat) == 0 ? 0 : $installment_pcf + $installment_vat;
-                $col9a = ($down_payment + $fp + $installment) == 0 ? 0 : $down_payment + $fp + $installment;
-                $coldisc = $discount == 0 ? 0 : $discount;
-                $col9 = $grp_devcost['gpr'] == 0 ? 0 : $grp_devcost['gpr'];
-                $col10 = $installment_gross_profit == 0 ? 0 : $installment_gross_profit;
+
+                $inst_pcf = round(($dp + $fp + $inst - $disc) * 0.1, 2);
+                $inst_vat = ($dp + $fp + $inst - $disc) - round(($dp + $fp + $inst - $disc) / 1.12, 2);
+                $inst_grossprofit = round((($dp + $fp + $inst - $disc) - ($inst_pcf + $inst_vat)) * $gpr, 2);
+
+                $col1 = $cash == 0 ? 0 : round($cash, 2);
+                $col2 = ($cash_pcf + $cash_vat) <= 0 ? 0 : round($cash_pcf + $cash_vat, 2);
+                $col3 = $cash_dev == 0 ? 0 : round($cash_dev, 2);
+                $col4 = $cash_grossprofit == 0 ? 0 : round($cash_grossprofit, 2);
+                $col5 = $dp == 0 ? 0 : round($dp, 2);
+                $col6 = $fp == 0 ? 0 : round($fp, 2);
+                $col7 = $inst == 0 ? 0 : round($inst, 2);
+                $col8 = ($inst_pcf + $inst_vat) == 0 ? 0 : round($inst_pcf + $inst_vat, 2);
+                $col9a = ($dp + $fp + $inst) == 0 ? 0 : round($dp + $fp + $inst, 2);
+                $coldisc = $disc == 0 ? 0 : round($disc, 2);
+                $col9 = $gpr == 0 ? 0 : round($gpr, 4);
+                $col10 = $inst_grossprofit == 0 ? 0 : round($inst_grossprofit, 2);
 
                 $col11 += $cash;
                 $col21 += ($cash_pcf + $cash_vat);
                 $col31 += $cash_dev;
-                $col41 += $cash_gross_profit;
-                $col51 += $down_payment;
+                $col41 += $cash_grossprofit;
+                $col51 += $dp;
                 $col61 += $fp;
-                $col71 += $installment;
-                $col81 += ($installment_pcf + $installment_vat);
-                $col101 += $installment_gross_profit;
-                $col91 += $down_payment + $fp + $installment;
-                $colx1 += $discount;
+                $col71 += $inst;
+                $col81 += ($inst_pcf + $inst_vat);
+                $col101 += $inst_grossprofit;
+                $col91 += $dp + $fp + $inst;
+                $colx1 += $disc;
 
                 $gcol11 += $cash;
                 $gcol21 += ($cash_pcf + $cash_vat);
                 $gcol31 += $cash_dev;
-                $gcol41 += $cash_gross_profit;
-                $gcol51 += $down_payment;
+                $gcol41 += $cash_grossprofit;
+                $gcol51 += $dp;
                 $gcol61 += $fp;
-                $gcol71 += $installment;
-                $gcol81 += ($installment_pcf + $installment_vat);
-                $gcol101 += $installment_gross_profit;
-                $gcol91 += $down_payment + $fp + $installment;
-                $gcolx1 += $discount;
+                $gcol71 += $inst;
+                $gcol81 += ($inst_pcf + $inst_vat);
+                $gcol101 += $inst_grossprofit;
+                $gcol91 += $dp + $fp + $inst;
+                $gcolx1 += $disc;
 
-                if ($dis_ltype == "lot") $total_gpr_lot += $cash_gross_profit + $installment_gross_profit; // 09192018
-                if ($dis_ltype == "crypt") $total_gpr_crypt += $cash_gross_profit + $installment_gross_profit;
-                if ($dis_ltype == "entombment") $total_gpr_lot += $cash_gross_profit + $installment_gross_profit;
-                // OUTPUT TAX
-                if ($dis_ltype == "lot") $total_output += $cash_vat + $installment_vat; // 09192018
-                if ($dis_ltype == "crypt") $total_evat_crypt += $cash_vat + $installment_vat; // 09192018
-                if ($dis_ltype == "entombment") $total_output += $cash_vat + $installment_vat; // 09192018
+                //-- Realization
+                if ($dis_ltype == "lot") $totalgprlot += $cash_grossprofit + $inst_grossprofit; // 09192018
+                if ($dis_ltype == "crypt") $totalgprcrypt += $cash_grossprofit + $inst_grossprofit;
+                if ($dis_ltype == "entombment") $totalgprlot += $cash_grossprofit + $inst_grossprofit;
+                //-- Output Tax
+                if ($dis_ltype == "lot") $totaloutput += $cash_vat + $inst_vat; // 09192018
+                if ($dis_ltype == "crypt") $totalevat_crypt += $cash_vat + $inst_vat; // 09192018
+                if ($dis_ltype == "entombment") $totaloutput += $cash_vat + $inst_vat; // 09192018
+
 
                 if ($contyear >= 1976) {
-
-                    if (count($jv1_details) == 0) {
-                        $jv_data = [
+                    if (count($jv1arrdetails) == 0) {
+                        array_push($jv1arrdetails, [
                             'contyear' => $contyear,
-                            'onlot' => $cash_gross_profit + $installment_gross_profit,
+                            'onlot' => $cash_grossprofit + $inst_grossprofit,
                             'onplan' => 0
-                        ];
-                        array_push($jv1_details, $jv_data);
+                        ]);
                     } else {
                         $jv_exist = "no";
 
-                        foreach ($jv1_details as &$chk) {
-
+                        foreach ($jv1arrdetails as &$chk) {
                             if (trim($chk['contyear']) == $contyear) {
-                                $chk['onlot'] += ($cash_gross_profit + $installment_gross_profit);
+                                $chk['onlot'] += ($cash_grossprofit + $inst_grossprofit);
                                 $jv_exist = "yes";
                             }
                         }
 
                         if ($jv_exist == "no") {
-                            $jv_data = [
+                            array_push($jv1arrdetails,  [
                                 'contyear' => $contyear,
-                                'onlot' => $cash_gross_profit + $installment_gross_profit,
+                                'onlot' => $cash_grossprofit + $inst_grossprofit,
                                 'onplan' => 0
-                            ];
-                            array_push($jv1_details, $jv_data);
+                            ]);
                         }
                     }
 
-                    $data = [
+                    array_push($gpr_lot_data[$area]['data'], [
                         'contyear' => $contyear,
-                        'col1' => (float) $col1,
-                        'col2' => (float) $col2,
-                        'col3' => (float) $col3,
-                        'col4' => (float) $col4,
-                        'col5' => (float) $col5,
-                        'col6' => (float) $col6,
-                        'col7' => (float) $col7,
-                        'col9a' => (float) $col9a,
-                        'coldisc' => (float) $coldisc,
-                        'col8' => (float) $col8,
-                        'col9' => (float) $col9,
-                        'col10' => (float) $col10,
-                    ];
-
-                    array_push($gpr_lot_data[$area]['data'], $data);
+                        'col1' => $col1 != 0 ? number_format($col1, 2) : '-',
+                        'col2' => $col2 != 0 ? number_format($col2, 2) : '-',
+                        'col3' => $col3 != 0 ? number_format($col3, 2) : '-',
+                        'col4' => $col4 != 0 ? number_format($col4, 2) : '-',
+                        'col5' => $col5 != 0 ? number_format($col5, 2) : '-',
+                        'col6' => $col6 != 0 ? number_format($col6, 2) : '-',
+                        'col7' => $col7 != 0 ? number_format($col7, 2) : '-',
+                        'col9a' => $col9a != 0 ? number_format($col9a, 2) : '-',
+                        'coldisc' => $coldisc != 0 ? number_format($coldisc, 2) : '-',
+                        'col8' => $col8 != 0 ? number_format($col8, 2) : '-',
+                        'col9' => $col9 != 0 ? number_format($col9, 2) : '-',
+                        'col10' => $col10 != 0 ? number_format($col10, 2) : '-',
+                    ]);
                 }
 
                 $header++;
 
-                if ($header < count($crj_lot_detail)) {
+                if ($header < count($rs)) {
                     $data = [
-                        'col11' => $col11,
-                        'col21' => $col21,
-                        'col31' => $col31,
-                        'col41' => $col41,
-                        'col51' => $col51,
-                        'col61' => $col61,
-                        'col71' => $col71,
-                        'col91' => $col91,
-                        'colx1' => $colx1,
-                        'col81' => $col81,
-                        'col101' => $col101,
+                        'col11' => $col11 > 0 ? number_format($col11, 2) : "-",
+                        'col21' => $col21 > 0 ? number_format($col21, 2) : "-",
+                        'col31' => $col31 > 0 ? number_format($col31, 2) : "-",
+                        'col41' => $col41 > 0 ? number_format($col41, 2) : "-",
+                        'col51' => $col51 > 0 ? number_format($col51, 2) : "-",
+                        'col61' => $col61 > 0 ? number_format($col61, 2) : "-",
+                        'col71' => $col71 > 0 ? number_format($col71, 2) : "-",
+                        'col91' => $col91 > 0 ? number_format($col91, 2) : "-",
+                        'colx1' => $colx1 > 0 ? number_format($colx1, 2) : "-",
+                        'col81' => $col81 > 0 ? number_format($col81, 2) : "-",
+                        'col101' => $col101 > 0 ? number_format($col101, 2) : "-",
                     ];
 
-                    $gpr_lot_data[$area]['summary'] = $data;
+                    $gpr_lot_data[$area]['subtotal'] = $data;
                 }
             }
         }
 
         if (isset($gpr_lot_data[$area]['data'])) {
             $grand_total = [
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-                'gcol61' => $gcol61,
-                'gcol71' => $gcol71,
-                'gcol91' => $gcol91,
-                'gcolx1' => $gcolx1,
-                'gcol81' => $gcol81,
+                'gcol21' => $gcol21 > 0 ? number_format($gcol21, 2) : "-",
+                'gcol31' => $gcol31 > 0 ? number_format($gcol31, 2) : "-",
+                'gcol41' => $gcol41 > 0 ? number_format($gcol41, 2) : "-",
+                'gcol51' => $gcol51 > 0 ? number_format($gcol51, 2) : "-",
+                'gcol61' => $gcol61 > 0 ? number_format($gcol61, 2) : "-",
+                'gcol71' => $gcol71 > 0 ? number_format($gcol71, 2) : "-",
+                'gcol91' => $gcol91 > 0 ? number_format($gcol91, 2) : "-",
+                'gcolx1' => $gcolx1 > 0 ? number_format($gcolx1, 2) : "-",
+                'gcol81' => $gcol81 > 0 ? number_format($gcol81, 2) : "-",
             ];
 
-            $gpr_lot_data['summary'] =  $grand_total;
+            $gpr_lot_data['grand_total'] =  $grand_total;
         }
 
-        return [
-            'contyear' => (int) $contyear,
-            'lot_gpr_data' => $gpr_lot_data,
-            'jv1_details' => $jv1_details,
-            'total_gpr_crypt' => (float) $total_gpr_crypt,
-            'total_output' => (float) $total_output,
-            'total_gpr_lot' => (float) $total_gpr_lot,
-            'total_evat_crypt' => (float) $total_evat_crypt,
-        ];
+        return $gpr_lot_data;
     }
 
     // GROSS PROFIT COMPUTATION - PLAN (TRIVANTAGE)
-    public function planGrossProfitComputation($brcode, $contyear, $year, $start_period, $end_period, $or_code, $jv1_details)
+    public function planGrossProfitComputation($data, &$totalevat_plan, &$totalgprplan, &$jv1arrdetails)
     {
-        $plan_gpr_data =  array();
+        // INITIALIZE
+        $brcode = $data['brcode'];
+        $repyear = $data['repyear'];
+        $start_period = $data['start_period'];
+        $end_period = $data['end_period'];
+        $dis_source = $data['dis_source'];
+        $contyear = $data['contyear'];
+
+        $plan_gpr_data = array();
         $disyr = date("Y");
 
-        $total_evat_plan = 0;
-        $total_gpr_plan = 0;
+        $totalevat_plan = 0;
+        $totalgprplan = 0;
 
-        // INITIALIZE
-        $ggcol11 = $ggcol21 = $ggcol31 = $ggcol41 = $ggcol51 = $ggcol61 = $ggcol71 = $ggcol81 = $ggcol91 = $ggcol101 = 0;
-        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = 0;
-        $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = 0;
+        $ggcol11 = $ggcol21 = $ggcol31 = $ggcol41 = $ggcol51 = 0;
+        $ggcol61 = $ggcol71 = $ggcol81 = $ggcol91 = $ggcol101 = 0;
+        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = 0;
+        $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = 0;
+        $col11 = $col21 = $col31 = $col41 = $col51 = 0;
+        $col61 = $col71 = $col81 = $col91 = $col101 = 0;
+
+        $gprdevcost = [
+            'brcode' => $brcode,
+            'repyear' => $repyear,
+            'contyear' => $contyear
+        ];
 
         for ($yr = 1990; $yr <= $disyr; $yr++) {
+            $gprdevcost['yr'] = $yr;
+            $gpr_triv = 0.5;
+            $devcost_triv = 3000;
 
             // GET GPR DEVCOST OF TRIVANTAGE
-            $gpr_devcost = $this->getGPRAndDevCostByAreaName($brcode, $yr, $year, $contyear, 'TRIVANTAGE');
+            $this->getGPRAndDevCostByAreaName($gprdevcost, 'TRIVANTAGE', $gpr_triv, $devcost_triv);
+
+            $totaldr1 = $totalcr1 = 0;
+            $totaldr2 = $totalcr2 = 0;
+            $totaldr3 = $totalcr3 = 0;
+            $totaldr4 = $totalcr4 = 0;
+
+            $data = [
+                'yr' => $yr,
+                'brcode' => $brcode,
+                'dis_source' => $dis_source,
+                'start_period' => $start_period,
+                'end_period' => $end_period
+            ];
+
+            if (!isset($plan_gpr_data))
+                $plan_gpr_data['data'] = $plan_gpr_data['subtotal'] = array();
 
             // CASH
-            $cash_total_drcr = $this->getTotalDrCr($brcode, $or_code, $year, $start_period, $end_period,  'cash');
+            $this->getTotalDrCr($data, 'cash', $totaldr1, $totalcr1);
             // DOWNPAYMENT
-            $downpayment_total_drcr = $this->getTotalDrCr($brcode, $or_code, $year, $start_period, $end_period,  'dp');
+            $this->getTotalDrCr($data, 'dp', $totaldr2, $totalcr2);
             // FINANCIAL POSITION
-            $fp_total_drcr = $this->getTotalDrCr($brcode, $or_code, $year, $start_period, $end_period,  'fp');
+            $this->getTotalDrCr($data, 'fp', $totaldr3, $totalcr3);
             // INSTALLMENT
-            $installment_total_drcr = $this->getTotalDrCr($brcode, $or_code, $year, $start_period, $end_period,  'installment');
+            $this->getTotalDrCr($data, 'installment', $totaldr4, $totalcr4);
 
             if (
-                $cash_total_drcr['debit'] != 0 || $cash_total_drcr['credit'] != 0 ||
-                $downpayment_total_drcr['debit'] != 0 || $downpayment_total_drcr['credit'] != 0 ||
-                $fp_total_drcr['debit'] != 0 || $fp_total_drcr['credit'] != 0 ||
-                $installment_total_drcr['debit'] != 0 || $installment_total_drcr['credit'] != 0
+                $totaldr1 != 0 || $totalcr1 != 0 ||
+                $totaldr2 != 0 || $totalcr2 != 0 ||
+                $totaldr3 != 0 || $totalcr3 != 0 ||
+                $totaldr4 != 0 || $totalcr4 != 0
             ) {
-                $cash_vat = ($cash_total_drcr['credit'] - $cash_total_drcr['debit']) - ($cash_total_drcr['credit'] - $cash_total_drcr['debit']) / 1.12;
+                $cash_vat = ($totalcr1 - $totaldr1) - round(($totalcr1 - $totaldr1) / 1.12, 2);
                 $cash_cost = 60;
-                $cash_profit = ($cash_total_drcr['credit'] - $cash_total_drcr['debit']) - ($cash_vat + $cash_cost);
+                $cash_profit = ($totalcr1 - $totaldr1) - ($cash_vat + $cash_cost);
                 // $total_vat_plan += $cash_vat;
 
-                $col1 = ($cash_total_drcr['credit'] - $cash_total_drcr['debit']) == 0 ? 0 : $cash_total_drcr['credit'] - $cash_total_drcr['debit'];
-                $col2 = $cash_vat == 0 ? 0 : $cash_vat;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $col3 = $cash_cost == 0 ? 0 : $cash_cost;
+                $col1 = ($totalcr1 - $totaldr1) == 0 ? 0 : round($totalcr1 - $totaldr1, 2);
+                $col2 = $cash_vat == 0 ? 0 : round($cash_vat, 2);
+                if (($totalcr1 - $totaldr1) > 0) $col3 = $cash_cost == 0 ? 0 : round($cash_cost, 2);
                 else $col3 = 0;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $col4 = $cash_profit == 0 ? 0 : $cash_profit;
+                if (($totalcr1 - $totaldr1) > 0) $col4 = $cash_profit == 0 ? 0 : round($cash_profit, 2);
                 else $col4 = 0;
 
-                $col5 = ($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']) == 0 ? 0 : $downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit'];
-                $col6 = ($fp_total_drcr['credit'] - $fp_total_drcr['debit']) == 0 ? 0 : $fp_total_drcr['credit'] - $fp_total_drcr['debit'];
-                $col7 = ($installment_total_drcr['credit'] - $installment_total_drcr['debit']) == 0 ? 0 : $installment_total_drcr['credit'] - $installment_total_drcr['debit'];
+                $col5 = ($totalcr2 - $totaldr2) == 0 ? 0 : round($totalcr2 - $totaldr2, 2);
+                $col6 = ($totalcr3 - $totaldr3) == 0 ? 0 : round($totalcr3 - $totaldr3, 2);
+                $col7 = ($totalcr4 - $totaldr4) == 0 ? 0 : round($totalcr4 - $totaldr4, 2);
 
-                $col7a1 = ($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']) + ($fp_total_drcr['credit'] - $fp_total_drcr['debit']) + ($installment_total_drcr['credit'] - $installment_total_drcr['debit']);
-                $col7a = $col7a1 == 0 ? 0 : $col7a1;
+                $col7a1 = ($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4);
+                $col7a = $col7a1 == 0 ? 0 : round($col7a1, 2);
 
-                $installment_vat = (($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']) + ($fp_total_drcr['credit'] - $fp_total_drcr['debit']) + ($installment_total_drcr['credit'] - $installment_total_drcr['debit'])) - (($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']) + ($fp_total_drcr['credit'] - $fp_total_drcr['debit']) + ($installment_total_drcr['credit'] - $installment_total_drcr['debit'])) / 1.12;
-                $installment_gpr = $gpr_devcost['gpr'];
-                $installment_profit = ((($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']) + ($fp_total_drcr['credit'] - $fp_total_drcr['debit']) + ($installment_total_drcr['credit'] - $installment_total_drcr['debit'])) - $installment_vat) * $installment_gpr;
+                $inst_vat = (($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) - round((($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) / 1.12, 2);
+                $inst_gpr = $gpr_triv;
+                $inst_profit = round(((($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) - $inst_vat) * $inst_gpr, 2);
 
-                // REALIZATION
-                if ($cash_profit >= 0) $total_gpr_plan += $cash_profit + $installment_profit;
-                else  $total_gpr_plan += $installment_profit;
-
-                // OUTPUT TAX
-                // $total_output += $cash_vat + $installment_vat;
-                $total_evat_plan += $cash_vat + $installment_vat; // 09192018
-
-                $col8 = $installment_vat == 0 ? 0 : $installment_vat;
-                $col9 = $installment_gpr == 0 ? 0 : $installment_gpr;
-                $col10 = $installment_profit == 0 ? 0 : $installment_profit;
-
-                $col11 += ($cash_total_drcr['credit'] - $cash_total_drcr['debit']);
-                $col21 += $cash_vat;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $col31 += $cash_cost;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $col41 += $cash_profit;
-                $col51 += ($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']);
-                $col61 += ($fp_total_drcr['credit'] - $fp_total_drcr['debit']);
-                $col71 += ($installment_total_drcr['credit'] - $installment_total_drcr['debit']);
-                $col81 += $col7a1;
-                $col91 += $installment_vat;
-                $col101 += $installment_profit;
-
-                $gcol11 += ($cash_total_drcr['credit'] - $cash_total_drcr['debit']);
-                $gcol21 += $cash_vat;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $gcol31 += $cash_cost;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $gcol41 += $cash_profit;
-                $gcol51 += ($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']);
-                $gcol61 += ($fp_total_drcr['credit'] - $fp_total_drcr['debit']);
-                $gcol71 += ($installment_total_drcr['credit'] - $installment_total_drcr['debit']);
-                $gcol81 += $col7a1;
-                $gcol91 += $installment_vat;
-                $gcol101 += $installment_profit;
-
-                $ggcol11 += ($cash_total_drcr['credit'] - $cash_total_drcr['debit']);
-                $ggcol21 += $cash_vat;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $ggcol31 += $cash_cost;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $ggcol41 += $cash_profit;
-                $ggcol51 += ($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']);
-                $ggcol61 += ($fp_total_drcr['credit'] - $fp_total_drcr['debit']);
-                $ggcol71 += ($installment_total_drcr['credit'] - $installment_total_drcr['debit']);
-                $ggcol81 += $col7a1;
-                $ggcol91 += $installment_vat;
-                $ggcol101 += $installment_profit;
-                // $total_vat_plan += $installment_vat;
-
-                if ($yr >= 1976) {
-                    if (count($jv1_details) == 0) {
-                        $jv_data = [
-                            'contyear' => $yr,
-                            'onlot' => 0,
-                            'onplan' => $installment_profit
-                        ];
-                        array_push($jv1_details, $jv_data);
-                    } else {
-                        $jv_exist = "no";
-
-                        foreach ($jv1_details as &$chk) {
-                            if (trim($chk['contyear']) == $yr) {
-                                $chk['onplan'] += $installment_profit;
-                                $jv_exist = "yes";
-                            }
-                        }
-
-                        if ($jv_exist == "no") {
-                            $jv_data = [
-                                'contyear' => $yr,
-                                'onlot' => 0,
-                                'onplan' => $installment_profit
-                            ];
-                            array_push($jv1_details, $jv_data);
-                        }
-                    }
-
-
-                    $data = [
-                        'yr' => $yr,
-                        'col1' => $col1,
-                        'col2' => $col2,
-                        'col3' => $col3,
-                        'col4' => $col4,
-                        'col5' => $col5,
-                        'col6' => $col6,
-                        'col7' => $col7,
-                        'col7a' => $col7a,
-                        'col8' => $col8,
-                        'col9' => $col9,
-                        'col10' => $col10,
-                    ];
-
-                    array_push($plan_gpr_data, $data);
-                }
-            }
-        }
-
-        $sub_total = [
-            'col11' => $col11,
-            'col21' => $col21,
-            'col31' => $col31,
-            'col41' => $col41,
-            'col51' => $col51,
-            'col61' => $col61,
-            'col71' => $col71,
-            'col81' => $col81,
-            'col91' => $col91,
-            'col101' => $col101,
-        ];
-
-        $grand_total = [
-            'gcol11' => $gcol11,
-            'gcol21' => $gcol21,
-            'gcol31' => $gcol31,
-            'gcol41' => $gcol41,
-            'gcol51' => $gcol51,
-            'gcol61' => $gcol61,
-            'gcol71' => $gcol71,
-            'gcol81' => $gcol81,
-            'gcol91' => $gcol91,
-            'gcol101' => $gcol101,
-        ];
-
-        return [
-            'plan_gpr_data' => $plan_gpr_data,
-            'plan_subtotal' => $sub_total,
-            'plan_grandtotal' => $grand_total,
-            'total_evat_plan' => (float) $total_evat_plan,
-            'total_gpr_plan' => (float) $total_gpr_plan,
-            'jv1_details' => $jv1_details,
-        ];
-    }
-
-    // GROSS PROFIT COMPUTATION - PLUS (TRIVANTAGE PLUS)
-    public function plusGrossProfitComputation($brcode, $contyear, $year, $start_period, $end_period, $or_code, $jv1_details)
-    {
-        $disyr = date("Y");
-        $plus_gpr_data = array();
-
-        $total_gpr_plan = 0;
-        $total_evat_plan = 0;
-
-        $ggcol11 = $ggcol21 = $ggcol31 = $ggcol41 = $ggcol51 = $ggcol61 = $ggcol71 = $ggcol81 = $ggcol91 = $ggcol101 = 0;
-        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = 0;
-        $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = 0;
-
-        for ($yr = 1990; $yr <= $disyr; $yr++) {
-            $gpr_devcost['gpr'] = 0.5;
-            $gpr_devcost['devcost'] = 3000;
-
-            $gpr_devcost = $this->getGPRAndDevCostByAreaName($brcode, $yr, $year, $contyear, 'TRIVANTAGE PLUS');
-
-            // CASH
-            $cash_total_drcr = $this->getTrivantagePlusDrCr($brcode, $year, $start_period, $end_period, $or_code, 'cash');
-            // DOWNPAYMENT
-            $downpayment_total_drcr = $this->getTrivantagePlusDrCr($brcode, $year, $start_period, $end_period, $or_code, 'dp');
-            // FINANCIAL POSITION
-            $fp_total_drcr = $this->getTrivantagePlusDrCr($brcode, $year, $start_period, $end_period, $or_code, 'fp');
-            // INSTALLMENT
-            $installment_total_drcr = $this->getTrivantagePlusDrCr($brcode, $year, $start_period, $end_period, $or_code, 'installment');
-
-            if (
-                $cash_total_drcr['debit'] != 0 || $cash_total_drcr['credit'] != 0 ||
-                $downpayment_total_drcr['debit'] != 0 || $downpayment_total_drcr['credit'] != 0 ||
-                $fp_total_drcr['debit'] != 0 || $fp_total_drcr['credit'] != 0 ||
-                $installment_total_drcr['debit'] != 0 || $installment_total_drcr['credit'] != 0
-            ) {
-                $cash_vat = ($cash_total_drcr['credit'] - $cash_total_drcr['debit']) - ($cash_total_drcr['credit'] - $cash_total_drcr['debit']) / 1.12;
-                $cash_cost = 60;
-                $cash_profit = ($cash_total_drcr['credit'] - $cash_total_drcr['debit']) - ($cash_vat + $cash_cost);
-                // $total_vat_plan += $cash_vat;
-
-                $col1 = ($cash_total_drcr['credit'] - $cash_total_drcr['debit']) == 0 ? "-" : $cash_total_drcr['credit'] - $cash_total_drcr['debit'];
-                $col2 = $cash_vat == 0 ? "-" : $cash_vat;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $col3 = $cash_cost == 0 ? "-" : $cash_cost;
-                else $col3 = "-";
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $col4 = $cash_profit == 0 ? "-" : $cash_profit;
-                else $col4 = "-";
-
-                $col5 = ($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']) == 0 ? "-" : $downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit'];
-                $col6 = ($fp_total_drcr['credit'] - $fp_total_drcr['debit']) == 0 ? "-" : $fp_total_drcr['credit'] - $fp_total_drcr['debit'];
-                $col7 = ($installment_total_drcr['credit'] - $installment_total_drcr['debit']) == 0 ? "-" : $installment_total_drcr['credit'] - $installment_total_drcr['debit'];
-
-                $col7a1 = ($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']) + ($fp_total_drcr['credit'] - $fp_total_drcr['debit']) + ($installment_total_drcr['credit'] - $installment_total_drcr['debit']);
-                $col7a = $col7a1 == 0 ? "-" : $col7a1;
-
-                $inst_vat = (($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']) + ($fp_total_drcr['credit'] - $fp_total_drcr['debit']) + ($installment_total_drcr['credit'] - $installment_total_drcr['debit'])) - (($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']) + ($fp_total_drcr['credit'] - $fp_total_drcr['debit']) + ($installment_total_drcr['credit'] - $installment_total_drcr['debit'])) / 1.12;
-                $inst_gpr = $gpr_devcost['gpr'];
-                $inst_profit = ((($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']) + ($fp_total_drcr['credit'] - $fp_total_drcr['debit']) + ($installment_total_drcr['credit'] - $installment_total_drcr['debit'])) - $inst_vat) * $inst_gpr;
-
-                //-- REALIZATION
-                if ($cash_profit >= 0) $total_gpr_plan += $cash_profit + $inst_profit;
-                else  $total_gpr_plan += $inst_profit;
-                //-- OUTPUT TAX
+                //-- Realization
+                if ($cash_profit >= 0) $totalgprplan += $cash_profit + $inst_profit;
+                else  $totalgprplan += $inst_profit;
+                //-- Output Tax
                 // $totaloutput += $cash_vat + $inst_vat;
-                $total_evat_plan += $cash_vat + $inst_vat;
+                $totalevat_plan += $cash_vat + $inst_vat; //09192018
 
-                $col8 = $inst_vat == 0 ? "-" : $inst_vat;
-                $col9 = $inst_gpr == 0 ? "-" : $inst_gpr;
-                $col10 = $inst_profit == 0 ? "-" : $inst_profit;
+                $col8 = $inst_vat == 0 ? 0 : round($inst_vat, 2);
+                $col9 = $inst_gpr == 0 ? 0 : round($inst_gpr, 4);
+                $col10 = $inst_profit == 0 ? 0 : round($inst_profit, 2);
 
-                $col11 += ($cash_total_drcr['credit'] - $cash_total_drcr['debit']);
+                $col11 += ($totalcr1 - $totaldr1);
                 $col21 += $cash_vat;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $col31 += $cash_cost;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $col41 += $cash_profit;
-                $col51 += ($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']);
-                $col61 += ($fp_total_drcr['credit'] - $fp_total_drcr['debit']);
-                $col71 += ($installment_total_drcr['credit'] - $installment_total_drcr['debit']);
+                if (($totalcr1 - $totaldr1) > 0) $col31 += $cash_cost;
+                if (($totalcr1 - $totaldr1) > 0) $col41 += $cash_profit;
+                $col51 += ($totalcr2 - $totaldr2);
+                $col61 += ($totalcr3 - $totaldr3);
+                $col71 += ($totalcr4 - $totaldr4);
                 $col81 += $col7a1;
                 $col91 += $inst_vat;
                 $col101 += $inst_profit;
 
-                $gcol11 += ($cash_total_drcr['credit'] - $cash_total_drcr['debit']);
+                $gcol11 += ($totalcr1 - $totaldr1);
                 $gcol21 += $cash_vat;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $gcol31 += $cash_cost;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $gcol41 += $cash_profit;
-                $gcol51 += ($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']);
-                $gcol61 += ($fp_total_drcr['credit'] - $fp_total_drcr['debit']);
-                $gcol71 += ($installment_total_drcr['credit'] - $installment_total_drcr['debit']);
+                if (($totalcr1 - $totaldr1) > 0) $gcol31 += $cash_cost;
+                if (($totalcr1 - $totaldr1) > 0) $gcol41 += $cash_profit;
+                $gcol51 += ($totalcr2 - $totaldr2);
+                $gcol61 += ($totalcr3 - $totaldr3);
+                $gcol71 += ($totalcr4 - $totaldr4);
                 $gcol81 += $col7a1;
                 $gcol91 += $inst_vat;
                 $gcol101 += $inst_profit;
 
-                $ggcol11 += ($cash_total_drcr['credit'] - $cash_total_drcr['debit']);
+                $ggcol11 += ($totalcr1 - $totaldr1);
                 $ggcol21 += $cash_vat;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $ggcol31 += $cash_cost;
-                if (($cash_total_drcr['credit'] - $cash_total_drcr['debit']) > 0) $ggcol41 += $cash_profit;
-                $ggcol51 += ($downpayment_total_drcr['credit'] - $downpayment_total_drcr['debit']);
-                $ggcol61 += ($fp_total_drcr['credit'] - $fp_total_drcr['debit']);
-                $ggcol71 += ($installment_total_drcr['credit'] - $installment_total_drcr['debit']);
+                if (($totalcr1 - $totaldr1) > 0) $ggcol31 += $cash_cost;
+                if (($totalcr1 - $totaldr1) > 0) $ggcol41 += $cash_profit;
+                $ggcol51 += ($totalcr2 - $totaldr2);
+                $ggcol61 += ($totalcr3 - $totaldr3);
+                $ggcol71 += ($totalcr4 - $totaldr4);
                 $ggcol81 += $col7a1;
                 $ggcol91 += $inst_vat;
                 $ggcol101 += $inst_profit;
                 // $total_vat_plan += $inst_vat;
 
                 if ($yr >= 1976) {
-                    if (count($jv1_details) == 0) {
-                        $jv_data = [
-                            'contyear' => $yr,
+                    if (count($jv1arrdetails) == 0) {
+                        array_push($jv1arrdetails, [
                             'onlot' => 0,
+                            'contyear' => $yr,
                             'onplan' => $inst_profit
-                        ];
-                        array_push($jv1_details, $jv_data);
+                        ]);
                     } else {
                         $jv_exist = "no";
-
-                        foreach ($jv1_details as &$chk) {
+                        foreach ($jv1arrdetails as &$chk) {
                             if (trim($chk['contyear']) == $yr) {
                                 $chk['onplan'] += $inst_profit;
                                 $jv_exist = "yes";
@@ -1852,84 +1476,290 @@ class CRJPrinting11Ctrl extends Controller
                         }
 
                         if ($jv_exist == "no") {
-                            $jv_data = [
-                                'contyear' => $yr,
+                            array_push($jv1arrdetails, [
                                 'onlot' => 0,
+                                'contyear' => $yr,
                                 'onplan' => $inst_profit
-                            ];
-                            array_push($jv1_details, $jv_data);
+                            ]);
                         }
                     }
 
-                    $data = [
+                    array_push($plan_gpr_data['data'], [
                         'yr' => $yr,
-                        'col1' => $col1,
-                        'col2' => $col2,
-                        'col3' => $col3,
-                        'col4' => $col4,
-                        'col5' => $col5,
-                        'col6' => $col6,
-                        'col7' => $col7,
-                        'col7a' => $col7a,
-                        'col8' => $col8,
-                        'col9' => $col9,
-                        'col10' => $col10,
-                    ];
-
-                    array_push($plus_gpr_data, $data);
+                        'col1' => $col1 != 0 ? number_format($col1, 2) : '-',
+                        'col2' => $col2 != 0 ? number_format($col2, 2) : '-',
+                        'col3' => $col3 != 0 ? number_format($col3, 2) : '-',
+                        'col4' => $col4 != 0 ? number_format($col4, 2) : '-',
+                        'col5' => $col5 != 0 ? number_format($col5, 2) : '-',
+                        'col6' => $col6 != 0 ? number_format($col6, 2) : '-',
+                        'col7' => $col7 != 0 ? number_format($col7, 2) : '-',
+                        'col7a' => $col7a != 0 ? number_format($col7a, 2) : '-',
+                        'col8' => $col8 != 0 ? number_format($col8, 2) : '-',
+                        'col9' => $col9 != 0 ? number_format($col9, 2) : '-',
+                        'col10' => $col10 != 0 ? number_format($col10, 2) : '-',
+                    ]);
                 }
             }
         }
 
-        $sub_total = [
-            'col11' => $col11,
-            'col21' => $col21,
-            'col31' => $col31,
-            'col41' => $col41,
-            'col51' => $col51,
-            'col61' => $col61,
-            'col71' => $col71,
-            'col81' => $col81,
-            'col91' => $col91,
-            'col101' => $col101,
+        if (isset($plan_gpr_data['data'])) {
+            array_push($plan_gpr_data['subtotal'], [
+                'col11' => $col11 != 0 ? number_format($col11, 2) : '-',
+                'col21' => $col21 != 0 ? number_format($col21, 2) : '-',
+                'col31' => $col31 != 0 ? number_format($col31, 2) : '-',
+                'col41' => $col41 != 0 ? number_format($col41, 2) : '-',
+                'col51' => $col51 != 0 ? number_format($col51, 2) : '-',
+                'col61' => $col61 != 0 ? number_format($col61, 2) : '-',
+                'col71' => $col71 != 0 ? number_format($col71, 2) : '-',
+                'col81' => $col81 != 0 ? number_format($col81, 2) : '-',
+                'col91' => $col91 != 0 ? number_format($col91, 2) : '-',
+                'col101' => $col101 != 0 ? number_format($col101, 2) : '-',
+            ]);
+
+            array_push($plan_gpr_data['grandtotal'], [
+                'gcol11' => $gcol11 != 0 ? number_format($gcol11, 2) : '-',
+                'gcol21' => $gcol21 != 0 ? number_format($gcol21, 2) : '-',
+                'gcol31' => $gcol31 != 0 ? number_format($gcol31, 2) : '-',
+                'gcol41' => $gcol41 != 0 ? number_format($gcol41, 2) : '-',
+                'gcol51' => $gcol51 != 0 ? number_format($gcol51, 2) : '-',
+                'gcol61' => $gcol61 != 0 ? number_format($gcol61, 2) : '-',
+                'gcol71' => $gcol71 != 0 ? number_format($gcol71, 2) : '-',
+                'gcol81' => $gcol81 != 0 ? number_format($gcol81, 2) : '-',
+                'gcol91' => $gcol91 != 0 ? number_format($gcol91, 2) : '-',
+                'gcol101' => $gcol101 != 0 ? number_format($gcol101, 2) : '-',
+            ]);
+        }
+
+        return $plan_gpr_data;
+    }
+
+    // GROSS PROFIT COMPUTATION - PLUS (TRIVANTAGE PLUS)
+    public function plusGrossProfitComputation($data, &$totalgprplan, &$totalevat_plan, &$jv1arrdetails)
+    {
+        // INITIALIZE
+        $brcode = $data['brcode'];
+        $repyear = $data['repyear'];
+        $start_period = $data['start_period'];
+        $end_period = $data['end_period'];
+        $dis_source = $data['dis_source'];
+        $contyear = $data['contyear'];
+        $contyear = $data['contyear'];
+
+        $disyr = date("Y");
+        $plus_gpr_data = array();
+
+        $totalgprplan = 0;
+        $totalevat_plan = 0;
+
+        $ggcol11 = $ggcol21 = $ggcol31 = $ggcol41 = $ggcol51 = 0;
+        $ggcol61 = $ggcol71 = $ggcol81 = $ggcol91 = $ggcol101 = 0;
+        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = 0;
+        $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = 0;
+        $col11 = $col21 = $col31 = $col41 = $col51 = 0;
+        $col61 = $col71 = $col81 = $col91 = $col101 = 0;
+
+        $gprdevcost = [
+            'brcode' => $brcode,
+            'repyear' => $repyear,
+            'contyear' => $contyear
         ];
 
-        $grand_total = [
-            'gcol11' => $gcol11,
-            'gcol21' => $gcol21,
-            'gcol31' => $gcol31,
-            'gcol41' => $gcol41,
-            'gcol51' => $gcol51,
-            'gcol61' => $gcol61,
-            'gcol71' => $gcol71,
-            'gcol81' => $gcol81,
-            'gcol91' => $gcol91,
-            'gcol101' => $gcol101,
-        ];
+        for ($yr = 1990; $yr <= $disyr; $yr++) {
+            $gprdevcost['yr'] = $yr;
+            $gpr_plus = 0.5;
+            $devcost_plus = 3000;
 
-        return [
-            'plus_gpr_data' => $plus_gpr_data,
-            'plus_subtotal' => $sub_total,
-            'plus_grandtotal' => $grand_total,
-            'total_gpr_plan' => (float) $total_gpr_plan,
-            'total_evat_plan' => (float) $total_evat_plan,
-            'jv1_details' => $jv1_details,
-        ];
+            $this->getGPRAndDevCostByAreaName($gprdevcost, 'TRIVANTAGE PLUS', $gpr_plus, $devcost_plus);
+
+            $data = [
+                'brcode' => $brcode,
+                'dis_source' => $dis_source,
+                'repyear' => $repyear,
+                'start_period' => $start_period,
+                'end_period' => $end_period
+            ];
+
+            $totaldr1 = $totalcr1 = 0;
+            $totaldr2 = $totalcr2 = 0;
+            $totaldr3 = $totalcr3 = 0;
+            $totaldr4 = $totalcr4 = 0;
+
+            // CASH
+            $this->getTrivantagePlusDrCr($data, 'cash', $totaldr1, $totalcr1);
+            // DOWNPAYMENT
+            $this->getTrivantagePlusDrCr($data, 'dp', $totaldr2, $totalcr2);
+            // FINANCIAL POSITION
+            $this->getTrivantagePlusDrCr($data, 'fp', $totaldr3, $totalcr3);
+            // INSTALLMENT
+            $this->getTrivantagePlusDrCr($data, 'installment', $totaldr4, $totalcr4);
+
+            if (
+                $totaldr1 != 0 || $totalcr1 != 0 ||
+                $totaldr2 != 0 || $totalcr2 != 0 ||
+                $totaldr3 != 0 || $totalcr3 != 0 ||
+                $totaldr4 != 0 || $totalcr4 != 0
+            ) {
+                $cash_vat = ($totalcr1 - $totaldr1) - round(($totalcr1 - $totaldr1) / 1.12, 2);
+                $cash_cost = 60;
+                $cash_profit = ($totalcr1 - $totaldr1) - ($cash_vat + $cash_cost);
+                // $total_vat_plan += $cash_vat;
+
+                $col1 = ($totalcr1 - $totaldr1) == 0 ? 0 : round($totalcr1 - $totaldr1, 2);
+                $col2 = $cash_vat == 0 ? 0 : round($cash_vat, 2);
+                if (($totalcr1 - $totaldr1) > 0) $col3 = $cash_cost == 0 ? 0 : round($cash_cost, 2);
+                else $col3 = 0;
+                if (($totalcr1 - $totaldr1) > 0) $col4 = $cash_profit == 0 ? 0 : round($cash_profit, 2);
+                else $col4 = 0;
+
+                $col5 = ($totalcr2 - $totaldr2) == 0 ? 0 : round($totalcr2 - $totaldr2, 2);
+                $col6 = ($totalcr3 - $totaldr3) == 0 ? 0 : round($totalcr3 - $totaldr3, 2);
+                $col7 = ($totalcr4 - $totaldr4) == 0 ? 0 : round($totalcr4 - $totaldr4, 2);
+
+                $col7a1 = ($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4);
+                $col7a = $col7a1 == 0 ? 0 : round($col7a1, 2);
+
+                $inst_vat = (($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) - round((($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) / 1.12, 2);
+                $inst_gpr = $gpr_plus;
+                $inst_profit = round(((($totalcr2 - $totaldr2) + ($totalcr3 - $totaldr3) + ($totalcr4 - $totaldr4)) - $inst_vat) * $inst_gpr, 2);
+
+                //-- Realization
+                if ($cash_profit >= 0) $totalgprplan += $cash_profit + $inst_profit;
+                else  $totalgprplan += $inst_profit;
+                //-- Output Tax
+                // $totaloutput += $cash_vat + $inst_vat;
+                $totalevat_plan += $cash_vat + $inst_vat;
+
+                $col8 = $inst_vat == 0 ? 0 : round($inst_vat, 2);
+                $col9 = $inst_gpr == 0 ? 0 : round($inst_gpr, 4);
+                $col10 = $inst_profit == 0 ? 0 : round($inst_profit, 2);
+
+                $col11 += ($totalcr1 - $totaldr1);
+                $col21 += $cash_vat;
+                if (($totalcr1 - $totaldr1) > 0) $col31 += $cash_cost;
+                if (($totalcr1 - $totaldr1) > 0) $col41 += $cash_profit;
+                $col51 += ($totalcr2 - $totaldr2);
+                $col61 += ($totalcr3 - $totaldr3);
+                $col71 += ($totalcr4 - $totaldr4);
+                $col81 += $col7a1;
+                $col91 += $inst_vat;
+                $col101 += $inst_profit;
+
+                $gcol11 += ($totalcr1 - $totaldr1);
+                $gcol21 += $cash_vat;
+                if (($totalcr1 - $totaldr1) > 0) $gcol31 += $cash_cost;
+                if (($totalcr1 - $totaldr1) > 0) $gcol41 += $cash_profit;
+                $gcol51 += ($totalcr2 - $totaldr2);
+                $gcol61 += ($totalcr3 - $totaldr3);
+                $gcol71 += ($totalcr4 - $totaldr4);
+                $gcol81 += $col7a1;
+                $gcol91 += $inst_vat;
+                $gcol101 += $inst_profit;
+
+                $ggcol11 += ($totalcr1 - $totaldr1);
+                $ggcol21 += $cash_vat;
+                if (($totalcr1 - $totaldr1) > 0) $ggcol31 += $cash_cost;
+                if (($totalcr1 - $totaldr1) > 0) $ggcol41 += $cash_profit;
+                $ggcol51 += ($totalcr2 - $totaldr2);
+                $ggcol61 += ($totalcr3 - $totaldr3);
+                $ggcol71 += ($totalcr4 - $totaldr4);
+                $ggcol81 += $col7a1;
+                $ggcol91 += $inst_vat;
+                $ggcol101 += $inst_profit;
+                // $total_vat_plan += $inst_vat;
+
+                if ($yr >= 1976) {
+                    if (count($jv1arrdetails) == 0) {
+                        array_push($jv1arrdetails,  [
+                            'onlot' => 0,
+                            'contyear' => $yr,
+                            'onplan' => $inst_profit
+                        ]);
+                    } else {
+                        $jv_exist = "no";
+                        foreach ($jv1arrdetails as &$chk) {
+                            if (trim($chk['contyear']) == $yr) {
+                                $chk['onplan'] += $inst_profit;
+                                $jv_exist = "yes";
+                            }
+                        }
+
+                        if ($jv_exist == "no") {
+                            array_push($jv1arrdetails,  [
+                                'contyear' => $yr,
+                                'onlot' => 0,
+                                'onplan' => $inst_profit
+                            ]);
+                        }
+                    }
+
+                    array_push($plus_gpr_data['data'], [
+                        'yr' => $yr,
+                        'col1' => $col1 != 0 ? number_format($col1, 2) : '-',
+                        'col2' => $col2 != 0 ? number_format($col2, 2) : '-',
+                        'col3' => $col3 != 0 ? number_format($col3, 2) : '-',
+                        'col4' => $col4 != 0 ? number_format($col4, 2) : '-',
+                        'col5' => $col5 != 0 ? number_format($col5, 2) : '-',
+                        'col6' => $col6 != 0 ? number_format($col6, 2) : '-',
+                        'col7' => $col7 != 0 ? number_format($col7, 2) : '-',
+                        'col7a' => $col7a != 0 ? number_format($col7a, 2) : '-',
+                        'col8' => $col8 != 0 ? number_format($col8, 2) : '-',
+                        'col9' => $col9 != 0 ? number_format($col9, 2) : '-',
+                        'col10' => $col10 != 0 ? number_format($col10, 2) : '-',
+                    ]);
+                }
+            }
+        }
+
+        if (isset($plus_gpr_data['grand_total'])) {
+            array_push($plus_gpr_data['subtotal'], [
+                'col1' => $col11 != 0 ? number_format($col11, 2) : '-',
+                'col2' => $col21 != 0 ? number_format($col21, 2) : '-',
+                'col3' => $col31 != 0 ? number_format($col31, 2) : '-',
+                'col4' => $col41 != 0 ? number_format($col41, 2) : '-',
+                'col5' => $col51 != 0 ? number_format($col51, 2) : '-',
+                'col6' => $col61 != 0 ? number_format($col61, 2) : '-',
+                'col7' => $col71 != 0 ? number_format($col71, 2) : '-',
+                'col8' => $col81 != 0 ? number_format($col81, 2) : '-',
+                'col9' => $col91 != 0 ? number_format($col91, 2) : '-',
+                'col10' => $col101 != 0 ? number_format($col101, 2) : '-',
+            ]);
+
+            array_push($plus_gpr_data['grand_total'], [
+                'gcol11' => $gcol11 != 0 ? number_format($gcol11, 2) : '-',
+                'gcol21' => $gcol21 != 0 ? number_format($gcol21, 2) : '-',
+                'gcol31' => $gcol31 != 0 ? number_format($gcol31, 2) : '-',
+                'gcol41' => $gcol41 != 0 ? number_format($gcol41, 2) : '-',
+                'gcol51' => $gcol51 != 0 ? number_format($gcol51, 2) : '-',
+                'gcol61' => $gcol61 != 0 ? number_format($gcol61, 2) : '-',
+                'gcol71' => $gcol71 != 0 ? number_format($gcol71, 2) : '-',
+                'gcol81' => $gcol81 != 0 ? number_format($gcol81, 2) : '-',
+                'gcol91' => $gcol91 != 0 ? number_format($gcol91, 2) : '-',
+                'gcol101' => $gcol101 != 0 ? number_format($gcol101, 2) : '-',
+            ]);
+        }
+
+        return $plus_gpr_data;
     }
 
     // DISCOUNT
-    public function discountGrossProfitComputation($brcode, $year, $start_period, $end_period, $or_code, $lot_types)
+    public function discountGrossProfitComputation($data, &$totaldiscount, &$total_vat_disc1, &$total_vat_disc, &$totaldisc_crypt)
     {
-        $discount_gpr_data = array();
-        $discount_sub_total = array();
-
-        $total_discount = 0;
-        $total_vat_disc1 = 0;
-        $total_vat_disc = 0;
-        $total_discount_crypt = 0;
+        // INITIALIZE
+        $brcode = $data['brcode'];
+        $repyear = $data['repyear'];
+        $start_period = $data['start_period'];
+        $end_period = $data['end_period'];
+        $dis_source = $data['dis_source'];
+        $contyear = $data['contyear'];
+        $rsltype = $data['rsltype'];
 
         // DISCOUNTS
-        $crj_discount_data = CRJLotDetail::select('fin_tbl_crjlot_detail.orsource', 'fin_tbl_crjlot_detail.areaid', 'fin_tbl_crjlot_detail.areaname', 'fin_tbl_crjlot_detail.contractyear')
+        $rs = CRJLotDetail::select(
+            'fin_tbl_crjlot_detail.orsource',
+            'fin_tbl_crjlot_detail.areaid',
+            'fin_tbl_crjlot_detail.areaname',
+            'fin_tbl_crjlot_detail.contractyear'
+        )
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('headuid', function ($query) use ($brcode) {
                 $query->select('headuid')
@@ -1941,8 +1771,8 @@ class CRJPrinting11Ctrl extends Controller
                             ->orWhere('fin_tbl_areagpr.expansion', '=', 1);
                     });
             })
-            ->where('fin_tbl_crjhead.brcode', '=', $brcode)
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->where('fin_tbl_crjhead.brcode', '=', $brcode)
             ->orderBy('fin_tbl_crjlot_detail.orsource')
             ->orderBy('fin_tbl_crjlot_detail.areaname')
             ->orderBy('fin_tbl_crjlot_detail.contractyear')
@@ -1950,42 +1780,47 @@ class CRJPrinting11Ctrl extends Controller
 
         $prevorsrc = "";
         $prevareaid = "";
-        $confirmation = "no";
-        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $col11 = $col21 = $col31 = $col41 = $col51 = 0;
+        $printba = "no";
+        $header = 0;
+        $area = "";
+        $discount_gpr_data = array();
 
-        foreach ($crj_discount_data as $row) {
+        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = 0;
+        $col11 = $col21 = $col31 = $col41 = $col51 = 0;
+
+        foreach ($rs as $row) {
             $orsrc = trim($row["orsource"]);
 
-            if ($orsrc == $or_code) {
+            if ($orsrc == $dis_source) {
                 $areaid = trim($row["areaid"]);
                 $areaname = trim($row["areaname"]);
                 $contyear = $row["contractyear"];
-                $cashlot = $cash = $fp = $down_payment = $installment = 0;
                 $dis_ltype = "lot";
 
                 // 09192018
-                foreach ($lot_types as $lot) {
+                foreach ($rsltype as $lot) {
                     $comp_areaid = trim($lot->AreaId);
                     $comp_type = strtolower(trim($lot->LotType));
-
                     if ($comp_areaid == $areaid) {
                         $dis_ltype = $comp_type;
                         break;
                     }
                 }
 
-                if ($prevareaid != $areaid) {
-                    $data = [
-                        'col11' => $col11,
-                        'col21' => $col21,
-                        'col31' => $col31,
-                        'col41' => $col41,
-                        'col51' => $col51,
-                    ];
+                if ($header > 0) {
+                    if ($prevareaid != $areaid) {
+                        if (count($discount_gpr_data[$area]['data']) > 0) {
+                            $discount_gpr_data[$area]['subtotal'] = [
+                                'col11' => $col11,
+                                'col21' => $col21,
+                                'col31' => $col31,
+                                'col41' => $col41,
+                                'col51' => $col51,
+                            ];
+                        }
 
-                    array_push($discount_sub_total, $data);
-
-                    $col11 = $col21 = $col31 = $col41 = $col51 = 0;
+                        $col11 = $col21 = $col31 = $col41 = $col51 = 0;
+                    }
                 }
 
                 if ($prevareaid != $areaid) {
@@ -2001,17 +1836,24 @@ class CRJPrinting11Ctrl extends Controller
                 600 480 - employee
                 */
 
+                $gprdevcost = [
+                    'brcode' => $brcode,
+                    'areaid' => $areaid,
+                    'contyear' => $contyear,
+                    'repyear' => $repyear
+                ];
+
                 // GPR AND DEVCOST
-                $gpr_devcost = $this->getGPRAndDevCostByAreaId($brcode, $areaid, $contyear, $year);
+                $this->getGPRAndDevCostByAreaId($gprdevcost, $gpr, $devcost);
 
-                $discount_year1 = 0;
-                $discount_year2 = 0;
-                $discount_year = 0;
+                if (!isset($discount_gpr_data[$area]))
+                    $discount_gpr_data[$area]['data'] = $discount_gpr_data[$area]['subtotal'] = array();
 
-                $crj_sundries = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
-                    ->where('brcode', '=', $brcode)
-                    ->where('acctcode', '=', '502 210')
-                    ->where('orsource', '=', $orsrc)
+                $discyear1 = 0;
+                $discyear2 = 0;
+                $discyear = 0;
+
+                $rsornya = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
                     ->whereIn('headuid', function ($query) use ($brcode, $orsrc, $start_period, $end_period) {
                         $query->select('uid')
                             ->from('fin_tbl_crjhead')
@@ -2019,112 +1861,119 @@ class CRJPrinting11Ctrl extends Controller
                             ->where('orsource', '=', $orsrc)
                             ->whereBetween('ordate', [$start_period, $end_period]);
                     })
+                    ->where('acctcode', '=', '502 210')
+                    ->where('orsource', '=', $orsrc)
+                    ->where('brcode', '=', $brcode)
                     ->get();
 
-                if (count($crj_sundries) > 0) {
-
-                    foreach ($crj_sundries as $row) {
-
+                if (count($rsornya) > 0) {
+                    foreach ($rsornya as $row) {
                         $disgrp_orsrc = $row["orsource"];
                         $disgrp_ornum = $row["ornumber"];
-                        $discount_year1 = is_null($row["debit"]) ? 0 : floatval($row["debit"]);
-                        $discount_year2 = is_null($row["credit"]) ? 0 : floatval($row["credit"]);
+                        $discyear1 = is_null($row["debit"]) ? 0 : floatval($row["debit"]);
+                        $discyear2 = is_null($row["credit"]) ? 0 : floatval($row["credit"]);
 
-                        $contract = CRJLotDetail::select('areaid', 'contractyear')
+                        $rstotalnya = CRJLotDetail::select('areaid', 'contractyear')
                             ->where('orsource', '=', $disgrp_orsrc)
                             ->where('ornumber', '=', $disgrp_ornum)
                             ->first();
 
-                        if (trim($contract->areaid) == trim($areaid) && intval($contract->contractyear) == $contyear) {
-                            $discount_year += $discount_year1 - $discount_year2;
+                        if (trim($rstotalnya->areaid) == trim($areaid) && intval($rstotalnya->rstotalnyayear) == $contyear) {
+                            $discyear += $discyear1 - $discyear2;
                         }
                     }
                 }
 
-                if ($discount_year != 0) {
-                    $confirmation = "yes";
-                    $discount_pcf = $discount_year * 0.1;
-                    $discount_vat = $discount_year - $discount_year / 1.12;
-                    $discount_net_of_pcf_vat = $discount_year - ($discount_pcf + $discount_vat);
-                    $disc_gpr = $discount_net_of_pcf_vat * $gpr_devcost['gpr'];
-                    $net_discount = $discount_year - $disc_gpr - $discount_vat;
+                if ($discyear != 0) {
+                    $printba = "yes";
+                    $disc_pcf = round($discyear * 0.1, 2);
+                    $disc_vat = $discyear - round($discyear / 1.12, 2);
+                    $disc_netofpcfvat = $discyear - ($disc_pcf + $disc_vat);
+                    $disc_gpr = round($disc_netofpcfvat * $gpr, 2);
+                    $disc_netdisc = $discyear - $disc_gpr - $disc_vat;
 
-                    if ($dis_ltype == "lot") $total_vat_disc += $discount_vat;
-                    if ($dis_ltype == "crypt") $total_vat_disc1 += $discount_vat;
-                    if ($dis_ltype == "entombment") $total_vat_disc += $discount_vat;
+                    if ($dis_ltype == "lot") $total_vat_disc += $disc_vat;
+                    if ($dis_ltype == "crypt") $total_vat_disc1 += $disc_vat;
+                    if ($dis_ltype == "entombment") $total_vat_disc += $disc_vat;
 
-                    if ($dis_ltype == "lot") $total_discount += $disc_gpr;
-                    if ($dis_ltype == "crypt") $total_discount_crypt += $disc_gpr;
-                    if ($dis_ltype == "entombment") $total_discount += $disc_gpr;
+                    if ($dis_ltype == "lot") $totaldiscount += $disc_gpr;
+                    if ($dis_ltype == "crypt") $totaldisc_crypt += $disc_gpr;
+                    if ($dis_ltype == "entombment") $totaldiscount += $disc_gpr;
 
-                    $col1 = $discount_year == 0 ? "-" : $discount_year;
-                    $col2 = ($discount_pcf + $discount_vat) == 0 ? "-" : $discount_pcf + $discount_vat;
-                    $col3 = $discount_net_of_pcf_vat == 0 ? "-" : $discount_net_of_pcf_vat;
-                    $col4 = $gpr_devcost['gpr'] == 0 ? "-" : $gpr_devcost['gpr'];
-                    $col5 = $disc_gpr == 0 ? "-" : $disc_gpr;
-                    $col6 = $net_discount == 0 ? "-" : $net_discount;
+                    $col1 = $discyear == 0 ? 0 : round($discyear, 2);
+                    $col2 = ($disc_pcf + $disc_vat) == 0 ? 0 : round($disc_pcf + $disc_vat, 2);
+                    $col3 = $disc_netofpcfvat == 0 ? 0 : round($disc_netofpcfvat, 2);
+                    $col4 = $gpr == 0 ? 0 : round($gpr, 4);
+                    $col5 = $disc_gpr == 0 ? 0 : round($disc_gpr, 2);
+                    $col6 = $disc_netdisc == 0 ? 0 : round($disc_netdisc, 2);
 
-                    $col11 += $discount_year;
-                    $col21 += ($discount_pcf + $discount_vat);
-                    $col31 += $discount_net_of_pcf_vat;
+                    $col11 += $discyear;
+                    $col21 += ($disc_pcf + $disc_vat);
+                    $col31 += $disc_netofpcfvat;
                     $col41 += $disc_gpr;
-                    $col51 += $net_discount;
+                    $col51 += $disc_netdisc;
 
-                    $gcol11 += $discount_year;
-                    $gcol21 += ($discount_pcf + $discount_vat);
-                    $gcol31 += $discount_net_of_pcf_vat;
+                    $gcol11 += $discyear;
+                    $gcol21 += ($disc_pcf + $disc_vat);
+                    $gcol31 += $disc_netofpcfvat;
                     $gcol41 += $disc_gpr;
-                    $gcol51 += $net_discount;
+                    $gcol51 += $disc_netdisc;
 
-                    $data = [
-                        'contyear' => $contyear,
-                        'col1' => $col1,
-                        'col2' => $col2,
-                        'col3' => $col3,
-                        'col4' => $col4,
-                        'col5' => $col5,
-                        'col6' => $col6,
-                    ];
+                    if ($col1 != 0 || $col2 != 0 || $col3 != 0 || $col4 != 0 || $col5 != 0 || $col6 != 0) {
+                        array_push($discount_gpr_data[$area]['data'], [
+                            'contyear' => $contyear,
+                            'col1' => $col1 != 0 ? number_format($col1, 2) : '-',
+                            'col2' => $col2 != 0 ? number_format($col2, 2) : '-',
+                            'col3' => $col3 != 0 ? number_format($col3, 2) : '-',
+                            'col4' => $col4 != 0 ? number_format($col4, 2) : '-',
+                            'col5' => $col5 != 0 ? number_format($col5, 2) : '-',
+                            'col6' => $col6 != 0 ? number_format($col6, 2) : '-',
+                        ]);
+                    }
+                }
 
-                    array_push($discount_gpr_data, $data);
+                $header++;
+
+                if ($header < count($rs)) {
+                    if (count($discount_gpr_data[$area]['data']) > 0) {
+                        $discount_gpr_data[$area]['subtotal'] = [
+                            'col11' => $col11 != 0 ? number_format($col11, 2) : '-',
+                            'col21' => $col21 != 0 ? number_format($col21, 2) : '-',
+                            'col31' => $col31 != 0 ? number_format($col31, 2) : '-',
+                            'col41' => $col41 != 0 ? number_format($col41, 2) : '-',
+                            'col51' => $col51 != 0 ? number_format($col51, 2) : '-',
+                        ];
+                    }
                 }
             }
         }
 
-        $sub_total = $grand_total = array();
-
-        if ($confirmation != "no") {
-            $sub_total = [
-                'col11' => $col11,
-                'col21' => $col21,
-                'col31' => $col31,
-                'col41' => $col41,
-                'col51' => $col51,
-            ];
-
-            $grand_total = [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-            ];
+        if ($printba != "no") {
+            if (isset($discount_gpr_data[$area]['data'])) {
+                $c['grandtotal'] = [
+                    'gcol11' => $gcol11 != 0 ? number_format($gcol11, 2) : '-',
+                    'gcol21' => $gcol21 != 0 ? number_format($gcol21, 2) : '-',
+                    'gcol31' => $gcol31 != 0 ? number_format($gcol31, 2) : '-',
+                    'gcol41' => $gcol41 != 0 ? number_format($gcol41, 2) : '-',
+                    'gcol51' => $gcol51 != 0 ? number_format($gcol51, 2) : '-',
+                ];
+            }
         }
 
-        return [
-            'discount_gpr_data' => $discount_gpr_data,
-            'discount_subtotal' => $sub_total,
-            'discount_grandtotal' => $grand_total,
-            'total_discount' => $total_discount,
-            'total_vat_disc1' => $total_vat_disc1,
-            'total_vat_disc' => $total_vat_disc,
-            'total_discount_crypt' => $total_discount_crypt,
-        ];
+        $filtered = array_filter($discount_gpr_data, function ($item) {
+            return !empty($item['data']);
+        });
+
+        return $filtered;
     }
 
-    public function getTotalDrCr($brcode, $or_code, $year, $start_period, $end_period, $paytype)
+    public function getTotalDrCr($data, $paytype, &$total1, &$total2)
     {
-        $totaldr = $totalcr = 0;
+        $brcode = $data['brcode'];
+        $yr = $data['yr'];
+        $start_period = $data['start_period'];
+        $end_period = $data['end_period'];
+        $dis_source = $data['dis_source'];
 
         // CASH, INSTALLMENT, FP, DOWNPAYMENT
         $crj_sundries = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
@@ -2140,30 +1989,33 @@ class CRJPrinting11Ctrl extends Controller
                             ->orWhere('fin_tbl_areagpr.expansion', 1);
                     });
             })
-            ->where('fin_tbl_crjsundries.orsource', $or_code)
-            ->where('fin_tbl_crjsundries.contractyear', $year)
+            ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
             ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
             ->where('fin_tbl_crjsundries.remarks', 'trivantage')
+            ->where('fin_tbl_crjsundries.contractyear', $yr)
             ->where('fin_tbl_crjlot_detail.paytype', $paytype)
-            ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->where('fin_tbl_crjsundries.orsource', $dis_source)
             ->where('fin_tbl_crjsundries.brcode', $brcode)
             ->distinct()
             ->get();
 
         foreach ($crj_sundries as $my1) {
-            $totaldr += floatval($my1['debit']);
-            $totalcr += floatval($my1['credit']);
+            $total1 += floatval($my1['debit']);
+            $total2 += floatval($my1['credit']);
         }
-
-        return ['debit' => $totaldr, 'credit' => $totalcr];
     }
 
-    public function getTrivantagePlusDrCr($brcode, $year, $start_period, $end_period, $or_code, $paytype)
+    public function getTrivantagePlusDrCr($data, $paytype, &$totaldr, &$totalcr)
     {
+        $brcode = $data['brcode'];
+        $year = $data['repyear'];
+        $start_period = $data['start_period'];
+        $end_period = $data['end_period'];
+        $dis_source = $data['dis_source'];
         $totaldr = $totalcr = 0;
 
         // CASH, INSTALLMENT, FP, DOWNPAYMENT
-        $crj_sundries = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
+        $rstotal = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
             ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjlot_detail.headuid')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjsundries.headuid', function ($query) use ($brcode) {
@@ -2177,112 +2029,102 @@ class CRJPrinting11Ctrl extends Controller
                     })
                     ->distinct();
             })
-            ->where('fin_tbl_crjsundries.orsource', $or_code)
-            ->where('fin_tbl_crjsundries.contractyear', $year)
-            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
-            ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage')
-            ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage gold')
-            ->whereNotNull('fin_tbl_crjsundries.remarks')
-            ->where('fin_tbl_crjsundries.remarks', '<>', '')
-            ->where('fin_tbl_crjlot_detail.paytype', $paytype)
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+            ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage gold')
+            ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage')
+            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
+            ->where('fin_tbl_crjsundries.contractyear', $year)
+            ->where('fin_tbl_crjlot_detail.paytype', $paytype)
+            ->where('fin_tbl_crjsundries.orsource', $dis_source)
+            ->where('fin_tbl_crjsundries.remarks', '<>', '')
             ->where('fin_tbl_crjsundries.brcode', $brcode)
+            ->whereNotNull('fin_tbl_crjsundries.remarks')
             ->distinct()
             ->get();
 
-        foreach ($crj_sundries as $row) {
-            $totaldr += floatval($row["debit"]);
-            $totalcr += floatval($row["credit"]);
+        foreach ($rstotal as $my1) {
+            $totaldr += round(floatval($my1["debit"]), 2);
+            $totalcr += round(floatval($my1["credit"]), 2);
         }
-
-        return ['debit' => $totaldr, 'credit' => $totalcr];
     }
 
-    public function getGPRAndDevCostByAreaId($brcode, $areaid, $contyear, $year)
+    public function getGPRAndDevCostByAreaId($data, &$gpr, &$devcost)
     {
+        // INITIAL VALUES
+        $brcode = $data['brcode'];
+        $areaid = $data['areaid'];
+        $contyear = $data['contyear'];
+        $repyear = $data['repyear'];
+
         $gpr = 0.5;
         $devcost = 3000;
 
-        $finance_gpr = areaGPR::select('gpr', 'devcost')
+        $rsgpr = areaGPR::select('gpr', 'devcost')
+            ->where('nyear', $contyear)
             ->where('brcode', $brcode)
             ->where('areaid', $areaid)
-            ->where('nyear', $contyear)
             ->first();
 
-        if (!empty($finance_gpr)) {
-            $gpr = floatval($finance_gpr->gpr);
-            $devcost = floatval($finance_gpr->devcost);
+        if (!empty($rsgpr)) {
+            $gpr = round(floatval($rsgpr->gpr), 4);
+            $devcost = round(floatval($rsgpr->devcost), 4);
         }
 
-        if ($year >= 2017) {
-            if ($contyear == $year) {
+        if ($repyear >= 2017) {
+            if ($contyear == $repyear) {
                 $myprevyear = $contyear - 1;
 
-                $finance_gpr2 = areaGPR::select('gpr', 'devcost')
+                $rsgpr = areaGPR::select('gpr', 'devcost')
+                    ->where('nyear', $myprevyear)
                     ->where('brcode', $brcode)
                     ->where('areaid', $areaid)
-                    ->where('nyear', $myprevyear)
                     ->first();
 
-                if (!empty($finance_gpr2)) {
-                    $gpr = floatval($finance_gpr2->gpr);
-                    $devcost = floatval($finance_gpr2->devcost);
+                if (!empty($rsgpr)) {
+                    $gpr = round(floatval($rsgpr->gpr), 4);
+                    $devcost = round(floatval($rsgpr->devcost), 4);
                 }
             }
         }
-
-        return ['gpr' => $gpr, 'devcost' => $devcost];
     }
 
-    public function getGPRAndDevCostByAreaName($brcode, $yr, $year, $contyear, $areaname)
+    public function getGPRAndDevCostByAreaName($data, $areaname, &$gpr_triv, &$devcost_triv)
     {
-        $gpr = 0.5;
-        $devcost = 3000;
+        $yr = $data['yr'];
+        $brcode = $data['brcode'];
+        $repyear = $data['repyear'];
+        $contyear = $data['contyear'];
 
-        $area_gpr = areaGPR::select('gpr', 'devcost')
-            ->where('brcode', $brcode)
+        $gpr_triv = 0.5;
+        $devcost_triv = 3000;
+
+        $rsgpr = areaGPR::select('gpr', 'devcost')
             ->where('areaname', $areaname)
+            ->where('brcode', $brcode)
             ->where('nyear', $yr)
             ->first();
 
-        if (!empty($area_gpr)) {
-            $gpr = floatval($area_gpr->gpr);
-            $devcost = floatval($area_gpr->devcost);
+        if (!empty($rsgpr)) {
+            $gpr_triv = floatval($rsgpr->gpr);
+            $devcost_triv = floatval($rsgpr->devcost);
         }
 
-        if ($year >= 2017) {
-            if ($contyear == $year) {
+        if ($repyear >= 2017) {
+            // TODO: ($contyear) CONTRACT YEAR NINO???
+            if ($contyear == $repyear) {
                 $myprevyear = $yr - 1;
 
-                $area_gpr2 = areaGPR::select('gpr', 'devcost')
-                    ->where('brcode', $brcode)
+                $rsgpr = areaGPR::select('gpr', 'devcost')
                     ->where('areaname', $areaname)
                     ->where('nyear', $myprevyear)
+                    ->where('brcode', $brcode)
                     ->first();
 
-                if (!empty($area_gpr2)) {
-                    $gpr = floatval($area_gpr2->gpr);
-                    $devcost = floatval($area_gpr2->devcost);
+                if (!empty($rsgpr)) {
+                    $gpr_triv = floatval($rsgpr->gpr);
+                    $devcost_triv = floatval($rsgpr->devcost);
                 }
             }
         }
-
-        return ['gpr' => $gpr, 'devcost' => $devcost];
-    }
-
-
-    public function getBranch($brcode)
-    {
-        $branch_detail = LBBranch::select('brloc', 'braddress')
-            ->where('brcode', $brcode)
-            ->first();
-
-        $branch_name = trim($branch_detail->brloc);
-        $branch_address = trim($branch_detail->braddress);
-
-        $branch_name = str_replace("Ñ", "N", $branch_name);
-        $branch_address = str_replace("Ñ", "N", $branch_address);
-
-        return ['branch_name' => $branch_name, 'branch_address' => $branch_address];
     }
 }

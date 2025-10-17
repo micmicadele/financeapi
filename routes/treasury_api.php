@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Finance\Gardens\AccountsPayable\RFVCtrl;
+use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntryCtrl;
+use App\Http\Controllers\Treasury\AccountsPayable\DV\CheckPrepController;
+use App\Http\Controllers\Treasury\AccountsPayable\RFV\AdvancesLiquidationCtrl;
+use App\Http\Controllers\Treasury\AccountsPayable\RFV\RFVController;
 use App\Http\Controllers\Treasury\CheckController;
 use App\Http\Controllers\Treasury\DepositsController;
 use App\Http\Controllers\Treasury\Libraries\BankController;
@@ -10,13 +15,45 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => 'user'],
     function () {
+        Route::get('/dashboard/info', [UsersController::class, "getDashboard"]);
+        Route::get('/branch-access/{EmpID}', [UsersController::class, 'getBranches']);
         Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
+        Route::get('/menu/{system}', [UsersController::class, "getMenu"]);
+        Route::get('/menu-access/{empid}/{system}', [UsersController::class, "getMenuAccess"]);
         Route::get('/{id}', [UsersController::class, 'getUserInfo']);
+        Route::post('/menu', [UsersController::class, "saveUserMenu"]);
     }
 );
 
+Route::group(['prefix' => 'treasury'], function () {
+    Route::post('/alldata', [RFVController::class, 'fetchAllData']);
+    Route::post('newrfv/{brCode}', [RFVController::class, 'newRFV']);
+    Route::post('printrfv/{rrfnumber}/{brCode}', [RFVController::class, 'printRFV']);
+    Route::post('/2307-print', [RFVController::class, 'print2307']);
+    Route::post('/updateVat', [RFVController::class, 'updateVat']);
+    Route::post('/getSignatories/{brCode}', [RFVController::class, 'getSignatories']);
+    Route::post('/getBankDetails/{brcode}', [RFVController::class, 'getBankDetials']);
+    Route::post('/latestRFV/{brcode}', [RFVController::class, 'latestRFV']);
+    Route::post('/search/{empid}/{rfvnum}', [RFVController::class, 'searchRFV']);
+    Route::post('/getPayTo', [RFVController::class, 'getPayTo']);
+    Route::post('/getCheckNumber', [RFVController::class, 'getCheckNumber']);
+    Route::get('/getAccountCode', [RFVController::class, 'getAccountCode']);
+    Route::post('/save', [RFVController::class, 'save']);
+    Route::post('/fetchRowData', [RFVController::class, 'fetchRowData']);
+    Route::post('/updateRFV', [RFVController::class, 'updateRFV']);
+    Route::post('/replenish/{brcode}', [RFVController::class, 'replenish']);
+    Route::post('/fetchAccountDetails', [RFVController::class, 'fetchAccountDetails']);
+    Route::post('/handleRFV', [RFVController::class, 'handleRFV']);
+    Route::post('/printrrf', [RFVController::class, 'printRRF']);
+    Route::post('/cancelCheck', [RFVController::class, 'cancelCheck']);
+    Route::post('/releaseCheck', [RFVController::class, 'releaseCheck']);
+    Route::post('/printCheck', [RFVController::class, 'printCheck']);
+    Route::post('/newCheck', [RFVController::class, 'newCheck']);
+    Route::post('/CheckOptions', [RFVController::class, 'getCheckOptions']);
+});
+
 Route::group(
-    ['prefix' => 'bank'],
+    ['prefix' => '/bank'],
     function () {
         Route::put('status/{id}', [BankController::class, 'updateBankStatus']);
         Route::post('/', [BankController::class, 'store']);
@@ -37,7 +74,7 @@ Route::group(
 );
 
 Route::group(
-    ['prefix' => 'deposit'],
+    ['prefix' => '/deposit'],
     function () {
         Route::get('account/{id}', [DepositsController::class, 'getBankAccount']);
         Route::post('/', [DepositsController::class, 'store']);
@@ -51,7 +88,6 @@ Route::group(
     ['prefix' => 'dashboard'],
     function () {
         Route::get('report', [DepositsController::class, 'getReport']);
-
     }
 );
 
@@ -71,5 +107,66 @@ Route::group(
         Route::post('/storetransfer', [CheckController::class, 'storeFundTransfer']);
         Route::get('/{id}', [CheckController::class, 'getCheck']);
 
+        Route::group(['prefix' => 'prep'], function () {
+            Route::get('/banks/{brcode}', [CheckPrepController::class, "getCheckBanks"]);
+            Route::get('/check-form', [CheckPrepController::class, "checkForm"]);
+            Route::get('/data', [CheckPrepController::class, "getCheckData"]);
+            Route::get('/dashboard', [CheckPrepController::class, "getDashboard"]);
+            Route::get('/print-data', [CheckPrepController::class, "getPrintData"]);
+            Route::get('/print-transmit/{empid}', [CheckPrepController::class, "printToBeTransmitted"]);
+            Route::get('/for-release/data', [CheckPrepController::class, "getForRelease"]);
+            Route::get('/for-release', [CheckPrepController::class, "forReleaseCheckPrep"]);
+            Route::get('/transmit', [CheckPrepController::class, "getTransmitDV"]);
+            Route::get('/dv/{brcode}/{dvnumber}', [CheckPrepController::class, "getDvDetails"]);
+
+            Route::post('/print', [CheckPrepController::class, "printCheckPrep"]);
+            Route::post('/save', [CheckPrepController::class, "saveCheckPrep"]);
+            Route::post('/transmit', [CheckPrepController::class, "saveTransmit"]);
+            Route::post('/release', [CheckPrepController::class, "releaseCheckPrep"]);
+            Route::post('/multiple-release', [CheckPrepController::class, "releaseMultipleCheckPrep"]);
+            Route::delete('/delete-transmit/{empid}', [CheckPrepController::class, "deleteTransmitted"]);
+        });
+    }
+);
+
+Route::group(["prefix" => "al"], function () {
+    Route::get('/dashboard', [AdvancesLiquidationCtrl::class, "getDashboard"]);
+    Route::get('/particulars', [AdvancesLiquidationCtrl::class, "getParticulars"]);
+    Route::post('/print-data', [AdvancesLiquidationCtrl::class, "getPrintData"]);
+    Route::get('/coa/{brcode}', [AdvancesLiquidationCtrl::class, "getCOA"]);
+    Route::get('/check/{rfv}/{brcode}', [AdvancesLiquidationCtrl::class, "checkIfValid"]);
+    Route::get('/initial-data/{rfv}/{brcode}', [AdvancesLiquidationCtrl::class, "getInitialData"]);
+
+    Route::post('/cancel', [AdvancesLiquidationCtrl::class, "cancelAL"]);
+    Route::post('/save', [AdvancesLiquidationCtrl::class, "saveAL"]);
+});
+
+
+// TODO:
+Route::group(
+    ['prefix' => '/debit-credit-memo'],
+    function () {
+
+        // dashboard
+        Route::get('/memos', [MemoEntryCtrl::class, 'index']);
+        Route::get('/cancel/{dmcmnum}', [MemoEntryCtrl::class, 'cancel']);
+        Route::get('/edit/{dmcmnum}', [MemoEntryCtrl::class, 'edit']);
+
+        // submit form
+        Route::post('/save-dcmemo', [MemoEntryCtrl::class, 'save']);
+        Route::post('/save-balance', [MemoEntryCtrl::class, 'balanceSave']);
+        Route::patch('/update-dcmemo/id-{dmcmnum}', [MemoEntryCtrl::class, 'update']);
+
+        // fetch
+        Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
+        Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
+        Route::get('/employee-advances/empid-{empid}', [MemoEntryCtrl::class, 'getEmployeeAdvances']);
+        Route::get('/advances-amount/empid-{empid}', [MemoEntryCtrl::class, 'getAmount']);
+        Route::get('/advances', [MemoEntryCtrl::class, 'getAdvances']);
+        Route::get('/iaps-branches', [MemoEntryCtrl::class, 'IAPSBranches']);
+
+        // printing
+        Route::get('/print-dcmemo/id-{dmcm_no}', [MemoEntryCtrl::class, 'printMemo']);
+        Route::get('/print-ledger/id-{dmcm_no}/particular-{particular}/empname-{empname}', [MemoEntryCtrl::class, 'printLedger']);
     }
 );

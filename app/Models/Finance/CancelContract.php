@@ -11,6 +11,7 @@ class CancelContract extends Model
 
     protected $table = 'fin_tbl_cancelContract';
     protected $connection = 'tfinance';
+    // okie
     public $fillable = [
         'brcode',
         'cancelDate',

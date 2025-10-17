@@ -90,6 +90,7 @@ class SJPrintingMotherCtrl extends Controller
 
         // return $arrnolots;
         $this->SJEntry($details, $branch_code, $arrsj, $arrentry, $final_array);
+
         $this->JVEntry($branch_code, $arr_jv, $arrnolots, $arrentry, $arrtrivplan, $details, $final_array);
 
         // return $final_array;
@@ -377,7 +378,6 @@ class SJPrintingMotherCtrl extends Controller
             $totaldevcost += round(floatval($row["nolots"]), 0) * round(floatval($row["devcost"]), 2);
         }
         $arr_jv[] = ["acctcode" => "100 600-02", "acctname" => "DEVELOPMENT COST - LOTS", "debit" => 0, "credit" => $totaldevcost];
-        $arr_jv[] = ["acctcode" => "100 600-03", "acctname" => "DEVELOPMENT COST - CRYPT", "debit" => 0, "credit" => $totaldevcost];
         $totalsales1 = 0;
         $totalsales2 = 0;
 
@@ -607,6 +607,7 @@ class SJPrintingMotherCtrl extends Controller
                 $rslot = SalesJournalHead::where('brcode', $branch_code)
                     ->whereBetween('contdate', [$details->date1, $details->date2])
                     ->where('epi', 0)
+                    // ->where('contno', '018-0007602')
                     ->whereIn('uid', $headuid)
                     ->orderBy('contno')
                     ->get();
@@ -658,13 +659,15 @@ class SJPrintingMotherCtrl extends Controller
                                 //set appraisal
                                 $appraisal += round(floatval($lot_transaction_type->appraisal), 2);
                                 //change remarks
-                                $base_array->contract_date = '';
-                                $base_array->contract_number = $previous_contract_number;
+                                // $base_array->contract_date = '';
+                                // $base_array->contract_number = $previous_contract_number;
                                 $base_array->no_of_lots = $previous_lots;
                                 $base_array->lot_price = $appraisal;
-                                $base_array->remarks = $transaction_type;
-
-                                $final_array['LOT'][$array_key][$area_name][] = $base_array;
+                                $base_array->remarks = strtoupper($transaction_type)
+                                    . "\nPrev CN: {$previous_contract_number}"
+                                    . "\nPrev CP: " . number_format($previous_contract_price, 2)
+                                    . "\nPrev Lots: {$previous_lots}"
+                                    . "\nApp. Inc.: " . number_format($appraisal, 2);
                             }
 
                             if ($transaction_type === "TRANSFER" || $transaction_type === "DOWNGRADE" || $transaction_type === "REINSTATE" || $transaction_type === "RESTRUCTURE") {
@@ -687,8 +690,11 @@ class SJPrintingMotherCtrl extends Controller
                             $perpetual_care_fee = round(floatval($lot_details->perpetual_care_fee));
 
                             if ($base_array->remarks != '') {
+
+                                // return [$contract_price, $previous_contract_price, $document_fee];
                                 $no_of_lots -= $previous_lots;
-                                $contract_price -= $previous_contract_price + $appraisal;
+                                // $contract_price -= $previous_contract_price + $appraisal;
+                                $contract_price -= $previous_contract_price;
                                 $perpetual_care_fee = round($contract_price * 0.1, 2);
                             }
 
@@ -717,6 +723,11 @@ class SJPrintingMotherCtrl extends Controller
                             "type" => strtolower($array_key),
                             "devcost" => $devcost
                         ];
+                    }
+                    if (isset($final_array['LOT'][$array_key][$br_name][$area_name])) {
+                        usort($final_array['LOT'][$array_key][$br_name][$area_name], function ($a, $b) {
+                            return strcmp($a->contract_number, $b->contract_number);
+                        });
                     }
                 }
                 if ($list != 'complete') {

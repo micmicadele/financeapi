@@ -12,5 +12,30 @@ class DVHead extends Model
     protected $connection = 'tfinance';
     protected $table = 'tDVHead';
 
+    protected $fillable = [
+        "preparedby",
+        "checkedby",
+        "auditedby",
+        "recommendapp",
+        "approvedby",
+        "date1",
+        "date2",
+        "certno",
+        'dateprinted',
+        'brcode',
+        'dvnumber',
+        'dvdate',
+        'payee',
+        'tin',
+        'terms',
+        'particulars',
+        'rpcfnumber',
+        'rrfnumber',
+        'encoded',
+        'edited',
+        'remarks',
+        'vatable',
+    ];
+
     public $timestamps = false;
 }

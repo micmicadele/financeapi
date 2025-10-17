@@ -12,7 +12,46 @@ class RFVHead extends Model
     protected $table = 'trfvhead';
 
     protected $fillable = [
-        'rfvamount'
+        'rfvnum',
+        'rfvdate',
+        'rfvamount',
+        'recipient',
+        'particular',
+        'brcode',
+        'posted',
+        'cancelled',
+        'printed',
+        'chkdate',
+        'chknumber',
+        'cvnumber',
+        'rrfnum',
+        'datefrom',
+        'dateto',
+        'remarks',
+        'refno',
+        'recid',
+        'idnum',
+        'jvnum',
+        'addedby',
+        'editedby',
+        'encoded_from',
+        'postedby',
+        'preparedby',
+        'preparedpos',
+        'checkedby',
+        'checkedpos',
+        'auditedby',
+        'auditedpos',
+        'approvedby',
+        'approvedpos',
+        'rrfpreparedby',
+        'rrfpreparedpos',
+        'rrfcheckedby',
+        'rrfcheckedpos',
+        'rrfnotedby',
+        'rrfnotedpos',
+        'bankname',
+        'vatable'
     ];
 
     public $timestamps = false;

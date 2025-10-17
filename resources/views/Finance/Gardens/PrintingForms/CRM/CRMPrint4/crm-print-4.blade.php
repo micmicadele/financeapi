@@ -2,7 +2,7 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>{{ $header['pdf_name'] }}</title>
+<title>CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER</title>
 
 <head>
     {{-- <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"> --}}
@@ -36,51 +36,53 @@
         $tRunBal = $tRunBalTriv = $tEndBal = $tTrivEndBal = $tdifflot = $tdiffplan = 0;
     @endphp
 
-    {{-- 35 rows --}}
+    {{-- 28 rows --}}
 
     <table class="w-full border-spacing-none border-collapse text-sm">
-        @foreach ($arrsl as $row)
-            @php
-                $contno = $row['contno'];
-                $RunBal = $row['RunBal'];
-                $RunBalTriv = $row['RunBalTriv'];
-                $EndBal = $row['EndBal'];
-                $TrivEndBal = $row['TrivEndBal'];
-                $difflot = $row['difflot'];
-                $diffplan = $row['diffplan'];
-
-                $tRunBal += (float) $RunBal;
-                $tRunBalTriv += (float) $RunBalTriv;
-                $tEndBal += (float) $EndBal;
-                $tTrivEndBal += (float) $TrivEndBal;
-                $tdifflot += (float) $difflot;
-                $tdiffplan += (float) $diffplan;
-            @endphp
-
-            @if ($row_count == 0 || $page_count == 0)
-                @include('Finance.Gardens.PrintingForms.CRM.components.crm4-header-main')
+        @if (count($arrsl) > 0)
+            @foreach ($arrsl as $row)
                 @php
-                    $page_count++;
-                @endphp
-            @endif
+                    $contno = $row['contno'];
+                    $RunBal = $row['RunBal'];
+                    $RunBalTriv = $row['RunBalTriv'];
+                    $EndBal = $row['EndBal'];
+                    $TrivEndBal = $row['TrivEndBal'];
+                    $difflot = $row['difflot'];
+                    $diffplan = $row['diffplan'];
 
-            <tr>
-                <td class="border" align='left'>{{ $contno }}</td>
-                <td class="border" align='right'>{{ number_format($RunBal, 2) }}</td>
-                <td class="border" align='right'>{{ number_format($RunBalTriv, 2) }}</td>
-                <td class="border" align='right'>{{ number_format($EndBal, 2) }}</td>
-                <td class="border" align='right'>{{ number_format($TrivEndBal, 2) }}</td>
-                <td class="border" align='right'><b>{{ number_format($difflot, 2) }}</b></td>
-                <td class="border" align='right'><b>{{ number_format($diffplan, 2) }}</b></td>
-            </tr>
-            @php
-                $row_count++;
-                if ($row_count >= 35) {
-                    echo '<tr><td colspan="7"><div class="page_break"></div></td></tr>';
-                    $row_count = 0;
-                }
-            @endphp
-        @endforeach
+                    $tRunBal += (float) $RunBal;
+                    $tRunBalTriv += (float) $RunBalTriv;
+                    $tEndBal += (float) $EndBal;
+                    $tTrivEndBal += (float) $TrivEndBal;
+                    $tdifflot += (float) $difflot;
+                    $tdiffplan += (float) $diffplan;
+                @endphp
+
+                @if ($row_count == 0 || $page_count == 0)
+                    @include('Finance.Gardens.PrintingForms.CRM.components.crm4-header-main')
+                    @php
+                        $page_count++;
+                    @endphp
+                @endif
+
+                <tr>
+                    <td class="border pa-xs" align='left'>{{ $contno }}</td>
+                    <td class="border pa-xs" align='right'>{{ number_format($RunBal, 2) }}</td>
+                    <td class="border pa-xs" align='right'>{{ number_format($RunBalTriv, 2) }}</td>
+                    <td class="border pa-xs" align='right'>{{ number_format($EndBal, 2) }}</td>
+                    <td class="border pa-xs" align='right'>{{ number_format($TrivEndBal, 2) }}</td>
+                    <td class="border pa-xs" align='right'><b>{{ number_format($difflot, 2) }}</b></td>
+                    <td class="border pa-xs" align='right'><b>{{ number_format($diffplan, 2) }}</b></td>
+                </tr>
+                @php
+                    $row_count++;
+                    if ($row_count >= 28) {
+                        echo '<tr><td colspan="7"><div class="page_break"></div></td></tr>';
+                        $row_count = 0;
+                    }
+                @endphp
+            @endforeach
+        @endif
 
         @if ($row_count == 0 || $page_count == 0)
             @include('Finance.Gardens.PrintingForms.CRM.components.crm4-header-main')
@@ -90,19 +92,19 @@
         @endif
 
         <tr>
-            <td class="border-bottom font-bold" align='right'>TOTAL</td>
-            <td class="border-bottom" align='right'>{{ number_format($tRunBal, 2) }}</td>
-            <td class="border-bottom" align='right'>{{ number_format($tRunBalTriv, 2) }}</td>
-            <td class="border-bottom" align='right'>{{ number_format($tEndBal, 2) }}</td>
-            <td class="border-bottom" align='right'>{{ number_format($tTrivEndBal, 2) }}</td>
-            <td class="border-bottom" align='right'><b>{{ number_format($tdifflot, 2) }}</b></td>
-            <td class="border-bottom" align='right'><b>{{ number_format($tdiffplan, 2) }}</b></td>
+            <td class="font-bold pa-xs" align='right'>TOTAL: </td>
+            <td class="border-bottom pa-xs" align='right'>{{ number_format($tRunBal, 2) }}</td>
+            <td class="border-bottom pa-xs" align='right'>{{ number_format($tRunBalTriv, 2) }}</td>
+            <td class="border-bottom pa-xs" align='right'>{{ number_format($tEndBal, 2) }}</td>
+            <td class="border-bottom pa-xs" align='right'>{{ number_format($tTrivEndBal, 2) }}</td>
+            <td class="border-bottom pa-xs" align='right'><b>{{ number_format($tdifflot, 2) }}</b></td>
+            <td class="border-bottom pa-xs" align='right'><b>{{ number_format($tdiffplan, 2) }}</b></td>
         </tr>
 
         @php
             $row_count++;
         @endphp
-        @if ($row_count >= 35)
+        @if ($row_count >= 28)
             <tr>
                 <td colspan="7">
                     <div class="page_break"></div>
@@ -113,119 +115,48 @@
                 $row_count = 0;
             @endphp
         @endif
-    </table>
 
-    {{-- 13 --}}
-    <table class="w-full border-collapse text-sm">
-        @php
-            $parts = explode(':', $crjchk);
-            $part_length = count(explode(',', $parts[1]));
-            $row_count += $part_length / 13 + 1;
-        @endphp
-        @if ($row_count >= 35)
+
+        @if (count($comparison) > 0)
             <tr>
-                <td colspan="7">
-                    <div class="page_break"></div>
+                <td colspan="7" class="text-sm pa-xs">You may also review the following contract number(s) that are
+                    not
+                    included in CRM but have a record from the CRJ source:
                 </td>
             </tr>
-            @include('Finance.Gardens.PrintingForms.CRM.components.crm4-header-main')
-        @endif
-        <tr>
-            <td colspan="7">
-                &nbsp;
-            </td>
-        </tr>
-        <tr>
-            <td colspan="7">
-                <p>{{ $parts[0] }}</p>
-            </td>
-        </tr>
-        <tr>
-            <td colspan="7" style="text-align: justify">
-                <p>{{ $parts[1] }}</p>
-            </td>
-        </tr>
-    </table>
 
-
-    {{-- <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
-
-        @include('Finance.Gardens.PrintingForms.CRM.components.crm4-header-main', [
-            'header' => $header,
-        ])
-
-        <table cellspacing='0' cellpadding='0'
-            style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222; border-collapse: collapse;"
-            border='1'>
-
-            <tr>
-                <th rowspan='2' width='180' height='20' style="text-align:center; vertical-align:middle;">
-                    CONTRACT NUMBER</th>
-                <th colspan='2' width='180' height='20' style="text-align:center; vertical-align:middle;">SL
-                </th>
-                <th colspan='2' width='180' height='20' style="text-align:center; vertical-align:middle;">CRM
-                </th>
-                <th colspan='2' width='180' height='20' style="text-align:center; vertical-align:middle;">
-                    DIFFERENCE</th>
-            </tr>
-            <tr>
-                <th width='68' height='16' style="text-align:center; vertical-align:middle;">LOT / EPI</th>
-                <th width='68' height='16' style="text-align:center; vertical-align:middle;">PLAN</th>
-                <th width='68' height='16' style="text-align:center; vertical-align:middle;">LOT / EPI</th>
-                <th width='68' height='16' style="text-align:center; vertical-align:middle;">PLAN</th>
-                <th width='68' height='16' style="text-align:center; vertical-align:middle;">LOT / EPI</th>
-                <th width='68' height='16' style="text-align:center; vertical-align:middle;">PLAN</th>
-            </tr>
-            @foreach ($arrsl as $row)
-                <tr>
+            @foreach ($comparison as $index => $compare)
+                @php
+                    if ($index % 12 == 0) {
+                        $row_count++;
+                        echo '<tr><td colspan="7" class="text-sm pa-xs">';
+                    }
+                    echo $compare->contractnumber;
+                    if ($index > 0 && $index != count($comparison) - 1) {
+                        echo ', ';
+                    }
+                    if (count($comparison) - 1 == $index) {
+                        echo '.';
+                    }
+                    if ($index % 12 == 11) {
+                        echo '</td></tr>';
+                    }
+                @endphp
+                @if ($row_count >= 28)
+                    <tr>
+                        <td colspan="7">
+                            <div class="page_break"></div>
+                        </td>
+                    </tr>
+                    @include('Finance.Gardens.PrintingForms.CRM.components.crm4-header-main')
                     @php
-                        $contno = $row['contno'];
-                        $RunBal = $row['RunBal'];
-                        $RunBalTriv = $row['RunBalTriv'];
-                        $EndBal = $row['EndBal'];
-                        $TrivEndBal = $row['TrivEndBal'];
-                        $difflot = $row['difflot'];
-                        $diffplan = $row['diffplan'];
+                        $row_count = 0;
                     @endphp
-                    <td width=88 align='left'>{{ $contno }}</td>
-                    <td width=88 align='right'>{{ number_format($RunBal, 2) }}</td>
-                    <td width=88 align='right'>{{ number_format($RunBalTriv, 2) }}</td>
-                    <td width=88 align='right'>{{ number_format($EndBal, 2) }}</td>
-                    <td width=88 align='right'>{{ number_format($TrivEndBal, 2) }}</td>
-                    <td width=88 align='right'><b>{{ number_format($difflot, 2) }}</b></td>
-                    <td width=88 align='right'><b>{{ number_format($diffplan, 2) }}</b></td>
-                </tr>
+                @endif
             @endforeach
+        @endif
+    </table>
 
-        </table>
-
-        <table
-            style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222; border:none; border-collapse:collapse;">
-
-            @php
-                $parts = explode(':', $crjchk);
-            @endphp
-
-            <tr>
-                <td colspan="7">
-                    &nbsp;
-                </td>
-            </tr>
-            <tr>
-                <td colspan="7">
-                    <p>{{ $parts[0] }}</p>
-                </td>
-            </tr>
-            <tr>
-                <td colspan="7" style="text-align: justify">
-                    <p>{{ $parts[1] }}</p>
-                </td>
-            </tr>
-        </table>
-
-        @include('Finance.components.page-footer', ['footer_details' => $footer_details])
-
-    </page> --}}
 </body>
 
 </html>

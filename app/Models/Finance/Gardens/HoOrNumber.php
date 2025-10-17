@@ -10,10 +10,16 @@ class HoOrNumber extends Model
     use HasFactory;
     protected $connection = 'HO_IARS';
     protected $table = 'tOrNumber';
+    protected $primaryKey = 'BrCode';
 
     protected $fillable = [
         'LastNumber',
         'BrCode',
+    ];
+
+    protected $casts = [
+        'LastNumber' => 'integer',
+        'BrCode' => 'string',
     ];
 
     public $timestamps = false;

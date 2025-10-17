@@ -12,4 +12,21 @@ class DVBodyDetail extends Model
 
     protected $table = 'tDvBodyDetail';
     protected $connection = 'tfinance';
+
+    protected $fillable = [
+        "brcode",
+        "dvnumber",
+        "acctcode",
+        "acctname",
+        "taxpayer",
+        "tin",
+        "gross",
+        "debit",
+        "credit",
+        "amtpaid",
+        "checknumber",
+        "details"
+    ];
+
+    public $timestamps = false;
 }
