@@ -16,14 +16,14 @@ class UtilitiesController extends Controller
             DB::connection($brcode)
                 ->table('users')
                 ->getPdo();
-            return true;
+            return response()->json([$brcode]);
         } catch (\Exception $e) {
             Log::error('Primary connection failed: ' . $e->getMessage());
             try {
                 DB::connection('tfinance')
                     ->table('users')
                     ->getPdo();
-                return true;
+                return response()->json([$brcode]);
             } catch (\Exception $e) {
                 Log::error('Fallback connection also failed: ' . $e->getMessage());
                 return false;

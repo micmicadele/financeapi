@@ -10,6 +10,7 @@ use App\Models\MenuUser;
 use App\Models\UserAccess;
 use App\Models\Users;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class UsersController extends Controller
 {
@@ -145,11 +146,29 @@ class UsersController extends Controller
     }
 
 
-    public function UACShow(string $empid)
+    public function UACShow(Request $request)
     {
+        $validation = Validator::make($request->all(), [
+            'empid' => 'required',
+            'program' => 'required',
+        ], [
+            'empid.required' => 'Employee ID is required',
+            'program.required' => 'Program is required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json([
+                'errors' => $validation->errors()->first(),
+            ], 400);
+        }
+
         $array = array();
 
-        $menu = UserAccess::select('*')->where('emp_id', '=', $empid)->first();
+        $menu = UserAccess::select('*')
+            ->where('emp_id', '=', $request->empid)
+            ->where('program', '=', $request->program)
+            ->where('company', '=', $request->company)
+            ->first();
 
         if (!empty($menu)) {
             $codes = explode(",", $menu->menu_id);

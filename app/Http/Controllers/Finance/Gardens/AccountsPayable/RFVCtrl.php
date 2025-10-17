@@ -79,6 +79,7 @@ class RFVCtrl extends Controller
             ->first();
 
         if (!empty($signatories)) {
+      
             foreach ($signatories->toArray() as $column => $value) {
                 $ee_details = Employee::selectRaw('RTRIM(Positn) as position')
                     ->whereRaw("CONCAT(RTRIM(Fname), ' ', COALESCE(RTRIM(Mname), ''), ' ', RTRIM(Lname)) like '%" . $value . "%'")
@@ -89,8 +90,8 @@ class RFVCtrl extends Controller
             }
         }
 
-        foreach ($signatories as $key => $value) {
-            if (empty($value)) {
+        foreach ($signatory as $key => $value) {
+            if (empty($value) && isset($signatories->$key)) {
                 $signatories->$key = '';
             }
         }
@@ -110,7 +111,7 @@ class RFVCtrl extends Controller
                 ->where('credit', '>', 0)
                 ->whereIn('acctcode', function ($subQuery) use ($branch_code) {
                     $subQuery->select(DB::raw('DISTINCT acctcode'))
-                        ->from('tCashAccts')
+                        ->from('tfinance.dbo.tCashAccts')
                         ->where('brcode', '=', $branch_code);
                 })
                 ->update(['acctcode' => $rfvcode, 'acctname' => 'REVOLVING FUND']);
@@ -163,7 +164,7 @@ class RFVCtrl extends Controller
                         $query->where('debit', '<>', 0)
                             ->orWhereNotIn('acctcode', function ($subquery) {
                                 $subquery->select('acctcode')
-                                    ->from('lbcashaccts');
+                                    ->from('tfinance.dbo.lbcashaccts');
                             })
                             ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
                                 $query->where('acctcode', '<>', $wtax)
@@ -187,12 +188,12 @@ class RFVCtrl extends Controller
                     $query->where('debit', '<>', 0)
                         ->orWhereNotIn('acctcode', function ($subQuery) {
                             $subQuery->select('acctcode')
-                                ->from('lbcashaccts');
+                                ->from('tfinance.dbo.lbcashaccts');
                         });
                 })
                 ->whereNotIn('acctcode', function ($subQuery) {
                     $subQuery->select(DB::raw('DISTINCT acctcode'))
-                        ->from('tCashAccts');
+                        ->from('tfinance.dbo.tCashAccts');
                 })
                 ->groupBy('acctcode')
                 ->get();
