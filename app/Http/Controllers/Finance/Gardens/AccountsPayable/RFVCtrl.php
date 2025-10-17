@@ -81,6 +81,7 @@ class RFVCtrl extends Controller
             'rrf_number' => $rrf_number,
             'branch_location' => $branch_details?->BrLoc,
             'business_name' => $branch_details?->BusName,
+            'branch_address' => trim($branch_details?->BrAddress),
             'company' => trim($branch_details?->Company),
         ];
 
