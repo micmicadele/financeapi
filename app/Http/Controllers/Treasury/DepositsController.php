@@ -61,9 +61,9 @@ class DepositsController extends Controller
         // $deposits = Deposits::all();
         $deposits = Deposits::select('trea_tbl_deposits.*', 'trea_tbl_banks.bankbranch', 'trea_tbl_banks.acctname as bankname')
             ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
-        // ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
+            // ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
             ->whereRaw("trea_tbl_deposits.acctcode NOT LIKE '%tokwa%'")
-        // ->join('tDvBody', 'tDvBody.acctname', '=', 'trea_tbl_deposits.acctcode')
+            // ->join('tDvBody', 'tDvBody.acctname', '=', 'trea_tbl_deposits.acctcode')
             ->get();
 
         return $this->resultChecker($deposits);
@@ -208,8 +208,8 @@ class DepositsController extends Controller
         $banks = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber')
             ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber') // Group by the alias expression
             ->orderBy('BankName') // Order by the original column name 'acctname'
-        // ->where('acctname', '!=', 'tokwa')
-        // ->where('acctcode', '!=', 'tokwa')
+            // ->where('acctname', '!=', 'tokwa')
+            // ->where('acctcode', '!=', 'tokwa')
             ->whereRaw("acctcode NOT LIKE '%tokwa%'")
             ->where('brcode', '!=', '999')
             ->get();
@@ -221,7 +221,7 @@ class DepositsController extends Controller
             $dvTotal = DVCheckData::where('tDvChkData.checkstatus', 2)
                 ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
                 ->where('tDvChkData.accountnumber', $bank->acctnumber)
-            // ->where('tDvChkData.checkdate', '<=', $currentDate)
+                // ->where('tDvChkData.checkdate', '<=', $currentDate)
                 ->where('tDvChkData.brcode', '=', $bank->brcode)
                 ->where('tDVHead.brcode', '=', $bank->brcode)
                 ->whereRaw("tDVHead.particulars NOT LIKE '%fund transfer%'")
@@ -236,19 +236,18 @@ class DepositsController extends Controller
             $releasedTotal = DVCheckData::join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
                     ->where('tDvHead.brcode', '=', $brcode);
-
             })
 
-            // ->join('tDvBody', function ($join) use ($brcode) {
-            //     $join->on('tDvBody.dvnumber', '=', 'tDvChkData.dvnumber')
-            //         ->where('tDvBody.brcode', '=', $brcode);
+                // ->join('tDvBody', function ($join) use ($brcode) {
+                //     $join->on('tDvBody.dvnumber', '=', 'tDvChkData.dvnumber')
+                //         ->where('tDvBody.brcode', '=', $brcode);
 
-            // })
+                // })
 
                 ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
                 ->where('tDvChkData.checkstatus', '=', 1)
                 ->where('tDvChkData.brcode', '=', $brcode)
-            // ->where('tDvBody.debit', '>', 0)
+                // ->where('tDvBody.debit', '>', 0)
 
                 ->orderBy('tDvChkData.uid', 'DESC')
                 ->sum('tDvChkData.checkamount');
@@ -295,7 +294,6 @@ class DepositsController extends Controller
                 ->join('tDvChkData', function ($join) use ($brcode) {
                     $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
                         ->where('tDvChkData.brcode', '=', $brcode);
-
                 })
 
                 ->where('tDvChkData.checkstatus', '=', 2)
@@ -382,7 +380,6 @@ class DepositsController extends Controller
                 ->join('tDvChkData', function ($join) use ($brcode) {
                     $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
                         ->where('tDvChkData.brcode', '=', $brcode);
-
                 })
 
                 ->where('tDvChkData.checkstatus', '=', 5)
@@ -397,6 +394,10 @@ class DepositsController extends Controller
                     SUM(amount) as total_sum
                 ', [$currentDate])
                 ->first();
+
+
+            $bankBanalnce =  ((float) $deposits->total_sum + (float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal;
+
             $array[] = [
                 "Daily" => $deposits->sum_with_date,
                 // "BankBalance" => $deposits->total_sum,
@@ -409,7 +410,10 @@ class DepositsController extends Controller
                 'TotalReleasedCheck' => $releasedTotal,
                 'TotalIntransitFunds' => $intransitFunds,
                 'TotalIntransitReceivedFunds' => $intransitFundsReceiver,
-                'BankBalance' => ((float) $deposits->total_sum + (float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal,
+                'BankBalance' => $bankBanalnce,
+                'AdjustedBalance' => $bankBanalnce - ((float) $releasedTotal),
+
+                // (Bank bal + fund transit - checks released)
             ];
         }
 
@@ -440,7 +444,5 @@ class DepositsController extends Controller
         //     ->get();
         return $array;
         return $this->resultChecker($array);
-
     }
-
 }
