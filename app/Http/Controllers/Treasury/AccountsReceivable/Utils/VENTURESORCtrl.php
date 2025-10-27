@@ -60,6 +60,8 @@ class VENTURESORCtrl extends Controller
                 return response()->json(['message' => 'This OR has been posted. Editing is not allowed.'], 422);
             }
 
+            $orDetails->brcode = $request->brcode;
+
             $entries = DB::connection('ventures')
                 ->table('tOrDetails')
                 ->selectRaw('RTRIM(tOrDetails.acctcode) as acctcode, RTRIM(tOrDetails.acctname) as acctname, tOrDetails.debit as debit, tOrDetails.credit as credit')
