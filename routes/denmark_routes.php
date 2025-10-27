@@ -202,9 +202,9 @@ Route::group(
         );
 
         //official receipt
-        // Route::group(
-        //     ['prefix' => '/official-receipt'],
-        //     function () {
+        Route::group(
+            ['prefix' => '/official-receipt'],
+            function () {
 
                 //utilities
                 Route::group(
@@ -249,6 +249,6 @@ Route::group(
                     }
                 );
             }
-        // );
-    // }
+        );
+    }
 );
