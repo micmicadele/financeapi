@@ -140,7 +140,7 @@
                         <td width="118mm" align="left" style="padding-left:2mm;">
                             {{ trim($rfv_head->remarks) }}
                         </td>
-                        <td width="25mm" align="center">{{ $rfv_head->details[0]->acctcode }}</td>
+                        <td width="25mm" align="left">{{ $rfv_head->details[0]->acctcode }}</td>
                         <td width="25mm" align="right" style="padding-right:2mm;">
                             {{ number_format(floatval($rfv_head->details[0]->total), 2) }}
                         </td>
@@ -171,7 +171,7 @@
                         @endif
                         <tr style="font-size: 12px; line-height: 1.2;">
                             <td colspan="4"></td>
-                            <td width="25mm" align="center">{{ $account->acctcode }}</td>
+                            <td width="25mm" align="left">{{ $account->acctcode }}</td>
                             <td width="25mm" align="right" style="padding-right:2mm;">
                                 {{ number_format(floatval($account->total), 2) }}
                             </td>
