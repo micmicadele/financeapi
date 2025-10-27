@@ -126,6 +126,7 @@ class RFVCtrl extends Controller
             ->first();
 
         if (!empty($signatories)) {
+      
             foreach ($signatories->toArray() as $column => $value) {
                 $ee_details = Employee::selectRaw('RTRIM(Positn) as position')
                     ->whereRaw("CONCAT(RTRIM(Fname), ' ', COALESCE(RTRIM(Mname), ''), ' ', RTRIM(Lname)) like '%" . $value . "%'")
@@ -221,7 +222,7 @@ class RFVCtrl extends Controller
                         $query->where('debit', '<>', 0)
                             ->orWhereNotIn('acctcode', function ($subquery) {
                                 $subquery->select('acctcode')
-                                    ->from('lbcashaccts');
+                                    ->from('tfinance.dbo.lbcashaccts');
                             })
                             ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
                                 $query->where('acctcode', '<>', $wtax)

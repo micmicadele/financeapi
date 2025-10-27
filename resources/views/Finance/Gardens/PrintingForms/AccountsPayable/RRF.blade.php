@@ -82,7 +82,7 @@
                                         {{ trim($header->business_name) }}</div>
                                     <div style="text-transform: uppercase;">{{ trim($header->branch_address) }}</div>
                                 </td>
-                                @if ($header->type != 'VIEW')
+                                @if (($header?->type ?? '') != 'VIEW')
                                     <td>
                                         <div><b> NO. {{ trim($header->rrf_number) }}</b></div>
                                     </td>
