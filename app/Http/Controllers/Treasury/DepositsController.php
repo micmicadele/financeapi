@@ -212,6 +212,7 @@ class DepositsController extends Controller
             // ->where('acctcode', '!=', 'tokwa')
             ->whereRaw("acctcode NOT LIKE '%tokwa%'")
             ->where('brcode', '!=', '999')
+            ->limit(10) //remove this limit in production
             ->get();
 
         // return $banks;
