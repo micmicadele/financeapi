@@ -249,8 +249,6 @@ class RFVCtrl extends Controller
                 })
                 ->values();
 
-
-
             $rfv_head->details = RFVBody::selectRaw('acctcode, SUM(debit) + SUM(credit) as total, SUM(credit) as credit, SUM(debit) as debit')
                 ->where('rfvnum', $rfv_head->rfvnum) // assuming this is set earlier
                 ->where('brcode', $branch_code)
@@ -262,10 +260,11 @@ class RFVCtrl extends Controller
                                 ->from('tfinance.dbo.lbcashaccts');
                         });
                 })
-                ->whereNotIn('acctcode', function ($subQuery) {
+                ->whereNotIn('acctcode', function ($subQuery) use ($branch_code) {
                     $subQuery->select('acctcode')
                         ->distinct()
-                        ->from('tCashAccts');
+                        ->from('tCashAccts')
+                        ->where('brcode', '=', $branch_code);
                 })
                 ->groupBy('acctcode')
                 ->get();
