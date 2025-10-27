@@ -39,6 +39,7 @@ class UtilitiesController extends Controller
 
             $ip = $branch->ipadd;
             $dbName = $db != "" ? $db : "IARS_" . $brcode;
+            $dbName = $dbName != "" && $brcode == "018" ? "IARS" : $dbName;
 
             // Create dynamic DB connection
             config([
