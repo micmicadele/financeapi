@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Bank;
 use App\Models\Deposits;
 use App\Models\Finance\DVBody;
+use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\DVCheckData;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -140,7 +141,7 @@ class DepositsController extends Controller
         return $this->resultChecker($banks);
     }
 
-    public function getReport()
+    public function getReport($brcode)
     {
         set_time_limit(0);
         $currentDate = Carbon::now()->format('Y-m-d');
@@ -212,7 +213,8 @@ class DepositsController extends Controller
             // ->where('acctcode', '!=', 'tokwa')
             ->whereRaw("acctcode NOT LIKE '%tokwa%'")
             ->where('brcode', '!=', '999')
-            ->limit(10) //remove this limit in production
+            ->where('brcode', '=', $brcode)
+
             ->get();
 
         // return $banks;
