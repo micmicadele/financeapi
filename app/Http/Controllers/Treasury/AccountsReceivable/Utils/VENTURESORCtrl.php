@@ -69,6 +69,7 @@ class VENTURESORCtrl extends Controller
                 ->table('tOrDetails')
                 ->selectRaw('RTRIM(tOrDetails.acctcode) as acctcode, RTRIM(tOrDetails.acctname) as acctname, tOrDetails.debit as debit, tOrDetails.credit as credit')
                 ->where('tOrDetails.ornumber', $request->ornumber)
+                ->where('tOrDetails.headuid', $request->uniqueID)
                 ->orderBy('tOrDetails.acctcode', 'asc')
                 ->get();
 
@@ -393,6 +394,7 @@ class VENTURESORCtrl extends Controller
                         'credit' => $entry['credit'] ?? 0,
                         'particulars' => $entry['particulars'] ?? '',
                         'trdate' => date('Y-m-d'),
+                        'headuid' => $orDetails->uniqueid,
                     ]);
             }
 
