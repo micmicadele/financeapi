@@ -49,9 +49,8 @@ class VENTURESORCtrl extends Controller
                 ->where('tOrMast.ornumber', $request->ornumber)
                 ->where('tOrMast.uniqueid', $request->uniqueID)
                 ->orderBy('uniqueid', 'desc')
-                ->toRawSql();
+                ->first();
 
-            return $orDetails;
             if (empty($orDetails)) {
                 return response()->json(['message' => 'OR Number not found in the specified branch.'], 404);
             }
