@@ -46,6 +46,8 @@ class VENTURESORCtrl extends Controller
             //
             $orDetails = DB::connection('ventures')
                 ->table('tOrMast')
+                ->selectRaw("cast(uniqueid as int) as uniqueid, rtrim(ornumber) as ornumber, ordate, rtrim(payeetype) as payeetype, rtrim(unittype) as unittype,
+referenceno, rtrim(payee) as payee, rtrim(checknumber) as checknumber, checkdate, rtrim(bankname) as bankname, checkamount, cashamount, otherreference, orsource, logid, coalesce(cancelled,0) as cancelled, coalesce(POSTED,0) as POSTED, vat")
                 ->where('tOrMast.ornumber', $request->ornumber)
                 ->where('tOrMast.uniqueid', $request->uniqueID)
                 ->orderBy('uniqueid', 'desc')
