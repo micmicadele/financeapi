@@ -310,7 +310,7 @@ return [
             'encrypt' => env('DB_ENCRYPT', 'no'),
             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
-              'IARS' => [
+        'IARS' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
             'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
@@ -525,7 +525,7 @@ return [
         'ventures' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => env('PRODUCTION_MODE') ? '192.168.200.135' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
             'database' => 'BCGT',
             'username' => env('DB_USERNAME', 'forge'),
