@@ -87,7 +87,7 @@ Route::group(
 Route::group(
     ['prefix' => 'dashboard'],
     function () {
-        Route::get('report', [DepositsController::class, 'getReport']);
+        Route::get('report/{brcode}', [DepositsController::class, 'getReport']);
     }
 );
 
