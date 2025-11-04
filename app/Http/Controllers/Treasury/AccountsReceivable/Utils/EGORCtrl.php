@@ -159,7 +159,7 @@ class EGORCtrl extends Controller
 
             $query = DB::connection($request->brcode)
                 ->table('tOrMast')
-                ->select('UniqueId', 'Cancelled', 'Posted')
+                ->select('UniqueId', 'Cancelled', 'Posted', 'RefDoc', 'RefNumber')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode);
 
