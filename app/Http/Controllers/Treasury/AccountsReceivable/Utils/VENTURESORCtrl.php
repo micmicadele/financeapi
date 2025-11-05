@@ -147,7 +147,7 @@ referenceno, rtrim(payee) as payee, rtrim(checknumber) as checknumber, checkdate
 
             $orDetails = DB::connection('ventures')
                 ->table('tOrMast')
-                ->select('uniqueid', 'cancelled', 'POSTED')
+                ->select('uniqueid', 'cancelled', 'POSTED', 'referenceno')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode)
                 ->where('tOrMast.uniqueid', $request->uniqueID)
@@ -165,6 +165,14 @@ referenceno, rtrim(payee) as payee, rtrim(checknumber) as checknumber, checkdate
             if ($orDetails->POSTED == 1) {
                 return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
             }
+
+            DB::connection('ventures')
+                ->table('tOrderofPayment')
+                ->select('uniqueid')
+                ->where('tOrderofPayment.opnumber', $orDetails->referenceno)
+                ->update(
+                    ['done' => 0]
+                );
 
             DB::connection('ventures')
                 ->table('tOrMast')
