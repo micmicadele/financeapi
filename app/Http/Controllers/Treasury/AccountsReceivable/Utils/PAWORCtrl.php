@@ -397,7 +397,7 @@ class PAWORCtrl extends Controller
                         'acctname' => $entry->acctname,
                         'debit' => $entry->debit ?? 0,
                         'credit' => $entry->credit ?? 0,
-                        'remarks' => $entry->remarks,
+                        'remarks' => $entry->remarks ?? '    ',
                         'headid' => $entry->headid,
                         'orsource' => $entry->orsource,
                     ]);
@@ -421,7 +421,7 @@ class PAWORCtrl extends Controller
                         'acctname' => $entry['acctname'],
                         'debit' => $entry['debit'] ?? 0,
                         'credit' => $entry['credit'] ?? 0,
-                        'remarks' => '',
+                        'remarks' => '   ',
                         'headid' => $orDetails->id,
                         'orsource' => $orDetails->orsource,
                     ]);
