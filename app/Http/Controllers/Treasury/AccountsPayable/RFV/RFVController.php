@@ -1303,6 +1303,7 @@ class RFVController extends Controller
             $get_all_rfv->where('rrfnum', $rrf_number);
         }
 
+
         $get_all_rfv = $get_all_rfv
             ->orderBy('trfvhead.rfvnum', 'asc')
             ->get();
