@@ -195,8 +195,8 @@ class PAWORCtrl extends Controller
                 ->table('notification')
                 ->insert([
                     'status' => 0,
-                    'transaction_id' => $request->id,
-                    'notification_type' => 6,
+                    'transaction_number' => $request->id,
+                    'transaction_type' => 6,
                 ]);
 
             DB::connection('paw')->commit();
@@ -443,8 +443,8 @@ class PAWORCtrl extends Controller
                 ->table('notification')
                 ->insert([
                     'status' => 0,
-                    'transaction_id' => $request->id,
-                    'notification_type' => 5,
+                    'transaction_number' => $request->id,
+                    'transaction_type' => 5,
                 ]);
 
             DB::connection('paw')->commit();
