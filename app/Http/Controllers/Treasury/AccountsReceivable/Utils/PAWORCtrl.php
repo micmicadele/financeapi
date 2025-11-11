@@ -413,13 +413,13 @@ class PAWORCtrl extends Controller
                 DB::connection('paw')
                     ->table('tOrBody')
                     ->insert([
-                        'ornumber' => $entry['ornumber'],
-                        'brcode' => $entry['brcode'],
+                        'ornumber' => $orDetails->ornumber,
+                        'brcode' => $orDetails->brcode,
                         'acctcode' => $entry['acctcode'],
                         'acctname' => $entry['acctname'],
                         'debit' => $entry['debit'] ?? 0,
                         'credit' => $entry['credit'] ?? 0,
-                        'remarks' => $entry['remarks'],
+                        'remarks' => '',
                         'headid' => $orDetails->id,
                         'orsource' => $orDetails->orsource,
                     ]);
