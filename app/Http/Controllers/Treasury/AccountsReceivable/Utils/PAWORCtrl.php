@@ -194,6 +194,7 @@ class PAWORCtrl extends Controller
             DB::connection('paw')
                 ->table('notification')
                 ->insert([
+                    'brcode' => $request->brcode,
                     'status' => 0,
                     'transaction_number' => $request->id,
                     'transaction_type' => 6,
@@ -443,6 +444,7 @@ class PAWORCtrl extends Controller
             DB::connection('paw')
                 ->table('notification')
                 ->insert([
+                    'brcode' => $request->brcode,
                     'status' => 0,
                     'transaction_number' => $request->id,
                     'transaction_type' => 5,
