@@ -197,6 +197,7 @@ class PAWORCtrl extends Controller
                     'status' => 0,
                     'transaction_number' => $request->id,
                     'transaction_type' => 6,
+                    'approver' => $request->empid,
                 ]);
 
             DB::connection('paw')->commit();
@@ -445,6 +446,7 @@ class PAWORCtrl extends Controller
                     'status' => 0,
                     'transaction_number' => $request->id,
                     'transaction_type' => 5,
+                    'approver' => $request->empid,
                 ]);
 
             DB::connection('paw')->commit();
