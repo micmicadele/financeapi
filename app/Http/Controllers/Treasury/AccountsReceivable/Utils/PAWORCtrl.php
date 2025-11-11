@@ -192,13 +192,13 @@ class PAWORCtrl extends Controller
                 );
 
             DB::connection('paw')
-                ->table('notification')
+                ->table('notifications')
                 ->insert([
-                    'brcode' => $request->brcode,
                     'status' => 0,
-                    'transaction_number' => $request->id,
+                    'transaction_id' => $request->id,
                     'transaction_type' => 6,
-                    'approver' => $request->empid,
+                    'approve_by' => $request->empid,
+                    'approved_date' => date('Y-m-d'),
                 ]);
 
             DB::connection('paw')->commit();
@@ -351,7 +351,6 @@ class PAWORCtrl extends Controller
                 ->where('tOrHead.id', $orDetails->id)
                 ->where('tOrHead.orstatus', 0)
                 ->update([
-                    'brcode' => $request->brcode,
                     'ordate' => $request->ordate,
                     'ornumber' => $request->ornumber,
                     'payor' => $request->payor,
@@ -442,13 +441,13 @@ class PAWORCtrl extends Controller
                 );
 
             DB::connection('paw')
-                ->table('notification')
+                ->table('notifications')
                 ->insert([
-                    'brcode' => $request->brcode,
                     'status' => 0,
-                    'transaction_number' => $request->id,
+                    'transaction_id' => $request->id,
                     'transaction_type' => 5,
-                    'approver' => $request->empid,
+                    'approve_by' => $request->empid,
+                    'approved_date' => date('Y-m-d'),
                 ]);
 
             DB::connection('paw')->commit();
