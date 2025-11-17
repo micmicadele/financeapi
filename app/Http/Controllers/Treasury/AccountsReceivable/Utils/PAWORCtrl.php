@@ -288,15 +288,15 @@ class PAWORCtrl extends Controller
                 $totalDebit += floatval($entry['debit']);
                 $totalCredit += floatval($entry['credit']);
 
-                //check account
-                $mainCash = DB::connection('paw')
-                    ->table('lbCashAccts')
-                    ->select('acctcode')
-                    ->where('acctcode', $entry['acctcode'])
-                    ->where('brcode', $orDetails->brcode)
-                    ->first();
+                // //check account
+                // $mainCash = DB::connection('paw')
+                //     ->table('lbCashAccts')
+                //     ->select('acctcode')
+                //     ->where('acctcode', $entry['acctcode'])
+                //     ->where('brcode', $orDetails->brcode)
+                //     ->first();
 
-                if (!empty($mainCash)) {
+                if (floatval($entry['debit']) > 0) {
                     $totalAmounts += floatval($entry['debit']);
                 }
             }
