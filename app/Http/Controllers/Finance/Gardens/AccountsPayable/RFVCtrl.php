@@ -126,7 +126,7 @@ class RFVCtrl extends Controller
             ->first();
 
         if (!empty($signatories)) {
-      
+
             foreach ($signatories->toArray() as $column => $value) {
                 $ee_details = Employee::selectRaw('RTRIM(Positn) as position')
                     ->whereRaw("CONCAT(RTRIM(Fname), ' ', COALESCE(RTRIM(Mname), ''), ' ', RTRIM(Lname)) like '%" . $value . "%'")

@@ -192,11 +192,13 @@ class PAWORCtrl extends Controller
                 );
 
             DB::connection('paw')
-                ->table('notification')
+                ->table('notifications')
                 ->insert([
                     'status' => 0,
                     'transaction_id' => $request->id,
-                    'notification_type' => 6,
+                    'transaction_type' => 6,
+                    'approve_by' => $request->empid,
+                    'approved_date' => date('Y-m-d'),
                 ]);
 
             DB::connection('paw')->commit();
@@ -286,15 +288,15 @@ class PAWORCtrl extends Controller
                 $totalDebit += floatval($entry['debit']);
                 $totalCredit += floatval($entry['credit']);
 
-                //check account
-                $mainCash = DB::connection('paw')
-                    ->table('lbCashAccts')
-                    ->select('acctcode')
-                    ->where('acctcode', $entry['acctcode'])
-                    ->where('brcode', $orDetails->brcode)
-                    ->first();
+                // //check account
+                // $mainCash = DB::connection('paw')
+                //     ->table('lbCashAccts')
+                //     ->select('acctcode')
+                //     ->where('acctcode', $entry['acctcode'])
+                //     ->where('brcode', $orDetails->brcode)
+                //     ->first();
 
-                if (!empty($mainCash)) {
+                if (floatval($entry['debit']) > 0) {
                     $totalAmounts += floatval($entry['debit']);
                 }
             }
@@ -349,7 +351,6 @@ class PAWORCtrl extends Controller
                 ->where('tOrHead.id', $orDetails->id)
                 ->where('tOrHead.orstatus', 0)
                 ->update([
-                    'brcode' => $request->brcode,
                     'ordate' => $request->ordate,
                     'ornumber' => $request->ornumber,
                     'payor' => $request->payor,
@@ -395,7 +396,7 @@ class PAWORCtrl extends Controller
                         'acctname' => $entry->acctname,
                         'debit' => $entry->debit ?? 0,
                         'credit' => $entry->credit ?? 0,
-                        'remarks' => $entry->remarks,
+                        'remarks' => $entry->remarks ?? '    ',
                         'headid' => $entry->headid,
                         'orsource' => $entry->orsource,
                     ]);
@@ -413,13 +414,13 @@ class PAWORCtrl extends Controller
                 DB::connection('paw')
                     ->table('tOrBody')
                     ->insert([
-                        'ornumber' => $entry->ornumber,
-                        'brcode' => $entry->brcode,
-                        'acctcode' => $entry->acctcode,
-                        'acctname' => $entry->acctname,
+                        'ornumber' => $orDetails->ornumber,
+                        'brcode' => $orDetails->brcode,
+                        'acctcode' => $entry['acctcode'],
+                        'acctname' => $entry['acctname'],
                         'debit' => $entry['debit'] ?? 0,
                         'credit' => $entry['credit'] ?? 0,
-                        'remarks' => $entry->remarks,
+                        'remarks' => '   ',
                         'headid' => $orDetails->id,
                         'orsource' => $orDetails->orsource,
                     ]);
@@ -440,11 +441,13 @@ class PAWORCtrl extends Controller
                 );
 
             DB::connection('paw')
-                ->table('notification')
+                ->table('notifications')
                 ->insert([
                     'status' => 0,
                     'transaction_id' => $request->id,
-                    'notification_type' => 5,
+                    'transaction_type' => 5,
+                    'approve_by' => $request->empid,
+                    'approved_date' => date('Y-m-d'),
                 ]);
 
             DB::connection('paw')->commit();
