@@ -53,6 +53,8 @@ class UtilitiesController extends Controller
                     'charset' => 'utf8',
                     'prefix' => '',
                     'prefix_indexes' => true,
+                    'encrypt' => true,
+                    'trust_server_certificate' => true,
                     'options' => [
                         'TrustServerCertificate' => true,
                         'Encrypt' => true,
