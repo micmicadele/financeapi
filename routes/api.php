@@ -10,6 +10,7 @@ require __DIR__ . "/libraries_routes.php";
 require __DIR__ . "/finance_accounting_api.php";
 require __DIR__ . "/util_api.php";
 require __DIR__ . "/audit_routes.php";
+require __DIR__ . "/events_api.php";
 
 //check utilities controller for database connection check
 Route::get('/check-active-connection/{brcode}', [UtilitiesController::class, 'checkDatabaseConnection']);
@@ -25,6 +26,6 @@ Route::get('/check-active-connection/{brcode}', [UtilitiesController::class, 'ch
 |
  */
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
-});
+// Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
+//     return $request->user();
+// });

@@ -19,11 +19,13 @@ class VENTURESORCtrl extends Controller
                 'ornumber' => 'required',
                 'brcode' => 'required',
                 'empid' => 'required',
+                'uniqueID' => 'required',
             ],
             [
                 'ornumber.required' => 'OR Number is required.',
                 'brcode.required' => 'Branch Code is required.',
                 'empid.required' => 'You are not authenticated, please re-login.',
+                'uniqueID.required' => 'Unique ID is required.',
             ]
         );
 
@@ -44,7 +46,10 @@ class VENTURESORCtrl extends Controller
             //
             $orDetails = DB::connection('ventures')
                 ->table('tOrMast')
+                ->selectRaw("cast(uniqueid as int) as uniqueid, rtrim(ornumber) as ornumber, ordate, rtrim(payeetype) as payeetype, rtrim(unittype) as unittype,
+referenceno, rtrim(payee) as payee, rtrim(checknumber) as checknumber, checkdate, rtrim(bankname) as bankname, checkamount, cashamount, otherreference, orsource, logid, coalesce(cancelled,0) as cancelled, coalesce(POSTED,0) as POSTED, vat")
                 ->where('tOrMast.ornumber', $request->ornumber)
+                ->where('tOrMast.uniqueid', $request->uniqueID)
                 ->orderBy('uniqueid', 'desc')
                 ->first();
 
@@ -60,10 +65,14 @@ class VENTURESORCtrl extends Controller
                 return response()->json(['message' => 'This OR has been posted. Editing is not allowed.'], 422);
             }
 
+            $orDetails->brcode = $request->brcode;
+
             $entries = DB::connection('ventures')
                 ->table('tOrDetails')
                 ->selectRaw('RTRIM(tOrDetails.acctcode) as acctcode, RTRIM(tOrDetails.acctname) as acctname, tOrDetails.debit as debit, tOrDetails.credit as credit')
                 ->where('tOrDetails.ornumber', $request->ornumber)
+                ->where('tOrDetails.headuid', $request->uniqueID)
+                ->orderBy('tOrDetails.acctcode', 'asc')
                 ->get();
 
             foreach ($entries as $acct) {
@@ -83,7 +92,7 @@ class VENTURESORCtrl extends Controller
                 $acct->isNotChangeable = $isNotChangeable;
             }
 
-            return response()->json(['head' => $orDetails, 'entries' => $entries]);
+            return response()->json(['head' => $orDetails, 'entries' => $entries, 'company' => 'VENTURES']);
         } catch (\Exception $e) {
             Log::error('Error fetching OR details: ' . $e->getMessage());
             return response()->json(['message' => 'Error fetching OR details.', 'error' => $e->getMessage()], 400);
@@ -98,11 +107,13 @@ class VENTURESORCtrl extends Controller
                 'ornumber' => 'required',
                 'brcode' => 'required',
                 'empid' => 'required',
+                'uniqueID' => 'required',
             ],
             [
                 'ornumber.required' => 'OR Number is required.',
                 'brcode.required' => 'Branch Code is required.',
                 'empid.required' => 'You are not authenticated, please re-login.',
+                'uniqueID.required' => 'Unique ID is required.',
             ]
         );
 
@@ -136,9 +147,10 @@ class VENTURESORCtrl extends Controller
 
             $orDetails = DB::connection('ventures')
                 ->table('tOrMast')
-                ->select('uniqueid', 'cancelled', 'POSTED')
+                ->select('uniqueid', 'cancelled', 'POSTED', 'referenceno')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode)
+                ->where('tOrMast.uniqueid', $request->uniqueID)
                 ->orderBy('uniqueid', 'desc')
                 ->first();
 
@@ -155,11 +167,20 @@ class VENTURESORCtrl extends Controller
             }
 
             DB::connection('ventures')
+                ->table('tOrderofPayment')
+                ->select('uniqueid')
+                ->where('tOrderofPayment.opnumber', $orDetails->referenceno)
+                ->update(
+                    ['done' => 0]
+                );
+
+            DB::connection('ventures')
                 ->table('tOrMast')
                 ->select('UniqueId')
                 ->where('tOrMast.ornumber', $request->ornumber)
                 ->where('tOrMast.POSTED', 0)
                 ->where('tOrMast.cancelled', 0)
+                ->where('tOrMast.uniqueid', $request->uniqueID)
                 ->update(
                     ['cancelled' => 1]
                 );
@@ -203,12 +224,14 @@ class VENTURESORCtrl extends Controller
                 'brcode' => 'required',
                 'empid' => 'required',
                 'entries' => 'required|array|min:1',
+                'ORuniqueID' => 'required',
             ],
             [
                 'ornumber.required' => 'OR Number is required.',
                 'brcode.required' => 'Branch Code is required.',
                 'empid.required' => 'You are not authenticated, please re-login.',
                 'entries.required' => 'At least one entry is required for saving.',
+                'ORuniqueID.required' => 'Unique ID is required.',
             ]
         );
 
@@ -242,6 +265,7 @@ class VENTURESORCtrl extends Controller
             $orDetails = DB::connection('ventures')
                 ->table('tOrMast')
                 ->where('tOrMast.ornumber', $request->ornumber)
+                ->where('tOrMast.uniqueid', $request->ORuniqueID)
                 ->orderBy('uniqueid', 'desc')
                 ->first();
 
@@ -380,6 +404,7 @@ class VENTURESORCtrl extends Controller
                         'credit' => $entry['credit'] ?? 0,
                         'particulars' => $entry['particulars'] ?? '',
                         'trdate' => date('Y-m-d'),
+                        'headuid' => $orDetails->uniqueid,
                     ]);
             }
 

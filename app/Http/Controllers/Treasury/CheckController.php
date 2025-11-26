@@ -32,7 +32,6 @@ class CheckController extends Controller
             return response()->json($account);
         }
         return response()->json(['message' => 'No Record Found'], 400);
-
     }
 
     public function transferCheck($id, $brcode)
@@ -43,7 +42,7 @@ class CheckController extends Controller
             ->join('tDVBody', 'tDVBody.dvnumber', '=', 'tDvChkData.dvnumber')
             ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'tDVBody.acctcode')
             ->where('tDvChkData.checknumber', '=', $id)
-        // ->where('trea_tbl_banks.brcode', '=', $brcode)
+            // ->where('trea_tbl_banks.brcode', '=', $brcode)
 
             ->first();
 
@@ -133,7 +132,6 @@ class CheckController extends Controller
             ->join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
                     ->where('tDvHead.brcode', '=', $brcode);
-
             })
             ->where('tDvChkData.accountnumber', '=', $id)
             ->where('tDvChkData.checkstatus', '=', 1)
@@ -308,7 +306,6 @@ class CheckController extends Controller
             return response()->json($check);
         }
         return response()->json(['message' => 'No Record Found'], 400);
-
     }
 
     public function getFundReceipts(Request $request)
@@ -342,7 +339,6 @@ class CheckController extends Controller
             ->join('tDvChkData', function ($join) use ($brcode) {
                 $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
                     ->where('tDvChkData.brcode', '=', $brcode);
-
             })
 
             ->where('tDvChkData.checkstatus', '=', 5)
@@ -413,7 +409,6 @@ class CheckController extends Controller
                 return response()->json(['message' => 'Update Success', 'check' => $check]);
             }
             return response()->json(['message' => 'No Record Found'], 400);
-
         }
         return response()->json(['message' => 'No Record Found'], 400);
     }
@@ -423,7 +418,7 @@ class CheckController extends Controller
 
         $check = FundTransfer::where('check_number', '=', $request->check_number)
             ->where('accountnumber_to', '=', $request->accountnumber_to)
-        // ->where('brcode_to', '=', $request->brcode)
+            // ->where('brcode_to', '=', $request->brcode)
             ->first();
 
         if ($check) {
@@ -434,7 +429,6 @@ class CheckController extends Controller
             }
 
             return response()->json(['message' => 'No Record Found'], 400);
-
         }
         return response()->json(['message' => 'No Record Found'], 400);
     }
@@ -470,5 +464,4 @@ class CheckController extends Controller
 
         return response()->json(['message' => 'Error'], 400);
     }
-
 }

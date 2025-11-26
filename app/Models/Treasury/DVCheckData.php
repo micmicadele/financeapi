@@ -41,6 +41,7 @@ class DVCheckData extends Model
         "schedreldate",
         "prevchkstat",
         "cancelledfrom",
-        "varioustag"
+        "varioustag",
+        "updated_date"
     ];
 }

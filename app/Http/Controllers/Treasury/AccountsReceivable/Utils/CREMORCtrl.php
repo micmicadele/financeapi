@@ -87,7 +87,7 @@ class CREMORCtrl extends Controller
                 $acct->isNotChangeable = $isNotChangeable;
             }
 
-            return response()->json(['head' => $orDetails, 'entries' => $entries]);
+            return response()->json(['head' => $orDetails, 'entries' => $entries, 'company' => 'CREMATORY']);
         } catch (\Exception $e) {
             Log::error('Error fetching OR details: ' . $e->getMessage());
             return response()->json(['message' => 'Error fetching OR details.', 'error' => $e->getMessage()], 400);
@@ -290,7 +290,7 @@ class CREMORCtrl extends Controller
 
             $totalCash = floatval($request->oramount) + floatval($request->chkamount);
 
-            if (round($totalAmounts, 2) != round($totalCash, 2)) {
+            if (round($totalDebit, 2) != round($totalCash, 2)) {
                 return response()->json(['message' => 'New Entries are not equal to the total cash amount of the OR.'], 422);
             }
 

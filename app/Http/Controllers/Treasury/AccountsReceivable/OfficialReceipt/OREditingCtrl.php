@@ -56,7 +56,7 @@ class OREditingCtrl extends Controller
 
         $branchAccess = $this->fetchBranchAcces($EmpID);
 
-        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status', 'requests.Type', 'requests.Remarks', 'requests.OrUniqueId')
+        $ORForEdit = OREditRequests::select('requests.id', 'requests.OrNumber', 'requests.BrCode', 'lbBranch.BrLoc', 'requests.Status', 'requests.Type', 'requests.Remarks', 'requests.OrUniqueId', 'requests.ORDate')
             ->leftJoin('PIS.dbo.lbBranch', 'requests.BrCode', '=', 'PIS.dbo.lbBranch.BrCode')
             ->whereIn('requests.BrCode', $branchAccess)
             ->where('requests.Status', 0)
@@ -86,16 +86,40 @@ class OREditingCtrl extends Controller
             return response()->json(['message' => $validation->errors()], 422);
         }
 
+        $branchCode = !empty($request?->BrCode)
+            ? $request->BrCode
+            : ($request?->brcode ?? null);
+
+        if (is_null($branchCode)) {
+            return response()->json(['message' => 'Branch Code is required.'], 422);
+        }
+
+        $branchDetails = $this->libraries->getBranchDetails($branchCode);
+
+        $companyConnections = (array) [
+            'EGMPC' => $request->brcode,
+            'GARDEN PAWS' => 'paw',
+            'CREMATORY' => 'crematory',
+            'MORTUARY' => 'mortuary',
+            'VENTURES' => 'ventures',
+        ];
+
+        $connectionToUse = $companyConnections[$branchDetails->Company] ?? null;
+
+        if (is_null($connectionToUse)) {
+            return response()->json(['message' => 'Company not recognized. Please try again and if issue persists contact MIS.'], 400);
+        }
+
         //check if can connect to branch
         try {
             // Test the primary connection
-            DB::connection($request->brcode)->getPdo();
+            DB::connection($connectionToUse)->getPdo();
         } catch (\Exception $e) {
             Log::error('Primary connection failed: ' . $e->getMessage());
             return response()->json(['message' => 'Cannot connect to branch database.'], 404);
         }
 
-        DB::connection($request->brcode)->beginTransaction();
+        DB::connection($connectionToUse)->beginTransaction();
         try {
             //check if statusd of OR is still 0
             $existingRequest = OREditRequests::where('OrNumber', $request->ornumber)
@@ -120,7 +144,7 @@ class OREditingCtrl extends Controller
                     ]
                 );
 
-            DB::connection($request->brcode)
+            DB::connection($connectionToUse)
                 ->table('notification')
                 ->insert([
                     'status' => 0,
@@ -128,10 +152,10 @@ class OREditingCtrl extends Controller
                     'notification_type' => 7,
                 ]);
 
-            DB::connection($request->brcode)->commit();
+            DB::connection($connectionToUse)->commit();
             return response()->json(['message' => 'OR disapproved.']);
         } catch (\Exception $e) {
-            DB::connection($request->brcode)->rollBack();
+            DB::connection($connectionToUse)->rollBack();
             Log::error('Error in disapproval of OR: ' . $e->getMessage());
             return response()->json(['message' => 'Error disapproving OR details.', 'error' => $e->getMessage()], 400);
         }

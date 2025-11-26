@@ -87,7 +87,7 @@ class CHAPELSORCtrl extends Controller
                 $acct->isNotChangeable = $isNotChangeable;
             }
 
-            return response()->json(['head' => $orDetails, 'entries' => $entries]);
+            return response()->json(['head' => $orDetails, 'entries' => $entries, 'company' => 'CHAPELS']);
         } catch (\Exception $e) {
             Log::error('Error fetching OR details: ' . $e->getMessage());
             return response()->json(['message' => 'Error fetching OR details.', 'error' => $e->getMessage()], 400);
@@ -147,15 +147,15 @@ class CHAPELSORCtrl extends Controller
                 ->first();
 
             if (empty($orDetails)) {
-                return response()->json(['message' => 'OR Number not found in the specified branch. Editing was cancelled'], 404);
+                return response()->json(['message' => 'OR Number not found in the specified branch. Cancellation was cancelled'], 404);
             }
 
             if ($orDetails->Cancelled == 1) {
-                return response()->json(['message' => 'This OR has been cancelled. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been cancelled. Cancellation is not allowed.']);
             }
 
             if ($orDetails->Posted == 1) {
-                return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been posted. Cancellation is not allowed.']);
             }
 
             DB::connection('mortuary')

@@ -159,7 +159,7 @@ class EGORCtrl extends Controller
 
             $query = DB::connection($request->brcode)
                 ->table('tOrMast')
-                ->select('UniqueId', 'Cancelled', 'Posted')
+                ->select('UniqueId', 'Cancelled', 'Posted', 'RefDoc', 'RefNumber')
                 ->where('tOrMast.OrNumber', $request->ornumber)
                 ->where('tOrMast.BrCode', $request->brcode);
 
@@ -180,6 +180,17 @@ class EGORCtrl extends Controller
 
             if ($orDetails->Posted == 1) {
                 return response()->json(['message' => 'This OR has been posted. Cancellation is not allowed.']);
+            }
+
+            if ($orDetails->RefDoc == 3) {
+                DB::connection($request->brcode)
+                    ->table('tOrderPayment')
+                    ->select('UniqueId')
+                    ->where('tOrderPayment.OpNumber', $orDetails->RefNumber)
+                    ->where('tOrderPayment.BrCode', $request->brcode)
+                    ->update(
+                        ['Done' => 0]
+                    );
             }
 
             DB::connection($request->brcode)
