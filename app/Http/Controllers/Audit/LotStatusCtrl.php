@@ -16,7 +16,7 @@ class LotStatusCtrl extends Controller
             $lots = [];
             $utility = new UtilitiesController;
             $lots = $utility->getBranchServer($brcode, "tlots")
-                ->selectRaw("tlots.LotId as 'Lot ID', tlots.CoNumber as 'Co Number', tlots.ContractNumber as 'Contract Number', tslhead.ClientName as 'Client Name', lbBranchlotarea.AreaName as 'Area Name', tlots.LotType as 'Lot Type', tlots.LotClass as 'Lot Class', tlots.SectId as Section, tlots.Blk, tlots.LotStart as 'Lot Start', tlots.LotEnd as 'Lot End', tlots.cStat as Remarks")
+                ->selectRaw("tlots.LotId as 'Lot ID', tlots.CoNumber as 'Co Number', tlots.ContractNumber as 'Contract Number', CASE WHEN tlots.ContractNumber is null OR tlots.ContractNumber = '' THEN '' ELSE tslhead.ClientName END as 'Client Name', lbBranchlotarea.AreaName as 'Area Name', tlots.LotType as 'Lot Type', tlots.LotClass as 'Lot Class', tlots.SectId as Section, tlots.Blk, tlots.LotStart as 'Lot Start', tlots.LotEnd as 'Lot End', tlots.cStat as Remarks")
                 ->leftJoin("lbbranchlotarea", "tlots.areaid", "=", "lbbranchlotarea.areaid")
                 ->leftJoin("tslhead", "tlots.contractnumber", "=", "tslhead.contractnumber")
                 ->orderBy("lbbranchlotarea.AreaName")
