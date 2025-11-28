@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Http\Controllers\Finance\Gardens\BudgetCompliance\ReconciliationListing;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Models\Finance\Gardens\BudgetCompliance\ReconciliationListing\Reconciliation;
+use App\Models\Finance\Gardens\HoOrMaster;
+use App\Models\Libraries\PIS\LBBranch;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class ReconciliationListingCtrl extends Controller
+{
+    function extractReconciliationListing($brCode,$year,$month,$amtlimit){
+            $helper = new DateHelperCtrl();
+        $date = $helper->dateRangeHandler((object) ['yr' => $year, 'mnth' => $month]);
+        $db="";
+        if ($brCode == '001') {
+            return response()->json(['message'=>'No IARS database for Head Office'], 400);
+        }
+         if ($brCode == '018') {
+            $db = "IARS";
+        } else {
+            $db = "IARS_" . $brCode;
+        }
+        ///Checking for Posted
+        $getPosted = Reconciliation::select('Posted')
+        ->where('brcode',$brCode)
+        ->where('tax_month',$date->end_period)
+        ->where('posted',1)
+        ->first();
+
+        $getReconcUid = Reconciliation::select('uid')
+        ->where('brcode',$brCode)
+        ->where('tax_month',$date->end_period)
+        ->orderby('registered_name')
+        ->get();
+        $seq= $ctr =  $checklimit = 0;
+
+        try {
+            DB::connection('tfinance')->beginTransaction();
+            foreach ($getReconcUid as  $recData) {
+            $seq++;
+            $uid = $recData->uid;
+            Reconciliation::where('brcode',$brCode)
+            ->where('tax_month',$date->end_period)
+            ->where('uid',$uid)
+            ->update([
+                'seq_no'=>$seq,
+            ]);
+        }
+
+        $getBranchData = LBBranch::select('BusName','Add1','wtTin')
+        ->where('BrCode',$brCode)
+        ->first();
+
+        $Branch = !$getBranchData ? "": $getBranchData->BusName;
+        $TIN = !$getBranchData ? "": $getBranchData->wtTin;
+        $Address = !$getBranchData? "": $getBranchData->Add1;
+
+        $getAllReconciliation = Reconciliation::selectRaw('orsource,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted')
+        ->where('brcode',$brCode)
+        ->where('tax_month',$date->end_period)
+        ->orderby('registered_name')
+        ->get();
+        $arrayRecon = [];
+        if (count($getAllReconciliation)> 0) {
+            foreach ($getAllReconciliation as $allData) {
+                $array = [
+                "orsource"=>$allData->orsource,
+                "ordate"=>$allData->ordate,
+                "ornumber"=>$allData->ornumber,
+                "refdoc"=>$allData->refdoc,
+                "tax_month"=>$date->end_period,
+                "seq_no"=>$allData->seq_no,
+                "tin"=>$allData->tin,
+                "registered_name"=>$allData->registered_name,
+                "last_name"=>$allData->last_name,
+                "first_name"=>$allData->first_name,
+                "middle_name"=>$allData->middle_name,
+                "address1"=>$allData->address1,
+                "address2"=>$allData->address2,
+                "gross_sales"=>$allData->gross_sales,
+                "exempt_sales"=>$allData->exempt_sales,
+                "zero_rated_sales"=>$allData->zero_rated_sales,
+                "taxable_sales"=>$allData->taxable_sales,
+                "outputamt"=>$allData->outputamt,
+                "gtaxablesales"=>$allData->gtaxablesales,
+                "rem"=>$allData->posted == 1? "posted": "list",
+                ];
+
+                array_push($arrayRecon,$array);
+            }
+            $ctr = $seq;
+        }else{
+            $getOrMasts = DB::table("$db.dbo.tOrMast")
+            ->selectRaw('UniqueId,OrSource,OrDate,OrNumber,RecAddress,RefDocName,RecFromName')
+            ->where('brcode', $brCode)
+            ->where('OrNumber','<>','')
+            ->where('Cancelled',0)
+            ->whereBetween(DB::raw('CAST(OrDate as Date)'),[$date->start_period,$date->end_period])
+            ->orderby('RecFromName')
+            ->orderby('OrNumber')
+            ->get();
+            $getOrMasts = $getOrMasts->map(function ($row) {
+            foreach ($row as $key => $value) {
+                if (is_string($value))
+                {
+                $row->$key = trim($value);
+                }
+            }
+                return $row;
+            });
+            if (count($getOrMasts)> 0) {
+                foreach ($getOrMasts as $orData) {
+                $getSumCredit = DB::table("$db.dbo.tOrDetail")
+                ->selectRaw('SUM(Credit) as gross_sales')
+                ->where('headuid',$orData->UniqueId)
+                ->where('OrNumber',$orData->OrNumber)
+                ->first();
+
+                $gross_sales = !$getSumCredit ? 0 : $getSumCredit->gross_sales;
+                $ctr++;
+                $getSumDebit = DB::table("$db.dbo.tOrDetail")
+                ->selectRaw('SUM(Debit) as exempt_sales')
+                ->where('headuid',$orData->UniqueId)
+                ->where('OrNumber',$orData->OrNumber)
+                ->whereIN('GLCode',['503 380','400 300-02'])
+                ->first();
+
+                $exempt_sales = !$getSumDebit ? 0 : $getSumDebit->exempt_sales;
+
+
+                if ($exempt_sales>0) {
+                    $exempt_sales = $gross_sales;
+                    $taxable_sales = 0;
+                    $outputamt = 0;
+                    $gtaxablesales = 0;
+                }else{
+                    $gtaxablesales = $gross_sales * 1.12;
+                    $gross_sales = $gtaxablesales;
+                    $taxable_sales = floatval($gtaxablesales/1.12);
+                    $gross_sales = $taxable_sales;
+                    $outputamt = floatval($gtaxablesales-$taxable_sales);
+                }
+                $tin = "--";
+                $checklimit += $exempt_sales;
+                if ($amtlimit == 0) $amtlimit = $checklimit;
+
+                if ($gross_sales > 0 && $amtlimit >= $checklimit) {
+
+                    $array = [
+                        "orsource"=>$orData->OrSource,
+                        "ordate"=>$orData->OrDate,
+                        "ornumber"=>$orData->OrNumber,
+                        "refdoc"=>"OR",
+                        "tax_month"=>$date->end_period,
+                        "seq_no"=> $ctr,
+                        "tin"=>$tin,
+                        "registered_name"=>$orData->RecFromName,
+                        "fullcustomername"=>"",
+                        "last_name"=>"",
+                        "first_name"=>"",
+                        "middle_name"=>"",
+                        "address1"=>"",
+                        "address2"=>"",
+                        "gross_sales"=>$gross_sales,
+                        "exempt_sales"=>  $exempt_sales,
+                        "zero_rated_sales"=>0,
+                        "taxable_sales"=>  $taxable_sales,
+                        "outputamt"=>$outputamt,
+                        "gtaxablesales"=>$gtaxablesales,
+
+                    ];
+                }
+
+                // Reconciliation::create($array);
+                $array["rem"] = "add";
+                array_push($arrayRecon,$array);
+                }
+            }
+            if (count($arrayRecon) <= 0) {
+                return response()->json(['message' => 'No Data Found','tableData'=>[]]);
+            }
+
+        }
+          return response()->json(['tableData'=>$arrayRecon,'message'=>'Extraction Success!']);
+        DB::connection('tfinance')->commit();
+        }  catch (QueryException $e) {
+            return response()->json([
+                'success' => false,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+    }
+}

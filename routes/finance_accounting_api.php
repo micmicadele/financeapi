@@ -8,6 +8,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrintingExpandCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRM\ContractReceivableMonitoringCtrl;
+use App\Http\Controllers\Finance\Gardens\BudgetCompliance\ReconciliationListing\ReconciliationListingCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\Cashflow\MainExtractionCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPositionCtr;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\GeneralLedger;
@@ -139,7 +140,28 @@ Route::group(['prefix' => 'fs'], function () {
 
     //Get Brach
     Route::get('/branch/{brcode}/{empid}', [GeneralLedger::class, 'getBranch']);
+
+
+
 });
+    //Budget and Compliance
+Route::group(
+    ['prefix' => 'budget-compliance'],
+    function(){
+        Route::group(['prefix'=>'reconciliation'],
+    function(){
+        Route::get('extractReconc/{brcode}/{year}/{month}/{amtlimit}', [ReconciliationListingCtrl::class, 'extractReconciliationListing']);
+    }
+    );
+   Route::group(['prefix'=>'schedule-sales'],
+    function(){
+        // Route::get('extractReconc/{brcode}/{year}/{month}/{amtlimit}', [ReconciliationListingCtrl::class, 'extractReconciliationListing']);
+    }
+    );
+    }
+);
+
+
 
 Route::group(
     ['prefix' => 'crj'],
