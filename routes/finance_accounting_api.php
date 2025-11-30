@@ -146,19 +146,19 @@ Route::group(['prefix' => 'fs'], function () {
 });
     //Budget and Compliance
 Route::group(
-    ['prefix' => 'budget-compliance'],
-    function(){
+    ['prefix' => 'budget-compliance'], function(){
         Route::group(['prefix'=>'reconciliation'],
     function(){
         Route::get('extractReconc/{brcode}/{year}/{month}/{amtlimit}', [ReconciliationListingCtrl::class, 'extractReconciliationListing']);
+         Route::post('finalizeReconc', [ReconciliationListingCtrl::class, 'finalizeReconciliation']);
     }
     );
    Route::group(['prefix'=>'schedule-sales'],
     function(){
         // Route::get('extractReconc/{brcode}/{year}/{month}/{amtlimit}', [ReconciliationListingCtrl::class, 'extractReconciliationListing']);
     }
-    );
-    }
+   );
+  }
 );
 
 
