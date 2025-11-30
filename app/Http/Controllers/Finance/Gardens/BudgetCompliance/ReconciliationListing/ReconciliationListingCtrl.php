@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 class ReconciliationListingCtrl extends Controller
 {
     function extractReconciliationListing($brCode,$year,$month,$amtlimit){
-            $helper = new DateHelperCtrl();
+        set_time_limit(0);
+        $helper = new DateHelperCtrl();
         $date = $helper->dateRangeHandler((object) ['yr' => $year, 'mnth' => $month]);
         $db="";
         if ($brCode == '001') {
