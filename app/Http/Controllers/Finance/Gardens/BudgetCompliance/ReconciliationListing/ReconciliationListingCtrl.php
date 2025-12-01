@@ -222,4 +222,29 @@ class ReconciliationListingCtrl extends Controller
     }
 
     }
+
+    public function getBranchOr($brCode,$year,$month){
+        $helper = new DateHelperCtrl();
+        $date = $helper->dateRangeHandler((object) ['yr' => $year, 'mnth' => $month]);
+        $db="";
+        if ($brCode == '001') {
+            return response()->json(['message'=>'No IARS database for Head Office'], 400);
+        }
+         if ($brCode == '018') {
+            $db = "IARS";
+        } else {
+            $db = "IARS_" . $brCode;
+        }
+
+         $getOrMasts = DB::table("$db.dbo.tOrMast")
+            ->selectRaw('OrNumber')
+            ->where('brcode', $brCode)
+            ->where('OrNumber','<>','')
+            ->where('Cancelled',0)
+            ->whereBetween(DB::raw('CAST(OrDate as Date)'),[$date->start_period,$date->end_period])
+            ->orderby('OrNumber')
+            ->get();
+
+            return response()->json($getOrMasts);
+    }
 }

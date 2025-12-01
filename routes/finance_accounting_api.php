@@ -149,8 +149,9 @@ Route::group(
     ['prefix' => 'budget-compliance'], function(){
         Route::group(['prefix'=>'reconciliation'],
     function(){
+        Route::get('brOr/{brcode}/{year}/{month}', [ReconciliationListingCtrl::class, 'getBranchOr']);
         Route::get('extractReconc/{brcode}/{year}/{month}/{amtlimit}', [ReconciliationListingCtrl::class, 'extractReconciliationListing']);
-         Route::post('finalizeReconc', [ReconciliationListingCtrl::class, 'finalizeReconciliation']);
+        Route::post('finalizeReconc', [ReconciliationListingCtrl::class, 'finalizeReconciliation']);
     }
     );
    Route::group(['prefix'=>'schedule-sales'],
