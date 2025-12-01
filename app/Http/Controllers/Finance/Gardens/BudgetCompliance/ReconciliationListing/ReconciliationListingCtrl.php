@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 class ReconciliationListingCtrl extends Controller
 {
     function extractReconciliationListing($brCode,$year,$month,$amtlimit){
-            $helper = new DateHelperCtrl();
+        set_time_limit(0);
+        $helper = new DateHelperCtrl();
         $date = $helper->dateRangeHandler((object) ['yr' => $year, 'mnth' => $month]);
         $db="";
         if ($brCode == '001') {
@@ -60,10 +61,11 @@ class ReconciliationListingCtrl extends Controller
         $TIN = !$getBranchData ? "": $getBranchData->wtTin;
         $Address = !$getBranchData? "": $getBranchData->Add1;
 
-        $getAllReconciliation = Reconciliation::selectRaw('orsource,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted')
+        $getAllReconciliation = Reconciliation::selectRaw('orsource,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted,uid')
         ->where('brcode',$brCode)
         ->where('tax_month',$date->end_period)
         ->orderby('registered_name')
+        ->limit(100)
         ->get();
         $arrayRecon = [];
         if (count($getAllReconciliation)> 0) {
@@ -89,6 +91,7 @@ class ReconciliationListingCtrl extends Controller
                 "outputamt"=>$allData->outputamt,
                 "gtaxablesales"=>$allData->gtaxablesales,
                 "rem"=>$allData->posted == 1? "posted": "list",
+                "uid"=>$allData->uid
                 ];
 
                 array_push($arrayRecon,$array);
@@ -96,13 +99,14 @@ class ReconciliationListingCtrl extends Controller
             $ctr = $seq;
         }else{
             $getOrMasts = DB::table("$db.dbo.tOrMast")
-            ->selectRaw('UniqueId,OrSource,OrDate,OrNumber,RecAddress,RefDocName,RecFromName')
+            ->selectRaw('UniqueId as uid,OrSource,OrDate,OrNumber,RecAddress,RefDocName,RecFromName')
             ->where('brcode', $brCode)
             ->where('OrNumber','<>','')
             ->where('Cancelled',0)
             ->whereBetween(DB::raw('CAST(OrDate as Date)'),[$date->start_period,$date->end_period])
             ->orderby('RecFromName')
             ->orderby('OrNumber')
+            ->limit(100)
             ->get();
             $getOrMasts = $getOrMasts->map(function ($row) {
             foreach ($row as $key => $value) {
@@ -172,7 +176,7 @@ class ReconciliationListingCtrl extends Controller
                         "taxable_sales"=>  $taxable_sales,
                         "outputamt"=>$outputamt,
                         "gtaxablesales"=>$gtaxablesales,
-
+                        "uid"=>$orData->uid,
                     ];
                 }
 
@@ -194,6 +198,28 @@ class ReconciliationListingCtrl extends Controller
                 'error' => $e->getMessage(),
             ]);
         }
+
+    }
+
+    public function finalizeReconciliation(Request $request){
+    $data = array_values($request->all());
+
+    try
+    {
+         DB::connection('tfinance')->beginTransaction();
+
+         Reconciliation::insert($data);
+
+         DB::connection('tfinance')->commit();
+         return response()->json(['message' => 'Reconciliation saved successfully',]);
+    }
+    catch (QueryException $e)
+    {
+        return response()->json([
+            'success' => false,
+            'error' => $e->getMessage(),
+        ]);
+    }
 
     }
 }
