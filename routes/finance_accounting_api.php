@@ -151,7 +151,9 @@ Route::group(
     function(){
         Route::get('brOr/{brcode}/{year}/{month}', [ReconciliationListingCtrl::class, 'getBranchOr']);
         Route::get('extractReconc/{brcode}/{year}/{month}/{amtlimit}', [ReconciliationListingCtrl::class, 'extractReconciliationListing']);
+        Route::post('extractOr', [ReconciliationListingCtrl::class, 'extractOr']);
         Route::post('finalizeReconc', [ReconciliationListingCtrl::class, 'finalizeReconciliation']);
+
     }
     );
    Route::group(['prefix'=>'schedule-sales'],
