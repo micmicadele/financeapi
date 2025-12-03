@@ -210,8 +210,18 @@ class ReconciliationListingCtrl extends Controller
     {
          DB::connection('tfinance')->beginTransaction();
 
-         Reconciliation::insert($data);
-
+        //  Reconciliation::insert($data);
+         Reconciliation::upsert(
+         $data,
+        ['uid'],         // Unique key(s) to check for conflicts
+         // Columns to update if conflict happens
+        ['gross_sales'],
+        ['exempt_sales'],
+        ['zero_rated_sales'],
+        ['taxable_sales'],
+        ['outputamt'],
+        ['gtaxablesales'],
+        );
          DB::connection('tfinance')->commit();
          return response()->json(['message' => 'Reconciliation saved successfully',]);
     }
