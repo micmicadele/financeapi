@@ -148,8 +148,7 @@ referenceno, rtrim(payee) as payee, rtrim(checknumber) as checknumber, checkdate
             $orDetails = DB::connection('ventures')
                 ->table('tOrMast')
                 ->select('uniqueid', 'cancelled', 'POSTED', 'referenceno')
-                ->where('tOrMast.OrNumber', $request->ornumber)
-                ->where('tOrMast.BrCode', $request->brcode)
+                ->where('tOrMast.ornumber', $request->ornumber)
                 ->where('tOrMast.uniqueid', $request->uniqueID)
                 ->orderBy('uniqueid', 'desc')
                 ->first();
