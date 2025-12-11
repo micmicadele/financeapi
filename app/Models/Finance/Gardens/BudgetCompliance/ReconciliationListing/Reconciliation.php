@@ -12,7 +12,7 @@ class Reconciliation extends Model
     use HasFactory;
     protected $connection = 'tfinance';
     protected $table = 'tReconciliation';
-
+    protected $primaryKey = 'uid';
     protected $fillable =
     [
         "orsource",
