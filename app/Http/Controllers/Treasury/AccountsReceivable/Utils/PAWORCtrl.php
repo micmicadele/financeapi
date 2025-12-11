@@ -180,7 +180,7 @@ class PAWORCtrl extends Controller
 
             OREditRequests::where('OrNumber', $request->ornumber)
                 ->where('BrCode', $request->brcode)
-                ->where('id',  $request->id)
+                // ->where('id',  $request->id)
                 ->where('Type', 'cancel')
                 ->where('Status', 0)
                 ->update(
@@ -429,7 +429,7 @@ class PAWORCtrl extends Controller
             // update request status to 1 - approved
             OREditRequests::where('OrNumber', $request->ornumber)
                 ->where('BrCode', $request->brcode)
-                ->where('id', $request->id)
+                // ->where('id', $request->id)
                 ->where('Status', 0)
                 ->where('Type', 'edit')
                 ->update(
