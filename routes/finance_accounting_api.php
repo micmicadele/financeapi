@@ -150,9 +150,11 @@ Route::group(
         Route::group(['prefix'=>'reconciliation'],
     function(){
         Route::get('brOr/{brcode}/{year}/{month}', [ReconciliationListingCtrl::class, 'getBranchOr']);
-        Route::get('extractReconc/{brcode}/{year}/{month}/{amtlimit}', [ReconciliationListingCtrl::class, 'extractReconciliationListing']);
+        Route::get('postReconc/{brcode}/{year}/{month}', [ReconciliationListingCtrl::class, 'postingReconciliationListing']);
+        Route::get('printReconc/{brcode}/{year}/{month}', [ReconciliationListingCtrl::class,'printReconciliationListing']);
+        Route::get('extractReconc/{brcode}/{year}/{month}/{amtlimit}', [ReconciliationListingCtrl::class,'extractReconciliationListing']);
         Route::post('extractOr', [ReconciliationListingCtrl::class, 'extractOr']);
-        Route::post('finalizeReconc', [ReconciliationListingCtrl::class, 'finalizeReconciliation']);
+        Route::post('saveReconc', [ReconciliationListingCtrl::class, 'saveReconciliation']);
 
     }
     );

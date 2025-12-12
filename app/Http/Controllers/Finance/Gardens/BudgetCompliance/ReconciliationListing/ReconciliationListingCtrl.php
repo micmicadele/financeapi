@@ -7,6 +7,8 @@ use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Models\Finance\Gardens\BudgetCompliance\ReconciliationListing\Reconciliation;
 use App\Models\Finance\Gardens\HoOrMaster;
 use App\Models\Libraries\PIS\LBBranch;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -64,8 +66,9 @@ class ReconciliationListingCtrl extends Controller
         $getAllReconciliation = Reconciliation::selectRaw('orsource,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted,uid')
         ->where('brcode',$brCode)
         ->where('tax_month',$date->end_period)
+        ->where(DB::raw('COALESCE(isDeleted,0)'),0)
         ->orderby('registered_name')
-        ->limit(100)
+        // ->limit(100)
         ->get();
         $arrayRecon = [];
         if (count($getAllReconciliation)> 0) {
@@ -93,6 +96,7 @@ class ReconciliationListingCtrl extends Controller
                 "rem"=>$allData->posted == 1? "posted": "list",
                 "uid"=>$allData->uid,
                 "isNew"=>false,
+                "isDeleted"=>0,
                 ];
 
                 array_push($arrayRecon,$array);
@@ -107,7 +111,7 @@ class ReconciliationListingCtrl extends Controller
             ->whereBetween(DB::raw('CAST(OrDate as Date)'),[$date->start_period,$date->end_period])
             ->orderby('RecFromName')
             ->orderby('OrNumber')
-            ->limit(100)
+            // ->limit(100)
             ->get();
             $getOrMasts = $getOrMasts->map(function ($row) {
             foreach ($row as $key => $value) {
@@ -179,6 +183,7 @@ class ReconciliationListingCtrl extends Controller
                         "gtaxablesales"=>$gtaxablesales,
                         "uid"=>$orData->uid,
                         "isNew"=>false,
+                        "isDeleted"=>0,
                     ];
                 }
 
@@ -203,25 +208,35 @@ class ReconciliationListingCtrl extends Controller
 
     }
 
-    public function finalizeReconciliation(Request $request){
-    $data = array_values($request->all());
-
+    public function saveReconciliation(Request $request){
     try
     {
          DB::connection('tfinance')->beginTransaction();
 
         //  Reconciliation::insert($data);
-         Reconciliation::upsert(
-         $data,
-        ['uid'],         // Unique key(s) to check for conflicts
-         // Columns to update if conflict happens
-        ['gross_sales'],
-        ['exempt_sales'],
-        ['zero_rated_sales'],
-        ['taxable_sales'],
-        ['outputamt'],
-        ['gtaxablesales'],
-        );
+        //  Reconciliation::upsert(
+        //  $data,
+        // ['uid'],         // Unique key(s) to check for conflicts
+        //  // Columns to update if conflict happens
+        // ['gross_sales'],
+        // ['exempt_sales'],
+        // ['zero_rated_sales'],
+        // ['taxable_sales'],
+        // ['outputamt'],
+        // ['gtaxablesales'],
+        // );
+       $data = $request->all();
+       $chunks = (array_chunk($data, 1000));
+
+       foreach ($chunks[0] as $chunk) {
+        Reconciliation::updateOrCreate(
+          ["brcode" => $chunk['orsource'], "ornumber" => $chunk['ornumber']],
+          [
+           ...$chunk,
+           "brcode" => $chunk['orsource']
+           ]
+          );
+        }
          DB::connection('tfinance')->commit();
          return response()->json(['message' => 'Reconciliation saved successfully',]);
     }
@@ -270,7 +285,7 @@ class ReconciliationListingCtrl extends Controller
 
     public function extractOr(Request $request){
 
-    $helper = new DateHelperCtrl();
+        $helper = new DateHelperCtrl();
         $date = $helper->dateRangeHandler((object) ['yr' => $request->year, 'mnth' => $request->month]);
         $db="";
       if ($request->br_Code == '001') {
@@ -321,6 +336,7 @@ class ReconciliationListingCtrl extends Controller
                         "gtaxablesales"=>number_format($OrData->gtaxablesales,2),
                         "uid"=>  $OrData->uid,
                         "isNew"=>false,
+                        "isDeleted"=>0
                     ];
                 }
 
@@ -358,5 +374,53 @@ class ReconciliationListingCtrl extends Controller
 
         return $getOrData;
 
+    }
+
+    public function printReconciliationListing($brcode,$year,$month){
+        set_time_limit(0);
+        ini_set('memory_limit', '10G');
+        $helper = new DateHelperCtrl();
+        $date = $helper->dateRangeHandler((object) ['yr' => $year, 'mnth' => $month]);
+          $reconData = Reconciliation::where('brcode',$brcode)
+            ->where('tax_month',$date->end_period)
+            ->where(DB::raw('COALESCE(isDeleted,0)'),0)
+            // ->limit(100)
+            ->get();
+
+            $branch = LBBranch::where('BrCode',$brcode)->first();
+            $header = [
+                'branch_name' => !$branch ? '' : $branch->BusName,
+                'branch_address' => !$branch ? '' : $branch->BrAddress,
+                'TIN' => !$branch ? '' : $branch->TIN,
+                'tax_month' => $date->end_period,
+            ];
+            $footer['draft'] = 'Run Date: ';
+            $footer['print_name'] = "RECONCILIATION OF LISTING";
+            $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($date->start_period)->format("m/d/Y") . ' - ' . Carbon::parse($date->end_period)->format("m/d/Y");
+             $pdf = Pdf::loadView(
+            'Finance.Gardens.PrintingForms.BudgetCompliance.Reconciliation',
+            ['header' => $header, 'body' => $reconData,'footer' => $footer]
+        )->setPaper('letter', 'portrait');
+          return $pdf->stream('reconciliation' . $date->end_period . ".pdf");
+    }
+
+    public function postingReconciliationListing($brcode,$year,$month){
+         $helper = new DateHelperCtrl();
+        $date = $helper->dateRangeHandler((object) ['yr' => $year, 'mnth' => $month]);
+        try {
+            DB::connection('tfinance')->beginTransaction();
+            Reconciliation::where('brcode',$brcode)
+            ->where('tax_month',$date->end_period)
+            ->update([
+                'posted'=>1,
+            ]);
+            DB::connection('tfinance')->commit();
+            return response()->json(['message' => 'Posting Successful']);
+        } catch (QueryException $e) {
+            return response()->json([
+                'success' => false,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }
