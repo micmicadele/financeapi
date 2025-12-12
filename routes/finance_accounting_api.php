@@ -152,7 +152,7 @@ Route::group(
         Route::get('brOr/{brcode}/{year}/{month}', [ReconciliationListingCtrl::class, 'getBranchOr']);
         Route::get('postReconc/{brcode}/{year}/{month}', [ReconciliationListingCtrl::class, 'postingReconciliationListing']);
         Route::get('printReconc/{brcode}/{year}/{month}', [ReconciliationListingCtrl::class,'printReconciliationListing']);
-        Route::get('extractReconc/{brcode}/{year}/{month}/{amtlimit}', [ReconciliationListingCtrl::class,'extractReconciliationListing']);
+        Route::post('extractReconc', [ReconciliationListingCtrl::class,'extractReconciliationListing']);
         Route::post('extractOr', [ReconciliationListingCtrl::class, 'extractOr']);
         Route::post('saveReconc', [ReconciliationListingCtrl::class, 'saveReconciliation']);
 

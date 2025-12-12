@@ -15,28 +15,29 @@ use Illuminate\Support\Facades\DB;
 
 class ReconciliationListingCtrl extends Controller
 {
-    function extractReconciliationListing($brCode,$year,$month,$amtlimit){
+    function extractReconciliationListing(Request $request){
+        // $brCode,$year,$month,$amtlimit
         set_time_limit(0);
         $helper = new DateHelperCtrl();
-        $date = $helper->dateRangeHandler((object) ['yr' => $year, 'mnth' => $month]);
+        $date = $helper->dateRangeHandler((object) ['yr' => $request->year, 'mnth' => $request->month]);
         $db="";
-        if ($brCode == '001') {
+        if ($request->br_code == '001') {
             return response()->json(['message'=>'No IARS database for Head Office'], 400);
         }
-         if ($brCode == '018') {
+         if ($request->br_code == '018') {
             $db = "IARS";
         } else {
-            $db = "IARS_" . $brCode;
+            $db = "IARS_" . $request->br_code;
         }
         ///Checking for Posted
         $getPosted = Reconciliation::select('Posted')
-        ->where('brcode',$brCode)
+        ->where('brcode',$request->br_code)
         ->where('tax_month',$date->end_period)
         ->where('posted',1)
         ->first();
 
         $getReconcUid = Reconciliation::select('uid')
-        ->where('brcode',$brCode)
+        ->where('brcode',$request->br_code)
         ->where('tax_month',$date->end_period)
         ->orderby('registered_name')
         ->get();
@@ -47,7 +48,7 @@ class ReconciliationListingCtrl extends Controller
             foreach ($getReconcUid as  $recData) {
             $seq++;
             $uid = $recData->uid;
-            Reconciliation::where('brcode',$brCode)
+            Reconciliation::where('brcode',$request->br_code)
             ->where('tax_month',$date->end_period)
             ->where('uid',$uid)
             ->update([
@@ -56,7 +57,7 @@ class ReconciliationListingCtrl extends Controller
         }
 
         $getBranchData = LBBranch::select('BusName','Add1','wtTin')
-        ->where('BrCode',$brCode)
+        ->where('BrCode',$request->br_code)
         ->first();
 
         $Branch = !$getBranchData ? "": $getBranchData->BusName;
@@ -64,7 +65,7 @@ class ReconciliationListingCtrl extends Controller
         $Address = !$getBranchData? "": $getBranchData->Add1;
 
         $getAllReconciliation = Reconciliation::selectRaw('orsource,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted,uid')
-        ->where('brcode',$brCode)
+        ->where('brcode',$request->br_code)
         ->where('tax_month',$date->end_period)
         ->where(DB::raw('COALESCE(isDeleted,0)'),0)
         ->orderby('registered_name')
@@ -105,7 +106,7 @@ class ReconciliationListingCtrl extends Controller
         }else{
             $getOrMasts = DB::table("$db.dbo.tOrMast")
             ->selectRaw('UniqueId as uid,OrSource,OrDate,OrNumber,RecAddress,RefDocName,RecFromName')
-            ->where('brcode', $brCode)
+            ->where('brcode', $request->br_code)
             ->where('OrNumber','<>','')
             ->where('Cancelled',0)
             ->whereBetween(DB::raw('CAST(OrDate as Date)'),[$date->start_period,$date->end_period])
@@ -156,9 +157,9 @@ class ReconciliationListingCtrl extends Controller
                 }
                 $tin = "--";
                 $checklimit += $exempt_sales;
-                if ($amtlimit == 0) $amtlimit = $checklimit;
+                if ($request->amtlimit == 0) $request->amtlimit = $checklimit;
 
-                if ($gross_sales > 0 && $amtlimit >= $checklimit) {
+                if ($gross_sales > 0 && $request->amtlimit >= $checklimit) {
 
                     $array = [
                         "orsource"=>$orData->OrSource,
