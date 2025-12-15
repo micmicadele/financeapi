@@ -114,6 +114,10 @@ class ReconciliationListingCtrl extends Controller
             ->orderby('OrNumber')
             // ->limit(100)
             ->get();
+
+            if (count($getOrMasts) < 0) {
+            return response()->json(['message' => 'No Data Found','tableData'=>[], 'success' => false,]);
+            }
             $getOrMasts = $getOrMasts->map(function ($row) {
             foreach ($row as $key => $value) {
                 if (is_string($value))
@@ -194,7 +198,7 @@ class ReconciliationListingCtrl extends Controller
                 }
             }
             if (count($arrayRecon) <= 0) {
-                return response()->json(['message' => 'No Data Found','tableData'=>[]]);
+                return response()->json(['message' => 'No Data Found', 'success' => false,'tableData'=>[]]);
             }
 
         }
