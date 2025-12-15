@@ -154,15 +154,15 @@ referenceno, rtrim(payee) as payee, rtrim(checknumber) as checknumber, checkdate
                 ->first();
 
             if (empty($orDetails)) {
-                return response()->json(['message' => 'OR Number not found in the specified branch. Editing was cancelled'], 404);
+                return response()->json(['message' => 'OR Number not found in the specified branch. Cancellation was cancelled'], 404);
             }
 
             if (intval($orDetails->cancelled) == 1) {
-                return response()->json(['message' => 'This OR has been cancelled. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been cancelled. Cancellation is not allowed.']);
             }
 
             if ($orDetails->POSTED == 1) {
-                return response()->json(['message' => 'This OR has been posted. Editing is not allowed.']);
+                return response()->json(['message' => 'This OR has been posted. Cancellation is not allowed.']);
             }
 
             DB::connection('ventures')
@@ -175,11 +175,9 @@ referenceno, rtrim(payee) as payee, rtrim(checknumber) as checknumber, checkdate
 
             DB::connection('ventures')
                 ->table('tOrMast')
-                ->select('UniqueId')
+                ->select('uniqueid')
                 ->where('tOrMast.ornumber', $request->ornumber)
-                ->where('tOrMast.POSTED', 0)
-                ->where('tOrMast.cancelled', 0)
-                ->where('tOrMast.uniqueid', $request->uniqueID)
+                ->where('tOrMast.uniqueid', $orDetails->uniqueid)
                 ->update(
                     ['cancelled' => 1]
                 );
