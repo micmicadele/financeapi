@@ -107,7 +107,7 @@ class ReconciliationListingCtrl extends Controller
             $getOrMasts = DB::table("$db.dbo.tOrMast")
             ->selectRaw('UniqueId as uid,OrSource,OrDate,OrNumber,RecAddress,RefDocName,RecFromName')
             ->where('brcode', $request->br_code)
-            ->where('OrNumber','<>','')
+            ->where('OrNumber','!=','')
             ->where('Cancelled',0)
             ->whereBetween(DB::raw('CAST(OrDate as Date)'),[$date->start_period,$date->end_period])
             ->orderby('RecFromName')
@@ -115,7 +115,7 @@ class ReconciliationListingCtrl extends Controller
             // ->limit(100)
             ->get();
 
-            if (count($getOrMasts) < 0) {
+            if (count($getOrMasts) == 0) {
             return response()->json(['message' => 'No Data Found','tableData'=>[], 'success' => false,]);
             }
             $getOrMasts = $getOrMasts->map(function ($row) {
@@ -197,7 +197,7 @@ class ReconciliationListingCtrl extends Controller
                 array_push($arrayRecon,$array);
                 }
             }
-            if (count($arrayRecon) <= 0) {
+            if (count($arrayRecon) == 0) {
                 return response()->json(['message' => 'No Data Found', 'success' => false,'tableData'=>[]]);
             }
 
