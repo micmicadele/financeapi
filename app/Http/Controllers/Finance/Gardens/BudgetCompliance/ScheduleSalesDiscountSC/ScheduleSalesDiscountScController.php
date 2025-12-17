@@ -19,18 +19,15 @@ class ScheduleSalesDiscountScController extends Controller
         if ($request->br_code == '001') {
             return response()->json(['message'=>'No IARS database for Head Office'], 400);
         }
-         if ($request->br_code == '018') {
-            $db = "IARS";
-        } else {
-            $db = "IARS_" . $request->br_code;
-        }
+
          $getBranchData = LBBranch::select('BrLoc','Add1','wtTin')
         ->where('BrCode',$request->br_code)
         ->first();
 
-         $getOrMasts = DB::table("$db.dbo.tOrMast")
+         $getOrMasts = DB::connection($request->br_code)
+            ->table('tOrMast')
             ->selectRaw('CAST(tOrMast.ordate as DATE) as ordate,RTRIM(tOrMast.refnumber) as refnumber,tOrMast.uniqueid,RTRIM(tOrMast.ornumber) as ornumber,RTRIM(tOrMast.orsource) as orsource,tOrDetail.debit,tOrDetail.credit')
-            ->leftJoin("$db.dbo.tOrDetail",'tOrMast.uniqueid','=','tOrDetail.headuid')
+            ->leftJoin("tOrDetail",'tOrMast.uniqueid','=','tOrDetail.headuid')
             ->where('tOrDetail.glcode','503 380')
             ->where('tOrMast.OrNumber','!=','')
             ->where(DB::raw('COALESCE(tOrMast.Cancelled,0)'),0)
@@ -43,7 +40,8 @@ class ScheduleSalesDiscountScController extends Controller
                 foreach ($getOrMasts as $data) {
 
 
-                    $getIOMaster = DB::table("$db.dbo.tIOMaster")
+                    $getIOMaster = DB::connection($request->br_code)
+                    ->table('tIOMaster')
                     ->selectRaw('DFirstName,DLastName,IOFee,OSCAID,SCDiscount')
                     ->where("OrNumber", "like", "%".$data->ornumber."%")
                     ->whereNotNull('OSCAID')
@@ -76,18 +74,15 @@ class ScheduleSalesDiscountScController extends Controller
         if ($request->br_code == '001') {
             return response()->json(['message'=>'No IARS database for Head Office'], 400);
         }
-         if ($request->br_code == '018') {
-            $db = "IARS";
-        } else {
-            $db = "IARS_" . $request->br_code;
-        }
+
          $getBranchData = LBBranch::select('BrLoc','Add1','wtTin')
         ->where('BrCode',$request->br_code)
         ->first();
 
-         $getOrMasts = DB::table("$db.dbo.tOrMast")
+         $getOrMasts = DB::connection($request->br_code)
+             ->table('tOrMast')
             ->selectRaw('CAST(tOrMast.ordate as DATE) as ordate,RTRIM(tOrMast.refnumber) as refnumber,tOrMast.uniqueid,RTRIM(tOrMast.ornumber) as ornumber,RTRIM(tOrMast.orsource) as orsource,tOrDetail.debit,tOrDetail.credit')
-            ->leftJoin("$db.dbo.tOrDetail",'tOrMast.uniqueid','=','tOrDetail.headuid')
+            ->leftJoin("tOrDetail",'tOrMast.uniqueid','=','tOrDetail.headuid')
             ->where('tOrDetail.glcode','503 380')
             ->where('tOrMast.OrNumber','!=','')
             ->where(DB::raw('COALESCE(tOrMast.Cancelled,0)'),0)
@@ -98,7 +93,8 @@ class ScheduleSalesDiscountScController extends Controller
 
             if (count($getOrMasts) > 0 ) {
                 foreach ($getOrMasts as $data) {
-                    $getIOMaster = DB::table("$db.dbo.tIOMaster")
+                    $getIOMaster = DB::connection($request->br_code)
+                    ->table('tIOMaster')
                     ->selectRaw('DFirstName,DLastName,IOFee,OSCAID,SCDiscount')
                     ->where("OrNumber", "like", "%".$data->ornumber."%")
                     ->whereNotNull('OSCAID')

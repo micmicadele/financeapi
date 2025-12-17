@@ -25,11 +25,7 @@ class ReconciliationListingCtrl extends Controller
         if ($request->br_code == '001') {
             return response()->json(['message' => 'No IARS database for Head Office'], 400);
         }
-        if ($request->br_code == '018') {
-            $db = "IARS";
-        } else {
-            $db = "IARS_" . $request->br_code;
-        }
+
         ///Checking for Posted
         $getPosted = Reconciliation::select('Posted')
             ->where('brcode', $request->br_code)
@@ -65,7 +61,7 @@ class ReconciliationListingCtrl extends Controller
             $TIN = !$getBranchData ? "" : $getBranchData->wtTin;
             $Address = !$getBranchData ? "" : $getBranchData->Add1;
 
-            $getAllReconciliation = Reconciliation::selectRaw('orsource,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted,uid')
+            $getAllReconciliation = Reconciliation::selectRaw('orsource,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted,uid,COALESCE(isDeleted,0) as isDeleted,tax_month')
                 ->where('brcode', $request->br_code)
                 ->where('tax_month', $date->end_period)
                 ->where(DB::raw('COALESCE(isDeleted,0)'), 0)
@@ -74,71 +70,60 @@ class ReconciliationListingCtrl extends Controller
                 ->get();
             $arrayRecon = [];
             if (count($getAllReconciliation) > 0) {
-                foreach ($getAllReconciliation as $allData) {
-                    $array = [
-                        "orsource" => $allData->orsource,
-                        "ordate" => $allData->ordate,
-                        "ornumber" => $allData->ornumber,
-                        "refdoc" => $allData->refdoc,
-                        "tax_month" => $date->end_period,
-                        "seq_no" => $allData->seq_no,
-                        "tin" => $allData->tin,
-                        "registered_name" => $allData->registered_name,
-                        "last_name" => $allData->last_name,
-                        "first_name" => $allData->first_name,
-                        "middle_name" => $allData->middle_name,
-                        "address1" => $allData->address1,
-                        "address2" => $allData->address2,
-                        "gross_sales" => $allData->gross_sales,
-                        "exempt_sales" => $allData->exempt_sales,
-                        "zero_rated_sales" => $allData->zero_rated_sales,
-                        "taxable_sales" => $allData->taxable_sales,
-                        "outputamt" => $allData->outputamt,
-                        "gtaxablesales" => $allData->gtaxablesales,
-                        "rem" => $allData->posted == 1 ? "posted" : "list",
-                        "uid" => $allData->uid,
-                        "isNew" => false,
-                        "isDeleted" => 0,
-                    ];
 
-                array_push($arrayRecon,$array);
-            }
-            $ctr = $seq;
-        }else{
-            $getOrMasts = DB::table("$db.dbo.tOrMast")
-            ->selectRaw('UniqueId as uid,OrSource,OrDate,OrNumber,RecAddress,RefDocName,RecFromName')
-            ->where('brcode', $request->br_code)
-            ->where('OrNumber','!=','')
-            ->where('Cancelled',0)
-            ->whereBetween(DB::raw('CAST(OrDate as Date)'),[$date->start_period,$date->end_period])
-            ->orderby('RecFromName')
-            ->orderby('OrNumber')
-            // ->limit(100)
-            ->get();
+                foreach ($getAllReconciliation as &$allData) {
 
-            if (count($getOrMasts) == 0) {
-            return response()->json(['message' => 'No Data Found','tableData'=>[], 'success' => false,]);
-            }
-            $getOrMasts = $getOrMasts->map(function ($row) {
-            foreach ($row as $key => $value) {
-                if (is_string($value))
-                {
-                $row->$key = trim($value);
+                    $allData->rem = $allData->posted == 1 ? "posted" : "list";
+                    $allData->isNew = false;
+                    // $allData->seq_no  = [
+                    //
+                    //     "rem" => $allData->posted == 1 ? "posted" : "list",
+                    //     "isNew" => false,
+                    //
+                    // ];
+
+
                 }
-            }
-                return $row;
-            });
-            if (count($getOrMasts)> 0) {
-                foreach ($getOrMasts as $orData) {
-                $getSumCredit = DB::table("$db.dbo.tOrDetail")
-                ->selectRaw('SUM(Credit) as gross_sales')
-                ->where('headuid',$orData->UniqueId)
-                ->where('OrNumber',$orData->OrNumber)
-                ->first();
+                $ctr = $seq;
+                return response()->json(['tableData' => $getAllReconciliation, 'message' => 'Extraction Success!']);
+            } else {
+
+                $getOrMasts =  DB::connection($request->br_code)
+                    ->table('tOrMast')
+                    ->selectRaw('UniqueId as uid,OrSource,OrDate,OrNumber,RecAddress,RefDocName,RecFromName')
+                    ->where('brcode', $request->br_code)
+                    ->where('OrNumber', '!=', '')
+                    ->where('Cancelled', 0)
+                    ->whereBetween(DB::raw('CAST(OrDate as Date)'), [$date->start_period, $date->end_period])
+                    ->orderby('RecFromName')
+                    ->orderby('OrNumber')
+                    // ->limit(100)
+                    ->get();
+
+                if (count($getOrMasts) == 0) {
+                    return response()->json(['message' => 'No Data Found', 'tableData' => [], 'success' => false,]);
+                }
+                $getOrMasts = $getOrMasts->map(function ($row) {
+                    foreach ($row as $key => $value) {
+                        if (is_string($value)) {
+                            $row->$key = trim($value);
+                        }
+                    }
+                    return $row;
+                });
+
+                    foreach ($getOrMasts as $orData) {
+                        $getSumCredit = DB::connection($request->br_code)
+                            ->table('tOrDetail')
+                            ->selectRaw('SUM(Credit) as gross_sales')
+                            ->where('headuid', $orData->UniqueId)
+                            ->where('OrNumber', $orData->OrNumber)
+                            ->first();
 
                         $gross_sales = !$getSumCredit ? 0 : $getSumCredit->gross_sales;
                         $ctr++;
-                        $getSumDebit = DB::table("$db.dbo.tOrDetail")
+                        $getSumDebit = DB::connection($request->br_code)
+                            ->table('tOrDetail')
                             ->selectRaw('SUM(Debit) as exempt_sales')
                             ->where('headuid', $orData->UniqueId)
                             ->where('OrNumber', $orData->OrNumber)
@@ -193,19 +178,16 @@ class ReconciliationListingCtrl extends Controller
                             ];
                         }
 
-                // Reconciliation::create($array);
-                $array["rem"] = "add";
-                array_push($arrayRecon,$array);
-                }
-            }
-            if (count($arrayRecon) == 0) {
-                return response()->json(['message' => 'No Data Found', 'success' => false,'tableData'=>[]]);
+                        // Reconciliation::create($array);
+                        $array["rem"] = "add";
+                        array_push($arrayRecon, $array);
+                    }
+
+
             }
 
-        }
-          return response()->json(['tableData'=>$arrayRecon,'message'=>'Extraction Success!']);
-        DB::connection('tfinance')->commit();
-        }  catch (QueryException $e) {
+
+        } catch (QueryException $e) {
             return response()->json([
                 'success' => false,
                 'error' => $e->getMessage(),
@@ -260,13 +242,10 @@ class ReconciliationListingCtrl extends Controller
         if ($brCode == '001') {
             return response()->json(['message' => 'No IARS database for Head Office'], 400);
         }
-        if ($brCode == '018') {
-            $db = "IARS";
-        } else {
-            $db = "IARS_" . $brCode;
-        }
 
-        $getOrMasts = DB::table("$db.dbo.tOrMast")
+
+        $getOrMasts = DB::connection($request->br_code)
+            ->table('tOrMast')
             ->selectRaw('OrNumber')
             ->where('brcode', $brCode)
             ->where('OrNumber', '<>', '')
@@ -294,11 +273,7 @@ class ReconciliationListingCtrl extends Controller
         if ($request->br_Code == '001') {
             return response()->json(['message' => 'No IARS database for Head Office'], 400);
         }
-        if ($request->br_Code == '018') {
-            $db = "IARS";
-        } else {
-            $db = "IARS_" . $request->br_Code;
-        }
+
 
         $OrData = $this->getOrMastQuery($request, $db);
 
@@ -350,23 +325,26 @@ class ReconciliationListingCtrl extends Controller
     }
 
 
-    public function getOrMastQuery($request, $db)
+    public function getOrMastQuery($request, )
     {
-        $getOrData = DB::table("$db.dbo.tOrMast")
+        $getOrData = DB::connection($request->br_code)
+            ->table('tOrMast')
             ->selectRaw('RTRIM(UniqueId) as uid,RTRIM(OrSource) as OrSource,CAST(OrDate as Date) as OrDate,RTRIM(OrNumber) as OrNumber,RTRIM(RecAddress) as RecAddress,RTRIM(RefDocName) as RefDocName,RTRIM(RecFromName) as RecFromName')
             ->where('BrCode', $request->br_Code)
             ->where('Cancelled', 0)
             ->where('OrNumber', $request->OrNumber)
             ->first();
 
-        $getSumDebit = DB::table("$db.dbo.tOrDetail")
+        $getSumDebit = DB::connection($request->br_code)
+            ->table('tOrDetail')
             ->selectRaw('SUM(Debit) as exempt_sales')
             ->where('headuid', $getOrData->uid)
             ->where('OrNumber', $getOrData->OrNumber)
             ->whereIN('GLCode', ['503 380', '400 300-02'])
             ->first();
         $exempt_sales = !$getSumDebit ? 0 : $getSumDebit->exempt_sales;
-        $getSumCredit = DB::table("$db.dbo.tOrDetail")
+        $getSumCredit = DB::connection($request->br_code)
+            ->table('tOrDetail')
             ->selectRaw('SUM(Credit) as gross_sales')
             ->where('headuid',  $getOrData->uid)
             ->where('OrNumber',  $getOrData->OrNumber)
@@ -390,7 +368,7 @@ class ReconciliationListingCtrl extends Controller
             ->where(DB::raw('COALESCE(isDeleted,0)'), 0)
             // ->limit(100)
             ->get();
-
+        return $reconData;
         $branch = LBBranch::where('BrCode', $brcode)->first();
         $header = [
             'branch_name' => !$branch ? '' : $branch->BusName,
