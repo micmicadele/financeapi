@@ -101,39 +101,40 @@ class ReconciliationListingCtrl extends Controller
                         "isDeleted" => 0,
                     ];
 
-                    array_push($arrayRecon, $array);
-                }
-                $ctr = $seq;
-            } else {
-                $getOrMasts = DB::table("$db.dbo.tOrMast")
-                    ->selectRaw('UniqueId as uid,OrSource,OrDate,OrNumber,RecAddress,RefDocName,RecFromName')
-                    ->where('brcode', $request->br_code)
-                    ->where('OrNumber', '<>', '')
-                    ->where('Cancelled', 0)
-                    ->whereBetween(DB::raw('CAST(OrDate as Date)'), [$date->start_period, $date->end_period])
-                    ->orderby('RecFromName')
-                    ->orderby('OrNumber')
-                    // ->limit(100)
-                    ->get();
+                array_push($arrayRecon,$array);
+            }
+            $ctr = $seq;
+        }else{
+            $getOrMasts = DB::table("$db.dbo.tOrMast")
+            ->selectRaw('UniqueId as uid,OrSource,OrDate,OrNumber,RecAddress,RefDocName,RecFromName')
+            ->where('brcode', $request->br_code)
+            ->where('OrNumber','!=','')
+            ->where('Cancelled',0)
+            ->whereBetween(DB::raw('CAST(OrDate as Date)'),[$date->start_period,$date->end_period])
+            ->orderby('RecFromName')
+            ->orderby('OrNumber')
+            // ->limit(100)
+            ->get();
 
-                if (count($getOrMasts) <= 0) {
-                    return response()->json(['message' => 'No Data Found', 'tableData' => [], 'success' => false,]);
+            if (count($getOrMasts) == 0) {
+            return response()->json(['message' => 'No Data Found','tableData'=>[], 'success' => false,]);
+            }
+            $getOrMasts = $getOrMasts->map(function ($row) {
+            foreach ($row as $key => $value) {
+                if (is_string($value))
+                {
+                $row->$key = trim($value);
                 }
-                $getOrMasts = $getOrMasts->map(function ($row) {
-                    foreach ($row as $key => $value) {
-                        if (is_string($value)) {
-                            $row->$key = trim($value);
-                        }
-                    }
-                    return $row;
-                });
-                if (count($getOrMasts) > 0) {
-                    foreach ($getOrMasts as $orData) {
-                        $getSumCredit = DB::table("$db.dbo.tOrDetail")
-                            ->selectRaw('SUM(Credit) as gross_sales')
-                            ->where('headuid', $orData->UniqueId)
-                            ->where('OrNumber', $orData->OrNumber)
-                            ->first();
+            }
+                return $row;
+            });
+            if (count($getOrMasts)> 0) {
+                foreach ($getOrMasts as $orData) {
+                $getSumCredit = DB::table("$db.dbo.tOrDetail")
+                ->selectRaw('SUM(Credit) as gross_sales')
+                ->where('headuid',$orData->UniqueId)
+                ->where('OrNumber',$orData->OrNumber)
+                ->first();
 
                         $gross_sales = !$getSumCredit ? 0 : $getSumCredit->gross_sales;
                         $ctr++;
@@ -192,18 +193,19 @@ class ReconciliationListingCtrl extends Controller
                             ];
                         }
 
-                        // Reconciliation::create($array);
-                        $array["rem"] = "add";
-                        array_push($arrayRecon, $array);
-                    }
-                }
-                if (count($arrayRecon) <= 0) {
-                    return response()->json(['message' => 'No Data Found', 'success' => false, 'tableData' => []]);
+                // Reconciliation::create($array);
+                $array["rem"] = "add";
+                array_push($arrayRecon,$array);
                 }
             }
-            return response()->json(['tableData' => $arrayRecon, 'message' => 'Extraction Success!']);
-            DB::connection('tfinance')->commit();
-        } catch (QueryException $e) {
+            if (count($arrayRecon) == 0) {
+                return response()->json(['message' => 'No Data Found', 'success' => false,'tableData'=>[]]);
+            }
+
+        }
+          return response()->json(['tableData'=>$arrayRecon,'message'=>'Extraction Success!']);
+        DB::connection('tfinance')->commit();
+        }  catch (QueryException $e) {
             return response()->json([
                 'success' => false,
                 'error' => $e->getMessage(),

@@ -9,6 +9,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\Gardens\BudgetCompliance\ReconciliationListing\ReconciliationListingCtrl;
+use App\Http\Controllers\Finance\Gardens\BudgetCompliance\ScheduleSalesDiscountSC\ScheduleSalesDiscountScController;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\Cashflow\MainExtractionCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPositionCtr;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\GeneralLedger;
@@ -160,7 +161,9 @@ Route::group(
     );
    Route::group(['prefix'=>'schedule-sales'],
     function(){
-        // Route::get('extractReconc/{brcode}/{year}/{month}/{amtlimit}', [ReconciliationListingCtrl::class, 'extractReconciliationListing']);
+        Route::post('extractSC', [ScheduleSalesDiscountScController::class, 'extractScheduleSalesDiscountSC']);
+        Route::post('printSC', [ScheduleSalesDiscountScController::class, 'printScheduleSalesDiscountSC']);
+
     }
    );
   }
