@@ -61,7 +61,7 @@ class ReconciliationListingCtrl extends Controller
             $TIN = !$getBranchData ? "" : $getBranchData->wtTin;
             $Address = !$getBranchData ? "" : $getBranchData->Add1;
 
-            $getAllReconciliation = Reconciliation::selectRaw('orsource,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted,uid,COALESCE(isDeleted,0) as isDeleted,tax_month')
+            $getAllReconciliation = Reconciliation::selectRaw('orsource,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted,uid')
                 ->where('brcode', $request->br_code)
                 ->where('tax_month', $date->end_period)
                 ->where(DB::raw('COALESCE(isDeleted,0)'), 0)
@@ -70,22 +70,36 @@ class ReconciliationListingCtrl extends Controller
                 ->get();
             $arrayRecon = [];
             if (count($getAllReconciliation) > 0) {
+                foreach ($getAllReconciliation as $allData) {
+                    $array = [
+                        "orsource" => $allData->orsource,
+                        "ordate" => $allData->ordate,
+                        "ornumber" => $allData->ornumber,
+                        "refdoc" => $allData->refdoc,
+                        "tax_month" => $date->end_period,
+                        "seq_no" => $allData->seq_no,
+                        "tin" => $allData->tin,
+                        "registered_name" => $allData->registered_name,
+                        "last_name" => $allData->last_name,
+                        "first_name" => $allData->first_name,
+                        "middle_name" => $allData->middle_name,
+                        "address1" => $allData->address1,
+                        "address2" => $allData->address2,
+                        "gross_sales" => $allData->gross_sales,
+                        "exempt_sales" => $allData->exempt_sales,
+                        "zero_rated_sales" => $allData->zero_rated_sales,
+                        "taxable_sales" => $allData->taxable_sales,
+                        "outputamt" => $allData->outputamt,
+                        "gtaxablesales" => $allData->gtaxablesales,
+                        "rem" => $allData->posted == 1 ? "posted" : "list",
+                        "uid" => $allData->uid,
+                        "isNew" => false,
+                        "isDeleted" => 0,
+                    ];
 
-                foreach ($getAllReconciliation as &$allData) {
-
-                    $allData->rem = $allData->posted == 1 ? "posted" : "list";
-                    $allData->isNew = false;
-                    // $allData->seq_no  = [
-                    //
-                    //     "rem" => $allData->posted == 1 ? "posted" : "list",
-                    //     "isNew" => false,
-                    //
-                    // ];
-
-
+                    array_push($arrayRecon, $array);
                 }
                 $ctr = $seq;
-                return response()->json(['tableData' => $getAllReconciliation, 'message' => 'Extraction Success!']);
             } else {
 
                 $getOrMasts =  DB::connection($request->br_code)
@@ -185,13 +199,11 @@ class ReconciliationListingCtrl extends Controller
 
 
             }
-
+            return response()->json(['tableData' => $arrayRecon, 'message' => 'Extraction Success!']);
 
         } catch (QueryException $e) {
-            return response()->json([
-                'success' => false,
-                'error' => $e->getMessage(),
-            ]);
+            DB::rollback();
+            return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
         }
     }
 
@@ -226,11 +238,9 @@ class ReconciliationListingCtrl extends Controller
             }
             DB::connection('tfinance')->commit();
             return response()->json(['message' => 'Reconciliation saved successfully',]);
-        } catch (QueryException $e) {
-            return response()->json([
-                'success' => false,
-                'error' => $e->getMessage(),
-            ]);
+        }catch (QueryException $e) {
+            DB::rollback();
+            return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
         }
     }
 
@@ -400,10 +410,8 @@ class ReconciliationListingCtrl extends Controller
             DB::connection('tfinance')->commit();
             return response()->json(['message' => 'Posting Successful']);
         } catch (QueryException $e) {
-            return response()->json([
-                'success' => false,
-                'error' => $e->getMessage(),
-            ]);
+            DB::rollback();
+            return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
         }
     }
 }
