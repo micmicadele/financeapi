@@ -130,7 +130,7 @@ class ReconciliationListingCtrl extends Controller
                         $getSumCredit = DB::connection($request->br_code)
                             ->table('tOrDetail')
                             ->selectRaw('SUM(Credit) as gross_sales')
-                            ->where('headuid', $orData->UniqueId)
+                            ->where('headuid', $orData->uid)
                             ->where('OrNumber', $orData->OrNumber)
                             ->first();
 
@@ -139,7 +139,7 @@ class ReconciliationListingCtrl extends Controller
                         $getSumDebit = DB::connection($request->br_code)
                             ->table('tOrDetail')
                             ->selectRaw('SUM(Debit) as exempt_sales')
-                            ->where('headuid', $orData->UniqueId)
+                            ->where('headuid', $orData->uid)
                             ->where('OrNumber', $orData->OrNumber)
                             ->whereIN('GLCode', ['503 380', '400 300-02'])
                             ->first();
