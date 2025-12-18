@@ -35,7 +35,7 @@ class Reconciliation extends Model
         "gtaxablesales",
         "posted",
         "postwhen",
-        "uid",
+
     ];
     public $timestamps = false;
 }
