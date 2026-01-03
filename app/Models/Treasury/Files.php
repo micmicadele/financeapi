@@ -14,7 +14,7 @@ class Files extends Model
     protected $table = "trea_tbl_files";
     public $primaryKey = "file_id";
     protected $fillable = [
-        'file_id',
+        'reference_id',
         'file_name',
         'file_size',
         'path',
@@ -25,6 +25,6 @@ class Files extends Model
 
     public function deposits()
     {
-        return $this->belongsTo(Deposits::class, 'file_id');
+        return $this->belongsTo(Deposits::class, 'reference_id', 'uid');
     }
 }

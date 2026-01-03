@@ -24,6 +24,6 @@ class Deposits extends Model
 
     public function files()
     {
-        return $this->hasMany(Files::class, 'file_id');
+        return $this->hasMany(Files::class, 'reference_id', 'uid');
     }
 }

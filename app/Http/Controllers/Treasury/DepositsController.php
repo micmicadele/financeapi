@@ -11,6 +11,7 @@ use App\Models\Treasury\DVCheckData;
 use App\Models\Treasury\Files;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -81,31 +82,41 @@ class DepositsController extends Controller
             ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
             ->where('trea_tbl_deposits.uid', '=', $id)
             ->first();
+
+        $files = Files::where('reference_id', $deposit->uid)->get();
+        $deposit->files = $files;
         return $this->resultChecker($deposit);
     }
 
     public function store(Request $request)
     {
-        $validate = Validator::make($request->all(), $this->rules(), $this->message());
 
-        if ($validate->fails()) {
-            return response()->json(['message' => $validate->errors()->first()], 400);
+        try {
+            DB::connection('tfinance')->beginTransaction();
+            $validate = Validator::make($request->all(), $this->rules(), $this->message());
+
+            if ($validate->fails()) {
+                return response()->json(['message' => $validate->errors()->first()], 400);
+            }
+            $deposit = Deposits::create([
+                'brcode' => $request->brcode,
+                'acctcode' => $request->acctcode,
+                'amount' => $request->amount,
+                'collectiondate' => $request->collectiondate,
+                'depositdate' => $request->depositdate,
+                'remarks' => $request->remarks,
+            ]);
+
+            $this->imageUpload($request, $deposit);
+
+            if ($deposit) {
+                DB::connection('tfinance')->commit();
+                return response()->json(['message' => 'New Bank Saved Succesfully']);
+            }
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
-        $deposit = Deposits::create([
-            'brcode' => $request->brcode,
-            'acctcode' => $request->acctcode,
-            'amount' => $request->amount,
-            'collectiondate' => $request->collectiondate,
-            'depositdate' => $request->depositdate,
-            'remarks' => $request->remarks,
-        ]);
-
-        $this->imageUpload($request, $deposit);
-
-        if ($deposit) {
-            return response()->json(['message' => 'New Bank Saved Succesfully']);
-        }
-        return response()->json(['message' => 'Error Saving'], 400);
     }
 
     public function update(Request $request, $id)
@@ -279,11 +290,12 @@ class DepositsController extends Controller
 
                     $path = $file->storeAs('deposit', $uniqueName, 'public');
                     $deposit->files()->create([
-                        'deposit_id' => $deposit->id,
+                        'reference_id' => $deposit->uid,
                         'file_name' => $file->getClientOriginalName(), // original name
                         'file_size' => $file->getSize(),               // in bytes
                         'path' => $path,
-                        'uploaded_by' => $request->uploaded_by
+                        'uploaded_by' => $request->uploaded_by,
+                        'file_type' => $file->getClientMimeType(),
 
                     ]);
                 }
