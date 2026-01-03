@@ -20,6 +20,9 @@ class Deposits extends Model
         'collectiondate',
         'depositdate',
         'remarks',
+        'status',
+        'created_by',
+        'approved_by',
     ];
 
     public function files()

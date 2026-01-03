@@ -83,7 +83,9 @@ class DepositsController extends Controller
             ->where('trea_tbl_deposits.uid', '=', $id)
             ->first();
 
-        $files = Files::where('reference_id', $deposit->uid)->get();
+        $files = Files::where('reference_id', $deposit->uid)
+            ->where('deleted_by', null)
+            ->get();
         $deposit->files = $files;
         return $this->resultChecker($deposit);
     }
@@ -105,6 +107,8 @@ class DepositsController extends Controller
                 'collectiondate' => $request->collectiondate,
                 'depositdate' => $request->depositdate,
                 'remarks' => $request->remarks,
+                'status' => 'Pending',
+                'created_by' => $request->uploaded_by,
             ]);
 
             $this->imageUpload($request, $deposit);
@@ -119,33 +123,41 @@ class DepositsController extends Controller
         }
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request)
     {
+
         set_time_limit(0);
         $validate = Validator::make($request->all(), $this->rules(), $this->message());
 
         if ($validate->fails()) {
             return response()->json(['message' => $validate->errors()->first()], 400);
         }
+        try {
+            DB::connection('tfinance')->beginTransaction();
+            $deposit = Deposits::find($request->id);
+            if ($deposit) {
+                $updated = $deposit->update([
+                    'brcode' => $request->brcode,
+                    'acctcode' => $request->acctcode,
+                    'amount' => $request->amount,
+                    'collectiondate' => $request->collectiondate,
+                    'depositdate' => $request->depositdate,
+                    'remarks' => $request->remarks,
+                ]);
 
-        $deposit = Deposits::find($id);
+                $this->imageUpload($request, $deposit);
 
-        if ($deposit) {
-            $updated = $deposit->update([
-                'brcode' => $request->brcode,
-                'acctcode' => $request->acctcode,
-                'amount' => $request->amount,
-                'collectiondate' => $request->collectiondate,
-                'depositdate' => $request->depositdate,
-                'remarks' => $request->remarks,
-            ]);
-
-            if ($updated) {
-                return response()->json(['message' => 'Bank Deposit Updated Succesfully']);
+                if ($updated) {
+                    DB::connection('tfinance')->commit();
+                    return response()->json(['message' => 'Bank Deposit Updated Succesfully']);
+                }
+                return response()->json(['message' => 'Error Updating'], 400);
             }
-            return response()->json(['message' => 'Error Updating'], 400);
+            return response()->json(['message' => 'Record Not Found'], 400);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
-        return response()->json(['message' => 'Record Not Found'], 400);
     }
 
     public function getBankAccount($id)
@@ -278,24 +290,27 @@ class DepositsController extends Controller
 
             foreach ($docsMeta as $index => $meta) {
 
-                $status = $meta['status'];
+                $status = $meta['status'] ?? '';
                 $fileName = $meta['name'];
-                $file = $uploadedDocs[$index];
+                $file = $uploadedDocs[$index] ?? null;
 
-                if (($status ?? '') == 'new' && isset($uploadedDocs[$index]) && $uploadedDocs[$index]->isValid()) {
+                if ($status == 'new' && $file && $file->isValid()) {
 
                     $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
                     $extension = $file->getClientOriginalExtension();
                     $uniqueName = $originalName . '_' . Str::random(8) . '.' . $extension;
 
                     $path = $file->storeAs('deposit', $uniqueName, 'public');
-                    $deposit->files()->create([
+
+
+                    Files::create([
                         'reference_id' => $deposit->uid,
                         'file_name' => $file->getClientOriginalName(), // original name
                         'file_size' => $file->getSize(),               // in bytes
                         'path' => $path,
                         'uploaded_by' => $request->uploaded_by,
                         'file_type' => $file->getClientMimeType(),
+                        // 'deleted_by' => null,
 
                     ]);
                 }
@@ -310,7 +325,7 @@ class DepositsController extends Controller
                     if (Storage::disk('public')->exists($path)) {
                         Storage::disk('public')->delete($path);
                     }
-                    Files::where('id', $file['id'])->update([
+                    Files::where('file_id', $file['id'])->update([
                         'deleted_by' => $request->uploaded_by
                     ]);
                 }
