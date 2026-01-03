@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Treasury\Files;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -20,4 +21,9 @@ class Deposits extends Model
         'depositdate',
         'remarks',
     ];
+
+    public function files()
+    {
+        return $this->hasMany(Files::class, 'file_id');
+    }
 }
