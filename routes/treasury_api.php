@@ -9,6 +9,7 @@ use App\Http\Controllers\Treasury\CheckController;
 use App\Http\Controllers\Treasury\DepositsController;
 use App\Http\Controllers\Treasury\Libraries\BankController;
 use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
+use App\Http\Controllers\Treasury\NotificationController;
 use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 
@@ -168,5 +169,12 @@ Route::group(
         // printing
         Route::get('/print-dcmemo/id-{dmcm_no}', [MemoEntryCtrl::class, 'printMemo']);
         Route::get('/print-ledger/id-{dmcm_no}/particular-{particular}/empname-{empname}', [MemoEntryCtrl::class, 'printLedger']);
+    }
+);
+Route::group(
+    ['prefix' => 'notification'],
+    function () {
+        Route::post('/request', [NotificationController::class, 'getNotification']);
+        Route::get('/{id}', [NotificationController::class, 'newRequest']);
     }
 );

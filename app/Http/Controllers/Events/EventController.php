@@ -44,6 +44,40 @@ class EventController extends Controller
         }
     }
 
+
+    public function notificationEvent(Request $request)
+    {
+        try {
+            // Get the data sent from the UI
+            $data = $request->all();
+
+            Log::info('Notification event received', $data);
+
+            // Create the event payload
+            $eventData = [
+                'data' => $data,
+                'timestamp' => now()->toISOString(),
+                'event' => 'notification.created'
+            ];
+
+            // Manual Reverb broadcasting using correct WebSocket approach
+            $this->broadcastToReverbWebSocket('notification-channel', 'notification.created', $eventData);
+
+            return response()->json([
+                'message' => 'Notification event broadcasted successfully via Reverb.',
+                'notificationData' => $data
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Broadcasting error: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
+
+            return response()->json([
+                'error' => 'Broadcasting failed: ' . $e->getMessage(),
+                'data' => $data ?? null
+            ], 500);
+        }
+    }
+
     /**
      * Manually broadcast to Reverb using WebSocket simulation
      */
