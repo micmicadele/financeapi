@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Events;
 
-use App\Events\BankEvents;
+
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;

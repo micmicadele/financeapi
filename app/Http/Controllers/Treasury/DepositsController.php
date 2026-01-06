@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bank;
+use App\Models\BankList;
 use App\Models\Deposits;
 use App\Models\Finance\DVBody;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\DVCheckData;
 use App\Models\Treasury\Files;
+use App\Services\Treasury\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +21,11 @@ use Illuminate\Support\Str;
 class DepositsController extends Controller
 {
     //
+
+    public function __construct(
+        protected NotificationService $notificationService
+    ) {}
+
 
     public function resultChecker($result)
     {
@@ -63,13 +70,22 @@ class DepositsController extends Controller
 
     public function getDeposits()
     {
-        // $deposits = Deposits::all();
-        $deposits = Deposits::select('trea_tbl_deposits.*', 'trea_tbl_banks.bankbranch', 'trea_tbl_banks.acctname as bankname')
-            ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
-            // ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
-            ->whereRaw("trea_tbl_deposits.acctcode NOT LIKE '%tokwa%'")
-            // ->join('tDvBody', 'tDvBody.acctname', '=', 'trea_tbl_deposits.acctcode')
+        $deposits = Deposits::query()
+            ->leftJoin('trea_tbl_banks', function ($join) {
+                $join->on('trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
+                    ->on('trea_tbl_banks.brcode', '=', 'trea_tbl_deposits.brcode');
+            })
+            ->where('trea_tbl_deposits.acctcode', 'NOT LIKE', '%tokwa%')
+            ->select(
+                'trea_tbl_deposits.*',
+                'trea_tbl_banks.bankbranch',
+                'trea_tbl_banks.acctname as bankname'
+            )
             ->get();
+
+        if ($deposits->isEmpty()) {
+            return response()->json(['message' => 'No Record Found'], 404);
+        }
 
         return $this->resultChecker($deposits);
     }
@@ -100,6 +116,7 @@ class DepositsController extends Controller
             if ($validate->fails()) {
                 return response()->json(['message' => $validate->errors()->first()], 400);
             }
+
             $deposit = Deposits::create([
                 'brcode' => $request->brcode,
                 'acctcode' => $request->acctcode,
@@ -114,8 +131,18 @@ class DepositsController extends Controller
             $this->imageUpload($request, $deposit);
 
             if ($deposit) {
+
+                $this->notificationService->newRequest(
+                    $request->merge([
+                        'transaction_id' => $deposit->uid,
+                        'notification_type' => 1,
+                        'users' => $request->users,
+                        'uploaded_by' => $request->uploaded_by,
+
+                    ])
+                );
                 DB::connection('tfinance')->commit();
-                return response()->json(['message' => 'New Bank Saved Succesfully']);
+                return response()->json(['deposit' => $deposit, 'message' => 'New Bank Saved Succesfully']);
             }
         } catch (\Exception $e) {
             DB::connection('tfinance')->rollBack();
