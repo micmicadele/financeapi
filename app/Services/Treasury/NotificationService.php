@@ -144,4 +144,32 @@ class NotificationService
         return NotificationUser::where('notification_id', $notificationId)
             ->delete();
     }
+
+
+
+    public function updateNotificationStatus($notifType, $notificationId, $empId)
+    {
+
+
+        $notification = Notification::where('transaction_id', $notificationId)
+            ->where('notification_type', $notifType)
+            ->first();
+
+        if (!$notification) {
+            return;
+        }
+        //change status to approved if all approvers have approved
+        $notification->update([
+            'status' => '1',
+        ]);
+
+
+        NotificationUser::where('notification_id', $notification->id)
+            ->where('user_id', $empId)
+            ->update([
+                'is_read' => '1',
+                'approved_at' => Carbon::now(),
+                'approved' => $empId,
+            ]);
+    }
 }

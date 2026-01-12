@@ -78,7 +78,9 @@ Route::group(
     ['prefix' => '/deposit'],
     function () {
         Route::get('account/{id}', [DepositsController::class, 'getBankAccount']);
+        Route::get('files/{id}', [DepositsController::class, 'getFiles']);
         Route::post('/update', [DepositsController::class, 'update']);
+        Route::post('/approve', [DepositsController::class, 'approveDeposit']);
         Route::post('/', [DepositsController::class, 'store']);
         Route::get('/', [DepositsController::class, 'getDeposits']);
         Route::get('/{id}', [DepositsController::class, 'getDeposit']);
@@ -175,6 +177,9 @@ Route::group(
     ['prefix' => 'notification'],
     function () {
         Route::post('/request', [NotificationController::class, 'getNotification']);
-        Route::get('/{id}', [NotificationController::class, 'newRequest']);
+        Route::get('/{id}', [NotificationController::class, 'getNotifications']);
+        Route::post('/dashboard', [NotificationController::class, 'getNotifDashboard']);
+
+        Route::post('/', [NotificationController::class, 'getNotification']);
     }
 );

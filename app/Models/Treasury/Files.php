@@ -19,8 +19,11 @@ class Files extends Model
         'file_size',
         'path',
         'file_type',
+        'document_type',
         'uploaded_by',
         'deleted_by',
+
+
     ];
 
     public function deposits()

@@ -23,6 +23,7 @@ class Deposits extends Model
         'status',
         'created_by',
         'approved_by',
+        'approved_at',
     ];
 
     public function files()

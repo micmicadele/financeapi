@@ -154,6 +154,7 @@ class DepositsController extends Controller
     {
 
         set_time_limit(0);
+
         $validate = Validator::make($request->all(), $this->rules(), $this->message());
 
         if ($validate->fails()) {
@@ -164,12 +165,13 @@ class DepositsController extends Controller
             $deposit = Deposits::find($request->id);
             if ($deposit) {
                 $updated = $deposit->update([
-                    'brcode' => $request->brcode,
-                    'acctcode' => $request->acctcode,
                     'amount' => $request->amount,
-                    'collectiondate' => $request->collectiondate,
-                    'depositdate' => $request->depositdate,
-                    'remarks' => $request->remarks,
+
+                    // 'collectiondate' => $request->collectiondate,
+                    // 'depositdate' => $request->depositdate,
+                    // 'remarks' => $request->remarks,
+                    // 'brcode' => $request->brcode,
+                    // 'acctcode' => $request->acctcode,
                 ]);
 
                 $this->imageUpload($request, $deposit);
@@ -273,18 +275,30 @@ class DepositsController extends Controller
                 ->where('tDVBody.brcode', '=', $brcode)
                 ->sum('tDvChkData.checkamount');
 
+
+            // Get deposits summary if needed date
+            // $deposits = Deposits::where('acctcode', trim($bank->acctcode))
+            //     ->selectRaw('
+            //         SUM(CASE WHEN CAST(collectiondate AS DATE) = ? THEN amount ELSE 0 END) as sum_with_date,
+            //         SUM(amount) as total_sum
+            //     ', [$currentDate])
+            //     ->where('status', 'Approved')
+            //     ->first();
+
             $deposits = Deposits::where('acctcode', trim($bank->acctcode))
                 ->selectRaw('
-                    SUM(CASE WHEN CAST(collectiondate AS DATE) = ? THEN amount ELSE 0 END) as sum_with_date,
                     SUM(amount) as total_sum
-                ', [$currentDate])
+                ')
+                ->where('status', 'Approved')
                 ->first();
+
+
 
 
             $bankBanalnce =  ((float) $deposits->total_sum + (float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal;
 
             $array[] = [
-                "Daily" => $deposits->sum_with_date,
+                "Daily" => $deposits->total_sum,
                 // "BankBalance" => $deposits->total_sum,
                 "AcctCode" => $bank->acctcode,
                 'brcode' => $bank->brcode,
@@ -335,6 +349,7 @@ class DepositsController extends Controller
                         'file_name' => $file->getClientOriginalName(), // original name
                         'file_size' => $file->getSize(),               // in bytes
                         'path' => $path,
+                        'document_type' => 'deposit',
                         'uploaded_by' => $request->uploaded_by,
                         'file_type' => $file->getClientMimeType(),
                         // 'deleted_by' => null,
@@ -360,5 +375,37 @@ class DepositsController extends Controller
         } catch (\Exception $e) {
             throw $e;
         }
+    }
+
+    public function approveDeposit(Request $request)
+    {
+        //
+        try {
+            DB::connection('tfinance')->beginTransaction();
+            $notifType = 1; //deposit approval
+            Deposits::where('uid', $request->id)
+                ->update([
+                    'status' => 'Approved',
+                    'approved_by' => $request->approved_by,
+                    'approved_at' => Carbon::now(),
+                ]);
+
+            $this->notificationService->updateNotificationStatus($notifType, $request->id, $request->approved_by);
+
+            DB::connection('tfinance')->commit();
+            return response()->json(["message" => "Deposit Approved Successfully"]);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(["message" => "Transaction Error: " . $e->getMessage()], 500);
+        }
+    }
+
+    public function getFiles($id)
+    {
+        $files = Files::where('reference_id', $id)
+            ->where('deleted_by', null)
+            ->where('document_type', 'deposit')
+            ->get();
+        return $this->resultChecker($files);
     }
 }
