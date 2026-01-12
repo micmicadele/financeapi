@@ -209,7 +209,7 @@ class ReconciliationListingCtrl extends Controller
         $getOrMasts = DB::connection($brCode)
             ->table('tOrMast')
             ->selectRaw('RTRIM(OrNumber) as OrNumber')
-            ->where('brcode', $brCode)
+            ->where('BrCode', $brCode)
             ->where('OrNumber', '<>', '')
             ->where('Cancelled', 0)
             ->whereBetween(DB::raw('CAST(OrDate as Date)'), [$date->start_period, $date->end_period])
@@ -267,7 +267,7 @@ class ReconciliationListingCtrl extends Controller
                 "taxable_sales" =>  $OrData->taxable_sales,
                 "outputamt" => number_format($OrData->outputamt, 2),
                 "gtaxablesales" => number_format($OrData->gtaxablesales, 2),
-                "uid" =>  $OrData->uid,
+                "uid" =>  '',
                 "isNew" => false,
                 "isDeleted" => 0
             ];
@@ -285,7 +285,7 @@ class ReconciliationListingCtrl extends Controller
         $getOrData = DB::connection($request->br_code)
             ->table('tOrMast')
             ->selectRaw('RTRIM(UniqueId) as uid,RTRIM(OrSource) as OrSource,CAST(OrDate as Date) as OrDate,RTRIM(OrNumber) as OrNumber,RTRIM(RecAddress) as RecAddress,RTRIM(RefDocName) as RefDocName,RTRIM(RecFromName) as RecFromName')
-            ->where('BrCode', $request->br_Code)
+            ->where('BrCode', $request->br_code)
             ->where('Cancelled', 0)
             ->where('OrNumber', $request->OrNumber)
             ->first();
@@ -361,4 +361,6 @@ class ReconciliationListingCtrl extends Controller
             return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
         }
     }
+
+
 }
