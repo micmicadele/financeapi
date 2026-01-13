@@ -48,6 +48,8 @@ class NotificationController extends Controller
 
     public function getNotifDashboard(Request $request)
     {
+
+
         $notifications = Notification::select(
             'trea_tbl_notification.transaction_id',
             'trea_tbl_notification.notification_type',

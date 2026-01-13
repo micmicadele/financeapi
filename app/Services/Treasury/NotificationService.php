@@ -35,7 +35,7 @@ class NotificationService
                 $this->removeApprover($notification->id);
                 foreach ($approvers as $index => $id) {
                     //if theres a new approver set add it
-                    $this->storeApprover($notification->id, $id, $index + 1);
+                    $this->storeApprover($notification->id, $id, $index + 1, $request->uploaded_by);
                 }
                 DB::connection('tfinance')->commit();
 
@@ -123,7 +123,7 @@ class NotificationService
 
 
 
-    public function storeApprover($notificationId, $id, $ordinal = 1)
+    public function storeApprover($notificationId, $id, $ordinal = 1, $uploadedBy = null)
     {
 
         $notification_user = NotificationUser::where('notification_id', $notificationId)
@@ -135,6 +135,7 @@ class NotificationService
                 'user_id' => $id,
                 'is_read' => '0', //false
                 'ordinal' => $ordinal,
+                'created_by' => $uploadedBy,
             ]);
         }
     }

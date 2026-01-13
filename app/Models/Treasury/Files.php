@@ -13,6 +13,8 @@ class Files extends Model
     protected $connection = "tfinance";
     protected $table = "trea_tbl_files";
     public $primaryKey = "file_id";
+    public $timestamps = false;
+
     protected $fillable = [
         'reference_id',
         'file_name',
