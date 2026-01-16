@@ -100,6 +100,7 @@ Route::group(
         Route::get('/transfered/{id}/{brcode}', [CheckController::class, 'transferCheck']);
         Route::get('/disbursement/{id}/{brcode}', [CheckController::class, 'getDisbursements']);
         Route::get('/account/{id}/{brcode}', [CheckController::class, 'getChecks']);
+        Route::get('/released/{id}/{brcode}', [CheckController::class, 'getForReleasedChecks']);
         Route::get('/sum/disbursement/{id}', [CheckController::class, 'getDisbursementSum']);
 
         Route::put('/{id}/{checkStatus}', [CheckController::class, 'updateCheck']);
@@ -107,6 +108,7 @@ Route::group(
         Route::post('/receipt', [CheckController::class, 'getFundReceipts']);
         Route::post('/receiver', [CheckController::class, 'getCheckReceiver']);
         Route::post('/transfer', [CheckController::class, 'getTransferChecks']);
+        Route::post('/forrelease', [CheckController::class, 'updateForReleasedCheck']);
         Route::post('/storetransfer', [CheckController::class, 'storeFundTransfer']);
         Route::get('/{id}', [CheckController::class, 'getCheck']);
 

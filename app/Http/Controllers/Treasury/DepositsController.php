@@ -237,8 +237,20 @@ class DepositsController extends Controller
                 ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
                 ->where('tDvChkData.checkstatus', '=', 1)
                 ->where('tDvChkData.brcode', '=', $brcode)
+                ->where('tDvChkData.isScheduled', '=', 'true')
                 // ->where('tDvBody.debit', '>', 0)
 
+                ->orderBy('tDvChkData.uid', 'DESC')
+                ->sum('tDvChkData.checkamount');
+
+            $forRealeaseTotal = DVCheckData::join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode);
+            })
+                ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
+                ->where('tDvChkData.checkstatus', '=', 1)
+                ->where('tDvChkData.brcode', '=', $brcode)
+                ->whereNull('tDvChkData.isScheduled')
                 ->orderBy('tDvChkData.uid', 'DESC')
                 ->sum('tDvChkData.checkamount');
 
@@ -286,16 +298,14 @@ class DepositsController extends Controller
             //     ->first();
 
             $deposits = Deposits::where('acctcode', trim($bank->acctcode))
-                ->selectRaw('
-                    SUM(amount) as total_sum
-                ')
                 ->where('status', 'Approved')
+                ->selectRaw('SUM(CAST(amount AS DECIMAL(15,2))) as total_sum')
                 ->first();
 
 
 
 
-            $bankBanalnce =  ((float) $deposits->total_sum + (float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal;
+            $bankBanalnce =  ($deposits->total_sum  ? (float) $deposits->total_sum : 0) + (float) $bank->BegBal + (float) $intransitFundsReceiver - (float) $dvTotal;
 
             $array[] = [
                 "Daily" => $deposits->total_sum,
@@ -307,6 +317,7 @@ class DepositsController extends Controller
                 'BankName' => $bank->BankName,
                 'TotalDV' => $dvTotal,
                 'TotalReleasedCheck' => $releasedTotal,
+                'TotalForReleaseCheck' => $forRealeaseTotal,
                 'TotalIntransitFunds' => $intransitFunds,
                 'TotalIntransitReceivedFunds' => $intransitFundsReceiver,
                 'BankBalance' => $bankBanalnce,
