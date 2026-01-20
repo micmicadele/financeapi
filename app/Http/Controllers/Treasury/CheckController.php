@@ -136,6 +136,7 @@ class CheckController extends Controller
             ->where('tDvChkData.accountnumber', '=', $id)
             ->where('tDvChkData.checkstatus', '=', 1)
             ->where('tDvChkData.brcode', '=', $brcode)
+            ->whereNull('tDvChkData.isScheduled')
             ->orderBy('tDvChkData.uid', 'DESC')
             ->get();
 
@@ -145,7 +146,7 @@ class CheckController extends Controller
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
-    public function getForReleasedChecks($id, $brcode)
+    public function getReleasedChecks($id, $brcode)
     {
         $check = DVCheckData::select(
             'tDvChkData.accountnumber',
@@ -164,7 +165,7 @@ class CheckController extends Controller
             ->where('tDvChkData.accountnumber', '=', $id)
             ->where('tDvChkData.checkstatus', '=', 1)
             ->where('tDvChkData.brcode', '=', $brcode)
-            ->where('tDvChkData.isReleased', '=', 'true')
+            ->where('tDvChkData.isScheduled', '=', 'true')
             ->orderBy('tDvChkData.uid', 'DESC')
             ->get();
 
