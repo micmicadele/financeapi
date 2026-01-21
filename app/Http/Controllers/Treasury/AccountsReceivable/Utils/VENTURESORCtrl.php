@@ -184,7 +184,7 @@ referenceno, rtrim(payee) as payee, rtrim(checknumber) as checknumber, checkdate
 
             OREditRequests::where('OrNumber', $request->ornumber)
                 ->where('BrCode', $request->brcode)
-                ->where('id',  $request->id)
+                ->where('id', $request->id)
                 ->where('Type', 'cancel')
                 ->where('Status', 0)
                 ->update(
@@ -339,7 +339,10 @@ referenceno, rtrim(payee) as payee, rtrim(checknumber) as checknumber, checkdate
                 ->table('tOrMast')
                 ->where('tOrMast.ornumber', $request->ornumber)
                 ->where('tOrMast.POSTED', 0)
-                ->where('tOrMast.cancelled', 0)
+                ->where(function ($query) {
+                    $query->where('tOrMast.cancelled', 0)
+                        ->orWhereNull('tOrMast.cancelled');
+                })
                 ->update([
                     'ornumber' => $request->ornumber,
                     'ordate' => $request->ordate,
