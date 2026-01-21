@@ -16,6 +16,7 @@ class Reconciliation extends Model
     protected $fillable =
     [
         "orsource",
+        "ornumber",
         "brcode",
         "ordate",
         "refdoc",

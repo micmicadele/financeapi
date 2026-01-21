@@ -143,7 +143,7 @@ return [
             'url' => env('DATABASE_URL'),
             'host' => env('PRODUCTION_MODE') ? '192.168.18.2' : env('DEV_HOST'),
             'port' => env('DB_PORT', '1433'),
-            'database' => 'IARS',
+            'database' => 'IARS_018',
             'username' => env('DB_USERNAME', 'forge'),
             'password' => env('DB_PASSWORD', ''),
             'charset' => 'utf8',
