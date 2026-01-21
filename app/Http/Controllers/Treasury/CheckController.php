@@ -136,6 +136,7 @@ class CheckController extends Controller
             ->where('tDvChkData.accountnumber', '=', $id)
             ->where('tDvChkData.checkstatus', '=', 1)
             ->where('tDvChkData.brcode', '=', $brcode)
+            ->whereNull('tDvChkData.isScheduled')
             ->orderBy('tDvChkData.uid', 'DESC')
             ->get();
 
@@ -145,6 +146,34 @@ class CheckController extends Controller
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
+    public function getReleasedChecks($id, $brcode)
+    {
+        $check = DVCheckData::select(
+            'tDvChkData.accountnumber',
+            'tDvChkData.checkstatus',
+            'tDvChkData.checkdate',
+            'tDvChkData.checkamount',
+            'tDvChkData.dvnumber',
+            'tDvChkData.checknumber',
+            'tDvHead.particulars',
+            'tDvHead.brcode',
+        )
+            ->join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode);
+            })
+            ->where('tDvChkData.accountnumber', '=', $id)
+            ->where('tDvChkData.checkstatus', '=', 1)
+            ->where('tDvChkData.brcode', '=', $brcode)
+            ->where('tDvChkData.isScheduled', '=', 'true')
+            ->orderBy('tDvChkData.uid', 'DESC')
+            ->get();
+
+        if ($check) {
+            return response()->json($check);
+        }
+        return response()->json(['message' => 'No Record Found'], 400);
+    }
     public function getDisbursements($id, $brcode)
     {
         set_time_limit(0);
@@ -408,6 +437,22 @@ class CheckController extends Controller
             if ($updated) {
                 return response()->json(['message' => 'Update Success', 'check' => $check]);
             }
+            return response()->json(['message' => 'No Record Found'], 400);
+        }
+        return response()->json(['message' => 'No Record Found'], 400);
+    }
+    public function updateForReleasedCheck(Request $request)
+    {
+        $check = DVCheckData::where('checknumber', '=', $request->checknumber)
+            ->where('brcode', '=', $request->brcode)
+            ->first();
+        if ($check) {
+            $updated = $check->update(['isScheduled' => 'true']);
+
+            if ($updated) {
+                return response()->json(['message' => 'Update Success']);
+            }
+
             return response()->json(['message' => 'No Record Found'], 400);
         }
         return response()->json(['message' => 'No Record Found'], 400);
