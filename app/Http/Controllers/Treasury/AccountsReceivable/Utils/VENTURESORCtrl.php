@@ -339,10 +339,7 @@ referenceno, rtrim(payee) as payee, rtrim(checknumber) as checknumber, checkdate
                 ->table('tOrMast')
                 ->where('tOrMast.ornumber', $request->ornumber)
                 ->where('tOrMast.POSTED', 0)
-                ->where(function ($query) {
-                    $query->where('tOrMast.cancelled', 0)
-                        ->orWhereNull('tOrMast.cancelled');
-                })
+                ->whereRaw('COALESCE(tOrMast.cancelled, 0) = 0')
                 ->update([
                     'ornumber' => $request->ornumber,
                     'ordate' => $request->ordate,
