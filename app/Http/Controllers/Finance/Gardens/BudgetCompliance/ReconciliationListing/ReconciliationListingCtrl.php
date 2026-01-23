@@ -341,7 +341,7 @@ class ReconciliationListingCtrl extends Controller
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.BudgetCompliance.Reconciliation',
             ['header' => $header, 'body' => $reconData, 'footer' => $footer]
-        )->setPaper('letter', 'portrait');
+        )->setPaper('letter', 'landscape');
         return $pdf->stream('reconciliation' . $date->end_period . ".pdf");
     }
 

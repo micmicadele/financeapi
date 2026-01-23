@@ -59,7 +59,7 @@
                 $totalExempt += $data['exempt_sales'];
                 $totalZeroRated += $data['zero_rated_sales'];
             @endphp
-            @if($rowcounter >= 38)
+            @if($rowcounter >= 28)
             <tr>
                 <td colspan="8">
                     <div style="page-break-after: always;"></div>
@@ -76,23 +76,32 @@
                      <td width='15mm' height='16' style='text-align: center;'>
                           {{ $data['tin'] }}
                      </td>
-                     <td width='50mm' height='16' style='text-align: left;'>
+                     <td width='70mm' height='16' style='text-align: left;'>
                           {{ $data['registered_name'] }}
                      </td>
-                     <td width='25mm' height='16' style='text-align: left;'>
+                     <td width='20mm' height='16' style='text-align: left;'>
                           {{ $data['customer_name'] }}
                      </td>
-                     <td width='25mm' height='16' style='text-align: left;'>
+                     <td width='20mm' height='16' style='text-align: left;'>
                           {{ $data['address'] }}
                      </td>
-                      <td width='21mm' height='16' style='text-align: right;'>
+                      <td width='20mm' height='16' style='text-align: right;'>
                           {{ number_format($data['gross_sales'],2) }}
                      </td>
-                      <td width='21mm' height='16' style='text-align: right;'>
+                      <td width='20mm' height='16' style='text-align: right;'>
                           {{ number_format($data['exempt_sales'],2) }}
                      </td>
-                      <td width='21mm' height='16' style='text-align: right;'>
+                      <td width='20mm' height='16' style='text-align: right;'>
                           {{ number_format($data['zero_rated_sales'],2) }}
+                     </td>
+                     <td width='20mm' height='16' style='text-align: right;'>
+                          {{ number_format($data['taxable_sales'],2) }}
+                     </td>
+                     <td width='20mm' height='16' style='text-align: right;'>
+                          {{ number_format($data['outputamt'],2) }}
+                     </td>
+                     <td width='21mm' height='16' style='text-align: right;'>
+                          {{ number_format($data['gtaxablesales'],2) }}
                      </td>
                 </tr>
                  @if ($totalRows == $allCounter)
@@ -105,7 +114,7 @@
                                 <hr />
                             </td>
                         </tr>
-                        @if ($rowcounter >= 38)
+                        @if ($rowcounter >= 28)
                             <tr>
                                 <td colspan="8">
                                     <div style="page-break-after: always; "></div>
@@ -123,7 +132,7 @@
                             <td width='21mm' align="right">{{ number_format($totalZeroRated,2) }}</td>
                         </tr>
                 @endif
-            @if ($rowcounter >= 38)
+            @if ($rowcounter >= 28)
                         <tr>
                             <td colspan="8">
                                 <div style="page-break-after: always; "></div>
