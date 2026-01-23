@@ -4,17 +4,28 @@ namespace App\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bank;
+use App\Models\BankList;
 use App\Models\Deposits;
 use App\Models\Finance\DVBody;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\DVCheckData;
+use App\Models\Treasury\Files;
+use App\Services\Treasury\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class DepositsController extends Controller
 {
     //
+
+    public function __construct(
+        protected NotificationService $notificationService
+    ) {}
+
 
     public function resultChecker($result)
     {
@@ -59,13 +70,22 @@ class DepositsController extends Controller
 
     public function getDeposits()
     {
-        // $deposits = Deposits::all();
-        $deposits = Deposits::select('trea_tbl_deposits.*', 'trea_tbl_banks.bankbranch', 'trea_tbl_banks.acctname as bankname')
-            ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
-            // ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
-            ->whereRaw("trea_tbl_deposits.acctcode NOT LIKE '%tokwa%'")
-            // ->join('tDvBody', 'tDvBody.acctname', '=', 'trea_tbl_deposits.acctcode')
+        $deposits = Deposits::query()
+            ->leftJoin('trea_tbl_banks', function ($join) {
+                $join->on('trea_tbl_banks.acctcode', '=', 'trea_tbl_deposits.acctcode')
+                    ->on('trea_tbl_banks.brcode', '=', 'trea_tbl_deposits.brcode');
+            })
+            ->where('trea_tbl_deposits.acctcode', 'NOT LIKE', '%tokwa%')
+            ->select(
+                'trea_tbl_deposits.*',
+                'trea_tbl_banks.bankbranch',
+                'trea_tbl_banks.acctname as bankname'
+            )
             ->get();
+
+        if ($deposits->isEmpty()) {
+            return response()->json(['message' => 'No Record Found'], 404);
+        }
 
         return $this->resultChecker($deposits);
     }
@@ -78,58 +98,95 @@ class DepositsController extends Controller
             ->join('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
             ->where('trea_tbl_deposits.uid', '=', $id)
             ->first();
+
+        $files = Files::where('reference_id', $deposit->uid)
+            ->where('deleted_by', null)
+            ->get();
+        $deposit->files = $files;
         return $this->resultChecker($deposit);
     }
 
     public function store(Request $request)
     {
-        $validate = Validator::make($request->all(), $this->rules(), $this->message());
 
-        if ($validate->fails()) {
-            return response()->json(['message' => $validate->errors()->first()], 400);
-        }
-        $deposit = Deposits::create([
-            'brcode' => $request->brcode,
-            'acctcode' => $request->acctcode,
-            'amount' => $request->amount,
-            'collectiondate' => $request->collectiondate,
-            'depositdate' => $request->depositdate,
-            'remarks' => $request->remarks,
-        ]);
+        try {
+            DB::connection('tfinance')->beginTransaction();
+            $validate = Validator::make($request->all(), $this->rules(), $this->message());
 
-        if ($deposit) {
-            return response()->json(['message' => 'New Bank Saved Succesfully']);
-        }
-        return response()->json(['message' => 'Error Saving'], 400);
-    }
+            if ($validate->fails()) {
+                return response()->json(['message' => $validate->errors()->first()], 400);
+            }
 
-    public function update(Request $request, $id)
-    {
-        set_time_limit(0);
-        $validate = Validator::make($request->all(), $this->rules(), $this->message());
-
-        if ($validate->fails()) {
-            return response()->json(['message' => $validate->errors()->first()], 400);
-        }
-
-        $deposit = Deposits::find($id);
-
-        if ($deposit) {
-            $updated = $deposit->update([
+            $deposit = Deposits::create([
                 'brcode' => $request->brcode,
                 'acctcode' => $request->acctcode,
                 'amount' => $request->amount,
                 'collectiondate' => $request->collectiondate,
                 'depositdate' => $request->depositdate,
                 'remarks' => $request->remarks,
+                'status' => 'Pending',
+                'created_by' => $request->uploaded_by,
             ]);
 
-            if ($updated) {
-                return response()->json(['message' => 'Bank Deposit Updated Succesfully']);
+            $this->imageUpload($request, $deposit);
+
+            if ($deposit) {
+
+                $this->notificationService->newRequest(
+                    $request->merge([
+                        'transaction_id' => $deposit->uid,
+                        'notification_type' => 1,
+                        'users' => $request->users,
+                        'uploaded_by' => $request->uploaded_by,
+
+                    ])
+                );
+                DB::connection('tfinance')->commit();
+                return response()->json(['deposit' => $deposit, 'message' => 'New Bank Saved Succesfully']);
             }
-            return response()->json(['message' => 'Error Updating'], 400);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
-        return response()->json(['message' => 'Record Not Found'], 400);
+    }
+
+    public function update(Request $request)
+    {
+
+        set_time_limit(0);
+
+        $validate = Validator::make($request->all(), $this->rules(), $this->message());
+
+        if ($validate->fails()) {
+            return response()->json(['message' => $validate->errors()->first()], 400);
+        }
+        try {
+            DB::connection('tfinance')->beginTransaction();
+            $deposit = Deposits::find($request->id);
+            if ($deposit) {
+                $updated = $deposit->update([
+                    'amount' => $request->amount,
+
+                    // 'collectiondate' => $request->collectiondate,
+                    // 'depositdate' => $request->depositdate,
+                    // 'remarks' => $request->remarks,
+                    // 'brcode' => $request->brcode,
+                    // 'acctcode' => $request->acctcode,
+                ]);
+
+                $this->imageUpload($request, $deposit);
+
+                if ($updated) {
+                    DB::connection('tfinance')->commit();
+                    return response()->json(['message' => 'Bank Deposit Updated Succesfully']);
+                }
+                return response()->json(['message' => 'Error Updating'], 400);
+            }
+            return response()->json(['message' => 'Record Not Found'], 400);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
+        }
     }
 
     public function getBankAccount($id)
@@ -146,65 +203,6 @@ class DepositsController extends Controller
         set_time_limit(0);
         $currentDate = Carbon::now()->format('Y-m-d');
         $array = [];
-
-        // $brcode = '018';
-        // $dvhead = DVHead::select('dvnumber')
-        //     ->where('particulars', 'like', '%fund transfer%')
-        //     ->where('brcode', $brcode)
-        //     ->get();
-
-        // if (count($dvhead) > 0) {
-        //     foreach ($dvhead as $data) {
-
-        //         $checkData = DVCheckData::select('accountnumber')
-        //             ->where('dvnumber', '=', $data->dvnumber)
-        //             ->where('brcode', $brcode)
-        //             ->where('checkstatus', 6)
-        //             ->first();
-        //         if ($checkData) {
-
-        //             $array[] = [
-        //                 'accountnumber' => $checkData->accountnumber,
-        //             ];
-        //         }
-
-        //          get the bibigy
-        //         $dvBody = DVBody::select('acctcode')
-        //             ->where('dvnumber', '=', $data->dvnumber)
-        //             ->where('debit', '>', 0)
-        //             ->where('brcode', $brcode)
-        //             ->get();
-
-        //         if (count($dvBody) > 0) {
-
-        //             foreach ($dvBody as $body) {
-        //                 $checkBook = CheckBook::select('BankName', 'AcctNum')
-        //                     ->where('BrCode', $brcode)
-        //                     ->where('AcctCode', $body->acctcode)
-        //                     ->first();
-
-        //                 if ($checkBook) {
-        //                     $array[] = [
-        //                         'BankName' => $checkBook->BankName,
-        //                         'AcctNum' => $checkBook->AcctNum,
-        //                     ];
-        //                 }
-
-        //             }
-
-        //         }
-
-        //     }
-
-        // }
-
-        //Get all the banks and avoid repeating banks
-
-        // $banks = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber')
-        // // ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber')
-        //     ->distinct()
-        //     ->orderBy('BankName')
-        //     ->get();
 
         $banks = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber')
             ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber') // Group by the alias expression
@@ -230,64 +228,32 @@ class DepositsController extends Controller
                 ->whereRaw("tDVHead.particulars NOT LIKE '%fund transfer%'")
                 ->sum('tDvChkData.checkamount');
 
-            // $releasedTotal = DVCheckData::where('checkstatus', 1)
-            //     ->where('accountnumber', $bank->acctnumber)
-            // // ->where('checkdate', '<=', $currentDate)
-            //     ->where('tDvChkData.brcode', '=', $bank->brcode)
-            //     ->sum('checkamount');
 
             $releasedTotal = DVCheckData::join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
                     ->where('tDvHead.brcode', '=', $brcode);
             })
 
-                // ->join('tDvBody', function ($join) use ($brcode) {
-                //     $join->on('tDvBody.dvnumber', '=', 'tDvChkData.dvnumber')
-                //         ->where('tDvBody.brcode', '=', $brcode);
-
-                // })
-
                 ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
                 ->where('tDvChkData.checkstatus', '=', 1)
                 ->where('tDvChkData.brcode', '=', $brcode)
+                ->where('tDvChkData.isScheduled', '=', 'true')
                 // ->where('tDvBody.debit', '>', 0)
 
                 ->orderBy('tDvChkData.uid', 'DESC')
                 ->sum('tDvChkData.checkamount');
 
-            //working 03-19-24
-            // $intransitFunds = DVCheckData::join('tDVHead', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
-            //     ->where('accountnumber', $bank->acctnumber)
-            //     ->where('tDVHead.particulars', 'like', '%fund transfer%')
-            //     ->where('tDvChkData.transmitfor', 'like', '%admin%')
-            // // ->where('checkdate', '<=', $currentDate)
-            //     ->sum('checkamount');
+            $forRealeaseTotal = DVCheckData::join('tDvHead', function ($join) use ($brcode) {
+                $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
+                    ->where('tDvHead.brcode', '=', $brcode);
+            })
+                ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
+                ->where('tDvChkData.checkstatus', '=', 1)
+                ->where('tDvChkData.brcode', '=', $brcode)
+                ->whereNull('tDvChkData.isScheduled')
+                ->orderBy('tDvChkData.uid', 'DESC')
+                ->sum('tDvChkData.checkamount');
 
-            // $intransitFunds = DVCheckData::where('tDvChkData.checkstatus', 2)
-            //     ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
-            //     ->where('tDvChkData.accountnumber', $bank->acctnumber)
-            // // ->where('tDvChkData.checkdate', '<=', $currentDate)
-            //     ->where('tDvChkData.brcode', '=', $bank->brcode)
-            //     ->where('tDVHead.brcode', '=', $bank->brcode)
-            //     ->whereRaw("tDVHead.particulars LIKE '%fund transfer%'")
-            //     ->sum('tDvChkData.checkamount');
-
-            // $intransitFunds = DVBody::join('tDvHead', function ($join) use ($brcode) {
-            //     $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
-            //         ->where('tDvHead.brcode', '=', $brcode)
-            //         ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
-            // })
-            //     ->join('tDvChkData', function ($join) use ($brcode) {
-            //         $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
-            //             ->where('tDvChkData.brcode', '=', $brcode);
-
-            //     })
-
-            //     ->where('tDvChkData.checkstatus', '=', 2)
-            //     ->where('tDVBody.acctcode', '=', $bank->acctcode)
-            //     ->where('tDVBody.credit', '>', 0)
-            //     ->where('tDVBody.brcode', '=', $brcode)
-            //     ->get();
 
             $intransitFunds = DVBody::join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
@@ -305,76 +271,6 @@ class DepositsController extends Controller
                 ->where('tDVBody.brcode', '=', $brcode)
                 ->sum('tDvChkData.checkamount');
 
-            // $intransitFunds = DVCheckData::join('tDVHead', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
-            //     ->where('accountnumber', $bank->acctnumber)
-            //     ->where('tDVHead.particulars', 'like', '%fund transfer%')
-            //     ->where('tDvChkData.transmitfor', 'like', '%admin%')
-            //     ->select('tDVHead.dvnumber', DB::raw('SUM(checkamount) as total'))
-            //     ->groupBy('tDVHead.dvnumber')
-            //     ->first();
-
-            //get the bibigy
-            // $dvBody = DVBody::select('acctcode')
-            //     ->where('dvnumber', '=', $data->dvnumber)
-            //     ->where('debit', '>', 0)
-            //     ->where('brcode', $bank->brcode)
-            //     ->get();
-
-            // if (count($dvBody) > 0) {
-
-            //     foreach ($dvBody as $body) {
-            //         $checkBook = CheckBook::select('BankName', 'AcctNum')
-            //             ->where('BrCode', $bank->brcode)
-            //             ->where('AcctCode', $body->acctcode)
-            //             ->first();
-
-            //         if ($checkBook) {
-            //             $array[] = [
-            //                 'BankName' => $checkBook->BankName,
-            //                 'AcctNum' => $checkBook->AcctNum,
-            //             ];
-            //         }
-
-            //     }
-
-            // }
-
-            // $intransitFundsReceiver = DVCheckData::where('checkstatus', 7)
-            //     ->where('accountnumber', $bank->acctnumber)
-            //     ->sum('checkamount');
-
-            // $intransitFundsReceiver = DVHead::join('tDvBody', 'tDvBody.dvnumber', '=', 'tDVHead.dvnumber')
-
-            //     ->join('tChckBook', 'tChckBook.AcctCode', '=', 'tDvBody.acctcode')
-            //     ->where('tChckBook.BrCode', '=', $bank->brcode)
-
-            //     ->where('tDVHead.particulars', 'like', '%fund transfer%')
-            // // ->where('tChckBook.transmitfor', 'like', '%admin%')
-            //     ->where('tChckBook.AcctCode', '=', $bank->acctcode)
-            //     ->where('tDvBody.debit', '>', 0)
-            //     ->sum('tDvBody.debit');
-
-            //working 03-19-24
-            // $intransitFundsReceiver = DVHead::join('tDvBody', 'tDvBody.dvnumber', '=', 'tDVHead.dvnumber')
-            //     ->join('tChckBook', 'tChckBook.AcctCode', '=', 'tDvBody.acctcode')
-            //     ->where('tChckBook.BrCode', '=', $bank->brcode)
-            //     ->where('tChckBook.AcctCode', '=', $bank->acctcode)
-            //     ->where('tDvBody.debit', '>', 0)
-            //     ->sum('tDvBody.debit');
-
-            // $intransitFundsReceiver = FundTransfer::where('status', '=', 2)
-            //     ->where('accountnumber_to', $bank->acctnumber)
-            //     ->sum('check_amount');
-
-            // $intransitFundsReceiver = DVCheckData::where('tDvChkData.checkstatus', 5)
-            //     ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
-            //     ->where('tDvChkData.accountnumber', $bank->acctnumber)
-            // // ->where('tDvChkData.checkdate', '<=', $currentDate)
-            //     ->where('tDvChkData.brcode', '=', $bank->brcode)
-            //     ->where('tDVHead.brcode', '=', $bank->brcode)
-            //     ->whereRaw("tDVHead.particulars LIKE '%fund transfer%'")
-            //     ->sum('tDvChkData.checkamount');
-
             $intransitFundsReceiver = DVBody::join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
                     ->where('tDvHead.brcode', '=', $brcode)
@@ -391,18 +287,28 @@ class DepositsController extends Controller
                 ->where('tDVBody.brcode', '=', $brcode)
                 ->sum('tDvChkData.checkamount');
 
+
+            // Get deposits summary if needed date
+            // $deposits = Deposits::where('acctcode', trim($bank->acctcode))
+            //     ->selectRaw('
+            //         SUM(CASE WHEN CAST(collectiondate AS DATE) = ? THEN amount ELSE 0 END) as sum_with_date,
+            //         SUM(amount) as total_sum
+            //     ', [$currentDate])
+            //     ->where('status', 'Approved')
+            //     ->first();
+
             $deposits = Deposits::where('acctcode', trim($bank->acctcode))
-                ->selectRaw('
-                    SUM(CASE WHEN CAST(collectiondate AS DATE) = ? THEN amount ELSE 0 END) as sum_with_date,
-                    SUM(amount) as total_sum
-                ', [$currentDate])
+                ->where('status', 'Approved')
+                ->selectRaw('SUM(CAST(amount AS DECIMAL(15,2))) as total_sum')
                 ->first();
 
 
-            $bankBanalnce =  ((float) $deposits->total_sum + (float) $bank->BegBal + (float) $intransitFundsReceiver) - (float) $dvTotal;
+
+
+            $bankBanalnce =  ($deposits->total_sum  ? (float) $deposits->total_sum : 0) + (float) $bank->BegBal + (float) $intransitFundsReceiver - (float) $dvTotal;
 
             $array[] = [
-                "Daily" => $deposits->sum_with_date,
+                "Daily" => $deposits->total_sum,
                 // "BankBalance" => $deposits->total_sum,
                 "AcctCode" => $bank->acctcode,
                 'brcode' => $bank->brcode,
@@ -411,6 +317,7 @@ class DepositsController extends Controller
                 'BankName' => $bank->BankName,
                 'TotalDV' => $dvTotal,
                 'TotalReleasedCheck' => $releasedTotal,
+                'TotalForReleaseCheck' => $forRealeaseTotal,
                 'TotalIntransitFunds' => $intransitFunds,
                 'TotalIntransitReceivedFunds' => $intransitFundsReceiver,
                 'BankBalance' => $bankBanalnce,
@@ -419,33 +326,97 @@ class DepositsController extends Controller
                 // (Bank bal + fund transit - checks released)
             ];
         }
-
-        //Fund trasfer sana
-        // $fund = DVHead::select('tDVHead.dvnumber', 'tDVHead.brcode', 'tDvChkData.accountnumber', 'tDVBody.acctname', 'tDVBody.debit')
-        //     ->join('tDvChkData', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
-        //     ->join('tDVBody', 'tDVBody.dvnumber', '=', 'tDVHead.dvnumber')
-        //     ->where('tDVHead.particulars', 'like', '%fund transfer%')
-        //     ->where('tDVBody.debit', '>', 0)
-        //     ->where('acctcode', 'like', '%100 100-%')
-        //     ->get();
-
-        // return $fund;
-
-        /*WORKING */
-        // $banks = CheckBook::select(
-        //     'tChckBook.AcctNum',
-        //     'tChckBook.BankName',
-        //     'trea_tbl_banks.BegBal',
-        //     DB::raw('SUM(tDvChkData.checkamount) as Total')
-        // )
-        //     ->join('tDvChkData', 'tDvChkData.accountnumber', '=', 'tChckBook.AcctNum')
-        //     ->join('trea_tbl_banks', 'trea_tbl_banks.acctnumber', '=', 'tChckBook.AcctNum')
-        //     ->where('tDvChkData.checkstatus', '=', 2)
-        //     ->where('tDvChkData.checkdate', '<=', $currentDate)
-        //     ->groupBy('tChckBook.AcctNum', 'tChckBook.BankName', 'trea_tbl_banks.BegBal')
-        //     ->distinct()
-        //     ->get();
         return $array;
         return $this->resultChecker($array);
+    }
+
+
+    public function imageUpload($request, $deposit)
+    {
+        try {
+
+            // 1. Handle new uploads
+            $docsMeta = json_decode($request->input('docsMeta', '[]'), true);
+            $uploadedDocs = $request->file('docs', []);
+            $deletedDocs = json_decode($request->removed_files, true);
+
+            foreach ($docsMeta as $index => $meta) {
+
+                $status = $meta['status'] ?? '';
+                $fileName = $meta['name'];
+                $file = $uploadedDocs[$index] ?? null;
+
+                if ($status == 'new' && $file && $file->isValid()) {
+
+                    $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+                    $extension = $file->getClientOriginalExtension();
+                    $uniqueName = $originalName . '_' . Str::random(8) . '.' . $extension;
+
+                    $path = $file->storeAs('deposit', $uniqueName, 'public');
+
+
+                    Files::create([
+                        'reference_id' => $deposit->uid,
+                        'file_name' => $file->getClientOriginalName(), // original name
+                        'file_size' => $file->getSize(),               // in bytes
+                        'path' => $path,
+                        'document_type' => 'deposit',
+                        'uploaded_by' => $request->uploaded_by,
+                        'file_type' => $file->getClientMimeType(),
+                        // 'deleted_by' => null,
+
+                    ]);
+                }
+            }
+
+            // // 2. Handle deleted files
+            foreach ($deletedDocs as $file) {
+
+                $fileName = $file['name'];
+                $path = $file['path'];
+                if ($fileName) {
+                    if (Storage::disk('public')->exists($path)) {
+                        Storage::disk('public')->delete($path);
+                    }
+                    Files::where('file_id', $file['id'])->update([
+                        'deleted_by' => $request->uploaded_by
+                    ]);
+                }
+            }
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function approveDeposit(Request $request)
+    {
+        //
+        try {
+            DB::connection('tfinance')->beginTransaction();
+            $notifType = 1; //deposit approval
+            Deposits::where('uid', $request->id)
+                ->update([
+                    'status' => 'Approved',
+                    'approved_by' => $request->approved_by,
+                    'approved_at' => Carbon::now(),
+                ]);
+
+            $this->notificationService->updateNotificationStatus($notifType, $request->id, $request->approved_by);
+
+            DB::connection('tfinance')->commit();
+            return response()->json(["message" => "Deposit Approved Successfully"]);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(["message" => "Transaction Error: " . $e->getMessage()], 500);
+        }
+    }
+
+    public function getFiles($id)
+    {
+        $files = Files::where('reference_id', $id)
+            ->where('deleted_by', null)
+            ->where('document_type', 'deposit')
+            ->get();
+        return $this->resultChecker($files);
     }
 }

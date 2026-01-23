@@ -21,7 +21,7 @@ class AccountProfileCtrl extends Controller
             $sub_query = (clone $initial_query)->selectRaw("distinct ContractNumber")->get();
 
             foreach ($sub_query as $query) {
-                $contract = $utility->getBranchServer($brcode, table: "tslhead")
+                $contract = $utility->getBranchServer($brcode, "tslhead")
                     ->selectRaw("tslhead.ClientName, tslhead.Address, tslhead.Mi, CASE WHEN tpnpa.Cancelled IS NULL THEN 0 ELSE tpnpa.Cancelled END as Cancelled, tslhead.ContractNumber as ContractNumber")
                     ->leftJoin("tpnpa", "tslhead.ContractNumber", "=", "tpnpa.ContractNumber")
                     ->where("tslhead.ContractNumber", $query->ContractNumber)
@@ -54,6 +54,9 @@ class AccountProfileCtrl extends Controller
                     ->leftJoin("lbBranchLotArea", "tlots.areaid", "=", "lbBranchlotarea.areaid")
                     ->where("tlots.ContractNumber", $contract->ContractNumber)
                     ->first();
+
+                // -- Check if lot is existing
+                if (!$lot) continue;
 
                 array_push($accounts, (object) [
                     "Client Name" => $utility->trimOrNull($contract->ClientName),

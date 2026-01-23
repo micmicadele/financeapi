@@ -9,6 +9,7 @@ use App\Http\Controllers\Treasury\CheckController;
 use App\Http\Controllers\Treasury\DepositsController;
 use App\Http\Controllers\Treasury\Libraries\BankController;
 use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
+use App\Http\Controllers\Treasury\NotificationController;
 use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 
@@ -77,10 +78,12 @@ Route::group(
     ['prefix' => '/deposit'],
     function () {
         Route::get('account/{id}', [DepositsController::class, 'getBankAccount']);
+        Route::get('files/{id}', [DepositsController::class, 'getFiles']);
+        Route::post('/update', [DepositsController::class, 'update']);
+        Route::post('/approve', [DepositsController::class, 'approveDeposit']);
         Route::post('/', [DepositsController::class, 'store']);
         Route::get('/', [DepositsController::class, 'getDeposits']);
         Route::get('/{id}', [DepositsController::class, 'getDeposit']);
-        Route::put('/{id}', [DepositsController::class, 'update']);
     }
 );
 
@@ -97,6 +100,7 @@ Route::group(
         Route::get('/transfered/{id}/{brcode}', [CheckController::class, 'transferCheck']);
         Route::get('/disbursement/{id}/{brcode}', [CheckController::class, 'getDisbursements']);
         Route::get('/account/{id}/{brcode}', [CheckController::class, 'getChecks']);
+        Route::get('/released/{id}/{brcode}', [CheckController::class, 'getReleasedChecks']);
         Route::get('/sum/disbursement/{id}', [CheckController::class, 'getDisbursementSum']);
 
         Route::put('/{id}/{checkStatus}', [CheckController::class, 'updateCheck']);
@@ -104,6 +108,7 @@ Route::group(
         Route::post('/receipt', [CheckController::class, 'getFundReceipts']);
         Route::post('/receiver', [CheckController::class, 'getCheckReceiver']);
         Route::post('/transfer', [CheckController::class, 'getTransferChecks']);
+        Route::post('/forrelease', [CheckController::class, 'updateForReleasedCheck']);
         Route::post('/storetransfer', [CheckController::class, 'storeFundTransfer']);
         Route::get('/{id}', [CheckController::class, 'getCheck']);
 
@@ -168,5 +173,15 @@ Route::group(
         // printing
         Route::get('/print-dcmemo/id-{dmcm_no}', [MemoEntryCtrl::class, 'printMemo']);
         Route::get('/print-ledger/id-{dmcm_no}/particular-{particular}/empname-{empname}', [MemoEntryCtrl::class, 'printLedger']);
+    }
+);
+Route::group(
+    ['prefix' => 'notification'],
+    function () {
+        Route::post('/request', [NotificationController::class, 'getNotification']);
+        Route::get('/{id}', [NotificationController::class, 'getNotifications']);
+        Route::post('/dashboard', [NotificationController::class, 'getNotifDashboard']);
+
+        Route::post('/', [NotificationController::class, 'getNotification']);
     }
 );

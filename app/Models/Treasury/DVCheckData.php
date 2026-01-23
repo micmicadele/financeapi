@@ -42,6 +42,11 @@ class DVCheckData extends Model
         "prevchkstat",
         "cancelledfrom",
         "varioustag",
-        "updated_date"
+        "updated_date",
+        "isScheduled",
+        "schedule_date",
+        "scheduled_by",
+
+
     ];
 }
