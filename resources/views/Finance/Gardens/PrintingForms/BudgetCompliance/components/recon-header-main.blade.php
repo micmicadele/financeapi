@@ -12,10 +12,10 @@
             </table>
      <table border=1 style='font-size:10px; color:#222;'>
          <tr>
-              <th width='18mm'  height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+              <th width='15mm'  height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                        TAX<br />MONTH
                    </th>
-                   <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                   <th width='14mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                       TIN
                    </th>
                    <th width='70mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
@@ -24,7 +24,7 @@
                    <th width='20mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                       CUSTOMER<br/> NAME
                    </th>
-                   <th width='20mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                   <th width='18mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                       ADDRESS
                    </th>
                     <th width='20mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
