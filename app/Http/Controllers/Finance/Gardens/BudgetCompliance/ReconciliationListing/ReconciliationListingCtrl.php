@@ -18,6 +18,7 @@ class ReconciliationListingCtrl extends Controller
     function extractReconciliationListing(Request $request)
     {
         // $brCode,$year,$month,$amtlimit
+
         set_time_limit(0);
         $helper = new DateHelperCtrl();
         $date = $helper->dateRangeHandler((object) ['yr' => $request->year, 'mnth' => $request->month]);
@@ -43,14 +44,14 @@ class ReconciliationListingCtrl extends Controller
             $TIN = !$getBranchData ? "" : $getBranchData->wtTin;
             $Address = !$getBranchData ? "" : $getBranchData->Add1;
 
-            $getAllReconciliation = Reconciliation::selectRaw('orsource,brcode,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,tax_month,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted,uid')
+            $getAllReconciliation = Reconciliation::selectRaw('orsource,brcode,ordate,ornumber,refdoc,seq_no,tin,registered_name,last_name,first_name,middle_name,address1,address2,tax_month,gross_sales,exempt_sales,zero_rated_sales,taxable_sales,outputamt,gtaxablesales,posted,uid,COALESCE(isDeleted,0) as isDeleted')
                 ->where('brcode', $request->br_code)
                 ->where('tax_month', $date->end_period)
                 ->where(DB::raw('COALESCE(isDeleted,0)'), 0)
                 ->orderby('registered_name')
                 ->orderby('seq_no')
-
                 ->get();
+
             if (count($getAllReconciliation) > 0) {
                 foreach ($getAllReconciliation as &$recData) {
                 $seq++;
@@ -341,7 +342,7 @@ class ReconciliationListingCtrl extends Controller
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.BudgetCompliance.Reconciliation',
             ['header' => $header, 'body' => $reconData, 'footer' => $footer]
-        )->setPaper('letter', 'portrait');
+        )->setPaper('letter', 'landscape');
         return $pdf->stream('reconciliation' . $date->end_period . ".pdf");
     }
 
