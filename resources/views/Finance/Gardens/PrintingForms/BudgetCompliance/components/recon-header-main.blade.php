@@ -12,29 +12,38 @@
             </table>
      <table border=1 style='font-size:10px; color:#222;'>
          <tr>
-              <th width='18mm'  height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+              <th width='15mm'  height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                        TAX<br />MONTH
                    </th>
-                   <th width='15mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                   <th width='14mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                       TIN
                    </th>
-                   <th width='50mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                   <th width='70mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                        REGISTERED<br/> NAME
                    </th>
-                   <th width='25mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                   <th width='20mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                       CUSTOMER<br/> NAME
                    </th>
-                   <th width='25mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                   <th width='18mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                       ADDRESS
                    </th>
-                    <th width='21mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                    <th width='20mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                       GROSS<br/> SALES
                    </th>
-                    <th width='21mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                    <th width='20mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                       EXEMPT<br/> SALES
                    </th>
-                    <th width='21mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                    <th width='20mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
                       ZERO RATED<br/> SALES
+                   </th>
+                   <th width='20mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                      TAXABLE<br/> SALES
+                   </th>
+                   <th width='20mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                      OUTPUT<br/> TAX
+                   </th>
+                   <th width='20mm' height='16' style='text-align: center;' bgcolor='#f2f2f2'>
+                      GROSS TAXABLE<br/> SALES
                    </th>
          </tr>
      </table>
