@@ -368,6 +368,37 @@ class CheckPrepController extends Controller
         return Pdf::loadView("treasury.PrintingForms.AccountsPayable.CheckPreparation.Transmitted", ["branch" => $branch ? $branch->BrLoc : "", "data" => $dvtransmit])->setPaper("polio", "portrait")->stream("TRANSMIT_" . date("mdY") . ".pdf");
     }
 
+    public function printDashboard(Request $request)
+    {
+        set_time_limit(0);
+        try {
+            $head = json_decode($request->head);
+            $body = json_decode($request->body);
+            $column = json_decode($request->column);
+            $titles = ["disbursement" => "List Of Disbursements", "fundReceipt" => "List Of Fund Transfer Receipts", "releasedCheck" => "List Of Released Checks"];
+            $head->title = $titles[$head->type];
+            $head->branch_details = LBBranch::where("brcode", $head->brcode)->first();
+
+            return Pdf::loadView("Treasury.PrintingForms.Dashboard.DashboardColumn", ["head" => $head, "body" => $body, "column" => $column])->setPaper("polio", "landscape")->stream("BankAccountReport.pdf");
+        } catch (\Exception $e) {
+            return response()->json(["message" => "Error: " . $e->getMessage(), "status" => 401], 401);
+        }
+    }
+
+    public function printBankAccount(Request $request)
+    {
+        set_time_limit(0);
+        try {
+            $body = json_decode($request->body);
+            $header = json_decode($request->header);
+            $header->branch_details = LBBranch::where("brcode", $header->brcode)->first();
+
+            return Pdf::loadView("Treasury.PrintingForms.Dashboard.BankAccountReport", ["head" => $header, "body" => $body])->setPaper("polio", "landscape")->stream("BankAccountReport.pdf");
+        } catch (\Exception $e) {
+            return response()->json(["message" => "Error: " . $e->getMessage(), "status" => 401], 401);
+        }
+    }
+
     // -- Delete after print transmitted list
     public function deleteTransmitted($empid)
     {

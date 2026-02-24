@@ -131,6 +131,11 @@ Route::group(
             Route::post('/multiple-release', [CheckPrepController::class, "releaseMultipleCheckPrep"]);
             Route::delete('/delete-transmit/{empid}', [CheckPrepController::class, "deleteTransmitted"]);
         });
+
+        Route::group(['prefix' => 'print'], function () {
+            Route::post('/', [CheckPrepController::class, "printDashboard"]);
+            Route::post('/all', [CheckPrepController::class, "printBankAccount"]);
+        });
     }
 );
 
