@@ -510,18 +510,20 @@ class PCVController extends Controller
     // PCV_POST.PHP IS UI, PCV_POST1.PHP --- POST
     public function prePost1(Request $request)
     {
+        set_time_limit(0);
         $rrfnumber = (string) $request->EmpId . date("mdYHis");
         $pcvnums = is_array($request->pcvnumbers) ? $request->pcvnumbers :
             explode(',', $request->pcvnumbers);
 
         $signatories = $this->pcvHelper->getRRFSignatories($request->brcode, $request->EmpId);
 
+        DB::connection('tfinance')->beginTransaction();
+
         $prevrrf_details = PCVHead::where('brcode', $request->brcode)
             ->whereIn('pcvnum', $pcvnums)
             ->first();
 
         try {
-            DB::connection('tfinance')->beginTransaction();
 
             PCVHead::where('brcode', $request->brcode)
                 ->whereIn('pcvnum', $pcvnums)

@@ -366,7 +366,8 @@ class RFVController extends Controller
                 $checkedpos = trim($signatories->rrfcheckedpos);
                 $notedpos = trim($signatories->rrfnotedpos);
             }
-            $maxRrfNum = RFVHead::max('rrfnum');
+
+            $maxRrfNum = RFVHead::where('brcode', $brcode)->max('rrfnum')->max('rrfnum');
 
             if (is_null($maxRrfNum)) {
                 $NewRrfNum = 1;

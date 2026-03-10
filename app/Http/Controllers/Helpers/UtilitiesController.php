@@ -126,6 +126,6 @@ class UtilitiesController extends Controller
             $wholenum = NumberToWords::transformNumber('en', $split[0]) . ' pesos' . $centavos;
         }
 
-        return $wholenum ?? NumberToWords::transformNumber('en', floatval($num)) . ' pesos';
+        return str_replace(['(', ')'], '', $wholenum ?? NumberToWords::transformNumber('en', floatval($num)) . ' pesos');
     }
 }
