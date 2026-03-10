@@ -312,7 +312,7 @@ class CheckPrepController extends Controller
     public function printCheckPrep(Request $request)
     {
         $print_data = (array) json_decode($request->data);
-        return Pdf::loadView('treasury.PrintingForms.AccountsPayable.CheckPreparation.CheckPrep', [...$print_data])
+        return Pdf::loadView('Treasury.PrintingForms.AccountsPayable.CheckPreparation.CheckPrep', [...$print_data])
             ->setPaper("letter", "landscape")
             ->stream("check-prep.pdf");
     }

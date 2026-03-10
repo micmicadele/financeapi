@@ -989,7 +989,8 @@ class RFVController extends Controller
             $fromRequest = (array) json_decode($request->data, true);
             $print_data = array_merge($print_data, $fromRequest);
         }
-        return Pdf::loadView('treasury.PrintingForms.AccountsPayable.CheckPreparation.CheckPrep', [...$print_data])
+
+        return Pdf::loadView('Treasury.PrintingForms.AccountsPayable.CheckPreparation.CheckPrep', [...$print_data])
             ->setPaper("letter", "landscape")
             ->stream("check-prep.pdf");
     }
