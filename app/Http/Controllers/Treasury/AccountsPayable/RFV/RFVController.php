@@ -762,7 +762,7 @@ class RFVController extends Controller
 
             return response()->json([
                 'bankName' => $bankName,
-                'checkNum' => $ChckNum,
+                'checkNum' => $ChckNum ?? '',
             ]);
         } catch (\Exception $e) {
             DB::connection('tfinance')->rollBack();
