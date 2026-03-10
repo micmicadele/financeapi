@@ -700,7 +700,7 @@ class RFVController extends Controller
             ],);
         }
 
-        DB::beginTransaction();
+        DB::connection('tfinance')->beginTransaction();
         try {
             $currentChk = CheckBook::where('BankName', $bank)
                 ->where('BrCode', $brCode)
@@ -721,7 +721,7 @@ class RFVController extends Controller
                 ->first();
 
             if (!$book) {
-                DB::rollBack();
+                DB::connection('tfinance')->rollBack();
                 return response()->json(['message' => 'No valid checkbook found.'],);
             }
 
@@ -754,14 +754,14 @@ class RFVController extends Controller
                 $ChckNum = $nextChk;
             }
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
 
             return response()->json([
                 'bankName' => $bankName,
                 'checkNum' => $ChckNum,
             ]);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }
@@ -797,7 +797,7 @@ class RFVController extends Controller
         $brcode = $request->brcode;
         $empid = $request->empid;
 
-        DB::beginTransaction();
+        DB::connection('tfinance')->beginTransaction();
         try {
             CancelledCheck::create([
                 'BankName' => $bankName,
@@ -832,7 +832,7 @@ class RFVController extends Controller
                     ->update(['posted' => 0]);
             }
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
             return response()->json(['message' => "Succesfully Canceled checknumber $checkNumber", 'rfvDetails' => $rfvDetails]);
         } catch (QueryException $e) {
             DB::connection('tfinance')->rollback();
@@ -894,12 +894,11 @@ class RFVController extends Controller
         $datetoday = null;
         $misc = null;
 
-        $checkPath = CheckBook::select('ChckPath')
-            ->where('BankName', $bankName)
-            ->where('BrCode', $brcode)
-            ->value('ChckPath');
+        // $checkPath = CheckBook::select('ChckPath')
+        //     ->where('BankName', $bankName)
+        //     ->where('BrCode', $brcode)
+        //     ->value('ChckPath');
 
-        $request;
         $jv = RFVHead::from('trfvhead as a')
             ->leftJoin('tjvhead as b', function ($join) {
                 $join->on('a.rfvnum', '=', 'b.rfvnum')
@@ -938,7 +937,7 @@ class RFVController extends Controller
             $year = $datetoday->format('Y');
         }
 
-        DB::beginTransaction();
+        DB::connection('tfinance')->beginTransaction();
         try {
             TagCheck::where('ChkNum', $checkNumber)
                 ->where('BrCode', $brcode)
@@ -960,9 +959,9 @@ class RFVController extends Controller
                     ->update(['posted' => 1]);
             }
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             throw $e;
         }
         $print_data = [

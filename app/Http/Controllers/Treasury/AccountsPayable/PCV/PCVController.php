@@ -263,7 +263,7 @@ class PCVController extends Controller
         $this->pcvHelper->identifyCodeByCompany($request->company, $vpcode, $rfvcode);
 
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             $pcv_head = PCVHead::where('brcode', $brcode)
                 ->where('pcvnum', $pcvnum)
@@ -444,11 +444,11 @@ class PCVController extends Controller
                 }
             }
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
 
             return response()->json(['message' => 'PCV updated successfully'], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Error updating PCV: ' . $e->getMessage()], 500);
         }
     }
@@ -459,16 +459,16 @@ class PCVController extends Controller
         $pcvnum = $request->pcvnum;
 
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             PCVHead::where('brcode', $brcode)
                 ->where('pcvnum', $pcvnum)
                 ->update(['cancelled' => 1]);
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
             return response()->json(['message' => 'PCV cancelled successfully.'], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Error cancelling PCV: ' . $e->getMessage()], 500);
         }
     }
@@ -521,7 +521,7 @@ class PCVController extends Controller
             ->first();
 
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             PCVHead::where('brcode', $request->brcode)
                 ->whereIn('pcvnum', $pcvnums)
@@ -543,14 +543,14 @@ class PCVController extends Controller
                 'notedby'    => $signatories['notedBy']['name'],
             ]);
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
 
             return response()->json([
                 'temp_rrfnumber' => $rrfnumber,
                 'message' => 'Petty Cash Voucher(s) posted successfully'
             ], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Error processing request: ' . $e->getMessage()], 500);
         }
     }
@@ -726,7 +726,7 @@ class PCVController extends Controller
         }
 
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             $max = DVHead::where('brcode', $brcode)
                 ->selectRaw('MAX(LEFT(RTRIM(dvnumber), 8)) as maxnum')
@@ -822,7 +822,7 @@ class PCVController extends Controller
                 ->where('remarks', 'HO')
                 ->update(['rrfnumber' => $rrfnumber]);
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
 
             return response()->json([
                 'message' => 'Successfully saved.',
@@ -830,7 +830,7 @@ class PCVController extends Controller
                 'rrfnumber' => $rrfnumber
             ], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }
@@ -1022,7 +1022,7 @@ class PCVController extends Controller
         $empname = $this->pcvHelper->getEmployeeName((int) $request->EmpId)->empname;
 
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             $rrfnumber = $this->pcvHelper->getNextSeries($brcode);
 
@@ -1154,11 +1154,11 @@ class PCVController extends Controller
                 ->where('rrfnumber', $tmprrfnumber)
                 ->update(['rrfnumber' => $rrfnumber]);
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
 
             return response()->json(['message' => 'Request processed successfully.'], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Error processing request: ' . $e->getMessage()], 500);
         }
     }

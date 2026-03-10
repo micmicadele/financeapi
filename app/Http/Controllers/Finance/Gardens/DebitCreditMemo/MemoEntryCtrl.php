@@ -95,7 +95,7 @@ class MemoEntryCtrl extends Controller
                 $advanceHistExists = PISAdvancesHist::where('AdvId', $advNumber)
                     ->exists();
 
-                $smAdvanceHistExists = DB::table('PIS.dbo.tSMAdvanceHist')
+                $smAdvanceHistExists = DB::connection('tfinance')->table('PIS.dbo.tSMAdvanceHist')
                     ->where('AdvId', $advNumber)
                     ->exists();
 
@@ -141,7 +141,7 @@ class MemoEntryCtrl extends Controller
         $signatories = $sign1 . "^" . $sign2 . "^" . $sign3;
 
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             $dmcmnum = DMCMHead::max('dmcm_no');
             $dmcmnum = $dmcmnum ? $dmcmnum + 1 : 1;
@@ -176,11 +176,11 @@ class MemoEntryCtrl extends Controller
 
             $this->createBody('new', $request->body, $details);
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
 
             return response()->json(['message' => 'Record saved successfully!'], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
     }
@@ -211,7 +211,7 @@ class MemoEntryCtrl extends Controller
         }
 
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             DMCMHead::where('dmcm_no', $dmcmnum)
                 ->update([
@@ -257,11 +257,11 @@ class MemoEntryCtrl extends Controller
 
             $this->createBody('edit', $request->body, $headDetails);
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
 
             return response()->json(['message' => 'Record updated successfully!']);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 400);
         }
     }
@@ -402,7 +402,7 @@ class MemoEntryCtrl extends Controller
         }
 
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             // Update DMCM status to cancelled
             $dmcm->update(['status' => 2]);
@@ -411,11 +411,11 @@ class MemoEntryCtrl extends Controller
             PISAdvances::where('refno', $dmcmnum)
                 ->update(['done' => 1]);
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
 
             return response()->json(['message' => 'Record cancelled successfully.'], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Transaction error: ' . $e->getMessage()], 500);
         }
     }
@@ -601,7 +601,7 @@ class MemoEntryCtrl extends Controller
         $pyear = $arrPdate[1];
 
         try {
-            DB::beginTransaction();
+            DB::connection('pis')->beginTransaction();
 
             PISAdvancesHist::create([
                 'empid'     => $empid,
@@ -618,11 +618,11 @@ class MemoEntryCtrl extends Controller
                 'Remarks'   => $remarks,
             ]);
 
-            DB::commit();
+            DB::connection('pis')->commit();
 
             return response()->json(['message' => 'Transaction Completed!']);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('pis')->rollBack();
             return response()->json(['message' => 'Transaction Error: ' . $e->getMessage()], 500);
         }
     }

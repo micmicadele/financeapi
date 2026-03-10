@@ -394,16 +394,16 @@ class PCVHelperCtrl extends Controller
         }
 
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             $taxpayer_detail->atc_code = $new_atccode;
             $taxpayer_detail->save();
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
 
             return response()->json(['message' => "ATC code updated successfully. Rate: $rate"], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 500);
         }
     }

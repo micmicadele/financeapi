@@ -475,7 +475,7 @@ class DVController extends Controller
 
         $certNumber = trim($request->brcode) . "-" . str_pad(trim($request->cfpnum), 8, "0", STR_PAD_LEFT);
 
-        DB::beginTransaction();
+        DB::connection('tfinance')->beginTransaction();
         try {
 
             //delete existing certification entries
@@ -506,10 +506,10 @@ class DVController extends Controller
                 CertificationAcctEntry::create((array) $data_to_insert);
             }
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
             return response()->json(['message' => 'Certification Accounting Entries updated successfully.'], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 400);
         }
     }
