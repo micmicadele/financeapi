@@ -606,7 +606,7 @@ class RFVController extends Controller
         DB::connection('tfinance')->beginTransaction();
         try {
 
-            $rfvHead = [
+            $rfvHead = (array) [
                 'rfvnum' => $request->rfvnum,
                 'rfvdate' => $request->rfvdate,
                 'rfvamount' => $total,
@@ -630,6 +630,7 @@ class RFVController extends Controller
                 'vatable' => $request->vatable,
                 'editedby' => $editBy,
             ];
+
             RFVHead::where('rfvnum', $request->rfvnum)
                 ->where('brcode', $request->brcode)
                 ->update($rfvHead);

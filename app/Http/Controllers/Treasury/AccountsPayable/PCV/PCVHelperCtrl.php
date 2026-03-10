@@ -254,7 +254,7 @@ class PCVHelperCtrl extends Controller
                 ->where('BrCode', $BrCode)
                 ->first();
 
-            $coa = DB::table("$branch_details->mydb.dbo.lbCoA")
+            $coa = DB::connection('tfinance')->table("$branch_details->mydb.dbo.lbCoA")
                 ->selectRaw("acctcode, acctname, CONCAT(acctcode, ' | ', acctname) as custom_value")
                 ->orderBy('acctcode')
                 ->orderBy('acctname')
