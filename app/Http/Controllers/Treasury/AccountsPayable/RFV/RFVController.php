@@ -540,6 +540,7 @@ class RFVController extends Controller
                     'rrfnotedby' => $notedby,
                     'rrfnotedpos' => $notedPos,
                 ];
+
                 if ($type === 'POST') {
                     $rfvHeadDetails['posted'] = 1;
                     $rfvHeadDetails['rrfnum'] = $maxrrf;
@@ -552,9 +553,11 @@ class RFVController extends Controller
                             'printed' => 1,
                         ]);
                 }
+
                 RFVHead::where('rfvnum', $rfvnum)
-                    ->where('brcode', $brcode)
+                    ->where('brcode', operator: $brcode)
                     ->update($rfvHeadDetails);
+
                 $generatedRRF[] = [
                     'rrfNum' => $maxrrf,
                     'refno' => $finalDate
@@ -1607,13 +1610,13 @@ class RFVController extends Controller
             ->distinct()
             ->pluck('AcctCode')
             ->toArray();
+
         $final_arr = [];
 
-        foreach ($get_all_rfv as $rfDetails) {
+        foreach ($get_all_rfv as &$rfDetails) {
             $rfvNumber = $rfDetails->rfvnum;
             $amount = round((float) $rfDetails->rfvamount, 2);
             $rfDetails->amountStr = strtoupper($util->convertNumberToCurrency($amount));
-
 
             ///Update To Revolving Fund
             RFVBody::select('acctcode', 'acctname')
@@ -1629,6 +1632,14 @@ class RFVController extends Controller
                 ->where('rfvnum', '=', $rfvNumber)
                 ->where('brcode', '=', $branch_code)
                 ->get();
+
+            $rfDetails['rfvamount'] = 0;
+
+            foreach ($final_arr as $rfvBody) {
+                if ($rfvBody['acctcode'] == '100 100-02-54') {
+                    $rfDetails['rfvamount'] += $rfvBody['credit'] ?? 0;
+                }
+            }
         }
 
         $pdf = Pdf::loadView(

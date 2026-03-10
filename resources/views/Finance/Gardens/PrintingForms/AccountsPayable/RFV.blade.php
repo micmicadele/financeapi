@@ -72,6 +72,7 @@
         .page-break {
             page-break-after: always;
         }
+
         .signature-block {
             border-collapse: separate;
             border-spacing: 5px;
@@ -79,6 +80,7 @@
             padding: 1.5;
             margin: 1.5;
         }
+
         .signature-block td {
             padding: 0;
         }
@@ -88,14 +90,14 @@
 
 <body>
     @php
-    $logo = 'eg.png';
+        $logo = 'eg.png';
         $rowsPerPage = 15;
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
         $grandCredit = $final->sum('credit');
         $chknumber = '';
         if (!empty($body) && is_iterable($body)) {
-            foreach($body as $rfv_head) {
+            foreach ($body as $rfv_head) {
                 $chknumber = $rfv_head->chknumber ?? ($rfv_head['chknumber'] ?? $chknumber);
             }
         }
@@ -128,7 +130,8 @@
                     </tr>
                     <tr>
                         <td style="width: 75%">
-                            <div style="text-transform: uppercase; font-weight: bold;">{{ trim($header->business_name) }}</div>
+                            <div style="text-transform: uppercase; font-weight: bold;">
+                                {{ trim($header->business_name) }}</div>
                             <div style="text-transform: uppercase;">{{ trim($header->branch_address) }}</div>
                         </td>
                         <td>
@@ -140,7 +143,8 @@
                     @foreach ($body as $rfv_head)
                         <tr class="rfv-head">
                             <th style="text-align: left; width: 20%;">Pay To</th>
-                            <td style="text-align: left; width: 50%;">: {{ $rfv_head['payee'] ?? $rfv_head->payee }}</td>
+                            <td style="text-align: left; width: 50%;">: {{ $rfv_head['payee'] ?? $rfv_head->payee }}
+                            </td>
 
                             <!-- Empty for alignment -->
                             <td style="width: 10%;"></td>
@@ -156,7 +160,8 @@
                             <th style="text-align: left;">In Payment for</th>
                             <td style="text-align: left;">: {{ $rfv_head['remarks'] ?? $rfv_head->remarks }}</td>
                             <th style="text-align: left;">Amount</th>
-                            <td style="text-align: left;">: {{ number_format($rfv_head['rfvamount'] ?? $rfv_head->rfvamount ,2) }}</td>
+                            <td style="text-align: left;">:
+                                {{ number_format($rfv_head['rfvamount'] ?? $rfv_head->rfvamount, 2) }}</td>
                         </tr>
                     @endforeach
                 </table>
@@ -187,9 +192,12 @@
 
                         @for ($k = $pageRows->count(); $k < $rowsPerPage; $k++)
                             <tr style="font-size: 12px; border-left: 1px solid black; line-height: 1;">
-                                <td style="width: 15%; text-align:left; border-left: 1px solid black; padding: 2px;">&nbsp;</td>
-                                <td style="width: 60%; text-align:left; border-left: 1px solid black; padding: 2px;">&nbsp;</td>
-                                <td style="width: 12.5%; text-align:right; border-left: 1px solid black; padding: 2px;">&nbsp;</td>
+                                <td style="width: 15%; text-align:left; border-left: 1px solid black; padding: 2px;">
+                                    &nbsp;</td>
+                                <td style="width: 60%; text-align:left; border-left: 1px solid black; padding: 2px;">
+                                    &nbsp;</td>
+                                <td style="width: 12.5%; text-align:right; border-left: 1px solid black; padding: 2px;">
+                                    &nbsp;</td>
                                 <td
                                     style="width: 12.5%; text-align:right; border-left: 1px solid black; border-right: 1px solid black; padding: 2px;">
                                     &nbsp;</td>
@@ -197,13 +205,14 @@
                         @endfor
 
                         @php
-                            $isLastPage = ($pageIndex === ($chunks->count() - 1));
+                            $isLastPage = $pageIndex === $chunks->count() - 1;
                             $displayDebit = $isLastPage ? $grandDebit : $pageDebit;
                             $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
                         @endphp
 
                         <tr style="font-size: 12px;">
-                            <th colspan="2" style="text-align:right; border: 1px solid black; padding: 2px;">TOTAL:</th>
+                            <th colspan="2" style="text-align:right; border: 1px solid black; padding: 2px;">TOTAL:
+                            </th>
                             <th style="text-align:right; border: 1px solid black; padding: 2px;">
                                 {{ number_format($displayDebit, 2) }}</th>
                             <th style="text-align:right; border: 1px solid black; padding: 2px;">
@@ -216,15 +225,17 @@
                 <table style="margin-top: -5px;">
                     <tr style="font-size: 12px;line-height: 1;">
                         <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Terms:</strong></td>
-                        <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Due Date:</strong></td>
+                        <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Due Date:</strong>
+                        </td>
                         <td style="width: 40%; border: 1px solid black; border-top: none;"><strong>Check No.:
                                 {{ $chknumber }}</strong></td>
-                        <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Due Paid:</strong></td>
+                        <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Due Paid:</strong>
+                        </td>
                     </tr>
                 </table>
 
                 {{-- Signatories --}}
-               <table class="signature-block">
+                <table class="signature-block">
                     <tr style="font-size: 10px;">
                         <td><strong>Prepared By</strong></td>
                         <td><strong>Audited By</strong></td>
@@ -237,22 +248,22 @@
                     </tr>
                     <tr style="font-size: 10px; text-align: center;">
                         <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->preparedby  }}</td>
+                            {{ $signatories->preparedby }}</td>
                         <td style="width: 20%; border-top: 1px solid black;">{{ $signatories->auditedby }}</td>
                         <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->checkedby  }}</td>
+                            {{ $signatories->checkedby }}</td>
                         <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->approvedby  }}</td>
+                            {{ $signatories->approvedby }}</td>
                         <td style="width: 20%; border-top: 1px solid black;"></td>
                     </tr>
-                     <tr style="font-size: 10px; line-height: 1; text-align: center; ">
+                    <tr style="font-size: 10px; line-height: 1; text-align: center; ">
                         <td style="width: 20%;">
-                            {{ $signatories->preparedbyposition  }}</td>
+                            {{ $signatories->preparedbyposition }}</td>
                         <td style="width: 20%;">{{ $signatories->auditedbyposition }}</td>
                         <td style="width: 20%;">
-                            {{ $signatories->checkedbyposition  }}</td>
+                            {{ $signatories->checkedbyposition }}</td>
                         <td style="width: 20%;">
-                            {{ $signatories->approvedbyposition  }}</td>
+                            {{ $signatories->approvedbyposition }}</td>
                         <td style="width: 20%;"></td>
                     </tr>
                 </table>
@@ -269,4 +280,5 @@
     @endforeach
 
 </body>
+
 </html>
