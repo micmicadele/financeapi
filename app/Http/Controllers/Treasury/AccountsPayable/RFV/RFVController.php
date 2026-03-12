@@ -971,7 +971,7 @@ class RFVController extends Controller
         }
         $print_data = [
             'payee' => $PayTo,
-            'amount' => $amount,
+            'amount' => number_format($amount, 2),
             "str_amount" => $str_amount,
             'day1' => substr($day, 0, 1),
             'day2' => substr($day, 1, 1),
