@@ -899,11 +899,6 @@ class RFVController extends Controller
         $datetoday = null;
         $misc = null;
 
-        // $checkPath = CheckBook::select('ChckPath')
-        //     ->where('BankName', $bankName)
-        //     ->where('BrCode', $brcode)
-        //     ->value('ChckPath');
-
         $jv = RFVHead::from('trfvhead as a')
             ->leftJoin('tjvhead as b', function ($join) {
                 $join->on('a.rfvnum', '=', 'b.rfvnum')
@@ -924,6 +919,11 @@ class RFVController extends Controller
             ->where('bankname', $bankName)
             ->select('rfvamount', 'recipient', 'chkdate', 'rfvnum')
             ->first();
+
+        if (empty($rfv)) {
+            return response()->json(['message' => 'No record found.'], 400);
+        }
+
         if ($rfv) {
             $PayTo = str_replace("Ñ", "enyesign1", trim($rfv->recipient));
             $amount = round($rfv->rfvamount, 2);
