@@ -690,7 +690,7 @@ class PCVController extends Controller
             ];
 
             $pdf = Pdf::loadView(
-                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pre-post',
+                'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.Pre-Post',
                 [
                     'header' => $head,
                     'body' => $body,
