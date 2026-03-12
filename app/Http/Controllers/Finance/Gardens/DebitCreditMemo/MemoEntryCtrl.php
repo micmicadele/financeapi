@@ -797,7 +797,7 @@ class MemoEntryCtrl extends Controller
 
     public function getAdvances()
     {
-        return DB::table('PIS.dbo.lbAdvances')
+        return DB::connection('tfinance')->table('PIS.dbo.lbAdvances')
             ->selectRaw("
                 advid,
                 UPPER(RTRIM(CONCAT('ADVANCES - ', details))) AS label,

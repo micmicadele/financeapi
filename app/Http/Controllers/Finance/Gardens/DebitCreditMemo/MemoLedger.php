@@ -22,7 +22,7 @@ class MemoLedger extends Controller
 
     public function index()
     {
-        $advances = DB::table('PIS.dbo.lbAdvances')
+        $advances = DB::connection('tfinance')->table('PIS.dbo.lbAdvances')
             ->select('advid', 'details')
             ->whereNotIn('details', ['EX-DEAL', 'FIDELITY BOND', 'TELEPHONE EXPENSES'])
             ->orderBy('details')
@@ -53,7 +53,7 @@ class MemoLedger extends Controller
         try {
             DB::beginTransaction();
 
-            DB::table('tAdvancesHist')->insert([
+            DB::connection('tfinance')->table('tAdvancesHist')->insert([
                 'empid'     => $empid,
                 'AdvId'     => $advnum,
                 'descript'  => $descript,
@@ -86,7 +86,7 @@ class MemoLedger extends Controller
         $xparticular = trim($particular);
         $particular = str_replace("ampersign1", "&", $xparticular);
 
-        $result = DB::table('tDmCmHead')
+        $result = DB::connection('tfinance')->table('tDmCmHead')
             ->join('tdmcm_ledger', function ($join) {
                 $join->on('tDmCmHead.dmcm_no', '=', 'tdmcm_ledger.dmcm_no')
                     ->on('tdmcm_ledger.AdvNumber', '=', 'tdmcm_ledger.AdvNumber')
@@ -113,7 +113,7 @@ class MemoLedger extends Controller
 
         $result->branch = $this->libraries->getBranchDetails($BrCode);
 
-        $body  = DB::table('tDmCmBody')
+        $body  = DB::connection('tfinance')->table('tDmCmBody')
             ->where('dmcm_no', $dmcm_no)
             ->where('BrCode', $BrCode)
             ->first();
@@ -128,7 +128,7 @@ class MemoLedger extends Controller
             $memo_amount = $debit;
         }
 
-        $advancesHist = DB::table('tAdvancesHist')
+        $advancesHist = DB::connection('tfinance')->table('tAdvancesHist')
             ->where('AdvId', $AdvNumber)
             ->where('descript', $particular)
             ->orderBy('AdvNumber')

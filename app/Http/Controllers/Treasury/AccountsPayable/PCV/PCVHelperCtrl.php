@@ -88,7 +88,8 @@ class PCVHelperCtrl extends Controller
             'notedBy' => ['name' => '', 'position' => ''],
         ];
 
-        $tpcvrrf = DB::table('TFINANCE.dbo.tpcvrrf')
+        $tpcvrrf = DB::connection('tfinance')
+            ->table('TFINANCE.dbo.tpcvrrf')
             ->where('brcode', $BrCode);
 
         if ($empid == "354" || $empid == "1222") {
@@ -290,7 +291,7 @@ class PCVHelperCtrl extends Controller
 
     public function getRRFDetails($brcode, $temp_rrfnumber, &$signatories)
     {
-        $rrf_details = DB::table('TFINANCE.dbo.tpcvrrf')
+        $rrf_details = DB::connection('tfinance')->table('TFINANCE.dbo.tpcvrrf')
             ->where('rrfnumber', $temp_rrfnumber)
             ->where('brcode', $brcode)
             ->first();
@@ -362,7 +363,7 @@ class PCVHelperCtrl extends Controller
         //pad 0's to make it 13 digits
         $tin = str_pad((int) $tin, 13, '0', STR_PAD_LEFT);
 
-        $rate_details = DB::table('TFINANCE.dbo.reg_atcs')
+        $rate_details = DB::connection('tfinance')->table('TFINANCE.dbo.reg_atcs')
             ->where('atc_code', $atc)
             ->first();
 

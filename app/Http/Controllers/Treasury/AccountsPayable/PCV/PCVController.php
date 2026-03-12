@@ -654,13 +654,13 @@ class PCVController extends Controller
             foreach ($account_codes as $key => $data) {
                 $acctcode = trim($key);
 
-                $tCashAcct = DB::table('TFINANCE.dbo.tCashAccts')
+                $tCashAcct = DB::connection('tfinance')->table('TFINANCE.dbo.tCashAccts')
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
                     ->first();
 
                 if (empty($tCashAcct)) {
-                    $acctname = DB::table("$mydb.dbo.lbCoA")
+                    $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
                         ->where('acctcode', $acctcode)
                         ->value('acctname');
                     $acctname = !$acctname ? "NOT DEFINED" : trim($acctname);
@@ -954,13 +954,13 @@ class PCVController extends Controller
 
             foreach ($account_codes as $key => $data) {
                 $acctcode = trim($key);
-                $tCashAcct = DB::table('TFINANCE.dbo.tCashAccts')
+                $tCashAcct = DB::connection('tfinance')->table('TFINANCE.dbo.tCashAccts')
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
                     ->first();
 
                 if (empty($tCashAcct)) {
-                    $acctname = DB::table("$mydb.dbo.lbCoA")
+                    $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
                         ->where('acctcode', $acctcode)
                         ->value('acctname');
                     $acctname = !$acctname ? "NOT DEFINED" : trim($acctname);
@@ -1041,7 +1041,7 @@ class PCVController extends Controller
                     ->get();
 
                 if (!$tCashAcct) {
-                    $acctname = DB::table("$mydb.dbo.lbCoA")
+                    $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
                         ->where('acctcode', $acctcode)
                         ->value('acctname');
                     $acctname = $acctname ? trim($acctname) : "NOT DEFINED";
@@ -1056,7 +1056,7 @@ class PCVController extends Controller
             if ($company == 'CREMATORY') {
                 $newrfv = 0;
             } else {
-                $maxnum = DB::table('TFINANCE.dbo.tRfvHead')
+                $maxnum = DB::connection('tfinance')->table('TFINANCE.dbo.tRfvHead')
                     ->where('brcode', $brcode)
                     ->max('rfvnum');
 
@@ -1086,7 +1086,7 @@ class PCVController extends Controller
                 if (count($acctcodes) > 0) {
                     foreach ($acctcodes as $data) {
                         $acctcode = trim($data['acctcode']);
-                        $acctname = DB::table("$mydb.dbo.lbCoA")
+                        $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
                             ->where('acctcode', $acctcode)
                             ->value('acctname');
                         $acctname = $acctname ? $acctname : "NOT DEFINED";
@@ -1276,13 +1276,13 @@ class PCVController extends Controller
                 foreach ($acctcodes as $acctcode) {
                     $acctcode = trim($acctcode);
 
-                    $cash_accounts = DB::table('TFINANCE.dbo.tCashAccts')
+                    $cash_accounts = DB::connection('tfinance')->table('TFINANCE.dbo.tCashAccts')
                         ->where('acctcode', $acctcode)
                         ->where('brcode', $brcode)
                         ->get();
 
                     if (empty($cash_accounts)) {
-                        $acctname = DB::table("$mydb.dbo.lbCoA")
+                        $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
                             ->where('acctcode', $acctcode)
                             ->value('acctname');
                         $acctname = $acctname ? trim($acctname) : "NOT DEFINED";
@@ -1299,7 +1299,7 @@ class PCVController extends Controller
             if ($company == 'CREMATORY') {
                 $newrfv = 0;
             } else {
-                $maxnum = DB::table('TFINANCE.dbo.tRfvHead')
+                $maxnum = DB::connection('tfinance')->table('TFINANCE.dbo.tRfvHead')
                     ->where('brcode', $brcode)
                     ->max('rfvnum');
 
@@ -1450,13 +1450,13 @@ class PCVController extends Controller
 
             foreach ($acctcodes as $item) {
                 $acctcode = trim($item);
-                $cash_accounts = DB::table('TFINANCE.dbo.tCashAccts')
+                $cash_accounts = DB::connection('tfinance')->table('TFINANCE.dbo.tCashAccts')
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
                     ->get();
 
                 if (!empty($cash_accounts)) {
-                    $acctname = DB::table("$mydb.dbo.lbCoA")
+                    $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
                         ->where('acctcode', $acctcode)
                         ->value('acctname');
                     $acctname = $acctname ? trim($acctname) : "NOT DEFINED";
