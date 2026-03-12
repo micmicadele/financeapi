@@ -51,7 +51,7 @@
     </div>
     <div
         style='position:absolute; width:200mm; height:6.35mm; left:25mm; top:24mm; font-size:12px; font-style:Courier New'>
-        ({{ $str_amount }})
+        {{ $str_amount }}
     </div>
     <div
         style='position:absolute; width:100mm; height:6.35mm; left:16mm; top:55mm; font-size:10px; font-style:Courier New'>
