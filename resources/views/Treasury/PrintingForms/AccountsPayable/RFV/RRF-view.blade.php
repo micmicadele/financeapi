@@ -71,7 +71,8 @@
                             <tr>
                                 <td style="text-align: left; vertical-align: top; width: 70%;">
                                     <img src="{{ $logo }}" width="250" height="60" />
-                                    <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF REVOLVING FUND VOUCHER</div>
+                                    <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF
+                                        REVOLVING FUND VOUCHER</div>
                                     <div style="text-transform: uppercase;">{{ trim($header->business_name) }}</div>
                                 </td>
                                 <td style="text-align: center; vertical-align: bottom; width: 30%;">
@@ -82,62 +83,64 @@
                     </td>
                 </tr>
 
-          <thead>
-    <tr>
-        <th width="20mm">RFV NUMBER</th>
-        <th width="20mm">AMOUNT</th>
-        <th width="50mm">PAYEE</th>
-        <th width="120mm">PARTICULARS</th>
-        @foreach ($body['Accounts'] as $account)
-            @if ($account['acctcode'] != '200 100')
-                <th width="20mm">{{ $account['acctcode'] }}</th>
-            @endif
-        @endforeach
-    </tr>
-</thead>
+                <thead>
+                    <tr>
+                        <th width="20mm">RFV NUMBER</th>
+                        <th width="20mm">AMOUNT</th>
+                        <th width="50mm">PAYEE</th>
+                        <th width="120mm">PARTICULARS</th>
+                        @foreach ($body['Accounts'] as $account)
+                            @if ($account['acctcode'] != '200 100')
+                                <th width="20mm">{{ $account['acctcode'] }}</th>
+                            @endif
+                        @endforeach
+                    </tr>
+                </thead>
 
-<tbody>
-    @php
-        $totals = [];
-        $grandTotal = 0;
-    @endphp
-
-    @foreach ($body['RFV'] as $rfv)
-        <tr>
-            <td>{{ $rfv['rfvnum'] }}</td>
-            <td>{{ $rfv['amount'] }}</td>
-            <td>{{ $rfv['payee'] }}</td>
-            <td style="text-align:left;">{{ $rfv['particulars'] }}</td>
-
-            @foreach ($body['Accounts'] as $account)
-                @if ($account['acctcode'] != '200 100')
+                <tbody>
                     @php
-                        // check if RFV has amount for this account
-                        $value = $rfv['accounts'][$account['acctcode']] ?? '';
-                        $totals[$account['acctcode']] = ($totals[$account['acctcode']] ?? 0) + ($value ?: 0);
+                        $totals = [];
+                        $grandTotal = 0;
                     @endphp
-                    <td>{{ $rfv['rfvnum'] }}</td>
-                @endif
-            @endforeach
-        </tr>
-    @endforeach
 
-    {{-- Totals Row --}}
-    <tr style="font-weight:bold;">
-        <td colspan="1">TOTAL</td>
-        <td>{{ number_format($grandTotal, 2) }}</td>
-        <td></td>
-        <td></td>
-        @foreach ($body['Accounts'] as $account)
-            @if ($account['acctcode'] != '200 100')
-                <td>{{ number_format($totals[$account['acctcode']] ?? 0, 2) }}</td>
-            @endif
-        @endforeach
-    </tr>
-</tbody>
+                    @foreach ($body['RFV'] as $rfv)
+                        <tr>
+                            <td>{{ $rfv['rfvnum'] }}</td>
+                            <td>{{ $rfv['amount'] }}</td>
+                            <td>{{ $rfv['payee'] }}</td>
+                            <td style="text-align:left;">{{ $rfv['particulars'] }}</td>
+
+                            @foreach ($body['Accounts'] as $account)
+                                @if ($account['acctcode'] != '200 100')
+                                    @php
+                                        // check if RFV has amount for this account
+                                        $value = $rfv['accounts'][$account['acctcode']] ?? '';
+                                        $totals[$account['acctcode']] =
+                                            ($totals[$account['acctcode']] ?? 0) + ($value ?: 0);
+                                    @endphp
+                                    <td>{{ $rfv['rfvnum'] }}</td>
+                                @endif
+                            @endforeach
+                        </tr>
+                    @endforeach
+
+                    {{-- Totals Row --}}
+                    <tr style="font-weight:bold;">
+                        <td colspan="1">TOTAL</td>
+                        <td>{{ number_format($grandTotal, 2) }}</td>
+                        <td></td>
+                        <td></td>
+                        @foreach ($body['Accounts'] as $account)
+                            @if ($account['acctcode'] != '200 100')
+                                <td>{{ number_format($totals[$account['acctcode']] ?? 0, 2) }}</td>
+                            @endif
+                        @endforeach
+                    </tr>
+                </tbody>
 
             </table>
         </div>
     </page>
 </body>
+
 </html>
