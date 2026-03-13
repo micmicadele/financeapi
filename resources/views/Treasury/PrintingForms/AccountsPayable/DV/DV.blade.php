@@ -70,8 +70,12 @@
                         style="background-color:#666666; text-align: left; font-size: 18px; font-weight: bold; padding-left:15px; height:10mm; width:7%;">
                     </td>
                     <td
-                        style="background-color:#999999; text-align: left; font-size: 18px; font-weight: bold; padding-left:15px; height:10mm; width:93%;">
+                        style="background-color:#999999; text-align: left; font-size: 18px; font-weight: bold; padding-left:15px; height:10mm; width:50%;">
                         DISBURSEMENT VOUCHER
+                    </td>
+                    <td
+                        style="background-color:#999999; text-align: left; font-size: 12px; font-weight: bold; padding-left:15px; height:10mm; width:43%;">
+                        {{ $header->transmitto ? 'TRANSMIT TO:' . $header->transmitto : '' }}
                     </td>
                 </tr>
             </table>

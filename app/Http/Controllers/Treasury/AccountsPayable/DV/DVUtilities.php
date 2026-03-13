@@ -1087,8 +1087,8 @@ class DVUtilities extends Controller
         $certHead['particulars'] .= (count($JOReferences) > 0 ? ' (JO Ref#: ' . implode(',', $JOReferences) . ')' : '');
 
         $certMain = CertificationAcctEntry::selectRaw("acctcode, SUM(debit) as debit, SUM(credit) as credit")
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 20) AS numeric) IN (?))", [implode(',', $references)])
-            ->whereRaw("LEFT(LTRIM(CertNumber),3) = ? ", ['tmp']);
+            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (?))", [implode(',', $references)])
+            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp']);
 
         if ($details->brcode == '011') {
             $certMain->whereIn('brcode', ['011', '400', '001']);
