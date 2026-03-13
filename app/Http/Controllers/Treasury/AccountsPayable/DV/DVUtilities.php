@@ -1000,7 +1000,7 @@ class DVUtilities extends Controller
         //check if data exists
         $certQuery = CertificationHead::select('description', 'remarks', 'supplier', 'tin')
             ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 20) AS numeric) IN (?))", [implode(',', $references)])
-            ->whereRaw("LEFT(LTRIM(CertNumber),3) = ? ", ['tmp']);
+            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp']);
 
         if ($details->brcode == '011') {
             $certQuery->whereIn('brcode', ['011', '400', '001']);
@@ -1014,7 +1014,7 @@ class DVUtilities extends Controller
 
         $poRefQuery = CertificationBody::select('PoNumber')
             ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 20) AS numeric) IN (?))", [implode(',', $references)])
-            ->whereRaw("LEFT(LTRIM(CertNumber),3) = ? ", ['tmp'])
+            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
             ->where('PoNumber', '!=', '');
 
         if ($details->brcode == '011') {
@@ -1063,7 +1063,7 @@ class DVUtilities extends Controller
 
         $joRefQuery = CertificationBody::select('JoNumber')
             ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 20) AS numeric) IN (?))", [implode(',', $references)])
-            ->whereRaw("LEFT(LTRIM(CertNumber),3) = ? ", ['tmp'])
+            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
             ->where('JoNumber', '!=', '');
 
         if ($details->brcode == '011') {
