@@ -730,9 +730,8 @@ class PCVController extends Controller
         try {
             DB::connection('tfinance')->beginTransaction();
 
-            $max = DVHead::where('brcode', $brcode)
-                ->selectRaw('MAX(LEFT(RTRIM(dvnumber), 8)) as maxnum')
-                ->value('maxnum');
+            $max = DVHead::where('brcode', '=', $brcode)
+                ->max('dvnumber');
 
             if (empty($max)) $newrfv = 1;
             else $newrfv = intval($max) + 1;

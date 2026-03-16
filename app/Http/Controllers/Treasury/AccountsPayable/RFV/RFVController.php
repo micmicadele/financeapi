@@ -1626,8 +1626,7 @@ class RFVController extends Controller
 
         foreach ($get_all_rfv as &$rfDetails) {
             $rfvNumber = $rfDetails->rfvnum;
-            $amount = round((float) $rfDetails->rfvamount, 2);
-            $rfDetails->amountStr = strtoupper($util->convertNumberToCurrency($amount));
+            // $amount = round((float) $rfDetails->rfvamount, 2);
 
             ///Update To Revolving Fund
             RFVBody::select('acctcode', 'acctname')
@@ -1651,6 +1650,8 @@ class RFVController extends Controller
                     $rfDetails['rfvamount'] += $rfvBody['credit'] ?? 0;
                 }
             }
+
+            $rfDetails->amountStr = strtoupper($util->convertNumberToCurrency($rfDetails['rfvamount']));
         }
 
         $pdf = Pdf::loadView(
