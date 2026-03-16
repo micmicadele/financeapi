@@ -293,7 +293,7 @@ class UsersController extends Controller
                 array_push($array, ['code' => $value]);
             }
 
-            array_push($array, ['code' => '000-01'], ['code' => '999-01']);
+            array_push($array, ['code' => '999-01']);
         }
 
         return response()->json($array);
