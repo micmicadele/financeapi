@@ -762,6 +762,21 @@ class PCVController extends Controller
             $totaldr = 0;
             $totalcr = 0;
 
+            $acctcodes = PCVHead::select('tpcvbody.acctcode')
+                ->distinct()
+                ->leftJoin('tpcvbody', function ($join) {
+                    $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                        ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+                })
+                ->where('tpcvhead.posted', 0)
+                ->where('tpcvhead.cancelled', 0)
+                ->where('tpcvhead.brcode', $brcode)
+                ->where('tpcvhead.rrfnum', $temp_rrfnumber)
+                ->whereNotIn('tpcvbody.acctcode', function ($query) {
+                    $query->select('acctcode')->from('TFINANCE.dbo.lbcashaccts');
+                })
+                ->get();
+
             if (!empty($acctcodes)) {
                 foreach ($acctcodes as $account) {
                     $acctcode = trim($account->acctcode);
@@ -770,14 +785,14 @@ class PCVController extends Controller
                         ->orderBy('pcvnum', 'desc')
                         ->first();
 
-                    $acctname = empty($acct_details) ? "" : trim($acct_details->acctnamee);
+                    $acctname = empty($acct_details) ? "" : trim($acct_details->acctname);
 
                     $pcv = PCVHead::leftJoin('tpcvbody', function ($join) {
                         $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
                             ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
                     })
                         ->where('tpcvhead.brcode', $brcode)
-                        ->where('tpcvhead.rrfnum', $rrfnumber)
+                        ->where('tpcvhead.rrfnum', $temp_rrfnumber)
                         ->where('acctcode', $acctcode)
                         ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
                         ->first();
