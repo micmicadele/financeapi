@@ -274,10 +274,23 @@ class DVController extends Controller
 
             if (count($dvDetail) > 0) {
                 //check if with project id
-                $projectID = intval($dvDetail[0]->projectid);
+                $projectID = intval($dvDetail[0]?->projectid);
 
                 foreach ($dvDetail as $detail) {
-                    DVBodyDetail::create((array) $detail);
+                    DVBodyDetail::create([
+                        "brcode" => $request->brcode,
+                        "dvnumber" => $dvnumber,
+                        "acctcode" => $detail?->acctcode,
+                        "acctname" => $detail?->acctname,
+                        "taxpayer" => $detail?->taxpayer,
+                        "tin" => $detail?->tin,
+                        "gross" => $detail?->gross,
+                        "debit" => $detail?->debit,
+                        "credit" => $detail?->credit,
+                        "amtpaid" => $detail?->amtpaid,
+                        "checknumber" => $detail?->checknumber,
+                        "details" => $detail?->details
+                    ]);
                 }
             }
 
@@ -298,23 +311,40 @@ class DVController extends Controller
                 ->get();
 
             foreach ($dvDetailSpecificAccount as $detail) {
-                DvBodyAdvances::create((array) $detail);
+                DvBodyAdvances::create([
+                    'brcode' => $request->brcode,
+                    'projectid' => $detail?->projectid,
+                    'projectname' => $detail?->projectname,
+                    'dvnumber' => $dvnumber,
+                    'acctcode' => $detail?->acctcode,
+                    'acctname' => $detail?->acctname,
+                    'taxpayer' => $detail?->taxpayer,
+                    'tin' => $detail?->tin,
+                    'gross' => $detail?->gross,
+                    'dp' => $detail?->dp,
+                    'debit' => $detail?->debit,
+                    'credit' => $detail?->credit,
+                    'ob' => $detail?->ob,
+                    'details' => $detail?->details,
+                    'remarks' => $detail?->remarks,
+                    'atc_code' => $detail?->atc_code
+                ]);
             }
 
             // update
-            DVBodyDetail::where('dvnumber', '=', $tempDVNumber)
-                ->where('brcode', '=', $request->brcode)
-                ->update([
-                    'dvnumber' => $dvnumber,
-                    'brcode' => $request->brcode,
-                ]);
+            // DVBodyDetail::where('dvnumber', '=', $tempDVNumber)
+            //     ->where('brcode', '=', $request->brcode)
+            //     ->update([
+            //         'dvnumber' => $dvnumber,
+            //         'brcode' => $request->brcode,
+            //     ]);
 
-            DvBodyAdvances::where('dvnumber', '=', $tempDVNumber)
-                ->where('brcode', '=', $request->brcode)
-                ->update([
-                    'dvnumber' => $dvnumber,
-                    'brcode' => $request->brcode,
-                ]);
+            // DvBodyAdvances::where('dvnumber', '=', $tempDVNumber)
+            //     ->where('brcode', '=', $request->brcode)
+            //     ->update([
+            //         'dvnumber' => $dvnumber,
+            //         'brcode' => $request->brcode,
+            //     ]);
 
             DVChkVarious::where('dvnumber', '=', $tempDVNumber)
                 ->where('brcode', '=', $request->brcode)
