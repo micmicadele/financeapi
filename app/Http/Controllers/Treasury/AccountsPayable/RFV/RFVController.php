@@ -1065,9 +1065,18 @@ class RFVController extends Controller
     }
     public function getPayTo()
     {
-        $taxPayer = TaxPayers::selectRaw('LTRIM(RTRIM(RegName)) AS RegName, LTRIM(RTRIM(TIN1)) AS TIN1, LTRIM(RTRIM(TIN)) AS TIN')
+        $taxPayer = TaxPayers::selectRaw('LTRIM(RTRIM(RegName)) AS RegName, LTRIM(RTRIM(TIN1)) AS TIN1, LTRIM(RTRIM(TIN)) AS TIN, RTRIM(atc_code) as codes')
             ->orderBy('RegName')
             ->get();
+
+        foreach ($taxPayer as &$payto) {
+            $codes = explode(',', $payto?->codes);
+
+            //remove empty
+            array_filter($codes);
+
+            $payto['atc_codes'] = $codes;
+        }
 
         return $taxPayer;
     }
