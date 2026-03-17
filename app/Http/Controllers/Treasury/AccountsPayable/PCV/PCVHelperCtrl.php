@@ -88,6 +88,13 @@ class PCVHelperCtrl extends Controller
             'notedBy' => ['name' => '', 'position' => ''],
         ];
 
+        $getUserDetails = Employee::select('lbBranch.BrCode')
+            ->leftJoin('lbBranch', 'lbBranch.BrLoc', 'tEmployee.Division')
+            ->where('tEmployee.EmpID', '=', $empid)
+            ->first();
+
+        $BrCode = !empty($getUserDetails) ? $getUserDetails->BrCode : $BrCode;
+
         $tpcvrrf = DB::connection('tfinance')
             ->table('TFINANCE.dbo.tpcvrrf')
             ->where('brcode', $BrCode);
@@ -114,21 +121,21 @@ class PCVHelperCtrl extends Controller
             $preparedPos = trim($preparedArr[1] ?? '');
             $preparedEmp = $this->getEmployeeName($preparedName);
             $signatories['preparedBy']['name'] = $preparedEmp->empname ?? $preparedName;
-            $signatories['preparedBy']['position'] = $preparedPos ?: ($preparedEmp->positn ?? '');
+            $signatories['preparedBy']['position'] = $preparedPos ? $preparedPos : ($preparedEmp->positn ?? '');
 
             // Checked By
             $checkedName = trim($checkedArr[0] ?? '');
             $checkedPos = trim($checkedArr[1] ?? '');
             $checkedEmp = $this->getEmployeeName($checkedName);
             $signatories['checkedBy']['name'] = $checkedEmp->empname ?? $checkedName;
-            $signatories['checkedBy']['position'] = $checkedPos ?: ($checkedEmp->positn ?? '');
+            $signatories['checkedBy']['position'] = $checkedPos ?  $checkedPos : ($checkedEmp->positn ?? '');
 
             // Noted By
             $notedName = trim($notedArr[0] ?? '');
             $notedPos = trim($notedArr[1] ?? '');
             $notedEmp = $this->getEmployeeName($notedName);
             $signatories['notedBy']['name'] = $notedEmp->empname ?? $notedName;
-            $signatories['notedBy']['position'] = $notedPos ?: ($notedEmp->positn ?? '');
+            $signatories['notedBy']['position'] = $notedPos ? $notedPos : ($notedEmp->positn ?? '');
         }
 
         return $signatories;
