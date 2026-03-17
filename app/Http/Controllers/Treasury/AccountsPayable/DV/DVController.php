@@ -583,6 +583,8 @@ class DVController extends Controller
             ->get();
 
 
+
+
         return response()->json($head, 200);
     }
 
@@ -626,7 +628,12 @@ class DVController extends Controller
             ->where('dvnumber', $request->dvnumber)
             ->get();
 
-        return response()->json(['payees' => $payees, 'account' => $account], 200);
+        //add tdvbodydetail
+        $bodyDetail = DVBodyDetail::where('brcode', $request->brcode)
+            ->where('dvnumber', $request->dvnumber)
+            ->get();
+
+        return response()->json(['payees' => $payees, 'account' => $account, 'bodyDetail' => $bodyDetail], 200);
     }
 
     //print dv

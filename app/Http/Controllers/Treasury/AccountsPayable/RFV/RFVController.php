@@ -579,7 +579,7 @@ class RFVController extends Controller
     {
         ///Validate
         $request->validate([
-            "rfvnum" => "required|string|max:20",
+            "rfvnum" => "required|max:20",
             "rfvdate" => "required|date",
             "rfvamount" => "nullable|numeric|min:0",
             "payto" => "required|string|max:255",
@@ -992,7 +992,7 @@ class RFVController extends Controller
         }
 
         return Pdf::loadView('Treasury.PrintingForms.AccountsPayable.CheckPreparation.CheckPrep', [...$print_data])
-            ->setPaper("letter", "landscape")
+            ->setPaper("letter", "portrait")
             ->stream("check-prep.pdf");
     }
 
