@@ -1046,7 +1046,7 @@ class PCVController extends Controller
 
             $totaldebit = 0;
             $totalcredit = 0;
-
+            return $acctcodes;
             foreach ($acctcodes as $acc) {
                 $acctcode = trim($acc['acctcode']);
 
@@ -1103,6 +1103,7 @@ class PCVController extends Controller
                     $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
                         ->where('acctcode', $acctcode)
                         ->value('acctname');
+
                     $acctname = $acctname ? $acctname : "NOT DEFINED";
 
                     $debit = $credit = 0;

@@ -352,7 +352,7 @@ class PCVHelperCtrl extends Controller
 
         if ($type == 1) {
             $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) {
-                $query->select('acctcode')->from('lbcashaccts');
+                $query->select('acctcode')->from('TFINANCE.dbo.lbcashaccts');
             });
         } else {
             $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) use ($mydb, $brcode) {
