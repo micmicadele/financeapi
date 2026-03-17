@@ -534,7 +534,7 @@ class PCVController extends Controller
                 ->delete();
 
             PCVHead::where('brcode', $request->brcode)
-                ->whereIn('pcvnum', $request->pcvnumbers)
+                ->whereIn('pcvnum', $pcvnums)
                 ->update(['rrfnum' => $rrfnumber]);
 
             PCVRRF::create([
@@ -1114,12 +1114,12 @@ class PCVController extends Controller
                     })
                         ->where('tpcvhead.brcode', $brcode)
                         ->where('tpcvbody.acctcode', $acctcode)
-                        ->whereIn('tpcvhead.rrfnum', $tmprrfnumber)
+                        ->whereIn('tpcvhead.rrfnum', [$tmprrfnumber])
                         ->selectRaw('SUM(tpcvbody.debit) as sumdebit, SUM(tpcvbody.credit) as sumcredit')
                         ->first();
 
-                    $debit = !empty($totals->sumdebit) ? round(floatval($totals->sumdebit), 2) : 0;
-                    $credit = !empty($totals->sumcredit) ? round(floatval($totals->sumcredit), 2) : 0;
+                    $debit = !empty($totals) ? round(floatval($totals->sumdebit), 2) : 0;
+                    $credit = !empty($totals) ? round(floatval($totals->sumcredit), 2) : 0;
 
                     $totaldr += $debit;
                     $totalcr += $credit;
