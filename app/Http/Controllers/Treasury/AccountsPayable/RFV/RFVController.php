@@ -610,6 +610,46 @@ class RFVController extends Controller
         DB::connection('tfinance')->beginTransaction();
         try {
 
+            $currentChk = CheckBook::where('BankName', $request->bankname)
+                ->where('ChkStat', 'C')
+                ->where('BrCode', $request->brcode)
+                ->min('ChkNumFr');
+
+            if ($request->chknumber) {
+                $checkBook = CheckBook::where('BankName', $request->bankname)
+                    ->where('ChkStat', 'C')
+                    ->where('ChkNumFr', '<=', $request->chknumber)
+                    ->where('ChkNumTo', '>=', $request->chknumber)
+                    ->where('BrCode', $request->brcode)
+                    ->first();
+            } else {
+                $checkBook = null;
+            }
+
+            if ($checkBook) {
+                $LastChk = trim($checkBook->LastChk);
+                $chkFr = trim($checkBook->ChkNumFr);
+                $chkTo = trim($checkBook->ChkNumTo);
+                $BankName = trim($checkBook->BankName);
+
+                if ($chkTo == $request->chknumber) {
+                    CheckBook::where('BankName', $BankName)
+                        ->where('ChkStat', 'C')
+                        ->where('BrCode', $request->brcode)
+                        ->update([
+                            'LastChkNum' => $request->chknumber,
+                            'ChkStat' => 'D',
+                        ]);
+                } else {
+                    CheckBook::where('BankName', $BankName)
+                        ->where('ChkStat', 'C')
+                        ->where('BrCode', $request->brcode)
+                        ->update([
+                            'LastChkNum' => $request->chknumber,
+                        ]);
+                }
+            }
+
             $rfvHead = (array) [
                 'rfvnum' => $request->rfvnum,
                 'rfvdate' => $request->rfvdate,
@@ -660,6 +700,7 @@ class RFVController extends Controller
                     'details' => $account['particulars'] ?? $account['details'],
                 ]);
             }
+
             $existingTag = TagCheck::where('BrCode', $request->brcode)
                 ->where('rfvNum', $request->rfvnum)
                 ->where('Cancelled', 0)
@@ -678,6 +719,8 @@ class RFVController extends Controller
                     'Cancelled' => 0,
                 ]);
             }
+
+            //tag check
 
             DB::connection('tfinance')->commit();
 

@@ -1501,13 +1501,15 @@ class PCVController extends Controller
 
             $head = (object) [
                 'rrfnum' => $rrfnumber,
+                'company' => $company,
+                'branch' => $branch_details?->BrLoc ?? '',
                 'period_covered' => date('F d, Y'),
                 'print_name' => 'REPLENISHMENT OF PETTY CASH FUND',
                 'draft' => '',
                 'dvnumber' => '',
                 'covered_period' => '',
                 'type' => $type,
-                'branch_details' => $branch_details
+                'branch' => $branch_details
             ];
 
             $pdf = Pdf::loadView(
