@@ -498,6 +498,12 @@ class PCVController extends Controller
             ->where('brcode', $brcode)
             ->get();
 
+        foreach ($pcvDetails as $pcv) {
+            if ($pcv->acctname == 'PETTY CASH FUND') {
+                $head->pcvamount = $pcv->credit;
+            }
+        }
+
         // Logic to print PCV
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.pcv-print',
