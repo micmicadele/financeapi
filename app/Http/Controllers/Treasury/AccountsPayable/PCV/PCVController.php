@@ -1099,6 +1099,7 @@ class PCVController extends Controller
 
                 foreach ($acctcodes as $acc) {
                     $acctcode = trim($acc['acctcode']);
+
                     $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
                         ->where('acctcode', $acctcode)
                         ->value('acctname');

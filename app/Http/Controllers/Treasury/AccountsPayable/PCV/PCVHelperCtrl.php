@@ -340,7 +340,7 @@ class PCVHelperCtrl extends Controller
 
     public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb = null)
     {
-        $acctcodes = PCVHead::select('tpcvbody.acctcode')
+        $accQuery = PCVHead::select('tpcvbody.acctcode')
             ->leftJoin('tpcvbody', function ($join) {
                 $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
                     ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
@@ -351,16 +351,16 @@ class PCVHelperCtrl extends Controller
             ->where('tpcvhead.rrfnum', $tmprrfnumber);
 
         if ($type == 1) {
-            $acctcodes = $acctcodes->whereNotIn('acctcode', function ($query) {
+            $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) {
                 $query->select('acctcode')->from('lbcashaccts');
             });
         } else {
-            $acctcodes = $acctcodes->whereNotIn('acctcode', function ($query) use ($mydb, $brcode) {
+            $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) use ($mydb, $brcode) {
                 $query->select('acctcode')->from("$mydb.dbo.tCashAccts")->where('brcode', $brcode);
             });
         }
 
-        $acctcodes = $acctcodes->distinct()
+        $acctcodes = $accQuery->distinct()
             ->get();
 
         return $acctcodes;
