@@ -511,6 +511,7 @@ class PCVController extends Controller
     public function prePost1(Request $request)
     {
         set_time_limit(0);
+
         $rrfnumber = (string) $request->EmpId . date("mdYHis");
         $pcvnums = is_array($request->pcvnumbers) ? $request->pcvnumbers :
             explode(',', $request->pcvnumbers);
@@ -530,7 +531,7 @@ class PCVController extends Controller
                 ->update(['rrfnum' => $rrfnumber]);
 
             PCVRRF::where('brcode', $request->brcode)
-                ->where('rrfnumber', $prevrrf_details->rrfnum)
+                ->where('rrfnumber', $prevrrf_details?->rrfnum)
                 ->delete();
 
             PCVHead::where('brcode', $request->brcode)
