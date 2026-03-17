@@ -289,7 +289,8 @@ class DVController extends Controller
                         "credit" => $detail?->credit,
                         "amtpaid" => $detail?->amtpaid,
                         "checknumber" => $detail?->checknumber,
-                        "details" => $detail?->details
+                        "details" => $detail?->details,
+                        "atc_code" => $detail?->atc_code,
                     ]);
                 }
             }
@@ -615,7 +616,7 @@ class DVController extends Controller
             ->first();
 
         if (empty($head)) {
-            return response()->json(['message' => 'DV not found.'], 404);
+            return response()->json(['message' => 'DV not found.'], 400);
         }
 
         //get payees
@@ -1007,6 +1008,7 @@ class DVController extends Controller
 
 
         $data = $query->groupBy('tin', 'details', 'atc_code')
+            ->orderBy('tin', 'desc')
             ->get();
 
         if (count($data) == 0) {
