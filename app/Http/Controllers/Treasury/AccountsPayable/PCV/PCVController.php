@@ -1173,7 +1173,11 @@ class PCVController extends Controller
 
             DB::connection('tfinance')->commit();
 
-            return response()->json(['message' => 'Request processed successfully.'], 200);
+            return response()->json([
+                'message' => 'Successfully saved.',
+                'dvnumber' => '',
+                'rrfnumber' => $rrfnumber
+            ], 200);
         } catch (\Exception $e) {
             DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Error processing request: ' . $e->getMessage()], 500);
