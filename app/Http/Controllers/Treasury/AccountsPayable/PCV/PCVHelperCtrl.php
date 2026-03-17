@@ -340,10 +340,11 @@ class PCVHelperCtrl extends Controller
 
     public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb = null)
     {
-        $acctcodes = PCVHead::leftJoin('tpcvbody', function ($join) {
-            $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
-                ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
-        })
+        $acctcodes = PCVHead::select('tpcvbody.acctcode')
+            ->leftJoin('tpcvbody', function ($join) {
+                $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                    ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+            })
             ->where('tpcvhead.posted', 0)
             ->where('tpcvhead.cancelled', 0)
             ->where('tpcvhead.brcode', $brcode)
