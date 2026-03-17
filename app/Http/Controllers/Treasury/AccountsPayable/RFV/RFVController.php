@@ -960,7 +960,7 @@ class RFVController extends Controller
 
         $rfv = RfvHead::where('chknumber', $checkNumber)
             ->where('bankname', $bankName)
-            ->select('rfvamount', 'recipient', 'chkdate', 'rfvnum')
+            ->select('rfvamount', 'recipient', 'chkdate', 'rfvnum', 'brcode')
             ->first();
 
         if (empty($rfv)) {
@@ -971,6 +971,18 @@ class RFVController extends Controller
             $PayTo = str_replace("Ñ", "enyesign1", trim($rfv->recipient));
             $amount = round($rfv->rfvamount, 2);
             $str_amount = strtoupper($util->convertNumberToCurrency($amount));
+
+            $rfvAmount = RFVBody::selectRaw('SUM(credit) as rfvamount')
+                ->where('acctname', '=', 'REVOLVING FUND')
+                ->where('brcode', '=', $rfv->brcode)
+                ->where('rfvnum', '=', $rfv->rfvnum)
+                ->first();
+
+            if (!empty($rfvAmount)) {
+                $amount = round($rfvAmount->rfvamount, 2);
+                $str_amount = strtoupper($util->convertNumberToCurrency($amount));
+            }
+
             $datetoday = Carbon::parse($rfv->chkdate);
             $misc = trim($rfv->rfvnum) . ":$checkNumber";
 
