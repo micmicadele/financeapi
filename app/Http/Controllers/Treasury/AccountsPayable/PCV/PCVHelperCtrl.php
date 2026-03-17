@@ -360,7 +360,7 @@ class PCVHelperCtrl extends Controller
         }
 
         $acctcodes = $acctcodes->distinct()
-            ->pluck('acctcode');
+            ->get();
 
         return $acctcodes;
     }

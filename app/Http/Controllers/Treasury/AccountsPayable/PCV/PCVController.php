@@ -1047,8 +1047,8 @@ class PCVController extends Controller
             $totaldebit = 0;
             $totalcredit = 0;
 
-            foreach ($acctcodes as $acctcode) {
-                $acctcode = trim($acctcode);
+            foreach ($acctcodes as $acc) {
+                $acctcode = trim($acc['acctcode']);
 
                 $tCashAcct = CashAccounts::where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
@@ -1097,63 +1097,61 @@ class PCVController extends Controller
                 $totaldr = 0;
                 $totalcr = 0;
 
-                if (count($acctcodes) > 0) {
-                    foreach ($acctcodes as $acctcode) {
+                foreach ($acctcodes as $acctcode) {
+                    $acctcode = trim($acctcode['acctcode']);
+                    $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
+                        ->where('acctcode', $acctcode)
+                        ->value('acctname');
+                    $acctname = $acctname ? $acctname : "NOT DEFINED";
 
-                        $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
-                            ->where('acctcode', $acctcode)
-                            ->value('acctname');
-                        $acctname = $acctname ? $acctname : "NOT DEFINED";
+                    $debit = $credit = 0;
 
-                        $debit = $credit = 0;
+                    $totals = PCVHead::leftJoin('tpcvbody', function ($join) {
+                        $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                            ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+                    })
+                        ->where('tpcvhead.brcode', $brcode)
+                        ->where('acctcode', $acctcode)
+                        ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
+                        ->whereIn('tpcvhead.rrfnum', $tmprrfnumber)
+                        ->first();
 
-                        $totals = PCVHead::leftJoin('tpcvbody', function ($join) {
-                            $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
-                                ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
-                        })
-                            ->where('tpcvhead.brcode', $brcode)
-                            ->where('acctcode', $acctcode)
-                            ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
-                            ->whereIn('tpcvhead.rrfnum', $tmprrfnumber)
-                            ->first();
+                    $debit = !empty($totals->sumdebit) ? round(floatval($totals->sumdebit), 2) : 0;
+                    $credit = !empty($totals->sumcredit) ? round(floatval($totals->sumcredit), 2) : 0;
 
-                        $debit = !empty($totals->sumdebit) ? round(floatval($totals->sumdebit), 2) : 0;
-                        $credit = !empty($totals->sumcredit) ? round(floatval($totals->sumcredit), 2) : 0;
+                    $totaldr += $debit;
+                    $totalcr += $credit;
 
-                        $totaldr += $debit;
-                        $totalcr += $credit;
-
-                        // add rfv body
-                        RFVBody::create([
-                            'rfvnum'    => $newrfv,
-                            'acctcode'  => $acctcode,
-                            'acctname'  => $acctname,
-                            'paidto'    => '',
-                            'tin'       => '',
-                            'details'   => '',
-                            'gross'     => 0,
-                            'debit'     => $debit,
-                            'credit'    => $credit,
-                            'brcode'    => $brcode,
-                        ]);
-                    }
-
-                    // 100 100-02-54
-                    $totalvp = $totaldr - $totalcr;
-
+                    // add rfv body
                     RFVBody::create([
                         'rfvnum'    => $newrfv,
-                        'acctcode'  => $rfvcode,
-                        'acctname'  => 'REVOLVING FUND',
+                        'acctcode'  => $acctcode,
+                        'acctname'  => $acctname,
                         'paidto'    => '',
                         'tin'       => '',
                         'details'   => '',
                         'gross'     => 0,
-                        'debit'     => 0,
-                        'credit'    => $totalvp,
+                        'debit'     => $debit,
+                        'credit'    => $credit,
                         'brcode'    => $brcode,
                     ]);
                 }
+
+                // 100 100-02-54
+                $totalvp = $totaldr - $totalcr;
+
+                RFVBody::create([
+                    'rfvnum'    => $newrfv,
+                    'acctcode'  => $rfvcode,
+                    'acctname'  => 'REVOLVING FUND',
+                    'paidto'    => '',
+                    'tin'       => '',
+                    'details'   => '',
+                    'gross'     => 0,
+                    'debit'     => 0,
+                    'credit'    => $totalvp,
+                    'brcode'    => $brcode,
+                ]);
             }
 
             PCVHead::where('brcode', $brcode)
@@ -1195,7 +1193,7 @@ class PCVController extends Controller
 
             $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $temp_rrfnumber, 0, $mydb);
 
-            if (empty($acctcodes)) {
+            if (count($acctcodes) == 0) {
                 return response()->json(['error' => 'No valid account codes found.'], 404);
             }
 
@@ -1287,8 +1285,8 @@ class PCVController extends Controller
 
             if (count($acctcodes) > 0) {
 
-                foreach ($acctcodes as $acctcode) {
-                    $acctcode = trim($acctcode);
+                foreach ($acctcodes as $acc) {
+                    $acctcode = trim($acc['acctcode']);;
 
                     $cash_accounts = DB::connection('tfinance')->table('TFINANCE.dbo.tCashAccts')
                         ->where('acctcode', $acctcode)
