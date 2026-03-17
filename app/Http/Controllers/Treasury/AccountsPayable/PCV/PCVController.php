@@ -1046,7 +1046,7 @@ class PCVController extends Controller
 
             $totaldebit = 0;
             $totalcredit = 0;
-            return $acctcodes;
+
             foreach ($acctcodes as $acc) {
                 $acctcode = trim($acc['acctcode']);
 
@@ -1113,9 +1113,9 @@ class PCVController extends Controller
                             ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
                     })
                         ->where('tpcvhead.brcode', $brcode)
-                        ->where('acctcode', $acctcode)
-                        ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
+                        ->where('tpcvbody.acctcode', $acctcode)
                         ->whereIn('tpcvhead.rrfnum', $tmprrfnumber)
+                        ->selectRaw('SUM(tpcvbody.debit) as sumdebit, SUM(tpcvbody.credit) as sumcredit')
                         ->first();
 
                     $debit = !empty($totals->sumdebit) ? round(floatval($totals->sumdebit), 2) : 0;
