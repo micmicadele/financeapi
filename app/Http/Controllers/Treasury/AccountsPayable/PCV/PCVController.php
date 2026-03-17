@@ -1067,7 +1067,7 @@ class PCVController extends Controller
                         ->value('acctname');
                     $acctname = $acctname ? trim($acctname) : "NOT DEFINED";
 
-                    $this->pcvHelper->getPCVBodyTotal('rrf', $brcode, $tmprrfnumber, $acctcode, $acctname, $sumbody);
+                    $this->pcvHelper->getPCVBodyTotal('rrf', $brcode, $tmprrfnumber, $acctcode, $acctname, $sumbody, $totaldebit, $totalcredit);
                 }
             }
 
