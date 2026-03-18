@@ -500,7 +500,7 @@ class PCVController extends Controller
 
         foreach ($pcvDetails as $pcv) {
             if ($pcv->acctname == 'PETTY CASH FUND') {
-                $head->pcvamount = $pcv->credit;
+                $head->pcvamount = round($pcv->credit, 2);
             }
         }
 

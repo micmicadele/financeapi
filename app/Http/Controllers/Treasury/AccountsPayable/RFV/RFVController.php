@@ -1700,7 +1700,7 @@ class RFVController extends Controller
 
             foreach ($final_arr as $rfvBody) {
                 if ($rfvBody['acctname'] == 'REVOLVING FUND') {
-                    $rfDetails['rfvamount'] = $rfvBody['credit'] ?? 0;
+                    $rfDetails['rfvamount'] = round($rfvBody['credit'], 2) ?? 0;
                 }
             }
 
