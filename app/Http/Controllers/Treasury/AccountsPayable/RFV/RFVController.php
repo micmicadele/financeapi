@@ -1698,11 +1698,9 @@ class RFVController extends Controller
                 ->where('brcode', '=', $branch_code)
                 ->get();
 
-            $rfDetails['rfvamount'] = 0;
-
             foreach ($final_arr as $rfvBody) {
                 if ($rfvBody['acctname'] == 'REVOLVING FUND') {
-                    $rfDetails['rfvamount'] += $rfvBody['credit'] ?? 0;
+                    $rfDetails['rfvamount'] = $rfvBody['credit'] ?? 0;
                 }
             }
 
