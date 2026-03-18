@@ -1701,7 +1701,7 @@ class RFVController extends Controller
             $rfDetails['rfvamount'] = 0;
 
             foreach ($final_arr as $rfvBody) {
-                if ($rfvBody['acctcode'] == '100 100-02-54') {
+                if ($rfvBody['acctname'] == 'REVOLVING FUND') {
                     $rfDetails['rfvamount'] += $rfvBody['credit'] ?? 0;
                 }
             }
