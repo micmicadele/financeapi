@@ -43,7 +43,7 @@
     </div>
     <div
         style='position:absolute; width:110mm; height:6.35mm; left:31mm; top:16mm; font-size:12px; font-style:Courier New'>
-        &nbsp; {{ $payee }}
+        &nbsp; {{ str_replace('enyesign1', 'Ñ', trim($payee)) }}
     </div>
     <div
         style='position:absolute; width:100mm; height:6.35mm; left:155mm; top:17mm; font-size:12px; font-style:Courier New'>

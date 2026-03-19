@@ -968,7 +968,7 @@ class RFVController extends Controller
         }
 
         if ($rfv) {
-            $PayTo = str_replace("Ñ", "enyesign1", trim($rfv->recipient));
+            $PayTo = str_replace('enyesign1', 'Ñ',  trim($rfv->recipient));
             $amount = round($rfv->rfvamount, 2);
             $str_amount = strtoupper($util->convertNumberToCurrency($amount));
 
