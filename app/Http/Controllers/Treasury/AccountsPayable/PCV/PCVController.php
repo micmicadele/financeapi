@@ -143,6 +143,10 @@ class PCVController extends Controller
 
     public function savePCV(Request $request)
     {
+        if ($request?->payto == '' && $request?->paytin == '') {
+            return response()->json(['message' => 'Please provide a valid payee and tin'], 422);
+        }
+
         try {
             DB::connection('tfinance')->beginTransaction();
 
