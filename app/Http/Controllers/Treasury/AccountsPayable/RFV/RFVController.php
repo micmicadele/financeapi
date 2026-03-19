@@ -1004,7 +1004,7 @@ class RFVController extends Controller
                 ->where('BankName', $bankName)
                 ->update([
                     'TagId' => 1,
-                    'TagDate' => $dateNow,
+                    'TagDate' => date('Y-m-d H:i:s'),
                 ]);
 
             RfvHead::where('chknumber', $checkNumber)
