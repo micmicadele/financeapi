@@ -1043,7 +1043,8 @@ class PCVController extends Controller
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
         $company = $branch_details->company ?? "";
         $mydb = $branch_details->mydb ?? "";
-
+        $vpcode = '';
+        $rfvcode = '';
         // default
         $this->pcvHelper->identifyCodeByCompany($company, $vpcode, $rfvcode);
 
@@ -1076,7 +1077,7 @@ class PCVController extends Controller
                 }
             }
 
-            $cash1 = $totaldebit - $totalcredit;
+            $cash1 = $totalcredit;
 
             // TO RFV
             if ($company == 'CREMATORY') {

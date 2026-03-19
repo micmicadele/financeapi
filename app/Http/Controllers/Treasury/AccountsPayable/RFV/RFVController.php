@@ -353,8 +353,6 @@ class RFVController extends Controller
             $date = Carbon::now()->format('m/d/Y');
             $now = $date = Carbon::now()->format('m/d/Y H:i:s');
 
-
-
             $signatories = RFVHead::where('brcode', $brcode)
                 ->orderByDesc('refno')
                 ->first();
@@ -385,6 +383,7 @@ class RFVController extends Controller
                 })
                 ->orderBy('rfvnum')
                 ->get();
+
             $final_array['rfv'] = $rfv;
         }
         if ($checks->isEmpty()) {
