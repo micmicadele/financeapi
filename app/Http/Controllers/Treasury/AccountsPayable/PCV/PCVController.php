@@ -887,7 +887,8 @@ class PCVController extends Controller
                 return response()->json(['message' => 'No such record on file!'], 404);
             }
 
-            $new_rrf = $this->pcvHelper->getNextSeries($brcode);
+            // $new_rrf = $this->pcvHelper->getNextSeries($brcode);
+            $new_rrf = $temp_rrfnumber;
             $branch_details = $this->pcvHelper->getBranchDetails($brcode);
             $company = $branch_details->Company ?? "";
 
@@ -1210,7 +1211,7 @@ class PCVController extends Controller
                 return response()->json(['error' => 'No valid account codes found.'], 404);
             }
 
-            $rrfnumber = $this->pcvHelper->getNextSeries($brcode);
+            $rrfnumber = $request->rrfnumber;
 
             $this->pcvHelper->identifyCodeByCompany($company, $vpcode, $rfvcode);
             $this->pcvHelper->getRRFDetails($brcode, $rrfnumber, $signatories);
@@ -1234,6 +1235,7 @@ class PCVController extends Controller
 
                     $result = PCVHead::selectRaw(
                         'rfvnum,
+                        pcvnum,
                         pcvamount,
                         RTRIM(payee) as payee,
                         RTRIM(particular) as particular'
@@ -1306,7 +1308,7 @@ class PCVController extends Controller
                         ->where('brcode', $brcode)
                         ->get();
 
-                    if (empty($cash_accounts)) {
+                    if (count($cash_accounts) == 0) {
                         $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
                             ->where('acctcode', $acctcode)
                             ->value('acctname');
@@ -1339,14 +1341,15 @@ class PCVController extends Controller
                 'credit' => $ccredit,
             ]);
 
-            $head = [
-                'branch_details' => $branch_details,
+            $head = (object) [
+                'branch' => $branch_details,
                 'rrfnum' => $rrfnumber,
                 'period_covered' => date('F d, Y'),
                 'print_name' => 'REPLENISHMENT OF PETTY CASH FUND',
                 'draft' => '',
                 'dvnumber' => '',
                 'covered_period' => '',
+                'company' => $company,
                 'type' => $company != 'CREMATORY' ? 'RFV No. ' . $newrfv : ''
             ];
 
@@ -1515,7 +1518,6 @@ class PCVController extends Controller
                 'dvnumber' => '',
                 'covered_period' => '',
                 'type' => $type,
-                'branch' => $branch_details
             ];
 
             $pdf = Pdf::loadView(

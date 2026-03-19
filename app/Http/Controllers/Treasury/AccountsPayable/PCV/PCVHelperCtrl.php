@@ -8,10 +8,11 @@ use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
-use App\Models\PCVRRF;
+
 use App\Models\Treasury\IAPSUser;
 use App\Models\Treasury\LBCashAccounts;
 use App\Models\Treasury\PCVHead;
+use App\Models\Treasury\PCVRRF;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -298,8 +299,7 @@ class PCVHelperCtrl extends Controller
 
     public function getRRFDetails($brcode, $temp_rrfnumber, &$signatories)
     {
-        $rrf_details = DB::connection('tfinance')->table('TFINANCE.dbo.tpcvrrf')
-            ->where('rrfnumber', $temp_rrfnumber)
+        $rrf_details = PCVRRF::where('rrfnumber', $temp_rrfnumber)
             ->where('brcode', $brcode)
             ->first();
 
@@ -345,7 +345,7 @@ class PCVHelperCtrl extends Controller
                 $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
                     ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
             })
-            ->where('tpcvhead.posted', 0)
+            // ->where('tpcvhead.posted', 0)
             ->where('tpcvhead.cancelled', 0)
             ->where('tpcvhead.brcode', $brcode)
             ->where('tpcvhead.rrfnum', $tmprrfnumber);

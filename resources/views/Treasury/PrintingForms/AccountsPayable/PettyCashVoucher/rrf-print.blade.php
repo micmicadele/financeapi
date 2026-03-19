@@ -304,21 +304,18 @@
 
             <tr style="font-style: italic; font-size: 11px; text-align: center;">
                 <td style="width: 23%; border-top:0.5px solid black;">
-                    {{ $signatories['preparedBy']['name'] ?? '' }}
-                    <br />
-                    {{ $signatories['preparedBy']['position'] ?? '' }}
+                    {{ $signatories['sign1'] ?? '' }}
+
                 </td>
                 <td style="border: none;"></td>
                 <td style="width: 23%; border-top:0.5px solid black;">
-                    {{ $signatories['checkedBy']['name'] ?? '' }}
-                    <br />
-                    {{ $signatories['checkedBy']['position'] ?? '' }}
+                    {{ $signatories['sign2'] ?? '' }}
+
                 </td>
                 <td style="border: none;"></td>
                 <td style="width: 23%; border-top:0.5px solid black;">
-                    {{ $signatories['notedBy']['name'] ?? '' }}
-                    <br />
-                    {{ $signatories['notedBy']['position'] ?? '' }}
+                    {{ $signatories['sign3'] ?? '' }}
+
                 </td>
                 <td style="border: none;"></td>
             </tr>
