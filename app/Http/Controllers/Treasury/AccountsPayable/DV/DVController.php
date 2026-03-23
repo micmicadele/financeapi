@@ -675,7 +675,7 @@ class DVController extends Controller
         $dv->duedate = str_replace([':AM', ':PM'], '', $dv->duedate);
 
         $header = (object) [
-            'transmitto' => $dv->dvtransmital != '' || $dv->dvtransmital ? trim($dv->dvtransmital) : '',
+            'transmitto' => ($dv->dvtransmital) ? trim($dv->dvtransmital) : '',
             'dvnumber' => str_pad(intval($dv->dvnumber), 8, "0", STR_PAD_LEFT),
             'dateprinted' => trim($dv->dateprinted),
             'dvdate' => date('Y', strtotime($dv->dvdate)) <= 1970 ? '' : date("d-M Y", strtotime($dv->dvdate)),
