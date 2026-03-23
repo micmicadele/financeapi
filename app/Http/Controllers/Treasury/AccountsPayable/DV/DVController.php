@@ -241,11 +241,17 @@ class DVController extends Controller
         DB::connection('tfinance')->beginTransaction();
         try {
 
+
             //remove all before new entry.
             $this->deleteAllOldDVData($dvnumber, $request->brcode);
 
             //start process
-            DVHead::create($request->all() + ['dvnumber' => $dvnumber, 'brcode' => $request->brcode]);
+            $data = $request->except(['dvnumber', 'brcode', 'entries']);
+
+            $data['dvnumber'] = $dvnumber;
+            $data['brcode'] = $request->brcode;
+
+            DVHead::create($data);
 
             foreach ($request->entries as $detail) {
 

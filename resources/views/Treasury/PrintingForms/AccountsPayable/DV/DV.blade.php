@@ -75,7 +75,7 @@
                     </td>
                     <td
                         style="background-color:#999999; text-align: left; font-size: 12px; font-weight: bold; padding-left:15px; height:10mm; width:43%;">
-                        {{ $header->transmitto ? 'TRANSMIT TO: ' . $header->transmitto : '' }}
+                        {{ $header->dvtransmital ? $header->dvtransmital : '' }}
                     </td>
                 </tr>
             </table>
