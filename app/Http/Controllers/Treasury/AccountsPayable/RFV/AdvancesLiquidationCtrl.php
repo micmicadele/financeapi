@@ -223,7 +223,7 @@ class AdvancesLiquidationCtrl extends Controller
 
         $branch = LBBranch::where("brcode", $request->brcode)->first();
 
-        return Pdf::loadView("treasury.PrintingForms.AccountsPayable.AdvancesLiquidation", ["head" => $head, "body" => $body, "branch" => $branch])->setPaper("letter", "portrait")->stream("advances-liquidation.pdf");
+        return Pdf::loadView("Treasury.PrintingForms.AccountsPayable.AdvancesLiquidation", ["head" => $head, "body" => $body, "branch" => $branch])->setPaper("letter", "portrait")->stream("advances-liquidation.pdf");
     }
 
     public function compute($acctcode, $tin)

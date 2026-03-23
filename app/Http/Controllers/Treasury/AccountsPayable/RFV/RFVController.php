@@ -348,7 +348,9 @@ class RFVController extends Controller
             ->whereDate('Remarks', '<=', Carbon::now())
             ->orderBy('BankName')
             ->get();
+
         $final_array['checks'] = $checks;
+
         if ($checks->isNotEmpty()) {
             $date = Carbon::now()->format('m/d/Y');
             $now = $date = Carbon::now()->format('m/d/Y H:i:s');
