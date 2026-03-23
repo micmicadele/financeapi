@@ -206,6 +206,7 @@ class RFVController extends Controller
             ];
 
             RFVHead::create($rfvHead);
+
             foreach ($Accounts as $acc) {
                 $rfvBody = [
                     'rfvnum' => $rfvnum,
@@ -221,6 +222,7 @@ class RFVController extends Controller
                     'remarks' => "{$brcode} ($now)",
                     'atc_code' => $acc['atc_code'] ?? null,
                 ];
+
                 RFVBody::create($rfvBody);
             }
             if (in_array($brcode, ['002', '011'])) {
@@ -367,13 +369,13 @@ class RFVController extends Controller
                 $notedpos = trim($signatories->rrfnotedpos);
             }
 
-            $maxRrfNum = RFVHead::where('brcode', $brcode)->max('rrfnum');
+            // $maxRrfNum = RFVHead::where('brcode', $brcode)->max('rrfnum');
 
-            if (is_null($maxRrfNum)) {
-                $NewRrfNum = 1;
-            } else {
-                $NewRrfNum = intval($maxRrfNum) + 1;
-            }
+            // if (is_null($maxRrfNum)) {
+            //     $NewRrfNum = 1;
+            // } else {
+            //     $NewRrfNum = intval($maxRrfNum) + 1;
+            // }
 
             $rfv = RFVHead::select('rfvnum', 'rfvdate', 'vatable', 'chknumber')
                 ->where('brcode', $brcode)
