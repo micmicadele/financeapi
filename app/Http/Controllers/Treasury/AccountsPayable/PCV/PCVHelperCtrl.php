@@ -511,7 +511,8 @@ class PCVHelperCtrl extends Controller
             'acctcode' => $acctcode,
             'acctname' => $acctname,
             'debit' => $cdebit,
-            'credit' => $ccredit
+            'credit' => $ccredit,
+            'total' => $debit + $credit
         ];
     }
 

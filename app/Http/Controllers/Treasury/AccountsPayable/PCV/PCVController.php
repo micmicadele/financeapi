@@ -1216,6 +1216,7 @@ class PCVController extends Controller
                 return response()->json(['error' => 'No valid account codes found.'], 404);
             }
 
+
             $rrfnumber = $request->rrfnumber;
 
             $this->pcvHelper->identifyCodeByCompany($company, $vpcode, $rfvcode);
@@ -1235,7 +1236,7 @@ class PCVController extends Controller
 
             if (count($pcv_details) > 0) {
 
-                foreach ($pcv_details as $pcvnum) {
+                foreach ($pcv_details as &$pcvnum) {
                     $pcvnum = intval($pcvnum);
 
                     $result = PCVHead::selectRaw(
@@ -1269,32 +1270,34 @@ class PCVController extends Controller
                     $result->details = PCVBody::select(
                         'acctcode',
                         DB::raw('SUM(debit) as dr'),
-                        DB::raw('SUM(credit) as cr')
+                        DB::raw('SUM(credit) as cr'),
+                        DB::raw('SUM(credit) + SUM(debit) as total')
                     )
                         ->where('brcode', $brcode)
                         ->where('pcvnum', $pcvnum)
                         ->groupBy('acctcode')
                         ->get();
 
-                    foreach ($result->details as $codes) {
+                    foreach ($result->details as &$codes) {
                         $acctcode = trim($codes->acctcode);
-                        $debit = round(floatval($codes->debit), 2);
-                        $credit = round(floatval($codes->credit), 2);
+                        $debit = round(floatval($codes->dr), 2);
+                        $credit = round(floatval($codes->cr), 2);
 
                         $codes->debit = $debit;
                         $codes->credit = $credit;
                         $codes->total = $debit + $credit;
 
-                        $account_codes[$codes->acctcode][] = (object) [
-                            'credit' => $credit,
-                            'debit' => $debit,
-                            'total' => $codes->total,
-                        ];
+                        // $account_codes[$codes->acctcode][] = (object) [
+                        //     'credit' => $credit,
+                        //     'debit' => $debit,
+                        //     'total' => $codes->total,
+                        // ];
                     }
 
                     $body[] = $result;
                 }
             }
+
 
             // SUMMARY
             $sumbody = [];

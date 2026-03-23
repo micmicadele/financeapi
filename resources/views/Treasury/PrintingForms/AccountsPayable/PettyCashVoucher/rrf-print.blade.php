@@ -72,7 +72,7 @@
                                 <div style="font-weight: bold; text-transform: uppercase;">
                                     REPLENISHMENT OF PETTY CASH FUND
                                 </div>
-                                <img src="{{ $logo }}" width="60" height="60" />
+                                {{-- <img src="{{ $logo }}" width="60" height="60" /> --}}
                                 <div style="text-transform: uppercase;">
                                     <b>{{ trim($header->branch->BrLoc) }}</b><br />
                                     {{ trim($header->branch->BrAddress) }}
@@ -142,8 +142,8 @@
                             @endif
                             <tr style="font-size: 11px; line-height: 1.2;">
                                 <td colspan="4"></td>
-                                <td width="25mm" align="left">{{ $account->acctcode }}</td>
-                                <td width="25mm" align="right" style="padding-right:2mm;">
+                                <td width="23mm" align="left">{{ $account->acctcode }}</td>
+                                <td width="23mm" align="right" style="padding-right:2mm;">
                                     {{ number_format(floatval($account->total), 2) }}
                                 </td>
                             </tr>
@@ -186,140 +186,142 @@
         <div style="page-break-after: always;"></div>
 
         <!-- Define header and footer blocks before your content -->
-        <header>
-            <table style="font-size:11px; text-align:center; width: 100%;">
-                <tr>
-                    <td colspan="6">
-                        <table style="font-size:14px; width: 100%;">
-                            <td style="text-align: left; vertical-align: top; width: 70%;">
-                                <div style="font-weight: bold; text-transform: uppercase;">
-                                    REPLENISHMENT OF PETTY CASH FUND (SUMMARY)
-                                </div>
-                                <div style="text-transform: uppercase;">
-                                    <b>{{ trim($header->branch->BrLoc) }}</b><br />
-                                    {{ trim($header->branch->BrAddress) }}
-                                </div>
-                            </td>
-                            <td style="text-align: center; vertical-align: bottom; width: 30%;">
-                                <div>
-                                    <b> NO. {{ $header->rrfnum }}</b>
-                                </div>
-                            </td>
-                        </table>
-                    </td>
-                </tr>
-            </table>
+        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
+            <header>
+                <table style="font-size:11px; text-align:center; width: 100%;">
+                    <tr>
+                        <td colspan="6">
+                            <table style="font-size:14px; width: 100%;">
+                                <td style="text-align: left; vertical-align: top; width: 70%;">
+                                    <div style="font-weight: bold; text-transform: uppercase;">
+                                        REPLENISHMENT OF PETTY CASH FUND (SUMMARY)
+                                    </div>
+                                    <div style="text-transform: uppercase;">
+                                        <b>{{ trim($header->branch->BrLoc) }}</b><br />
+                                        {{ trim($header->branch->BrAddress) }}
+                                    </div>
+                                </td>
+                                <td style="text-align: center; vertical-align: bottom; width: 30%;">
+                                    <div>
+                                        <b> NO. {{ $header->rrfnum }}</b>
+                                    </div>
+                                </td>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
 
-            <table border=1 style="position:relative; font-size:11px;">
-                <tr style="color:#000; font-size:11px; font-weight:800; text-align:center;">
-                    <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
-                    <td width="200" style="padding: 0 10px">ACCOUNT NAME</td>
-                    <td width="50" style="padding: 0 10px">DEBIT</td>
-                    <td width="50" style="padding: 0 10px">CREDIT</td>
-                </tr>
-            </table>
-        </header>
+                <table border=1 style="position:relative; font-size:11px;">
+                    <tr style="color:#000; font-size:11px; font-weight:800; text-align:center;">
+                        <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
+                        <td width="200" style="padding: 0 10px">ACCOUNT NAME</td>
+                        <td width="50" style="padding: 0 10px">DEBIT</td>
+                        <td width="50" style="padding: 0 10px">CREDIT</td>
+                    </tr>
+                </table>
+            </header>
 
-        {{-- SUMMARY --}}
-        <table style="position:relative; font-size:11px; top:30px;">
-            @php
-                $sum_debit = 0;
-                $sum_credit = 0;
-                $sum_counter = 0;
-            @endphp
-
-            @foreach ($final as $item)
+            {{-- SUMMARY --}}
+            <table style="position:relative; font-size:11px; top:30px;">
                 @php
-                    $sum_counter++;
-                    $sum_debit += $item['debit'] ?? 0;
-                    $sum_credit += $item['credit'] ?? 0;
+                    $sum_debit = 0;
+                    $sum_credit = 0;
+                    $sum_counter = 0;
                 @endphp
 
-                <tr>
-                    <td width="80" style="padding: 0 10px" align="left">{{ $item['acctcode'] }}</td>
-                    <td width="200" style="padding: 0 10px" align="left">{{ $item['acctname'] }}</td>
-                    <td width="50" style="padding: 0 10px" align="right">
-                        {{ $item['debit'] != 0 ? number_format($item['debit'], 2) : '-' }}
+                @foreach ($final as $item)
+                    @php
+                        $sum_counter++;
+                        $sum_debit += $item['debit'] ?? 0;
+                        $sum_credit += $item['credit'] ?? 0;
+                    @endphp
+
+                    <tr>
+                        <td width="80" style="padding: 0 10px" align="left">{{ $item['acctcode'] }}</td>
+                        <td width="200" style="padding: 0 10px" align="left">{{ $item['acctname'] }}</td>
+                        <td width="50" style="padding: 0 10px" align="right">
+                            {{ $item['debit'] != 0 ? number_format($item['debit'], 2) : '-' }}
+                        </td>
+                        <td width="50" style="padding: 0 10px" align="right">
+                            {{ $item['credit'] != 0 ? number_format($item['credit'], 2) : '-' }}
+                        </td>
+                    </tr>
+
+                    @if ($sum_counter > 25)
+                        @php
+                            $sum_counter = 0;
+                        @endphp
+
+                        <header>
+                            <table border=1 style="position:relative; font-size:11px;">
+                                <tr style="color:#000; font-size:11px; font-weight:800; text-align:center;">
+                                    <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
+                                    <td width="200" style="padding: 0 10px">ACCOUNT NAME</td>
+                                    <td width="50" style="padding: 0 10px">DEBIT</td>
+                                    <td width="50" style="padding: 0 10px">CREDIT</td>
+                                </tr>
+                            </table>
+                        </header>
+                    @endif
+                @endforeach
+
+                <tr style="font-weight: bold;">
+                    <td>&nbsp;</td>
+                    <td align="right">TOTAL</td>
+                    <td align="right" style="padding: 0 10px; border-top: 1px solid black;">
+                        {{ $sum_debit != 0 ? number_format($sum_debit, 2) : '-' }}
                     </td>
-                    <td width="50" style="padding: 0 10px" align="right">
-                        {{ $item['credit'] != 0 ? number_format($item['credit'], 2) : '-' }}
+                    <td align="right" style="padding: 0 10px; border-top: 1px solid black;">
+                        {{ $sum_credit != 0 ? number_format($sum_credit, 2) : '-' }}
+                    </td>
+                </tr>
+            </table>
+
+            {{-- Signatories --}}
+            <table style="position:relative; font-size:11px; margin-top:35mm;" width="100%">
+                <tr>
+                    <th colspan="2" style="text-align: left; width: 25%; border: none;">
+                        Prepared by :
+                    </th>
+                    <th colspan="2" style="text-align: left; width: 25%; border: none;">
+                        Checked By :
+                    </th>
+                    <th colspan="2" style="text-align: left; width: 25%; border: none;">
+                        Noted by :
+                    </th>
+                </tr>
+
+                <tr>
+                    <td colspan="2" style="width: 25%; height: 7mm; border: none;">
+                        &nbsp;
+                    </td>
+                    <td colspan="2" style="width: 25%; height: 7mm; border: none;">
+                        &nbsp;
+                    </td>
+                    <td colspan="2" style="width: 25%; height: 7mm; border: none;">
+                        &nbsp;
                     </td>
                 </tr>
 
-                @if ($sum_counter > 25)
-                    @php
-                        $sum_counter = 0;
-                    @endphp
+                <tr style="font-style: italic; font-size: 11px; text-align: center;">
+                    <td style="width: 23%; border-top:0.5px solid black;">
+                        {{ $signatories['sign1'] ?? '' }}
 
-                    <header>
-                        <table border=1 style="position:relative; font-size:11px;">
-                            <tr style="color:#000; font-size:11px; font-weight:800; text-align:center;">
-                                <td width="80" style="padding: 0 10px">ACCOUNT CODE</td>
-                                <td width="200" style="padding: 0 10px">ACCOUNT NAME</td>
-                                <td width="50" style="padding: 0 10px">DEBIT</td>
-                                <td width="50" style="padding: 0 10px">CREDIT</td>
-                            </tr>
-                        </table>
-                    </header>
-                @endif
-            @endforeach
+                    </td>
+                    <td style="border: none;"></td>
+                    <td style="width: 23%; border-top:0.5px solid black;">
+                        {{ $signatories['sign2'] ?? '' }}
 
-            <tr style="font-weight: bold;">
-                <td>&nbsp;</td>
-                <td align="right">TOTAL</td>
-                <td align="right" style="padding: 0 10px; border-top: 1px solid black;">
-                    {{ $sum_debit != 0 ? number_format($sum_debit, 2) : '-' }}
-                </td>
-                <td align="right" style="padding: 0 10px; border-top: 1px solid black;">
-                    {{ $sum_credit != 0 ? number_format($sum_credit, 2) : '-' }}
-                </td>
-            </tr>
-        </table>
+                    </td>
+                    <td style="border: none;"></td>
+                    <td style="width: 23%; border-top:0.5px solid black;">
+                        {{ $signatories['sign3'] ?? '' }}
 
-        {{-- Signatories --}}
-        <table style="position:relative; font-size:11px; margin-top:35mm;" width="100%">
-            <tr>
-                <th colspan="2" style="text-align: left; width: 25%; border: none;">
-                    Prepared by :
-                </th>
-                <th colspan="2" style="text-align: left; width: 25%; border: none;">
-                    Checked By :
-                </th>
-                <th colspan="2" style="text-align: left; width: 25%; border: none;">
-                    Noted by :
-                </th>
-            </tr>
-
-            <tr>
-                <td colspan="2" style="width: 25%; height: 7mm; border: none;">
-                    &nbsp;
-                </td>
-                <td colspan="2" style="width: 25%; height: 7mm; border: none;">
-                    &nbsp;
-                </td>
-                <td colspan="2" style="width: 25%; height: 7mm; border: none;">
-                    &nbsp;
-                </td>
-            </tr>
-
-            <tr style="font-style: italic; font-size: 11px; text-align: center;">
-                <td style="width: 23%; border-top:0.5px solid black;">
-                    {{ $signatories['sign1'] ?? '' }}
-
-                </td>
-                <td style="border: none;"></td>
-                <td style="width: 23%; border-top:0.5px solid black;">
-                    {{ $signatories['sign2'] ?? '' }}
-
-                </td>
-                <td style="border: none;"></td>
-                <td style="width: 23%; border-top:0.5px solid black;">
-                    {{ $signatories['sign3'] ?? '' }}
-
-                </td>
-                <td style="border: none;"></td>
-            </tr>
-        </table>
+                    </td>
+                    <td style="border: none;"></td>
+                </tr>
+            </table>
+        </div>
 
         @include('Finance.components.page-footer', [
             'footer_details' => [

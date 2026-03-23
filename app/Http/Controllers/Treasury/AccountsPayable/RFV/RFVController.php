@@ -1443,14 +1443,14 @@ class RFVController extends Controller
                 // jv reference
                 $rfvAmountFromJV = DB::connection('tfinance')
                     ->table($table_to_use)
-                    ->selectRaw("SUM(debit-credit) AS totalamount")
+                    ->selectRaw("SUM(debit - credit) AS totalamount")
                     ->where('jvnum', '=', $number_to_use)
                     ->where('brcode', '=', $branch_code)
                     ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
                         $query->where('debit', '<>', 0)
                             ->orWhereNotIn('acctcode', function ($subquery) {
                                 $subquery->select('acctcode')
-                                    ->from('lbcashaccts');
+                                    ->from('TFINANCE.dbo.lbcashaccts');
                             })
                             ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
                                 $query->where('acctcode', '<>', $wtax)
@@ -1460,7 +1460,7 @@ class RFVController extends Controller
                     })
                     ->first();
 
-                $rfv_head->rfvamount = floatval($rfvAmountFromJV->totalamount);
+                $rfv_head->rfvamount = $rfvAmountFromJV->totalamount > 0 ? floatval($rfvAmountFromJV->totalamount) : $rfv_head->rfvamount;
 
                 $rfv_head->details = JvBody::selectRaw('acctcode, SUM(debit) + SUM(credit) as total, SUM(credit) as credit, SUM(debit) as debit')
                     ->where('jvnum', $number_to_use) // assuming this is set earlier
@@ -1470,13 +1470,13 @@ class RFVController extends Controller
                         $query->where('debit', '<>', 0)
                             ->orWhereNotIn('acctcode', function ($subQuery) {
                                 $subQuery->select('acctcode')
-                                    ->from('lbcashaccts');
+                                    ->from('TFINANCE.dbo.lbcashaccts');
                             });
                     })
                     ->whereNotIn('acctcode', function ($subQuery) use ($branch_code) {
                         $subQuery->select('acctcode')
                             ->distinct()
-                            ->from('tCashAccts')
+                            ->from('TFINANCE.dbo.tCashAccts')
                             ->where('brcode', '=', $branch_code);
                     })
                     ->groupBy('acctcode')
@@ -1490,13 +1490,13 @@ class RFVController extends Controller
                         $query->where('debit', '<>', 0)
                             ->orWhereNotIn('acctcode', function ($subQuery) {
                                 $subQuery->select('acctcode')
-                                    ->from('lbcashaccts');
+                                    ->from('TFINANCE.dbo.lbcashaccts');
                             });
                     })
                     ->whereNotIn('acctcode', function ($subQuery) use ($branch_code) {
                         $subQuery->select('acctcode')
                             ->distinct()
-                            ->from('tCashAccts')
+                            ->from('TFINANCE.dbo.tCashAccts')
                             ->where('brcode', '=', $branch_code);
                     })
                     ->groupBy('acctcode')
@@ -1540,6 +1540,7 @@ class RFVController extends Controller
             //     ->get();
 
             foreach ($rfv_head->details as $codes) {
+
                 $account_codes[$codes->acctcode][] = (object) ['credit' => $codes->credit, 'debit' => $codes->debit];
             }
         }
@@ -1584,6 +1585,7 @@ class RFVController extends Controller
             }
             $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
         }
+
         // return $final_arr;
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RRF',

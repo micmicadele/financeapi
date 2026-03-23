@@ -38,6 +38,21 @@
     </style>
 </head>
 
+@php
+    $logo = 'eg.png';
+    if (trim($header->company) == 'VENTURES') {
+        $logo = 'batven.png';
+    } elseif (trim($header->company) == 'CREMATORY') {
+        $logo = 'ecc.png';
+    } elseif (trim($header->company) == 'MORTUARY') {
+        $logo = 'chapels.png';
+    } elseif (trim($header->company) == 'KIA') {
+        $logo = 'plmi.png';
+    } elseif (trim($header->company) == 'GARDEN PAWS') {
+        $logo = 'pet.png';
+    }
+@endphp
+
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
         <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
@@ -50,27 +65,13 @@
             ])
 
             <table style="font-size:12px; text-align:center; width:100%;">
-                @php
-                    $logo = 'eg_logo.png';
-                    if (trim($header->company) == 'VENTURES') {
-                        $logo = 'batven.png';
-                    } elseif (trim($header->company) == 'CREMATORY') {
-                        $logo = 'ecc.png';
-                    } elseif (trim($header->company) == 'MORTUARY') {
-                        $logo = 'chapels.png';
-                    } elseif (trim($header->company) == 'KIA') {
-                        $logo = 'plmi.png';
-                    } elseif (trim($header->company) == 'GARDEN PAWS') {
-                        $logo = 'pet.png';
-                    }
-                @endphp
-
                 <tr>
                     <td colspan="6">
                         <table style="font-size: 14px; width: 100%;">
                             <tr>
                                 <td style="text-align: left; vertical-align: top; width: 70%;">
                                     <img src="{{ $logo }}" width="250" height="60" />
+
                                     <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT OF
                                         REVOLVING FUND VOUCHER</div>
                                     <div style="text-transform: uppercase;">{{ trim($header->business_name) }}</div>
