@@ -158,7 +158,7 @@
                         {{ formatCurrency($tcredit) }}</td>
                 </tr>
                 @php
-                    $amountdue = $head->rfvamount - $tcredit;
+                    $amountdue = $head->amount - $tcredit;
                 @endphp
                 <tr>
                     <td colspan="2" class="pa-xs text-right">CA AMOUNT
@@ -167,7 +167,7 @@
                         &nbsp;
                     </td>
                     <td class="pa-xs text-right font-bold">
-                        {{ $head->rfvamount == 0 ? '0.00' : formatCurrency($head->rfvamount) }}
+                        {{ $head->amount == 0 ? '0.00' : formatCurrency($head->amount) }}
                     </td>
                 </tr>
                 <tr>
