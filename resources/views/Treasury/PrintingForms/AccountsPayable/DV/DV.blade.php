@@ -163,7 +163,6 @@
                 <tr style="text-align: center;">
                     <td style="text-align: left;">
                         {{ $acc['acctcode'] }}
-                        {{ $totalRows }}
                     </td>
                     <td style="text-align: left;">
                         {{ $acc['acctname'] }}
