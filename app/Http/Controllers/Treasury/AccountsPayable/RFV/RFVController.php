@@ -71,8 +71,7 @@ class RFVController extends Controller
             ->orderBy('BankName')
             ->pluck('BankName')
             ->toArray();
-        if ($bankDetails) {
-        }
+
         return $bankDetails;
     }
 
@@ -153,7 +152,15 @@ class RFVController extends Controller
             $chkTo = trim($checkBook->ChkNumTo);
             $BankName = trim($checkBook->BankName);
 
-            if ($chkTo == $chknumber) {
+            if ($chkFr == $chknumber) {
+                CheckBook::where('BankName', $BankName)
+                    ->where('ChkNumFr', $chkFr)
+                    ->where('BrCode', $brcode)
+                    ->update([
+                        'LastChkNum' => $chknumber,
+                        'ChkStat' => 'C',
+                    ]);
+            } else if ($chkTo == $chknumber) {
                 CheckBook::where('BankName', $BankName)
                     ->where('ChkStat', 'C')
                     ->where('BrCode', $brcode)
@@ -341,33 +348,31 @@ class RFVController extends Controller
 
     public function replenish($brcode)
     {
-        $date = Carbon::now()->format('m/d/Y');
         $final_array = [];
         // Example usage in a query
         $checks = TagCheck::where('TagId', 0)
             ->where('Cancelled', 0)
             ->where('BrCode', $brcode)
-            ->whereDate('Remarks', '<=', Carbon::now())
+            ->whereDate('Remarks', '<=', date('Y-m-d'))
             ->orderBy('BankName')
             ->get();
 
         $final_array['checks'] = $checks;
 
-        if ($checks->isNotEmpty()) {
-            $date = Carbon::now()->format('m/d/Y');
-            $now = $date = Carbon::now()->format('m/d/Y H:i:s');
+        if (count($checks) > 0) {
 
             $signatories = RFVHead::where('brcode', $brcode)
                 ->orderByDesc('refno')
                 ->first();
-            if ($signatories) {
-                $prepared = trim($signatories->rrfpreparedby);
-                $checked = trim($signatories->rrfcheckedby);
-                $noted = trim($signatories->rrfnotedby);
-                $preparedpos = trim($signatories->rrfpreparedpos);
-                $checkedpos = trim($signatories->rrfcheckedpos);
-                $notedpos = trim($signatories->rrfnotedpos);
-            }
+
+            // if ($signatories) {
+            //     $prepared = trim($signatories->rrfpreparedby);
+            //     $checked = trim($signatories->rrfcheckedby);
+            //     $noted = trim($signatories->rrfnotedby);
+            //     $preparedpos = trim($signatories->rrfpreparedpos);
+            //     $checkedpos = trim($signatories->rrfcheckedpos);
+            //     $notedpos = trim($signatories->rrfnotedpos);
+            // }
 
             // $maxRrfNum = RFVHead::where('brcode', $brcode)->max('rrfnum');
 
@@ -377,24 +382,26 @@ class RFVController extends Controller
             //     $NewRrfNum = intval($maxRrfNum) + 1;
             // }
 
-            $rfv = RFVHead::select('rfvnum', 'rfvdate', 'vatable', 'chknumber')
-                ->where('brcode', $brcode)
-                ->where('posted', 1)
-                ->where('cancelled', 0)
-                ->where(function ($query) {
-                    $query->whereNull('rrfnum')
-                        ->orWhere('rrfnum', 0);
-                })
-                ->orderBy('rfvnum')
-                ->get();
 
-            $final_array['rfv'] = $rfv;
         }
-        if ($checks->isEmpty()) {
-            return response()->json([
-                'message' => 'No Data Found!'
-            ]);
-        }
+
+        $rfv = RFVHead::select('rfvnum', 'rfvdate', 'vatable', 'chknumber')
+            ->where('brcode', $brcode)
+            ->where('posted', 1)
+            ->where('cancelled', 0)
+            ->where(function ($query) {
+                $query->whereNull('rrfnum')
+                    ->orWhere('rrfnum', 0);
+            })
+            ->orderBy('rfvnum')
+            ->get();
+
+        $final_array['rfv'] = $rfv;
+        // if (count($checks) == 0) {
+        //     return response()->json([
+        //         'message' => 'No Data Found!'
+        //     ]);
+        // }
         return $final_array;
     }
 
