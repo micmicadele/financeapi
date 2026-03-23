@@ -745,7 +745,9 @@ class PCVController extends Controller
                 ->max('dvnumber');
 
             if (empty($max)) $newrfv = 1;
+
             else $newrfv = intval($max) + 1;
+
             $newdv = str_pad($newrfv, 8, "0", STR_PAD_LEFT);
 
             $maxrrf = PCVHead::where('brcode', $brcode)

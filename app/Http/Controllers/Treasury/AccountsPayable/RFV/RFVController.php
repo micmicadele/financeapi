@@ -475,29 +475,25 @@ class RFVController extends Controller
     public function handleRFV(Request $request)
     {
         set_time_limit(0);
+
         $type = $request->type;
         $brcode = $request->brcode;
-        $maxrrf = RFVHead::where('brcode', $brcode)->max('rrfnum') + 1;
-        $dateFrom = '1900-01-01 00:00:00.000';
-        $dateTo = '1900-01-01 00:00:00.000';
-        $preparedby = $request->preparedby;
-        $checkedby = $request->checkedby;
-        $notedby = $request->notedby;
-
-        $preparedPos = $request->preparedbypos;
-        $checkedPos = $request->checkedbypos;
-        $notedPos = $request->notedbypos;
-
         $rfvNums = $request->selectedRFV;
-        $finalDate = Carbon::now()->format('mdYHis');
 
         if (empty($rfvNums)) {
             return response()->json(['message' => 'No data to be posted!'], 400);
         }
 
         try {
-            $generatedRRF = [];
+            DB::connection('tfinance')->beginTransaction();
 
+            $maxrrf = RFVHead::where('brcode', $brcode)
+                ->lockForUpdate()
+                ->max('rrfnum') + 1;
+
+            $finalDate = now()->format('mdYHis');
+
+            $generatedRRF = [];
 
             foreach ($rfvNums as $rfv) {
 
@@ -507,13 +503,11 @@ class RFVController extends Controller
                     ->where('brcode', $brcode)
                     ->first();
 
-                if (empty($rfvHead->chknumber)) {
-
-                    return response()->json([
-                        'message' => "RFV number {$rfvnum} doesn't have a check. Add a check first before posting."
-                    ], 400);
+                if (empty($rfvHead?->chknumber)) {
+                    throw new \Exception("RFV number {$rfvnum} doesn't have a check.");
                 }
 
+                // validation
                 $acctCount = RFVBody::where('rfvnum', $rfvnum)
                     ->where('brcode', $brcode)
                     ->count();
@@ -531,33 +525,30 @@ class RFVController extends Controller
                             ->exists();
 
                         if (!$hasJV) {
-                            return response()->json([
-                                'message' => "Cannot be posted. Create JV for RFV number {$rfvnum} first."
-                            ], 400);
+                            throw new \Exception("Create JV for RFV number {$rfvnum} first.");
                         }
                     }
                 }
-                DB::connection('tfinance')->beginTransaction();
 
-                $rfvHeadDetails = [
+                $updateData = [
                     'printed' => 1,
-                    'datefrom' => $dateFrom,
-                    'dateto' => $dateTo,
+                    'datefrom' => '1900-01-01 00:00:00.000',
+                    'dateto' => '1900-01-01 00:00:00.000',
                     'refno' => $finalDate,
-                    'rrfpreparedby' => $preparedby,
-                    'rrfpreparedpos' => $preparedPos,
-                    'rrfcheckedby' => $checkedby,
-                    'rrfcheckedpos' => $checkedPos,
-                    'rrfnotedby' => $notedby,
-                    'rrfnotedpos' => $notedPos,
+                    'rrfpreparedby' => $request->preparedby,
+                    'rrfpreparedpos' => $request->preparedbypos,
+                    'rrfcheckedby' => $request->checkedby,
+                    'rrfcheckedpos' => $request->checkedbypos,
+                    'rrfnotedby' => $request->notedby,
+                    'rrfnotedpos' => $request->notedbypos,
                 ];
 
                 if ($type === 'POST') {
-                    $rfvHeadDetails['posted'] = 1;
-                    $rfvHeadDetails['rrfnum'] = $maxrrf;
+                    $updateData['posted'] = 1;
+                    $updateData['rrfnum'] = $maxrrf;
 
                     JVHead::where('rfvnum', $rfvnum)
-                        ->where('brcode', $request->brcode)
+                        ->where('brcode', $brcode)
                         ->where('cancelled', 0)
                         ->update([
                             'posted' => 1,
@@ -566,21 +557,23 @@ class RFVController extends Controller
                 }
 
                 RFVHead::where('rfvnum', $rfvnum)
-                    ->where('brcode', operator: $brcode)
-                    ->update($rfvHeadDetails);
-
-                $generatedRRF[] = [
-                    'rrfNum' => $maxrrf,
-                    'refno' => $finalDate
-                ];
-                DB::connection('tfinance')->commit();
+                    ->where('brcode', $brcode)
+                    ->update($updateData);
             }
 
-            return $generatedRRF;
-        } catch (QueryException $e) {
-            DB::rollBack();
+            $generatedRRF[] = [
+                'rrfNum' => $maxrrf,
+                'refno' => $finalDate
+            ];
+
+            DB::connection('tfinance')->commit();
+
+            return response()->json($generatedRRF);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+
             return response()->json([
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => $e->getMessage()
             ], 400);
         }
     }
