@@ -275,6 +275,12 @@
                         {{ $sum_credit != 0 ? number_format($sum_credit, 2) : '-' }}
                     </td>
                 </tr>
+
+                <tr style="font-weight: bold;">
+                    <td style="font-weight: bold;">{{ $header->type }}</td>
+                    <td colspan="3">&nbsp;</td>
+
+                </tr>
             </table>
 
             {{-- Signatories --}}
