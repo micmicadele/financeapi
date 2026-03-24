@@ -1079,7 +1079,18 @@ class PCVController extends Controller
                 }
             }
 
-            $cash1 = $totalcredit;
+
+            //rfv amount
+            $rfvAmt = PCVHead::leftJoin('tpcvbody', function ($join) {
+                $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                    ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+            })
+                ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
+                ->where('tpcvhead.brcode', $brcode)
+                ->where('acctcode', $acctcode)->where('tpcvhead.rrfnum', $tmprrfnumber)
+                ->first();
+
+            $cash1 = $rfvAmt->sumcredit;
 
             // TO RFV
             if ($company == 'CREMATORY') {
