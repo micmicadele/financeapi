@@ -84,7 +84,7 @@
                     </td>
                     <td
                         style="text-align: left; font-size: 12px; font-weight: bold; padding-left:15px; height:10mm; width:30%;">
-                        {{ $header->dvtransmital && $header->dvtransmital != '' ? $header->dvtransmital : '' }}
+                        {{ $header->transmitto && $header->transmitto != '' ? $header->dvtransmital : '' }}
                     </td>
                 </tr>
             </table>
