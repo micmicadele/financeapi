@@ -301,6 +301,7 @@ class PCVHelperCtrl extends Controller
     {
         $rrf_details = PCVRRF::where('rrfnumber', $temp_rrfnumber)
             ->where('brcode', $brcode)
+            ->orderBy('UniqueID', 'desc')
             ->first();
 
         $signatories['sign1'] = str_replace('ï¿½', 'Ñ', $rrf_details->preparedby ?? "");
