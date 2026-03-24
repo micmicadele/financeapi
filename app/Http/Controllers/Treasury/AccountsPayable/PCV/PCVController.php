@@ -1336,12 +1336,12 @@ class PCVController extends Controller
             if ($company == 'CREMATORY') {
                 $newrfv = 0;
             } else {
-                $maxnum = DB::connection('tfinance')->table('TFINANCE.dbo.tRfvHead')
-                    ->where('brcode', $brcode)
-                    ->max('rfvnum');
+                $rfvNumber = PCVHead::where('brcode', $brcode)
+                    ->where('rrfnum', $temp_rrfnumber)
+                    ->select('rfvnum')
+                    ->first();
 
-                if (empty($maxnum))  $newrfv = 1;
-                else $newrfv = intval($maxnum) + 1;
+                $newrfv = $rfvNumber ? intval($rfvNumber) : 1;
             }
 
             array_push($sumbody, [
