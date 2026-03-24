@@ -91,7 +91,7 @@
 <body>
     @php
         $logo = 'eg.png';
-        $rowsPerPage = 13;
+        $rowsPerPage = 15;
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
         $grandCredit = $final->sum('credit');
