@@ -2,7 +2,7 @@
   <header>
       <table style="font-size:11px; text-align:center; width: 100%;">
           <tr>
-              <td colspan="6">
+              <td colspan="7">
                   <table style="font-size: 14px; width: 100%;">
                       <td style="text-align: left; vertical-align: top; width: 70%;">
                           <div style="font-weight: bold; text-transform: uppercase;">
