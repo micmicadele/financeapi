@@ -1217,7 +1217,7 @@ class PCVController extends Controller
 
         try {
             $temp_rrfnumber = $request->rrfnumber;
-            $brcode = $request->BrCode;
+            $brcode = $request->brcode;
             $signatories = [];
 
             $branch_details = $this->pcvHelper->getBranchDetails($brcode);
@@ -1353,7 +1353,7 @@ class PCVController extends Controller
                     ->select('rfvnum')
                     ->first();
 
-                $newrfv = $rfvNumber ? intval($rfvNumber) : 1;
+                $newrfv = $rfvNumber ? intval($rfvNumber->rfvnum) : 1;
             }
 
             array_push($sumbody, [
