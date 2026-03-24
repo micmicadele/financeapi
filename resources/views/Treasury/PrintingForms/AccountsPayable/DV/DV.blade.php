@@ -74,8 +74,8 @@
                         DISBURSEMENT VOUCHER
                     </td>
                     <td
-                        style="background-color:#999999; text-align: left; font-size: 18px; font-weight: bold; padding-left:15px; height:10mm; width:23%;">
-                        No. {{ $header->dvnumber }}
+                        style="background-color:#999999; text-align: left; font-size: 30px; font-weight: bold; padding-left:15px; height:10mm; width:23%;">
+                        NO. {{ $header->dvnumber }}
                     </td>
                 </tr>
                 <tr>
