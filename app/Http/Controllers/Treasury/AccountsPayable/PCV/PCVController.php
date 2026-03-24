@@ -1521,7 +1521,7 @@ class PCVController extends Controller
             $head = (object) [
                 'rrfnum' => $rrfnumber,
                 'company' => $company,
-                'branch' => $branch_details?->BrLoc ?? '',
+                'branch' => $branch_details,
                 'period_covered' => date('F d, Y'),
                 'print_name' => 'REPLENISHMENT OF PETTY CASH FUND',
                 'draft' => '',
@@ -1535,7 +1535,7 @@ class PCVController extends Controller
                 [
                     'header' => $head,
                     'body' => $body,
-                    'summary' => $sumbody,
+                    'final' => $sumbody,
                     'signatories' => $signatories
                 ]
             )->setPaper('letter', 'landscape');
