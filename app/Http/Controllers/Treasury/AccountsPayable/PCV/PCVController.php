@@ -1087,7 +1087,8 @@ class PCVController extends Controller
             })
                 ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
                 ->where('tpcvhead.brcode', $brcode)
-                ->where('acctcode', $acctcode)->where('tpcvhead.rrfnum', $tmprrfnumber)
+                ->where('acctname', 'REVOLVING FUND')
+                ->where('tpcvhead.rrfnum', $tmprrfnumber)
                 ->first();
 
             $cash1 = $rfvAmt->sumcredit;
