@@ -142,13 +142,13 @@
                 <table class="no-border" style="width: 100%;">
                     @foreach ($body as $rfv_head)
                         <tr class="rfv-head">
-                            <th style="text-align: left; width: 15%;">Pay To</th>
-                            <td style="text-align: left; width: 65%;">: {{ $rfv_head['payee'] ?? $rfv_head->payee }}
+                            <th style="text-align: left; width: 13%;">Pay To</th>
+                            <td style="text-align: left; width: 70%;">: {{ $rfv_head['payee'] ?? $rfv_head->payee }}
                             </td>
 
                             <!-- Empty for alignment -->
                             <td style="width: 5%;"></td>
-                            <td style="width: 25%;"></td>
+                            <td style="width: 12%;"></td>
                         </tr>
                         <tr class="rfv-head">
                             <th style="text-align: left;">Amount in words</th>
