@@ -77,7 +77,7 @@ class DVController extends Controller
             return $item->branch_code;
         },  $branchAccess);
 
-        $query = DVHead::select('tDVHead.dvnumber', 'tDVHead.brcode', 'lbBranch.BrLoc', 'tDVHead.dvdate', 'tDVHead.payee', 'tDVHead.particulars', 'tDVHead.posted', 'tDVHead.cancelled')
+        $query = DVHead::select('tDVHead.dvnumber', 'tDVHead.brcode', 'lbBranch.BrLoc', 'tDVHead.dvdate', 'tDVHead.payee', 'tDVHead.particulars', 'tDVHead.posted', 'tDVHead.cancelled', DB::raw('COALESCE(tDVHead.vatable,0) as vatable'))
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode');
 
         if (isset($request->brcode) && trim($request->brcode) != '') {
