@@ -1779,7 +1779,7 @@ class RFVController extends Controller
             'dateFrom' => $date_from,
             'dateTo' => $date_to,
             'PayeeTIN' => [
-                substr($tin, 1, 3),
+                substr($tin, 0, 3),
                 substr($tin, 3, 3),
                 substr($tin, 6, 3),
                 substr($tin, 9, 5),
@@ -1795,7 +1795,7 @@ class RFVController extends Controller
             'Details' => (array) [],
         ];
         $details['PayorTIN'] = [
-            substr($details['PayorDetails']->TIN ?? '', 1, 3),
+            substr($details['PayorDetails']->TIN ?? '', 0, 3),
             substr($details['PayorDetails']->TIN ?? '', 3, 3),
             substr($details['PayorDetails']->TIN ?? '', 6, 3),
             substr($details['PayorDetails']->TIN ?? '', 9, 5),
