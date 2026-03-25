@@ -1715,7 +1715,7 @@ class RFVController extends Controller
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RFV',
             ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
-        )->setPaper('legal', 'portrait');
+        )->setPaper('letter', 'portrait');
 
         return $pdf->stream('rfv_print_' . $branch_code . '_' . $rfv_number . ".pdf");
     }
