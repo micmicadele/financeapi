@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
     <style>
         @page {
-            margin: 5px 10px;
+            margin: 5px 5px;
         }
 
         table {
@@ -20,7 +20,7 @@
 
         body {
             font-family: Arial, sans-serif;
-            margin: 10px;
+            margin: 5px;
             padding: 0;
             margin-bottom: 10mm;
         }
@@ -91,7 +91,7 @@
 <body>
     @php
         $logo = 'eg.png';
-        $rowsPerPage = 11;
+        $rowsPerPage = 12;
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
         $grandCredit = $final->sum('credit');
