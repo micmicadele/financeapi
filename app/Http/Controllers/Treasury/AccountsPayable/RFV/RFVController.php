@@ -1773,7 +1773,7 @@ class RFVController extends Controller
             return response()->json(['message' => 'No withholding tax found'], 404);
         }
 
-        $tin = str_pad('0', 14, $data->first()->tin ?? '', STR_PAD_LEFT);
+        $tin = str_pad($data->first()->tin ?? '', 14, '0', STR_PAD_LEFT);
 
         $details = (array) [
             'dateFrom' => $date_from,

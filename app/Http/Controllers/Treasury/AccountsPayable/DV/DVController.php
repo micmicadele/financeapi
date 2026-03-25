@@ -1021,7 +1021,7 @@ class DVController extends Controller
             return response()->json(['message' => 'No withholding tax found'], 404);
         }
 
-        $tin = $data->first()->tin ?? '';
+        $tin = str_pad($data->first()->tin ?? '', 14, '0', STR_PAD_LEFT);
 
         $details = (array) [
             'dateFrom' => $date_from,
