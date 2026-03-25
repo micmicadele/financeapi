@@ -1773,14 +1773,16 @@ class RFVController extends Controller
             return response()->json(['message' => 'No withholding tax found'], 404);
         }
 
+        $tin = str_pad('0', 14, $data->first()->tin ?? '', STR_PAD_LEFT);
+
         $details = (array) [
             'dateFrom' => $date_from,
             'dateTo' => $date_to,
             'PayeeTIN' => [
-                substr($data->first()->tin ?? '', 1, 3),
-                substr($data->first()->tin ?? '', 3, 3),
-                substr($data->first()->tin ?? '', 6, 3),
-                substr($data->first()->tin ?? '', 9, 5),
+                substr($tin, 1, 3),
+                substr($tin, 3, 3),
+                substr($tin, 6, 3),
+                substr($tin, 9, 5),
             ],
             'PayorTIN' => [
                 '',
@@ -1788,7 +1790,7 @@ class RFVController extends Controller
                 '',
                 ''
             ],
-            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($data->first()->tin),
+            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($tin),
             'PayorDetails' => $this->dvHelper->fetchBranchDetails($branch_code),
             'Details' => (array) [],
         ];
