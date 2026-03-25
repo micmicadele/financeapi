@@ -91,7 +91,7 @@
 <body>
     @php
         $logo = 'eg.png';
-        $rowsPerPage = 10;
+        $rowsPerPage = 11;
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
         $grandCredit = $final->sum('credit');
@@ -175,7 +175,7 @@
                         @endphp
 
                         @foreach ($pageRows as $row)
-                            <tr style="font-size: 11px; border-left: 1px solid black; line-height: 1;">
+                            <tr style="font-size: 9px; border-left: 1px solid black; line-height: 1;">
                                 <td style="width: 15%; text-align:left; border-left: 1px solid black; padding: 2px;">
                                     {{ $row['acctcode'] }}</td>
                                 <td style="width: 60%; text-align:left; border-left: 1px solid black; padding: 2px;">
@@ -191,7 +191,7 @@
                         @endforeach
 
                         @for ($k = $pageRows->count(); $k < $rowsPerPage; $k++)
-                            <tr style="font-size: 11px; border-left: 1px solid black; line-height: 1;">
+                            <tr style="font-size: 9px; border-left: 1px solid black; line-height: 1;">
                                 <td style="width: 15%; text-align:left; border-left: 1px solid black; padding: 2px;">
                                     &nbsp;</td>
                                 <td style="width: 60%; text-align:left; border-left: 1px solid black; padding: 2px;">
@@ -210,7 +210,7 @@
                             $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
                         @endphp
 
-                        <tr style="font-size: 11px;">
+                        <tr style="font-size: 9px;">
                             <th colspan="2" style="text-align:right; border: 1px solid black; padding: 2px;">TOTAL:
                             </th>
                             <th style="text-align:right; border: 1px solid black; padding: 2px;">
@@ -223,7 +223,7 @@
 
                 {{-- Footer --}}
                 <table style="margin-top: -5px;">
-                    <tr style="font-size: 11px;line-height: 1;">
+                    <tr style="font-size: 9px;line-height: 1;">
                         <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Terms:</strong></td>
                         <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Due Date:</strong>
                         </td>
