@@ -149,7 +149,7 @@ class RFVCtrl extends Controller
             ->where('trfvhead.brcode', '=', $branch_code)
             ->orderBy('trfvhead.rfvnum', 'asc')
             ->get();
-        
+
         $account_codes = [];
 
         if (count($get_all_rfv) == 0) {

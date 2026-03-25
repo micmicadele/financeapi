@@ -745,7 +745,9 @@ class PCVController extends Controller
                 ->max('dvnumber');
 
             if (empty($max)) $newrfv = 1;
+
             else $newrfv = intval($max) + 1;
+
             $newdv = str_pad($newrfv, 8, "0", STR_PAD_LEFT);
 
             $maxrrf = PCVHead::where('brcode', $brcode)
@@ -1043,7 +1045,8 @@ class PCVController extends Controller
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
         $company = $branch_details->company ?? "";
         $mydb = $branch_details->mydb ?? "";
-
+        $vpcode = '';
+        $rfvcode = '';
         // default
         $this->pcvHelper->identifyCodeByCompany($company, $vpcode, $rfvcode);
 
@@ -1076,7 +1079,19 @@ class PCVController extends Controller
                 }
             }
 
-            $cash1 = $totaldebit - $totalcredit;
+
+            //rfv amount
+            $rfvAmt = PCVHead::leftJoin('tpcvbody', function ($join) {
+                $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                    ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+            })
+                ->selectRaw('SUM(debit) as sumdebit, SUM(credit) as sumcredit')
+                ->where('tpcvhead.brcode', $brcode)
+                ->where('acctname', 'REVOLVING FUND')
+                ->where('tpcvhead.rrfnum', $tmprrfnumber)
+                ->first();
+
+            $cash1 = $rfvAmt->sumcredit;
 
             // TO RFV
             if ($company == 'CREMATORY') {
@@ -1202,7 +1217,7 @@ class PCVController extends Controller
 
         try {
             $temp_rrfnumber = $request->rrfnumber;
-            $brcode = $request->BrCode;
+            $brcode = $request->brcode;
             $signatories = [];
 
             $branch_details = $this->pcvHelper->getBranchDetails($brcode);
@@ -1214,6 +1229,7 @@ class PCVController extends Controller
             if (count($acctcodes) == 0) {
                 return response()->json(['error' => 'No valid account codes found.'], 404);
             }
+
 
             $rrfnumber = $request->rrfnumber;
 
@@ -1234,7 +1250,7 @@ class PCVController extends Controller
 
             if (count($pcv_details) > 0) {
 
-                foreach ($pcv_details as $pcvnum) {
+                foreach ($pcv_details as &$pcvnum) {
                     $pcvnum = intval($pcvnum);
 
                     $result = PCVHead::selectRaw(
@@ -1268,32 +1284,34 @@ class PCVController extends Controller
                     $result->details = PCVBody::select(
                         'acctcode',
                         DB::raw('SUM(debit) as dr'),
-                        DB::raw('SUM(credit) as cr')
+                        DB::raw('SUM(credit) as cr'),
+                        DB::raw('SUM(credit) + SUM(debit) as total')
                     )
                         ->where('brcode', $brcode)
                         ->where('pcvnum', $pcvnum)
                         ->groupBy('acctcode')
                         ->get();
 
-                    foreach ($result->details as $codes) {
+                    foreach ($result->details as &$codes) {
                         $acctcode = trim($codes->acctcode);
-                        $debit = round(floatval($codes->debit), 2);
-                        $credit = round(floatval($codes->credit), 2);
+                        $debit = round(floatval($codes->dr), 2);
+                        $credit = round(floatval($codes->cr), 2);
 
                         $codes->debit = $debit;
                         $codes->credit = $credit;
                         $codes->total = $debit + $credit;
 
-                        $account_codes[$codes->acctcode][] = (object) [
-                            'credit' => $credit,
-                            'debit' => $debit,
-                            'total' => $codes->total,
-                        ];
+                        // $account_codes[$codes->acctcode][] = (object) [
+                        //     'credit' => $credit,
+                        //     'debit' => $debit,
+                        //     'total' => $codes->total,
+                        // ];
                     }
 
                     $body[] = $result;
                 }
             }
+
 
             // SUMMARY
             $sumbody = [];
@@ -1330,12 +1348,12 @@ class PCVController extends Controller
             if ($company == 'CREMATORY') {
                 $newrfv = 0;
             } else {
-                $maxnum = DB::connection('tfinance')->table('TFINANCE.dbo.tRfvHead')
-                    ->where('brcode', $brcode)
-                    ->max('rfvnum');
+                $rfvNumber = PCVHead::where('brcode', $brcode)
+                    ->where('rrfnum', $temp_rrfnumber)
+                    ->select('rfvnum')
+                    ->first();
 
-                if (empty($maxnum))  $newrfv = 1;
-                else $newrfv = intval($maxnum) + 1;
+                $newrfv = $rfvNumber ? intval($rfvNumber->rfvnum) : 1;
             }
 
             array_push($sumbody, [
@@ -1515,7 +1533,7 @@ class PCVController extends Controller
             $head = (object) [
                 'rrfnum' => $rrfnumber,
                 'company' => $company,
-                'branch' => $branch_details?->BrLoc ?? '',
+                'branch' => $branch_details,
                 'period_covered' => date('F d, Y'),
                 'print_name' => 'REPLENISHMENT OF PETTY CASH FUND',
                 'draft' => '',
@@ -1529,7 +1547,7 @@ class PCVController extends Controller
                 [
                     'header' => $head,
                     'body' => $body,
-                    'summary' => $sumbody,
+                    'final' => $sumbody,
                     'signatories' => $signatories
                 ]
             )->setPaper('letter', 'landscape');

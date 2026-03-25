@@ -2,7 +2,7 @@
      <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
          <tr>
              <td style='text-align: left; width: 90%; font-size:9px;'>
-                 Treasury | Date Printed: <b>{{ $header->dateprinted }}</b>
+                 Flow | Date Printed: <b>{{ $header->dateprinted }}</b>
                  {{ $header->remi ? '| ' . $header->remi : '' }}
              </td>
              <td style="text-align: right; width: 10%; font-size:9px;">

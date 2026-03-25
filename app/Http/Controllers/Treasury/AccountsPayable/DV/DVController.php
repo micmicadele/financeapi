@@ -77,7 +77,7 @@ class DVController extends Controller
             return $item->branch_code;
         },  $branchAccess);
 
-        $query = DVHead::select('tDVHead.dvnumber', 'tDVHead.brcode', 'lbBranch.BrLoc', 'tDVHead.dvdate', 'tDVHead.payee', 'tDVHead.particulars', 'tDVHead.posted', 'tDVHead.cancelled')
+        $query = DVHead::select('tDVHead.dvnumber', 'tDVHead.brcode', 'lbBranch.BrLoc', 'tDVHead.dvdate', 'tDVHead.payee', 'tDVHead.particulars', 'tDVHead.posted', 'tDVHead.cancelled', DB::raw('COALESCE(tDVHead.vatable,0) as vatable'))
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode');
 
         if (isset($request->brcode) && trim($request->brcode) != '') {
@@ -241,11 +241,17 @@ class DVController extends Controller
         DB::connection('tfinance')->beginTransaction();
         try {
 
+
             //remove all before new entry.
             $this->deleteAllOldDVData($dvnumber, $request->brcode);
 
             //start process
-            DVHead::create($request->all() + ['dvnumber' => $dvnumber, 'brcode' => $request->brcode]);
+            $data = $request->except(['dvnumber', 'brcode', 'entries']);
+
+            $data['dvnumber'] = $dvnumber;
+            $data['brcode'] = $request->brcode;
+
+            DVHead::create($data);
 
             foreach ($request->entries as $detail) {
 
@@ -675,7 +681,7 @@ class DVController extends Controller
         $dv->duedate = str_replace([':AM', ':PM'], '', $dv->duedate);
 
         $header = (object) [
-            'transmitto' => $dv->dvtransmital != '' || $dv->dvtransmital ? trim($dv->dvtransmital) : '',
+            'transmitto' => ($dv->dvtransmital) ? trim($dv->dvtransmital) : '',
             'dvnumber' => str_pad(intval($dv->dvnumber), 8, "0", STR_PAD_LEFT),
             'dateprinted' => trim($dv->dateprinted),
             'dvdate' => date('Y', strtotime($dv->dvdate)) <= 1970 ? '' : date("d-M Y", strtotime($dv->dvdate)),
@@ -1015,14 +1021,16 @@ class DVController extends Controller
             return response()->json(['message' => 'No withholding tax found'], 404);
         }
 
+        $tin = ($data->first()->tin);
+
         $details = (array) [
             'dateFrom' => $date_from,
             'dateTo' => $date_to,
             'PayeeTIN' => [
-                substr($data->first()->tin ?? '', 1, 3),
-                substr($data->first()->tin ?? '', 3, 3),
-                substr($data->first()->tin ?? '', 6, 3),
-                substr($data->first()->tin ?? '', 9, 5),
+                substr($tin, 0, 3),
+                substr($tin, 3, 3),
+                substr($tin, 6, 3),
+                substr($tin, 9, 5),
             ],
             'PayorTIN' => [
                 '',
@@ -1030,13 +1038,13 @@ class DVController extends Controller
                 '',
                 ''
             ],
-            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($data->first()->tin),
+            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($tin),
             'PayorDetails' => $this->dvHelper->fetchBranchDetails($request->brcode),
             'Details' => (array) [],
         ];
 
         $details['PayorTIN'] = [
-            substr($details['PayorDetails']->TIN ?? '', 1, 3),
+            substr($details['PayorDetails']->TIN ?? '', 0, 3),
             substr($details['PayorDetails']->TIN ?? '', 3, 3),
             substr($details['PayorDetails']->TIN ?? '', 6, 3),
             substr($details['PayorDetails']->TIN ?? '', 9, 5),
