@@ -1733,7 +1733,7 @@ class RFVController extends Controller
         $branch_code = $request->brcode;
         $rfv_number = $request->rfvnum;
 
-        $rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount,FORMAT(rfvdate, 'dd-MMM yyyy') as rfvdate,
+        $rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount, rfvdate,
         lbBranch.company, lbBranch.BusName")
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'trfvhead.brcode')
             ->where('trfvhead.rfvnum', '=', $rfv_number)
@@ -1746,7 +1746,8 @@ class RFVController extends Controller
                 'message' => 'RFV not found.'
             ], 404);
         }
-        $rfvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($rfv->date)));
+
+        $rfvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat(str_replace([":AM", ":PM"], '', $rfv->rfvdate))));
 
         //break down gross on month
 
