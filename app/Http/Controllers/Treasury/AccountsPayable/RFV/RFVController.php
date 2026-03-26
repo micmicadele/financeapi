@@ -360,31 +360,31 @@ class RFVController extends Controller
 
         $final_array['checks'] = $checks;
 
-        if (count($checks) > 0) {
+        // if (count($checks) > 0) {
 
-            $signatories = RFVHead::where('brcode', $brcode)
-                ->orderByDesc('refno')
-                ->first();
+        //     $signatories = RFVHead::where('brcode', $brcode)
+        //         ->orderByDesc('refno')
+        //         ->first();
 
-            // if ($signatories) {
-            //     $prepared = trim($signatories->rrfpreparedby);
-            //     $checked = trim($signatories->rrfcheckedby);
-            //     $noted = trim($signatories->rrfnotedby);
-            //     $preparedpos = trim($signatories->rrfpreparedpos);
-            //     $checkedpos = trim($signatories->rrfcheckedpos);
-            //     $notedpos = trim($signatories->rrfnotedpos);
-            // }
+        //     // if ($signatories) {
+        //     //     $prepared = trim($signatories->rrfpreparedby);
+        //     //     $checked = trim($signatories->rrfcheckedby);
+        //     //     $noted = trim($signatories->rrfnotedby);
+        //     //     $preparedpos = trim($signatories->rrfpreparedpos);
+        //     //     $checkedpos = trim($signatories->rrfcheckedpos);
+        //     //     $notedpos = trim($signatories->rrfnotedpos);
+        //     // }
 
-            // $maxRrfNum = RFVHead::where('brcode', $brcode)->max('rrfnum');
+        //     // $maxRrfNum = RFVHead::where('brcode', $brcode)->max('rrfnum');
 
-            // if (is_null($maxRrfNum)) {
-            //     $NewRrfNum = 1;
-            // } else {
-            //     $NewRrfNum = intval($maxRrfNum) + 1;
-            // }
+        //     // if (is_null($maxRrfNum)) {
+        //     //     $NewRrfNum = 1;
+        //     // } else {
+        //     //     $NewRrfNum = intval($maxRrfNum) + 1;
+        //     // }
 
 
-        }
+        // }
 
         $rfv = RFVHead::select('rfvnum', 'rfvdate', 'vatable', 'chknumber')
             ->where('brcode', $brcode)
@@ -701,7 +701,7 @@ class RFVController extends Controller
                     'atc_code' => $account['atc_code'] ?? '',
                     'brcode' => $account['brcode'] ?? $request->brcode,
                     'tin' => $request->tin ?? null,
-                    'details' => $account['particulars'] ?? $account['details'],
+                    'details' => $account['particulars'] ?? (isset($account['details']) ? $account['details'] : ''),
                 ]);
             }
 
