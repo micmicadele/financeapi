@@ -42,15 +42,15 @@
         {{ $year4 }}
     </div>
     <div
-        style='position:absolute; width:110mm; height:6.35mm; left:27mm; top:8mm; font-size:12px; font-weight: 700; font-style:Courier New'>
+        style='position:absolute; width:110mm; height:6.35mm; left:27mm; top:8mm; font-size:12px; font-weight: 800; font-style:Courier New'>
         &nbsp; {{ str_replace('enyesign1', 'Ñ', trim($payee)) }}
     </div>
     <div
-        style='position:absolute; width:100mm; height:6.35mm; left:150mm; top:9mm; font-size:12px; font-weight: 700; font-style:Courier New'>
+        style='position:absolute; width:100mm; height:6.35mm; left:150mm; top:9mm; font-size:12px; font-weight: 800; font-style:Courier New'>
         &nbsp;{{ $amount }}&nbsp;
     </div>
     <div
-        style='position:absolute; width:200mm; height:6.35mm; left:22mm; top:16mm; font-size:12px; font-style:Courier New'>
+        style='position:absolute; width:200mm; height:6.35mm; left:22mm; top:16mm; font-size:12px; font-weight: 800; font-style:Courier New'>
         {{ $str_amount }}
     </div>
     <div
