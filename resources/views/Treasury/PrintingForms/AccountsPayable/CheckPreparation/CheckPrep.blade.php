@@ -10,11 +10,11 @@
 
 <body>
     <div
-        style='position:absolute; width:100mm; height:6.35mm; left:143mm; top:2mm; font-size:12px; font-style:Courier New'>
+        style='position:absolute; width:100mm; height:6.35mm; left:143mm; top:1mm; font-size:12px; font-style:Courier New'>
         {{ $month1 }}
     </div>
     <div
-        style='position:absolute; width:100mm; height:6.35mm; left:148mm; top:2mm; font-size:12px; font-style:Courier New'>
+        style='position:absolute; width:100mm; height:6.35mm; left:148mm; top:1mm; font-size:12px; font-style:Courier New'>
         {{ $month2 }}
     </div>
     <div
