@@ -917,7 +917,7 @@ class DVController extends Controller
 
         $certNum = trim($dv?->certno);
 
-        $dvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($dv?->dvdate)));
+        $dvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat(str_replace([":AM", ":PM"], '', $dv?->dvdate))));
 
         //break down gross on month
         $quarter = '01';

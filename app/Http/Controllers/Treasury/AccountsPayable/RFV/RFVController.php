@@ -46,7 +46,8 @@ class RFVController extends Controller
     public function searchRFV($empid, $rfvnum)
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient')
+
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -359,31 +360,31 @@ class RFVController extends Controller
 
         $final_array['checks'] = $checks;
 
-        if (count($checks) > 0) {
+        // if (count($checks) > 0) {
 
-            $signatories = RFVHead::where('brcode', $brcode)
-                ->orderByDesc('refno')
-                ->first();
+        //     $signatories = RFVHead::where('brcode', $brcode)
+        //         ->orderByDesc('refno')
+        //         ->first();
 
-            // if ($signatories) {
-            //     $prepared = trim($signatories->rrfpreparedby);
-            //     $checked = trim($signatories->rrfcheckedby);
-            //     $noted = trim($signatories->rrfnotedby);
-            //     $preparedpos = trim($signatories->rrfpreparedpos);
-            //     $checkedpos = trim($signatories->rrfcheckedpos);
-            //     $notedpos = trim($signatories->rrfnotedpos);
-            // }
+        //     // if ($signatories) {
+        //     //     $prepared = trim($signatories->rrfpreparedby);
+        //     //     $checked = trim($signatories->rrfcheckedby);
+        //     //     $noted = trim($signatories->rrfnotedby);
+        //     //     $preparedpos = trim($signatories->rrfpreparedpos);
+        //     //     $checkedpos = trim($signatories->rrfcheckedpos);
+        //     //     $notedpos = trim($signatories->rrfnotedpos);
+        //     // }
 
-            // $maxRrfNum = RFVHead::where('brcode', $brcode)->max('rrfnum');
+        //     // $maxRrfNum = RFVHead::where('brcode', $brcode)->max('rrfnum');
 
-            // if (is_null($maxRrfNum)) {
-            //     $NewRrfNum = 1;
-            // } else {
-            //     $NewRrfNum = intval($maxRrfNum) + 1;
-            // }
+        //     // if (is_null($maxRrfNum)) {
+        //     //     $NewRrfNum = 1;
+        //     // } else {
+        //     //     $NewRrfNum = intval($maxRrfNum) + 1;
+        //     // }
 
 
-        }
+        // }
 
         $rfv = RFVHead::select('rfvnum', 'rfvdate', 'vatable', 'chknumber')
             ->where('brcode', $brcode)
@@ -700,7 +701,7 @@ class RFVController extends Controller
                     'atc_code' => $account['atc_code'] ?? '',
                     'brcode' => $account['brcode'] ?? $request->brcode,
                     'tin' => $request->tin ?? null,
-                    'details' => $account['particulars'] ?? $account['details'],
+                    'details' => $account['particulars'] ?? (isset($account['details']) ? $account['details'] : ''),
                 ]);
             }
 
@@ -1184,7 +1185,7 @@ class RFVController extends Controller
         $hoacct = HoAcct::where('empid', $empid)->get(['brcode', 'brname']);
 
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
-            return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'posted')
+            return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'posted', 'rrfnum')
                 ->whereDate('rfvdate', $dateNow)
                 ->whereIn('brcode', $hoacct->pluck('brcode'))
                 ->orderBy('rfvdate', 'desc')
@@ -1198,7 +1199,7 @@ class RFVController extends Controller
                 });
         }
 
-        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient', 'posted')
+        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient', 'posted', 'rrfnum')
             ->whereIn('brcode', $hoacct->pluck('brcode'));
 
         if (!empty($brCode)) {
@@ -1732,7 +1733,7 @@ class RFVController extends Controller
         $branch_code = $request->brcode;
         $rfv_number = $request->rfvnum;
 
-        $rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount,FORMAT(rfvdate, 'dd-MMM yyyy') as rfvdate,
+        $rfv = RFVHead::selectRaw("RTRIM(trfvhead.recipient) as payee, RTRIM(trfvhead.particular) as remarks, COALESCE(trfvhead.rfvnum,0) as rfvnum,COALESCE(trfvhead.jvnum,0) as jvnum, trfvhead.rfvamount, rfvdate,
         lbBranch.company, lbBranch.BusName")
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'trfvhead.brcode')
             ->where('trfvhead.rfvnum', '=', $rfv_number)
@@ -1745,7 +1746,8 @@ class RFVController extends Controller
                 'message' => 'RFV not found.'
             ], 404);
         }
-        $rfvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($rfv->date)));
+
+        $rfvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat(str_replace([":AM", ":PM"], '', $rfv->rfvdate))));
 
         //break down gross on month
 
