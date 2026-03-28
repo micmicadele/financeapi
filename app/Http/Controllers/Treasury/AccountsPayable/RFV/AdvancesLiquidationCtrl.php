@@ -76,6 +76,7 @@ class AdvancesLiquidationCtrl extends Controller
                 ->where("brcode", $request->brcode)
                 ->update([
                     "jvnum" => 0,
+                    "posted" => 0,
                 ]);
 
             DB::connection('tfinance')->commit();
