@@ -1180,13 +1180,13 @@ class RFVController extends Controller
         $dateFrom = $request->input('dateFrom');
         $dateTo = $request->input('dateTo');
         $empid = $request->input('empid');
-        $dateNow = Carbon::now()->format('Y-m-d');
+        $dateNow = Carbon::now();
 
         $hoacct = HoAcct::where('empid', $empid)->get(['brcode', 'brname']);
 
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
             return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'posted', 'rrfnum')
-                ->whereDate('rfvdate', $dateNow)
+                ->whereBetween('rfvdate', [$dateNow->format('Y-m-01'), $dateNow->format('Y-m-t')])
                 ->whereIn('brcode', $hoacct->pluck('brcode'))
                 ->orderBy('rfvdate', 'desc')
                 ->orderBy('rfvnum', 'desc')
