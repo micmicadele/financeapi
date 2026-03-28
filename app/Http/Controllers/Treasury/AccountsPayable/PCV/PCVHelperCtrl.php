@@ -339,7 +339,7 @@ class PCVHelperCtrl extends Controller
         return $initial ? $initial . '.' : '';
     }
 
-    public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb = null)
+    public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb)
     {
         $accQuery = PCVHead::select('tpcvbody.acctcode')
             ->leftJoin('tpcvbody', function ($join) {

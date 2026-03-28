@@ -1217,7 +1217,7 @@ class PCVController extends Controller
 
         try {
             $temp_rrfnumber = $request->rrfnumber;
-            $brcode = $request->brcode;
+            $brcode = $request->BrCode;
             $signatories = [];
 
             $branch_details = $this->pcvHelper->getBranchDetails($brcode);
