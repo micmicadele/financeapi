@@ -144,6 +144,8 @@ class AdvancesLiquidationCtrl extends Controller
                 }
             });
 
+            RFVHead::where("rfvnum", $request->rfvnum)->where("brcode", $request->brcode)->update(['posted' => 1]);
+
             $message = $request->jvnum ? "Please Re-Print AL No. $request->jvnum and RRF No. $request->rfvnum in the branch." : "Successfully Save!";
 
             return response()->json(["message" => $message, "status" => 201, "jvnum" => $jvnum]);
