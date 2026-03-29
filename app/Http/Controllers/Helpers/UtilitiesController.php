@@ -337,7 +337,7 @@ class UtilitiesController extends Controller
         $vouchersPayable = [];
 
         foreach ($codes as $row) {
-            $type = strtoupper(trim($row['type']));
+            $type = strtoupper(trim($row['acctname']));
             $normalized = preg_replace('/\s+/', ' ', $type);
 
             if (str_contains($normalized, 'VOUCHERS PAYABLE')) {
