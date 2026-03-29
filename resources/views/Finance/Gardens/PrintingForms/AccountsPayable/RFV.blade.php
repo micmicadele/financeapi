@@ -99,7 +99,7 @@
         // reduce 1 row per 100 characters
         $reduction = floor(strlen($remarks) / 100);
 
-        $rowsPerPage = max(1, $rowsPerPage - $reduction);
+        $rowsPerPage = max(1, $rowsPerPage - $reduction * 2);
 
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
