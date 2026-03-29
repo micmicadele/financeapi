@@ -76,9 +76,9 @@
         .signature-block {
             border-collapse: separate;
             border-spacing: 5px;
-            line-height: 1.5;
-            padding: 1.5;
-            margin: 1.5;
+            line-height: 1;
+            padding: 1;
+            margin: 0.5;
         }
 
         .signature-block td {
@@ -99,7 +99,7 @@
         // reduce 1 row per 100 characters
         $reduction = floor(strlen($remarks) / 100);
 
-        $rowsPerPage = max(1, $rowsPerPage - $reduction * 2);
+        $rowsPerPage = max(1, $rowsPerPage - $reduction);
 
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
