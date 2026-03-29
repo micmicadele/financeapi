@@ -1058,8 +1058,8 @@ class RFVController extends Controller
     public function newCheck(Request $request)
     {
         $bankName = $request->bankName;
-        $checkFrom = $request->checkFrom;
-        $checkTo = $request->checkTo;
+        $checkFrom = $request->checkNumberFrom;
+        $checkTo = $request->checkNumberTo;
         $brcode = $request->brcode;
         $date = now()->format('Y-m-d');
 
