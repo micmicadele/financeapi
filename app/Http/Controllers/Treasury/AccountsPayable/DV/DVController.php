@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\DV;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Models\Admin\CertificationAcctEntry;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DvBodyAdvances;
@@ -589,8 +590,9 @@ class DVController extends Controller
             ->where('brcode', '=', $request->brcode)
             ->get();
 
+        $helper = new UtilitiesController();
 
-
+        $head['entries'] = $helper->arrayFixer($head['entries']);
 
         return response()->json($head, 200);
     }
@@ -640,7 +642,12 @@ class DVController extends Controller
             ->where('dvnumber', $request->dvnumber)
             ->get();
 
-        return response()->json(['payees' => $payees, 'account' => $account, 'bodyDetail' => $bodyDetail], 200);
+        $helper = new UtilitiesController();
+
+        $fixedAccount = $helper->arrayFixer($account);
+        $fixedBodyDetail = $helper->arrayFixer($bodyDetail);
+
+        return response()->json(['payees' => $payees, 'account' => $fixedAccount, 'bodyDetail' => $fixedBodyDetail], 200);
     }
 
     //print dv
@@ -833,9 +840,13 @@ class DVController extends Controller
             return response()->json(['message' => 'No Data Found'], 400);
         }
 
+        $helper = new UtilitiesController();
+
+        $fixedCredit = $helper->arrayFixer($credit);
+
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.DV.DV',
-            ['header' => $header, 'body' => array_merge($debit, $credit), 'signatories' => $signatories]
+            ['header' => $header, 'body' => array_merge($debit, $fixedCredit), 'signatories' => $signatories]
         )->setPaper('letter', 'portrait');
 
         return $pdf->stream('dv_' . $request->brcode . '_' . $request->dvnumber . ".pdf");
@@ -843,6 +854,8 @@ class DVController extends Controller
 
     public function printDetailedDV(Request $request)
     {
+        $helper = new UtilitiesController();
+
         $validation = Validator::make($request->all(), [
             'dvnumber' => 'required',
             'brcode' => 'required',
@@ -883,9 +896,11 @@ class DVController extends Controller
             return response()->json(['message' => 'No Data Found'], 400);
         }
 
+        $items = $helper->arrayFixer($codes);
+
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.DV.DVDetailed',
-            ['dvDetails' => $dv, 'body' => $codes]
+            ['dvDetails' => $dv, 'body' => $items]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('dv_detailed_' . $request->brcode . '_' . $request->dvnumber . ".pdf");

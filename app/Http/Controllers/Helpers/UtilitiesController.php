@@ -324,4 +324,31 @@ class UtilitiesController extends Controller
             return $part .= $part ? ' Pesos' : '';
         }
     }
+
+    public function arrayFixer($codes)
+    {
+        if ($codes instanceof \Illuminate\Support\Collection) {
+            $codes = $codes->toArray();
+        }
+
+        // Now it's ALWAYS an array from here on
+        $items = [];
+        $withholding = [];
+        $vouchersPayable = [];
+
+        foreach ($codes as $row) {
+            $type = strtoupper(trim($row['type']));
+            $normalized = preg_replace('/\s+/', ' ', $type);
+
+            if (str_contains($normalized, 'VOUCHERS PAYABLE')) {
+                $vouchersPayable[] = $row;
+            } elseif (str_contains($normalized, 'WITHHOLDING TAX PAYABLE')) {
+                $withholding[] = $row;
+            } else {
+                $items[] = $row;
+            }
+        }
+
+        return array_merge($items, $withholding, $vouchersPayable);
+    }
 }

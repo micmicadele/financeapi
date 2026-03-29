@@ -1687,30 +1687,36 @@ class RFVController extends Controller
 
         foreach ($get_all_rfv as &$rfDetails) {
             $rfvNumber = $rfDetails->rfvnum;
-            // $amount = round((float) $rfDetails->rfvamount, 2);
 
-            ///Update To Revolving Fund
-            RFVBody::select('acctcode', 'acctname')
-                ->where('rfvnum', '=', $rfvNumber)
-                ->where('brcode', '=', $branch_code)
+            RFVBody::where('rfvnum', $rfvNumber)
+                ->where('brcode', $branch_code)
                 ->whereIn('acctcode', $cashAcct)
                 ->update([
                     'acctcode' => $rfvcode,
                     'acctname' => 'REVOLVING FUND'
                 ]);
 
-            $final_arr = RFVBody::select('acctcode', 'acctname', 'credit', 'debit')
-                ->where('rfvnum', '=', $rfvNumber)
-                ->where('brcode', '=', $branch_code)
+            $final_arr = RFVBody::select(
+                'acctcode',
+                'acctname',
+                DB::raw('SUM(credit) as credit'),
+                DB::raw('SUM(debit) as debit')
+            )
+                ->where('rfvnum', $rfvNumber)
+                ->where('brcode', $branch_code)
+                ->groupBy('acctcode', 'acctname')
+                ->orderBy('acctcode')
                 ->get();
 
             foreach ($final_arr as $rfvBody) {
-                if ($rfvBody['acctname'] == 'REVOLVING FUND') {
-                    $rfDetails['rfvamount'] = round($rfvBody['credit'], 2) ?? 0;
+                if ($rfvBody->acctname === 'REVOLVING FUND') {
+                    $rfDetails->rfvamount = round((float) $rfvBody->credit, 2);
                 }
             }
 
-            $rfDetails->amountStr = strtoupper($util->convertNumberToCurrency($rfDetails['rfvamount']));
+            $rfDetails->amountStr = strtoupper(
+                $util->convertNumberToCurrency($rfDetails->rfvamount ?? 0)
+            );
         }
 
         $pdf = Pdf::loadView(

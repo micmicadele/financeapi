@@ -91,7 +91,14 @@
 <body>
     @php
         $logo = 'eg.png';
+        $remarks = $rfv_head['remarks'] ?? ($rfv_head->remarks ?? '');
+
         $rowsPerPage = 9;
+
+        // reduce 1 row per 100 characters
+        $reduction = floor(strlen($remarks) / 100);
+
+        $rowsPerPage = max(1, $rowsPerPage - $reduction);
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
         $grandCredit = $final->sum('credit');
