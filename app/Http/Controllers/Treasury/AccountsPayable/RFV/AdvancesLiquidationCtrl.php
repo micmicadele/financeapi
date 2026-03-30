@@ -183,8 +183,10 @@ class AdvancesLiquidationCtrl extends Controller
         $util = new UtilitiesController;
         $jv = JvHead::where("brcode", $brcode)->orderByDesc("jvnum")->first();
         $rfv = RFVHead::where("rfvnum", $rfvnum)->where("brcode", $brcode)->first();
+        $accounts = RFVBody::where("rfvnum", $rfvnum)->where("brcode", $brcode)->get();
 
         return response()->json([
+            'alform' => $accounts,
             "recipient" => $util->trimOrNull($rfv->recipient),
             "particular" => $util->trimOrNull($rfv->particular),
             "rfvamount" => $util->trimOrNull($rfv->rfvamount),
