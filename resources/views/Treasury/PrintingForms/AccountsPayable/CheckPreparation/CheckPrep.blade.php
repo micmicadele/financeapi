@@ -7,7 +7,7 @@
     <title>Check Preparation</title>
 </head>
 
-<body style="font-family: 'Arial Black', Gadget, sans-serif;">
+<body style="font-family: Helvetica;">
 
     <div style="position:absolute; width:100mm; height:6.35mm; left:143mm; top:1mm; font-size:12px;">
         {{ $month1 }}
@@ -41,15 +41,17 @@
         {{ $year4 }}
     </div>
 
-    <div style="position:absolute; width:110mm; height:6.35mm; left:27mm; top:8mm; font-size:12px; font-weight:900;">
+    <div style="position:absolute; width:110mm; height:6.35mm; left:27mm; top:8mm; font-size:12px; font-weight:bolder;">
         &nbsp; {{ str_replace('enyesign1', 'Ñ', trim($payee)) }}
     </div>
 
-    <div style="position:absolute; width:100mm; height:6.35mm; left:150mm; top:9mm; font-size:12px; font-weight:900;">
+    <div
+        style="position:absolute; width:100mm; height:6.35mm; left:150mm; top:9mm; font-size:12px; font-weight:bolder;">
         &nbsp;{{ $amount }}&nbsp;
     </div>
 
-    <div style="position:absolute; width:200mm; height:6.35mm; left:22mm; top:16mm; font-size:12px; font-weight:900;">
+    <div
+        style="position:absolute; width:200mm; height:6.35mm; left:22mm; top:16mm; font-size:12px; font-weight:bolder;">
         {{ $str_amount }}
     </div>
 
