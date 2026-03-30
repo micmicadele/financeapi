@@ -7,7 +7,7 @@
     <title>Check Preparation</title>
 </head>
 
-<body style="font-family:'Courier New', Courier, monospace;">
+<body style="font-family: 'Arial Black', Gadget, sans-serif;">
 
     <div style="position:absolute; width:100mm; height:6.35mm; left:143mm; top:1mm; font-size:12px;">
         {{ $month1 }}
