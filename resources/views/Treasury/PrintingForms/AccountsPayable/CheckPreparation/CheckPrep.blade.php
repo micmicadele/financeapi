@@ -41,7 +41,7 @@
         {{ $year4 }}
     </div>
 
-    <div style="position:absolute; width:110mm; height:6.35mm; left:27mm; top:8mm; font-size:12px; font-weight:bolder;">
+    <div style="position:absolute; width:110mm; height:6.35mm; left:25mm; top:8mm; font-size:12px; font-weight:bolder;">
         &nbsp; {{ str_replace('enyesign1', 'Ñ', trim($payee)) }}
     </div>
 
@@ -51,7 +51,7 @@
     </div>
 
     <div
-        style="position:absolute; width:200mm; height:6.35mm; left:22mm; top:16mm; font-size:12px; font-weight:bolder;">
+        style="position:absolute; width:200mm; height:6.35mm; left: 20mm; top:16mm; font-size:12px; font-weight:bolder;">
         {{ $str_amount }}
     </div>
 
