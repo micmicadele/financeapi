@@ -1053,7 +1053,7 @@ class DVController extends Controller
                 '',
                 ''
             ],
-            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($tin),
+            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($tin, $dv->payee),
             'PayorDetails' => $this->dvHelper->fetchBranchDetails($request->brcode),
             'Details' => (array) [],
         ];

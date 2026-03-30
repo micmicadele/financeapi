@@ -1798,7 +1798,7 @@ class RFVController extends Controller
                 '',
                 ''
             ],
-            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($tin),
+            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($tin, $rfv->payee),
             'PayorDetails' => $this->dvHelper->fetchBranchDetails($branch_code),
             'Details' => (array) [],
         ];
