@@ -822,17 +822,25 @@ class DVController extends Controller
             'approvedby' => trim(strtoupper($dv->approvedby))
         ];
 
-        $bodyQuery = DVBody::select('acctcode', 'acctname', 'debit', 'credit')
-            ->where('dvnumber', '=', $dv->dvnumber)
-            ->where('brcode', '=', $dv->brcode);
+        $bodyQuery = DVBody::select(
+            'acctcode',
+            'acctname',
+            DB::raw('SUM(debit) as debit'),
+            DB::raw('SUM(credit) as credit')
+        )
+            ->where('dvnumber', $dv->dvnumber)
+            ->where('brcode', $dv->brcode)
+            ->groupBy('acctcode', 'acctname');
 
-        $debit = (clone $bodyQuery)->where('debit', '>', 0)
-            ->where('credit', '=', 0)
+        $debit = (clone $bodyQuery)
+            ->havingRaw('SUM(debit) > 0')
+            ->havingRaw('SUM(credit) = 0')
             ->get()
             ->toArray();
 
-        $credit = (clone $bodyQuery)->where('credit', '>', 0)
-            ->where('debit', '=', 0)
+        $credit = (clone $bodyQuery)
+            ->havingRaw('SUM(credit) > 0')
+            ->havingRaw('SUM(debit) = 0')
             ->get()
             ->toArray();
 
