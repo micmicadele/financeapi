@@ -791,7 +791,7 @@ class DVUtilities extends Controller
         }
 
         $mainDataQuery = CertificationHead::selectRaw("CertNumber, CertDate, Supplier, TIN")
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 20) AS numeric) IN (?))", [implode(',', $references)]);
+            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (?))", [implode(',', $references)]);
 
         if ($details->brcode == '001') {
             $mainDataQuery->whereIn('brcode', ['011', '400'])
@@ -1066,7 +1066,7 @@ class DVUtilities extends Controller
             ->where('JoNumber', '!=', '');
 
         if ($details->brcode == '011') {
-            $joRefQuery->whereIn('brcode', ['011', '400', '001']);
+            $joRefQuery->whereIn('brcode', ['001']);
         } else if ($details->brcode == '700') {
             $joRefQuery->whereIn('brcode', ['705']);
         } else {
