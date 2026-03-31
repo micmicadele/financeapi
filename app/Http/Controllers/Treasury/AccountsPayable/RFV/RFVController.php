@@ -1185,13 +1185,13 @@ class RFVController extends Controller
 
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
             return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'posted', 'rrfnum')
-                ->whereBetween('rfvdate', [$dateNow->format('Y-m-01'), $dateNow->format('Y-m-t')])
+                ->whereBetween(DB::raw('CAST(rfvdate as date)'), [$dateNow->format('Y-m-01'), $dateNow->format('Y-m-t')])
                 ->whereIn('brcode', $hoacct->pluck('brcode'))
                 ->orderBy('rfvdate', 'desc')
                 ->orderBy('rfvnum', 'desc')
                 ->get()
                 ->map(function ($item) use ($hoacct) {
-                    $item->rfvdate = Carbon::parse($item->rfvdate)->format('Y-m-d');
+                    $item->rfvdate = Carbon::parse(str_replace([":AM", ":PM"], '', $item->rfvdate))->format('Y-m-d');
                     $item->brname = optional($hoacct->firstWhere('brcode', $item->brcode))->brname;
                     return $item;
                 });
@@ -1205,7 +1205,7 @@ class RFVController extends Controller
         }
 
         if (!empty($dateFrom) && !empty($dateTo)) {
-            $query->whereBetween('rfvdate', [$dateFrom, $dateTo]);
+            $query->whereBetween(DB::raw('CAST(rfvdate as date)'), [$dateFrom, $dateTo]);
         } elseif (!empty($dateFrom)) {
             $query->whereDate('rfvdate', $dateFrom);
         } elseif (!empty($dateTo)) {
@@ -1217,7 +1217,7 @@ class RFVController extends Controller
             ->orderBy('rfvnum', 'desc')
             ->get()
             ->map(function ($item) use ($hoacct) {
-                $item->rfvdate = Carbon::parse($item->rfvdate)->format('Y-m-d');
+                $item->rfvdate = Carbon::parse(str_replace([":AM", ":PM"], '', $item->rfvdate))->format('Y-m-d');
                 $item->brname = optional($hoacct->firstWhere('brcode', $item->brcode))->brname;
                 return $item;
             });
