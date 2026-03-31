@@ -241,6 +241,8 @@ class CheckController extends Controller
             ->where('tDVBody.acctcode', '=', $request->accountcode)
             ->where('tDVBody.debit', '>', 0)
             ->where('tDVBody.brcode', '=', $brcode)
+            ->whereDate('tDvHead.dvdate', '>=', Carbon::now()->subDays(3)) //added condition to filter checks from the last 3 days
+
             ->get();
 
         // $brcode = $request->brcode;

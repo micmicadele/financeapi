@@ -204,8 +204,8 @@ class DepositsController extends Controller
         $currentDate = Carbon::now()->format('Y-m-d');
         $array = [];
 
-        $banks = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber')
-            ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber') // Group by the alias expression
+        $banks = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber', 'bankid')
+            ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber', 'bankid') // Group by the alias expression
             ->orderBy('BankName') // Order by the original column name 'acctname'
             // ->where('acctname', '!=', 'tokwa')
             // ->where('acctcode', '!=', 'tokwa')
@@ -269,6 +269,8 @@ class DepositsController extends Controller
                 ->where('tDVBody.acctcode', '=', $bank->acctcode)
                 ->where('tDVBody.debit', '>', 0)
                 ->where('tDVBody.brcode', '=', $brcode)
+                ->whereDate('tDvHead.dvdate', '>=', Carbon::now()->subDays(3))  //added condition to filter checks from the last 3 days
+
                 ->sum('tDvChkData.checkamount');
 
             $intransitFundsReceiver = DVBody::join('tDvHead', function ($join) use ($brcode) {
@@ -308,6 +310,7 @@ class DepositsController extends Controller
             $bankBanalnce =  ($deposits->total_sum  ? (float) $deposits->total_sum : 0) + (float) $bank->BegBal + (float) $intransitFundsReceiver - (float) $dvTotal;
 
             $array[] = [
+                "bankid" => $bank->bankid,
                 "Daily" => $deposits->total_sum,
                 // "BankBalance" => $deposits->total_sum,
                 "AcctCode" => $bank->acctcode,
