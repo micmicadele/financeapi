@@ -1189,7 +1189,6 @@ class RFVController extends Controller
                 ->whereIn('brcode', $hoacct->pluck('brcode'))
                 ->orderBy('rfvdate', 'desc')
                 ->orderBy('rfvnum', 'desc')
-                ->limit(200)
                 ->get()
                 ->map(function ($item) use ($hoacct) {
                     $item->rfvdate = Carbon::parse($item->rfvdate)->format('Y-m-d');
