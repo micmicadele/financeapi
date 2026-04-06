@@ -1758,7 +1758,24 @@ class RFVController extends Controller
         $range = $this->libraries->getQuarterRange($rfvDate);
         $date_from = $range->date_from ?? '';
         $date_to = $range->date_to ?? '';
-        $quarter = $range->quarter ?? '';
+        // $quarter = $range->quarter ?? '';
+
+        $quarter = '01';
+        $startMonth = date('m', strtotime($rfvDate));
+
+        $date_from = (object) [
+            'year' => date('Y', strtotime($rfvDate)),
+            'month' => $startMonth,
+            'day' => '01',
+        ];
+
+        if ($startMonth == '02' || $startMonth == '05' || $startMonth == '08' || $startMonth == '11') {
+            $quarter = 2;
+        }
+        if ($startMonth == '03' || $startMonth == '06' || $startMonth == '09' || $startMonth == '12') {
+            $quarter = 3;
+        }
+
         $acct_to_use = trim($rfv->company) != 'EGMPC' ? '200 400-04' : '200 500-04';
 
 
