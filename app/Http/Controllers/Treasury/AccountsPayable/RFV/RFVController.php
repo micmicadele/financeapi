@@ -47,7 +47,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -130,57 +130,11 @@ class RFVController extends Controller
         $remarks = "$request->rfvdate - ($now)";
         $rfvnum = $maxRfvNum ? intval($maxRfvNum) + 1 : 1;
 
-        $currentChk = CheckBook::where('BankName', $bankname)
-            ->where('ChkStat', 'C')
-            ->where('BrCode', $brcode)
-            ->min('ChkNumFr');
-
-        if ($chknumber) {
-            $checkBook = CheckBook::where('BankName', $bankname)
-                ->where('ChkStat', 'C')
-                ->where('ChkNumFr', '<=', $chknumber)
-                ->where('ChkNumTo', '>=', $chknumber)
-                ->where('BrCode', $brcode)
-                ->first();
-        } else {
-            $checkBook = null;
-        }
-
-        if ($checkBook) {
-            $LastChk = trim($checkBook->LastChk);
-            $chkFr = trim($checkBook->ChkNumFr);
-            $chkTo = trim($checkBook->ChkNumTo);
-            $BankName = trim($checkBook->BankName);
-
-            if ($chkFr == $chknumber) {
-                CheckBook::where('BankName', $BankName)
-                    ->where('ChkNumFr', $chkFr)
-                    ->where('BrCode', $brcode)
-                    ->update([
-                        'LastChkNum' => $chknumber,
-                        'ChkStat' => 'C',
-                    ]);
-            } else if ($chkTo == $chknumber) {
-                CheckBook::where('BankName', $BankName)
-                    ->where('ChkStat', 'C')
-                    ->where('BrCode', $brcode)
-                    ->update([
-                        'LastChkNum' => $chknumber,
-                        'ChkStat' => 'D',
-                    ]);
-            } else {
-                CheckBook::where('BankName', $BankName)
-                    ->where('ChkStat', 'C')
-                    ->where('BrCode', $brcode)
-                    ->update([
-                        'LastChkNum' => $chknumber,
-                    ]);
-            }
-        }
-
         ///Issue on Saving IARS_021
         DB::connection('tfinance')->beginTransaction();
         try {
+            $this->checkChkNumber($brcode, $bankname, $chknumber);
+            $this->updateCheckBook($brcode, $bankname, $chknumber);
 
             $rfvHead = [
                 'rfvnum' => $rfvnum,
@@ -243,15 +197,7 @@ class RFVController extends Controller
                 }
             }
 
-            TagCheck::insert([
-                'BrCode' => $brcode,
-                'ChkNum' => $chknumber,
-                'rfvNum' => $rfvnum,
-                'TagId' => 0,
-                'Remarks' => $date,
-                'BankName' => $bankname,
-                'Cancelled' => 0,
-            ]);
+            $this->updateTagCheck($brcode, $bankname, $chknumber, $rfvnum, $date);
 
             DB::connection('tfinance')->commit();
             return response()->json(['message' => 'RFV saved successfully!', 'rfvnum' => $rfvnum]);
@@ -337,7 +283,7 @@ class RFVController extends Controller
             ->get();
 
         if ($RFVDetails) {
-            $RFVDetails->vatable = (int) $RFVDetails->vatable;
+            $RFVDetails->vatable = $RFVDetails->vatable;
             $RFVDetails->Accounts = $rfvBody;
             $RFVDetails->chkbookcode = $checkBookCode;
             $RFVDetails->chkbookname = $checkBookName->BrLoc ?? $brCode;
@@ -612,46 +558,21 @@ class RFVController extends Controller
         ///Remove existing body
         DB::connection('tfinance')->beginTransaction();
         try {
+            $existingRfv = RFVHead::where('rfvnum', $request->rfvnum)
+                ->where('brcode', $request->brcode)
+                ->first();
 
-            $currentChk = CheckBook::where('BankName', $request->bankname)
-                ->where('ChkStat', 'C')
-                ->where('BrCode', $request->brcode)
-                ->min('ChkNumFr');
-
-            if ($request->chknumber) {
-                $checkBook = CheckBook::where('BankName', $request->bankname)
-                    ->where('ChkStat', 'C')
-                    ->where('ChkNumFr', '<=', $request->chknumber)
-                    ->where('ChkNumTo', '>=', $request->chknumber)
-                    ->where('BrCode', $request->brcode)
-                    ->first();
-            } else {
-                $checkBook = null;
+            if (!$existingRfv) {
+                return response()->json(['message' => 'RFV not found!'], 404);
             }
 
-            if ($checkBook) {
-                $LastChk = trim($checkBook->LastChk);
-                $chkFr = trim($checkBook->ChkNumFr);
-                $chkTo = trim($checkBook->ChkNumTo);
-                $BankName = trim($checkBook->BankName);
-
-                if ($chkTo == $request->chknumber) {
-                    CheckBook::where('BankName', $BankName)
-                        ->where('ChkStat', 'C')
-                        ->where('BrCode', $request->brcode)
-                        ->update([
-                            'LastChkNum' => $request->chknumber,
-                            'ChkStat' => 'D',
-                        ]);
-                } else {
-                    CheckBook::where('BankName', $BankName)
-                        ->where('ChkStat', 'C')
-                        ->where('BrCode', $request->brcode)
-                        ->update([
-                            'LastChkNum' => $request->chknumber,
-                        ]);
-                }
-            }
+            $this->checkChkNumber(
+                $request->brcode,
+                $request->bankname,
+                $request->chknumber,
+                $request->rfvnum
+            );
+            $this->updateCheckBook($request->brcode, $request->bankname, $request->chknumber);
 
             $rfvHead = (array) [
                 'rfvnum' => $request->rfvnum,
@@ -704,26 +625,13 @@ class RFVController extends Controller
                 ]);
             }
 
-            $existingTag = TagCheck::where('BrCode', $request->brcode)
-                ->where('rfvNum', $request->rfvnum)
-                ->where('Cancelled', 0)
-                ->where('BankName', $request->bankname)
-                ->first();
-
-            if (!$existingTag) {
-                // Insert new record
-                TagCheck::insert([
-                    'BrCode' => $request->brcode,
-                    'ChkNum' => $request->chknumber,
-                    'rfvNum' => $request->rfvnum,
-                    'TagId' => 0,
-                    'Remarks' => $now,
-                    'BankName' => $request->bankname,
-                    'Cancelled' => 0,
-                ]);
-            }
-
-            //tag check
+            $this->updateTagCheck(
+                $request->brcode,
+                $request->bankname,
+                $request->chknumber,
+                $request->rfvnum,
+                $now
+            );
 
             DB::connection('tfinance')->commit();
 
@@ -736,84 +644,98 @@ class RFVController extends Controller
 
     public function getCheckNumber(Request $request)
     {
-        $bank = $request->bankName;
-        $brCode = $request->brCode;
-
-        $hasAvailable = CheckBook::where('BankName', $bank)
-            ->where('BrCode', $brCode)
-            ->whereNotIn('ChkStat', ['D'])
-            ->where('Status', 0)
-            ->exists();
-
-        if (!$hasAvailable) {
-            return response()->json([
-                'message' => "Series of Check Numbers are all used under {$bank}"
-            ],);
-        }
+        $bank = trim($request->bankName);
+        $brCode = trim($request->brCode);
 
         DB::connection('tfinance')->beginTransaction();
+
         try {
-            $currentChk = CheckBook::where('BankName', $bank)
+
+            $book = CheckBook::where('BankName', $bank)
                 ->where('BrCode', $brCode)
                 ->whereNotIn('ChkStat', ['D'])
                 ->where('Status', 0)
-                ->min('ChkNumFr');
-
-            CheckBook::where('BankName', $bank)
-                ->where('ChkNumFr', $currentChk)
-                ->where('BrCode', $brCode)
-                ->update(['ChkStat' => 'C']);
-
-            $book = CheckBook::where('BankName', $bank)
-                ->where('ChkNumFr', $currentChk)
-                ->where('ChkStat', 'C')
-                ->where('BrCode', $brCode)
-                ->where('Status', 0)
+                ->orderBy('ChkNumFr')
                 ->first();
 
             if (!$book) {
                 DB::connection('tfinance')->rollBack();
-                return response()->json(['message' => 'No valid checkbook found.'],);
+                return response()->json([
+                    'message' => "Series of Check Numbers are all used under {$bank}"
+                ], 400);
             }
 
-            $bankName = trim($book->BankName);
-            $lastChkNum = trim($book->LastChkNum ?? '');
             $chkNumFr = trim($book->ChkNumFr);
             $chkNumTo = trim($book->ChkNumTo);
+            $lastChkNum = trim(($book->LastChkNum ?? ''));
 
-            $length = strlen($book->LastChkNum ?? $chkNumFr);
+            $start = $chkNumFr;
+            $end = $chkNumTo;
+            $length = strlen($chkNumFr);
 
-            if (empty($lastChkNum)) {
-                $ChckNum = $chkNumFr;
-            } elseif ($lastChkNum < $chkNumTo) {
-                $val = (int) $lastChkNum + 1;
-                $ChckNum = str_pad($val, $length, '0', STR_PAD_LEFT);
-            } elseif ($lastChkNum == $chkNumTo) {
-                $nextChk = CheckBook::where('BankName', $bank)
+            // Determine next check number
+            if ($lastChkNum === '' || is_null($lastChkNum)) {
+                $next = $start;
+            } else {
+                $next = $lastChkNum + 1;
+            }
+
+            if ($next > $end) {
+
+                $book = CheckBook::where('BankName', $bank)
                     ->where('BrCode', $brCode)
                     ->whereNotIn('ChkStat', ['D'])
                     ->where('Status', 0)
-                    ->min('ChkNumFr');
+                    ->where('ChkNumFr', '>', $chkNumFr)
+                    ->orderBy('ChkNumFr')
+                    ->first();
 
-                if (!$nextChk) {
-                    DB::rollBack();
+                if (!$book) {
+                    DB::connection('tfinance')->rollBack();
                     return response()->json([
                         'message' => "Series of Check Numbers are all used under {$bank}"
-                    ],);
+                    ], 400);
                 }
 
-                $ChckNum = $nextChk;
+                $chkNumFr = trim($book->ChkNumFr);
+                $length = strlen($chkNumFr);
+                $next = $chkNumFr;
+                $lastChkNum = null;
+            }
+
+            $ChckNum = str_pad($next, $length, '0', STR_PAD_LEFT);
+
+            $updated = CheckBook::where('id', $book->id)
+                ->where(function ($query) use ($lastChkNum) {
+                    if ($lastChkNum === '' || is_null($lastChkNum)) {
+                        $query->whereNull('LastChkNum')
+                            ->orWhere('LastChkNum', '');
+                    } else {
+                        $query->where('LastChkNum', $lastChkNum);
+                    }
+                })
+                ->update([
+                    'LastChkNum' => $ChckNum,
+                    'ChkStat' => 'C'
+                ]);
+
+            if ($updated === 0) {
+                DB::connection('tfinance')->rollBack();
+                return $this->getCheckNumber($request);
             }
 
             DB::connection('tfinance')->commit();
 
             return response()->json([
-                'bankName' => $bankName,
-                'checkNum' => $ChckNum ?? '',
+                'bankName' => trim($book->BankName),
+                'checkNum' => $ChckNum,
             ]);
         } catch (\Exception $e) {
             DB::connection('tfinance')->rollBack();
-            return response()->json(['error' => $e->getMessage()], 500);
+
+            return response()->json([
+                'error' => $e->getMessage()
+            ], 500);
         }
     }
 
@@ -836,7 +758,7 @@ class RFVController extends Controller
             $query->where('TagId', 0);
         }
 
-        return $query->orderBy('ChkNum')->pluck('ChkNum')->toArray();
+        return $query->distinct()->orderBy('ChkNum')->pluck('ChkNum')->toArray();
     }
 
     public function cancelCheck(Request $request)
@@ -971,7 +893,7 @@ class RFVController extends Controller
         }
 
         if ($rfv) {
-            $PayTo = str_replace('enyesign1', 'Ñ',  trim($rfv->recipient));
+            $PayTo = str_replace('enyesign1', 'Ñ', trim($rfv->recipient));
             $amount = round($rfv->rfvamount, 2);
             $str_amount = strtoupper($util->convertNumberToCurrency($amount));
 
@@ -1062,64 +984,60 @@ class RFVController extends Controller
         $brcode = $request->brcode;
         $date = now()->format('Y-m-d');
 
-
         $lastCheckNo = $checkFrom - 1;
         if (strlen($lastCheckNo) < strlen($checkFrom)) {
             $lastCheckNo = str_pad($lastCheckNo, strlen($checkFrom), "0", STR_PAD_LEFT);
         }
-        $checkBook = CheckBook::where('BankName', $bankName)
+
+        $checkBookData = [
+            'ChkNumFr' => $checkFrom,
+            'ChkNumTo' => $checkTo,
+            'ChkStat' => 'U',
+            'LastChkNum' => $lastCheckNo,
+            'Remarks' => $date,
+        ];
+
+        $hasUnusedChecks = CheckBook::where('BankName', $bankName)
             ->where('BrCode', $brcode)
-            ->first();
+            ->where('Status', 0)
+            ->whereIn('ChkStat', ['C', 'U'])
+            ->exists();
 
-        if (!$checkBook) {
-            // INSERT
-            CheckBook::create([
-                'BankName' => $bankName,
-                'ChkNumFr' => $checkFrom,
-                'ChkNumTo' => $checkTo,
-                'ChkStat' => 'U',
-                'BrCode' => $brcode,
-                'Remarks' => $date,
-            ]);
-        } else {
-            $chkfr = $checkBook->ChkNumFr;
-            $chkto = $checkBook->ChkNumTo;
-            $stat = $checkBook->ChkStat;
-
-            if ($stat === 'C' || $stat === 'U') {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'There are still unused checks under this account!',
-                ], 400);
-            }
-
-            if (
-                ($chkfr <= $checkFrom && $checkFrom <= $chkto) ||
-                ($chkfr <= $checkTo && $checkTo <= $chkto)
-            ) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Series of Checks Exist!',
-                ], 400);
-            }
-
-            // UPDATE
-            $checkBook->update([
-                'ChkNumFr' => $checkFrom,
-                'ChkNumTo' => $checkTo,
-                'LastChkNum' => $lastCheckNo,
-                'Remarks' => $date,
-                'ChkStat' => 'U',
-            ]);
+        if ($hasUnusedChecks) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'There are still unused checks under this account!',
+            ], 400);
         }
+
+        $hasOverlap = CheckBook::where('BankName', $bankName)
+            ->where('BrCode', $brcode)
+            ->where(function ($query) use ($checkFrom, $checkTo) {
+                $query->whereBetween('ChkNumFr', [$checkFrom, $checkTo])
+                    ->orWhereBetween('ChkNumTo', [$checkFrom, $checkTo])
+                    ->orWhere(function ($subQuery) use ($checkFrom, $checkTo) {
+                        $subQuery->where('ChkNumFr', '<=', $checkFrom)
+                            ->where('ChkNumTo', '>=', $checkTo);
+                    });
+            })
+            ->exists();
+
+        if ($hasOverlap) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Series of Checks Exist!',
+            ], 400);
+        }
+
+        CheckBook::create(array_merge($checkBookData, [
+            'BankName' => $bankName,
+            'BrCode' => $brcode,
+        ]));
 
         return response()->json([
             'status' => 'success',
             'message' => 'Successfully Saved!',
         ]);
-        if (!empty($check)) {
-            return $check;
-        }
     }
     public function getPayTo()
     {
@@ -1878,5 +1796,142 @@ class RFVController extends Controller
             default:
                 return 'TFINANCE';
         }
+    }
+    private function checkChkNumber($brcode, $bankName, $checkNumber, $ignoreRfvNum = null)
+    {
+        $checkNumber = trim($checkNumber);
+        $bankName = trim($bankName);
+        $brcode = trim($brcode);
+
+        if ($checkNumber === '' || $bankName === '' || $brcode === '') {
+            return;
+        }
+
+        $tagQuery = TagCheck::where('BrCode', $brcode)
+            ->where('BankName', $bankName)
+            ->where('ChkNum', $checkNumber)
+            ->where('Cancelled', 0);
+
+        if (!is_null($ignoreRfvNum)) {
+            $tagQuery->where('rfvNum', '!=', $ignoreRfvNum);
+        }
+
+        $existingTag = $tagQuery->first();
+
+        if ($existingTag) {
+            return response()->json(["message" => "Check number {$checkNumber} is already tagged to RFV #{$existingTag->rfvNum}.",]);
+        }
+
+        $rfvQuery = RFVHead::where('brcode', $brcode)
+            ->where('bankname', $bankName)
+            ->where('chknumber', $checkNumber)
+            ->where('cancelled', 0);
+
+        if (!is_null($ignoreRfvNum)) {
+            $rfvQuery->where('rfvnum', '!=', $ignoreRfvNum);
+        }
+
+        $existingRfv = $rfvQuery->first();
+
+        if ($existingRfv) {
+            return response()->json(["message" => "Check number {$checkNumber} is already assigned to RFV #{$existingRfv->rfvnum}."]);
+        }
+    }
+
+    private function updateCheckBook($brcode, $bankName, $checkNumber)
+    {
+        $checkNumber = trim($checkNumber);
+        $bankName = trim($bankName);
+        $brcode = trim($brcode);
+
+        if ($checkNumber === '' || $bankName === '' || $brcode === '') {
+            return;
+        }
+
+        $checkBook = CheckBook::where('BankName', $bankName)
+            ->where('ChkNumFr', '<=', $checkNumber)
+            ->where('ChkNumTo', '>=', $checkNumber)
+            ->where('BrCode', $brcode)
+            ->where('Status', 0)
+            ->orderBy('ChkNumFr')
+            ->first();
+
+        if (!$checkBook) {
+            return;
+        }
+
+        $lastChkNum = trim(($checkBook->LastChkNum ?? ''));
+        $updates = [];
+
+        if ($lastChkNum === '' || $checkNumber > $lastChkNum) {
+            $updates['LastChkNum'] = $checkNumber;
+        }
+
+        if (trim($checkBook->ChkNumTo) === $checkNumber) {
+            $updates['ChkStat'] = 'D';
+        } elseif ($checkBook->ChkStat !== 'C') {
+            $updates['ChkStat'] = 'C';
+        }
+
+        if (!empty($updates)) {
+            CheckBook::where('BankName', $bankName)
+                ->where('ChkNumFr', '<=', $checkNumber)
+                ->where('ChkNumTo', '>=', $checkNumber)
+                ->where('BrCode', $brcode)
+                ->where('Status', 0)
+                ->update($updates);
+        }
+    }
+
+    private function updateTagCheck($brcode, $bankName, $checkNumber, $rfvNum, $remarks)
+    {
+        $checkNumber = trim($checkNumber);
+        $bankName = trim($bankName);
+        $brcode = trim($brcode);
+
+        $activeTags = TagCheck::where('BrCode', $brcode)
+            ->where('rfvNum', $rfvNum)
+            ->where('Cancelled', 0);
+
+        if ($checkNumber === '' || $bankName === '' || $brcode === '') {
+            $activeTags->update(['Cancelled' => 1]);
+            return;
+        }
+
+        $activeTags
+            ->where(function ($query) use ($bankName, $checkNumber) {
+                $query->where('BankName', '!=', $bankName)
+                    ->orWhere('ChkNum', '!=', $checkNumber);
+            })
+            ->update(['Cancelled' => 1]);
+
+        $currentTag = TagCheck::where('BrCode', $brcode)
+            ->where('rfvNum', $rfvNum)
+            ->where('BankName', $bankName)
+            ->where('ChkNum', $checkNumber)
+            ->first();
+
+        if ($currentTag) {
+            TagCheck::where('BrCode', $brcode)
+                ->where('rfvNum', $rfvNum)
+                ->where('BankName', $bankName)
+                ->where('ChkNum', $checkNumber)
+                ->update([
+                    'Remarks' => $remarks,
+                    'Cancelled' => 0,
+                ]);
+
+            return;
+        }
+
+        TagCheck::create([
+            'BrCode' => $brcode,
+            'ChkNum' => $checkNumber,
+            'rfvNum' => $rfvNum,
+            'TagId' => 0,
+            'Remarks' => $remarks,
+            'BankName' => $bankName,
+            'Cancelled' => 0,
+        ]);
     }
 }
