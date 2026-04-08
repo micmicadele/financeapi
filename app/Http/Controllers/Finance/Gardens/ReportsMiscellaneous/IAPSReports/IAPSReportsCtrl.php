@@ -40,7 +40,7 @@ class IAPSReportsCtrl extends Controller
            ->orderby('pcvnum')
            ->get();
            if (count($getPCV) < 0) {
-          return response()->json(['message'=>'No data found'],400);
+          return response()->json(['message'=>'No data found','Rows'=>[]],400);
            }
 
            foreach ($getPCV as $row) {
@@ -248,7 +248,7 @@ class IAPSReportsCtrl extends Controller
 
                  return response()->json(['message'=>'Record Found','Rows'=>$data]);
             }else{
-                 return response()->json(['message'=>'No data found'],400);
+                 return response()->json(['message'=>'No data found','Rows'=>[]],400);
             }
 
 
