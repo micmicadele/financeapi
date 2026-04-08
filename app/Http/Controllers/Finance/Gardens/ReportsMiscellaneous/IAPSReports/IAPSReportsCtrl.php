@@ -1100,25 +1100,31 @@ class IAPSReportsCtrl extends Controller
 
                 }
                 $final_data = [];
+
+
+                $acctname1 = "";
+                $acctname2 = "";
+
              for ($x=1; $x <= 8; $x++) {
                 $z = 1;
                 $aa = 0;
                 $acctcde = "";
+                $acctCodes1 = array();
                 $acctnme="";
                 $lencde="";
                 if ($branch->company == 'VENTURES' || $branch->company =='MORTUARY') {
                     switch ($x) {
-                        case 1:
+                        case $x == 1:
                             $acctcde = "50";
 				            $acctnme = "DIRECT COST";
 				            $lencde = 4;
                             break;
-                        case 2:
+                        case $x == 2:
 				            $acctcde = "60";
 				            $acctnme = "GENERAL AND ADMINISTRATIVE EXPENSES";
 				            $lencde = 4;
 				            break;
-			            case 3:
+			            case $x == 3:
 				            $acctcde = "70";
 				            $acctnme = "PROVISION FOR INCOME TAX";
 				            $lencde = 4;
@@ -1126,42 +1132,42 @@ class IAPSReportsCtrl extends Controller
                     }
                 }else{
                     switch ($x) {
-                            case 1:
+                            case $x == 1:
                             	$acctcde = "50";
                             	$acctnme = "DIRECT COST";
                             	$lencde = 4;
                             	break;
-                            case 2:
+                            case $x == 2:
                             	$acctcde = "60";
                             	$acctnme = "MARKETING AND SELLING EXPENSES";
                             	$lencde = 4;
                             	break;
-                            case 3:
+                            case $x == 3:
                             	$acctcde = "70";
                             	$acctnme = "GENERAL AND ADMINISTRATIVE EXPENSES";
                             	$lencde = 4;
                             	break;
-                            case 4:
+                            case $x == 4:
                             	$acctcde = "80";
                             	$acctnme = "PARK OPERATING EXPENSE";
                             	$lencde = 4;
                             	break;
-                            case 5:
+                            case $x == 5:
                             	$acctcde = "90";
                             	$acctnme = "HEAD OFFICE EXPENSE";
                             	$lencde = 4;
                             	break;
-                            case 6:
+                            case $x == 6:
                             	$acctcde = "100";
                             	$acctnme = "CONFIDENTIAL EXPENSES";
                             	$lencde = 5;
                             	break;
-                            case 7:
+                            case $x == 7:
                             	$acctcde = "110";
                             	$acctnme = "CENTRAL DEPARTMENT EXPENSES";
                             	$lencde = 5;
                             	break;
-                            case 8:
+                            case $x == 8:
                             	$acctcde = "120";
                             	$acctnme = "PROVISION FOR INCOME TAX";
                             	$lencde = 5;
@@ -1170,30 +1176,152 @@ class IAPSReportsCtrl extends Controller
                 }
 
                 for ($y=0; $y <=9 ; $y++) {
-                            $acct = $acctcde.$y." ";
+                            $acctcode = $acctcde.$y." ";
                             $getAcctName = LBCoa::select('acctname')
-                            ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acct])
+                            ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acctcode])
                             ->orderBy('acctcode')
                             ->first();
                     if ($getAcctName) {
-                        $getDv = DVBody::select(DB::raw('SUM(debit) as total1'),DB::raw('SUM(credit) as total2'))
+                        $getDv = DVBody::select(DB::raw('DISTINCT(acctcode) as acctcode'))
                         ->join('tDvHead', function ($join) {
                         $join->on('tDvBody.brcode', '=', 'tDvHead.brcode')
                         ->on('tDvBody.dvnumber', '=', 'tDvHead.dvnumber');
                         })
                         ->where('tDvHead.brcode',$request->brcode)
                         ->whereBetween('dvdate',[$request->dateFrom,$request->dateTo])
-                        ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acct])
+                        ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acctcode])
                         ->where('cancelled',0)
                         ->get();
-
-                    if ($x == 1) {
-
-                    }
-
+                       array_push($acctCodes1,$getDv);
                     }
                 }
+
+                 if ($x == 1) {
+                       if (count($acctCodes1) > 0) {
+                            for ($a=0; $a <= 9 ; $a++) {
+                                $filcde = $acctcde.$a." ";
+                                $lencde = 4;
+                                $acctname1 = $acctnme;
+
+                                foreach ($acctCodes1 as $act) {
+                                    if (substr($act->acctcode,0,$lencde) == $filcde) {
+                                        $headme += $act->total1 - $act->total2;
+
+                                        $getLbCOA = LBCoa::select('acctname')
+                                        ->where('acctcode',$act->acctcode)
+                                        ->orderby('acctcode')
+                                        ->first();
+
+                                        $getTotalDbCd = DVBody::select(DB::raw('SUM(debit) as total1'),DB::raw('SUM(credit) as total2'))
+                                        ->join('tDvHead', function ($join) {
+                                            $join->on('tDvBody.brcode', '=', 'tDvHead.brcode')
+                                                ->on('tDvBody.dvnumber', '=', 'tDvHead.dvnumber');
+                                        })
+                                        ->where('tDvBody.brcode',$request->brcode)
+                                        ->whereBetween('dvdate',[$request->dateFrom,$request->dateTo])
+                                        ->where('acctcode',$act->acctcode)
+                                        ->where('cancelled',0)
+                                        ->first();
+
+                                        $debit = !$getTotalDbCd || is_null($getTotalDbCd->total1) ? 0 : $getTotalDbCd->total1;
+                                        $credit = !$getTotalDbCd || is_null($getTotalDbCd->total2) ? 0 : $getTotalDbCd->total2;
+
+                                        $getTotalJv = DVBody::select(DB::raw('SUM(debit) as total1'),DB::raw('SUM(credit) as total2'))
+                                        ->join('tDvHead', function ($join) {
+                                            $join->on('tDvBody.brcode', '=', 'tDvHead.brcode')
+                                                ->on('tDvBody.dvnumber', '=', 'tDvHead.dvnumber');
+                                        })
+                                        ->where('tDvBody.brcode',$request->brcode)
+                                        ->whereBetween('dvdate',[$request->dateFrom,$request->dateTo])
+                                        ->where('acctcode',$act->acctcode)
+                                        ->where('cancelled',1)
+                                        ->whereNotBetween('canceldate',[$request->dateFrom,$request->dateTo])
+                                        ->where('jvnumber','!=','')
+                                        ->whereNotNull('jvnumber')
+                                        ->where('jvnumber','!=',0)
+                                        ->first();
+
+                                        if (!$getTotalJv) {
+                                             $debit += !$getTotalJv || is_null($getTotalJv->total1) ? 0 : $getTotalJv->total1;
+                                            $credit += !$getTotalJv || is_null($getTotalJv->total2) ? 0 : $getTotalJv->total2;
+                                        }
+
+                                        if($debit  > 0 || $credit > 0)
+                                            {
+                                            $final_data['AcctCode'] = $act->acctcode;
+                                            $final_data['AcctName'] = $getLbCOA->acctname;
+                                            $final_data['Debit'] = $debit;
+                                            $final_data['Credit'] = $credit;
+                                            array_push($data2,$final_data);
+                                            }
+                                    }
+
+                                }
+                            }
+                       }
+                    }else{
+                        foreach ($acctCodes1 as $acct) {
+                               $getLbCOA = LBCoa::select('acctname')
+                                        ->where('acctcode',$act->acctcode)
+                                        ->orderby('acctcode')
+                                        ->first();
+
+                                if ($acct->acctcode != "") {
+                                    if ($z == 1) {
+                                         $acctname1 = $acctnme;
+                                         $z++;
+                                         $aa++;
+                                    }
+                                        $getTotalDbCd = DVBody::select(DB::raw('SUM(debit) as total1'),DB::raw('SUM(credit) as total2'))
+                                        ->join('tDvHead', function ($join) {
+                                            $join->on('tDvBody.brcode', '=', 'tDvHead.brcode')
+                                                ->on('tDvBody.dvnumber', '=', 'tDvHead.dvnumber');
+                                        })
+                                        ->where('tDvBody.brcode',$request->brcode)
+                                        ->whereBetween('dvdate',[$request->dateFrom,$request->dateTo])
+                                        ->where('acctcode',$act->acctcode)
+                                        ->where('cancelled',0)
+                                        ->first();
+
+                                        $debit = !$getTotalDbCd || is_null($getTotalDbCd->total1) ? 0 : $getTotalDbCd->total1;
+                                        $credit = !$getTotalDbCd || is_null($getTotalDbCd->total2) ? 0 : $getTotalDbCd->total2;
+
+                                        $getTotalJv = DVBody::select(DB::raw('SUM(debit) as total1'),DB::raw('SUM(credit) as total2'))
+                                        ->join('tDvHead', function ($join) {
+                                            $join->on('tDvBody.brcode', '=', 'tDvHead.brcode')
+                                                ->on('tDvBody.dvnumber', '=', 'tDvHead.dvnumber');
+                                        })
+                                        ->where('tDvBody.brcode',$request->brcode)
+                                        ->whereBetween('dvdate',[$request->dateFrom,$request->dateTo])
+                                        ->where('acctcode',$act->acctcode)
+                                        ->where('cancelled',1)
+                                        ->where('canceldate','>',$request->dateFrom)
+                                        ->whereNotNull('jvnumber')
+                                        ->where('jvnumber','!=','')
+                                        ->where('jvnumber','!=',0)
+                                        ->first();
+
+                                         if (!$getTotalJv) {
+                                             $debit += !$getTotalJv || is_null($getTotalJv->total1) ? 0 : $getTotalJv->total1;
+                                             $credit += !$getTotalJv || is_null($getTotalJv->total2) ? 0 : $getTotalJv->total2;
+                                        }
+
+                                         if($debit  > 0 || $credit > 0)
+                                            {
+                                            $final_data['AcctCode'] = $act->acctcode;
+                                            $final_data['AcctName'] = $getLbCOA->acctname;
+                                            $final_data['Debit'] = $debit;
+                                            $final_data['Credit'] = $credit;
+                                            array_push($data3,$final_data);
+                                            }
+                                }
+                                if ($aa == 1) {
+                                    break;
+                                }
+                        }
+                    }
              }
+             return $data;
 
     }
 }
