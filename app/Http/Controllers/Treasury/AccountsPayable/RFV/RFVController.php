@@ -1717,18 +1717,6 @@ class RFVController extends Controller
             );
         }
 
-        $final_arr = $final_arr
-            ->groupBy('acctcode')
-            ->map(function ($items) {
-                return (object) [
-                    'acctcode' => $items->first()->acctcode,
-                    'acctname' => $items->first()->acctname,
-                    'credit'   => $items->sum('credit'),
-                    'debit'    => $items->sum('debit'),
-                ];
-            })
-            ->values();
-
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsPayable.RFV',
             ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
