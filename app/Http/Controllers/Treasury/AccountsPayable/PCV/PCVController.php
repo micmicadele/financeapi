@@ -497,9 +497,10 @@ class PCVController extends Controller
 
         $signatories = $this->pcvHelper->getSignatories($brcode, $pcvnum);
 
-        $pcvDetails = PCVBody::selectRaw("debit, credit, acctcode, acctname, atc_code")
+        $pcvDetails = PCVBody::selectRaw("SUM(debit) as debit, SUM(credit) as credit, atc_code, acctcode, acctname")
             ->where('pcvnum', $pcvnum)
             ->where('brcode', $brcode)
+            ->groupBy('acctcode', 'acctname', 'atc_code')
             ->get();
 
         foreach ($pcvDetails as $pcv) {
