@@ -33,5 +33,9 @@ class TaxPayers extends Model
         'status',
     ];
 
+    protected $casts = [
+        'TIN' => 'string',
+    ];
+
     public $timestamps = false;
 }

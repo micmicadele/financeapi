@@ -30,7 +30,7 @@
             bottom: 5px;
             left: 0px;
             right: 0px;
-            height: 25px;
+            height: 20px;
         }
 
         .divider {
@@ -76,9 +76,9 @@
         .signature-block {
             border-collapse: separate;
             border-spacing: 5px;
-            line-height: 1.5;
-            padding: 1.5;
-            margin: 1.5;
+            line-height: 1;
+            padding: 1;
+            margin: 0.5;
         }
 
         .signature-block td {
@@ -91,7 +91,16 @@
 <body>
     @php
         $logo = 'eg.png';
-        $rowsPerPage = 12;
+
+        $remarks = $rfv_head['remarks'] ?? ($rfv_head->remarks ?? '');
+
+        $rowsPerPage = 10;
+
+        // reduce 1 row per 100 characters
+        $reduction = floor(strlen($remarks) / 100);
+
+        $rowsPerPage = max(1, $rowsPerPage - $reduction);
+
         $chunks = $final->chunk($rowsPerPage);
         $grandDebit = $final->sum('debit');
         $grandCredit = $final->sum('credit');
@@ -113,6 +122,9 @@
         } elseif (trim($header->company) == 'GARDEN PAWS') {
             $logo = 'pet.png';
         }
+
+        $currAmtDebit = 0;
+        $currAmtCredit = 0;
     @endphp
 
     @foreach ($chunks as $pageIndex => $pageRows)
@@ -172,10 +184,13 @@
                         @php
                             $pageDebit = $pageRows->sum('debit');
                             $pageCredit = $pageRows->sum('credit');
+
+                            $currAmtDebit += $pageDebit;
+                            $currAmtCredit += $pageCredit;
                         @endphp
 
                         @foreach ($pageRows as $row)
-                            <tr style="font-size: 9px; border-left: 1px solid black; line-height: 1;">
+                            <tr style="font-size: 12px; border-left: 1px solid black; line-height: 1;">
                                 <td style="width: 15%; text-align:left; border-left: 1px solid black; padding: 2px;">
                                     {{ $row['acctcode'] }}</td>
                                 <td style="width: 60%; text-align:left; border-left: 1px solid black; padding: 2px;">
@@ -191,7 +206,7 @@
                         @endforeach
 
                         @for ($k = $pageRows->count(); $k < $rowsPerPage; $k++)
-                            <tr style="font-size: 9px; border-left: 1px solid black; line-height: 1;">
+                            <tr style="font-size: 12px; border-left: 1px solid black; line-height: 1;">
                                 <td style="width: 15%; text-align:left; border-left: 1px solid black; padding: 2px;">
                                     &nbsp;</td>
                                 <td style="width: 60%; text-align:left; border-left: 1px solid black; padding: 2px;">
@@ -206,11 +221,11 @@
 
                         @php
                             $isLastPage = $pageIndex === $chunks->count() - 1;
-                            $displayDebit = $isLastPage ? $grandDebit : $pageDebit;
-                            $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
+                            $displayDebit = $isLastPage ? $grandDebit : $currAmtDebit;
+                            $displayCredit = $isLastPage ? $grandCredit : $currAmtCredit;
                         @endphp
 
-                        <tr style="font-size: 9px;">
+                        <tr style="font-size: 12px;">
                             <th colspan="2" style="text-align:right; border: 1px solid black; padding: 2px;">TOTAL:
                             </th>
                             <th style="text-align:right; border: 1px solid black; padding: 2px;">
@@ -223,7 +238,7 @@
 
                 {{-- Footer --}}
                 <table style="margin-top: -5px;">
-                    <tr style="font-size: 9px;line-height: 1;">
+                    <tr style="font-size: 12px;line-height: 1;">
                         <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Terms:</strong></td>
                         <td style="width: 20%; border: 1px solid black; border-top: none;"><strong>Due Date:</strong>
                         </td>

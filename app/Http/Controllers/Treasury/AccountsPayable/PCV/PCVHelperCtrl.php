@@ -291,7 +291,7 @@ class PCVHelperCtrl extends Controller
     public function getBranchDetails(?string $br_code)
     {
         if (!$br_code) {
-            return (object) ['Company' => '', 'BrLoc' => '', 'BrCode' => ''];
+            return (object) ['Company' => '', 'BrLoc' => '', 'BrCode' => '', 'mydb' => 'TFINANCE'];
         }
 
         return LBBranch::find($br_code);
@@ -339,7 +339,7 @@ class PCVHelperCtrl extends Controller
         return $initial ? $initial . '.' : '';
     }
 
-    public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb = null)
+    public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb)
     {
         $accQuery = PCVHead::select('tpcvbody.acctcode')
             ->leftJoin('tpcvbody', function ($join) {

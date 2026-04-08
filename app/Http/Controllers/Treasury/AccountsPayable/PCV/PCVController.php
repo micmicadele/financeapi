@@ -1043,7 +1043,7 @@ class PCVController extends Controller
         $encoded = (string) $request->EmpId . " [" . date('m/d/Y H:i') . "]";
 
         $branch_details = $this->pcvHelper->getBranchDetails($brcode);
-        $company = $branch_details->company ?? "";
+        $company = $branch_details->Company ?? "";
         $mydb = $branch_details->mydb ?? "";
         $vpcode = '';
         $rfvcode = '';
@@ -1057,7 +1057,7 @@ class PCVController extends Controller
 
             $rrfnumber = $this->pcvHelper->getNextSeries($brcode);
 
-            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $tmprrfnumber, 1);
+            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $tmprrfnumber, 1, $mydb);
 
             $totaldebit = 0;
             $totalcredit = 0;
@@ -1217,7 +1217,7 @@ class PCVController extends Controller
 
         try {
             $temp_rrfnumber = $request->rrfnumber;
-            $brcode = $request->brcode;
+            $brcode = $request->BrCode;
             $signatories = [];
 
             $branch_details = $this->pcvHelper->getBranchDetails($brcode);
@@ -1318,14 +1318,14 @@ class PCVController extends Controller
             $totaldebit = 0;
             $totalcredit = 0;
 
-            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $temp_rrfnumber, 1);
+            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $temp_rrfnumber, 1, $mydb);
 
             if (count($acctcodes) > 0) {
 
                 foreach ($acctcodes as $acc) {
                     $acctcode = trim($acc['acctcode']);;
 
-                    $cash_accounts = DB::connection('tfinance')->table('TFINANCE.dbo.tCashAccts')
+                    $cash_accounts = DB::connection('tfinance')->table('tCashAccts')
                         ->where('acctcode', $acctcode)
                         ->where('brcode', $brcode)
                         ->get();

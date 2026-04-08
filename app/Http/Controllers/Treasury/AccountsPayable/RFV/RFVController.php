@@ -51,7 +51,6 @@ class RFVController extends Controller
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
-            ->limit(200)
             ->get()
             ->map(function ($item) {
                 $item->rfvdate = Carbon::parse($item->rfvdate)->format('Y-m-d');
@@ -1058,8 +1057,8 @@ class RFVController extends Controller
     public function newCheck(Request $request)
     {
         $bankName = $request->bankName;
-        $checkFrom = $request->checkFrom;
-        $checkTo = $request->checkTo;
+        $checkFrom = $request->checkNumberFrom;
+        $checkTo = $request->checkNumberTo;
         $brcode = $request->brcode;
         $date = now()->format('Y-m-d');
 
@@ -1180,20 +1179,19 @@ class RFVController extends Controller
         $dateFrom = $request->input('dateFrom');
         $dateTo = $request->input('dateTo');
         $empid = $request->input('empid');
-        $dateNow = Carbon::now()->format('Y-m-d');
+        $dateNow = Carbon::now();
 
         $hoacct = HoAcct::where('empid', $empid)->get(['brcode', 'brname']);
 
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
             return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'posted', 'rrfnum')
-                ->whereDate('rfvdate', $dateNow)
+                ->whereBetween(DB::raw('CAST(rfvdate as date)'), [$dateNow->format('Y-m-01'), $dateNow->format('Y-m-t')])
                 ->whereIn('brcode', $hoacct->pluck('brcode'))
                 ->orderBy('rfvdate', 'desc')
                 ->orderBy('rfvnum', 'desc')
-                ->limit(200)
                 ->get()
                 ->map(function ($item) use ($hoacct) {
-                    $item->rfvdate = Carbon::parse($item->rfvdate)->format('Y-m-d');
+                    $item->rfvdate = Carbon::parse(str_replace([":AM", ":PM"], '', $item->rfvdate))->format('Y-m-d');
                     $item->brname = optional($hoacct->firstWhere('brcode', $item->brcode))->brname;
                     return $item;
                 });
@@ -1207,7 +1205,7 @@ class RFVController extends Controller
         }
 
         if (!empty($dateFrom) && !empty($dateTo)) {
-            $query->whereBetween('rfvdate', [$dateFrom, $dateTo]);
+            $query->whereBetween(DB::raw('CAST(rfvdate as date)'), [$dateFrom, $dateTo]);
         } elseif (!empty($dateFrom)) {
             $query->whereDate('rfvdate', $dateFrom);
         } elseif (!empty($dateTo)) {
@@ -1219,7 +1217,7 @@ class RFVController extends Controller
             ->orderBy('rfvnum', 'desc')
             ->get()
             ->map(function ($item) use ($hoacct) {
-                $item->rfvdate = Carbon::parse($item->rfvdate)->format('Y-m-d');
+                $item->rfvdate = Carbon::parse(str_replace([":AM", ":PM"], '', $item->rfvdate))->format('Y-m-d');
                 $item->brname = optional($hoacct->firstWhere('brcode', $item->brcode))->brname;
                 return $item;
             });
@@ -1687,30 +1685,36 @@ class RFVController extends Controller
 
         foreach ($get_all_rfv as &$rfDetails) {
             $rfvNumber = $rfDetails->rfvnum;
-            // $amount = round((float) $rfDetails->rfvamount, 2);
 
-            ///Update To Revolving Fund
-            RFVBody::select('acctcode', 'acctname')
-                ->where('rfvnum', '=', $rfvNumber)
-                ->where('brcode', '=', $branch_code)
+            RFVBody::where('rfvnum', $rfvNumber)
+                ->where('brcode', $branch_code)
                 ->whereIn('acctcode', $cashAcct)
                 ->update([
                     'acctcode' => $rfvcode,
                     'acctname' => 'REVOLVING FUND'
                 ]);
 
-            $final_arr = RFVBody::select('acctcode', 'acctname', 'credit', 'debit')
-                ->where('rfvnum', '=', $rfvNumber)
-                ->where('brcode', '=', $branch_code)
+            $final_arr = RFVBody::select(
+                'acctcode',
+                'acctname',
+                DB::raw('SUM(credit) as credit'),
+                DB::raw('SUM(debit) as debit')
+            )
+                ->where('rfvnum', $rfvNumber)
+                ->where('brcode', $branch_code)
+                ->groupBy('acctcode', 'acctname')
+                ->orderBy('acctcode')
                 ->get();
 
             foreach ($final_arr as $rfvBody) {
-                if ($rfvBody['acctname'] == 'REVOLVING FUND') {
-                    $rfDetails['rfvamount'] = round($rfvBody['credit'], 2) ?? 0;
+                if ($rfvBody->acctname === 'REVOLVING FUND') {
+                    $rfDetails->rfvamount = round((float) $rfvBody->credit, 2);
                 }
             }
 
-            $rfDetails->amountStr = strtoupper($util->convertNumberToCurrency($rfDetails['rfvamount']));
+            $rfDetails->amountStr = strtoupper(
+                $util->convertNumberToCurrency($rfDetails->rfvamount ?? 0)
+            );
         }
 
         $pdf = Pdf::loadView(
@@ -1754,7 +1758,24 @@ class RFVController extends Controller
         $range = $this->libraries->getQuarterRange($rfvDate);
         $date_from = $range->date_from ?? '';
         $date_to = $range->date_to ?? '';
-        $quarter = $range->quarter ?? '';
+        // $quarter = $range->quarter ?? '';
+
+        $quarter = '01';
+        $startMonth = date('m', strtotime($rfvDate));
+
+        $date_from = (object) [
+            'year' => date('Y', strtotime($rfvDate)),
+            'month' => $startMonth,
+            'day' => '01',
+        ];
+
+        if ($startMonth == '02' || $startMonth == '05' || $startMonth == '08' || $startMonth == '11') {
+            $quarter = 2;
+        }
+        if ($startMonth == '03' || $startMonth == '06' || $startMonth == '09' || $startMonth == '12') {
+            $quarter = 3;
+        }
+
         $acct_to_use = trim($rfv->company) != 'EGMPC' ? '200 400-04' : '200 500-04';
 
 
@@ -1792,7 +1813,7 @@ class RFVController extends Controller
                 '',
                 ''
             ],
-            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($tin),
+            'PayeeDetails' => $this->dvHelper->fetchTaxPayerDetails($tin, $rfv->payee),
             'PayorDetails' => $this->dvHelper->fetchBranchDetails($branch_code),
             'Details' => (array) [],
         ];

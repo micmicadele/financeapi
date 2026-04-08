@@ -782,7 +782,6 @@ class DVUtilities extends Controller
             }
 
             if (!empty($matches)) {
-
                 $previouslyExtrcted[] = "{DV #$dvnum - " . implode(",", $matches) . "}";
             }
         }
@@ -792,7 +791,7 @@ class DVUtilities extends Controller
         }
 
         $mainDataQuery = CertificationHead::selectRaw("CertNumber, CertDate, Supplier, TIN")
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 20) AS numeric) IN (?))", [implode(',', $references)]);
+            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (?))", [implode(',', $references)]);
 
         if ($details->brcode == '001') {
             $mainDataQuery->whereIn('brcode', ['011', '400'])
@@ -999,7 +998,7 @@ class DVUtilities extends Controller
 
         //check if data exists
         $certQuery = CertificationHead::select('description', 'remarks', 'supplier', 'tin')
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 20) AS numeric) IN (?))", [implode(',', $references)])
+            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (?))", [implode(',', $references)])
             ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp']);
 
         if ($details->brcode == '011') {
@@ -1013,7 +1012,7 @@ class DVUtilities extends Controller
         $certHead = $certQuery->first();
 
         $poRefQuery = CertificationBody::select('PoNumber')
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 20) AS numeric) IN (?))", [implode(',', $references)])
+            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (?))", [implode(',', $references)])
             ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
             ->where('PoNumber', '!=', '');
 
@@ -1062,12 +1061,12 @@ class DVUtilities extends Controller
         $certHead['particulars'] .= (count($terms) > 0 ? ' (Terms: ' . implode(',', $terms) . ')' : '');
 
         $joRefQuery = CertificationBody::select('JoNumber')
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 20) AS numeric) IN (?))", [implode(',', $references)])
+            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (?))", [implode(',', $references)])
             ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
             ->where('JoNumber', '!=', '');
 
         if ($details->brcode == '011') {
-            $joRefQuery->whereIn('brcode', ['011', '400', '001']);
+            $joRefQuery->whereIn('brcode', ['001']);
         } else if ($details->brcode == '700') {
             $joRefQuery->whereIn('brcode', ['705']);
         } else {

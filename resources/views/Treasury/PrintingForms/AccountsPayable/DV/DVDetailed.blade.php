@@ -148,22 +148,24 @@
             </tr>
             @endif
             <tr>
-                <td style="text-align: left;">{{ $acc->acctcode }} </td>
-                <td style="text-align: left;">{{ $acc->acctname }}</td>
-                <td style="text-align: left;">{{ $acc->taxpayer }}</td>
-                <td style="text-align: left;">{{ $acc->detail }}</td>
-                <td style="text-align: right;">{{ $acc->gross > 0 ? number_format($acc->gross, 2) : '' }}</td>
-                <td style="text-align: right;">{{ $acc->debit > 0 ? number_format($acc->debit, 2) : '' }}</td>
-                <td style="text-align: right;">{{ $acc->credit > 0 ? number_format($acc->credit, 2) : '' }}</td>
+                <td style="text-align: left;">{{ $acc['acctcode'] }} </td>
+                <td style="text-align: left;">{{ $acc['acctname'] }}</td>
+                <td style="text-align: left;">{{ $acc['taxpayer'] }}</td>
+                <td style="text-align: left;">{{ $acc['detail'] }}</td>
+                <td style="text-align: right;">{{ $acc['gross'] > 0 ? number_format($acc['gross'], 2) : '' }}</td>
+                <td style="text-align: right;">{{ $acc['debit'] > 0 ? number_format($acc['debit'], 2) : '' }}</td>
+                <td style="text-align: right;">{{ $acc['credit'] > 0 ? number_format($acc['credit'], 2) : '' }}</td>
             </tr>
             @endforeach
 
             <tr>
                 <td colspan="5" style="text-align: right;">T O T A L</td>
                 <td style="text-align: right; border-top:1px solid black;">
-                    {{ $body->sum('debit') > 0 ? number_format($body->sum('debit'), 2) : '' }}</td>
+                    {{ array_sum(array_column($body, 'debit')) > 0 ? number_format(array_sum(array_column($body, 'debit')), 2) : '' }}
+                </td>
                 <td style="text-align: right; border-top:1px solid black;">
-                    {{ $body->sum('credit') > 0 ? number_format($body->sum('credit'), 2) : '' }}</td>
+                    {{ array_sum(array_column($body, 'credit')) > 0 ? number_format(array_sum(array_column($body, 'credit')), 2) : '' }}
+                </td>
             </tr>
         </table>
 

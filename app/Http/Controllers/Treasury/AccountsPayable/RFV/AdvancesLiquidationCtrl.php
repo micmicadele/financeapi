@@ -76,6 +76,7 @@ class AdvancesLiquidationCtrl extends Controller
                 ->where("brcode", $request->brcode)
                 ->update([
                     "jvnum" => 0,
+                    "posted" => 0,
                 ]);
 
             DB::connection('tfinance')->commit();
@@ -144,6 +145,8 @@ class AdvancesLiquidationCtrl extends Controller
                 }
             });
 
+            RFVHead::where("rfvnum", $request->rfvnum)->where("brcode", $request->brcode)->update(['posted' => 1]);
+
             $message = $request->jvnum ? "Please Re-Print AL No. $request->jvnum and RRF No. $request->rfvnum in the branch." : "Successfully Save!";
 
             return response()->json(["message" => $message, "status" => 201, "jvnum" => $jvnum]);
@@ -182,6 +185,7 @@ class AdvancesLiquidationCtrl extends Controller
         $rfv = RFVHead::where("rfvnum", $rfvnum)->where("brcode", $brcode)->first();
 
         return response()->json([
+            'alform' => [],
             "recipient" => $util->trimOrNull($rfv->recipient),
             "particular" => $util->trimOrNull($rfv->particular),
             "rfvamount" => $util->trimOrNull($rfv->rfvamount),
