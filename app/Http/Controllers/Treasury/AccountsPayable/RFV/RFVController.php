@@ -47,7 +47,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -705,7 +705,7 @@ class RFVController extends Controller
 
             $ChckNum = str_pad($next, $length, '0', STR_PAD_LEFT);
 
-            $updated = CheckBook::where('id', $book->id)
+            $updated = CheckBook::where('UID', $book->UID)
                 ->where(function ($query) use ($lastChkNum) {
                     if ($lastChkNum === '' || is_null($lastChkNum)) {
                         $query->whereNull('LastChkNum')
