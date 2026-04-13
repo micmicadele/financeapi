@@ -20,6 +20,7 @@ use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\Bala
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\TrialBalance\TrialBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\BalanceSheetLiabilitiesCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition\BalanceSheetScheduledCtrl;
+use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSReportsCtrl;
 use App\Http\Controllers\Finance\PrintCtrl;
 use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
@@ -166,6 +167,41 @@ Route::group(
 
     }
    );
+  }
+);
+
+    //Reports and Miscellaneous
+Route::group(
+    ['prefix' => 'reports-miscellaneous'], function(){
+     Route::group(
+    ['prefix'=>'iaps-reports'],
+    function(){
+        Route::post('print/PCV', [IAPSReportsCtrl::class, 'printPCVReport']);
+        // RFV
+        Route::post('print/RFRB', [IAPSReportsCtrl::class, 'printRRF']);
+        Route::post('print/RFVSum', [IAPSReportsCtrl::class, 'printRFV']);
+        Route::post('print/CRB', [IAPSReportsCtrl::class, 'printCrb']);
+        // RFV
+
+        // VRB
+        Route::post('print/VRB', [IAPSReportsCtrl::class, 'printVRB']);
+
+        //
+
+        // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
+        Route::post('extract/PCV', [IAPSReportsCtrl::class, 'extractPcvReport']);
+        Route::post('extract/RFRB', [IAPSReportsCtrl::class, 'extractRrfReport']);
+
+
+    }
+   );
+//    Route::group(['prefix'=>'schedule-sales'],
+//     function(){
+//         Route::post('extractSC', [ScheduleSalesDiscountScController::class, 'extractScheduleSalesDiscountSC']);
+//         Route::post('printSC', [ScheduleSalesDiscountScController::class, 'printScheduleSalesDiscountSC']);
+
+//     }
+//    );
   }
 );
 
