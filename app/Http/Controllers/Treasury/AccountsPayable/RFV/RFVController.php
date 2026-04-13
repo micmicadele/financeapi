@@ -47,7 +47,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -683,42 +683,37 @@ class RFVController extends Controller
                 ->where('Status', 0)
                 ->first();
 
-                if (!$book) {
-                    DB::connection('tfinance')->rollBack();
-                    return response()->json([
-                        'message' => "Series of Check Numbers are all used under {$bank}"
-                    ], 400);
-                }
-
-                $chkNumFr = trim($book->ChkNumFr);
-                $length = strlen($chkNumFr);
-                $next = $chkNumFr;
-                $lastChkNum = null;
+            if (!$record) {
+                return ['error' => 'No record found'];
             }
 
-            $ChckNum = str_pad($next, $length, '0', STR_PAD_LEFT);
+            $LastChk = $record->LastChkNum;
+            $chkFr = $record->ChkNumFr;
+            $chkTo = $record->ChkNumTo;
+            $length = strlen((string) $LastChk);
+            if (empty($LastChk)) {
+                $ChckNum = $chkFr;
+            } else {
+                if ($LastChk < $chkTo) {
+                    $val = $LastChk + 1;
+                    $ChckNum = str_pad($val, $length, '0', STR_PAD_LEFT);
+                } elseif ($LastChk == $chkTo) {
 
-            $updated = CheckBook::where('UID', $book->UID)
-                ->where(function ($query) use ($lastChkNum) {
-                    if ($lastChkNum === '' || is_null($lastChkNum)) {
-                        $query->whereNull('LastChkNum')
-                            ->orWhere('LastChkNum', '');
-                    } else {
-                        $query->where('LastChkNum', $lastChkNum);
+                    $currentChk2 = CheckBook::where('BankName', $bank)
+                        ->whereNotIn('ChkStat', ['D'])
+                        ->where('BrCode', $brCode)
+                        ->where('Status', 0)
+                        ->min('ChkNumFr');
+
+                    if (!$currentChk2) {
+                        return [
+                            'error' => 'Series of Check Number are all used.'
+                        ];
                     }
-                })
-                ->update([
-                    'LastChkNum' => $ChckNum,
-                    'ChkStat' => 'C'
-                ]);
 
-            if ($updated === 0) {
-                DB::connection('tfinance')->rollBack();
-                return $this->getCheckNumber($request);
+                    $ChckNum = $currentChk2;
+                }
             }
-
-            DB::connection('tfinance')->commit();
-
             return response()->json([
                 'bankName' => trim($bank),
                 'checkNum' => $ChckNum,
