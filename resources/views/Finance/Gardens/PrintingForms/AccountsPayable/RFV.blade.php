@@ -94,7 +94,7 @@
 
         $remarks = $rfv_head['remarks'] ?? ($rfv_head->remarks ?? '');
 
-        $rowsPerPage = 10;
+        $rowsPerPage = 11;
 
         // reduce 1 row per 100 characters
         $reduction = floor(strlen($remarks) / 100);
