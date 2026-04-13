@@ -123,11 +123,15 @@
             $logo = 'pet.png';
         }
 
-        $currAmtDebit = 0;
-        $currAmtCredit = 0;
     @endphp
 
     @foreach ($chunks as $pageIndex => $pageRows)
+
+        @php
+            $currAmtDebit = 0;
+            $currAmtCredit = 0;
+        @endphp
+
         <div>
             @for ($i = 0; $i < 2; $i++)
                 <table style="font-size: 12px; width: 100%">
