@@ -283,7 +283,7 @@ class RFVController extends Controller
             ->get();
 
         if ($RFVDetails) {
-            $RFVDetails->vatable = $RFVDetails->vatable;
+            $RFVDetails->vatable = (int) $RFVDetails->vatable;
             $RFVDetails->Accounts = $rfvBody;
             $RFVDetails->chkbookcode = $checkBookCode;
             $RFVDetails->chkbookname = $checkBookName->BrLoc ?? $brCode;
@@ -651,44 +651,37 @@ class RFVController extends Controller
 
         try {
 
-            $book = CheckBook::where('BankName', $bank)
-                ->where('BrCode', $brCode)
+            $exists = CheckBook::where('BankName', $bank)
                 ->whereNotIn('ChkStat', ['D'])
+                ->where('BrCode', $brCode)
                 ->where('Status', 0)
-                ->orderBy('ChkNumFr')
+                ->exists();
+
+            if (!$exists) {
+                return [
+                    'error' => 'Series of Check Number are all used.'
+                ];
+            }
+
+            $currentChk = CheckBook::where('BankName', $bank)
+                ->whereNotIn('ChkStat', ['D'])
+                ->where('BrCode', $brCode)
+                ->where('Status', 0)
+                ->min('ChkNumFr');
+
+            CheckBook::where('BankName', $bank)
+                ->where('ChkNumFr', $currentChk)
+                ->where('BrCode', $brCode)
+                ->update([
+                    'ChkStat' => 'C'
+                ]);
+
+            $record = CheckBook::where('BankName', $bank)
+                ->where('ChkNumFr', $currentChk)
+                ->where('ChkStat', 'C')
+                ->where('BrCode', $brCode)
+                ->where('Status', 0)
                 ->first();
-
-            if (!$book) {
-                DB::connection('tfinance')->rollBack();
-                return response()->json([
-                    'message' => "Series of Check Numbers are all used under {$bank}"
-                ], 400);
-            }
-
-            $chkNumFr = trim($book->ChkNumFr);
-            $chkNumTo = trim($book->ChkNumTo);
-            $lastChkNum = trim(($book->LastChkNum ?? ''));
-
-            $start = $chkNumFr;
-            $end = $chkNumTo;
-            $length = strlen($chkNumFr);
-
-            // Determine next check number
-            if ($lastChkNum === '' || is_null($lastChkNum)) {
-                $next = $start;
-            } else {
-                $next = $lastChkNum + 1;
-            }
-
-            if ($next > $end) {
-
-                $book = CheckBook::where('BankName', $bank)
-                    ->where('BrCode', $brCode)
-                    ->whereNotIn('ChkStat', ['D'])
-                    ->where('Status', 0)
-                    ->where('ChkNumFr', '>', $chkNumFr)
-                    ->orderBy('ChkNumFr')
-                    ->first();
 
                 if (!$book) {
                     DB::connection('tfinance')->rollBack();
@@ -727,7 +720,7 @@ class RFVController extends Controller
             DB::connection('tfinance')->commit();
 
             return response()->json([
-                'bankName' => trim($book->BankName),
+                'bankName' => trim($bank),
                 'checkNum' => $ChckNum,
             ]);
         } catch (\Exception $e) {
