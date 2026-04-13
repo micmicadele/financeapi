@@ -9,53 +9,53 @@
 
 <body style="font-family: Helvetica;">
 
-    <div style="position:absolute; width:100mm; height:6.35mm; left:143mm; top:1mm; font-size:12px;">
+    <div style="position:absolute; width:100mm; height:6.35mm; left:142mm; top:0mm; font-size:12px;">
         {{ $month1 }}
     </div>
 
-    <div style="position:absolute; width:100mm; height:6.35mm; left:148mm; top:1mm; font-size:12px;">
+    <div style="position:absolute; width:100mm; height:6.35mm; left:147mm; top:0mm; font-size:12px;">
         {{ $month2 }}
     </div>
 
-    <div style="position:absolute; width:100mm; height:6.35mm; left:155mm; top:1mm; font-size:12px;">
+    <div style="position:absolute; width:100mm; height:6.35mm; left:154mm; top:0mm; font-size:12px;">
         {{ $day1 }}
     </div>
 
-    <div style="position:absolute; width:100mm; height:6.35mm; left:160mm; top:1mm; font-size:12px;">
+    <div style="position:absolute; width:100mm; height:6.35mm; left:159mm; top:0mm; font-size:12px;">
         {{ $day2 }}
     </div>
 
-    <div style="position:absolute; width:100mm; height:6.35mm; left:167mm; top:1mm; font-size:12px;">
+    <div style="position:absolute; width:100mm; height:6.35mm; left:166mm; top:0mm; font-size:12px;">
         {{ $year1 }}
     </div>
 
-    <div style="position:absolute; width:100mm; height:6.35mm; left:172mm; top:1mm; font-size:12px;">
+    <div style="position:absolute; width:100mm; height:6.35mm; left:171mm; top:0mm; font-size:12px;">
         {{ $year2 }}
     </div>
 
-    <div style="position:absolute; width:100mm; height:6.35mm; left:177mm; top:1mm; font-size:12px;">
+    <div style="position:absolute; width:100mm; height:6.35mm; left:176mm; top:0mm; font-size:12px;">
         {{ $year3 }}
     </div>
 
-    <div style="position:absolute; width:100mm; height:6.35mm; left:182mm; top:1mm; font-size:12px;">
+    <div style="position:absolute; width:100mm; height:6.35mm; left:181mm; top:0mm; font-size:12px;">
         {{ $year4 }}
     </div>
 
-    <div style="position:absolute; width:110mm; height:6.35mm; left:25mm; top:8mm; font-size:12px; font-weight:bolder;">
+    <div style="position:absolute; width:110mm; height:6.35mm; left:24mm; top:7mm; font-size:12px; font-weight:bolder;">
         &nbsp; {{ str_replace('enyesign1', 'Ñ', trim($payee)) }}
     </div>
 
     <div
-        style="position:absolute; width:100mm; height:6.35mm; left:150mm; top:9mm; font-size:12px; font-weight:bolder;">
+        style="position:absolute; width:100mm; height:6.35mm; left:149mm; top:8mm; font-size:12px; font-weight:bolder;">
         &nbsp;{{ $amount }}&nbsp;
     </div>
 
     <div
-        style="position:absolute; width:200mm; height:6.35mm; left: 20mm; top:16mm; font-size:12px; font-weight:bolder;">
+        style="position:absolute; width:200mm; height:6.35mm; left: 19mm; top:15mm; font-size:12px; font-weight:bolder;">
         {{ $str_amount }}
     </div>
 
-    <div style="position:absolute; width:100mm; height:6.35mm; left:14mm; top:45mm; font-size:10px;">
+    <div style="position:absolute; width:100mm; height:6.35mm; left:13mm; top:45mm; font-size:10px;">
         {{ $misc }}
     </div>
 
