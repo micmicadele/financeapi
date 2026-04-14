@@ -658,9 +658,10 @@ class RFVController extends Controller
                 ->exists();
 
             if (!$exists) {
-                return [
+                DB::connection('tfinance')->rollBack();
+                return response()->json([
                     'error' => 'Series of Check Number are all used.'
-                ];
+                ]);
             }
 
             $currentChk = CheckBook::where('BankName', $bank)
@@ -681,23 +682,28 @@ class RFVController extends Controller
                 ->where('ChkStat', 'C')
                 ->where('BrCode', $brCode)
                 ->where('Status', 0)
+                ->lockForUpdate()
                 ->first();
 
             if (!$record) {
-                return ['error' => 'No record found'];
+                DB::connection('tfinance')->rollBack();
+                return response()->json([
+                    'error' => 'No record found'
+                ]);
             }
 
             $LastChk = $record->LastChkNum;
             $chkFr = $record->ChkNumFr;
             $chkTo = $record->ChkNumTo;
-            $length = strlen((string) $LastChk);
+            $length = strlen((string) $chkTo);
+
             if (empty($LastChk)) {
                 $ChckNum = $chkFr;
             } else {
-                if ($LastChk < $chkTo) {
-                    $val = $LastChk + 1;
+                if ((int) $LastChk < (int) $chkTo) {
+                    $val = (int) $LastChk + 1;
                     $ChckNum = str_pad($val, $length, '0', STR_PAD_LEFT);
-                } elseif ($LastChk == $chkTo) {
+                } elseif ((int) $LastChk == (int) $chkTo) {
 
                     $currentChk2 = CheckBook::where('BankName', $bank)
                         ->whereNotIn('ChkStat', ['D'])
@@ -706,16 +712,37 @@ class RFVController extends Controller
                         ->min('ChkNumFr');
 
                     if (!$currentChk2) {
-                        return [
+                        DB::connection('tfinance')->rollBack();
+                        return response()->json([
                             'error' => 'Series of Check Number are all used.'
-                        ];
+                        ]);
                     }
 
                     $ChckNum = $currentChk2;
                 }
             }
+
+            /// GAP CHECK
+            $usedChecks = RFVHead::where('bankname', $bank)
+                ->where('brcode', $brCode)
+                ->where('cancelled', 0)
+                ->whereRaw('CAST(chknumber AS INT) BETWEEN ? AND ?', [(int) $chkFr, (int) $chkTo])
+                ->orderByDesc('chknumber')
+                ->pluck('chknumber')
+                ->map(fn($num) => (int) $num)
+                ->toArray();
+
+            $expectedChecks = range((int) $chkFr, (int) $ChckNum);
+
+            $missing = array_diff($expectedChecks, $usedChecks);
+            if (!empty($missing)) {
+                $nextMissing = min($missing);
+                $ChckNum = str_pad($nextMissing, $length, '0', STR_PAD_LEFT);
+            }
+            DB::connection('tfinance')->commit();
+
             return response()->json([
-                'bankName' => trim($bank),
+                'bankName' => $bank,
                 'checkNum' => $ChckNum,
             ]);
         } catch (\Exception $e) {
@@ -1848,7 +1875,7 @@ class RFVController extends Controller
             return;
         }
 
-        $lastChkNum = trim(($checkBook->LastChkNum ?? ''));
+        $lastChkNum = (string) trim(($checkBook->LastChkNum ?? ''));
         $updates = [];
 
         if ($lastChkNum === '' || $checkNumber > $lastChkNum) {
