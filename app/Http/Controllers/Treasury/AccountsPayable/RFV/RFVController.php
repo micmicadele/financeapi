@@ -682,7 +682,6 @@ class RFVController extends Controller
                 ->where('ChkStat', 'C')
                 ->where('BrCode', $brCode)
                 ->where('Status', 0)
-                ->lockForUpdate()
                 ->first();
 
             if (!$record) {
