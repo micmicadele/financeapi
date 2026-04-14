@@ -29,5 +29,7 @@ class DVBodyDetail extends Model
         "atc_code",
     ];
 
+    protected $casts = ['tin' => 'string'];
+
     public $timestamps = false;
 }
