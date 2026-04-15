@@ -721,24 +721,20 @@ class RFVController extends Controller
                 }
             }
 
-            /// GAP CHECK
-
-
-            $usedChecks = RFVHead::where('bankname', $bank)
+            /// Last Check From RFV
+            $lastUsed = RFVHead::where('bankname', $bank)
                 ->where('brcode', $brCode)
                 ->where('cancelled', 0)
                 ->whereRaw('CAST(chknumber AS INT) BETWEEN ? AND ?', [(int) $chkFr, (int) $chkTo])
-                ->orderByDesc('chknumber')
-                ->pluck('chknumber')
-                ->map(fn($num) => (int) $num)
-                ->toArray();
+                ->max(DB::raw('CAST(chknumber AS INT)'));
 
-            $expectedChecks = range((int) $chkFr, (int) $ChckNum);
-
-            $missing = array_diff($expectedChecks, $usedChecks);
-            if (!empty($missing)) {
-                $nextMissing = min($missing);
-                $ChckNum = str_pad($nextMissing, $length, '0', STR_PAD_LEFT);
+            if ($lastUsed) {
+                $nextCheck = $lastUsed + 1;
+                $ChckNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
+            }
+            if ($lastUsed && $lastUsed < (int) $chkTo) {
+                $nextCheck = $lastUsed + 1;
+                $ChckNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
             }
             DB::connection('tfinance')->commit();
 
