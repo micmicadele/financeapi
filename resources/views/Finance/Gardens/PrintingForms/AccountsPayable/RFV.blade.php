@@ -127,10 +127,6 @@
 
     @foreach ($chunks as $pageIndex => $pageRows)
 
-        @php
-            $currAmtDebit = 0;
-            $currAmtCredit = 0;
-        @endphp
 
         <div>
             @for ($i = 0; $i < 2; $i++)
@@ -185,12 +181,18 @@
                 <table>
                     @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rfv-table-header')
                     <tbody>
-                        @php
+                        <!-- @php
                             $pageDebit = $pageRows->sum('debit');
                             $pageCredit = $pageRows->sum('credit');
 
-                            $currAmtDebit += $pageDebit;
-                            $currAmtCredit += $pageCredit;
+                            $isLastPage = $loop->last;
+
+                            $displayDebit = $isLastPage ? $grandDebit : $pageDebit;
+                            $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
+                        @endphp -->
+                        @php
+                            $pageDebit = $pageRows->sum('debit');
+                            $pageCredit = $pageRows->sum('credit');
                         @endphp
 
                         @foreach ($pageRows as $row)
@@ -223,19 +225,14 @@
                             </tr>
                         @endfor
 
-                        @php
-                            $isLastPage = $pageIndex === $chunks->count() - 1;
-                            $displayDebit = $isLastPage ? $grandDebit : $currAmtDebit;
-                            $displayCredit = $isLastPage ? $grandCredit : $currAmtCredit;
-                        @endphp
 
                         <tr style="font-size: 12px;">
                             <th colspan="2" style="text-align:right; border: 1px solid black; padding: 2px;">TOTAL:
                             </th>
                             <th style="text-align:right; border: 1px solid black; padding: 2px;">
-                                {{ number_format($displayDebit, 2) }}</th>
+                                {{ number_format($pageDebit, 2) }}</th>
                             <th style="text-align:right; border: 1px solid black; padding: 2px;">
-                                {{ number_format($displayCredit, 2) }}</th>
+                                {{ number_format($pageCredit, 2) }}</th>
                         </tr>
                     </tbody>
                 </table>

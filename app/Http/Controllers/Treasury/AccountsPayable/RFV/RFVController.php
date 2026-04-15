@@ -722,6 +722,8 @@ class RFVController extends Controller
             }
 
             /// GAP CHECK
+
+
             $usedChecks = RFVHead::where('bankname', $bank)
                 ->where('brcode', $brCode)
                 ->where('cancelled', 0)
