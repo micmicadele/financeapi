@@ -725,15 +725,12 @@ class RFVController extends Controller
             $lastUsed = RFVHead::where('bankname', $bank)
                 ->where('brcode', $brCode)
                 ->where('cancelled', 0)
-                ->whereRaw('CAST(chknumber AS INT) BETWEEN ? AND ?', [(int) $chkFr, (int) $chkTo])
-                ->max(DB::raw('CAST(chknumber AS INT)'));
+                ->whereBetween('chknumber', [$chkFr, $chkTo])
+                ->whereRaw("chknumber NOT LIKE '%[^0-9]%'")
+                ->max('chknumber');
 
-            if ($lastUsed) {
-                $nextCheck = $lastUsed + 1;
-                $ChckNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
-            }
-            if ($lastUsed && $lastUsed < (int) $chkTo) {
-                $nextCheck = $lastUsed + 1;
+            if ($lastUsed && $lastUsed < $chkTo) {
+                $nextCheck = (int) $lastUsed + 1;
                 $ChckNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
             }
             DB::connection('tfinance')->commit();
@@ -901,38 +898,38 @@ class RFVController extends Controller
             ->first();
 
         if (empty($rfv)) {
-            return response()->json(['message' => 'No record found.'], 400);
+            return response()->json(['message' => 'No record found.']);
         }
 
-        if ($rfv) {
-            $PayTo = str_replace('enyesign1', 'Ñ', trim($rfv->recipient));
-            $amount = round($rfv->rfvamount, 2);
+
+        $PayTo = str_replace('enyesign1', 'Ñ', trim($rfv->recipient));
+        $amount = round($rfv->rfvamount, 2);
+        $str_amount = strtoupper($util->convertNumberToCurrency($amount));
+
+        $rfvAmount = RFVBody::selectRaw('SUM(credit) as rfvamount')
+            ->where('acctname', 'REVOLVING FUND')
+            ->where('brcode', $rfv->brcode)
+            ->where('rfvnum', $rfv->rfvnum)
+            ->value('rfvamount');
+
+        if ($rfvAmount) {
+            $amount = round($rfvAmount, 2);
             $str_amount = strtoupper($util->convertNumberToCurrency($amount));
-
-            $rfvAmount = RFVBody::selectRaw('SUM(credit) as rfvamount')
-                ->where('acctname', '=', 'REVOLVING FUND')
-                ->where('brcode', '=', $rfv->brcode)
-                ->where('rfvnum', '=', $rfv->rfvnum)
-                ->first();
-
-            if (!empty($rfvAmount)) {
-                $amount = round($rfvAmount->rfvamount, 2);
-                $str_amount = strtoupper($util->convertNumberToCurrency($amount));
-            }
-
-            $datetoday = Carbon::parse($rfv->chkdate);
-            $misc = trim($rfv->rfvnum) . ":$checkNumber";
-
-            $pos1 = stripos($PayTo, "[", 0);
-            if ($pos1 > 0) {
-                $PayTo = substr($PayTo, 0, $pos1);
-            }
-
-            ///Break Date
-            $day = str_pad($datetoday->format('d'), 2, '0', STR_PAD_LEFT);
-            $month = str_pad($datetoday->format('m'), 2, '0', STR_PAD_LEFT);
-            $year = $datetoday->format('Y');
         }
+
+        $datetoday = Carbon::parse($rfv->chkdate);
+        $misc = trim($rfv->rfvnum) . ":$checkNumber";
+
+        $pos1 = stripos($PayTo, "[", 0);
+        if ($pos1 > 0) {
+            $PayTo = substr($PayTo, 0, $pos1);
+        }
+
+        ///Break Date
+        $day = str_pad($datetoday->format('d'), 2, '0', STR_PAD_LEFT);
+        $month = str_pad($datetoday->format('m'), 2, '0', STR_PAD_LEFT);
+        $year = $datetoday->format('Y');
+
 
         DB::connection('tfinance')->beginTransaction();
         try {
