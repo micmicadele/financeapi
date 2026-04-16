@@ -187,8 +187,11 @@ Route::group(
         // VRB
         Route::post('print/VRB', [IAPSReportsCtrl::class, 'printVRB']);
         Route::post('print/VRB1', [IAPSReportsCtrl::class, 'vrbPrint1']);
-
         //
+
+        // JVRB
+        Route::post('print/JVRB', [IAPSReportsCtrl::class, 'JVRBPrint']);
+
 
         // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
         Route::post('extract/PCV', [IAPSReportsCtrl::class, 'extractPcvReport']);
