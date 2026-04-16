@@ -1635,12 +1635,13 @@ class RFVController extends Controller
 
             foreach ($final_arr as $rfvBody) {
                 if ($rfvBody->acctname === 'REVOLVING FUND') {
-                    $rfDetails->rfvamount = round((float) $rfvBody->credit, 2);
+                    $rfDetails->rfvamount = (float) $rfvBody->credit;
                 }
             }
+            $amt = number_format((float) ($rfDetails->rfvamount ?? 0), 2, '.', ',');
 
             $rfDetails->amountStr = strtoupper(
-                $util->convertNumberToCurrency($rfDetails->rfvamount ?? 0)
+                $util->convertNumberToCurrency($amt)
             );
         }
 

@@ -319,7 +319,7 @@ class UtilitiesController extends Controller
         $part = rtrim($part);
         $part = ucwords(strtolower($part));
         if ($CENTS = $this->words($cent)) {
-            return $part .= ($part ? ' Pesos and ' : '') . number_format($cent) . '/100';
+            return $part .= ($part ? ' Pesos and ' : '') . (int) $cent . ' cents';
         } else {
             return $part .= $part ? ' Pesos' : '';
         }
