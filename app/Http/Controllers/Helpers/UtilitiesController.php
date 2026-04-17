@@ -277,7 +277,6 @@ class UtilitiesController extends Controller
         $part = '';
         $POWER = ['', 'THOUSAND', 'MILLION', 'BILLION'];
 
-        // ✅ Normalize input (VERY IMPORTANT)
         $amount = str_replace(',', '', $amount);
         $withcomma = number_format((float) $amount, 2, '.', ',');
 
@@ -312,7 +311,7 @@ class UtilitiesController extends Controller
         $part = rtrim($part);
         $part = ucwords(strtolower($part));
 
-        // ✅ Final output (no .00 cents)
+
         if ((int) $cent > 0) {
             return $part . ($part ? ' Pesos and ' : '') . str_pad($cent, 2, '0', STR_PAD_LEFT) . '/100';
         } else {
