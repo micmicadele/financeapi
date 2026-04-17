@@ -1638,8 +1638,13 @@ class RFVController extends Controller
                     $rfDetails->rfvamount = (float) $rfvBody->credit;
                 }
             }
-            $amt = number_format((float) ($rfDetails->rfvamount ?? 0), 2, '.', ',');
+            $amount = (float) ($rfDetails->rfvamount ?? 0);
 
+            $amt = number_format($amount, 2, '.', ',');
+
+            if (fmod($amount, 1) == 0.0) {
+                $amt = number_format($amount, 0, '.', ',');
+            }
             $rfDetails->amountStr = strtoupper(
                 $util->convertNumberToCurrency($amt)
             );

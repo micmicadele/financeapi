@@ -66,7 +66,7 @@
             word-wrap: break-word;
             word-break: break-word;
             white-space: normal;
-            padding: 6px;
+            padding: 4px;
         }
 
         .page-break {

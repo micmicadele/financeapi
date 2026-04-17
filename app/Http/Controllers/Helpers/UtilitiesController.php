@@ -275,53 +275,47 @@ class UtilitiesController extends Controller
     public function convertNumberToCurrency($amount)
     {
         $part = '';
-        $CENTS = '';
+        $POWER = ['', 'THOUSAND', 'MILLION', 'BILLION'];
 
-        $POWER = (array) ['', 'THOUSAND', 'MILLION', 'BILLION'];
+        $amount = str_replace(',', '', $amount);
+        $withcomma = number_format((float) $amount, 2, '.', ',');
 
-        // $amount should be the amount, with no commas
-        $withcomma = $this->padAMT($amount);
-
-        // $withcomma must look like 3,204.00, padAMT() must ensure this.
         $len = strlen($withcomma);
-        assert($len);
-
-        // 999,999,999,999.00 max: BILLION (18)
-        // 999,999,999.00 max: MILLION (14)
-
         if ($len > 18) {
             return $withcomma;
         }
 
         $c = 0;
         for ($i = 0; $i < $len; $i++) {
-            if ($withcomma[$i] == ',' or $withcomma[$i] == '.') {
+            if ($withcomma[$i] == ',' || $withcomma[$i] == '.') {
                 $c++;
             }
         }
 
-        $triples_count = $c - 1;
         $comma = strtok($withcomma, '.');
         $cent = strtok('.');
+        $cent = $cent !== false ? $cent : '00';
         $triples = strtok($comma, ',');
 
-        while ($triples) {
+        while ($triples !== false) {
             $c--;
-            if ($c == 0 and $cent == '00' and $len > 5) {
-                // len > strlen('23.00')
-                $part = $part . $this->words($triples, ' ' . $POWER[$c] . '', 'AND');
+
+            if ($c == 0 && $cent == '00' && $len > 5) {
+                $part .= $this->words($triples, ' ' . $POWER[$c], 'AND');
             } else {
-                $part = $part . $this->words($triples, ' ' . $POWER[$c] . ' ');
+                $part .= $this->words($triples, ' ' . $POWER[$c] . ' ');
             }
             $triples = strtok(',');
         }
 
         $part = rtrim($part);
         $part = ucwords(strtolower($part));
-        if ($CENTS = $this->words($cent)) {
-            return $part .= ($part ? ' Pesos and ' : '') . (int) $cent . ' cents';
+
+
+        if ((int) $cent > 0) {
+            return $part . ($part ? ' Pesos and ' : '') . str_pad($cent, 2, '0', STR_PAD_LEFT) . '/100';
         } else {
-            return $part .= $part ? ' Pesos' : '';
+            return $part ? $part . ' Pesos Only' : '';
         }
     }
 
