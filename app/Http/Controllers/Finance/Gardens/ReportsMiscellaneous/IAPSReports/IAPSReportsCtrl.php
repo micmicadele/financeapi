@@ -1617,13 +1617,15 @@ class IAPSReportsCtrl extends Controller
                                     ->whereRaw("LEFT(acctcode, ?) = ?", [$lenacde, $acct])
                                     ->orderBy('acctcode')
                                     ->first();
-
-                                $data['First'][] = [
+                                if ($debit != 0 || $credit != 0) {
+                                    $data['First'][] = [
                                     'AcctCode' => $acct,
                                     'AcctName' => $getAcctName->acctname,
                                     'Debit' => $debit,
                                     'Credit' => $credit
                                 ];
+                                }
+
 
                         }else{
                                 switch ($x)
@@ -1670,7 +1672,7 @@ class IAPSReportsCtrl extends Controller
 
                         }
                 }
-   return $data;
+// search here
              for ($x=1; $x <= 8; $x++) {
                 $z = 1;
                 $aa = 0;
@@ -2155,7 +2157,7 @@ class IAPSReportsCtrl extends Controller
             $getBrLoc = LBBranch::select('company')
             ->where('brcode',$request->brcode)
             ->first();
-            $arrloop = ($getBrLoc->company=="VENTURES" || $getBrLoc->company=="MORTUARY")?6:9;
+            $arrloop = ($getBrLoc->company=="VENTURES" || $getBrLoc->company=="MORTUARY")? 6 : 9 ;
 
             if (($request->eoy == "before"  || $request->eoy == "after") && $getBrLoc->company =="EGMPC") {
                 $include_jv = "yes";
@@ -2196,11 +2198,7 @@ class IAPSReportsCtrl extends Controller
                     ->orderby('acctcode')
                     ->get();
 
-
-
                 array_push($allAcctCode,$getJvDvBody);
-
-
 
                  $getDvBodyDetail = tJvDvBodyDetail::select(DB::raw("DISTINCT(acctcode) as acctcode"))
                  ->join('tJvDvHead', function ($join) {
@@ -2213,15 +2211,10 @@ class IAPSReportsCtrl extends Controller
                     ->orderby('acctcode')
                     ->get();
 
-
                 array_push($allAcctCode,$getDvBodyDetail);
 
-
-
-
-
                 $getJvDvAr = JVDvAr::select(DB::raw("DISTINCT(acctcode) as acctcode"))
-                  ->join('tJvDvHead', function ($join) {
+                    ->join('tJvDvHead', function ($join) {
                     $join->on('tJvDvAr.brcode', '=', 'tJvDvHead.brcode')
                        ->on('tJvDvAr.jvnumber', '=', 'tJvDvHead.jvnumber');
                     })
@@ -2233,10 +2226,8 @@ class IAPSReportsCtrl extends Controller
 
                 array_push($allAcctCode,$getJvDvAr);
 
-
-
                   $getJvDvGpc = JvDvGpc::select(DB::raw("DISTINCT(acctcode) as acctcode"))
-                 ->join('tJvDvHead', function ($join) {
+                    ->join('tJvDvHead', function ($join) {
                     $join->on('tJvDvGpc.brcode', '=', 'tJvDvHead.brcode')
                        ->on('tJvDvGpc.jvnumber', '=', 'tJvDvHead.jvnumber');
                     })
@@ -2248,7 +2239,63 @@ class IAPSReportsCtrl extends Controller
 
                 array_push($allAcctCode,$getJvDvGpc);
 
+            }else{
+                 $getJvDvBody = tJvDvBody::select(DB::raw("DISTINCT(acctcode) as acctcode"))
+                  ->join('tJvDvHead', function ($join) {
+                    $join->on('tJvDvBody.brcode', '=', 'tJvDvHead.brcode')
+                       ->on('tJvDvBody.jvnumber', '=', 'tJvDvHead.jvnumber');
+                    })
+                ->where('tJvDvHead.brcode',$request->brcode)
+                ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                ->where('cancelled',0)
+                ->whereNotIn('tJvDvHead.jvnumber',[$exclude_jv])
+                ->orderby('acctcode')
+                ->get();
 
+                array_push($allAcctCode,$getJvDvBody);
+
+
+                $getJvDvBodyDetail = tJvDvBodyDetail::select(DB::raw("DISTINCT(acctcode) as acctcode"))
+                  ->join('tJvDvHead', function ($join) {
+                    $join->on('tJvDvBodyDetail.brcode', '=', 'tJvDvHead.brcode')
+                       ->on('tJvDvBodyDetail.jvnumber', '=', 'tJvDvHead.jvnumber');
+                    })
+                ->where('tJvDvHead.brcode',$request->brcode)
+                ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                ->where('cancelled',0)
+                ->whereNotIn('tJvDvHead.jvnumber',[$exclude_jv])
+                ->orderby('acctcode')
+                ->get();
+
+                array_push($allAcctCode,$getJvDvBodyDetail);
+
+                 $getJvDvAr = JVDvAr::select(DB::raw("DISTINCT(acctcode) as acctcode"))
+                  ->join('tJvDvHead', function ($join) {
+                    $join->on('tJvDvAr.brcode', '=', 'tJvDvHead.brcode')
+                       ->on('tJvDvAr.jvnumber', '=', 'tJvDvHead.jvnumber');
+                    })
+                ->where('tJvDvHead.brcode',$request->brcode)
+                ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                ->where('cancelled',0)
+                ->whereNotIn('tJvDvHead.jvnumber',[$exclude_jv])
+                ->orderby('acctcode')
+                ->get();
+
+               array_push($allAcctCode,$getJvDvAr);
+
+                   $getJvDvGpc = JvDvGpc::select(DB::raw("DISTINCT(acctcode) as acctcode"))
+                  ->join('tJvDvHead', function ($join) {
+                    $join->on('tJvDvGpc.brcode', '=', 'tJvDvHead.brcode')
+                       ->on('tJvDvGpc.jvnumber', '=', 'tJvDvHead.jvnumber');
+                    })
+                ->where('tJvDvHead.brcode',$request->brcode)
+                ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                ->where('cancelled',0)
+                ->whereNotIn('tJvDvHead.jvnumber',[$exclude_jv])
+                ->orderby('acctcode')
+                ->get();
+
+               array_push($allAcctCode,$getJvDvGpc);
 
             }
 
@@ -2287,7 +2334,7 @@ class IAPSReportsCtrl extends Controller
                 ->all();       // convert back to array
 
 
-                if (count($acctCode2)) {
+                if (count($acctCode2) > 0) {
                     foreach ($acctCode2 as $account) {
                         $getAcctName = LBCoa::select('acctname')
                         ->where('acctcode',$account)
@@ -2305,9 +2352,22 @@ class IAPSReportsCtrl extends Controller
                         ->where('acctcode',$account)
                         ->where('cancelled',0)
                         ->first();
+                        }else {
+                                $getJvBody = tJvDvBody::select(DB::raw('SUM(debit) as total1'),DB::raw('SUM(credit) as total2'))
+                                ->join('tJvDvHead', function ($join) {
+                                $join->on('tJvDvBody.brcode', '=', 'tJvDvHead.brcode')
+                                ->on('tJvDvBody.jvnumber', '=', 'tJvDvHead.jvnumber');
+                                })
+                                ->where('tJvDvHead.brcode',$request->brcode)
+                                ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                                ->where('acctcode',$account)
+                                ->where('cancelled',0)
+                                ->first();
 
-                        $debit = !$getJvBody || is_null($getJvBody->total1) ? 0 : $getJvBody->total1;
-                        $credit = !$getJvBody || is_null($getJvBody->total2) ? 0 : $getJvBody->total2;
+
+                        }
+                            $debit = !$getJvBody || is_null($getJvBody->total1) ? 0 : $getJvBody->total1;
+                            $credit = !$getJvBody || is_null($getJvBody->total2) ? 0 : $getJvBody->total2;
 
                         if ($debit != 0 || $credit != 0) {
                            $data['First'][] = [
@@ -2317,30 +2377,39 @@ class IAPSReportsCtrl extends Controller
                             'Credit' => $credit
                             ];
                          }
-                        }
                     }
                 }
-                for ($i=0; $i < count($acctCode1) ; $i++) {
-
-                    $acct = ($acctCode1[$i]);
+                foreach ($acctCode1 as $acct) {
                     $lef2acde = substr($acct,0,2);
-
-                    if ($include_jv == 'yes') {
-                        $getJvBody = tJvDvBody::select(DB::raw('SUM(debit) as total1'),DB::raw('SUM(credit) as total2'))
-                        ->join('tJvDvHead', function ($join) {
-                        $join->on('tJvDvBody.brcode', '=', 'tJvDvHead.brcode')
-                        ->on('tJvDvBody.jvnumber', '=', 'tJvDvHead.jvnumber');
-                        })
-                        ->where('tJvDvHead.brcode',$request->brcode)
-                        ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
-                        ->where('acctcode',$acct)
-                        ->where('cancelled',0)
-                        ->first();
+                        if ($include_jv == 'yes') {
+                            $getJvBody = tJvDvBody::select(DB::raw("SUM(debit) as total1"),DB::raw("SUM(credit) as total2"))
+                            ->join('tJvDvHead', function ($join) {
+                            $join->on('tJvDvBody.brcode', '=', 'tJvDvHead.brcode')
+                            ->on('tJvDvBody.jvnumber', '=', 'tJvDvHead.jvnumber');
+                            })
+                            ->where('tJvDvBody.brcode',$request->brcode)
+                            ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                            ->where('cancelled',0)
+                            ->where('acctcode',$acct)
+                            ->first();
+                        }else{
+                            $getJvBody = tJvDvBody::select(DB::raw("SUM(debit) as total1"),DB::raw("SUM(credit) as total2"))
+                            ->join('tJvDvHead', function ($join) {
+                            $join->on('tJvDvBody.brcode', '=', 'tJvDvHead.brcode')
+                            ->on('tJvDvBody.jvnumber', '=', 'tJvDvHead.jvnumber');
+                            })
+                            ->where('tJvDvBody.brcode',$request->brcode)
+                            ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                            ->whereNotIn("tJvDvHead.jvnumber",[$exclude_jv])
+                            ->where('cancelled',0)
+                            ->where('acctcode',$acct)
+                            ->first();
+                        }
 
                         $debit = !$getJvBody || is_null($getJvBody->total1) ? 0 : $getJvBody->total1;
                         $credit = !$getJvBody || is_null($getJvBody->total2) ? 0 : $getJvBody->total2;
-                    }
-                      if ($getBrLoc->company == 'VENTURES' || $getBrLoc->company == 'MORTUARY') {
+
+                        if ($getBrLoc->company == 'VENTURES' || $getBrLoc->company == 'MORTUARY') {
                                 switch($lef2acde)
                                 {
                                     case "50":
@@ -2389,8 +2458,9 @@ class IAPSReportsCtrl extends Controller
 		                        		$n120dr += $debit; $n120cr += $credit; break;
 		                        }
                         }
+                    }
 
-                        for ($x=1; $x <= $arrloop; $x++) {
+                for ($x=1; $x <= $arrloop ; $x++) {
                         $acct = "";
                         $lenacde = "";
                         if ($getBrLoc->company =='VENTURES' || $getBrLoc->company == 'MORTUARY') {
@@ -2431,7 +2501,6 @@ class IAPSReportsCtrl extends Controller
                                     $debit = $n100dr;
                                     $credit = $n100cr;
                                     break;
-
                             }
                         }else{
                                 switch ($x)
@@ -2462,20 +2531,147 @@ class IAPSReportsCtrl extends Controller
                                 		break;
                                 }
                         }
-                         $getAcctName = LBCoa::select('acctname')
+                            $getAcctName = LBCoa::select('acctname')
                                     ->whereRaw("LEFT(acctcode, ?) = ?", [$lenacde, $acct])
                                     ->orderBy('acctcode')
                                     ->first();
-                                if ($debit != 0 || $credit != 0) {
-                                  $data['First'][] = [
+
+
+                                if ($debit!=0 || $credit!=0) {
+                                     $data['First'][] = [
                                     'AcctCode' => $acct,
                                     'AcctName' => $getAcctName->acctname,
                                     'Debit' => $debit,
                                     'Credit' => $credit
                                 ];
-                            }
-                    }
+                                }
+
+
                 }
-                return $data;
+
+
+                for ($i=0; $i < $arrloop ; $i++) {
+                    $acctcde = "";
+                    $acctCodes1 = [];
+                    $acctnme="";
+                    $lencde="";
+
+                       if ($getBrLoc->company == 'VENTURES' || $getBrLoc->company =='MORTUARY') {
+                            switch ($x) {
+                                        case 1:
+                                            $acctcde = "50";
+				                            $acctnme = "DIRECT COST";
+				                            $lencde = 4;
+                                            break;
+                                        case 2:
+				                            $acctcde = "60";
+				                            $acctnme = "GENERAL AND ADMINISTRATIVE EXPENSES";
+				                            $lencde = 4;
+				                            break;
+			                            case 3:
+				                            $acctcde = "70";
+				                            $acctnme = "PROVISION FOR INCOME TAX";
+				                            $lencde = 4;
+				                            break;
+                                        case 4:
+				                            $acctcde = "80";
+				                            $acctnme = "PARK OPERATING EXPENSE";
+				                            $lencde = 4;
+				                            break;
+			                            case 5:
+				                            $acctcde = "90";
+				                            $acctnme = "HEAD OFFICE EXPENSE";
+				                            $lencde = 4;
+				                            break;
+			                            case 6:
+				                            $acctcde = "100";
+				                            $acctnme = "CONFIDENTIAL EXPENSES";
+				                            $lencde = 5;
+				                            break;
+                            }
+                        }else{
+                            switch ($x) {
+                                        case 1:
+                                        	$acctcde = "50";
+                                        	$acctnme = "DIRECT COST";
+                                        	$lencde = 4;
+                                        	break;
+                                        case 2:
+                                        	$acctcde = "60";
+                                        	$acctnme = "MARKETING AND SELLING EXPENSES";
+                                        	$lencde = 4;
+                                        	break;
+                                        case 3:
+                                        	$acctcde = "70";
+                                        	$acctnme = "GENERAL AND ADMINISTRATIVE EXPENSES";
+                                        	$lencde = 4;
+                                        	break;
+                                        case 4:
+                                        	$acctcde = "80";
+                                        	$acctnme = "PARK OPERATING EXPENSE";
+                                        	$lencde = 4;
+                                        	break;
+                                        case 5:
+                                        	$acctcde = "90";
+                                        	$acctnme = "HEAD OFFICE EXPENSE";
+                                        	$lencde = 4;
+                                        	break;
+                                        case 6:
+                                        	$acctcde = "100";
+                                        	$acctnme = "CONFIDENTIAL EXPENSES";
+                                        	$lencde = 5;
+                                        	break;
+                                        case 7:
+                                        	$acctcde = "110";
+                                        	$acctnme = "CENTRAL DEPARTMENT EXPENSES";
+                                        	$lencde = 5;
+                                        	break;
+                                        case 8:
+                                        	$acctcde = "120";
+                                        	$acctnme = "PROVISION FOR INCOME TAX";
+                                        	$lencde = 5;
+                                        	break;
+		                    }
+                        }
+                        if ($x == 1) {
+                                if (count($acctCodes1) > 0) {
+                                    for ($a=0; $a <= $arrloop ; $a++) {
+                                        $z=1;
+                                        $acctcode = $acctcde.$a." ";
+                                        $lencde = 4;
+                                        if ($include_jv == 'yes') {
+                                            $getJvDvBody = tJvDvBody::select(DB::raw("DISTINCT(acctcode) as acctcode"))
+                                                            ->join('tJvDvHead', function ($join) {
+                                                              $join->on('tJvDvAr.brcode', '=', 'tJvDvHead.brcode')
+                                                                 ->on('tJvDvAr.jvnumber', '=', 'tJvDvHead.jvnumber');
+                                                              })
+                                                            ->where('tJvDvHead.brcode',$request->brcode)
+                                                            ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                                                            ->where('cancelled',0)
+                                                            ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acctcode])
+                                                            ->orderby('acctcode')
+                                                            ->get();
+                                        }else{
+                                             $getJvDvBody = tJvDvBody::select(DB::raw("DISTINCT(acctcode) as acctcode"))
+                                                            ->join('tJvDvHead', function ($join) {
+                                                              $join->on('tJvDvAr.brcode', '=', 'tJvDvHead.brcode')
+                                                                 ->on('tJvDvAr.jvnumber', '=', 'tJvDvHead.jvnumber');
+                                                              })
+                                                            ->where('tJvDvHead.brcode',$request->brcode)
+                                                            ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                                                            ->where('cancelled',0)
+                                                            ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acctcode])
+                                                            ->whereNotIn('tJvDvHead.jvnumber',[$exclude_jv])
+                                                            ->orderby('acctcode')
+                                                            ->get();
+
+                                        }
+                                        foreach ($getJvDvBody as $acct) {
+
+                                        }
+                                    }
+                                }
+                        }
+                }
     }
 }
