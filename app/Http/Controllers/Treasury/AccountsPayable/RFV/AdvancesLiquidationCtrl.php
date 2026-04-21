@@ -167,10 +167,13 @@ class AdvancesLiquidationCtrl extends Controller
         else if ($branch->company == "MORTUARY" || $branch->company == "VENTURES") $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "100 200-03", "100 500-01", "100 500-02", "100 500-03"])->count();
         else $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "01213"])->count();
 
-        // return $second_query;
+        if ($second_query == 0) return response()->json(["message" => "Can't create AL..", "status" => 401]);
 
-        // if ($second_query == 0) return response()->json(["message" => "Can't create AL..", "status" => 401]);
-        return response()->json(["message" => "Continue", "status" => 201]);
+        $jv = JvHead::selectRaw("posted, jvnum")->where("rfvnum", $rfvnum)->where("brcode", $brcode)->where("cancelled", 1)->first();
+        if (!$jv) return response()->json(["message" => "Continue", "status" => 201]);
+
+        if ($jv->posted == 1) return response()->json(["message" => "AL already posted..", "status" => 401]);
+        return response()->json(["message" => "There's an existing record..", "status" => 401]);
     }
 
     public function getParticulars()
@@ -188,20 +191,20 @@ class AdvancesLiquidationCtrl extends Controller
             'alform' => [],
             "recipient" => $util->trimOrNull($rfv->recipient),
             "particular" => $util->trimOrNull($rfv->particular),
-            "rfvamount" => $util->trimOrNull($rfv->rfvamount),
-            "preparedby" => $util->trimOrNull($jv->preparedby),
-            "preparedpos" => $util->trimOrNull($jv->preparedpos),
-            "checkedby" => $util->trimOrNull($jv->checkedby),
-            "checkedpos" => $util->trimOrNull($jv->checkedpos),
-            "approvedby" => $util->trimOrNull($jv->approvedby),
-            "approvedpos" => $util->trimOrNull($jv->approvedpos),
+            "rfvamount" => $rfv ? number_format(floatval($rfv->rfvamount), 2, '.', ',') : 0,
+            "preparedby" => $jv ? $util->trimOrNull($jv->preparedby) : "",
+            "preparedpos" => $jv ? $util->trimOrNull($jv->preparedpos) : "",
+            "checkedby" => $jv ? $util->trimOrNull($jv->checkedby) : "",
+            "checkedpos" => $jv ? $util->trimOrNull($jv->checkedpos) : "",
+            "approvedby" => $jv ? $util->trimOrNull($jv->approvedby) : "",
+            "approvedpos" => $jv ? $util->trimOrNull($jv->approvedpos) : "",
         ]);
     }
 
     public function getCOA($brcode)
     {
         $branch = LBBranch::selectRaw("RTRIM(mydb) as mydb, Company")->where("brcode", $brcode)->first();
-        $initial_query = DB::connection($branch->Company != "EGMPC" ? $branch->mydb : "tfinance")->table("lbCoA")->selectRaw("acctcode as cde, acctname as nme")->orderBy("acctcode");
+        $initial_query = DB::connection($branch->Company != "EGMPC" ? strtolower($branch->mydb) : "tfinance")->table("lbCoA")->selectRaw("acctcode as cde, acctname as nme")->orderBy("acctcode");
         if ($branch->Company != "EGMPC") return response()->json($initial_query->get());
         return response()->json($initial_query->where("status", 1)->get());
     }
