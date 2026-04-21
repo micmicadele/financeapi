@@ -135,6 +135,7 @@ Route::group(
         Route::group(['prefix' => 'print'], function () {
             Route::post('/', [CheckPrepController::class, "printDashboard"]);
             Route::post('/all', [CheckPrepController::class, "printBankAccount"]);
+            Route::post('/new', [CheckPrepController::class, "printCheck"]);
         });
     }
 );

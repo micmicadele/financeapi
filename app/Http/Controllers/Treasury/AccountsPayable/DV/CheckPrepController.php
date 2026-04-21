@@ -9,6 +9,8 @@ use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Models\Finance\DVBodyDetail;
 use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVHead;
+use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
+use App\Models\Gardens\IAPSReports\RFVHead;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
@@ -383,6 +385,104 @@ class CheckPrepController extends Controller
         } catch (\Exception $e) {
             return response()->json(["message" => "Error: " . $e->getMessage(), "status" => 401], 401);
         }
+    }
+
+    private function getPrintCheckData(Request $request)
+    {
+        $subquery = DB::connection("tfinance")->table("trfvhead as h")
+            ->selectRaw("rfvnum, brcode, CASE
+                            WHEN CHARINDEX('[', h.recipient) > 0
+                            AND CHARINDEX(']', h.recipient) > CHARINDEX('[', h.recipient)
+                            THEN LTRIM(RTRIM(
+                                SUBSTRING(
+                                    h.recipient,
+                                    CHARINDEX('[', h.recipient) + 1,
+                                    CHARINDEX(']', h.recipient) - CHARINDEX('[', h.recipient) - 1
+                                )
+                            ))
+                            ELSE NULL
+                        END AS RecipientTIN");
+
+        $rfv = DB::connection("tfinance")
+            ->table("trfvhead as h")
+            ->selectRaw("h.BrCode, h.RfvNum, h.recipient, p.FirstName, p.MiddleName, p.LastName, p.Suffix, tin.RecipientTIN, h.chkdate")
+            ->leftJoinSub($subquery, "tin", function ($join) {
+                $join->on("tin.rfvnum", "=", "h.rfvnum")
+                    ->on("tin.brcode", "=", "h.brcode");
+            })
+            ->leftJoin("tTaxPayer as p", function ($join) {
+                $join->on("p.TIN", "=", "tin.RecipientTIN");
+            })
+            ->where("h.brcode", $request->BrCode)
+            ->where("h.chknumber", $request->Reference)
+            ->where("p.Individual", 1)
+            ->whereNotNull("tin.RecipientTIN")
+            ->get();
+
+        return $rfv->transform(function ($o) {
+            preg_match('/\[(.*?)\]/', $o->recipient, $match);
+            $tin = $match[1] ?? null;
+
+            $o->RecipientTIN = $tin;
+
+            if ($o->FirstName) {
+                $name = trim(
+                    ($o->FirstName ?? '') . ' ' .
+                        ($o->MiddleName ?? '') . ' ' .
+                        ($o->LastName ?? '') .
+                        ($o->Suffix ? ' ' . $o->Suffix : '')
+                );
+
+                $o->PayTo = preg_replace('/\s+/', ' ', $name);
+            } else {
+                $o->PayTo = preg_replace(
+                    '/\[(.*?)\]/',
+                    '',
+                    $o->recipient
+                );
+            }
+
+            return $o;
+        });
+    }
+
+    public function printCheck(Request $request)
+    {
+        set_time_limit(0);
+        $util = new UtilitiesController;
+        $dateformat = new DateHelperCtrl;
+        $rfv = $this->getPrintCheckData($request)->first();
+        $now = Carbon::now();
+
+        $dates = $dateformat->getDateFormats($now)->getData();
+
+        $payee = $request->PayTo;
+        $amount = $request->Amount;
+        if ($rfv) {
+            $amount = RFVBody::where("rfvnum", $rfv->RfvNum)->where("brcode", $rfv->BrCode)->sum("credit");
+            $payee = $rfv->PayTo;
+        }
+
+        return Pdf::loadView('Treasury.PrintingForms.AccountsPayable.CheckPreparation.CheckPrep', [
+            "payee" => $util->multi_str_replace(
+                ["numsign1",  "ampersign1",],
+                ["#", "&"],
+                $payee
+            ),
+            "amount" => number_format($amount, 2),
+            "str_amount" => strtoupper($util->convertNumberToCurrency($amount)),
+            "misc" => $request->Reference,
+            "day1" => substr($dates->day, 0, 1),
+            "day2" => substr($dates->day, 1, 1),
+            "month1" => substr($dates->month, 0, 1),
+            "month2" => substr($dates->month, 1, 1),
+            "year1" => substr($dates->year, 0, 1),
+            "year2" => substr($dates->year, 1, 1),
+            "year3" => substr($dates->year, 2, 1),
+            "year4" => substr($dates->year, 3, 1),
+        ])
+            ->setPaper("letter", "portrait")
+            ->stream("check-prep.pdf");
     }
 
     public function printBankAccount(Request $request)

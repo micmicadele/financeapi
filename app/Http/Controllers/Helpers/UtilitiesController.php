@@ -84,7 +84,7 @@ class UtilitiesController extends Controller
 
     public function trimOrNull($str)
     {
-        return $str ? trim($str) : '';
+        return $str && !is_null($str) ? trim($str) : '';
     }
 
     public function resultChecker($result)
