@@ -42,7 +42,7 @@
     </div>
 
     <div style="position:absolute; width:110mm; height:6.35mm; left:24mm; top:7mm; font-size:12px; font-weight:bolder;">
-        &nbsp; {{ str_replace('enyesign1', 'Ñ', trim($payee)) }}
+        &nbsp; {{ strtoupper(str_replace('enyesign1', 'Ñ', trim($payee))) }}
     </div>
 
     <div

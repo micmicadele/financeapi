@@ -29,6 +29,7 @@ Route::group(
                 Route::get('/branches/{company}', [UsersController::class, 'getBranchAccess']);
                 Route::get('/all-employees', [LibrariesCtrl::class, 'getEmployees']);
                 Route::get('/all-branch', [LibrariesCtrl::class, "getAllBranch"]);
+                Route::get('/all-payto', [LibrariesCtrl::class, "getPayTo"]);
                 Route::get('/all-coa', [LibrariesCtrl::class, 'getCOA']);
             }
         );

@@ -111,6 +111,22 @@ class LibrariesCtrl extends Controller
         return $branch_details ? $branch_details : ['BrLoc' => '', 'BrAddress' => '', 'Company' => ''];
     }
 
+    public function getPayTo()
+    {
+        $employees = Employee::selectRaw("CONCAT(Fname, ' ', Lname, ' ', Suffix) as PayTo")
+            ->where("eRem", "Active")
+            ->where('EmpID', '<', 4000)
+            ->orderBy("Fname")
+            ->orderBy("Lname")
+            ->get();
+
+        foreach ($employees as $emp) {
+            $emp->PayTo = str_replace('ï¿½', 'Ñ', $emp->PayTo);
+        }
+
+        return response()->json($employees);
+    }
+
     public function getAccountDetails(string $account_code)
     {
         $account_details = LBCoa::find($account_code);
