@@ -181,18 +181,13 @@
                 <table>
                     @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rfv-table-header')
                     <tbody>
-                        <!-- @php
+                        @php
                             $pageDebit = $pageRows->sum('debit');
                             $pageCredit = $pageRows->sum('credit');
 
                             $isLastPage = $loop->last;
-
                             $displayDebit = $isLastPage ? $grandDebit : $pageDebit;
                             $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
-                        @endphp -->
-                        @php
-                            $pageDebit = $pageRows->sum('debit');
-                            $pageCredit = $pageRows->sum('credit');
                         @endphp
 
                         @foreach ($pageRows as $row)
@@ -230,9 +225,9 @@
                             <th colspan="2" style="text-align:right; border: 1px solid black; padding: 2px;">TOTAL:
                             </th>
                             <th style="text-align:right; border: 1px solid black; padding: 2px;">
-                                {{ number_format($pageDebit, 2) }}</th>
+                                {{ number_format($displayDebit, 2) }}</th>
                             <th style="text-align:right; border: 1px solid black; padding: 2px;">
-                                {{ number_format($pageCredit, 2) }}</th>
+                                {{ number_format($displayCredit, 2) }}</th>
                         </tr>
                     </tbody>
                 </table>
