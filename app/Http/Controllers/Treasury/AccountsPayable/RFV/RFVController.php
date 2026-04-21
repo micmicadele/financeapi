@@ -1630,21 +1630,20 @@ class RFVController extends Controller
                 ->where('rfvnum', $rfvNumber)
                 ->where('brcode', $branch_code)
                 ->groupBy('acctcode', 'acctname')
+                ->orderByRaw("CASE WHEN acctcode = ? THEN 1 ELSE 0 END", [$rfvcode])
                 ->orderBy('acctcode')
                 ->get();
 
-            foreach ($final_arr as $rfvBody) {
-                if ($rfvBody->acctname === 'REVOLVING FUND') {
-                    $rfDetails->rfvamount = (float) $rfvBody->credit;
-                }
-            }
-            $amount = (float) ($rfDetails->rfvamount ?? 0);
+            $rfDetails->rfvamount = (float) optional(
+                $final_arr->firstWhere('acctcode', $rfvcode)
+            )->credit ?? 0;
 
-            $amt = number_format($amount, 2, '.', ',');
+            $amount = $rfDetails->rfvamount;
 
-            if (fmod($amount, 1) == 0.0) {
-                $amt = number_format($amount, 0, '.', ',');
-            }
+            $amt = fmod($amount, 1) == 0.0
+                ? number_format($amount, 0, '.', ',')
+                : number_format($amount, 2, '.', ',');
+
             $rfDetails->amountStr = strtoupper(
                 $util->convertNumberToCurrency($amt)
             );
