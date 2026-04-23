@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVBodyDetail;
 use App\Models\Finance\DVHead;
+use App\Models\Finance\Gardens\AccountsPayable\CancelledCheck;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Finance\Gardens\AccountsPayable\TagCheck;
@@ -19,6 +20,7 @@ use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
 use App\Models\Treasury\JvBody;
+use App\Models\Treasury\JvHead;
 use App\Models\Treasury\PCVBody;
 use App\Models\Treasury\PCVHead;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -29,6 +31,7 @@ use LDAP\Result;
 
 class IAPSReportsCtrl extends Controller
 {
+
   public function extractPcvReport(Request $request)
     {
        $data = array();
@@ -2496,7 +2499,7 @@ class IAPSReportsCtrl extends Controller
                                 }
                             }
                        }
-                       // search here
+
                     }else{
                         foreach ($acctCodes1 as $act => $value) {
                             foreach ($value as $ct) {
@@ -2579,6 +2582,7 @@ class IAPSReportsCtrl extends Controller
 
     public function vrbPrint1(Request $request)
     {
+
             $vp_code = '200 100';
             $data = array();
             $final_data = array();
@@ -2770,6 +2774,7 @@ class IAPSReportsCtrl extends Controller
                                       break 2;
                                 }
                              }
+                             // Search Here
                             }else{
                                array_push($final_data['AcctCode'], $dvData->acctcode);
                                array_push($final_data['cCredit'],$dvData->credit);
@@ -2788,7 +2793,7 @@ class IAPSReportsCtrl extends Controller
 
 
             $branch = LBBranch::select('paycoref')
-           ->where('BrCode', $request->brcode)->first();
+            ->where('BrCode', $request->brcode)->first();
             $header = [
             'branch_name' => !$branch ? '' : $branch->paycoref,
             'month'=>Carbon::parse($request->dateFrom)->format("F"),
@@ -2827,35 +2832,24 @@ class IAPSReportsCtrl extends Controller
             $arrloop = ($getBrLoc->company=="VENTURES" || $getBrLoc->company=="MORTUARY")? 6 : 9 ;
 
             if (($request->eoy == "before"  || $request->eoy == "after") && $getBrLoc->company =="EGMPC") {
-                $include_jv = "yes";
+                if ($request->eoy =='after') {$include_jv = "yes";}
+                $exclude_jv = "'".Carbon::parse($request->dateFrom)->format('Y') . "-12-201','" . Carbon::parse($request->dateFrom)->format('Y') . "'-01-202,'". Carbon::parse($request->dateFrom)->format('Y') . "'-02-203,'". Carbon::parse($request->dateFrom)->format('Y'). "'-02-204'";
+
             }
-            $exclude_jv = "'".Carbon::parse($request->dateFrom)->format('Y') . "-12-201','" . Carbon::parse($request->dateFrom)->format('Y') . "'-01-202,'". Carbon::parse($request->dateFrom)->format('Y') . "'-02-203,'". Carbon::parse($request->dateFrom)->format('Y'). "'-02-204'";
 
 
-            if ($include_jv == "yes") {
-                $getJvDvHead = tJvDvHead::where('brcode',$request->brcode)
-                ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
-                ->where('cancelled',0)
-                ->orderby('jvdate')
-                ->orderby('jvnumber')
-                ->first();
-              if (!$getJvDvHead) {
-                 return response()->json(['message'=>'No data found','Rows'=>[]],400);
-                }
-            }else{
-                $getJvDvHead = tJvDvHead::where('brcode',$request->brcode)
-                ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
-                ->where('cancelled',0)
-                ->whereNotIn('jvnumber',[$exclude_jv])
-                ->orderby('jvdate')
-                ->orderby('jvnumber')
-                ->first();
-               if (!$getJvDvHead) {
-                 return response()->json(['message'=>'No data found','Rows'=>[]],400);
-                }
-            }
+
 
             if ($include_jv == 'yes') {
+                $getJvDvHead = tJvDvHead::where('brcode',$request->brcode)
+                ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                ->where('cancelled',0)
+                ->orderby('jvdate')
+                ->orderby('jvnumber')
+                ->first();
+                if (!$getJvDvHead) {
+                 return response()->json(['message'=>'No data found','Rows'=>[]],400);
+                }
                 $getJvDvBody = tJvDvBody::select(DB::raw("DISTINCT(acctcode) as acctcode"))
                 ->join('tJvDvHead', function ($join) {
                     $join->on('tJvDvBody.brcode', '=', 'tJvDvHead.brcode')
@@ -2909,7 +2903,17 @@ class IAPSReportsCtrl extends Controller
                 array_push($allAcctCode,$getJvDvGpc);
 
             }else{
-                 $getJvDvBody = tJvDvBody::select(DB::raw("DISTINCT(acctcode) as acctcode"))
+                $getJvDvHead = tJvDvHead::where('brcode',$request->brcode)
+                ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                ->where('cancelled',0)
+                ->whereNotIn('jvnumber',[$exclude_jv])
+                ->orderby('jvdate')
+                ->orderby('jvnumber')
+                ->first();
+                if (!$getJvDvHead) {
+                 return response()->json(['message'=>'No data found','Rows'=>[]],400);
+                }
+                $getJvDvBody = tJvDvBody::select(DB::raw("DISTINCT(acctcode) as acctcode"))
                   ->join('tJvDvHead', function ($join) {
                     $join->on('tJvDvBody.brcode', '=', 'tJvDvHead.brcode')
                        ->on('tJvDvBody.jvnumber', '=', 'tJvDvHead.jvnumber');
@@ -3847,6 +3851,311 @@ class IAPSReportsCtrl extends Controller
             return $pdf->stream('vrbprint1' . $request->dateFrom.' - '.$request->dateTo . ".pdf");
     }
     public function printJVRB1(Request $request){
+                $include_jv = "no";
+                $exclude_jv = "";
+                $looping = new ForLooping();
+                $data = array();
+                $final_data = array();
+                $getJvDetail = tJvDvHead::select(DB::raw('SUM(debit) as jvdetaildr'),DB::raw('SUM(credit) as jvdetailcr'))
+                ->join('tJvDvBodyDetail', function ($join) {
+                $join->on('tJvDvHead.brcode', '=', 'tJvDvBodyDetail.brcode')
+                   ->on('tJvDvHead.jvnumber', '=', 'tJvDvBodyDetail.jvnumber');
+                })
+                ->where('tJvDvHead.brcode',$request->brcode)
+                ->where('cancelled',0)
+                ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+                ->first();
+
+                if (!$getJvDetail) {
+                 return response()->json(['message'=>'No data found','Rows'=>[]],400);
+                }
+
+                if ($getJvDetail->jvdetaildr != $getJvDetail->jvdetailcr) {
+                    $getJvDetails = tJvDvHead::selectRaw('DISTINCT(tJvDvBodyDetail.jvnumber)')
+                    ->join('tJvDvBodyDetail', function ($join) {
+                    $join->on('tJvDvHead.brcode', '=', 'tJvDvBodyDetail.brcode')
+                       ->on('tJvDvHead.dvnumber', '=', 'tJvDvBodyDetail.dvnumber');
+                    })
+                    ->where('tDvHead.brcode',$request->brcode)
+                    ->where('cancelled',0)
+                    ->whereBetween('dvdate',[$request->dateFrom,$request->dateTo])
+                    ->where('tJvDvBodyDetail.jvnumber','!=','')
+                    ->get();
+
+                    if(count($getJvDetails)>0){
+                        foreach ($getJvDetails as $jvNumber) {
+                            DB::table('tJvDvBodyDetail')->insertUsing(
+                            ['brcode', 'jvnumber', 'acctcode', 'debit', 'credit'],
+                            DB::table('tJvDvBody')
+                            ->select('brcode', 'jvnumber', 'acctcode', 'debit', 'credit')
+                            ->where('brcode', $request->brcode)
+                            ->whereNotIn('id', DB::table('tJvDvBodyDetail')->select('acctcode')->where('jvnumber', $jvNumber->jvnumber)->where('brcode', $request->brcode))
+                            );
+                        }
+                    }
+                }
+            if (($request->eoy == "before"  || $request->eoy == "after") && $getBrLoc->company =="EGMPC") {
+                if ($request->eoy =='after') {$include_jv = 'yes';}
+                $exclude_jv = "'".Carbon::parse($request->dateFrom)->format('Y') . "-12-201','" . Carbon::parse($request->dateFrom)->format('Y') . "'-01-202,'". Carbon::parse($request->dateFrom)->format('Y') . "'-02-203,'". Carbon::parse($request->dateFrom)->format('Y'). "'-02-204'";
+            }
+
+            $JvDv = [];
+          if ($include_jv == 'yes') {
+            $getJvDv = tJvDvHead::where('brcode',$request->brcode)
+            ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+            ->where('cancelled',0)
+            ->orderByRaw('RIGHT(jvnumber, 3) ASC')
+            ->orderBy('jvdate', 'ASC')
+            ->get();
+           $JvDv = $getJvDv;
+          }else{
+            $getJvDv = tJvDvHead::where('brcode',$request->brcode)
+            ->whereBetween('bookdate',[$request->dateFrom,$request->dateTo])
+            ->where('cancelled',0)
+            ->whereNotIn('jvnumber',[$exclude_jv])
+            ->orderByRaw('RIGHT(jvnumber, 3) ASC')
+            ->orderBy('jvdate', 'ASC')
+            ->get();
+           $JvDv = $getJvDv;
+
+          }
+
+          if (empty($JvDv)) {
+             return response()->json(['message'=>'No data found','Rows'=>[]],400);
+          }
+
+          if (count($JvDv) > 0) {
+                foreach ($JvDv as $jvData) {
+                    $final_data['Date'] = $jvData->jvdate;
+                    $final_data['JvNum'] = $jvData->jvnumber;
+
+                    $final_data['AcctCode'] = array();
+                    $final_data['cCredit']= array();
+                    $final_data['cDebit']= array();
+                    $final_data['nCredit'] = 0;
+                    $final_data['nDebit'] = 0;
+
+                    $final_data['drcost'] = 0;
+                    $final_data['mkt'] =0;
+                    $final_data['gen']=0;
+                    $final_data['park']=0;
+                    $final_data['head']=0;
+                    $final_data['confi']=0;
+                    $final_data['central']=0;
+                    $final_data['prov']=0;
+
+                    if ($jvData->cancelled == '0') {
+                            $getJvDvBody = tJvDvBodyDetail::where('brcode',$request->brcode)
+                            ->where('jvnumber',$jvData->jvnumber)
+                            ->orderby('acctcode')
+                            ->get();
+                            if (count($getJvDvBody) == 0) {
+                                $getJvDvBody = tJvDvBody::where('brcode',$request->brcode)
+                                ->where('jvnumber',$jvData->jvnumber)
+                                ->orderby('acctcode')
+                                ->get();
+                            }
+                            if (count($getJvDvBody) > 0) {
+                               foreach ($getJvDvBody as $jvBody) {
+                                $debit = $jvBody->debit;
+                                $credit = $jvBody->credit;
+                                $arrPrefix = explode(" ", $jvBody->acctcode);
+                                $prefix = intval($arrPrefix[0]);
+                                    if ($prefix >= 500 && $prefix <= 599) {
+                                        $final_data['drcost'] += ($debit-$credit);
+                                    }
+                                    elseif($prefix >= 600 && $prefix <= 699)
+                                    {
+                                        $final_data['mkt'] += ($debit-$credit);
+                                    }
+                                    elseif($prefix >= 700 && $prefix <= 799)
+                                    {
+                                        $final_data['gen'] += ($debit-$credit);
+                                    }
+                                    elseif($prefix >= 800 && $prefix <= 899)
+                                    {
+                                        $final_data['park'] += ($debit-$credit);
+                                    }
+                                    elseif($prefix >= 900 && $prefix <= 999)
+                                    {
+                                        $final_data['head'] += ($debit-$credit);
+                                    }
+                                    elseif($prefix >= 1000 && $prefix <= 1099)
+                                    {
+                                        $final_data['confi'] += ($debit-$credit);
+                                    }
+                                    elseif($prefix >= 1100 && $prefix <= 1199)
+                                    {
+                                        $final_data['central'] += ($debit-$credit);
+                                    }
+                                    elseif($prefix >= 1200 && $prefix <= 1299)
+                                    {
+                                        $final_data['prov'] += ($debit-$credit);
+                                    }elseif($prefix >= 100 && $prefix <= 499)
+                                    {
+                                        array_push($final_data['AcctCode'], $jvBody->acctcode);
+                                        array_push($final_data['cCredit'],$jvBody->credit);
+                                        array_push($final_data['cDebit'], $jvBody->debit);
+                                        $final_data['nCredit']+= $jvBody->credit;
+                                        $final_data['nDebit']+= $jvBody->debit;
+                                    }
+                               }
+                            }
+                    }
+                    array_push($data,$final_data);
+                }
+          }
+            $branch = LBBranch::select('paycoref')
+            ->where('BrCode', $request->brcode)->first();
+            $header = [
+            'branch_name' => !$branch ? '' : $branch->paycoref,
+            'month'=>Carbon::parse($request->dateFrom)->format("F"),
+            'period' => Carbon::parse($request->dateFrom)->format('m/d/Y').' to '.Carbon::parse($request->dateTo)->format('m/d/Y'),
+            ];
+
+            $footer['draft'] = 'Run Date: ';
+            $footer['print_name'] = "JOURNAL VOUCHER";
+            $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+            $pdf = Pdf::loadView(
+            'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.JVRBPrint1',
+            ['header' => $header, 'body' => $data, 'footer' => $footer]
+            )->setPaper('legal', 'landscape');
+            return $pdf->stream('jvrbprint1' . $request->dateFrom.' - '.$request->dateTo . ".pdf");
+    }
+
+
+
+    public function checkRegisterBook1(Request $request){
+        $brcode = "";
+        if ($request->brcode == "001" || $request->brcode == "011") {
+            $brcode = "'001', '011'";
+        }else{
+            $brcode = $request->brcode;
+        }
+
+        $data = array();
+        $getcheckData = CheckBook::selectRaw("DISTINCT bankname,acctnum")
+        ->whereIn('brcode',[$brcode])
+        ->orderby('bankname')
+        ->get();
+            if (empty($getcheckData)) {
+                return response()->json(['message'=>'No Record Found','Row'=>[]],400);
+            }
+
+        foreach ($getcheckData as $chkData) {
+            $getDvChkData = DVCheckData::whereIN('brcode',[$brcode])
+            ->where('bank',$chkData->bankname)
+            ->whereBetween('checkdate',[$request->dateFrom,$request->dateTo])
+            ->where('checkstatus','<',5)
+            ->orderby('checknumber')
+            ->orderby('checkdate')
+            ->get();
+            if (empty($getDvChkData)) {
+                continue;
+            }
+            foreach ($getDvChkData as $dvCdata) {
+                $dvCdata->cstat ="";
+                switch ($dvCdata->checkstatus) {
+                    case 0:
+                       $dvCdata->cstat= "PREPARED";
+                        break;
+                    case 1:
+                       $dvCdata->cstat = "RELEASED";
+                        break;
+                    case 2:
+                       $dvCdata->cstat = "CLEARED";
+                        break;
+                    case 3:
+                       $dvCdata->cstat = "CANCELLED";
+                        break;
+                    case 4:
+                       $dvCdata->cstat = "CANCELLED";
+                        break;
+                    default:
+                        $dvCdata->cstat="";
+                }
+                if ($dvCdata->checkstatus == 4 && $dvCdata->cancelledfrom!='jv') {
+                        $dvCdata->cstat ="";
+                        $dvCdata->checkamount = 0;
+                        $dvCdata->payee = "";
+                }
+                $data[$chkData->bankname][]=
+                [
+                    'Date'=> $dvCdata->checkdate,
+                    'Payee'=>$dvCdata->payee,
+                    'RFV'=>'',
+                    'DV'=>$dvCdata->dvnumber,
+                    'CK'=>$dvCdata->checknumber,
+                    'CheckAmt'=>$dvCdata->checkamount,
+                    'CStat'=>$dvCdata->cstat,
+                ];
+            }
+            if ($request->brcode !='001') {
+            $getRfvHead = RFVHead::where('brcode',$request->brcode)
+            ->where('bankname',$chkData->bankname)
+            ->where('cancelled',0)
+            ->where('chknumber','<>','')
+            ->whereNotNull('chknumber')
+            ->whereBetween('chkdate',[$request->dateFrom,$request->dateTo])
+            ->orderby('chknumber')
+            ->orderby('chkdate')
+            ->get();
+
+                foreach ($getRfvHead as $rfvData) {
+                    $prevchknum = 0;
+                    $rfvData->cstat = "RELEASED";
+                $payee = trim(str_replace("xxx","", $rfvData->recipient));
+                if (($pos = strpos($payee, "[")) !== false) {
+                $payee = substr($payee, 0, $pos);
+                }
+                    if ($prevchknum == 0) {
+                        $prevchknum = $rfvData->chknumber;
+                    }else{
+                        $chkNum = $prevchknum+1;
+                        $loop = $rfvData->chknumber-$chkNum;
+                        if ($loop > 0 && $loop<=10) {
+                            for ($ix=0; $ix <= $loop ; $ix++) {
+                                $newchknum = $prevchknum+$ix;
+                                $getCancelledCheck = CancelledCheck::whereIn('brcode',[$brcode])
+                                ->where(DB::raw("CAST(chknum as numeric(20,0))"),$newchknum)
+                                ->where('bankname',$rfvData->bankname)
+                                ->first();
+                                if ($getCancelledCheck) {
+                                     $data[$chkData->bankname][]=
+                                        [
+                                            'Date'=> $getCancelledCheck->canceldate,
+                                            'Payee'=>"C A N C E L L E D",
+                                            'RFV'=>'',
+                                            'DV'=>'',
+                                            'CK'=>$getCancelledCheck->chknum,
+                                            'CheckAmt'=>'',
+                                            'CStat'=>'CANCELLED',
+                                        ];
+                                }
+                            }
+                            $prevchknum = $newchknum;
+                            continue;
+                        }
+                    }
+
+                     $data[$chkData->bankname][]=
+                            [
+                                'Date'=> $rfvData->chkdate,
+                                'Payee'=>$payee,
+                                'RFV'=>$rfvData->rfvnum,
+                                'DV'=>'',
+                                'CK'=>$rfvData->chknum,
+                                'CheckAmt'=>$rfvData->rfvamount,
+                                'CStat'=>$rfvData->cstat,
+                            ];
+                }
+
+            }
+        }
+
+
+            return $data;
 
     }
 }

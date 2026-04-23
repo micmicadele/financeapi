@@ -191,7 +191,10 @@ Route::group(
 
         // JVRB
         Route::post('print/JVRB', [IAPSReportsCtrl::class, 'JVRBPrint']);
-        Route::post('print/JVRB1', [IAPSReportsCtrl::class, 'JVRBPrint1']);
+        Route::post('print/JVRB1', [IAPSReportsCtrl::class, 'printJVRB1']);
+
+        // CRB
+        Route::post('print/CRB', [IAPSReportsCtrl::class, 'checkRegisterBook1']);
 
 
 
