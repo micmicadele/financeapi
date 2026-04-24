@@ -420,7 +420,7 @@ class LibrariesCtrl extends Controller
             $brcode = '004';
         }
 
-        $branchDetails = LBBranch::selectRaw("BusName as RegName, Add1 as Address, CONCAT(wtTin, wtbrcode) AS TIN")
+        $branchDetails = LBBranch::selectRaw("BusName as RegName, Add1 as Address, CONCAT(wtTin, wtbrcode) AS TIN, Company")
             ->where('BrCode', '=', $brcode)
             ->first();
 
@@ -432,7 +432,7 @@ class LibrariesCtrl extends Controller
             $branchDetails->Address = $secondaryDetails->Address;
         }
 
-        return $branchDetails ?? (object) ['RegName' => '', 'Address' => '', 'TIN' => '', 'zipcode' => ''];
+        return $branchDetails ?? (object) ['RegName' => '', 'Address' => '', 'TIN' => '', 'zipcode' => '', 'Company' => ''];
     }
 
     public function fetchTaxPayerDetails($tin)

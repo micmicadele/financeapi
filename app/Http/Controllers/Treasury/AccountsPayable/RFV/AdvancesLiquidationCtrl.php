@@ -106,7 +106,7 @@ class AdvancesLiquidationCtrl extends Controller
                     JvHead::create($request->all() + [
                         "jvnum" => $jvnum,
                         "jvdate" => (clone $jvdate)->format("Y-m-d"),
-                        "amount" => $request->rfvamount,
+                        "amount" => str_replace(',', '', $request->rfvamount),
                         "printed" => 1,
                         "posted" => $rfv->posted,
                         "cancelled" => 0,
@@ -118,7 +118,7 @@ class AdvancesLiquidationCtrl extends Controller
                 } else {
                     JvHead::where("jvnum", $jvnum)->where("brcode", $request->brcode)->update([
                         "jvdate" => (clone $jvdate)->format("Y-m-d"),
-                        "amount" => $request->rfvamount,
+                        "amount" => str_replace(',', '', $request->rfvamount),
                         "editedby" => $request->empid . ' ("' . (clone $jvdate)->format("m/d/Y") . '" ' . date('H:i:s') . ')',
                         "particular" => $request->particular,
                         "checkedby" => $request->checkedby,
@@ -169,8 +169,8 @@ class AdvancesLiquidationCtrl extends Controller
 
         if ($second_query == 0) return response()->json(["message" => "Can't create AL..", "status" => 401]);
 
-        $jv = JvHead::selectRaw("posted, jvnum")->where("rfvnum", $rfvnum)->where("brcode", $brcode)->where("cancelled", 1)->first();
-        if (!$jv) return response()->json(["message" => "Continue", "status" => 201]);
+        $jv = JvHead::selectRaw("posted, jvnum, cancelled")->where("rfvnum", $rfvnum)->where("brcode", $brcode)->orderbyDesc("jvdate")->first();
+        if (!$jv || $jv->cancelled == 1) return response()->json(["message" => "Continue", "status" => 201]);
 
         if ($jv->posted == 1) return response()->json(["message" => "AL already posted..", "status" => 401]);
         return response()->json(["message" => "There's an existing record..", "status" => 401]);
