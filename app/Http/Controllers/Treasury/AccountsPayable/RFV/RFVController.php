@@ -690,18 +690,18 @@ class RFVController extends Controller
                     'error' => 'No record found'
                 ]);
             }
-
+            $checkNum = null;
             $LastChk = $record->LastChkNum;
             $chkFr = $record->ChkNumFr;
             $chkTo = $record->ChkNumTo;
             $length = strlen((string) $chkTo);
 
             if (empty($LastChk)) {
-                $ChckNum = $chkFr;
+                $checkNum = $chkFr;
             } else {
                 if ((int) $LastChk < (int) $chkTo) {
                     $val = (int) $LastChk + 1;
-                    $ChckNum = str_pad($val, $length, '0', STR_PAD_LEFT);
+                    $checkNum = str_pad($val, $length, '0', STR_PAD_LEFT);
                 } elseif ((int) $LastChk == (int) $chkTo) {
 
                     $currentChk2 = CheckBook::where('BankName', $bank)
@@ -717,7 +717,7 @@ class RFVController extends Controller
                         ]);
                     }
 
-                    $ChckNum = $currentChk2;
+                    $checkNum = $currentChk2;
                 }
             }
 
@@ -731,13 +731,16 @@ class RFVController extends Controller
 
             if ($lastUsed && $lastUsed < $chkTo) {
                 $nextCheck = (int) $lastUsed + 1;
-                $ChckNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
+                $checkNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
+            } else {
+                $nextCheck = (int) $LastChk + 1;
+                $checkNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
             }
             DB::connection('tfinance')->commit();
 
             return response()->json([
                 'bankName' => $bank,
-                'checkNum' => $ChckNum,
+                'checkNum' => $checkNum,
             ]);
         } catch (\Exception $e) {
             DB::connection('tfinance')->rollBack();
