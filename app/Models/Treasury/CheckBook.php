@@ -2,12 +2,15 @@
 
 namespace App\Models\Treasury;
 
+use App\Traits\TrimOnFetch;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class CheckBook extends Model
 {
     use HasFactory;
+    use TrimOnFetch;
+
     protected $connection = 'tfinance';
     protected $table = "tChckBook";
     protected $primaryKey = "UID";
