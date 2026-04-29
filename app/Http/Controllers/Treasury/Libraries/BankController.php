@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Treasury\Libraries;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bank;
+use App\Models\BankList;
+use App\Models\Treasury\CheckBook;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class BankController extends Controller
@@ -71,12 +74,12 @@ class BankController extends Controller
 
         $banks = Bank::join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
             ->leftJoin('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
-            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc', 'lbBranch.BusName', 'trea_tbl_banks.status', )
+            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc', 'lbBranch.BusName', 'trea_tbl_banks.status',)
             ->orderBy('uid', 'desc')
-        // ->where('trea_tbl_banks.acctcode', '!=', 'tokwa')
+            // ->where('trea_tbl_banks.acctcode', '!=', 'tokwa')
             ->whereRaw("trea_tbl_banks.acctcode NOT LIKE '%tokwa%'")
-        // ->where('trea_tbl_banks.status')
-        // ->where('trea_tbl_banks.status', '!=', 1)
+            // ->where('trea_tbl_banks.status')
+            // ->where('trea_tbl_banks.status', '!=', 1)
             ->where(function ($query) {
                 $query->whereNull('trea_tbl_banks.status')
                     ->orWhere('trea_tbl_banks.status', '=', '0')
@@ -86,7 +89,7 @@ class BankController extends Controller
 
         $inactive = Bank::join('pis.dbo.lbBranch', 'lbBranch.BrCode', 'trea_tbl_banks.brcode')
             ->leftJoin('trea_lib_banks', 'trea_lib_banks.bankid', '=', 'trea_tbl_banks.bankid')
-            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc', 'lbBranch.BusName', 'trea_tbl_banks.status', )
+            ->select('trea_tbl_banks.*', 'trea_lib_banks.bankname', 'lbBranch.BrLoc', 'lbBranch.BusName', 'trea_tbl_banks.status',)
             ->orderBy('uid', 'desc')
             ->whereRaw("trea_tbl_banks.acctcode NOT LIKE '%tokwa%'")
             ->where('trea_tbl_banks.status', '=', 1)
@@ -118,24 +121,41 @@ class BankController extends Controller
             return response()->json(['message' => $validate->errors()->first()], 400);
         }
 
-        $bank = Bank::create([
-            'brcode' => $request->brcode,
-            'company' => $request->company,
-            'acctcode' => $request->acctcode,
-            'acctname' => $request->acctname,
-            'acctnumber' => $request->acctnumber,
-            'bankid' => $request->bankid,
-            'BegBal' => $request->BegBal,
-            'accttype' => $request->accttype,
-            'bankbranch' => $request->bankbranch,
-            'begbalsetupdate' => date('Y-m-d'),
-        ]);
+        DB::connection('tfinance')->beginTransaction();
 
-        if ($bank) {
+        try {
+            $bank = Bank::create([
+                'brcode' => $request->brcode,
+                'company' => $request->company,
+                'acctcode' => $request->acctcode,
+                'acctname' => $request->acctname,
+                'acctnumber' => $request->acctnumber,
+                'bankid' => $request->bankid,
+                'BegBal' => $request->BegBal,
+                'accttype' => $request->accttype,
+                'bankbranch' => $request->bankbranch,
+                'begbalsetupdate' => date('Y-m-d'),
+            ]);
+
+            $bankName = BankList::where('bankid', $request->bankid)->first();
+
+            $chekBook = CheckBook::firstOrCreate([
+                "AcctNum" => $request->acctnumber,
+                "BrCode" => $request->brcode,
+                "AcctCode" => $request->acctcode,
+            ], [
+                "BankName" => $bankName ? $bankName->bankname : null,
+                "AcctType" => $request->accttype,
+                "Status" => '0',
+            ]);
+
+            DB::connection('tfinance')->commit();
+
             return response()->json(['message' => 'New Bank Saved Succesfully']);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(['message' => 'Error Saving: ' . $e->getMessage()], 400);
         }
-        return response()->json(['message' => 'Error Saving'], 400);
-
     }
 
     public function update(Request $request, $id)
@@ -168,7 +188,6 @@ class BankController extends Controller
             return response()->json(['message' => 'Error Updating'], 400);
         }
         return response()->json(['message' => 'Record Not Found'], 400);
-
     }
 
     public function updateBankStatus(Request $request, $id)
