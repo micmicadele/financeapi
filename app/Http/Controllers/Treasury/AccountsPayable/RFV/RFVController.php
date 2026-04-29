@@ -736,6 +736,17 @@ class RFVController extends Controller
                 $nextCheck = (int) $LastChk + 1;
                 $checkNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
             }
+
+            ///check cancelled Checks
+            $isCancelled = CancelledCheck::where('BankName', $bank)
+                ->where('BrCode', $brCode)
+                ->where('ChkNum', $checkNum)
+                ->exists();
+
+            if ($isCancelled) {
+                $nextCheck = (int) $checkNum + 1;
+                $checkNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
+            }
             DB::connection('tfinance')->commit();
 
             return response()->json([
