@@ -181,16 +181,28 @@ Route::group(
         Route::post('print/RFRB', [IAPSReportsCtrl::class, 'printRRF']);
         Route::post('print/RFVSum', [IAPSReportsCtrl::class, 'printRFV']);
         Route::post('print/CRB', [IAPSReportsCtrl::class, 'printCrb']);
+
         // RFV
 
         // VRB
         Route::post('print/VRB', [IAPSReportsCtrl::class, 'printVRB']);
-
+        Route::post('print/VRB1', [IAPSReportsCtrl::class, 'vrbPrint1']);
         //
+
+        // JVRB
+        Route::post('print/JVRB', [IAPSReportsCtrl::class, 'JVRBPrint']);
+        Route::post('print/JVRB1', [IAPSReportsCtrl::class, 'printJVRB1']);
+
+        // CRB
+        Route::post('print/CRB', [IAPSReportsCtrl::class, 'checkRegisterBook1']);
+
+
 
         // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
         Route::post('extract/PCV', [IAPSReportsCtrl::class, 'extractPcvReport']);
         Route::post('extract/RFRB', [IAPSReportsCtrl::class, 'extractRrfReport']);
+        Route::post('extract/VRB', [IAPSReportsCtrl::class, 'extractVRB']);
+        Route::post('extract/JVRB', [IAPSReportsCtrl::class, 'extractJVRB']);
 
 
     }
