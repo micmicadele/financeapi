@@ -732,9 +732,6 @@ class RFVController extends Controller
             if ($lastUsed && $lastUsed < $chkTo) {
                 $nextCheck = (int) $lastUsed + 1;
                 $checkNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
-            } else {
-                $nextCheck = (int) $LastChk + 1;
-                $checkNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
             }
 
             ///check cancelled Checks
