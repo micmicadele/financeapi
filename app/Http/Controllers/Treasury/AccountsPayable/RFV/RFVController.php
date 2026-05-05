@@ -80,6 +80,7 @@ class RFVController extends Controller
         $request->validate([
             'brcode' => 'required|string',
             'rfvdate' => 'required|date',
+            "rfvamount" => "nullable|numeric|min:0",
             'chknumber' => 'required|string',
             'chkdate' => 'required|date',
             'total' => 'required|numeric',
@@ -139,7 +140,7 @@ class RFVController extends Controller
             $rfvHead = [
                 'rfvnum' => $rfvnum,
                 'rfvdate' => $date,
-                'rfvamount' => $total,
+                'rfvamount' => $request->rfvamount,
                 'recipient' => $payto,
                 'particular' => $particular,
                 'brcode' => $brcode,
@@ -577,7 +578,7 @@ class RFVController extends Controller
             $rfvHead = (array) [
                 'rfvnum' => $request->rfvnum,
                 'rfvdate' => $request->rfvdate,
-                'rfvamount' => $total,
+                'rfvamount' => $request->rfvamount,
                 'recipient' => $request->payto ?? '',
                 'particular' => $request->particular ?? '',
                 'brcode' => $request->brcode,
