@@ -3238,7 +3238,7 @@ class IAPSPrintingCtrl extends Controller
         }
 
         foreach ($dvnums['dvnumbers'] as $dvData) {
-            # code...
+
         }
   }
 }
