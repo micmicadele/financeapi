@@ -195,7 +195,7 @@ class CHAPELSORCtrl extends Controller
                 ->insert([
                     'status' => 0,
                     'transaction_id' => $request->id,
-                    'transaction_type' => 6,
+                    'transaction_type' => 2,
                     'approve_by' => $request->empid,
                     'approved_date' => date('Y-m-d'),
                 ]);
@@ -441,7 +441,7 @@ class CHAPELSORCtrl extends Controller
                 ->insert([
                     'status' => 0,
                     'transaction_id' => $request->id,
-                    'transaction_type' => 5,
+                    'transaction_type' => 1,
                     'approve_by' => $request->empid,
                     'approved_date' => date('Y-m-d'),
                 ]);
