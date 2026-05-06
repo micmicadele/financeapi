@@ -1678,4 +1678,238 @@ class IAPSExtractionCtrl extends Controller
   }
 
  }
+
+ public function extractSCD(Request $request)
+ {
+   $d1 = Carbon::parse($request->dateFrom);
+        $d2 = Carbon::parse($request->dateTo);
+        $dif2 = $d1->diffInDays($d2);
+
+        $getSched = DVCheckData::select('brcode','dvnumber','checknumber','bank','releasedby','checkstatus')
+        ->whereNOTNULL('releasedon')
+        ->whereNULL('releasedon')
+        ->where(function ($query) {
+                    $query->orwhere('releasedon','')
+                        ->orWhere('checkstatus', 0);
+                })
+        ->get();
+
+        if (empty($getSched)) {
+               return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+
+        foreach ($getSched as $scData) {
+         	$pos = stripos($scData->releasedby,"[");
+
+            if ($pos > 0) {
+                $nmonth = substr($scData->releasedby,$pos+5,2);
+                $nday = substr($scData->releasedby,$pos+7,2);
+                $nyear = substr($scData->releasedby,$pos+1,4);
+                $mydate =  Carbon::createFromDate($nyear, $nmonth, $nday)->format('m/d/Y');
+                DVCheckData::where('brcode',$scData->brcode)
+                ->where('dvnumber',$scData->dvnumber)
+                ->where('bank',$scData->bank)
+                ->where('checknumber',$scData->checknumber)
+                ->update([
+                    'releasedon'=>$mydate,
+                ]);
+            }
+            if ($scData->checkstatus == 0) {
+                DVCheckData::where('brcode',$scData->brcode)
+                ->where('dvnumber',$scData->dvnumber)
+                ->where('bank',$scData->bank)
+                ->where('checknumber',$scData->checknumber)
+                ->update([
+                'checkstatus'=>1
+                ]);
+            }
+
+        }
+
+        $getChkData = [];
+        if ($request->brcode != "") {
+            $getchkData = DvCheckData::where('brcode',$request->brcode)
+            ->where('checkstatus',1)
+            ->whereNOTNULL('releasedon')
+            ->whereBetween('releasedon',[$request->dateFrom,$request->dateTo])
+            ->first();
+        }else{
+            $getchkData = DvCheckData::where('checkstatus',1)
+            ->whereNOTNULL('releasedon')
+            ->whereBetween('releasedon',[$request->dateFrom,$request->dateTo])
+            ->first();
+        }
+        if (empty($getchkData)) {
+               return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+
+          $data = [];
+          $final_data = [];
+        for ($ix=0; $ix <= $dif2; $ix++) {
+            $startDate = Carbon::parse($request->dateFrom)->addDays($ix)->format('m/d/Y');
+            // echo $startDate. "\n";
+
+                $getDvData = [];
+            if ($request->brcode !='') {
+                $getsoloData = DvCheckData::select(DB::raw("checknumber"))
+                ->leftjoin('lbIAPSUsers','tDvChkData.brcode','=','lbIAPSUsers.brcode')
+                ->where('tDvChkData.brcode',$request->brcode)
+                ->where('checkstatus',1)
+                ->whereNOTNULL('releasedon')
+                ->where('releasedon',$startDate)
+                ->first();
+
+                if (!empty($getsoloData)) {
+                    $getDvData = DvCheckData::selectRaw("DISTINCT brloc")
+                    ->leftJoin('lbIAPSUsers','tDvChkData.brcode','=','lbIAPSUsers.brcode')
+                    ->where('tDvChkData.brcode',$request->brcode)
+                    ->where('checkstatus',1)
+                    ->whereNOTNULL('releasedon')
+                    ->where('releasedon',$startDate)
+                    ->orderby('brloc')
+                    ->get();
+                }
+            }
+            else{
+                $getsoloData = DvCheckData::select(DB::raw("checknumber"))
+                ->leftjoin('lbIAPSUsers','tDvChkData.brcode','=','lbIAPSUsers.brcode')
+                ->where('checkstatus',1)
+                ->whereNOTNULL('releasedon')
+                ->where('releasedon',$startDate)
+                ->first();
+                if (!empty($getsoloData)) {
+                $getDvData = DvCheckData::selectRaw("DISTINCT brloc")
+                    ->leftJoin('lbIAPSUsers','tDvChkData.brcode','=','lbIAPSUsers.brcode')
+                    ->where('checkstatus',1)
+                    ->whereNOTNULL('releasedon')
+                    ->where('releasedon',$startDate)
+                    ->orderby('brloc')
+                    ->get();
+                }
+            }
+            if (count($getDvData) > 0) {
+                foreach ($getDvData as $dvData) {
+                    $getAllDvData = DvCheckData::select('tDvChkData.*','brloc')
+                    ->leftJoin('lbIAPSUsers','tDvChkData.brcode','=','lbIAPSUsers.brcode')
+                    ->where('checkstatus',1)
+                    ->whereNOTNULL('releasedon')
+                    ->where('releasedon',$startDate)
+                    ->where('brloc',$dvData->brloc)
+                    ->where('lbIAPSUsers.empid',274)
+                    ->orderby('bank')
+                    ->orderby('checknumber')
+                    ->get();
+                    if (!empty($getAllDvData)) {
+                        foreach ($getAllDvData as $ckData) {
+                            $payee = trim(str_replace("xxx", "", $ckData->payee));
+                            if (($pos = strpos($payee, "[")) !== false) {
+                                $payee = substr($payee, 0, $pos);
+                            }
+                            $data[] =
+                                [
+                                    'Branch'   => $dvData->brloc,
+                                    'Date'     => $ckData->checkdate,
+                                    'Payee'    => $payee,
+                                    'Bank'     => $ckData->bank,
+                                    'DV'       => $ckData->dvnumber,
+                                    'CK'       => $ckData->checknumber,
+                                    'CheckAmt' => $ckData->checkamount,
+                                ];
+                        }
+                    }
+                }
+            }
+        }
+        if (count($data) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
+
+  public function extractCRB5(Request $request){
+    $brcode = "";
+    $data   = [];
+  if ($request->brcode == "001" || $request->brcode == "011") {
+   $brcode = "'001','011'";
+  } else {
+   $brcode = $request->brcode;
+  }
+
+  $getBankNames = CheckBook::selectRaw("DISTINCT bankname, acctnum")
+   ->whereIN('brcode', [$brcode])
+   ->orderby('bankname')
+   ->get();
+
+  if (empty($getBankNames)) {
+   return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+  }
+   $pastMonth = Carbon::parse($request->dateFrom)->subMonth(6)->format('Y-m-d');
+
+
+  foreach ($getBankNames as $bank) {
+   $getdvCheckData = DVCheckData::whereIN('brcode', [$brcode])
+    ->where('bank', $bank->bankname)
+    ->where('checkdate','<', $pastMonth)
+     ->where(function ($query) use ($request) {
+                    $query->orwhere('checkstatus','<',2)
+                        ->orWhere('cancelledon', '>',$request->dateTo);
+                })
+    ->get();
+
+   if (!empty($getdvCheckData)) {
+    foreach ($getdvCheckData as $chkData) {
+     $payee = trim(str_replace("xxx", "", $chkData->payee));
+     if (($pos = strpos($payee, "[")) !== false) {
+      $payee = substr($payee, 0, $pos);
+     }
+     $data[] =
+      [
+      'Bank'     => $bank->bankname,
+      'Date'     => $chkData->checkdate,
+      'Payee'    => $payee,
+      'DV'       => $chkData->dvnumber,
+      'CK'       => $chkData->checknumber,
+      'CheckAmt' => $chkData->checkamount,
+     ];
+    }
+   }
+
+   $getdvCheckData = DVCheckData::whereIN('brcode', [$brcode])
+    ->where('bank', $bank->bankname)
+    ->whereBetween('checkdate',[$pastMonth, $request->dateTo])
+    ->where('checkstatus','<=', 3)
+    ->orderby('checknumber')
+    ->get();
+
+    if (!empty($getdvCheckData)) {
+        foreach ($getdvCheckData as $chkData) {
+         $payee = trim(str_replace("xxx", "", $chkData->payee));
+         if (($pos = strpos($payee, "[")) !== false) {
+          $payee = substr($payee, 0, $pos);
+         }
+         if ($chkData->cancelledon > $request->dateTo || $chkData->cancelledon == '') {
+            if ($chkData->clearedon>$request->dateTo || $chkData->clearedon == '') {
+              if ($chkData->releasedon > $chkData->checkdate || $chkData->releasedon == '' || $chkData->clearedon > $request->dateTo || $chkData->clearedon == '') {
+                $data[] =
+                    [
+                    'Bank'     => $bank->bankname,
+                    'Date'     => $chkData->checkdate,
+                    'Payee'    => $payee,
+                    'DV'       => $chkData->dvnumber,
+                    'CK'       => $chkData->checknumber,
+                    'CheckAmt' => $chkData->checkamount,
+                ];
+              }
+            }
+         }
+        }
+    }
+  }
+     if (count($data) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
 }

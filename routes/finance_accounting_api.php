@@ -195,7 +195,16 @@ Route::group(
     Route::post('print/CRB2', [IAPSPrintingCtrl::class, 'checkRegisterBook2']);
     Route::post('print/CRB3', [IAPSPrintingCtrl::class, 'checkRegisterBook3']);
     Route::post('print/CRB4', [IAPSPrintingCtrl::class, 'checkRegisterBook4']);
+    Route::post('print/OC', [IAPSPrintingCtrl::class, 'checkRegisterBook5']);
 
+
+
+
+    // Schedule of Check Disbursement
+    Route::post('print/SCD', [IAPSPrintingCtrl::class, 'chkRelSched']);
+
+    // Cash Flow Report
+    Route::post('print/CFR', [IAPSPrintingCtrl::class, 'cashFlowReport']);
 
 
     // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
@@ -204,6 +213,8 @@ Route::group(
     Route::post('extract/VRB', [IAPSExtractionCtrl::class, 'extractVRB']);
     Route::post('extract/CRB', [IAPSExtractionCtrl::class, 'extractCDR']);
     Route::post('extract/JVRB', [IAPSExtractionCtrl::class, 'extractJVRB']);
+    Route::post('extract/SCD', [IAPSExtractionCtrl::class, 'extractSCD']);
+    Route::post('extract/OC', [IAPSExtractionCtrl::class, 'extractCRB5']);
 
    }
   );
