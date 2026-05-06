@@ -229,8 +229,6 @@
 
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
-
-
         <div style="position:absolute; width:200mm; height:7mm; left:0mm; top:0mm;">
 
             {{-- Header --}}
