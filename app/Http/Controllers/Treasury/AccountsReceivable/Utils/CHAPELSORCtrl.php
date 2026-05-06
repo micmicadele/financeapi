@@ -18,11 +18,13 @@ class CHAPELSORCtrl extends Controller
             [
                 'ornumber' => 'required',
                 'brcode' => 'required',
+                'uniqueID' => 'required',
                 'empid' => 'required',
             ],
             [
                 'ornumber.required' => 'OR Number is required.',
                 'brcode.required' => 'Branch Code is required.',
+                'uniqueID.required' => 'Unique ID is required.',
                 'empid.required' => 'You are not authenticated, please re-login.',
             ]
         );
@@ -46,6 +48,7 @@ class CHAPELSORCtrl extends Controller
                 ->table('tbl_tOrmast')
                 ->where('tbl_tOrmast.Ornumber', $request->ornumber)
                 ->where('tbl_tOrmast.BrCode', $request->brcode)
+                ->where('tbl_tOrmast.Uniqueid', $request->uniqueID)
                 ->orderBy('Uniqueid', 'desc')
                 ->first();
 
@@ -66,6 +69,7 @@ class CHAPELSORCtrl extends Controller
                 ->selectRaw('RTRIM(tbl_tORDetail.AcctCode) as acctcode, RTRIM(tbl_tORDetail.AcctName) as acctname, tbl_tORDetail.Debit as debit, tbl_tORDetail.Credit as credit')
                 ->where('tbl_tORDetail.Ornumber', $request->ornumber)
                 ->where('tbl_tORDetail.BrCode', $request->brcode)
+                ->where('tbl_tORDetai.headuid', $orDetails->Uniqueid)
                 ->get();
 
 
@@ -101,11 +105,13 @@ class CHAPELSORCtrl extends Controller
             [
                 'ornumber' => 'required',
                 'brcode' => 'required',
+                'uniqueID' => 'required',
                 'empid' => 'required',
             ],
             [
                 'ornumber.required' => 'OR Number is required.',
                 'brcode.required' => 'Branch Code is required.',
+                'uniqueID.required' => 'Unique ID is required.',
                 'empid.required' => 'You are not authenticated, please re-login.',
             ]
         );
@@ -143,6 +149,7 @@ class CHAPELSORCtrl extends Controller
                 ->select('Uniqueid', 'Cancelled', 'Posted')
                 ->where('tbl_tOrmast.Ornumber', $request->ornumber)
                 ->where('tbl_tOrmast.BrCode', $request->brcode)
+                ->where('tbl_tOrmast.Uniqueid', $request->uniqueID)
                 ->orderBy('Uniqueid', 'desc')
                 ->first();
 
@@ -165,6 +172,7 @@ class CHAPELSORCtrl extends Controller
                 ->where('tbl_tOrmast.BrCode', $request->brcode)
                 ->where('tbl_tOrmast.Posted', 0)
                 ->where('tbl_tOrmast.Cancelled', 0)
+                ->where('tbl_tOrmast.Uniqueid', $request->uniqueID)
                 ->update(
                     ['Cancelled' => 1]
                 );
@@ -187,8 +195,11 @@ class CHAPELSORCtrl extends Controller
                 ->insert([
                     'status' => 0,
                     'transaction_id' => $request->id,
-                    'notification_type' => 6,
+                    'transaction_type' => 6,
+                    'approve_by' => $request->empid,
+                    'approved_date' => date('Y-m-d'),
                 ]);
+
 
             DB::connection('mortuary')->commit();
             return response()->json(['message' => 'OR cancelled successfully.']);
@@ -207,12 +218,14 @@ class CHAPELSORCtrl extends Controller
                 'Ornumber' => 'required',
                 'BrCode' => 'required',
                 'empid' => 'required',
+                'uniqueID' => 'required',
                 'entries' => 'required|array|min:1',
             ],
             [
                 'Ornumber.required' => 'OR Number is required.',
                 'BrCode.required' => 'Branch Code is required.',
                 'empid.required' => 'You are not authenticated, please re-login.',
+                'uniqueID.required' => 'Unique ID is required.',
                 'entries.required' => 'At least one entry is required for saving.',
             ]
         );
@@ -248,6 +261,7 @@ class CHAPELSORCtrl extends Controller
                 ->table('tbl_tOrmast')
                 ->where('tbl_tOrmast.Ornumber', $request->Ornumber)
                 ->where('tbl_tOrmast.BrCode', $request->BrCode)
+                ->where('tbl_tOrmast.Uniqueid', $request->uniqueID)
                 ->orderBy('UniqueId', 'desc')
                 ->first();
 
@@ -330,6 +344,7 @@ class CHAPELSORCtrl extends Controller
                 ->table('tbl_tOrmast')
                 ->where('tbl_tOrmast.Ornumber', $request->Ornumber)
                 ->where('tbl_tOrmast.BrCode', $request->BrCode)
+                ->where('tbl_tOrmast.Uniqueid', $request->uniqueID)
                 ->where('tbl_tOrmast.Posted', 0)
                 ->where('tbl_tOrmast.Cancelled', 0)
                 ->update([
@@ -363,6 +378,7 @@ class CHAPELSORCtrl extends Controller
                 ->table('tbl_tORDetail')
                 ->where('Ornumber', $request->Ornumber)
                 ->where('BrCode', $request->BrCode)
+                ->where('headuid', $request->uniqueID)
                 ->get();
 
             foreach ($oldEntries as $entry) {
@@ -386,6 +402,7 @@ class CHAPELSORCtrl extends Controller
                 ->table('tbl_tORDetail')
                 ->where('headuid', $orDetails->UniqueId)
                 ->where('Ornumber', $request->Ornumber)
+                ->where('headuid', $request->uniqueID)
                 ->where('BrCode', $request->BrCode)
                 ->delete();
 
@@ -400,7 +417,8 @@ class CHAPELSORCtrl extends Controller
                         'Debit' => $entry['debit'] ?? 0,
                         'Credit' => $entry['credit'] ?? 0,
                         'Orsource' => $orDetails->Orsource,
-                        'trdate' => date('Y-m-d')
+                        'trdate' => date('Y-m-d'),
+                        'headuid' => $request->uniqueID,
                     ]);
             }
 
@@ -423,7 +441,9 @@ class CHAPELSORCtrl extends Controller
                 ->insert([
                     'status' => 0,
                     'transaction_id' => $request->id,
-                    'notification_type' => 5,
+                    'transaction_type' => 5,
+                    'approve_by' => $request->empid,
+                    'approved_date' => date('Y-m-d'),
                 ]);
 
             DB::connection('mortuary')->commit();
