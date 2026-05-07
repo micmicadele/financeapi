@@ -994,4 +994,52 @@ class CashReceiptsJournalHelpers extends Controller
 
         return $principal;
     }
+
+    // -------------------------------------------------------------------------
+    // GPR / devcost lookups – used by CRJPrinting11Ctrl GPC methods
+    // -------------------------------------------------------------------------
+
+    /**
+     * Look up GPR and development cost for a given area by areaid.
+     * When repyear >= 2017 and contyear == repyear, the previous year's rates are used.
+     *
+     * @return array{0: float, 1: float}  [gpr, devcost]
+     */
+    public function getGprDevcostByAreaId(string $brcode, string $areaid, int $contyear, int $repyear): array
+    {
+        $lookupYear = ($repyear >= 2017 && $contyear === $repyear) ? $contyear - 1 : $contyear;
+
+        $row = areaGPR::select('gpr', 'devcost')
+            ->where('brcode', $brcode)
+            ->where('areaid', $areaid)
+            ->where('nyear', $lookupYear)
+            ->first();
+
+        return [
+            round((float) ($row->gpr     ?? 0), 4),
+            round((float) ($row->devcost ?? 0), 2),
+        ];
+    }
+
+    /**
+     * Look up GPR and development cost for a given area by areaname and year.
+     * When repyear >= 2017 and contyear == repyear, yr-1 is used as the lookup year.
+     *
+     * @return array{0: float, 1: float}  [gpr, devcost]
+     */
+    public function getGprDevcostByAreaName(string $brcode, string $areaname, int $yr, int $contyear, int $repyear): array
+    {
+        $lookupYear = ($repyear >= 2017 && $contyear === $repyear) ? $yr - 1 : $yr;
+
+        $row = areaGPR::select('gpr', 'devcost')
+            ->where('brcode', $brcode)
+            ->whereRaw('UPPER(areaname) = ?', [strtoupper($areaname)])
+            ->where('nyear', $lookupYear)
+            ->first();
+
+        return [
+            round((float) ($row->gpr     ?? 0), 4),
+            round((float) ($row->devcost ?? 0), 2),
+        ];
+    }
 }
