@@ -17,6 +17,7 @@ use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\LBCoa;
+use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
@@ -3806,7 +3807,54 @@ class IAPSPrintingCtrl extends Controller
          ['header' => $header, 'body' => $data,'summary'=>$summary,'Amount'=>$getAmounts, 'footer' => $footer]
         )->setPaper('legal', 'landscape');
         return $pdf->stream('dcrprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+  }
 
+  public function jvmPrint(Request $request){
+        $getJV = tJvDvHead::select('jvdate','jvnumber','particulars','bookdate','encoded')
+        ->where('brcode',$request->brcode)
+        ->whereBetween(DB::raw("CAST(jvdate as DATE)"),[$request->dateFrom,$request->dateTo])
+        ->get();
+
+         if (empty($getJV)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data =[];
+        foreach ($getJV as $jvData) {
+           $encoded = explode('-',$jvData->encoded);
+           $empid = intval($encoded[0]);
+            $getDivision = Employee::select('Division')
+            ->where('EmpID',$empid)
+            ->where('Division','!=',"Eternal Gardens - Head Office")
+            ->first();
+            if ($getDivision) {
+                $data[]=[
+                    "JvDate"=>$jvData->jvdate,
+                    "JvNum"=>$jvData->jvnumber,
+                    "Particulars"=>$jvData->particulars,
+                    "BookDate"=>$jvData->bookdate,
+                ];
+            }
+        }
+
+        $branch = LBBranch::select('BusName')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "JOURNAL VOUCHER PREPARED BY BRANCH",
+            'branch_name' => ! $branch ? '' : $branch->BusName,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "JOURNAL VOUCHER PREPARED BY BRANCH";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.JVMPrint',
+         ['header' => $header, 'body' => $data, 'footer' => $footer]
+        )->setPaper('legal', 'portrait');
+        return $pdf->stream('jvmprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
 
   }
 }

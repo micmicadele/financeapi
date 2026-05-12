@@ -12,6 +12,7 @@ use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\LBCoa;
+use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
@@ -2040,6 +2041,39 @@ class IAPSExtractionCtrl extends Controller
         }
 
           if (count($data) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
+
+ public function extractJvm(Request $request){
+    $getJV = tJvDvHead::select('jvdate','jvnumber','particulars','bookdate','encoded')
+        ->where('brcode',$request->brcode)
+        ->whereBetween(DB::raw("CAST(jvdate as DATE)"),[$request->dateFrom,$request->dateTo])
+        ->get();
+
+         if (empty($getJV)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data =[];
+        foreach ($getJV as $jvData) {
+           $encoded = explode('-',$jvData->encoded);
+           $empid = intval($encoded[0]);
+            $getDivision = Employee::select('Division')
+            ->where('EmpID',$empid)
+            ->where('Division','!=',"Eternal Gardens - Head Office")
+            ->first();
+            if ($getDivision) {
+                $data[]=[
+                    "JvDate"=>$jvData->jvdate,
+                    "JvNum"=>$jvData->jvnumber,
+                    "Particulars"=>$jvData->particulars,
+                    "BookDate"=>$jvData->bookdate,
+                ];
+            }
+        }
+        if (count($data) > 0) {
             return response()->json(['message' => 'Record Found', 'Rows' => $data]);
         } else {
             return response()->json(['message' => 'No data found', 'Rows' => []], 400);
