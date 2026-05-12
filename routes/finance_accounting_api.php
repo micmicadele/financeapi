@@ -206,6 +206,11 @@ Route::group(
     // Cash Flow Report
     Route::post('print/CFR', [IAPSPrintingCtrl::class, 'cashFlowReport']);
 
+    // Schedule Advances
+    Route::post('print/SA', [IAPSPrintingCtrl::class, 'printScAdvances']);
+    Route::post('print/advance1', [IAPSPrintingCtrl::class, 'printScAdvances1']);
+    Route::post('print/advance2', [IAPSPrintingCtrl::class, 'printScAdvances2']);
+
 
     // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
     Route::post('extract/PCV', [IAPSExtractionCtrl::class, 'extractPcvReport']);
@@ -215,6 +220,8 @@ Route::group(
     Route::post('extract/JVRB', [IAPSExtractionCtrl::class, 'extractJVRB']);
     Route::post('extract/SCD', [IAPSExtractionCtrl::class, 'extractSCD']);
     Route::post('extract/OC', [IAPSExtractionCtrl::class, 'extractCRB5']);
+    Route::post('extract/SA', [IAPSExtractionCtrl::class, 'extractScAdvances']);
+
 
    }
   );

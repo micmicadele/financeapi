@@ -1912,4 +1912,64 @@ class IAPSExtractionCtrl extends Controller
             return response()->json(['message' => 'No data found', 'Rows' => []], 400);
         }
  }
+
+ public function extractScAdvances(Request $request){
+        $getData = LBCoa::select('acctcode', 'acctname')
+        ->distinct()
+        ->where(function ($query) {
+         $query->whereRaw("LEFT(acctname, 7) = 'ADVANCE'")
+              ->orWhereIn('acctcode', [
+                  '100 500-02',
+                  '100 500-06',
+                  '100 500-07',
+                  '100 500-09'
+              ]);
+        })
+        ->orderBy('acctcode')
+        ->orderBy('acctname')
+        ->get();
+        if (empty($getData)) {
+               return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $final_data = [];
+
+        foreach ($getData as $data) {
+
+            $getDvData = DvBody::selectRaw("tDvHead.*,debit,credit")
+            ->leftjoin('tDvHead', function ($join) {
+                $join->on('tDvBody.brcode', '=', 'tDvHead.brcode')
+                ->on('tDvBody.dvnumber', '=', 'tDvHead.dvnumber');
+            })
+            ->where('tDvBody.acctcode', $data->acctcode)
+            ->whereBetween('tDvHead.dvdate', [$request->dateFrom, $request->dateTo])
+            ->where('tDvHead.brcode', $request->brcode)
+            ->where(function($query){
+                $query->orwhere('cancelled',0)
+                ->orwhere('jvnumber','!=','');
+            })
+            ->orderby('tDvHead.dvnumber')
+            ->get();
+            if (count($getDvData)> 0){
+                foreach ($getDvData as $dvData) {
+
+                    $final_data[] = [
+                        'acctname'=>$data->acctname,
+                        'acctcode'=>$data->acctcode,
+                        'dvnumber' => $dvData->dvnumber,
+                        'dvdate'   => $dvData->dvdate,
+                        'particulars' => $dvData->payee,
+                        'debit'    => $dvData->debit,
+                        'credit'   => $dvData->credit,
+                    ];
+                }
+            }
+        }
+
+        if (count($final_data) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $final_data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
+
 }
