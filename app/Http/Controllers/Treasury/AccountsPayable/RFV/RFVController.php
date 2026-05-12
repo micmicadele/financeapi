@@ -47,7 +47,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -573,6 +573,7 @@ class RFVController extends Controller
                 $request->chknumber,
                 $request->rfvnum
             );
+
             $this->updateCheckBook($request->brcode, $request->bankname, $request->chknumber);
 
             $rfvHead = (array) [
