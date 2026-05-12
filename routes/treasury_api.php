@@ -153,7 +153,6 @@ Route::group(["prefix" => "al"], function () {
 });
 
 
-// TODO:
 Route::group(
     ['prefix' => '/debit-credit-memo'],
     function () {
@@ -181,6 +180,7 @@ Route::group(
         Route::get('/print-ledger/id-{dmcm_no}/particular-{particular}/empname-{empname}', [MemoEntryCtrl::class, 'printLedger']);
     }
 );
+
 Route::group(
     ['prefix' => 'notification'],
     function () {
