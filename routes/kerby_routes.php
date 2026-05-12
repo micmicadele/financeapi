@@ -40,7 +40,7 @@ Route::group(
 
                         // IF BRANCH ARE (002) BINAN, (004) BATANGAS, (011) BAESA
                         Route::post('/crjprint11', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
-                        Route::get('crjprint1_expand/{company_code}/{brcode}/{start_period}/{end_period}', [CRJPrintingExpandCtrl::class, 'CRJPrintingExpand']);
+                        Route::post('crjprint1_expand', [CRJPrintingExpandCtrl::class, 'CRJPrintingExpand']);
                         // ELSE
                         Route::post('/crjprint1', [CRJprinting1Ctrl::class, 'CRJPrinting1']); //crjprint1
                         Route::post('/crjprint2', [CRJPrinting2Ctrl::class, 'CRJPrinting2']); //crjprint

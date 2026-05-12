@@ -1042,4 +1042,17 @@ class CashReceiptsJournalHelpers extends Controller
             round((float) ($row->devcost ?? 0), 2),
         ];
     }
+
+    // Format a numeric value with number_format or return '-' when zero.
+    public function formatOrDash(float $value, int $decimals = 2): string
+    {
+        return $value != 0 ? number_format($value, $decimals) : '-';
+    }
+
+    // Parse a formatted amount string ("1,234.56" or "-") back to float.
+    public function parseFormattedAmount(string $value): float
+    {
+        if ($value === '-') return 0.0;
+        return round(floatval(str_replace(',', '', $value)), 2);
+    }
 }
