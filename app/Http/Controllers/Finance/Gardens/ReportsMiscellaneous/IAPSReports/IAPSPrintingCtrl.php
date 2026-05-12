@@ -3685,4 +3685,128 @@ class IAPSPrintingCtrl extends Controller
         )->setPaper('legal', 'portrait');
         return $pdf->stream('advances' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
   }
+  public function printDcr(Request $request)
+  {
+        $getOrMast = DB::connection('HO_IARS')
+                    ->table('tOrMast')
+                    ->where('brcode',$request->brcode)
+                    ->whereBetween('OrDate',[$request->dateFrom,$request->dateTo])
+                    ->orderby('brcode')
+                    ->orderby('OrNumber')
+                    ->get();
+
+
+        if (empty($getOrMast)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data = [];
+        $summary =[];
+
+        foreach ($getOrMast as $orData) {
+            $Cancelled = $orData->Cancelled;
+            $lcPayee   = $Cancelled == 1 ? 'C A N C E L L E D' : "";
+
+            $final_data['AcctCode'] = [];
+            $final_data['cCredit']  = [];
+            $final_data['cDebit']   = [];
+            $final_data['nCredit'] =0;
+            $final_data['nDebit']  = 0;
+
+            $final_data['Date'] = $orData->OrDate;
+            $final_data['ContractNumber'] = "";
+            $final_data['Buyer']  = $lcPayee;
+            $final_data['ORNum'] = trim($orData->OrNumber);
+            $final_data['CheckNum'] = trim($orData->CheckNumber);
+            $final_data['Cash'] = 0;
+            $final_data['Full'] = 0;
+            $final_data['Install'] = 0;
+            $final_data['Downp'] = 0;
+            $final_data['Evat'] = 0;
+
+            if ($Cancelled == 0) {
+                $getOrBody = DB::connection('HO_IARS')
+                    ->table('tOrDetail')
+                    ->where('OrNumber',$orData->OrNumber)
+                    ->orderby('GLCode')
+                    ->get();
+                    $final_data['ContractNumber'] = trim($orData->RefNumber);
+                    $final_data['Buyer']  = trim($orData->RecFromName);
+                    $final_data['CheckNum']  = trim($orData->CheckNumber);
+
+                    if (count($getOrBody) > 0) {
+                        if ($orData->VAT == '0.12') {
+                            $final_data['Evat'] = $orData->Credit * 12 / 112;
+                        }
+
+                       foreach ($getOrBody as $orBodyData) {
+                            $subcode1 = trim(substr($orBodyData->GLCode, 0, 10));
+                            $subcode2 = trim(substr($orBodyData->GLCode, 0, 7));
+                            if ($subcode1 == "100 100-02") {
+                                $final_data['Cash'] += $orBodyData->Debit - $orBodyData->Credit;
+                            }elseif ($subcode2 == "400 100" || $subcode2 == "100 200") {
+                                $final_data['Install'] += $orBodyData->Credit - $orBodyData->Debit;
+                            }else{
+                            array_push($final_data['AcctCode'], $orBodyData->GLCode);
+                            array_push($final_data['cCredit'], $orBodyData->Credit);
+                            array_push($final_data['cDebit'], $orBodyData->Debit);
+                            $final_data['nCredit'] += $orBodyData->Credit;
+                            $final_data['nDebit']  += $orBodyData->Debit;
+                            }
+                       }
+
+
+                    }
+            }
+            array_push($data,$final_data);
+        }
+
+        $getSummary  =  DB::connection('HO_IARS')
+                    ->table('tOrMast')
+                    ->selectRaw("SUM(debit) as debit,SUM(credit) as credit,RTRIM(tOrDetail.glcode) as glcode,RTRIM(tOrDetail.glname) as glname")
+                    ->leftJoin('tOrDetail','tOrMast.OrNumber','=','tOrDetail.OrNumber')
+                    ->where('tOrMast.brcode',$request->brcode)
+                    ->whereBetween('tOrMast.OrDate',[$request->dateFrom,$request->dateTo])
+                    ->where('tOrMast.Cancelled','!=',1)
+                    ->groupby('glcode')
+                    ->groupby('glname')
+                    ->get();
+
+                   foreach ($getSummary as $sumData) {
+                        $summary[]=[
+                            "GLCode"=>$sumData->glcode,
+                            "GLName"=>$sumData->glname,
+                            "Debit"=>$sumData->debit,
+                            "Credit"=>$sumData->credit,
+                        ];
+                   }
+        $getAmounts = DB::connection('HO_IARS')
+                    ->table('tOrMast')
+                    ->selectRaw("SUM(Amount) as Amount,SUM(ChkAmount) as ChkAmount")
+                    ->whereBetween('OrDate',[$request->dateFrom,$request->dateTo])
+                    ->where('brcode',$request->brcode)
+                    ->where('Cancelled','!=',1)
+                    ->first();
+
+        $branch = LBBranch::select('BusName')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "WEEKLY COLLECTION REPORT - HEAD OFFICE TREASURY",
+            'branch_name' => ! $branch ? '' : $branch->BusName,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "DAILY COLLECTION REPORT";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.DailyCollectionReport',
+         ['header' => $header, 'body' => $data,'summary'=>$summary,'Amount'=>$getAmounts, 'footer' => $footer]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream('dcrprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+
+
+  }
 }

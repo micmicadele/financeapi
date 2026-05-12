@@ -1972,4 +1972,78 @@ class IAPSExtractionCtrl extends Controller
         }
  }
 
+ public function extractDcr(Request $request){
+      $getOrMast = DB::connection('HO_IARS')
+                    ->table('tOrMast')
+                    ->where('brcode',$request->brcode)
+                    ->whereBetween('OrDate',[$request->dateFrom,$request->dateTo])
+                    ->orderby('brcode')
+                    ->orderby('OrNumber')
+                    ->get();
+
+
+        if (empty($getOrMast)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data = [];
+        foreach ($getOrMast as $orData) {
+            $Cancelled = $orData->Cancelled;
+            $lcPayee   = $Cancelled == 1 ? 'C A N C E L L E D' : "";
+
+            $final_data['AcctCode'] = "";
+            $final_data['cCredit']  = "";
+            $final_data['cDebit']   = "";
+            $final_data['Date'] = $orData->OrDate;
+            $final_data['ContractNumber'] = "";
+            $final_data['Buyer']  = $lcPayee;
+            $final_data['ORNum'] = trim($orData->OrNumber);
+            $final_data['CheckNum'] = trim($orData->CheckNumber);
+            $final_data['Cash'] = 0;
+            $final_data['Full'] = 0;
+            $final_data['Install'] = 0;
+            $final_data['Downp'] = 0;
+            $final_data['Evat'] = 0;
+
+            if ($Cancelled == 0) {
+                $getOrBody = DB::connection('HO_IARS')
+                    ->table('tOrDetail')
+                    ->where('OrNumber',$orData->OrNumber)
+                    ->orderby('GLCode')
+                    ->get();
+                    $final_data['ContractNumber'] = trim($orData->RefNumber);
+                    $final_data['Buyer']  = trim($orData->RecFromName);
+                    $final_data['CheckNum']  = trim($orData->CheckNumber);
+
+                    if (count($getOrBody) > 0) {
+                        if ($orData->VAT == '0.12') {
+                            $final_data['Evat'] = $orData->Credit * 12 / 112;
+                        }
+
+                       foreach ($getOrBody as $orBodyData) {
+                            $subcode1 = trim(substr($orBodyData->GLCode, 0, 10));
+                            $subcode2 = trim(substr($orBodyData->GLCode, 0, 7));
+                            if ($subcode1 == "100 100-02") {
+                                $final_data['Cash'] += $orBodyData->Debit - $orBodyData->Credit;
+                            }elseif ($subcode2 == "400 100" || $subcode2 == "100 200") {
+                                $final_data['Install'] += $orBodyData->Credit - $orBodyData->Debit;
+                            }else{
+                            $final_data['AcctCode'] .= $orBodyData->GLCode . "<br>";
+                            $final_data['cCredit']  .= number_format($orBodyData->Credit, 2) . "<br>";
+                            $final_data['cDebit']   .= number_format($orBodyData->Debit, 2) . "<br>";
+                            }
+                       }
+
+
+                    }
+            }
+            array_push($data,$final_data);
+        }
+
+          if (count($data) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
+
 }
