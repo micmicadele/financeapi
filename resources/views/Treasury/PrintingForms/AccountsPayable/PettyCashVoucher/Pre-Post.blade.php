@@ -98,7 +98,7 @@
                     @if (count($data->details) > 0)
                         @php $row_count++; @endphp
 
-                        @if ($row_count > 0 && $row_count % 28 === 0)
+                        @if ($row_count > 0 && $row_count % 30 === 0)
                             {{-- </table> --}}
 
                             <div style="page-break-after: always;"></div>
@@ -151,7 +151,7 @@
                     @else
                         @php $row_count++; @endphp
 
-                        @if ($row_count > 0 && $row_count % 28 === 0)
+                        @if ($row_count > 0 && $row_count % 30 === 0)
                             {{-- </table> --}}
 
                             <div style="page-break-after: always;"></div>
