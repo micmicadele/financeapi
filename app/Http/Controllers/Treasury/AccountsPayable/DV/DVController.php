@@ -24,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use App\Http\Controllers\UsersController;
+use DateTime;
 
 class DVController extends Controller
 {
@@ -585,6 +586,19 @@ class DVController extends Controller
 
         $head->dvdate = date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $head->dvdate)));
         $head->duedate = date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $head->duedate)));
+
+        // current date reference
+        $current = new DateTime();
+        $dvDate = new DateTime($head->dvdate);
+
+        // check if DV date is in a past month (strictly earlier month/year)
+        $isLocked = ($dvDate->format('Y-m') < $current->format('Y-m'));
+
+        if ($isLocked) {
+            return response()->json([
+                'message' => 'Editing is no longer allowed for DV records from previous months.'
+            ], 422);
+        }
 
         $head['entries'] = DVBody::where('dvnumber', '=', $request->dvnumber)
             ->where('brcode', '=', $request->brcode)
