@@ -210,6 +210,8 @@ Route::group(
     // JV Monitoring
     Route::post('print/JVM', [IAPSPrintingCtrl::class, 'jvmPrint']);
 
+     // DV Monitoring
+    Route::post('print/DVM', [IAPSPrintingCtrl::class, 'dvmPrint']);
 
     // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
     Route::post('extract/PCV', [IAPSExtractionCtrl::class, 'extractPcvReport']);
@@ -222,6 +224,8 @@ Route::group(
     Route::post('extract/SA', [IAPSExtractionCtrl::class, 'extractScAdvances']);
     Route::post('extract/DCR', [IAPSExtractionCtrl::class, 'extractDcr']);
     Route::post('extract/JVM', [IAPSExtractionCtrl::class, 'extractJvm']);
+    Route::post('extract/DVM', [IAPSExtractionCtrl::class, 'extractDvm']);
+
 
 
 

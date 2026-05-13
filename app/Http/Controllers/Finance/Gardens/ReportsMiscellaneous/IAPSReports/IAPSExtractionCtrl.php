@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports;
 use App\Http\Controllers\Controller;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVBodyDetail;
+use App\Models\Finance\DVHead;
 use App\Models\Finance\Gardens\AccountsPayable\CancelledCheck;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Finance\JVDvAr;
@@ -2080,4 +2081,49 @@ class IAPSExtractionCtrl extends Controller
         }
  }
 
+ public function extractDvm(Request $request){
+    $getDvHead = DVHead::select('dvnumber','dvdate','particulars','encoded','edited')
+        ->where('brcode',$request->brcode)
+        ->whereBetween('dvdate',[$request->dateFrom,$request->dateTo])
+        ->orderby('dvdate')
+        ->get();
+
+        if (empty($getDvHead)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data = [];
+        foreach ($getDvHead as $dvData) {
+            $arrEncoded = explode('-',$dvData->encoded);
+            $arrEdited = explode('-',$dvData->edited);
+
+            $edited =intval($arrEdited[0]);
+            $encoded =intval($arrEncoded[0]);
+
+            $getEmp = Employee::selectRaw("RTRIM(Fname) + ' ' + LEFT(Mname,1) + ' '+ RTRIM(Lname) + ' ' + COALESCE(RTRIM(Suffix),'') as cname")
+            ->where('EmpID',$encoded)
+            ->where('Division','!=','Eternal Gardens - Head Office')
+            ->first();
+
+            if ($getEmp) {
+                $getEdited = Employee::selectRaw("RTRIM(Fname) + ' ' + LEFT(Mname,1) + ' '+ RTRIM(Lname) + ' ' + COALESCE(RTRIM(Suffix),'') as cname")
+                ->where('EmpID',$edited)
+                ->where('Division','=','Eternal Gardens - Head Office')
+                ->first();
+                if ($getEdited) {
+                    $data[]=[
+                        "DvDate"=>$dvData->dvdate,
+                        "DvNum"=>$dvData->dvnumber,
+                        "Particulars"=>$dvData->particulars,
+                        "Encoded"=>$getEmp->cname,
+                        "Edited"=>$getEdited->cname,
+                    ];
+                }
+            }
+        }
+          if (count($data) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
 }

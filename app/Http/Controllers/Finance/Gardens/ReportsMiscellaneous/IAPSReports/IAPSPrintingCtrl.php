@@ -3857,4 +3857,65 @@ class IAPSPrintingCtrl extends Controller
         return $pdf->stream('jvmprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
 
   }
+
+  public function dvmPrint(Request $request){
+        $getDvHead = DVHead::select('dvnumber','dvdate','particulars','encoded','edited')
+        ->where('brcode',$request->brcode)
+        ->whereBetween('dvdate',[$request->dateFrom,$request->dateTo])
+        ->orderby('dvdate')
+        ->get();
+
+        if (empty($getDvHead)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data = [];
+        foreach ($getDvHead as $dvData) {
+            $arrEncoded = explode('-',$dvData->encoded);
+            $arrEdited = explode('-',$dvData->edited);
+
+            $edited =intval($arrEdited[0]);
+            $encoded =intval($arrEncoded[0]);
+
+            $getEmp = Employee::selectRaw("RTRIM(Fname) + ' ' + LEFT(Mname,1) + ' '+ RTRIM(Lname) + ' ' + COALESCE(RTRIM(Suffix),'') as cname")
+            ->where('EmpID',$encoded)
+            ->where('Division','!=','Eternal Gardens - Head Office')
+            ->first();
+
+            if ($getEmp) {
+                $getEdited = Employee::selectRaw("RTRIM(Fname) + ' ' + LEFT(Mname,1) + ' '+ RTRIM(Lname) + ' ' + COALESCE(RTRIM(Suffix),'') as cname")
+                ->where('EmpID',$edited)
+                ->where('Division','=','Eternal Gardens - Head Office')
+                ->first();
+                if ($getEdited) {
+                    $data[]=[
+                        "DvDate"=>$dvData->dvdate,
+                        "DvNum"=>$dvData->dvnumber,
+                        "Particulars"=>$dvData->particulars,
+                        "Encoded"=>$getEmp->cname,
+                        "Edited"=>$getEdited->cname,
+                    ];
+                }
+            }
+        }
+
+        $branch = LBBranch::select('BrLoc')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "DISBURSEMENT VOUCHER PREPARED BY BRANCH",
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "DISBURSEMENT VOUCHER MONITORING";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.DVMPrint',
+         ['header' => $header, 'body' => $data, 'footer' => $footer]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream('dvmprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+  }
 }
