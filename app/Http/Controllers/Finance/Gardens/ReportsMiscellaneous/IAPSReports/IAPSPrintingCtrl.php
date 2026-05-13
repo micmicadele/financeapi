@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports;
 
 use App\Http\Controllers\Controller;
+use App\Models\Finance\CRJSundries;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVBodyDetail;
 use App\Models\Finance\DvCheck;
@@ -10,12 +11,14 @@ use App\Models\Finance\Gardens\AccountsPayable\CancelledCheck;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Finance\Gardens\AccountsPayable\TagCheck;
+use App\Models\Finance\InvoiceEntry;
 use App\Models\Finance\JVDvAr;
 use App\Models\Finance\JvDvGpc;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\LBCoa;
+use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
@@ -3203,6 +3206,8 @@ class IAPSPrintingCtrl extends Controller
 
  public function cashFlowReport(Request $request){
 
+      set_time_limit(0);
+       ini_set('memory_limit', '10G');
         $looping  = new ForLooping();
         $getBrLoc   = LBBranch::select('company')
         ->where('brcode', $request->brcode)
@@ -3222,23 +3227,729 @@ class IAPSPrintingCtrl extends Controller
              $withholding = "200 400-04";
         }
 
-        $banks = array();
+        $header = array();
 
         foreach ($dvnums['accountnumbers'] as $actData) {
             $getAcctCode = CheckBook::select('acctcode')
             ->where('bankname', $actData['bank'])
             ->where('acctnum', $actData['accountnumber'])
             ->first();
-        if ($getAcctCode) {
-            $banks[] =[
+            if ($getAcctCode) {
+                $header[] =[
+                "type"=>"bank",
                 "acctcode"=>$getAcctCode->acctcode,
                 "acctname"=>$actData['bank'],
-            ];
-        }
+                ];
+            }
         }
 
         foreach ($dvnums['dvnumbers'] as $dvData) {
+            $getDvBody = DVHead::select('tDvBody.acctcode','tDvBody.acctname')
+            ->leftjoin('tDvBody', function ($join) {
+                $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+            })
+            ->where('tDvHead.brcode',$request->brcode)
+            ->where('tDvHead.dvnumber',$dvData->dvnumber)
+            ->get();
 
+             if (!empty($getDvBody)) {
+                foreach ($getDvBody as $bodyData) {
+
+                    if ($bodyData->acctcode != $vp_code && $bodyData->acctcode != $nothinclude) {
+                        if (!in_array($bodyData->acctcode, array_column($header, 'acctcode'))) {
+                        $header[] =[
+                            "type"=>'coa',
+                            "acctcode"=>$bodyData->acctcode,
+                            "acctname"=>$bodyData->acctname,
+                        ];
+
+                        }
+                    }
+
+                }
+             }
+
+             $getJvbody = DVHead::select('tJvDvBody.acctcode','tJvDvBody.acctname')
+            ->leftjoin('tJvDvBody', function ($join) {
+                $join->on('tDvHead.brcode', '=', 'tJvDvBody.brcode')
+                ->on('tDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+            })
+            ->where('tDvHead.brcode',$request->brcode)
+            ->where('tDvHead.jvnumber',$dvData->dvnumber)
+            ->get();
+
+             if (!empty($getDvBody)) {
+                foreach ($getJvbody as $jvBody) {
+                    if ($jvBody->acctcode != $vp_code && $jvBody->acctcode != $nothinclude) {
+                        if (!in_array($jvBody->acctcode, array_column($header, 'acctcode'))) {
+                        $header[] =[
+                            "type"=>'coa',
+                            "acctcode"=>$jvBody->acctcode,
+                            "acctname"=>$jvBody->acctname,
+                        ];
+
+                        }
+                    }
+
+                }
+             }
         }
+
+        if (!empty($dvnums['dvheads'])) {
+            foreach ($dvnums['dvheads'] as $dvHead) {
+                $getDvBody = DVHead::select('tDvBody.acctcode','tDvBody.acctname')
+                ->leftjoin('tDvBody', function ($join) {
+                    $join->on('tDvHead.brcode', '=', 'tDvBody.brcode
+                    ')
+                    ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+                })
+                ->where('tDvHead.brcode',$request->brcode)
+                ->where('tDvHead.dvnumber',$dvHead->dvnumber)
+                ->get();
+
+                if (!empty($getDvBody)) {
+                    foreach ($getDvBody as $bodyData) {
+                        if ($bodyData->acctcode != $vp_code && $bodyData->acctcode != $nothinclude) {
+                            if (!in_array($jvBody->acctcode, array_column($header, 'acctcode'))) {
+                                $header[] =[
+                                    "type"=>'ca',
+                                    "acctcode"=>$bodyData->acctcode,
+                                    "acctname"=>$bodyData->acctname,
+                                ];
+                            }
+                        }
+                    }
+                }
+
+                $getJvBody = DVHead::select('tJvDvBody.acctcode','tJvDvBody.acctname')
+                ->leftjoin('tJvDvBody', function ($join) {
+                    $join->on('tDvHead.brcode', '=', 'tJvDvBody.brcode')
+                    ->on('tDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+                })
+                ->where('tDvHead.brcode',$request->brcode)
+                ->where('tDvHead.jvnumber',$dvHead->dvnumber)
+                ->get();
+
+                if (!empty($getJvBody)) {
+                    foreach ($getJvBody as $jvBody) {
+                        if ($jvBody->acctcode != $vp_code && $jvBody->acctcode != $nothinclude) {
+                            if (!in_array($jvBody->acctcode, array_column($header, 'acctcode'))) {
+                                $header[] =[
+                                    "type"=>'coa',
+                                    "acctcode"=>$jvBody->acctcode,
+                                    "acctname"=>$jvBody->acctname,
+                                ];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        $final_data = array();
+        $data = array();
+        for ($ix=0; $ix <= 13 ; $ix++) {
+            $srcac = "";
+            $lenme = "";
+            if ($ix >= 1 && $ix <=12) {
+                $srcac = $ix . "00";
+                if($ix >= 1 && $ix <= 9){
+                    $lenme = 2;
+                }else{
+                    $lenme = 3;
+                }
+                for ($iy=0; $iy <= 9; $iy++) {
+                   $tmpac = substr($srcac, 0, $lenme) . $iy." ";
+                   $lentmp = strlen($tmpac);
+                    foreach ($header as $headData) {
+                        $ac = substr(trim($headData['acctcode']), 0, $lentmp);
+                        if ($ac == $tmpac) {
+                            $accts["MAIN ACCOUNT ".substr($srcac, 0, $lenme). "X XXX"][] = $headData;
+                        }
+                     }
+                     if (count($accts)>0) {
+                         $final_data['AcctCode'] = [];
+                         $final_data['cCredit']  = [];
+                         $final_data['cDebit']   = [];
+                         $final_data['nDebit']   = 0;
+                         $final_data['nCredit']  = 0;
+                         $final_data['DvNumber'] = "";
+                         $final_data['DvDate']="";
+                         $final_data['AcctName'] = "";
+                        foreach($accts as $act){
+                             foreach ($act as $actData) {
+                                if ($actData['type'] == 'bank') {
+
+                                $getDvNumbers = DvCheckData::select(DB::raw('DISTINCT dvnumber'))
+                                ->where('brcode', $request->brcode)
+                                ->where('bank', $actData['acctname'])
+                                ->where(function ($query) use ($request) {
+                                        $query->orwhere('checkstatus','!=', 4)
+                                        ->orWhere(function ($query) use ($request) {
+                                            $query->where('cancelledfrom', 'JV')
+                                            ->where('cancelledon', '<=', $request->dateTo);
+                                        });
+                                    })
+                                ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
+                                ->get();
+                                    if (count($getDvNumbers)> 0) {
+                                        foreach($getDvNumbers as $dvnum){
+                                           $getDvDate = DvHead::select('dvdate')
+                                            ->where('brcode', $request->brcode)
+                                            ->where('dvnumber', $dvnum->dvnumber)
+                                            ->first();
+                                            $final_data['DvDate'] = $getDvDate ? $getDvDate->dvdate : "";
+                                            $countDvNumb = DvCheckData::selectRaw("COUNT(dvnumber) as ctr")
+                                            ->where('brcode', $request->brcode)
+                                            ->where('dvnumber', $dvnum->dvnumber)
+                                            ->where('bank', $actData['acctname'])
+                                            ->where('checkstatus', '<',4)
+                                            ->first();
+
+                                            if ($countDvNumb->ctr > 1) {
+                                                $sumCheckAmount = DvCheckData::selectRaw("SUM(checkamount) as total")
+                                                ->where('brcode', $request->brcode)
+                                                ->where('checkstatus', '<',4)
+                                                ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
+                                                ->where('dvnumber', $dvnum->dvnumber)
+                                                ->where('bank', $actData['acctname'])
+                                                ->first();
+                                            }else{
+                                                $sumCheckAmount = DvCheckData::selectRaw("checkamount as total")
+                                                ->where(function ($query) use ($request) {
+                                                    $query->orwhere('checkstatus','!=', 4)
+                                                          ->orWhere(function ($query) use ($request) {
+                                                                $query->where('cancelledfrom', 'JV')
+                                                                ->where('cancelledon', '<=', $request->dateTo);
+                                                        });
+                                                    })
+                                                ->where('bank',$actData['acctname'])
+                                                ->orderby('checkdate')
+                                                ->first();
+                                            }
+                                            if ($sumCheckAmount) {
+                                            $final_data['DvNumber'] = $dvnum->dvnumber;
+                                            $final_data['AcctCode'] = $actData['acctcode'];
+                                            $final_data['AcctName'] = $actData['acctname'];
+                                            $final_data['Credit'] = $sumCheckAmount->total;
+                                            $final_data['Debit'] = 0;
+                                            }
+                                        }
+                                    }
+
+                                }
+                            }
+                        }
+                     }
+                }
+            }
+        }
+        return;
+  }
+
+  public function printScAdvances(Request $request){
+        $getData = LBCoa::select('acctcode', 'acctname')
+        ->distinct()
+        ->where(function ($query) {
+        $query->whereRaw("LEFT(acctname, 7) = 'ADVANCE'")
+              ->orWhereIn('acctcode', [
+                  '100 500-02',
+                  '100 500-06',
+                  '100 500-07',
+                  '100 500-09'
+              ]);
+        })
+        ->orderBy('acctcode')
+        ->orderBy('acctname')
+        ->get();
+        if (empty($getData)) {
+               return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $final_data = [];
+        $summary =[];
+        foreach ($getData as $data) {
+            $totalDr = 0;
+            $totalCr = 0;
+            $getDvData = DvBody::selectRaw("tDvHead.*,debit,credit")
+            ->leftjoin('tDvHead', function ($join) {
+                $join->on('tDvBody.brcode', '=', 'tDvHead.brcode')
+                ->on('tDvBody.dvnumber', '=', 'tDvHead.dvnumber');
+            })
+            ->where('tDvBody.acctcode', $data->acctcode)
+            ->whereBetween('tDvHead.dvdate', [$request->dateFrom, $request->dateTo])
+            ->where('tDvHead.brcode', $request->brcode)
+            ->where(function($query){
+                $query->orwhere('cancelled',0)
+                ->orwhere('jvnumber','!=','');
+            })
+            ->orderby('tDvHead.dvnumber')
+            ->get();
+            if (count($getDvData)> 0){
+                foreach ($getDvData as $dvData) {
+                    $totalDr += $dvData->debit;
+                    $totalCr += $dvData->credit;
+                    $final_data[$data->acctname." ". "[".$data->acctcode."]"][] = [
+                        'dvnumber' => $dvData->dvnumber,
+                        'dvdate'   => $dvData->dvdate,
+                        'particulars' => $dvData->payee,
+                        'debit'    => $dvData->debit,
+                        'credit'   => $dvData->credit,
+                    ];
+                    $summary[$data->acctcode]=[
+                        'acctcode' => $data->acctcode,
+                        'particulars' => $dvData->payee,
+                        'debit'    =>  $totalDr,
+                        'credit'   => $totalCr,
+                    ];
+                }
+            }
+        }
+
+        $branch = LBBranch::select('BrLoc','Add1')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "SCHEDULE OF ADVANCES FROM/TO DISBURSEMENT VOUCHER",
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
+            'branch_address'=> ! $branch ? '' : $branch->Add1,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "SCHEDULE OF ADVANCES";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.ScAdvances',
+         ['header' => $header, 'body' => $final_data,'summary'=>$summary, 'footer' => $footer]
+        )->setPaper('legal', 'portrait');
+        return $pdf->stream('advances' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+  }
+
+  public function printScAdvances1(Request $request){
+      $getData = LBCoa::select('acctcode', 'acctname')
+        ->distinct()
+        ->where(function ($query) {
+        $query->whereRaw("LEFT(acctname, 7) = 'ADVANCE'")
+              ->orWhereIn('acctcode', [
+                  '100 500-02',
+                  '100 500-07',
+                  '100 500-09'
+              ]);
+        })
+        ->orderBy('acctcode')
+        ->orderBy('acctname')
+        ->get();
+        if (empty($getData)) {
+               return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $final_data = [];
+        $summary =[];
+        foreach ($getData as $data) {
+            $totalDr = 0;
+            $totalCr = 0;
+            $getJvData = tJvDvBody::selectRaw("tJvDvHead.*,debit,credit")
+            ->leftjoin('tJvDvHead', function ($join) {
+                $join->on('tJvDvBody.brcode', '=', 'tJvDvHead.brcode')
+                ->on('tJvDvBody.jvnumber', '=', 'tJvDvHead.jvnumber');
+            })
+            ->where('tJvDvBody.acctcode', $data->acctcode)
+            ->where('tJvDvHead.brcode', $request->brcode)
+            ->whereBetween('tJvDvHead.bookdate', [$request->dateFrom, $request->dateTo])
+            ->where('cancelled',0)
+            ->where('temporaryjv',0)
+            ->orderby('tJvDvHead.jvnumber')
+            ->get();
+            if (count($getJvData)> 0){
+                foreach ($getJvData as $jvData) {
+                    $totalDr += $jvData->debit;
+                    $totalCr += $jvData->credit;
+                    $final_data[$data->acctname." ". "[".$data->acctcode."]"][] = [
+                        'jvnumber' => $jvData->jvnumber,
+                        'jvdate'   => $jvData->jvdate,
+                        'particulars' => $jvData->particulars,
+                        'debit'    => $jvData->debit,
+                        'credit'   => $jvData->credit,
+                    ];
+                    $summary[$data->acctcode]=[
+                        'acctcode' => $data->acctcode,
+                        'particulars' => $jvData->particulars,
+                        'debit'    =>  $totalDr,
+                        'credit'   => $totalCr,
+                    ];
+                }
+            }
+        }
+
+        $branch = LBBranch::select('BrLoc','Add1')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "SCHEDULE OF ADVANCES FROM/TO JOURNAL VOUCHER",
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
+            'branch_address'=> ! $branch ? '' : $branch->Add1,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "SCHEDULE OF ADVANCES";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.ScAdvances1',
+         ['header' => $header, 'body' => $final_data,'summary'=>$summary, 'footer' => $footer]
+        )->setPaper('legal', 'portrait');
+        return $pdf->stream('advances' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+  }
+
+  public function printScAdvances2(Request $request){
+         $getData = LBCoa::select('acctcode', 'acctname')
+        ->distinct()
+        ->where(function ($query) {
+        $query->whereRaw("LEFT(acctname, 7) = 'ADVANCE'")
+              ->orWhereRaw("LEFT(acctname, 7) = '100 900'")
+              ->orWhereRaw("LEFT(acctname, 8) = '100 1000'")
+              ->orWhereRaw("LEFT(acctname, 8) = '200 1000'")
+              ->orWhereRaw("LEFT(acctname, 8) = '200 1100'")
+              ->orWhereIn('acctcode', [
+                  '100 300',
+                  '100 500',
+                  '100 500-04',
+                  '100 500-05',
+                  '100 500-06',
+                  '100 500-07',
+                  '100 500-09',
+                  '200 1300'
+              ]);
+        })
+        ->orderBy('acctcode')
+        ->orderBy('acctname')
+        ->get();
+         if (empty($getData)) {
+               return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $final_data = [];
+        $summary =[];
+         foreach ($getData as $data) {
+            $totalDr = 0;
+            $totalCr = 0;
+            $getOrData = CRJSundries::selectRaw("fin_tbl_crjhead.*,debit,credit")
+            ->leftjoin('fin_tbl_crjhead', function ($join) {
+                $join->on('fin_tbl_crjsundries.brcode', '=', 'fin_tbl_crjhead.brcode')
+                ->on('fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid');
+            })
+            ->where('fin_tbl_crjsundries.acctcode', $data->acctcode)
+            ->where('fin_tbl_crjhead.brcode', $request->brcode)
+            ->whereBetween('ordate', [$request->dateFrom, $request->dateTo])
+            ->orderby('fin_tbl_crjhead.uid')
+            ->get();
+            if (count($getOrData)> 0){
+                foreach ($getOrData as $orData) {
+                    $totalDr += $orData->debit;
+                    $totalCr += $orData->credit;
+                    $final_data[$data->acctname." ". "[".$data->acctcode."]"][] = [
+                        'ornumber' => $orData->ornumber,
+                        'ordate'   => $orData->ordate,
+                        'particulars' => "CN#".$orData->contractnumber,
+                        'debit'    => $orData->debit,
+                        'credit'   => $orData->credit,
+                    ];
+                    $summary[$data->acctcode]=[
+                        'acctcode' => $data->acctcode,
+                        'particulars' => $orData->contractnumber,
+                        'debit'    =>  $totalDr,
+                        'credit'   => $totalCr,
+                    ];
+                }
+            }
+        }
+        $branch = LBBranch::select('BrLoc','Add1')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "SCHEDULE OF ADVANCES FROM/TO CASH RECEIPTS JOURNAL",
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
+            'branch_address'=> ! $branch ? '' : $branch->Add1,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "SCHEDULE OF ADVANCES";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.ScAdvances2',
+         ['header' => $header, 'body' => $final_data,'summary'=>$summary, 'footer' => $footer]
+        )->setPaper('legal', 'portrait');
+        return $pdf->stream('advances' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+  }
+  public function printDcr(Request $request)
+  {
+        $getOrMast = DB::connection('HO_IARS')
+                    ->table('tOrMast')
+                    ->where('brcode',$request->brcode)
+                    ->whereBetween('OrDate',[$request->dateFrom,$request->dateTo])
+                    ->orderby('brcode')
+                    ->orderby('OrNumber')
+                    ->get();
+
+
+        if (empty($getOrMast)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data = [];
+        $summary =[];
+
+        foreach ($getOrMast as $orData) {
+            $Cancelled = $orData->Cancelled;
+            $lcPayee   = $Cancelled == 1 ? 'C A N C E L L E D' : "";
+
+            $final_data['AcctCode'] = [];
+            $final_data['cCredit']  = [];
+            $final_data['cDebit']   = [];
+            $final_data['nCredit'] =0;
+            $final_data['nDebit']  = 0;
+
+            $final_data['Date'] = $orData->OrDate;
+            $final_data['ContractNumber'] = "";
+            $final_data['Buyer']  = $lcPayee;
+            $final_data['ORNum'] = trim($orData->OrNumber);
+            $final_data['CheckNum'] = trim($orData->CheckNumber);
+            $final_data['Cash'] = 0;
+            $final_data['Full'] = 0;
+            $final_data['Install'] = 0;
+            $final_data['Downp'] = 0;
+            $final_data['Evat'] = 0;
+
+            if ($Cancelled == 0) {
+                $getOrBody = DB::connection('HO_IARS')
+                    ->table('tOrDetail')
+                    ->where('OrNumber',$orData->OrNumber)
+                    ->orderby('GLCode')
+                    ->get();
+                    $final_data['ContractNumber'] = trim($orData->RefNumber);
+                    $final_data['Buyer']  = trim($orData->RecFromName);
+                    $final_data['CheckNum']  = trim($orData->CheckNumber);
+
+                    if (count($getOrBody) > 0) {
+                        if ($orData->VAT == '0.12') {
+                            $final_data['Evat'] = $orData->Credit * 12 / 112;
+                        }
+
+                       foreach ($getOrBody as $orBodyData) {
+                            $subcode1 = trim(substr($orBodyData->GLCode, 0, 10));
+                            $subcode2 = trim(substr($orBodyData->GLCode, 0, 7));
+                            if ($subcode1 == "100 100-02") {
+                                $final_data['Cash'] += $orBodyData->Debit - $orBodyData->Credit;
+                            }elseif ($subcode2 == "400 100" || $subcode2 == "100 200") {
+                                $final_data['Install'] += $orBodyData->Credit - $orBodyData->Debit;
+                            }else{
+                            array_push($final_data['AcctCode'], $orBodyData->GLCode);
+                            array_push($final_data['cCredit'], $orBodyData->Credit);
+                            array_push($final_data['cDebit'], $orBodyData->Debit);
+                            $final_data['nCredit'] += $orBodyData->Credit;
+                            $final_data['nDebit']  += $orBodyData->Debit;
+                            }
+                       }
+
+
+                    }
+            }
+            array_push($data,$final_data);
+        }
+
+        $getSummary  =  DB::connection('HO_IARS')
+                    ->table('tOrMast')
+                    ->selectRaw("SUM(debit) as debit,SUM(credit) as credit,RTRIM(tOrDetail.glcode) as glcode,RTRIM(tOrDetail.glname) as glname")
+                    ->leftJoin('tOrDetail','tOrMast.OrNumber','=','tOrDetail.OrNumber')
+                    ->where('tOrMast.brcode',$request->brcode)
+                    ->whereBetween('tOrMast.OrDate',[$request->dateFrom,$request->dateTo])
+                    ->where('tOrMast.Cancelled','!=',1)
+                    ->groupby('glcode')
+                    ->groupby('glname')
+                    ->get();
+
+                   foreach ($getSummary as $sumData) {
+                        $summary[]=[
+                            "GLCode"=>$sumData->glcode,
+                            "GLName"=>$sumData->glname,
+                            "Debit"=>$sumData->debit,
+                            "Credit"=>$sumData->credit,
+                        ];
+                   }
+        $getAmounts = DB::connection('HO_IARS')
+                    ->table('tOrMast')
+                    ->selectRaw("SUM(Amount) as Amount,SUM(ChkAmount) as ChkAmount")
+                    ->whereBetween('OrDate',[$request->dateFrom,$request->dateTo])
+                    ->where('brcode',$request->brcode)
+                    ->where('Cancelled','!=',1)
+                    ->first();
+
+        $branch = LBBranch::select('BusName')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "WEEKLY COLLECTION REPORT - HEAD OFFICE TREASURY",
+            'branch_name' => ! $branch ? '' : $branch->BusName,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "DAILY COLLECTION REPORT";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.DailyCollectionReport',
+         ['header' => $header, 'body' => $data,'summary'=>$summary,'Amount'=>$getAmounts, 'footer' => $footer]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream('dcrprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+  }
+
+  public function jvmPrint(Request $request){
+        $getJV = tJvDvHead::select('jvdate','jvnumber','particulars','bookdate','encoded')
+        ->where('brcode',$request->brcode)
+        ->whereBetween(DB::raw("CAST(jvdate as DATE)"),[$request->dateFrom,$request->dateTo])
+        ->get();
+
+         if (empty($getJV)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data =[];
+        foreach ($getJV as $jvData) {
+           $encoded = explode('-',$jvData->encoded);
+           $empid = intval($encoded[0]);
+            $getDivision = Employee::select('Division')
+            ->where('EmpID',$empid)
+            ->where('Division','!=',"Eternal Gardens - Head Office")
+            ->first();
+            if ($getDivision) {
+                $data[]=[
+                    "JvDate"=>$jvData->jvdate,
+                    "JvNum"=>$jvData->jvnumber,
+                    "Particulars"=>$jvData->particulars,
+                    "BookDate"=>$jvData->bookdate,
+                ];
+            }
+        }
+
+        $branch = LBBranch::select('BusName')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "JOURNAL VOUCHER PREPARED BY BRANCH",
+            'branch_name' => ! $branch ? '' : $branch->BusName,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "JOURNAL VOUCHER PREPARED BY BRANCH";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.JVMPrint',
+         ['header' => $header, 'body' => $data, 'footer' => $footer]
+        )->setPaper('legal', 'portrait');
+        return $pdf->stream('jvmprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+
+  }
+
+  public function dvmPrint(Request $request){
+        $getDvHead = DVHead::select('dvnumber','dvdate','particulars','encoded','edited')
+        ->where('brcode',$request->brcode)
+        ->whereBetween('dvdate',[$request->dateFrom,$request->dateTo])
+        ->orderby('dvdate')
+        ->get();
+
+        if (empty($getDvHead)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data = [];
+        foreach ($getDvHead as $dvData) {
+            $arrEncoded = explode('-',$dvData->encoded);
+            $arrEdited = explode('-',$dvData->edited);
+
+            $edited =intval($arrEdited[0]);
+            $encoded =intval($arrEncoded[0]);
+
+            $getEmp = Employee::selectRaw("RTRIM(Fname) + ' ' + LEFT(Mname,1) + ' '+ RTRIM(Lname) + ' ' + COALESCE(RTRIM(Suffix),'') as cname")
+            ->where('EmpID',$encoded)
+            ->where('Division','!=','Eternal Gardens - Head Office')
+            ->first();
+
+            if ($getEmp) {
+                $getEdited = Employee::selectRaw("RTRIM(Fname) + ' ' + LEFT(Mname,1) + ' '+ RTRIM(Lname) + ' ' + COALESCE(RTRIM(Suffix),'') as cname")
+                ->where('EmpID',$edited)
+                ->where('Division','=','Eternal Gardens - Head Office')
+                ->first();
+                if ($getEdited) {
+                    $data[]=[
+                        "DvDate"=>$dvData->dvdate,
+                        "DvNum"=>$dvData->dvnumber,
+                        "Particulars"=>$dvData->particulars,
+                        "Encoded"=>$getEmp->cname,
+                        "Edited"=>$getEdited->cname,
+                    ];
+                }
+            }
+        }
+
+        $branch = LBBranch::select('BrLoc')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "DISBURSEMENT VOUCHER PREPARED BY BRANCH",
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "DISBURSEMENT VOUCHER MONITORING";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.DVMPrint',
+         ['header' => $header, 'body' => $data, 'footer' => $footer]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream('dvmprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+  }
+
+  public function drsiPrinting(Request $request){
+        $getInvoice = InvoiceEntry::select('transdate','referencedoc','referencenum','supplier','tin','particulars','jvnumber','dvnumber')
+        ->where('brcode',$request->brcode)
+        ->whereBetween(DB::raw("CAST(transdate as DATE)"),[$request->dateFrom,$request->dateTo])
+        ->orderby('transdate')
+        ->get();
+
+        if (empty($getInvoice)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+
+         $branch = LBBranch::select('BrLoc')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "DELIVERY RECEIPT / SALES INVOICE REPORT",
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "DELIVERY RECEIPT / SALES INVOICE REPORT";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.DRSIPrinting',
+         ['header' => $header, 'body' => $getInvoice, 'footer' => $footer]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream('dvmprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+
   }
 }
