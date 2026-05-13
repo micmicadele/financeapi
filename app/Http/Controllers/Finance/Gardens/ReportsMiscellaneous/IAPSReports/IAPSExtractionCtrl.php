@@ -7,6 +7,7 @@ use App\Models\Finance\DVBodyDetail;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\Gardens\AccountsPayable\CancelledCheck;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
+use App\Models\Finance\InvoiceEntry;
 use App\Models\Finance\JVDvAr;
 use App\Models\Finance\JvDvGpc;
 use App\Models\Finance\tJvDvBody;
@@ -2122,6 +2123,19 @@ class IAPSExtractionCtrl extends Controller
         }
           if (count($data) > 0) {
             return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
+ public function extractDrSi(Request $request){
+    $getInvoice = InvoiceEntry::select('transdate','referencedoc','referencenum','supplier','particulars','jvnumber','dvnumber')
+        ->where('brcode',$request->brcode)
+        ->whereBetween(DB::raw("CAST(transdate as DATE)"),[$request->dateFrom,$request->dateTo])
+        ->orderby('transdate')
+        ->get();
+
+         if (count($getInvoice) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $getInvoice]);
         } else {
             return response()->json(['message' => 'No data found', 'Rows' => []], 400);
         }

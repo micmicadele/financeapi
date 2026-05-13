@@ -11,6 +11,7 @@ use App\Models\Finance\Gardens\AccountsPayable\CancelledCheck;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Finance\Gardens\AccountsPayable\TagCheck;
+use App\Models\Finance\InvoiceEntry;
 use App\Models\Finance\JVDvAr;
 use App\Models\Finance\JvDvGpc;
 use App\Models\Finance\tJvDvBody;
@@ -3917,5 +3918,38 @@ class IAPSPrintingCtrl extends Controller
          ['header' => $header, 'body' => $data, 'footer' => $footer]
         )->setPaper('legal', 'landscape');
         return $pdf->stream('dvmprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+  }
+
+  public function drsiPrinting(Request $request){
+        $getInvoice = InvoiceEntry::select('transdate','referencedoc','referencenum','supplier','tin','particulars','jvnumber','dvnumber')
+        ->where('brcode',$request->brcode)
+        ->whereBetween(DB::raw("CAST(transdate as DATE)"),[$request->dateFrom,$request->dateTo])
+        ->orderby('transdate')
+        ->get();
+
+        if (empty($getInvoice)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+
+         $branch = LBBranch::select('BrLoc')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "DELIVERY RECEIPT / SALES INVOICE REPORT",
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "DELIVERY RECEIPT / SALES INVOICE REPORT";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.DRSIPrinting',
+         ['header' => $header, 'body' => $getInvoice, 'footer' => $footer]
+        )->setPaper('legal', 'landscape');
+        return $pdf->stream('dvmprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+
   }
 }
