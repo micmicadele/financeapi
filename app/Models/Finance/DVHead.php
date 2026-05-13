@@ -53,5 +53,9 @@ class DVHead extends Model
         'invoicenumber'
     ];
 
+    protected $casts = [
+        'vatable' => 'integer',
+    ];
+
     public $timestamps = false;
 }
