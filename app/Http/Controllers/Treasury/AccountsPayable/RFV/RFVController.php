@@ -47,7 +47,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -134,7 +134,7 @@ class RFVController extends Controller
         ///Issue on Saving IARS_021
         DB::connection('tfinance')->beginTransaction();
         try {
-            $this->checkChkNumber($brcode, $bankname, $chknumber);
+            $chknumber = $this->checkChkNumber($brcode, $bankname, $chknumber);
             $this->updateCheckBook($brcode, $bankname, $chknumber);
 
             $rfvHead = [
@@ -556,6 +556,7 @@ class RFVController extends Controller
         $editBy = "{$request->userid} - ({$now})";
         $total = $request->totaldebit ?? $request->totalcredit;
         $remarks = "$request->rfvdate - ($now)";
+        $chknumber = $request->chknumber;
         ///Remove existing body
         DB::connection('tfinance')->beginTransaction();
         try {
@@ -567,14 +568,14 @@ class RFVController extends Controller
                 return response()->json(['message' => 'RFV not found!'], 404);
             }
 
-            $this->checkChkNumber(
+            $chknumber = $this->checkChkNumber(
                 $request->brcode,
                 $request->bankname,
-                $request->chknumber,
+                $chknumber,
                 $request->rfvnum
             );
 
-            $this->updateCheckBook($request->brcode, $request->bankname, $request->chknumber);
+            $this->updateCheckBook($request->brcode, $request->bankname, $chknumber);
 
             $rfvHead = (array) [
                 'rfvnum' => $request->rfvnum,
@@ -584,7 +585,7 @@ class RFVController extends Controller
                 'particular' => $request->particular ?? '',
                 'brcode' => $request->brcode,
                 'chkdate' => $request->chkdate,
-                'chknumber' => $request->chknumber,
+                'chknumber' => $chknumber,
                 'cvnumber' => $request->cvnumber,
                 'idnum' => $request->tin,
                 'remarks' => $remarks ?? '',
@@ -630,7 +631,7 @@ class RFVController extends Controller
             $this->updateTagCheck(
                 $request->brcode,
                 $request->bankname,
-                $request->chknumber,
+                $chknumber,
                 $request->rfvnum,
                 $now
             );
@@ -1826,42 +1827,48 @@ class RFVController extends Controller
     }
     private function checkChkNumber($brcode, $bankName, $checkNumber, $ignoreRfvNum = null)
     {
-        $checkNumber = trim($checkNumber);
+        $originalNumber = trim($checkNumber);
+        $currentNumber = $originalNumber;
+
         $bankName = trim($bankName);
         $brcode = trim($brcode);
 
-        if ($checkNumber === '' || $bankName === '' || $brcode === '') {
-            return;
+        if ($currentNumber === '' || $bankName === '' || $brcode === '') {
+            return $currentNumber;
         }
 
-        $tagQuery = TagCheck::where('BrCode', $brcode)
-            ->where('BankName', $bankName)
-            ->where('ChkNum', $checkNumber)
-            ->where('Cancelled', 0);
+        while (true) {
+            $tagQuery = TagCheck::where('BrCode', $brcode)
+                ->where('BankName', $bankName)
+                ->where('ChkNum', $currentNumber)
+                ->where('Cancelled', 0);
 
-        if (!is_null($ignoreRfvNum)) {
-            $tagQuery->where('rfvNum', '!=', $ignoreRfvNum);
-        }
+            if (!is_null($ignoreRfvNum)) {
+                $tagQuery->where('rfvNum', '!=', $ignoreRfvNum);
+            }
 
-        $existingTag = $tagQuery->first();
+            $existingTag = $tagQuery->exists();
 
-        if ($existingTag) {
-            return response()->json(["message" => "Check number {$checkNumber} is already tagged to RFV #{$existingTag->rfvNum}.",]);
-        }
+            $rfvQuery = RFVHead::where('brcode', $brcode)
+                ->where('bankname', $bankName)
+                ->where('chknumber', $currentNumber)
+                ->where('cancelled', 0);
 
-        $rfvQuery = RFVHead::where('brcode', $brcode)
-            ->where('bankname', $bankName)
-            ->where('chknumber', $checkNumber)
-            ->where('cancelled', 0);
+            if (!is_null($ignoreRfvNum)) {
+                $rfvQuery->where('rfvnum', '!=', $ignoreRfvNum);
+            }
 
-        if (!is_null($ignoreRfvNum)) {
-            $rfvQuery->where('rfvnum', '!=', $ignoreRfvNum);
-        }
+            $existingRfv = $rfvQuery->exists();
+            if (!$existingTag && !$existingRfv) {
+                return $currentNumber;
+            }
 
-        $existingRfv = $rfvQuery->first();
-
-        if ($existingRfv) {
-            return response()->json(["message" => "Check number {$checkNumber} is already assigned to RFV #{$existingRfv->rfvnum}."]);
+            $currentNumber = str_pad(
+                ((int) $currentNumber + 1),
+                strlen($originalNumber),
+                '0',
+                STR_PAD_LEFT
+            );
         }
     }
 
