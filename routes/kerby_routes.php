@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CRJCachingCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting2Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
@@ -28,6 +29,13 @@ Route::group(
                 Route::get('/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_data']); //crjprint1
                 // check datas of crj before printing
                 Route::get('/check-datas/{company_code}/{brcode}/{date_from}/{date_to}', [CashReceiptsJournalCtrl::class, 'checkDatas']);
+
+                // CRJ Cache management (warm at 07:00, 12-hour cooldown)
+                Route::prefix('cache')->group(function () {
+                    Route::get('status',   [CRJCachingCtrl::class, 'status']);
+                    Route::post('warm',    [CRJCachingCtrl::class, 'warmCache']);
+                    Route::delete('clear', [CRJCachingCtrl::class, 'clearCache']);
+                });
 
                 Route::group(
                     ['prefix' => 'print'],

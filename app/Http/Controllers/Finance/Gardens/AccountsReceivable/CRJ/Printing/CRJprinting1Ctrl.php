@@ -13,6 +13,7 @@ use App\Models\Finance\CRJSundries;
 use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
 use App\Models\Libraries\Finance\LBCoa;
+use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,13 +23,13 @@ class CRJPrinting1Ctrl extends Controller
 {
     private CashReceiptsJournalHelpers $helpers;
 
-    public function __construct()
+    public function __construct(private readonly CRJCacheService $cache)
     {
         $this->helpers = new CashReceiptsJournalHelpers();
     }
 
     // -------------------------------------------------------------------------
-    // Entry point â€“ POST (params moved from URL to request body)
+    // Entry point Ã¢â‚¬â€œ POST (params moved from URL to request body)
     // -------------------------------------------------------------------------
 
     public function CRJPrinting1(Request $request): Response
@@ -49,6 +50,23 @@ class CRJPrinting1Ctrl extends Controller
         $date2       = $validated['end_period'];
         $jvno        = date('Y-m', strtotime($date1));
         $repyear     = (int) date('Y', strtotime($date2));
+        $period      = date('Y-m', strtotime($date1));
+
+        // Layer 3 â€” serve cached PDF directly (no DB calls)
+        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint1', $period);
+        if ($cachedPdfPath !== null) {
+            return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
+        }
+
+        // Layer 2 â€” serve pre-computed view data (skips all DB queries, re-renders PDF)
+        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint1', $period);
+        if ($cachedView !== null) {
+            $pdf = Pdf::loadView(
+                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
+                $cachedView
+            )->setPaper('folio', 'landscape');
+            return $pdf->stream('crj_' . $date1 . '.pdf');
+        }
 
         // Accumulated totals across all areas / OR-sources
         $totals = [
@@ -122,9 +140,7 @@ class CRJPrinting1Ctrl extends Controller
 
             foreach ($uniqueSources as $source) {
                 $source     = trim($source);
-                $sourceName = strtoupper(trim(
-                    ORSource::where('sourcecode', $source)->value('sourcename') ?? ''
-                ));
+                $sourceName = $this->cache->getOrSourceName($source);
 
                 $context  = array_merge($computationContext, ['dis_source' => $source]);
                 $contyear = 0;
@@ -189,6 +205,11 @@ class CRJPrinting1Ctrl extends Controller
             ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo, 'breakdown' => []]
         )->setPaper('folio', 'landscape');
 
+        // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
+        $viewData = ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo, 'breakdown' => []];
+        $this->cache->storeViewData($brcode, $companyCode, 'crjprint1', $period, $viewData);
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint1', $period, $pdf->output());
+
         return $pdf->stream('crj_' . $date1 . '.pdf');
     }
 
@@ -227,8 +248,7 @@ class CRJPrinting1Ctrl extends Controller
 
         $map = [];
         foreach ($acctcodes as $code) {
-            $coa  = LBCoa::where('acctcode', $code)->first();
-            $name = $coa ? trim(str_replace(['Ã‘', '/', "'"], ['N', '|', '`'], $coa->acctname ?? '')) : '';
+            $name = $this->cache->getLbCoaName($code);
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }
 
@@ -341,7 +361,7 @@ class CRJPrinting1Ctrl extends Controller
 
     /**
      * Determine if a contract is EPI (checks SJHead, then IARS tLots fallback).
-     * Matches legacy crjprint1.php lines 110â€“118.
+     * Matches legacy crjprint1.php lines 110Ã¢â‚¬â€œ118.
      */
     private function resolveContractType(string $contnumber, string $brcode): string
     {
@@ -444,7 +464,7 @@ class CRJPrinting1Ctrl extends Controller
 
     /**
      * Build book-entries (COA) block for a given source.
-     * Complexity reduced from O(entries Ã— coa_size) to O(entries) via keyed map.
+     * Complexity reduced from O(entries Ãƒâ€” coa_size) to O(entries) via keyed map.
      */
     private function buildBookEntries(array $crjEntries, string $source, array &$coaMap): array
     {
@@ -578,7 +598,7 @@ class CRJPrinting1Ctrl extends Controller
         $vatDisc = $totals['vat_disc'];
         $vatPlan = $totals['vat_plan'];
 
-        // JV #1 â€“ Realization of GPR
+        // JV #1 Ã¢â‚¬â€œ Realization of GPR
         if ($gprlot > 0) {
             $jvInfo[$jvno1][] = $this->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT',    $gprlot,  0);
         }
@@ -596,7 +616,7 @@ class CRJPrinting1Ctrl extends Controller
             $jvInfo[$jvno1][] = $this->jvLine('', 'TOTAL', $total, $total);
         }
 
-        // JV #3 â€“ Adjustment on rebates and discounts
+        // JV #3 Ã¢â‚¬â€œ Adjustment on rebates and discounts
         $ugpLot  = $disc + $vatDisc + $output - $vatPlan;
         $ugpPlan = $vatPlan;
 
@@ -1179,8 +1199,8 @@ class CRJPrinting1Ctrl extends Controller
 
     /**
      * Fetch per-paytype sundry debit/credit totals for PLAN or PLUS computation.
-     * Consolidates 8 near-identical query blocks (4 paytypes Ã— 2 methods) into one.
-     * Complexity: O(4 queries) instead of O(8) â€“ one query set per call.
+     * Consolidates 8 near-identical query blocks (4 paytypes Ãƒâ€” 2 methods) into one.
+     * Complexity: O(4 queries) instead of O(8) Ã¢â‚¬â€œ one query set per call.
      *
      * @return array{dr1:float,cr1:float,dr2:float,cr2:float,dr3:float,cr3:float,dr4:float,cr4:float}
      */

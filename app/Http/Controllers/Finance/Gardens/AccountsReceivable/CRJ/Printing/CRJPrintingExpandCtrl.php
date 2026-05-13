@@ -10,6 +10,7 @@ use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
+use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -19,7 +20,7 @@ class CRJPrintingExpandCtrl extends Controller
 {
     private CashReceiptsJournalHelpers $helpers;
 
-    public function __construct()
+    public function __construct(private readonly CRJCacheService $cache)
     {
         $this->helpers = new CashReceiptsJournalHelpers();
     }
@@ -35,6 +36,7 @@ class CRJPrintingExpandCtrl extends Controller
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
+        $period  = date('Y-m', strtotime($start_period));
         $repyear = (int) date('Y', strtotime($end_period));
 
         $expansionAreas = areaGPR::select('brcode', 'areaid', 'areaname')
@@ -56,6 +58,22 @@ class CRJPrintingExpandCtrl extends Controller
 
         if (!$this->hasExpansionRecords($brcode, $otherBranchCodes, $start_period, $end_period)) {
             return response()->json(['message' => 'No data found.'], 404);
+        }
+
+        // Layer 3 — serve cached PDF directly (no DB calls)
+        $cachedPdfPath = $this->cache->getPdfPath($brcode, $company_code, 'crjprint1_expand', $period);
+        if ($cachedPdfPath !== null) {
+            return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
+        }
+
+        // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
+        $cachedView = $this->cache->getViewData($brcode, $company_code, 'crjprint1_expand', $period);
+        if ($cachedView !== null) {
+            $pdf = Pdf::loadView(
+                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.crj-expand',
+                $cachedView
+            )->setPaper('folio', 'landscape');
+            return $pdf->stream('CRJ-LOTS_' . $end_period . '.pdf');
         }
 
         $coaTemplate   = $this->buildChartOfAccountsMap($otherBranchCodes, $start_period, $end_period);
@@ -94,9 +112,7 @@ class CRJPrintingExpandCtrl extends Controller
 
             foreach ($uniqueSources as $source) {
                 $source     = trim($source);
-                $sourceName = strtoupper(trim(
-                    ORSource::where('sourcecode', $source)->value('sourcename') ?? ''
-                ));
+                $sourceName = $this->cache->getOrSourceName($source);
 
                 $orSourceResult = $this->buildOrSourceData($crjEntries, $source);
                 $bookEntries    = $this->buildBookEntries($crjEntries, $source, $coaTemplate);
@@ -193,6 +209,11 @@ class CRJPrintingExpandCtrl extends Controller
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.crj-expand',
             ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData]
         )->setPaper('folio', 'landscape');
+
+        // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
+        $viewData = ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData];
+        $this->cache->storeViewData($brcode, $company_code, 'crjprint1_expand', $period, $viewData);
+        $this->cache->storePdf($brcode, $company_code, 'crjprint1_expand', $period, $pdf->output());
 
         return $pdf->stream('CRJ-LOTS_' . $end_period . '.pdf');
     }
