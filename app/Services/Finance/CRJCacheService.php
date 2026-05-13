@@ -132,7 +132,7 @@ class CRJCacheService
         $path = Cache::get($metaKey);
 
         if ($path && Storage::disk(self::PDF_DISK)->exists($path)) {
-            return Storage::disk(self::PDF_DISK)->path($path);
+            return storage_path('app/' . $path);
         }
 
         return null;
@@ -153,7 +153,7 @@ class CRJCacheService
             self::TTL_MEDIUM
         );
 
-        return Storage::disk(self::PDF_DISK)->path($relativePath);
+        return storage_path('app/' . $relativePath);
     }
 
     // =========================================================================

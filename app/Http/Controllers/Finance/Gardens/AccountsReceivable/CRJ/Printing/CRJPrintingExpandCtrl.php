@@ -32,7 +32,7 @@ class CRJPrintingExpandCtrl extends Controller
         string $brcode,
         string $start_period,
         string $end_period
-    ): Response|JsonResponse {
+    ) {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
