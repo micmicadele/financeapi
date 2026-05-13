@@ -199,21 +199,48 @@ Route::group(
                 // Cash Flow Report
                 Route::post('print/CFR', [IAPSPrintingCtrl::class, 'cashFlowReport']);
 
+    // Schedule Advances
+    Route::post('print/SA', [IAPSPrintingCtrl::class, 'printScAdvances']);
+    Route::post('print/advance1', [IAPSPrintingCtrl::class, 'printScAdvances1']);
+    Route::post('print/advance2', [IAPSPrintingCtrl::class, 'printScAdvances2']);
 
-                // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
-                Route::post('extract/PCV', [IAPSExtractionCtrl::class, 'extractPcvReport']);
-                Route::post('extract/RFRB', [IAPSExtractionCtrl::class, 'extractRrfReport']);
-                Route::post('extract/VRB', [IAPSExtractionCtrl::class, 'extractVRB']);
-                Route::post('extract/CRB', [IAPSExtractionCtrl::class, 'extractCDR']);
-                Route::post('extract/JVRB', [IAPSExtractionCtrl::class, 'extractJVRB']);
-                Route::post('extract/SCD', [IAPSExtractionCtrl::class, 'extractSCD']);
-                Route::post('extract/OC', [IAPSExtractionCtrl::class, 'extractCRB5']);
-            }
-        );
-        //    Route::group(['prefix'=>'schedule-sales'],
-        //     function(){
-        //         Route::post('extractSC', [ScheduleSalesDiscountScController::class, 'extractScheduleSalesDiscountSC']);
-        //         Route::post('printSC', [ScheduleSalesDiscountScController::class, 'printScheduleSalesDiscountSC']);
+     // Daily Collection Report
+    Route::post('print/DCR', [IAPSPrintingCtrl::class, 'printDcr']);
+
+    // JV Monitoring
+    Route::post('print/JVM', [IAPSPrintingCtrl::class, 'jvmPrint']);
+
+     // DV Monitoring
+    Route::post('print/DVM', [IAPSPrintingCtrl::class, 'dvmPrint']);
+
+     // DR SI Monitoring
+    Route::post('print/DRSI', [IAPSPrintingCtrl::class, 'drsiPrinting']);
+
+    // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
+    Route::post('extract/PCV', [IAPSExtractionCtrl::class, 'extractPcvReport']);
+    Route::post('extract/RFRB', [IAPSExtractionCtrl::class, 'extractRrfReport']);
+    Route::post('extract/VRB', [IAPSExtractionCtrl::class, 'extractVRB']);
+    Route::post('extract/CRB', [IAPSExtractionCtrl::class, 'extractCDR']);
+    Route::post('extract/JVRB', [IAPSExtractionCtrl::class, 'extractJVRB']);
+    Route::post('extract/SCD', [IAPSExtractionCtrl::class, 'extractSCD']);
+    Route::post('extract/OC', [IAPSExtractionCtrl::class, 'extractCRB5']);
+    Route::post('extract/SA', [IAPSExtractionCtrl::class, 'extractScAdvances']);
+    Route::post('extract/DCR', [IAPSExtractionCtrl::class, 'extractDcr']);
+    Route::post('extract/JVM', [IAPSExtractionCtrl::class, 'extractJvm']);
+    Route::post('extract/DVM', [IAPSExtractionCtrl::class, 'extractDvm']);
+    Route::post('extract/DRSI', [IAPSExtractionCtrl::class, 'extractDrSi']);
+
+
+
+
+
+
+   }
+  );
+//    Route::group(['prefix'=>'schedule-sales'],
+//     function(){
+//         Route::post('extractSC', [ScheduleSalesDiscountScController::class, 'extractScheduleSalesDiscountSC']);
+//         Route::post('printSC', [ScheduleSalesDiscountScController::class, 'printScheduleSalesDiscountSC']);
 
         //     }
         //    );

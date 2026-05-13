@@ -4,14 +4,17 @@ namespace App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports;
 use App\Http\Controllers\Controller;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVBodyDetail;
+use App\Models\Finance\DVHead;
 use App\Models\Finance\Gardens\AccountsPayable\CancelledCheck;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
+use App\Models\Finance\InvoiceEntry;
 use App\Models\Finance\JVDvAr;
 use App\Models\Finance\JvDvGpc;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\LBCoa;
+use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
@@ -1908,6 +1911,231 @@ class IAPSExtractionCtrl extends Controller
   }
      if (count($data) > 0) {
             return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
+
+ public function extractScAdvances(Request $request){
+        $getData = LBCoa::select('acctcode', 'acctname')
+        ->distinct()
+        ->where(function ($query) {
+         $query->whereRaw("LEFT(acctname, 7) = 'ADVANCE'")
+              ->orWhereIn('acctcode', [
+                  '100 500-02',
+                  '100 500-06',
+                  '100 500-07',
+                  '100 500-09'
+              ]);
+        })
+        ->orderBy('acctcode')
+        ->orderBy('acctname')
+        ->get();
+        if (empty($getData)) {
+               return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $final_data = [];
+
+        foreach ($getData as $data) {
+
+            $getDvData = DvBody::selectRaw("tDvHead.*,debit,credit")
+            ->leftjoin('tDvHead', function ($join) {
+                $join->on('tDvBody.brcode', '=', 'tDvHead.brcode')
+                ->on('tDvBody.dvnumber', '=', 'tDvHead.dvnumber');
+            })
+            ->where('tDvBody.acctcode', $data->acctcode)
+            ->whereBetween('tDvHead.dvdate', [$request->dateFrom, $request->dateTo])
+            ->where('tDvHead.brcode', $request->brcode)
+            ->where(function($query){
+                $query->orwhere('cancelled',0)
+                ->orwhere('jvnumber','!=','');
+            })
+            ->orderby('tDvHead.dvnumber')
+            ->get();
+            if (count($getDvData)> 0){
+                foreach ($getDvData as $dvData) {
+
+                    $final_data[] = [
+                        'acctname'=>$data->acctname,
+                        'acctcode'=>$data->acctcode,
+                        'dvnumber' => $dvData->dvnumber,
+                        'dvdate'   => $dvData->dvdate,
+                        'particulars' => $dvData->payee,
+                        'debit'    => $dvData->debit,
+                        'credit'   => $dvData->credit,
+                    ];
+                }
+            }
+        }
+
+        if (count($final_data) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $final_data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
+
+ public function extractDcr(Request $request){
+      $getOrMast = DB::connection('HO_IARS')
+                    ->table('tOrMast')
+                    ->where('brcode',$request->brcode)
+                    ->whereBetween('OrDate',[$request->dateFrom,$request->dateTo])
+                    ->orderby('brcode')
+                    ->orderby('OrNumber')
+                    ->get();
+
+
+        if (empty($getOrMast)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data = [];
+        foreach ($getOrMast as $orData) {
+            $Cancelled = $orData->Cancelled;
+            $lcPayee   = $Cancelled == 1 ? 'C A N C E L L E D' : "";
+
+            $final_data['AcctCode'] = "";
+            $final_data['cCredit']  = "";
+            $final_data['cDebit']   = "";
+            $final_data['Date'] = $orData->OrDate;
+            $final_data['ContractNumber'] = "";
+            $final_data['Buyer']  = $lcPayee;
+            $final_data['ORNum'] = trim($orData->OrNumber);
+            $final_data['CheckNum'] = trim($orData->CheckNumber);
+            $final_data['Cash'] = 0;
+            $final_data['Full'] = 0;
+            $final_data['Install'] = 0;
+            $final_data['Downp'] = 0;
+            $final_data['Evat'] = 0;
+
+            if ($Cancelled == 0) {
+                $getOrBody = DB::connection('HO_IARS')
+                    ->table('tOrDetail')
+                    ->where('OrNumber',$orData->OrNumber)
+                    ->orderby('GLCode')
+                    ->get();
+                    $final_data['ContractNumber'] = trim($orData->RefNumber);
+                    $final_data['Buyer']  = trim($orData->RecFromName);
+                    $final_data['CheckNum']  = trim($orData->CheckNumber);
+
+                    if (count($getOrBody) > 0) {
+                        if ($orData->VAT == '0.12') {
+                            $final_data['Evat'] = $orData->Credit * 12 / 112;
+                        }
+
+                       foreach ($getOrBody as $orBodyData) {
+                            $subcode1 = trim(substr($orBodyData->GLCode, 0, 10));
+                            $subcode2 = trim(substr($orBodyData->GLCode, 0, 7));
+                            if ($subcode1 == "100 100-02") {
+                                $final_data['Cash'] += $orBodyData->Debit - $orBodyData->Credit;
+                            }elseif ($subcode2 == "400 100" || $subcode2 == "100 200") {
+                                $final_data['Install'] += $orBodyData->Credit - $orBodyData->Debit;
+                            }else{
+                            $final_data['AcctCode'] .= $orBodyData->GLCode . "<br>";
+                            $final_data['cCredit']  .= number_format($orBodyData->Credit, 2) . "<br>";
+                            $final_data['cDebit']   .= number_format($orBodyData->Debit, 2) . "<br>";
+                            }
+                       }
+
+
+                    }
+            }
+            array_push($data,$final_data);
+        }
+
+          if (count($data) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
+
+ public function extractJvm(Request $request){
+    $getJV = tJvDvHead::select('jvdate','jvnumber','particulars','bookdate','encoded')
+        ->where('brcode',$request->brcode)
+        ->whereBetween(DB::raw("CAST(jvdate as DATE)"),[$request->dateFrom,$request->dateTo])
+        ->get();
+
+         if (empty($getJV)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data =[];
+        foreach ($getJV as $jvData) {
+           $encoded = explode('-',$jvData->encoded);
+           $empid = intval($encoded[0]);
+            $getDivision = Employee::select('Division')
+            ->where('EmpID',$empid)
+            ->where('Division','!=',"Eternal Gardens - Head Office")
+            ->first();
+            if ($getDivision) {
+                $data[]=[
+                    "JvDate"=>$jvData->jvdate,
+                    "JvNum"=>$jvData->jvnumber,
+                    "Particulars"=>$jvData->particulars,
+                    "BookDate"=>$jvData->bookdate,
+                ];
+            }
+        }
+        if (count($data) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
+
+ public function extractDvm(Request $request){
+    $getDvHead = DVHead::select('dvnumber','dvdate','particulars','encoded','edited')
+        ->where('brcode',$request->brcode)
+        ->whereBetween('dvdate',[$request->dateFrom,$request->dateTo])
+        ->orderby('dvdate')
+        ->get();
+
+        if (empty($getDvHead)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        }
+        $data = [];
+        foreach ($getDvHead as $dvData) {
+            $arrEncoded = explode('-',$dvData->encoded);
+            $arrEdited = explode('-',$dvData->edited);
+
+            $edited =intval($arrEdited[0]);
+            $encoded =intval($arrEncoded[0]);
+
+            $getEmp = Employee::selectRaw("RTRIM(Fname) + ' ' + LEFT(Mname,1) + ' '+ RTRIM(Lname) + ' ' + COALESCE(RTRIM(Suffix),'') as cname")
+            ->where('EmpID',$encoded)
+            ->where('Division','!=','Eternal Gardens - Head Office')
+            ->first();
+
+            if ($getEmp) {
+                $getEdited = Employee::selectRaw("RTRIM(Fname) + ' ' + LEFT(Mname,1) + ' '+ RTRIM(Lname) + ' ' + COALESCE(RTRIM(Suffix),'') as cname")
+                ->where('EmpID',$edited)
+                ->where('Division','=','Eternal Gardens - Head Office')
+                ->first();
+                if ($getEdited) {
+                    $data[]=[
+                        "DvDate"=>$dvData->dvdate,
+                        "DvNum"=>$dvData->dvnumber,
+                        "Particulars"=>$dvData->particulars,
+                        "Encoded"=>$getEmp->cname,
+                        "Edited"=>$getEdited->cname,
+                    ];
+                }
+            }
+        }
+          if (count($data) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+        } else {
+            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+        }
+ }
+ public function extractDrSi(Request $request){
+    $getInvoice = InvoiceEntry::select('transdate','referencedoc','referencenum','supplier','particulars','jvnumber','dvnumber')
+        ->where('brcode',$request->brcode)
+        ->whereBetween(DB::raw("CAST(transdate as DATE)"),[$request->dateFrom,$request->dateTo])
+        ->orderby('transdate')
+        ->get();
+
+         if (count($getInvoice) > 0) {
+            return response()->json(['message' => 'Record Found', 'Rows' => $getInvoice]);
         } else {
             return response()->json(['message' => 'No data found', 'Rows' => []], 400);
         }
