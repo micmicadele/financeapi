@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Models\Finance;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class JvDvBody extends Model
+{
+    use HasFactory;
+    protected $connection = 'tfinance';
+    protected $table = 'tJvDvBody';
+    protected $fillable = [
+        'brcode',
+        'jvnumber',
+        'acctcode',
+        'acctname',
+        'debit',
+        'credit',
+        'uniqueid',
+        'remarks',
+    ];
+}
