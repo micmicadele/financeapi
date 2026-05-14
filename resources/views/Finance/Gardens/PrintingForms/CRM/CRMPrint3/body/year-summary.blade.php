@@ -134,32 +134,32 @@
                          @endif
 
                          <td width="20mm" align='left'>{{ $xType }}</td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xBegBal, 2) : '' }}
+                         <td width="15mm" align='right'>{{ $xBegBal ? number_format($xBegBal, 2) : '' }}
                          </td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xCaBegBal, 2) : '' }}
+                         <td width="15mm" align='right'>{{ $xCaBegBal ? number_format($xCaBegBal, 2) : '' }}
                          </td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xReBegBal, 2) : '' }}
+                         <td width="15mm" align='right'>{{ $xReBegBal ? number_format($xReBegBal, 2) : '' }}
                          </td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xTrBegBal, 2) : '' }}
+                         <td width="15mm" align='right'>{{ $xTrBegBal ? number_format($xTrBegBal, 2) : '' }}
                          </td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xUpBegBal, 2) : '' }}
+                         <td width="15mm" align='right'>{{ $xUpBegBal ? number_format($xUpBegBal, 2) : '' }}
                          </td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xDwBegBal, 2) : '' }}
+                         <td width="15mm" align='right'>{{ $xDwBegBal ? number_format($xDwBegBal, 2) : '' }}
                          </td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xSJ, 2) : '' }}</td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xCrjCs, 2) : '' }}
+                         <td width="15mm" align='right'>{{ $xSJ ? number_format($xSJ, 2) : '' }}</td>
+                         <td width="15mm" align='right'>{{ $xCrjCs ? number_format($xCrjCs, 2) : '' }}
                          </td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xCrjFp, 2) : '' }}
+                         <td width="15mm" align='right'>{{ $xCrjFp ? number_format($xCrjFp, 2) : '' }}
                          </td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xCrjDp, 2) : '' }}
+                         <td width="15mm" align='right'>{{ $xCrjDp ? number_format($xCrjDp, 2) : '' }}
                          </td>
-                         <td width="15mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xCrjInst, 2) : '' }}
+                         <td width="15mm" align='right'>{{ $xCrjInst ? number_format($xCrjInst, 2) : '' }}
                          </td>
-                         <td width="20mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xAdjEntry, 2) : '' }}
+                         <td width="20mm" align='right'>{{ $xAdjEntry ? number_format($xAdjEntry, 2) : '' }}
                          </td>
-                         <td width="20mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xCaBalAmt, 2) : '' }}
+                         <td width="20mm" align='right'>{{ $xCaBalAmt ? number_format($xCaBalAmt, 2) : '' }}
                          </td>
-                         <td width="20mm" align='right'>{{ $tYear_lot_BegBal ? number_format($xEndBal, 2) : '' }}
+                         <td width="20mm" align='right'>{{ $xEndBal ? number_format($xEndBal, 2) : '' }}
                          </td>
                      </tr>
 
