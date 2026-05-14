@@ -3593,7 +3593,7 @@ class IAPSPrintingCtrl extends Controller
             }else{
                 if (count($header)> 0) {
                     foreach ($header as $headData) {
-                        # code...
+
                     }
                 }
             }
