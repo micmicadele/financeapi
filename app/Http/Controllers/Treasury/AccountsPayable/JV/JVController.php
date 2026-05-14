@@ -4,10 +4,21 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\JV;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\JvDvHead;
-use App\Models\Libraries\PIS\LBBranch;
+use App\Services\Treasury\AccountsPayable\JV\ReverseJvService;
+use App\Services\Treasury\AccountsPayable\JV\RrfExtractionService;
+use App\Services\Treasury\AccountsPayable\JV\TransferExpenseService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Throwable;
 
 class JVController extends Controller
 {
+    public function __construct(
+        private RrfExtractionService $rrfExtractionService,
+        private ReverseJvService $reverseJvService,
+        private TransferExpenseService $transferExpenseService
+    ) {
+    }
     // private $dateToday;
     // private $dateHelper;
     // private $jvHelper;
@@ -40,9 +51,10 @@ class JVController extends Controller
         if ($allJvData->isEmpty()) {
             return response()->json([
                 'message' => 'No JVs found',
-                'data' => []
+                'data' => [],
             ]);
         }
+
         return response()->json($allJvData);
     }
 
@@ -51,5 +63,196 @@ class JVController extends Controller
         // return response()->json([
         //     'message' => 'Save JV data functionality is not implemented yet.'
         // ]);
+    }
+
+    public function extractRrf(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => ['required', 'string', 'max:10'],
+            'rrfno' => ['required', 'string', 'max:30'],
+            'dvno' => ['required', 'string', 'max:30'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please complete the RRF extraction form.',
+                'meta' => [
+                    'brcode' => $request->input('brcode'),
+                    'rrfno' => $request->input('rrfno'),
+                    'dvno' => $request->input('dvno'),
+                    'record_count' => 0,
+                    'generated_at' => now()->format('Y-m-d H:i:s'),
+                ],
+                'summary' => [
+                    'total_debit' => 0,
+                    'total_credit' => 0,
+                    'is_balanced' => false,
+                ],
+                'data' => [],
+                'warnings' => [],
+                'errors' => $validator->errors()->toArray(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
+
+        try {
+            $payload = $this->rrfExtractionService->extract(
+                trim($validated['brcode']),
+                trim($validated['rrfno']),
+                trim($validated['dvno'])
+            );
+
+            return response()->json($payload, $payload['success'] ? 200 : 404);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to extract RRF at this time.',
+                'meta' => [
+                    'brcode' => $request->input('brcode'),
+                    'rrfno' => $request->input('rrfno'),
+                    'dvno' => $request->input('dvno'),
+                    'record_count' => 0,
+                    'generated_at' => now()->format('Y-m-d H:i:s'),
+                ],
+                'summary' => [
+                    'total_debit' => 0,
+                    'total_credit' => 0,
+                    'is_balanced' => false,
+                ],
+                'data' => [],
+                'warnings' => [],
+                'errors' => ['Server exception while extracting RRF.'],
+            ], 500);
+        }
+    }
+
+    public function reverseJv(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'mybrcode' => ['required', 'string', 'max:10'],
+            'brcode' => ['required', 'string', 'max:10'],
+            'myjvnum' => ['nullable', 'string', 'max:30'],
+            'jvnos' => ['required', 'string', 'max:500'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please complete the Reverse JV form.',
+                'meta' => [
+                    'branch_location' => '',
+                    'details_mode' => false,
+                    'sharing_mode' => false,
+                    'record_count' => 0,
+                    'generated_at' => now()->format('Y-m-d H:i:s'),
+                ],
+                'summary' => [
+                    'total_debit' => 0,
+                    'total_credit' => 0,
+                ],
+                'data' => [],
+                'warnings' => [],
+                'errors' => $validator->errors()->toArray(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
+
+        try {
+            $payload = $this->reverseJvService->extract(
+                trim($validated['mybrcode']),
+                trim($validated['brcode']),
+                isset($validated['myjvnum']) ? trim((string) $validated['myjvnum']) : null,
+                trim($validated['jvnos'])
+            );
+
+            return response()->json($payload, $payload['success'] ? 200 : 404);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to extract Reverse JV at this time.',
+                'meta' => [
+                    'branch_location' => '',
+                    'details_mode' => false,
+                    'sharing_mode' => false,
+                    'record_count' => 0,
+                    'generated_at' => now()->format('Y-m-d H:i:s'),
+                ],
+                'summary' => [
+                    'total_debit' => 0,
+                    'total_credit' => 0,
+                ],
+                'data' => [],
+                'warnings' => [],
+                'errors' => ['Server exception while extracting Reverse JV.'],
+            ], 500);
+        }
+    }
+
+    public function transferExpense(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => ['required', 'string', 'max:10'],
+            'bookdate' => ['required', 'date'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Branch and book date are required for Transfer Expense.',
+                'meta' => [
+                    'branch_code' => $request->input('brcode'),
+                    'bookdate' => $request->input('bookdate'),
+                    'sharing_mode' => false,
+                    'record_count' => 0,
+                    'generated_at' => now()->format('Y-m-d H:i:s'),
+                ],
+                'summary' => [
+                    'total_debit' => 0,
+                    'total_credit' => 0,
+                ],
+                'data' => [],
+                'warnings' => [],
+                'errors' => $validator->errors()->toArray(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
+
+        try {
+            $payload = $this->transferExpenseService->extract(
+                trim($validated['brcode']),
+                trim($validated['bookdate'])
+            );
+
+            return response()->json($payload, $payload['success'] ? 200 : 422);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to extract Transfer Expense at this time.',
+                'meta' => [
+                    'branch_code' => $request->input('brcode'),
+                    'bookdate' => $request->input('bookdate'),
+                    'sharing_mode' => false,
+                    'record_count' => 0,
+                    'generated_at' => now()->format('Y-m-d H:i:s'),
+                ],
+                'summary' => [
+                    'total_debit' => 0,
+                    'total_credit' => 0,
+                ],
+                'data' => [],
+                'warnings' => [],
+                'errors' => ['Server exception while extracting Transfer Expense.'],
+            ], 500);
+        }
     }
 }

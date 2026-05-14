@@ -8,8 +8,11 @@ use Illuminate\Database\Eloquent\Model;
 class JvDvBody extends Model
 {
     use HasFactory;
+
     protected $connection = 'tfinance';
+
     protected $table = 'tJvDvBody';
+
     protected $fillable = [
         'brcode',
         'jvnumber',
@@ -20,4 +23,13 @@ class JvDvBody extends Model
         'uniqueid',
         'remarks',
     ];
+
+    public $timestamps = false;
+
+    public function headForBranch()
+    {
+        return JvDvHead::query()
+            ->where('brcode', $this->brcode)
+            ->where('jvnumber', $this->jvnumber);
+    }
 }

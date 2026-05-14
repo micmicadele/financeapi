@@ -8,8 +8,11 @@ use Illuminate\Database\Eloquent\Model;
 class JvDvDetail extends Model
 {
     use HasFactory;
+
     protected $connection = 'tfinance';
+
     protected $table = 'tJvDvDetail';
+
     protected $fillable = [
         'brcode',
         'jvnumber',
@@ -25,4 +28,6 @@ class JvDvDetail extends Model
         'uid',
         'atc_code',
     ];
+
+    public $timestamps = false;
 }
