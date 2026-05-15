@@ -193,6 +193,7 @@ Route::group(
     }
 );
 
+// Ron
 // Journal Voucher
 Route::group(
     ['prefix' => 'accounts-payable'],
@@ -203,6 +204,7 @@ Route::group(
             function () {
 
                 Route::get('/alljv', [JVController::class, 'getAllJV']);
+                Route::post('/save', [JVController::class, 'saveJvData']);
             }
         );
     }
