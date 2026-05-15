@@ -2,16 +2,10 @@
 
 namespace App\Services\Treasury\AccountsPayable\JV;
 
-use App\Models\Finance\CRJHead;
-use App\Models\Finance\CRJSundries;
-use App\Models\Finance\DVBodyDetail;
-use App\Models\Finance\DVHead;
 use App\Models\Finance\JvDvBody;
-use App\Models\Finance\JvDvBodyDetail;
 use App\Models\Finance\JvDvHead;
 use App\Models\Finance\JvDvsharing;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -28,23 +22,18 @@ class TransferExpenseService
         'department' => ['901', '902', '903', '904', '905', '906', '907'],
         'confidential' => ['1000'],
         'central' => ['1100'],
-        'operating' => ['50', '60', '70', '80', '90'],
     ];
 
-    /**
-     * HO/Main branch distribution is kept in one structure so adding or
-     * auditing branch coverage does not require editing switch blocks.
-     */
-    private const BRANCH_DISTRIBUTION = [
-        '003',
-        '004',
-        '005',
-        '009',
-        '010',
-        '018',
-        '019',
-        '020',
-        '021',
+    private const SHARING_EXCLUDED_ACCOUNTS = [
+        '901 100',
+        '902 100',
+        '903 100',
+        '904 100',
+        '905 100',
+        '906 100',
+        '907 100',
+        '1000 000',
+        '1100 000',
     ];
 
     public function extract(string $brcode, string $bookdate): array
@@ -105,12 +94,9 @@ class TransferExpenseService
     {
         return JvDvHead::query()
             ->where('brcode', $brcode)
-            ->whereBetween('bookdate', [$startDate, $endDate])
-            ->where(function (Builder $query) {
-                $query
-                    ->where('transtype', 'transferexpense')
-                    ->orWhere('particulars', 'like', '%transfer expense%');
-            })
+            ->where($this->monthYearPredicate('bookdate', $startDate))
+            ->where('cancelled', 0)
+            ->where('transtype', 'transfer')
             ->exists();
     }
 
@@ -125,21 +111,31 @@ class TransferExpenseService
             return ['valid' => true, 'missing' => []];
         }
 
-        // HO completeness validation mirrors the legacy gate but computes the
-        // branch set with grouped queries instead of repeated branch checks.
         $branchesWithExpenses = collect()
-            ->merge($this->sourceBranches(JvDvHead::query(), 'bookdate', $startDate, $endDate))
-            ->merge($this->sourceBranches(DVHead::query(), 'dvdate', $startDate, $endDate))
-            ->merge($this->sourceBranches(CRJHead::query(), 'ordate', $startDate, $endDate))
+            ->merge($this->dvBranchesWithExpenses($startDate))
+            ->merge($this->jvBranchesWithExpenses($startDate))
             ->unique()
             ->values();
 
-        $missing = collect(self::BRANCH_DISTRIBUTION)
-            ->diff($branchesWithExpenses)
-            ->values()
-            ->all();
+        $transferredBranches = JvDvHead::query()
+            ->select('brcode')
+            ->where($this->monthYearPredicate('bookdate', $startDate))
+            ->where('cancelled', 0)
+            ->where('transtype', 'transfer')
+            ->distinct()
+            ->pluck('brcode')
+            ->map(fn ($branch) => trim((string) $branch))
+            ->filter()
+            ->values();
 
-        return ['valid' => $missing === [], 'missing' => $missing];
+        return [
+            'valid' => $transferredBranches->count() + 1 >= $branchesWithExpenses->count(),
+            'missing' => [
+                'compiled' => $branchesWithExpenses->implode(','),
+                'required_count' => $branchesWithExpenses->count(),
+                'completed_count_with_current_branch' => $transferredBranches->count() + 1,
+            ],
+        ];
     }
 
     public function getExpenseEntries(string $brcode, string $startDate, string $endDate): Collection
@@ -148,45 +144,36 @@ class TransferExpenseService
             $this->getJvExpenses($brcode, $startDate, $endDate),
             $this->getDvExpenses($brcode, $startDate, $endDate),
             $this->getCrjExpenses($brcode, $startDate, $endDate),
-            $this->getHoSharingEntries($brcode, $startDate, $endDate)
+            $this->getHoSharingEntries($brcode, $startDate, $endDate),
+            $this->getHoTakeupEntries($brcode, $startDate, $endDate)
         );
     }
 
     public function getJvExpenses(string $brcode, string $startDate, string $endDate): Collection
     {
         return $this->mergeExpenseCollections(
-            $this->jvBodyRows(JvDvBody::class, $brcode, $startDate, $endDate, false),
-            $this->jvBodyRows(JvDvBodyDetail::class, $brcode, $startDate, $endDate, true)
+            $this->jvBodyRows($brcode, $startDate, ['901', '902', '903', '904', '905', '906'], 'JV-DEPARTMENT'),
+            $this->jvBodyRows($brcode, $startDate, ['1000'], 'JV-CONFIDENTIAL'),
+            $this->jvBodyRows($brcode, $startDate, ['1100'], 'JV-CENTRAL')
         );
     }
 
     public function getDvExpenses(string $brcode, string $startDate, string $endDate): Collection
     {
         return $this->mergeExpenseCollections(
-            $this->dvRows('tDvBody', $brcode, $startDate, $endDate, false),
-            $this->dvRows((new DVBodyDetail())->getTable(), $brcode, $startDate, $endDate, true)
+            $this->dvRows($brcode, $startDate, ['901', '902', '903', '904', '905', '906', '907'], 'DV-DEPARTMENT'),
+            $this->dvRows($brcode, $startDate, ['1000'], 'DV-CONFIDENTIAL'),
+            $this->dvRows($brcode, $startDate, ['1100'], 'DV-CENTRAL')
         );
     }
 
     public function getCrjExpenses(string $brcode, string $startDate, string $endDate): Collection
     {
-        // CRJ sundries are aggregated with VAT removed from credit, matching
-        // legacy net-credit treatment while avoiding manual per-OR loops.
-        return CRJSundries::query()
-            ->join('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->leftJoin('lbCoA', 'fin_tbl_crjsundries.acctcode', '=', 'lbCoA.acctcode')
-            ->selectRaw("'CRJ' as source")
-            ->select('fin_tbl_crjsundries.acctcode')
-            ->selectRaw("COALESCE(lbCoA.acctname, fin_tbl_crjsundries.acctcode) as acctname")
-            ->selectRaw('SUM(COALESCE(fin_tbl_crjsundries.debit, 0)) as debit')
-            ->selectRaw('SUM(COALESCE(fin_tbl_crjsundries.credit, 0) - COALESCE(fin_tbl_crjsundries.vat, 0)) as credit')
-            ->where('fin_tbl_crjhead.brcode', $brcode)
-            ->where('fin_tbl_crjhead.orstatus', '<>', 'CANCELLED')
-            ->whereBetween('fin_tbl_crjhead.ordate', [$startDate, $endDate])
-            ->where($this->expenseAccountPredicate('fin_tbl_crjsundries.acctcode'))
-            ->groupBy('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
-            ->get()
-            ->map(fn ($row) => $this->normalizeExpenseRow($row, 'CRJ'));
+        return $this->mergeExpenseCollections(
+            $this->crjRows($brcode, $startDate, ['901', '902', '903', '904', '905', '906', '907'], 'CRJ-DEPARTMENT'),
+            $this->crjRows($brcode, $startDate, ['1000'], 'CRJ-CONFIDENTIAL'),
+            $this->crjRows($brcode, $startDate, ['1100'], 'CRJ-CENTRAL')
+        );
     }
 
     public function getSharingExpenses(string $brcode, string $startDate, string $endDate): Collection
@@ -196,19 +183,43 @@ class TransferExpenseService
 
     public function getHoSharingEntries(string $brcode, string $startDate, string $endDate): Collection
     {
-        // Sharing extraction is read-only here; buildShareArray/distributeSharing
-        // keep the legacy sharing behavior isolated from normal expense rows.
+        if ($brcode !== self::HO_BRANCH) {
+            return collect();
+        }
+
         return JvDvsharing::query()
             ->selectRaw("'SHARING' as source")
             ->select('acctcode', 'acctname')
             ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
             ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
             ->where('brcode', $brcode)
-            ->whereIn('jvno', $this->sharingJvNumbers($brcode, $startDate, $endDate))
-            ->where($this->expenseAccountPredicate('acctcode'))
+            ->whereRaw('LEFT(jvno, 7) = ?', [$this->periodJvPrefix($startDate)])
+            ->where('source', '<>', self::HO_BRANCH)
+            ->whereNotIn('acctcode', self::SHARING_EXCLUDED_ACCOUNTS)
+            ->where($this->accountPrefixPredicate('acctcode', ['901', '902', '903', '904', '905', '906', '907', '1000', '1100'], true))
             ->groupBy('acctcode', 'acctname')
             ->get()
             ->map(fn ($row) => $this->normalizeExpenseRow($row, 'SHARING', true));
+    }
+
+    public function getHoTakeupEntries(string $brcode, string $startDate, string $endDate): Collection
+    {
+        if ($brcode !== self::HO_BRANCH) {
+            return collect();
+        }
+
+        return JvDvBody::query()
+            ->selectRaw("'TAKEUP' as source")
+            ->select('acctcode', 'acctname')
+            ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
+            ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
+            ->where('brcode', $brcode)
+            ->where('jvnumber', $this->periodJvPrefix($startDate).'-05')
+            ->whereNotIn('acctcode', self::SHARING_EXCLUDED_ACCOUNTS)
+            ->where($this->accountPrefixPredicate('acctcode', ['901', '902', '903', '904', '905', '906', '907', '1000', '1100'], true))
+            ->groupBy('acctcode', 'acctname')
+            ->get()
+            ->map(fn ($row) => $this->normalizeExpenseRow($row, 'TAKEUP', true));
     }
 
     public function mergeExpenseCollections(Collection ...$collections): Collection
@@ -255,7 +266,13 @@ class TransferExpenseService
 
     public function buildParticulars(string $brcode, string $bookdate): string
     {
-        return sprintf('Transfer expense for branch %s as of %s', $brcode, Carbon::parse($bookdate)->format('m/d/Y'));
+        $period = Carbon::parse($bookdate)->format('F Y');
+
+        if ($brcode == '011' || $brcode == '001') {
+            return 'To transfer sharing of expenses for the month of '.$period;
+        }
+
+        return 'To transfer Head Office expense to Main for the month of '.$period;
     }
 
     public function computeDepartmentTotals(Collection $entries): Collection
@@ -345,76 +362,74 @@ class TransferExpenseService
         ];
     }
 
-    private function jvBodyRows(string $model, string $brcode, string $startDate, string $endDate, bool $details): Collection
+    private function jvBodyRows(string $brcode, string $startDate, array $prefixes, string $source): Collection
     {
-        $table = (new $model())->getTable();
+        $table = (new JvDvBody())->getTable();
 
-        return $model::query()
-            ->join('tJvDvHead', function ($join) use ($table) {
+        return JvDvBody::query()
+            ->leftJoin('tJvDvHead', function ($join) use ($table) {
                 $join->on('tJvDvHead.brcode', '=', "{$table}.brcode")
                     ->on('tJvDvHead.jvnumber', '=', "{$table}.jvnumber");
             })
-            ->selectRaw("'JV' as source")
+            ->selectRaw('? as source', [$source])
             ->selectRaw("{$table}.acctcode")
             ->selectRaw("{$table}.acctname")
             ->selectRaw("SUM(COALESCE({$table}.debit, 0)) as debit")
             ->selectRaw("SUM(COALESCE({$table}.credit, 0)) as credit")
             ->where('tJvDvHead.cancelled', 0)
             ->where('tJvDvHead.brcode', $brcode)
-            ->whereBetween('tJvDvHead.bookdate', [$startDate, $endDate])
-            ->whereNotIn('tJvDvHead.jvnumber', $this->takeupJvNumbers($brcode, $startDate, $endDate))
-            ->where($this->expenseAccountPredicate("{$table}.acctcode"))
-            ->when(! $details, function (Builder $query) use ($brcode) {
-                // Detail-backed JVs are excluded from the body query so they
-                // are not counted twice.
-                $query->whereNotIn('tJvDvHead.jvnumber', function ($subQuery) use ($brcode) {
-                    $subQuery
-                        ->select('jvnumber')
-                        ->from('tJvDvBodyDetail')
-                        ->where('brcode', $brcode);
-                });
-            })
+            ->where($this->monthYearPredicate('tJvDvHead.bookdate', $startDate))
+            ->whereNotIn('tJvDvHead.jvnumber', $this->takeupJvNumbers($brcode, $startDate))
+            ->where($this->accountPrefixPredicate("{$table}.acctcode", $prefixes, true))
             ->groupBy("{$table}.acctcode", "{$table}.acctname")
             ->get()
-            ->map(fn ($row) => $this->normalizeExpenseRow($row, 'JV'));
+            ->map(fn ($row) => $this->normalizeExpenseRow($row, $source));
     }
 
-    private function dvRows(string $table, string $brcode, string $startDate, string $endDate, bool $details): Collection
+    private function dvRows(string $brcode, string $startDate, array $prefixes, string $source): Collection
     {
-        // DV body/detail extraction share one grouped query shape. The body
-        // query excludes vouchers with detail rows so the legacy body/detail
-        // preference does not double-count vouchers.
+        $table = 'tDvBody';
+
         return DB::connection('tfinance')
             ->table('tDvHead')
-            ->join($table, function ($join) use ($table) {
+            ->leftJoin($table, function ($join) use ($table) {
                 $join->on('tDvHead.brcode', '=', "{$table}.brcode")
                     ->on('tDvHead.dvnumber', '=', "{$table}.dvnumber");
             })
-            ->selectRaw("'DV' as source")
+            ->selectRaw('? as source', [$source])
             ->select("{$table}.acctcode", "{$table}.acctname")
             ->selectRaw("SUM(COALESCE({$table}.debit, 0)) as debit")
             ->selectRaw("SUM(COALESCE({$table}.credit, 0)) as credit")
             ->where('tDvHead.brcode', $brcode)
-            ->whereBetween('tDvHead.dvdate', [$startDate, $endDate])
-            ->where('tDvHead.dvnumber', '<>', '')
-            ->where($this->activeDuringPeriodPredicate('tDvHead', $startDate, $endDate))
-            ->where($this->expenseAccountPredicate("{$table}.acctcode"))
-            ->when(! $details, function ($query) use ($brcode, $startDate, $endDate) {
-                $query->whereNotIn('tDvHead.dvnumber', function ($subQuery) use ($brcode, $startDate, $endDate) {
-                    $subQuery
-                        ->select('tDvBodyDetail.dvnumber')
-                        ->from('tDvBodyDetail')
-                        ->join('tDvHead as detailHead', function ($join) {
-                            $join->on('detailHead.brcode', '=', 'tDvBodyDetail.brcode')
-                                ->on('detailHead.dvnumber', '=', 'tDvBodyDetail.dvnumber');
-                        })
-                        ->where('tDvBodyDetail.brcode', $brcode)
-                        ->whereBetween('detailHead.dvdate', [$startDate, $endDate]);
-                });
-            })
+            ->where($this->monthYearPredicate('tDvHead.dvdate', $startDate))
+            ->where($this->legacyDvActivePredicate())
+            ->where($this->accountPrefixPredicate("{$table}.acctcode", $prefixes, true))
             ->groupBy("{$table}.acctcode", "{$table}.acctname")
             ->get()
-            ->map(fn ($row) => $this->normalizeExpenseRow($row, 'DV'));
+            ->map(fn ($row) => $this->normalizeExpenseRow($row, $source));
+    }
+
+    private function crjRows(string $brcode, string $startDate, array $prefixes, string $source): Collection
+    {
+        return DB::connection('tfinance')
+            ->table('fin_tbl_crjsundries')
+            ->leftJoin('fin_tbl_crjhead', function ($join) {
+                $join->on('fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+                    ->on('fin_tbl_crjsundries.ornumber', '=', 'fin_tbl_crjhead.ornumber');
+            })
+            ->leftJoin('lbCoA', 'fin_tbl_crjsundries.acctcode', '=', 'lbCoA.acctcode')
+            ->selectRaw('? as source', [$source])
+            ->select('fin_tbl_crjsundries.acctcode')
+            ->selectRaw("COALESCE(lbCoA.acctname, fin_tbl_crjsundries.acctcode) as acctname")
+            ->selectRaw('SUM(COALESCE(fin_tbl_crjsundries.debit, 0)) as debit')
+            ->selectRaw('SUM(COALESCE(fin_tbl_crjsundries.credit, 0)) as credit')
+            ->where('fin_tbl_crjhead.brcode', $brcode)
+            ->where('fin_tbl_crjhead.orstatus', 'GOOD')
+            ->where($this->monthYearPredicate('fin_tbl_crjhead.ordate', $startDate))
+            ->where($this->accountPrefixPredicate('fin_tbl_crjsundries.acctcode', $prefixes, true))
+            ->groupBy('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
+            ->get()
+            ->map(fn ($row) => $this->normalizeExpenseRow($row, $source));
     }
 
     private function normalizeExpenseRow(object $row, string $source, bool $sharing = false): array
@@ -474,74 +489,112 @@ class TransferExpenseService
 
     private function expenseAccountPredicate(string $column): callable
     {
-        return function ($query) use ($column) {
-            collect(self::EXPENSE_GROUPS)
-                ->flatten()
-                ->values()
-                ->each(function (string $prefix, int $index) use ($query, $column) {
+        return $this->accountPrefixPredicate(
+            $column,
+            collect(self::EXPENSE_GROUPS)->flatten()->values()->all(),
+            false
+        );
+    }
+
+    private function accountPrefixPredicate(string $column, array $prefixes, bool $excludeTransferClearing): callable
+    {
+        return function ($query) use ($column, $prefixes, $excludeTransferClearing) {
+            $query->where(function ($prefixQuery) use ($column, $prefixes) {
+                collect($prefixes)->values()->each(function (string $prefix, int $index) use ($prefixQuery, $column) {
                     $method = $index === 0 ? 'whereRaw' : 'orWhereRaw';
-                    $query->{$method}("REPLACE({$column}, ' ', '') LIKE ?", [$prefix.'%']);
+                    $length = strlen($prefix);
+                    $prefixQuery->{$method}("LEFT({$column}, {$length}) = ?", [$prefix]);
                 });
+            });
+
+            if ($excludeTransferClearing) {
+                $query->whereRaw("LEFT({$column}, 7) <> ?", ['901 420']);
+            }
         };
     }
 
-    private function takeupJvNumbers(string $brcode, string $startDate, string $endDate): Collection
+    private function takeupJvNumbers(string $brcode, string $startDate): Collection
     {
-        // Takeup exclusion logic is centralized so every JV source follows the
-        // same rule: do not transfer JVs already used by transtype='takeup'.
         return JvDvHead::query()
             ->where('brcode', $brcode)
-            ->whereBetween('bookdate', [$startDate, $endDate])
+            ->where($this->monthYearPredicate('bookdate', $startDate))
             ->where('transtype', 'takeup')
             ->pluck('jvnumber');
     }
 
-    private function sharingJvNumbers(string $brcode, string $startDate, string $endDate): Collection
+    private function dvBranchesWithExpenses(string $startDate): Collection
     {
-        return JvDvHead::query()
-            ->where('brcode', $brcode)
-            ->whereBetween('bookdate', [$startDate, $endDate])
-            ->whereNotIn('jvnumber', $this->takeupJvNumbers($brcode, $startDate, $endDate))
-            ->pluck('jvnumber');
+        return DB::connection('tfinance')
+            ->table('tDvHead')
+            ->leftJoin('tDvBody', function ($join) {
+                $join->on('tDvHead.brcode', '=', 'tDvBody.brcode')
+                    ->on('tDvHead.dvnumber', '=', 'tDvBody.dvnumber');
+            })
+            ->select('tDvHead.brcode')
+            ->where('tDvHead.brcode', '<>', self::HO_BRANCH)
+            ->where($this->monthYearPredicate('tDvHead.dvdate', $startDate))
+            ->where($this->legacyDvActivePredicate())
+            ->where($this->expenseAccountPredicate('tDvBody.acctcode'))
+            ->distinct()
+            ->pluck('tDvHead.brcode')
+            ->map(fn ($branch) => trim((string) $branch))
+            ->filter()
+            ->values();
     }
 
-    private function sourceBranches(Builder $query, string $dateColumn, string $startDate, string $endDate): Collection
+    private function jvBranchesWithExpenses(string $startDate): Collection
     {
-        return $query
-            ->select('brcode')
-            ->whereBetween($dateColumn, [$startDate, $endDate])
+        return JvDvHead::query()
+            ->leftJoin('tJvDvBody', function ($join) {
+                $join->on('tJvDvHead.brcode', '=', 'tJvDvBody.brcode')
+                    ->on('tJvDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+            })
+            ->select('tJvDvHead.brcode')
+            ->where('tJvDvHead.brcode', '<>', self::HO_BRANCH)
+            ->where('tJvDvHead.cancelled', 0)
+            ->where($this->monthYearPredicate('tJvDvHead.bookdate', $startDate))
+            ->where($this->expenseAccountPredicate('tJvDvBody.acctcode'))
             ->distinct()
-            ->pluck('brcode')
+            ->pluck('tJvDvHead.brcode')
             ->map(fn ($branch) => trim((string) $branch))
             ->filter();
     }
 
     private function periodBounds(string $bookdate): array
     {
-        $endDate = Carbon::parse($bookdate);
+        $period = Carbon::parse($bookdate);
 
         return [
-            $endDate->copy()->startOfMonth()->format('Y-m-d'),
-            $endDate->format('Y-m-d'),
+            $period->copy()->startOfMonth()->format('Y-m-d'),
+            $period->copy()->endOfMonth()->format('Y-m-d'),
         ];
     }
 
-    private function activeDuringPeriodPredicate(string $headTable, string $startDate, string $endDate): callable
+    private function periodJvPrefix(string $startDate): string
     {
-        return function ($query) use ($headTable, $startDate, $endDate) {
-            // Legacy cancellation logic skipped records cancelled inside the
-            // extraction period, while keeping records cancelled outside it.
+        return Carbon::parse($startDate)->format('Y-m');
+    }
+
+    private function monthYearPredicate(string $column, string $periodDate): callable
+    {
+        $period = Carbon::parse($periodDate);
+
+        return function ($query) use ($column, $period) {
             $query
-                ->where("{$headTable}.cancelled", 0)
-                ->orWhere(function ($cancelled) use ($headTable, $startDate, $endDate) {
+                ->whereRaw("MONTH({$column}) = ?", [$period->month])
+                ->whereRaw("YEAR({$column}) = ?", [$period->year]);
+        };
+    }
+
+    private function legacyDvActivePredicate(): callable
+    {
+        return function ($query) {
+            $query
+                ->where('tDvHead.cancelled', 0)
+                ->orWhere(function ($cancelled) {
                     $cancelled
-                        ->where("{$headTable}.cancelled", 1)
-                        ->whereNotNull("{$headTable}.canceldate")
-                        ->where(function ($outsidePeriod) use ($headTable, $startDate, $endDate) {
-                            $outsidePeriod
-                                ->where("{$headTable}.canceldate", '<', $startDate)
-                                ->orWhere("{$headTable}.canceldate", '>', $endDate);
-                        });
+                        ->where('tDvHead.jvnumber', '<>', '')
+                        ->whereColumn('tDvHead.dvdate', '<', 'tDvHead.canceldate');
                 });
         };
     }
