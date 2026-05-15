@@ -189,7 +189,12 @@ class CRJCacheCommand extends Command
 
             try {
                 $this->buildAndCachePrint($brcode, $companyCode, $dateFrom, $dateTo, $period, $printType);
-                $this->line("  [{$brcode}]   {$printType} — cached");
+                // Verify the PDF was actually stored (controller may have returned 404 with no data)
+                if ($this->cache->getPdfPath($brcode, $companyCode, $printType, $period) !== null) {
+                    $this->line("  [{$brcode}]   {$printType} — cached");
+                } else {
+                    $this->warn("  [{$brcode}]   {$printType} — no records found, skipped");
+                }
             } catch (Throwable $e) {
                 $this->warn("  [{$brcode}]   {$printType} — WARNING: " . $e->getMessage());
             }
