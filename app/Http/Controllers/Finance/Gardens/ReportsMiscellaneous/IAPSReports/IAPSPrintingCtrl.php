@@ -3346,9 +3346,25 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
         }
+        usort($header, function ($a, $b) {
+
+        // bank always first
+        if ($a['type'] === 'bank' && $b['type'] !== 'bank') {
+            return -1;
+        }
+
+        if ($a['type'] !== 'bank' && $b['type'] === 'bank') {
+            return 1;
+        }
+
+        // sort by acctcode
+        return strcmp($a['acctcode'], $b['acctcode']);
+        });
+
 
         $final_data = array();
         $crArray = array();
+        $summaryArr = array();
         for ($ix=0; $ix <= 13 ; $ix++) {
             $srcac = "";
             $lenme = "";
@@ -3362,7 +3378,10 @@ class IAPSPrintingCtrl extends Controller
                 for ($iy=0; $iy <= 9; $iy++) {
                    $tmpac = substr($srcac, 0, $lenme) . $iy." ";
                    $lentmp = strlen($tmpac);
+
                     foreach ($header as $headData) {
+                       $totalDr =0;
+                       $totalCr =0;
                         $ac = substr(trim($headData['acctcode']), 0, $lentmp);
                         if ($ac == $tmpac) {
 
@@ -3418,6 +3437,8 @@ class IAPSPrintingCtrl extends Controller
                                                 ->first();
                                             }
                                             if ($sumCheckAmount) {
+                                                $totalCr +=$sumCheckAmount->total;
+
                                                 $final_data[$tmpac][$headData['acctname']." [".$headData['acctcode']."]"][]= [
                                                     "DvNumber"=>$dvnum->dvnumber,
                                                     "DvDate"=>$getDvDate ? $getDvDate->dvdate : "",
@@ -3427,6 +3448,12 @@ class IAPSPrintingCtrl extends Controller
                                                 $crArray[]=[
                                                     "dvno"=>$dvnum->dvnumber,
                                                     "cr"=>$sumCheckAmount->total,
+                                                ];
+                                                $summaryArr[$headData['acctcode']]=[
+                                                    "AcctCode"=>$headData['acctcode'],
+                                                    "AcctTitle"=>$headData['acctname'],
+                                                    "Debit"=>0,
+                                                    "Credit"=>$totalCr,
                                                 ];
 
                                             // $final_data['DvNumber'] = $dvnum->dvnumber;
@@ -3469,11 +3496,20 @@ class IAPSPrintingCtrl extends Controller
                                         }
                                     }
                                     if ($debit !=0) {
+                                        $totalDr +=$debit;
+                                        $totalCr +=$credit;
                                         $final_data[$tmpac][$headData['acctname']." [".$headData['acctcode']."]"][]= [
                                                     "DvNumber"=>$dvnum->dvnumber,
                                                     "DvDate"=>$getDvHead->dvdate,
                                                     "Debit"=>0,
                                                     "Credit"=>$sumCheckAmount->total
+                                                ];
+
+                                                $summaryArr[$headData['acctcode']]=[
+                                                    "AcctCode"=>$headData['acctcode'],
+                                                    "AcctTitle"=>$headData['acctname'],
+                                                    "Debit"=>$debit,
+                                                    "Credit"=>$credit,
                                                 ];
                                     }
                                 }
@@ -3575,12 +3611,21 @@ class IAPSPrintingCtrl extends Controller
                                         $debit = 0;
                                     }
                                     if ($debit != 0 || $credit !=0) {
+                                           $totalDr +=$debit;
+                                           $totalCr +=$credit;
                                           $final_data[$tmpac][$headData['acctname']." [".$headData['acctcode']."]"][]= [
                                                     "DvNumber"=>$dvData['dvnumber'],
                                                     "DvDate"=>$getDvHead->dvdate,
                                                     "Debit"=>$debit,
                                                     "Credit"=>$credit
                                                 ];
+                                            $summaryArr[$headData['acctcode']]=[
+                                                    "AcctCode"=>$headData['acctcode'],
+                                                    "AcctTitle"=>$headData['acctname'],
+                                                    "Debit"=>$totalDr,
+                                                    "Credit"=>$totalCr,
+                                                ];
+
                                     }
                                 }
                              }
@@ -3591,14 +3636,34 @@ class IAPSPrintingCtrl extends Controller
 
                 }
             }else{
-                if (count($header)> 0) {
-                    foreach ($header as $headData) {
+                // if (count($header)> 0) {
+                //     foreach ($header as $headData) {
 
-                    }
-                }
+                //     }
+                // }
             }
         }
-        return $final_data;
+
+        $branch = LBBranch::select('BrLoc','Add1')
+        ->where('BrCode', $request->brcode)->first();
+        $header = [
+            'title' => "CASH OUTFLOW",
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
+            'branch_address'=> ! $branch ? '' : $branch->Add1,
+            'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+        ];
+
+        $footer['draft']          = 'Run Date: ';
+        $footer['print_name']     = "CASH OUTFLOW";
+        $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
+
+        $pdf = Pdf::loadView(
+         'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.CFRPrinting',
+         ['header' => $header, 'body' => $final_data,'summary'=>$summaryArr, 'footer' => $footer]
+        )->setPaper('legal', 'portrait');
+        return $pdf->stream('cfrprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
   }
 
   public function printScAdvances(Request $request){
