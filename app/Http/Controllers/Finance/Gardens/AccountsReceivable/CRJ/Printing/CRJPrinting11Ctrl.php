@@ -27,10 +27,19 @@ class CRJPrinting11Ctrl extends Controller
     }
 
     // Entry point – POST (params moved from URL to request body)
-    public function CRJPrinting11(Request $request)
+    // public function CRJPrinting11(Request $request)
+    public function CRJPrinting11($company_code, $brcode, $start_period, $end_period, $user_id)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
+
+        $request = new Request([
+            'company_code' => $company_code,
+            'brcode'       => $brcode,
+            'start_period' => $start_period,
+            'end_period'   => $end_period,
+            'user_id'      => $user_id,
+        ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',
@@ -50,6 +59,10 @@ class CRJPrinting11Ctrl extends Controller
         $rem         = $userId . ' [' . date('mdYHi') . ']';
         $period      = date('Y-m', strtotime($date1));
 
+        if ($brcode !== '002' && $brcode !== '004' && $brcode !== '011') {
+            return response()->json(['message' => 'Branch code not allowed.'], 400);
+        }
+
         if ($brcode === '001') {
             return response()->json(['message' => 'Head Office not allowed.'], 400);
         }
@@ -59,6 +72,7 @@ class CRJPrinting11Ctrl extends Controller
         if ($cachedPdfPath !== null) {
             return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
         }
+
 
         // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
         $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint11', $period);
@@ -70,7 +84,6 @@ class CRJPrinting11Ctrl extends Controller
             return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
         }
 
-        $db1        = ($brcode === '018') ? 'IARS' : 'IARS_' . $brcode;
         $lotTypeMap = $this->cache->getLotTypeMap($brcode);
 
         $totals = [
@@ -132,7 +145,7 @@ class CRJPrinting11Ctrl extends Controller
 
         $crjEntries = [];
         foreach ($crjRows as $row) {
-            $crjEntries[] = $this->buildCrjEntry($row, $brcode, $db1, $lotTypeMap);
+            $crjEntries[] = $this->buildCrjEntry($row, $brcode, $lotTypeMap);
         }
 
         $branchDetails = $this->helpers->getBranch($brcode);
@@ -223,12 +236,12 @@ class CRJPrinting11Ctrl extends Controller
 
         $jvInfo = [];
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
             $this->persistJvEntries($brcode, $date1, $date2, $jvno, $totals, $rem, $jvInfo);
             ksort($jvInfo);
-            DB::commit();
+            DB::connection('tfinance')->commit();
         } catch (\Throwable $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Error persisting JV entries: ' . $e->getMessage()], 500);
         }
 
@@ -243,6 +256,8 @@ class CRJPrinting11Ctrl extends Controller
             'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($date1)),
             'covered_period' => 'Covered Period '  . date('F Y', strtotime($date1)),
         ];
+
+        // return   ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo];
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
@@ -314,25 +329,8 @@ class CRJPrinting11Ctrl extends Controller
         return $map;
     }
 
-    // Lot-type map: areaid → 'crypt'|'entombment' (O(1) vs the original O(n) loop per entry)
-    private function loadLotTypeMap(string $db1): array
-    {
-        $rows = DB::table("{$db1}.dbo.tLots")
-            ->selectRaw('RTRIM(AreaId) as AreaId, RTRIM(LotType) as LotType')
-            ->whereIn('LotType', ['entombment', 'crypt'])
-            ->distinct()
-            ->get();
-
-        $map = [];
-        foreach ($rows as $row) {
-            $map[strtolower(trim($row->AreaId))] = strtolower(trim($row->LotType));
-        }
-
-        return $map;
-    }
-
     // CRJ entry builder
-    private function buildCrjEntry(object $row, string $brcode, string $db1, array $lotTypeMap): array
+    private function buildCrjEntry(object $row, string $brcode, array $lotTypeMap): array
     {
         $headuid    = $row->uid;
         $orsource   = $row->orsource;
@@ -342,7 +340,7 @@ class CRJPrinting11Ctrl extends Controller
         $payee      = str_replace('`', "'", ucwords(strtolower($row->payee)));
         $ordate     = substr($row->ordate, 0, 10);
         $amount     = round((float) $row->amount, 2);
-        $ltype      = $this->resolveLotType($contnumber, $brcode, $db1, $headuid, $lotTypeMap);
+        $ltype      = $this->resolveLotType($contnumber, $brcode, $headuid, $lotTypeMap);
 
         $coltype   = [];
         $principal = [];
@@ -404,7 +402,6 @@ class CRJPrinting11Ctrl extends Controller
     private function resolveLotType(
         string $contnumber,
         string $brcode,
-        string $db1,
         int    $headuid,
         array  $lotTypeMap
     ): string {
@@ -427,7 +424,7 @@ class CRJPrinting11Ctrl extends Controller
 
         // 3. Fallback: IARS tLots EPI tag
         if ($ltype === '') {
-            $epiLot = DB::table("{$db1}.dbo.tLots")
+            $epiLot = DB::connection($brcode)->table('dbo.tLots')
                 ->where('AreaId', $areaid)
                 ->where('LotType', 'epi')
                 ->first();

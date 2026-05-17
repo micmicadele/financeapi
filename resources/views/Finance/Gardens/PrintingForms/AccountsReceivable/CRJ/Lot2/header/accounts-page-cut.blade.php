@@ -1,6 +1,6 @@
 </table>
 
-@include('Finance.components.page-footer', ['footer_details' => (array) $header])
+{{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
 
 <div style="page-break-after: always; "></div>
 
@@ -10,7 +10,7 @@
     $or_brname = $source_details[1];
 @endphp
 
-<div style="position:relative; left:0mm; top:5mm; height:7mm; font-size:11px;">
+<div style="position:relative; left:0mm; height:7mm; font-size:11px;">
 
     <table width="100%">
         <tr>
@@ -32,4 +32,4 @@
 
 </div>
 
-<table style="font-size:11px; position:relative; height:7mm; left:0mm; top:12mm; ">
+<table style="font-size:11px; position:relative; height:7mm; left:0mm; ">

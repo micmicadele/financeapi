@@ -67,8 +67,7 @@ class CRJCacheService
             'crj_lottypemap_' . $brcode,
             self::TTL_MEDIUM,
             function () use ($brcode) {
-                $db1 = ($brcode === '018') ? 'IARS' : 'IARS_' . $brcode;
-                $rows = DB::table("{$db1}.dbo.tLots")
+                $rows = DB::connection($brcode)->table('dbo.tLots')
                     ->selectRaw('RTRIM(AreaId) as AreaId, RTRIM(LotType) as LotType')
                     ->whereIn('LotType', ['entombment', 'crypt'])
                     ->distinct()

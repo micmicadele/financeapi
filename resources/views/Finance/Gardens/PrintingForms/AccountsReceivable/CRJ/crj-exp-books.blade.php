@@ -1,19 +1,19 @@
 {{-- BOOK ENTRIES --}}
 
 {{-- subheader --}}
-<div style='position:absolute; top:10mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
+<div style='position:absolute; font-size:11px; left:0mm; text-align:left; width:120mm;'>
     AREA: <?php echo $exp_header['area_name']; ?> [EXPANSION]
 </div>
-<div style='position:absolute; top:5mm; font-size:11px; left:0mm; text-align:left; width:80mm;'>
+<div style='position:absolute; font-size:11px; left:0mm; text-align:left; width:80mm;'>
     <b>BOOK ENTRIES</b>
 </div>
 
-<div style='position:absolute; top:10mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
+<div style='position:absolute; font-size:11px; right:0mm; text-align:right; width:80mm;'>
     <b>OR SOURCE: <?php echo $exp_header['source_name']; ?></b>
 </div>
 {{-- subheader --}}
 
-<table cellspacing='0' cellpadding='0' style='font-size:11px; top:15mm; position: relative; width:100%; height:8mm;'>
+<table cellspacing='0' cellpadding='0' style='font-size:11px; position: relative; width:100%; height:8mm;'>
     <tr>
         <th width='20mm' style="text-align:center; border:1px solid black;">
             ACCOUNT CODE
@@ -57,13 +57,13 @@
             <td width='20mm' align="left" style="vertical-align: top; padding-left: 1mm;">
                 {{ $acctcode }}
             </td>
-            <td width='120mm' align="left" style="vertical-align: top;; padding-left: 1mm;">
+            <td width='120mm' align="left" style="vertical-align: top; padding-left: 1mm;">
                 {{ $acctname }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;; padding-right: 1mm;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 1mm;">
                 {{ my_number_format($debit) }}
             </td>
-            <td width='20mm' align="right" style="vertical-align: top;; padding-right: 1mm;">
+            <td width='20mm' align="right" style="vertical-align: top; padding-right: 1mm;">
                 {{ my_number_format($credit) }}
             </td>
         </tr>
@@ -87,16 +87,16 @@
 <div style="page-break-after: always; "></div>
 
 {{-- subheader --}}
-<div style='position:absolute; top:5mm; font-size:11px; left:0mm; text-align:left; width:120mm;'>
+<div style='position:absolute; font-size:11px; left:0mm; text-align:left; width:120mm;'>
     AREA: <?php echo $exp_header['area_name']; ?> [EXPANSION]
 </div>
 
-<div style='position:absolute; top:5mm; font-size:11px; right:0mm; text-align:right; width:80mm;'>
+<div style='position:absolute; font-size:11px; right:0mm; text-align:right; width:80mm;'>
     <b>OR SOURCE: <?php echo $exp_header['source_name']; ?></b>
 </div>
 {{-- subheader --}}
 
-<table cellspacing='0' cellpadding='0' style='font-size:11px; top:10mm; position: relative; width:100%; height:8mm;'>
+<table cellspacing='0' cellpadding='0' style='font-size:11px; position: relative; width:100%; height:8mm;'>
     <tr>
         <th width='20mm' style="text-align:center; border: 1px solid black;">
             ACCOUNT CODE

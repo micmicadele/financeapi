@@ -5,7 +5,7 @@
 @endphp
 
 <header>
-    <div style="position:relative; width:100%; height:7mm; left:0mm; top:27mm;">
+    <div style="position:relative; width:100%; height:7mm; left:0mm;">
         <table width="100%">
             <tr>
                 <td align='left'><b style='font-size:12px;'>GROSS PROFIT COMPUTATION - LOT</b></td>

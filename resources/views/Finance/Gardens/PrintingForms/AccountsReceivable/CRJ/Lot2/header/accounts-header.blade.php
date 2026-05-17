@@ -5,7 +5,7 @@
 @endphp
 
 <header>
-    <div style="position:absolute; height:7mm; left:0mm; top:20mm;">
+    <div style="position:absolute; height:7mm; left:0mm; ">
         <table width="100%">
             <tr>
                 <td align='left'><b style='font-size:10px;'>BOOK ENTRIES</b></td>
