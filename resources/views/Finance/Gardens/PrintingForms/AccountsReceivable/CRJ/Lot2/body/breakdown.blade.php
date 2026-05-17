@@ -1,6 +1,6 @@
 @if (count($breakdown) > 0)
 
-    <table style="font-size:11px; position:relative; height:7mm; left:0mm; top:10mm; color:#222;">
+    <table style="font-size:11px; position:relative; height:7mm; left:0mm; color:#222;">
 
         <tr>
             <td colspan="3" align='left'>

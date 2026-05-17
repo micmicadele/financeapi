@@ -8,7 +8,7 @@
     $or_brname = $source_details[1];
 @endphp
 
-<div style="position:relative; width:100%; height:7mm; font-size:9px;">
+<div style="position:relative; width:100%; height:7mm; top:5mm; font-size:9px;">
 
     <table width="100%">
         <tr>
