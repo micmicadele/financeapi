@@ -12,6 +12,7 @@ use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
+use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ class CRJPrinting11Ctrl extends Controller
 {
     private CashReceiptsJournalHelpers $helpers;
 
-    public function __construct()
+    public function __construct(private readonly CRJCacheService $cache)
     {
         $this->helpers = new CashReceiptsJournalHelpers();
     }
@@ -47,13 +48,30 @@ class CRJPrinting11Ctrl extends Controller
         $jvno        = date('Y-m', strtotime($date1));
         $repyear     = (int) date('Y', strtotime($date2));
         $rem         = $userId . ' [' . date('mdYHi') . ']';
+        $period      = date('Y-m', strtotime($date1));
 
         if ($brcode === '001') {
             return response()->json(['message' => 'Head Office not allowed.'], 400);
         }
 
+        // Layer 3 — serve cached PDF directly (no DB calls)
+        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11', $period);
+        if ($cachedPdfPath !== null) {
+            return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
+        }
+
+        // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
+        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint11', $period);
+        if ($cachedView !== null) {
+            $pdf = Pdf::loadView(
+                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
+                $cachedView
+            )->setPaper('folio', 'landscape');
+            return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
+        }
+
         $db1        = ($brcode === '018') ? 'IARS' : 'IARS_' . $brcode;
-        $lotTypeMap = $this->loadLotTypeMap($db1);
+        $lotTypeMap = $this->cache->getLotTypeMap($brcode);
 
         $totals = [
             'gprlot'         => 0.0,
@@ -125,9 +143,7 @@ class CRJPrinting11Ctrl extends Controller
 
         foreach ($uniqueSources as $source) {
             $source     = trim($source);
-            $sourceName = strtoupper(trim(
-                ORSource::where('sourcecode', $source)->value('sourcename') ?? ''
-            ));
+            $sourceName = $this->cache->getOrSourceName($source);
 
             $orSourceResult = $this->buildOrSourceData($crjEntries, $source);
             $bookEntries    = $this->buildBookEntries($crjEntries, $source, $coaMap);
@@ -232,6 +248,11 @@ class CRJPrinting11Ctrl extends Controller
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
             ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo]
         )->setPaper('folio', 'landscape');
+
+        // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
+        $viewData = ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo];
+        $this->cache->storeViewData($brcode, $companyCode, 'crjprint11', $period, $viewData);
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint11', $period, $pdf->output());
 
         return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
     }
@@ -387,13 +408,8 @@ class CRJPrinting11Ctrl extends Controller
         int    $headuid,
         array  $lotTypeMap
     ): string {
-        // 1. SJHead EPI flag
-        $epi = SJHead::where('contno', $contnumber)
-            ->where('brcode', $brcode)
-            ->where('epi', 1)
-            ->first();
-
-        if ($epi) {
+        // 1. SJHead EPI flag (cached to avoid per-OR DB round-trip)
+        if ($this->cache->getEpiFlag($brcode, $contnumber)) {
             return 'epi';
         }
 

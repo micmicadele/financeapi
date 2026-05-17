@@ -1481,7 +1481,7 @@ class CashReceiptsJournalCtrl extends Controller
                 foreach ($data as $new => $old) {
                     CRJSundries::where('brcode', $brcode)
                         ->where('acctcode', $old)
-                        ->update('acctcode', $new);
+                        ->update(['acctcode' => $new]);
                     array_push($crj_sundries, ["Replace $old to $new"]);
                 }
             }
