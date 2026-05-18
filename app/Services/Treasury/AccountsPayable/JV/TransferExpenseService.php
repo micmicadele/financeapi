@@ -14,9 +14,8 @@ class TransferExpenseService
     private const HO_BRANCH = '011';
 
     /**
-     * Centralized expense classification replaces the legacy repeated prefix
-     * checks. The prefixes still express the same accounting buckets used by
-     * transfer expense and sharing distribution.
+     * These are the account prefixes used to classify transfer expenses.
+     * Keeping them in one list avoids repeating the same prefix checks.
      */
     private const EXPENSE_GROUPS = [
         'department' => ['901', '902', '903', '904', '905', '906', '907'],
@@ -229,8 +228,7 @@ class TransferExpenseService
 
     public function aggregateExpenses(Collection $expenses): Collection
     {
-        // Collection grouping replaces manual array searching and repeated
-        // debit/credit accumulation from the procedural implementation.
+        // Use collection grouping instead of repeated manual looping and totaling.
         return $expenses
             ->filter(fn (array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
             ->groupBy('acctcode')
@@ -300,9 +298,8 @@ class TransferExpenseService
 
     public function buildShareDistribution(Collection $expenses): Collection
     {
-        // Sharing distribution remains data-driven: rows keep their computed
-        // amounts while tags carry the sharing metadata needed by the UI/apply
-        // step. This avoids changing financial output in preview mode.
+    // Keep the computed amounts unchanged and store sharing
+    //info separately for preview/apply handling.
         $shareArray = $this->buildShareArray($expenses);
 
         return $expenses->map(function (array $row) use ($shareArray) {
@@ -366,6 +363,7 @@ class TransferExpenseService
     {
         $table = (new JvDvBody())->getTable();
 
+        // Group JV rows by account so each account appears only once.
         return JvDvBody::query()
             ->leftJoin('tJvDvHead', function ($join) use ($table) {
                 $join->on('tJvDvHead.brcode', '=', "{$table}.brcode")
@@ -390,6 +388,7 @@ class TransferExpenseService
     {
         $table = 'tDvBody';
 
+        // Group DV rows by account before merging with other sources.
         return DB::connection('tfinance')
             ->table('tDvHead')
             ->leftJoin($table, function ($join) use ($table) {
@@ -402,7 +401,7 @@ class TransferExpenseService
             ->selectRaw("SUM(COALESCE({$table}.credit, 0)) as credit")
             ->where('tDvHead.brcode', $brcode)
             ->where($this->monthYearPredicate('tDvHead.dvdate', $startDate))
-            ->where($this->legacyDvActivePredicate())
+            ->where($this->activeDvPredicate())
             ->where($this->accountPrefixPredicate("{$table}.acctcode", $prefixes, true))
             ->groupBy("{$table}.acctcode", "{$table}.acctname")
             ->get()
@@ -411,6 +410,7 @@ class TransferExpenseService
 
     private function crjRows(string $brcode, string $startDate, array $prefixes, string $source): Collection
     {
+        // Group CRJ rows by account before merging with JV, DV, and sharing rows.
         return DB::connection('tfinance')
             ->table('fin_tbl_crjsundries')
             ->leftJoin('fin_tbl_crjhead', function ($join) {
@@ -500,11 +500,12 @@ class TransferExpenseService
     {
         return function ($query) use ($column, $prefixes, $excludeTransferClearing) {
             $query->where(function ($prefixQuery) use ($column, $prefixes) {
-                collect($prefixes)->values()->each(function (string $prefix, int $index) use ($prefixQuery, $column) {
+                foreach (array_values($prefixes) as $index => $prefix) {
                     $method = $index === 0 ? 'whereRaw' : 'orWhereRaw';
                     $length = strlen($prefix);
+
                     $prefixQuery->{$method}("LEFT({$column}, {$length}) = ?", [$prefix]);
-                });
+                }
             });
 
             if ($excludeTransferClearing) {
@@ -533,7 +534,7 @@ class TransferExpenseService
             ->select('tDvHead.brcode')
             ->where('tDvHead.brcode', '<>', self::HO_BRANCH)
             ->where($this->monthYearPredicate('tDvHead.dvdate', $startDate))
-            ->where($this->legacyDvActivePredicate())
+            ->where($this->activeDvPredicate())
             ->where($this->expenseAccountPredicate('tDvBody.acctcode'))
             ->distinct()
             ->pluck('tDvHead.brcode')
@@ -586,7 +587,7 @@ class TransferExpenseService
         };
     }
 
-    private function legacyDvActivePredicate(): callable
+    private function activeDvPredicate(): callable
     {
         return function ($query) {
             $query

@@ -206,6 +206,8 @@ Route::group(
                 Route::post('/extract-rrf', [JVController::class, 'extractRrf']);
                 Route::post('/reverse-jv', [JVController::class, 'reverseJv']);
                 Route::post('/transfer-expense', [JVController::class, 'transferExpense']);
+                Route::post('/take-up-sharing', [JVController::class, 'takeUpSharing']);
+                Route::post('/take-up-expense', [JVController::class, 'takeUpExpense']);
             }
         );
     }

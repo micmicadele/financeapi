@@ -33,15 +33,18 @@ class RrfExtractionService
             return $this->emptyResponse($brcode, $rrfno, $dvno, 'RRF number not found.');
         }
 
-        $rfvNums = $rfvHeads
+        $rfvNumbers = $rfvHeads
             ->filter(fn ($head) => (int) $head->jvnum <= 0)
             ->pluck('rfvnum')
             ->filter()
             ->values();
-        $jvNums = $rfvHeads->pluck('jvnum')->filter(fn ($jvnum) => (int) $jvnum > 0)->values();
+        $jvNumbers = $rfvHeads
+            ->pluck('jvnum')
+            ->filter(fn ($jvNumber) => (int) $jvNumber > 0)
+            ->values();
 
-        $rfvRows = $this->groupedRfvRows($brcode, $rfvNums, $revolvingFundCode);
-        $jvRows = $this->groupedJvRows($brcode, $jvNums);
+        $rfvRows = $this->getGroupedRfvRows($brcode, $rfvNumbers, $revolvingFundCode);
+        $jvRows = $this->getGroupedJvRows($brcode, $jvNumbers);
 
         $rows = $rfvRows
             ->merge($jvRows)
@@ -90,9 +93,9 @@ class RrfExtractionService
         ];
     }
 
-    private function groupedRfvRows(string $brcode, Collection $rfvNums, string $revolvingFundCode): Collection
+    private function getGroupedRfvRows(string $brcode, Collection $rfvNumbers, string $revolvingFundCode): Collection
     {
-        if ($rfvNums->isEmpty()) {
+        if ($rfvNumbers->isEmpty()) {
             return collect();
         }
 
@@ -105,14 +108,14 @@ class RrfExtractionService
             ->values()
             ->all();
 
-        // Cash accounts are normalized to the revolving fund account in memory.
-        // This keeps the legacy accounting treatment without mutating trfvbody during preview.
+        // Group RFV rows first, then fix cash accounts
+        // without changing original data.
         return RFVBody::query()
             ->select('acctcode', 'acctname')
             ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
             ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
             ->where('brcode', $brcode)
-            ->whereIn('rfvnum', $rfvNums)
+            ->whereIn('rfvnum', $rfvNumbers)
             ->where('acctcode', '<>', '02111')
             ->groupBy('acctcode', 'acctname')
             ->get()
@@ -129,20 +132,20 @@ class RrfExtractionService
             });
     }
 
-    private function groupedJvRows(string $brcode, Collection $jvNums): Collection
+    private function getGroupedJvRows(string $brcode, Collection $jvNumbers): Collection
     {
-        if ($jvNums->isEmpty()) {
+        if ($jvNumbers->isEmpty()) {
             return collect();
         }
 
-        // Existing RRF records may point to legacy tJvBody entries; grouping them once
-        // avoids the old repetitive SUM query pattern.
+        // Some RRF records come from JV entries,
+        // so group them first per account.
         return JvBody::query()
             ->select('acctcode', 'acctname')
             ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
             ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
             ->where('brcode', $brcode)
-            ->whereIn('jvnum', $jvNums)
+            ->whereIn('jvnum', $jvNumbers)
             ->where('acctcode', '<>', '02111')
             ->groupBy('acctcode', 'acctname')
             ->get()

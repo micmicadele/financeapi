@@ -25,33 +25,33 @@ class ReverseJvService
         '907' => ['code' => '907 100', 'name' => 'CREMATORY BRANCH 907'],
     ];
 
-    public function extract(string $mybrcode, string $brcode, ?string $myjvnum, string $jvnos): array
+    public function extract(string $targetBranchCode, string $sourceBranchCode, ?string $targetJvNumber, string $jvNumbersText): array
     {
-        $jvNumbers = $this->parseJvNumbers($jvnos);
+        $jvNumbers = $this->parseJvNumbers($jvNumbersText);
 
         if ($jvNumbers->isEmpty()) {
-            return $this->errorResponse('Please provide at least one JV number.', $mybrcode, false, false);
+            return $this->errorResponse('Please provide at least one JV number.', $targetBranchCode, false, false);
         }
 
-        $validation = $this->validateJvEntries($brcode, $jvNumbers);
+        $validation = $this->validateJvEntries($sourceBranchCode, $jvNumbers);
 
         if (! $validation['valid']) {
-            return $this->errorResponse($validation['message'], $mybrcode, false, false, $validation['errors']);
+            return $this->errorResponse($validation['message'], $targetBranchCode, false, false, $validation['errors']);
         }
 
         $sharingMode = $this->detectSharing($jvNumbers);
-        $detailsMode = $this->hasDetailEntries($brcode, $jvNumbers);
-        $groupedEntries = $this->getGroupedEntries($brcode, $jvNumbers, $detailsMode);
+        $detailsMode = $this->hasDetailEntries($sourceBranchCode, $jvNumbers);
+        $groupedEntries = $this->getGroupedEntries($sourceBranchCode, $jvNumbers, $detailsMode);
         $reversedEntries = $this->reverseEntries($groupedEntries, $sharingMode);
 
         if ($reversedEntries->isEmpty()) {
-            return $this->errorResponse('No reversible JV entries found.', $mybrcode, $detailsMode, $sharingMode);
+            return $this->errorResponse('No reversible JV entries found.', $targetBranchCode, $detailsMode, $sharingMode);
         }
 
         return $this->formatResponse(
-            $mybrcode,
-            $brcode,
-            $myjvnum,
+            $targetBranchCode,
+            $sourceBranchCode,
+            $targetJvNumber,
             $jvNumbers,
             $detailsMode,
             $sharingMode,
@@ -59,10 +59,10 @@ class ReverseJvService
         );
     }
 
-    public function parseJvNumbers(string $jvnos): Collection
+    public function parseJvNumbers(string $jvNumbersText): Collection
     {
-        return collect(explode(',', $jvnos))
-            ->map(fn ($jvno) => trim($jvno))
+        return collect(explode(',', $jvNumbersText))
+            ->map(fn ($jvNumber) => trim($jvNumber))
             ->filter()
             ->unique()
             ->values();
@@ -118,8 +118,8 @@ class ReverseJvService
     {
         $model = $detailsMode ? JvDvBodyDetail::query() : JvDvBody::query();
 
-        // The legacy code repeated SUM queries per account. This single grouped
-        // query keeps the same accounting values while avoiding query-in-loop work.
+        // This single grouped query keeps the same accounting values while
+        // avoiding query-in-loop work.
         return $model
             ->select('acctcode', 'acctname')
             ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
@@ -147,7 +147,7 @@ class ReverseJvService
                 return [
                     'acctcode' => $entry['acctcode'],
                     'acctname' => $entry['acctname'],
-                    // Reversal logic is intentionally simple: original credit
+                    // Reverse the entries: original credit
                     // becomes debit, original debit becomes credit.
                     'debit' => round((float) $entry['credit'], 2),
                     'credit' => round((float) $entry['debit'], 2),
@@ -198,9 +198,9 @@ class ReverseJvService
     }
 
     public function formatResponse(
-        string $mybrcode,
-        string $brcode,
-        ?string $myjvnum,
+        string $targetBranchCode,
+        string $sourceBranchCode,
+        ?string $targetJvNumber,
         Collection $jvNumbers,
         bool $detailsMode,
         bool $sharingMode,
@@ -212,10 +212,10 @@ class ReverseJvService
             'success' => true,
             'message' => 'JV reversal extracted successfully.',
             'meta' => [
-                'branch_location' => $this->getBranchLocation($mybrcode),
-                'source_brcode' => $brcode,
-                'target_brcode' => $mybrcode,
-                'target_jvnumber' => $myjvnum,
+                'branch_location' => $this->getBranchLocation($targetBranchCode),
+                'source_brcode' => $sourceBranchCode,
+                'target_brcode' => $targetBranchCode,
+                'target_jvnumber' => $targetJvNumber,
                 'jv_numbers' => $jvNumbers->all(),
                 'details_mode' => $detailsMode,
                 'sharing_mode' => $sharingMode,
@@ -261,13 +261,13 @@ class ReverseJvService
         return self::SHARING_ACCOUNTS[$prefix] ?? null;
     }
 
-    private function errorResponse(string $message, string $mybrcode, bool $detailsMode, bool $sharingMode, array $errors = []): array
+    private function errorResponse(string $message, string $targetBranchCode, bool $detailsMode, bool $sharingMode, array $errors = []): array
     {
         return [
             'success' => false,
             'message' => $message,
             'meta' => [
-                'branch_location' => $this->getBranchLocation($mybrcode),
+                'branch_location' => $this->getBranchLocation($targetBranchCode),
                 'details_mode' => $detailsMode,
                 'sharing_mode' => $sharingMode,
                 'record_count' => 0,

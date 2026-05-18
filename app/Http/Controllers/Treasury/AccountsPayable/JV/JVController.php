@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Finance\JvDvHead;
 use App\Services\Treasury\AccountsPayable\JV\ReverseJvService;
 use App\Services\Treasury\AccountsPayable\JV\RrfExtractionService;
+use App\Services\Treasury\AccountsPayable\JV\TakeUpExpenseService;
+use App\Services\Treasury\AccountsPayable\JV\TakeUpSharingService;
 use App\Services\Treasury\AccountsPayable\JV\TransferExpenseService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -16,7 +18,9 @@ class JVController extends Controller
     public function __construct(
         private RrfExtractionService $rrfExtractionService,
         private ReverseJvService $reverseJvService,
-        private TransferExpenseService $transferExpenseService
+        private TransferExpenseService $transferExpenseService,
+        private TakeUpSharingService $takeUpSharingService,
+        private TakeUpExpenseService $takeUpExpenseService
     ) {
     }
     // private $dateToday;
@@ -252,6 +256,152 @@ class JVController extends Controller
                 'data' => [],
                 'warnings' => [],
                 'errors' => ['Server exception while extracting Transfer Expense.'],
+            ], 500);
+        }
+    }
+
+    public function takeUpSharing(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => ['required', 'string', 'max:10'],
+            'bookdate' => ['required', 'date'],
+            'jvno' => ['required', 'string', 'max:30'],
+            'current_jv_no' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Branch, book date, and JV number are required for Take Up Sharing.',
+                'meta' => [
+                    'branch_code' => $request->input('brcode'),
+                    'bookdate' => $request->input('bookdate'),
+                    'jvno' => $request->input('jvno'),
+                    'record_count' => 0,
+                    'generated_at' => now()->format('Y-m-d H:i:s'),
+                ],
+                'summary' => [
+                    'total_debit' => 0,
+                    'total_credit' => 0,
+                ],
+                'data' => [],
+                'entries' => [],
+                'shareArray' => [],
+                'details' => [],
+                'transferTakeup' => 'takeup',
+                'warnings' => [],
+                'errors' => $validator->errors()->toArray(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
+
+        try {
+            $payload = $this->takeUpSharingService->extract(
+                trim($validated['brcode']),
+                trim($validated['bookdate']),
+                trim($validated['jvno']),
+                isset($validated['current_jv_no']) ? trim((string) $validated['current_jv_no']) : null
+            );
+
+            return response()->json($payload, $payload['success'] ? 200 : 422);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to extract Take Up Sharing at this time.',
+                'meta' => [
+                    'branch_code' => $request->input('brcode'),
+                    'bookdate' => $request->input('bookdate'),
+                    'jvno' => $request->input('jvno'),
+                    'record_count' => 0,
+                    'generated_at' => now()->format('Y-m-d H:i:s'),
+                ],
+                'summary' => [
+                    'total_debit' => 0,
+                    'total_credit' => 0,
+                ],
+                'data' => [],
+                'entries' => [],
+                'shareArray' => [],
+                'details' => [],
+                'transferTakeup' => 'takeup',
+                'warnings' => [],
+                'errors' => ['Server exception while extracting Take Up Sharing.'],
+            ], 500);
+        }
+    }
+
+    public function takeUpExpense(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => ['required', 'string', 'max:10'],
+            'bookdate' => ['required', 'date'],
+            'jvno' => ['required', 'string', 'max:30'],
+            'current_jv_no' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Branch, book date, and JV number are required for Take Up Expense.',
+                'meta' => [
+                    'branch_code' => $request->input('brcode'),
+                    'bookdate' => $request->input('bookdate'),
+                    'jvno' => $request->input('jvno'),
+                    'record_count' => 0,
+                    'generated_at' => now()->format('Y-m-d H:i:s'),
+                ],
+                'summary' => [
+                    'total_debit' => 0,
+                    'total_credit' => 0,
+                ],
+                'data' => [],
+                'entries' => [],
+                'shareArray' => [],
+                'details' => [],
+                'transferTakeup' => 'takeupexpense',
+                'warnings' => [],
+                'errors' => $validator->errors()->toArray(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
+
+        try {
+            $payload = $this->takeUpExpenseService->extract(
+                trim($validated['brcode']),
+                trim($validated['bookdate']),
+                trim($validated['jvno']),
+                isset($validated['current_jv_no']) ? trim((string) $validated['current_jv_no']) : null
+            );
+
+            return response()->json($payload, $payload['success'] ? 200 : 422);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to extract Take Up Expense at this time.',
+                'meta' => [
+                    'branch_code' => $request->input('brcode'),
+                    'bookdate' => $request->input('bookdate'),
+                    'jvno' => $request->input('jvno'),
+                    'record_count' => 0,
+                    'generated_at' => now()->format('Y-m-d H:i:s'),
+                ],
+                'summary' => [
+                    'total_debit' => 0,
+                    'total_credit' => 0,
+                ],
+                'data' => [],
+                'entries' => [],
+                'shareArray' => [],
+                'details' => [],
+                'transferTakeup' => 'takeupexpense',
+                'warnings' => [],
+                'errors' => ['Server exception while extracting Take Up Expense.'],
             ], 500);
         }
     }
