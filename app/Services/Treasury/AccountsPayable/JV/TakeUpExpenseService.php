@@ -180,7 +180,7 @@ class TakeUpExpenseService
         return $expenseRows
             ->values()
             ->map(fn (array $row, int $index) => [
-                'id' => 'abc-'.($index + 1),
+                'id' => 'takeup-expense-detail-'.($index + 1),
                 'accountCode' => $row['accountCode'],
                 'accountName' => $row['accountName'],
                 'taxpayer' => '',
