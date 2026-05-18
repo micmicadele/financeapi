@@ -163,6 +163,63 @@
                 </td>
             </tr>
             @endforeach
+
+
+            <!-- OLD ACCOUNTS -->
+            @if(count($old_account)> 0)
+            @foreach($old_account as $oldDTitle => $oldData)
+            @php
+            $subCrTotal =0;
+            $subDrTotal =0;
+            @endphp
+            <tr>
+                <td colspan="4" style="background:#E3E3E3;text-align: center;"><b>OLD ACCOUNT</b></td>
+            </tr>
+            <tr>
+                <td colspan="4" style="background:#E3E3E3;text-align: right;"><b>{{$oldDTitle}} </b> </td>
+            </tr>
+
+
+            @foreach($oldData as $oldAcct)
+            @php
+            $subCrTotal +=$acctData['Credit'];
+            $subDrTotal +=$acctData['Debit'];
+            @endphp
+            <tr>
+                <td style="text-align: left;"> {{$oldAcct['DvNumber']}} </td>
+                <td style="text-align: center;">{{Carbon::parse($oldAcct['DvDate'])->format('d-M-Y')}} </td>
+                <td style="text-align: right;"> {{$oldAcct['Debit'] == 0 ? "" : number_format($oldAcct['Debit'],2)}}
+                </td>
+                <td style="text-align: right;"> {{$oldAcct['Credit'] == 0 ? "" : number_format($oldAcct['Credit'],2)}}
+                </td>
+            </tr>
+            @endforeach
+            @php
+            $grandTotalCr+=$totalMainCr;
+            $grandTotalDr+=$totalMainDr;
+            @endphp
+            <tr>
+                @php
+                preg_match('/\[(.*?)\]/', $acctTitle, $matches);
+                $justCode = $matches[0]
+                @endphp
+                <td style="text-align: right;background:#E3E3E3;" colspan="2"> <b>SUB-TOTAL {{$justCode}}</b></td>
+                <td style="text-align: right;background:#E3E3E3;">
+                    <b>{{$subDrTotal== 0 ? "" : number_format($subDrTotal,2)}}</b>
+                </td>
+                <td style="text-align: right;background:#E3E3E3;">
+                    <b>{{$subCrTotal == 0 ? "" : number_format($subCrTotal,2)}}</b>
+                </td>
+            </tr>
+            <tr>
+                <td style="color: transparent;">
+                    BREAKER
+                </td>
+            </tr>
+            @endforeach
+
+            @endif
+            <!-- OLD ACCOUNTS -->
             <tr>
 
                 <td style="text-align: right;background:#E3E3E3;" colspan="2"> <b>GRAND TOTAL </b>
