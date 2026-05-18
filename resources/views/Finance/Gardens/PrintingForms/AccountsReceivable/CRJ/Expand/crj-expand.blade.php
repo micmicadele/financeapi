@@ -364,7 +364,7 @@
                                         </tr>
                                         <tr>
                                             <td align='right' style="font-size:9px;">
-                                                <b>SUB - TOTAL</b>&nbsp;&nbsp;&nbsp;
+                                                <b>SUB - TOTAL crj expand</b>&nbsp;&nbsp;&nbsp;
                                             </td>
                                             <td align='right'>
                                                 <b>{{ $col11 != 0 ? number_format($col11, 2) : '-' }}</b>

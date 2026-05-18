@@ -103,7 +103,7 @@
         </tr>
     </table>
 
-    @include('Finance.components.page-footer', ['footer_details' => (array) $header])
+    {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
 
     @if (isset($child['accounts']['data']) && count($child['accounts']['data']) > 0)
         <div style="page-break-after: always; "></div>

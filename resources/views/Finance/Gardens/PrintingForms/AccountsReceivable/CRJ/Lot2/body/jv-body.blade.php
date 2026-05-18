@@ -10,7 +10,7 @@
         @if (!empty($jv))
             @php $jv_row_counter = 1; @endphp
 
-            <table style="font-size:11px; position:relative; height:7mm; left:0mm; top:10mm; color:#222;">
+            <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; color:#222;">
 
                 <tr>
                     <td colspan="4" align='left'>
