@@ -12,6 +12,8 @@ use App\Http\Controllers\Finance\Gardens\FinanceStatement\StatementOfIncome;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\TrialBalance\TrialBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\UGPController;
 use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSExtractionCtrl;
+use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSMiscExtractionCtrl;
+use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSMiscPrintingCtrl;
 use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSPrintingCtrl;
 use App\Http\Controllers\Finance\PrintCtrl;
 use Illuminate\Support\Facades\Route;
@@ -216,6 +218,9 @@ Route::group(
      // DR SI Monitoring
     Route::post('print/DRSI', [IAPSPrintingCtrl::class, 'drsiPrinting']);
 
+    // Debit Credit Memo
+    Route::post('print/DMCM', [IAPSMiscPrintingCtrl::class, 'debitcreditMemoPrint']);
+
     // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
     Route::post('extract/PCV', [IAPSExtractionCtrl::class, 'extractPcvReport']);
     Route::post('extract/RFRB', [IAPSExtractionCtrl::class, 'extractRrfReport']);
@@ -229,6 +234,10 @@ Route::group(
     Route::post('extract/JVM', [IAPSExtractionCtrl::class, 'extractJvm']);
     Route::post('extract/DVM', [IAPSExtractionCtrl::class, 'extractDvm']);
     Route::post('extract/DRSI', [IAPSExtractionCtrl::class, 'extractDrSi']);
+    Route::post('extract/CFR', [IAPSExtractionCtrl::class, 'extractCFR']);
+    Route::post('extract/DMCM', [IAPSMiscExtractionCtrl::class, 'debitcreditMemoExtract']);
+
+
 
 
 
