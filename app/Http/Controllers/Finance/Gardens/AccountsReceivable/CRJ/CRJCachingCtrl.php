@@ -21,21 +21,24 @@ class CRJCachingCtrl extends Controller
     {
         $validated = $request->validate([
             'brcode' => 'required|string|max:10',
-            'period' => 'nullable|string|regex:/^\d{4}-\d{2}$/',
+            'start_period' => 'nullable|string|regex:/^\d{4}-\d{2}$/',
+            'end_period' => 'nullable|string|regex:/^\d{4}-\d{2}$/',
         ]);
 
         $brcode = trim($validated['brcode']);
-        $period = $validated['period'] ?? date('Y-m');
+        $startPeriod = $validated['start_period'] ?? date('Y-m');
+        $endPeriod = $validated['end_period'] ?? $startPeriod;
 
-        $isOnCooldown  = $this->cache->isOnCooldown($brcode, $period);
-        $warmedAt      = $this->cache->getWarmedAt($brcode, $period);
-        $remaining     = $isOnCooldown ? $this->cache->getCooldownRemainingMinutes($brcode, $period) : 0;
-        $cachedPrints  = $this->cache->getCachedPrintTypes($brcode, $period);
-        $cachedPdfs    = $this->cache->getCachedPdfFiles($brcode, $period);
+        $isOnCooldown  = $this->cache->isOnCooldown($brcode, $startPeriod);
+        $warmedAt      = $this->cache->getWarmedAt($brcode, $startPeriod);
+        $remaining     = $isOnCooldown ? $this->cache->getCooldownRemainingMinutes($brcode, $startPeriod) : 0;
+        $cachedPrints  = $this->cache->getCachedPrintTypes($brcode, $startPeriod, $endPeriod);
+        $cachedPdfs    = $this->cache->getCachedPdfFiles($brcode, $startPeriod);
 
         return response()->json([
             'brcode'                    => $brcode,
-            'period'                    => $period,
+            'start_period'              => $startPeriod,
+            'end_period'                => $endPeriod,
             'is_on_cooldown'            => $isOnCooldown,
             'warmed_at'                 => $warmedAt,
             'cooldown_remaining_minutes' => $remaining,
@@ -104,26 +107,30 @@ class CRJCachingCtrl extends Controller
     {
         $validated = $request->validate([
             'brcode' => 'required|string|max:10',
-            'period' => 'nullable|string|regex:/^\d{4}-\d{2}$/',
+            'start_period' => 'nullable|string|regex:/^\d{4}-\d{2}$/',
+            'end_period' => 'nullable|string|regex:/^\d{4}-\d{2}$/',
         ]);
 
         $brcode = trim($validated['brcode']);
-        $period = $validated['period'] ?? date('Y-m');
+        $startPeriod = $validated['start_period'] ?? date('Y-m');
+        $endPeriod = $validated['end_period'] ?? $startPeriod;
 
         try {
-            $this->cache->clearBranchCache($brcode, $period);
+            $this->cache->clearBranchCache($brcode, $startPeriod, $endPeriod);
         } catch (Throwable $e) {
             return response()->json([
                 'message' => 'Clear failed: ' . $e->getMessage(),
                 'brcode'  => $brcode,
-                'period'  => $period,
+                'start_period' => $startPeriod,
+                'end_period' => $endPeriod,
             ], 500);
         }
 
         return response()->json([
             'message' => 'Cache cleared.',
             'brcode'  => $brcode,
-            'period'  => $period,
+            'start_period' => $startPeriod,
+            'end_period' => $endPeriod,
         ]);
     }
 }
