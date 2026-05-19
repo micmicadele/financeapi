@@ -82,16 +82,18 @@ class JVController extends Controller
 
     public function saveJvData(Request $request)
     {
-
         $request->validate([
             'brcode' => 'required|string',
-            'jvdate' => 'required|date',
+            'jvnumber' => 'required|string',
+            'jvdate' => 'required|date_format:m/d/Y',
             'particulars' => 'required|string',
-            'bookdate' => 'required|date',
+            'bookdate' => 'required|date_format:m/d/Y',
             'preparedby' => 'required|string',
             'approvedby' => 'required|string',
             'checkedby' => 'required|string',
-            'entryAccounts' => 'required|array',
+
+            'entryAccounts' => 'required|array|min:1',
+
             'entryAccounts.*.acctcode' => 'required|string',
             'entryAccounts.*.acctname' => 'required|string',
             'entryAccounts.*.debit' => 'required|numeric',
@@ -99,33 +101,8 @@ class JVController extends Controller
         ]);
 
         $brcode = $request->brcode;
-        $jvdate = $request->jvdate;
-        $particulars = $request->particulars;
-        $bookdate = $request->bookdate;
-        $dvnumber = $request->dvnumber;
-        $dvamount = $request->dvamount;
-        $rrfnumber = $request->rrfnumber;
-        $dmnumber = $request->dmnumber;
-        $bank = $request->bank;
-        $acctno = $request->acctno;
-        $checkno = $request->checkno;
-        $preparedby = $request->preparedby;
-        $approvedby = $request->approvedby;
-        $checkedby = $request->checkedby;
-        $encoded = $request->encoded;
-        $edited = $request->edited;
-        $dvbrcode = $request->dvbrcode;
-        $transtype = $request->transtype;
-        $canceldv = $request->canceldv;
-        $prevjv = $request->prevjv;
-        $temporaryjv = $request->temporaryjv;
-        $referenceDoc = $request->referenceDoc;
-        $referenceNo = $request->referenceNo;
-        $supplier = $request->supplier;
-
-        $entryAccounts = $request->entryAccounts;
-
         $jvnumber = $request->jvnumber;
+        $entryAccounts = $request->entryAccounts;
 
         $existingJV = JvDvHead::where('jvnumber', $jvnumber)
             ->where('brcode', $brcode)
@@ -138,66 +115,80 @@ class JVController extends Controller
             ], 409);
         }
 
-        if (!$entryAccounts) {
-            return response()->json([
-                'message' => 'No entry accounts provided.',
-            ]);
-        }
-
         DB::connection('tfinance')->beginTransaction();
+
         try {
 
             $jvdvhead = [
                 'brcode' => $brcode,
                 'jvnumber' => $jvnumber,
-                'jvdate' => $jvdate,
-                'particulars' => $particulars,
-                'bookdate' => $bookdate,
-                'dvnumber' => $dvnumber,
-                'dvamount' => $dvamount,
-                'rrfnumber' => $rrfnumber,
-                'dmnumber' => $dmnumber,
+                'jvdate' => $request->jvdate,
+                'particulars' => $request->particulars,
+                'bookdate' => $request->bookdate,
+
+                'dvnumber' => $request->dvnumber,
+                'dvamount' => $request->dvamount,
+                'rrfnumber' => $request->rrfnumber,
+                'dmnumber' => $request->dmnumber,
+
                 'posted' => 0,
                 'cancelled' => 0,
                 'canceldate' => null,
-                'bank' => $bank,
-                'acctno' => $acctno,
-                'checkno' => $checkno,
-                'preparedby' => $preparedby,
-                'approvedby' => $approvedby,
-                'checkedby' => $checkedby,
-                'encoded' => $encoded,
-                'edited' => $edited,
-                'dvbrcode' => $dvbrcode,
-                'transtype' => $transtype,
-                'canceldv' => $canceldv,
-                'prevjv' => $prevjv,
-                'temporaryjv' => $temporaryjv,
-                'referenceDoc' => $referenceDoc,
-                'referenceNo' => $referenceNo,
-                'supplier' => $supplier
+
+                'bank' => $request->bank,
+                'acctno' => $request->acctno,
+                'checkno' => $request->checkno,
+
+                'preparedby' => $request->preparedby,
+                'approvedby' => $request->approvedby,
+                'checkedby' => $request->checkedby,
+
+                'encoded' => $request->encoded,
+                'edited' => $request->edited,
+
+                'dvbrcode' => $request->dvbrcode,
+                'transtype' => $request->transtype,
+                'canceldv' => $request->canceldv,
+                'prevjv' => $request->prevjv,
+                'temporaryjv' => $request->temporaryjv,
+
+                'referenceDoc' => $request->referenceDoc,
+                'referenceNo' => $request->referenceNo,
+                'supplier' => $request->supplier,
             ];
 
             JvDvHead::create($jvdvhead);
 
             foreach ($entryAccounts as $account) {
 
+                if (
+                    ($account['debit'] ?? 0) <= 0 &&
+                    ($account['credit'] ?? 0) <= 0
+                ) {
+                    throw new \Exception(
+                        'Debit and Credit cannot both be zero.'
+                    );
+                }
+
                 $hasDetailedEntryFields =
                     !empty($account['gross']) ||
                     !empty($account['tin']) ||
-                    !empty($account['taxpayer']);
-                !empty($account['details']) ||
+                    !empty($account['taxpayer']) ||
+                    !empty($account['details']) ||
                     !empty($account['atc_code']);
+
                 $entryData = [
                     'brcode' => $brcode,
                     'jvnumber' => $jvnumber,
+
                     'acctcode' => $account['acctcode'],
                     'acctname' => $account['acctname'],
+
                     'debit' => $account['debit'] ?? 0,
                     'credit' => $account['credit'] ?? 0,
+
                     'remarks' => $account['remarks'] ?? null,
                 ];
-
 
                 if ($hasDetailedEntryFields) {
 
@@ -205,6 +196,8 @@ class JVController extends Controller
                         'gross' => $account['gross'] ?? 0,
                         'tin' => $account['tin'] ?? null,
                         'taxpayer' => $account['taxpayer'] ?? null,
+                        'details' => $account['details'] ?? null,
+                        'atc_code' => $account['atc_code'] ?? null,
                     ]);
 
                     JvDvBodyDetail::create($detailData);
@@ -215,12 +208,16 @@ class JVController extends Controller
             }
 
             DB::connection('tfinance')->commit();
+
             return response()->json([
+                'success' => true,
                 'message' => 'JV data saved successfully.',
                 'jvnumber' => $jvnumber
             ]);
         } catch (\Exception $e) {
+
             DB::connection('tfinance')->rollBack();
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to save JV data.',
