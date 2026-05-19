@@ -65,7 +65,6 @@ class CRJPrintingExpandCtrl extends Controller
             ->groupBy('brcode', 'areaid', 'areaname')
             ->where('brcode', '<>', $brcode)
             ->where('bookcode', $brcode)
-            ->limit(1) // TODO:
             ->get();
 
         if ($expansionAreas->isEmpty()) {
@@ -126,7 +125,6 @@ class CRJPrintingExpandCtrl extends Controller
                 ->where('areaid', $areaid)
                 ->orderBy('orsource')
                 ->orderBy('ornumber')
-                ->limit(1) // TODO: remove limit after testing
                 ->get();
 
             $crjEntries = [];
@@ -514,7 +512,6 @@ class CRJPrintingExpandCtrl extends Controller
             ->where('orsource', $orsource)
             ->where('ornumber', $ornumber)
             ->where('headuid', $headuid)
-            ->limit(10) // TODO: remove limit after testing
             ->get();
 
         foreach ($sundries as $sundry) {

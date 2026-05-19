@@ -7,7 +7,9 @@ use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJjvEntry;
 use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
+use App\Models\Finance\SJHead;
 use App\Models\Libraries\PIS\LBBranch;
+use Illuminate\Support\Facades\DB;
 
 class CashReceiptsJournalHelpers extends Controller
 {
@@ -442,8 +444,8 @@ class CashReceiptsJournalHelpers extends Controller
         string $end_period,
         int    $repyear,
         int    $contyear,
-        float  $total_vat_disc,
-        float  $totaldiscount,
+        float  &$total_vat_disc,
+        float  &$totaldiscount,
         string $dis_source,
         array  &$discount_data
     ): void {
@@ -718,6 +720,213 @@ class CashReceiptsJournalHelpers extends Controller
             return 0.0;
         }
         return round((float) str_replace(',', '', $value), 2);
+    }
+
+    // Builds the OR-source detail rows and running-total summary for one source pass.
+    // Entry arrays (principal, interest, intvat, debit, credit, sunvat) must be raw floats.
+    // Used by CRJPrinting1, CRJPrinting2, CRJPrinting11.
+    public function buildOrSourceData(array $crjEntries, string $source): array
+    {
+        $rows      = [];
+        $detailPri = 0.0;
+        $detailInt = 0.0;
+        $detailDr  = 0.0;
+        $detailCr  = 0.0;
+        $totalEvat = 0.0;
+
+        foreach ($crjEntries as $entry) {
+            if (trim($entry['orsrc']) !== $source) {
+                continue;
+            }
+
+            $evat = 0.0;
+            foreach ($entry['intvat'] as $v) {
+                $evat += (float) $v;
+            }
+            foreach ($entry['sunvat'] as $v) {
+                $evat += (float) $v;
+            }
+            $totalEvat += $evat;
+
+            $contnumPrint = trim($entry['orstatus']) === 'CANCELLED'
+                ? $entry['orstatus']
+                : $entry['contnum'];
+
+            $rows[] = [
+                'ordate'    => $entry['ordate'],
+                'ornum'     => $entry['ornum'],
+                'contnum'   => $contnumPrint,
+                'payee'     => $entry['payee'],
+                'paytype'   => $entry['paytype'],
+                'principal' => $entry['principal'],
+                'intvat'    => $entry['interest'],
+                'acctcode'  => $entry['acctcode'],
+                'debit'     => $entry['debit'],
+                'credit'    => $entry['credit'],
+                'evat'      => $this->formatOrDash($evat),
+            ];
+
+            foreach ($entry['principal'] as $v) { $detailPri += (float) $v; }
+            foreach ($entry['interest']  as $v) { $detailInt += (float) $v; }
+            foreach ($entry['debit']     as $v) { $detailDr  += (float) $v; }
+            foreach ($entry['credit']    as $v) { $detailCr  += (float) $v; }
+        }
+
+        return [
+            'data'    => $rows,
+            'summary' => [
+                'principal' => $this->formatOrDash($detailPri),
+                'interest'  => $this->formatOrDash($detailInt),
+                'debit'     => $this->formatOrDash($detailDr),
+                'credit'    => $this->formatOrDash($detailCr),
+                'evat'      => $this->formatOrDash($totalEvat),
+            ],
+        ];
+    }
+
+    // Builds the book-entry (COA) block for one source pass.
+    // 2-way principal split: lot (cntype='') vs epi (cntype='epi').
+    // Resets coaMap balances before accumulating — caller must pass a fresh copy per source.
+    // Used by CRJPrinting1 and CRJPrinting2 (CRJPrinting11 has a 4-way split and stays local).
+    public function buildBookEntries(array $crjEntries, string $source, array &$coaMap): array
+    {
+        $sumPrin      = 0.0;
+        $sumCrypt     = 0.0;
+        $sumInte      = 0.0;
+        $sumInteCrypt = 0.0;
+        $sumVat       = 0.0;
+        $sumDr        = 0.0;
+        $sumCr        = 0.0;
+
+        foreach ($coaMap as &$entry) {
+            $entry['debit']  = 0.0;
+            $entry['credit'] = 0.0;
+        }
+        unset($entry);
+
+        foreach ($crjEntries as $suma) {
+            if (trim($suma['orsrc']) !== $source) {
+                continue;
+            }
+
+            $cntype = $suma['cntype'];
+
+            foreach ($suma['principal'] as $v) {
+                $amt = (float) $v;
+                $cntype === 'epi' ? ($sumCrypt += $amt) : ($sumPrin += $amt);
+                $sumCr += $amt;
+            }
+            foreach ($suma['interest'] as $v) {
+                $amt = (float) $v;
+                $cntype === 'epi' ? ($sumInteCrypt += $amt) : ($sumInte += $amt);
+                $sumCr += $amt;
+            }
+            foreach ($suma['intvat'] as $v) {
+                $amt = (float) $v;
+                $cntype === 'epi' ? ($sumInteCrypt -= $amt) : ($sumInte -= $amt);
+                $sumVat += $amt;
+            }
+
+            foreach (array_keys($suma['acctcode']) as $h) {
+                $code = trim($suma['acctcode'][$h]);
+                $dr   = (float) $suma['debit'][$h];
+                $cr   = (float) $suma['credit'][$h];
+                $vat  = (float) $suma['sunvat'][$h];
+
+                $sumDr  += $dr;
+                $sumCr  += $cr;
+                $sumVat += $vat;
+
+                if (isset($coaMap[$code])) {
+                    $coaMap[$code]['debit']  += $dr;
+                    $coaMap[$code]['credit'] += ($cr - $vat);
+                }
+            }
+        }
+
+        foreach ([
+            '100 200-01' => $sumPrin,
+            '100 200-07' => $sumCrypt,
+            '400 200-01' => $sumInte,
+            '400 200-02' => $sumInteCrypt,
+            '200 500-01' => $sumVat,
+        ] as $code => $value) {
+            if (isset($coaMap[$code])) {
+                $coaMap[$code]['credit'] = $value;
+            }
+        }
+
+        ksort($coaMap);
+
+        $accountRows = [];
+        foreach ($coaMap as $entry) {
+            $dr = round((float) $entry['debit'],  2);
+            $cr = round((float) $entry['credit'], 2);
+
+            if ($dr == 0 && $cr == 0) {
+                continue;
+            }
+
+            $accountRows[] = [
+                'acctcode' => $entry['acctcode'],
+                'acctname' => $entry['acctname'],
+                'pdr'      => $this->formatOrDash($dr),
+                'pcr'      => $this->formatOrDash($cr),
+            ];
+        }
+
+        if (empty($accountRows)) {
+            return [];
+        }
+
+        return [
+            'data'    => $accountRows,
+            'summary' => [
+                'debit'  => $this->formatOrDash($sumDr),
+                'credit' => $this->formatOrDash($sumCr),
+            ],
+        ];
+    }
+
+    public function jvLine(string $acctcode, string $acctname, float $debit, float $credit): array
+    {
+        return [
+            'acctcode' => $acctcode,
+            'acctname' => $acctname,
+            'debit'    => $this->formatOrDash($debit),
+            'credit'   => $this->formatOrDash($credit),
+        ];
+    }
+
+    // Resolves whether a contract number maps to an EPI lot/crypt.
+    // Guard on brcode !== '018' prevents hitting a non-existent IARS_018 cross-DB connection.
+    public function resolveContractType(string $contnumber, string $brcode): string
+    {
+        $epi = SJHead::select('epi')
+            ->where('contno', $contnumber)
+            ->where('brcode', $brcode)
+            ->where('epi', 1)
+            ->first();
+
+        if ($epi) {
+            return 'epi';
+        }
+
+        if ($brcode !== '018') {
+            $db1 = 'IARS_' . $brcode;
+            $lot = DB::table("{$db1}.dbo.tLots")
+                ->where('ContractNumber', $contnumber)
+                ->where('BrCode', $brcode)
+                ->where('epiTag', 1)
+                ->select('epiTag')
+                ->first();
+
+            if ($lot) {
+                return 'epi';
+            }
+        }
+
+        return '';
     }
 
     // -------------------------------------------------------------------------

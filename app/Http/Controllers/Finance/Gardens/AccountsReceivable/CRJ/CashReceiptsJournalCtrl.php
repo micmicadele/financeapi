@@ -33,7 +33,7 @@ class CashReceiptsJournalCtrl extends Controller
     }
 
     //-- Check if previous data are posted
-    private function checkIfPosted(object $details): ?\Illuminate\Http\JsonResponse
+    private function checkIfPosted(object $details)
     {
         $crjhead = CRJHead::where('brcode', $details->brcode)
             ->whereBetween('ordate', [$details->prevdate1, $details->prevdate2])
