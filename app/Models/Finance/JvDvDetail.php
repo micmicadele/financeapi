@@ -9,6 +9,7 @@ class JvDvDetail extends Model
 {
     use HasFactory;
 
+    public $timestamps = false;
     protected $connection = 'tfinance';
 
     protected $table = 'tJvDvDetail';

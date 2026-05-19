@@ -12,6 +12,8 @@ class JvDvHead extends Model
     use HasFactory;
     use TrimOnFetch;
 
+    public $timestamps = false;
+
     protected $connection = 'tfinance';
 
     protected $table = 'tJvDvHead';
