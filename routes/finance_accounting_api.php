@@ -229,6 +229,8 @@ Route::group(
     Route::post('extract/JVM', [IAPSExtractionCtrl::class, 'extractJvm']);
     Route::post('extract/DVM', [IAPSExtractionCtrl::class, 'extractDvm']);
     Route::post('extract/DRSI', [IAPSExtractionCtrl::class, 'extractDrSi']);
+    Route::post('extract/CFR', [IAPSExtractionCtrl::class, 'extractCFR']);
+
 
 
 
