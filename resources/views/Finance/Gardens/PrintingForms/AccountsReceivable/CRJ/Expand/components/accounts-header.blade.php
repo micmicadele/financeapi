@@ -13,22 +13,22 @@
         </td>
     </table>
 
-    <div style="position:absolute; height:7mm; left:0mm; top:27mm;" width="100%">
+    <div style="position:absolute; height:7mm; left:0mm; width: 100%;">
         <table width="100%">
             <tr>
-                <td align='left'><b style='font-size:10px;'>BOOK ENTRIESs</b></td>
+                <td align='left'><b style='font-size:10px;'>BOOK ENTRIES</b></td>
                 <td align='right'>
                     <b style='font-size:10px;'>OR SOURCE: {{ $or_brname }} [{{ $or_brcode }} ]</b>
                 </td>
             </tr>
         </table>
 
-        <table border=1 style=' font-size:11px; color:#222;'>
+        <table style=' font-size:11px; color:#222; width:100%;'>
             <tr>
-                <td width=90 align="center">ACCOUNT CODE</td>
-                <td width=230 align="center">ACCOUNT TITLE</td>
-                <td width=100 align="center">DEBIT</td>
-                <td width=100 align="center">CREDIT</td>
+                <td width=90 align="center" style="border:1px solid black;">ACCOUNT CODE</td>
+                <td width=230 align="center" style="border:1px solid black;">ACCOUNT TITLE</td>
+                <td width=100 align="center" style="border:1px solid black;">DEBIT</td>
+                <td width=100 align="center" style="border:1px solid black;">CREDIT</td>
             </tr>
         </table>
     </div>

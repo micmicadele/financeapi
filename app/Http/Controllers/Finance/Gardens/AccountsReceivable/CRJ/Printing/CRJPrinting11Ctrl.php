@@ -57,7 +57,6 @@ class CRJPrinting11Ctrl extends Controller
         $jvno        = date('Y-m', strtotime($date1));
         $repyear     = (int) date('Y', strtotime($date2));
         $rem         = $userId . ' [' . date('mdYHi') . ']';
-        $period      = date('Y-m', strtotime($date1));
 
         if ($brcode !== '002' && $brcode !== '004' && $brcode !== '011') {
             return response()->json(['message' => 'Branch code not allowed.'], 400);
@@ -68,14 +67,13 @@ class CRJPrinting11Ctrl extends Controller
         }
 
         // Layer 3 — serve cached PDF directly (no DB calls)
-        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11', $period);
+        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11', $date1, $date2);
         if ($cachedPdfPath !== null) {
             return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
         }
 
-
         // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
-        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint11', $period);
+        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint11', $date1, $date2);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
                 'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
@@ -255,6 +253,8 @@ class CRJPrinting11Ctrl extends Controller
             'branch_details' => $branchDetails['branch_name'],
             'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($date1)),
             'covered_period' => 'Covered Period '  . date('F Y', strtotime($date1)),
+            'start_period'   => date('F d, Y', strtotime($date1)),
+            'end_period'     => date('F d, Y', strtotime($date2)),
         ];
 
         // return   ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo];
@@ -266,8 +266,8 @@ class CRJPrinting11Ctrl extends Controller
 
         // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
         $viewData = ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo];
-        $this->cache->storeViewData($brcode, $companyCode, 'crjprint11', $period, $viewData);
-        $this->cache->storePdf($brcode, $companyCode, 'crjprint11', $period, $pdf->output());
+        $this->cache->storeViewData($brcode, $companyCode, 'crjprint11', $date1, $date2, $viewData);
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint11', $date1, $date2, $pdf->output());
 
         return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
     }

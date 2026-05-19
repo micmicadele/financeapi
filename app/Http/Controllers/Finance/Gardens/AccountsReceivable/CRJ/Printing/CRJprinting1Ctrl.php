@@ -53,13 +53,13 @@ class CRJPrinting1Ctrl extends Controller
         $period      = date('Y-m', strtotime($date1));
 
         // Layer 3 â€” serve cached PDF directly (no DB calls)
-        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint1', $period);
+        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint1', $date1, $date2);
         if ($cachedPdfPath !== null) {
             return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
         }
 
         // Layer 2 â€” serve pre-computed view data (skips all DB queries, re-renders PDF)
-        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint1', $period);
+        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint1', $date1, $date2);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
                 'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
@@ -207,8 +207,8 @@ class CRJPrinting1Ctrl extends Controller
 
         // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
         $viewData = ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo, 'breakdown' => []];
-        $this->cache->storeViewData($brcode, $companyCode, 'crjprint1', $period, $viewData);
-        $this->cache->storePdf($brcode, $companyCode, 'crjprint1', $period, $pdf->output());
+        $this->cache->storeViewData($brcode, $companyCode, 'crjprint1', $date1, $date2, $viewData);
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint1', $date1, $date2, $pdf->output());
 
         return $pdf->stream('crj_' . $date1 . '.pdf');
     }

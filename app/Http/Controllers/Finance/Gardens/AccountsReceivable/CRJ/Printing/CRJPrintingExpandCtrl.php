@@ -15,6 +15,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 
 class CRJPrintingExpandCtrl extends Controller
 {
@@ -27,22 +28,44 @@ class CRJPrintingExpandCtrl extends Controller
 
     // Public API
 
-    public function CRJPrintingExpand(
-        string $company_code,
-        string $brcode,
-        string $start_period,
-        string $end_period
-    ) {
+    // public function CRJPrintingExpand(Request $request)
+    public function CRJPrintingExpand($company_code, $brcode, $start_period, $end_period, $user_id)
+    {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
-        $period  = date('Y-m', strtotime($start_period));
-        $repyear = (int) date('Y', strtotime($end_period));
+        $request = new Request([
+            'company_code' => $company_code,
+            'brcode'       => $brcode,
+            'start_period' => $start_period,
+            'end_period'   => $end_period,
+            'user_id'      => $user_id,
+        ]);
+
+        $validated = $request->validate([
+            'company_code' => 'required|string',
+            'brcode'       => 'required|string',
+            'start_period' => 'required|date_format:Y-m-d',
+            'end_period'   => 'required|date_format:Y-m-d|after_or_equal:start_period',
+            'user_id'      => 'required|string',
+        ]);
+
+        $brcode         = trim($validated['brcode']);
+        $company_code   = trim($validated['company_code']);
+        $start_period   = $validated['start_period'];
+        $end_period     = $validated['end_period'];
+        $user_id        = trim($validated['user_id']);
+        $repyear        = (int) date('Y', strtotime($end_period));
+
+        if ($brcode !== '002' && $brcode !== '004' && $brcode !== '011') {
+            return response()->json(['message' => 'Branch code not eligible for CRJ expansion.'], 400);
+        }
 
         $expansionAreas = areaGPR::select('brcode', 'areaid', 'areaname')
             ->groupBy('brcode', 'areaid', 'areaname')
             ->where('brcode', '<>', $brcode)
             ->where('bookcode', $brcode)
+            ->limit(1) // TODO:
             ->get();
 
         if ($expansionAreas->isEmpty()) {
@@ -56,18 +79,19 @@ class CRJPrintingExpandCtrl extends Controller
             ->values()
             ->toArray();
 
+
         if (!$this->hasExpansionRecords($brcode, $otherBranchCodes, $start_period, $end_period)) {
             return response()->json(['message' => 'No data found.'], 404);
         }
 
         // Layer 3 — serve cached PDF directly (no DB calls)
-        $cachedPdfPath = $this->cache->getPdfPath($brcode, $company_code, 'crjprint1_expand', $period);
+        $cachedPdfPath = $this->cache->getPdfPath($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
         if ($cachedPdfPath !== null) {
             return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
         }
 
         // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
-        $cachedView = $this->cache->getViewData($brcode, $company_code, 'crjprint1_expand', $period);
+        $cachedView = $this->cache->getViewData($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
                 'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.crj-expand',
@@ -91,6 +115,7 @@ class CRJPrintingExpandCtrl extends Controller
         $orsourceData  = [];
         $discountData  = [];
 
+
         foreach ($expansionAreas as $areaRecord) {
             $otherBranchCode = trim($areaRecord->brcode);
             $areaid          = trim($areaRecord->areaid);
@@ -101,6 +126,7 @@ class CRJPrintingExpandCtrl extends Controller
                 ->where('areaid', $areaid)
                 ->orderBy('orsource')
                 ->orderBy('ornumber')
+                ->limit(1) // TODO: remove limit after testing
                 ->get();
 
             $crjEntries = [];
@@ -195,25 +221,28 @@ class CRJPrintingExpandCtrl extends Controller
         }
 
         $header = [
-            'branch_name'    => $branchDetails['branch_name'],
+            'branch_details'    => $branchDetails['branch_name'],
             'branch_address' => $branchDetails['branch_address'],
-            'start_period'   => $start_period,
-            'end_period'     => $end_period,
+            'start_period'   => date('F d, Y', strtotime($start_period)),
+            'end_period'     => date('F d, Y', strtotime($end_period)),
             'print_name'     => 'CASH RECEIPT JOURNAL - EXPANSION',
             'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
             'draft'          => '',
             'title'          => 'CASH RECEIPT JOURNAL - EXPANSION',
+            'period_covered' => $start_period,
         ];
+
+        // return   ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData, 'jv_info' => []];
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.crj-expand',
-            ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData]
+            ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData, 'jv_info' => []]
         )->setPaper('folio', 'landscape');
 
         // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
-        $viewData = ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData];
-        $this->cache->storeViewData($brcode, $company_code, 'crjprint1_expand', $period, $viewData);
-        $this->cache->storePdf($brcode, $company_code, 'crjprint1_expand', $period, $pdf->output());
+        $viewData = ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData, 'jv_info' => []];
+        $this->cache->storeViewData($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period, $viewData);
+        $this->cache->storePdf($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period, $pdf->output());
 
         return $pdf->stream('CRJ-LOTS_' . $end_period . '.pdf');
     }
@@ -476,15 +505,16 @@ class CRJPrintingExpandCtrl extends Controller
 
         foreach ($lots as $lot) {
             $coltype[]   = $lot->paytype;
-            $principal[] = (float) $lot->principal == 0 ? '-' : number_format((float) $lot->principal, 2);
-            $interest[]  = (float) $lot->interest  == 0 ? '-' : number_format((float) $lot->interest,  2);
-            $intvat[]    = (float) $lot->vat        == 0 ? '-' : number_format((float) $lot->vat,       2);
+            $principal[] = (float) $lot->principal == 0 ? 0 : $lot->principal;
+            $interest[]  = (float) $lot->interest  == 0 ? 0 : $lot->interest;
+            $intvat[]    = (float) $lot->vat        == 0 ? 0 : $lot->vat;
         }
 
         $sundries = CRJSundries::where('brcode', $brcode)
             ->where('orsource', $orsource)
             ->where('ornumber', $ornumber)
             ->where('headuid', $headuid)
+            ->limit(10) // TODO: remove limit after testing
             ->get();
 
         foreach ($sundries as $sundry) {
@@ -493,9 +523,9 @@ class CRJPrintingExpandCtrl extends Controller
             $vat = round((float) $sundry->vat,    2);
 
             $acctcodes[] = trim($sundry->acctcode);
-            $debits[]    = $dr  > 0 ? number_format($dr,  2) : '-';
-            $credits[]   = $cr  > 0 ? number_format($cr,  2) : '-';
-            $sunvats[]   = $vat > 0 ? number_format($vat, 2) : '-';
+            $debits[]    = $dr  > 0 ? $dr : 0;
+            $credits[]   = $cr  > 0 ? $cr : 0;
+            $sunvats[]   = $vat > 0 ? $vat : 0;
         }
 
         return [
@@ -505,7 +535,7 @@ class CRJPrintingExpandCtrl extends Controller
             'ornum'     => $ornumber,
             'contnum'   => $contnumber,
             'payee'     => str_replace('`', "'", ucwords(strtolower($row->payee))),
-            'amount'    => number_format($amount, 2),
+            'amount'    => round($amount, 2),
             'paytype'   => $coltype,
             'principal' => $principal,
             'interest'  => $interest,
@@ -580,7 +610,7 @@ class CRJPrintingExpandCtrl extends Controller
                 'acctcode'     => $entry['acctcode'],
                 'debit'        => $entry['debit'],
                 'credit'       => $entry['credit'],
-                'myevat'       => $evat > 0 ? number_format($evat, 2) : '-',
+                'myevat'       => $evat > 0 ? round($evat, 2) : 0,
             ];
 
             foreach ($entry['principal'] as $v) {
@@ -599,11 +629,11 @@ class CRJPrintingExpandCtrl extends Controller
 
         return [
             'summary' => [
-                'principal' => $totalprincipal > 0 ? number_format($totalprincipal, 2) : '-',
-                'interest'  => $totalinterest  > 0 ? number_format($totalinterest,  2) : '-',
-                'debit'     => $detaildr       > 0 ? number_format($detaildr,       2) : '-',
-                'credit'    => $detailcr       > 0 ? number_format($detailcr,       2) : '-',
-                'evat'      => $grandevat      > 0 ? number_format($grandevat,      2) : '-',
+                'principal' => $totalprincipal > 0 ? round($totalprincipal, 2) : 0,
+                'interest'  => $totalinterest  > 0 ? round($totalinterest,  2) : 0,
+                'debit'     => $detaildr       > 0 ? round($detaildr,       2) : 0,
+                'credit'    => $detailcr       > 0 ? round($detailcr,       2) : 0,
+                'evat'      => $grandevat      > 0 ? round($grandevat,      2) : 0,
             ],
             'data' => $rows,
         ];
@@ -702,8 +732,8 @@ class CRJPrintingExpandCtrl extends Controller
             $accountsData[] = [
                 'acctcode' => $acct['acctcode'],
                 'acctname' => $acct['acctname'],
-                'pdr'      => $dr > 0 ? number_format($dr, 2) : '-',
-                'pcr'      => $cr > 0 ? number_format($cr, 2) : '-',
+                'pdr'      => $dr > 0 ? round($dr, 2) : 0,
+                'pcr'      => $cr > 0 ? round($cr, 2) : 0,
             ];
         }
 
@@ -714,8 +744,8 @@ class CRJPrintingExpandCtrl extends Controller
         return [
             'data'    => $accountsData,
             'summary' => [
-                'debit'  => $sumtotaldr > 0 ? number_format($sumtotaldr, 2) : '-',
-                'credit' => $sumtotalcr > 0 ? number_format($sumtotalcr, 2) : '-',
+                'debit'  => $sumtotaldr > 0 ? round($sumtotaldr, 2) : 0,
+                'credit' => $sumtotalcr > 0 ? round($sumtotalcr, 2) : 0,
             ],
         ];
     }

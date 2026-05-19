@@ -18,7 +18,7 @@
                 'branch' => $parent,
             ])
 
-            <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:25mm; color:#222;">
+            <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; color:#222;">
                 @php
                     $gcolx1 = $gcol101 = $gcol81 = $gcol91 = $gcol71 = $gcol61 = $gcol51 = $gcol41 = $gcol31 = $gcol21 = $gcol11 = 0;
                 @endphp

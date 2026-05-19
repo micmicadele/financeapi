@@ -107,15 +107,15 @@ class CRJCacheService
     // Layer 2 — View-data array (the computed PHP array passed to Blade/dompdf)
     // =========================================================================
 
-    public function getViewData(string $brcode, string $company_code, string $print_type, string $period): ?array
+    public function getViewData(string $brcode, string $company_code, string $print_type, string $start_period, string $end_period): ?array
     {
-        return Cache::get($this->viewDataKey($brcode, $company_code, $print_type, $period));
+        return Cache::get($this->viewDataKey($brcode, $company_code, $print_type, $start_period, $end_period));
     }
 
-    public function storeViewData(string $brcode, string $company_code, string $print_type, string $period, array $data): void
+    public function storeViewData(string $brcode, string $company_code, string $print_type, string $start_period, string $end_period, array $data): void
     {
         Cache::put(
-            $this->viewDataKey($brcode, $company_code, $print_type, $period),
+            $this->viewDataKey($brcode, $company_code, $print_type, $start_period, $end_period),
             $data,
             self::TTL_MEDIUM
         );
@@ -125,9 +125,9 @@ class CRJCacheService
     // Layer 3 — PDF binary stored as a real file (PDFs are multi-MB)
     // =========================================================================
 
-    public function getPdfPath(string $brcode, string $company_code, string $print_type, string $period): ?string
+    public function getPdfPath(string $brcode, string $company_code, string $print_type, string $start_period, string $end_period): ?string
     {
-        $metaKey = $this->pdfMetaKey($brcode, $company_code, $print_type, $period);
+        $metaKey = $this->pdfMetaKey($brcode, $company_code, $print_type, $start_period, $end_period);
         $path = Cache::get($metaKey);
 
         if ($path && Storage::disk(self::PDF_DISK)->exists($path)) {
@@ -141,13 +141,13 @@ class CRJCacheService
      * Writes the PDF bytes to disk and stores the path in cache.
      * Returns the absolute path.
      */
-    public function storePdf(string $brcode, string $company_code, string $print_type, string $period, string $pdfBytes): string
+    public function storePdf(string $brcode, string $company_code, string $print_type, string $start_period, string $end_period, string $pdfBytes): string
     {
-        $relativePath = self::PDF_BASE_DIR . '/' . $brcode . '/' . $period . '/' . $company_code . '_' . $print_type . '.pdf';
+        $relativePath = self::PDF_BASE_DIR . '/' . $brcode . '/' . $start_period . '_' . $end_period . '/' . $company_code . '_' . $print_type . '.pdf';
         Storage::disk(self::PDF_DISK)->put($relativePath, $pdfBytes);
 
         Cache::put(
-            $this->pdfMetaKey($brcode, $company_code, $print_type, $period),
+            $this->pdfMetaKey($brcode, $company_code, $print_type, $start_period, $end_period),
             $relativePath,
             self::TTL_MEDIUM
         );
@@ -195,31 +195,31 @@ class CRJCacheService
     // Cache clearing
     // =========================================================================
 
-    public function clearBranchCache(string $brcode, string $period): void
+    public function clearBranchCache(string $brcode, string $start_period, string $end_period): void
     {
         // Forget cooldown + view-data keys for all known print types
         $printTypes = ['crjprint1', 'crjprint11', 'crjprint2', 'crjprint1_expand'];
         $companyCodes = ['001', 'xxx'];
 
-        Cache::forget($this->cooldownKey($brcode, $period));
+        Cache::forget($this->cooldownKey($brcode, $start_period));
         Cache::forget('crj_areagpr_' . $brcode);
         Cache::forget('crj_lottypemap_' . $brcode);
 
         foreach ($printTypes as $pt) {
             foreach ($companyCodes as $cc) {
-                Cache::forget($this->viewDataKey($brcode, $cc, $pt, $period));
-                Cache::forget($this->pdfMetaKey($brcode, $cc, $pt, $period));
+                Cache::forget($this->viewDataKey($brcode, $cc, $pt, $start_period, $end_period));
+                Cache::forget($this->pdfMetaKey($brcode, $cc, $pt, $start_period, $end_period));
             }
         }
 
         // Delete PDF files for this branch+period
-        $dir = self::PDF_BASE_DIR . '/' . $brcode . '/' . $period;
+        $dir = self::PDF_BASE_DIR . '/' . $brcode . '/' . $start_period . '_' . $end_period;
         if (Storage::disk(self::PDF_DISK)->exists($dir)) {
             Storage::disk(self::PDF_DISK)->deleteDirectory($dir);
         }
     }
 
-    public function getCachedPrintTypes(string $brcode, string $period): array
+    public function getCachedPrintTypes(string $brcode, string $start_period, string $end_period): array
     {
         $printTypes  = ['crjprint1', 'crjprint11', 'crjprint2', 'crjprint1_expand'];
         $companyCodes = ['001', 'xxx'];
@@ -227,7 +227,7 @@ class CRJCacheService
 
         foreach ($printTypes as $pt) {
             foreach ($companyCodes as $cc) {
-                if (Cache::has($this->viewDataKey($brcode, $cc, $pt, $period))) {
+                if (Cache::has($this->viewDataKey($brcode, $cc, $pt, $start_period, $end_period))) {
                     $found[] = $pt . ' (' . $cc . ')';
                 }
             }
@@ -250,14 +250,14 @@ class CRJCacheService
     // Private key builders
     // =========================================================================
 
-    private function viewDataKey(string $brcode, string $company_code, string $print_type, string $period): string
+    private function viewDataKey(string $brcode, string $company_code, string $print_type, string $start_period, string $end_period): string
     {
-        return "crj_viewdata_{$brcode}_{$company_code}_{$print_type}_{$period}";
+        return "crj_viewdata_{$brcode}_{$company_code}_{$print_type}_{$start_period}_{$end_period}";
     }
 
-    private function pdfMetaKey(string $brcode, string $company_code, string $print_type, string $period): string
+    private function pdfMetaKey(string $brcode, string $company_code, string $print_type, string $start_period, string $end_period): string
     {
-        return "crj_pdf_path_{$brcode}_{$company_code}_{$print_type}_{$period}";
+        return "crj_pdf_path_{$brcode}_{$company_code}_{$print_type}_{$start_period}_{$end_period}";
     }
 
     private function cooldownKey(string $brcode, string $period): string

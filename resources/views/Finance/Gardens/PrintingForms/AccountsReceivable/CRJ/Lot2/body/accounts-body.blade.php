@@ -6,7 +6,7 @@
 
     @php $total_account = count($child_val['data']); @endphp
 
-    <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222;">
+    <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; color:#222;">
         @foreach ($child_val['data'] as $row => $val)
             @php $account_row_counter++; @endphp
 

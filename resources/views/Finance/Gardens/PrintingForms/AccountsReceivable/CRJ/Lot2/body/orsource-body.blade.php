@@ -4,7 +4,7 @@
         'branch' => $parent,
     ])
 
-    <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222;">
+    <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; color:#222;">
         @foreach ($child_val['data'] as $row => $val)
             @php
                 $orsource_row_counter += count($val['acctcode']);

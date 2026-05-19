@@ -19,21 +19,21 @@
         </tr>
     </table>
 
-    <table border=1 style='width:100%; font-size:9px; color:#222;'>
+    <table style='width:100%; font-size:9px; color:#222;'>
         <tr>
-            <td width=62 align="center">YEAR</td>
-            <td width=62 align="center">CASH SALES</td>
-            <td width=62 align="center">PCF / VAT</td>
-            <td width=62 align="center">DEV COST</td>
-            <td width=62 align="center">GROSS PROFIT</td>
-            <td width=62 align="center">DP</td>
-            <td width=62 align="center">FP</td>
-            <td width=62 align="center">MI</td>
-            <td width=62 align="center">TOTAL</td>
-            <td width=40 align="center">DISC</td>
-            <td width=62 align="center">PCF / VAT</td>
-            <td width=40 align="center">GPR</td>
-            <td width=62 align="center">GROSS PROFIT</td>
+            <td width=62 align="center" style="border:1px solid black;">YEAR</td>
+            <td width=62 align="center" style="border:1px solid black;">CASH SALES</td>
+            <td width=62 align="center" style="border:1px solid black;">PCF / VAT</td>
+            <td width=62 align="center" style="border:1px solid black;">DEV COST</td>
+            <td width=62 align="center" style="border:1px solid black;">GROSS PROFIT</td>
+            <td width=62 align="center" style="border:1px solid black;">DP</td>
+            <td width=62 align="center" style="border:1px solid black;">FP</td>
+            <td width=62 align="center" style="border:1px solid black;">MI</td>
+            <td width=62 align="center" style="border:1px solid black;">TOTAL</td>
+            <td width=40 align="center" style="border:1px solid black;">DISC</td>
+            <td width=62 align="center" style="border:1px solid black;">PCF / VAT</td>
+            <td width=40 align="center" style="border:1px solid black;">GPR</td>
+            <td width=62 align="center" style="border:1px solid black;">GROSS PROFIT</td>
         </tr>
     </table>
 

@@ -41,16 +41,16 @@ Route::group(
                     ['prefix' => 'print'],
                     function () {
                         // IF BRANCH ARE (002) BINAN, (004) BATANGAS, (011) BAESA
-                        Route::get('crjprint11/{company_code}/{brcode}/{start_period}/{end_period}/{user_id}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
-                        // Route::get('crjprint1_expand/{company_code}/{brcode}/{start_period}/{end_period}', [CRJPrintingExpandCtrl::class, 'CRJPrintingExpand']);
+                        // Route::get('crjprint11/{company_code}/{brcode}/{start_period}/{end_period}/{user_id}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+                        Route::get('crjprint1_expand/{company_code}/{brcode}/{start_period}/{end_period}/{user_id}', [CRJPrintingExpandCtrl::class, 'CRJPrintingExpand']);
                         // ELSE
                         // Route::get('/crjprint1/{company_code}/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'CRJPrinting1']); //crjprint1
                         // Route::get('/crjprint2/{company_code}/{brcode}/{date_from}/{date_to}', [CRJPrinting2Ctrl::class, 'CRJPrinting2']); //crjprint
                         // Route::get('crjprint11_09182018/{company_code}/{brcode}/{start_period}/{end_period}/{UserId}', [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
 
                         // IF BRANCH ARE (002) BINAN, (004) BATANGAS, (011) BAESA
-                        // Route::post('/crjprint11', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
-                        Route::post('/crjprint1_expand', [CRJPrintingExpandCtrl::class, 'CRJPrintingExpand']);
+                        Route::post('/crjprint11', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
+                        // Route::post('/crjprint1_expand', [CRJPrintingExpandCtrl::class, 'CRJPrintingExpand']);
                         // ELSE
                         Route::post('/crjprint1', [CRJprinting1Ctrl::class, 'CRJPrinting1']); //crjprint1
                         Route::post('/crjprint2', [CRJPrinting2Ctrl::class, 'CRJPrinting2']); //crjprint
