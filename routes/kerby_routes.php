@@ -20,22 +20,17 @@ Route::group(
         Route::group(
             ['prefix' => 'crj'],
             function () {
-                Route::get('/extract/{brcode}/{start_period}/{end_period}', [CashReceiptsJournalCtrl::class, 'getAllData']);
-                Route::post('/post', [CashReceiptsJournalCtrl::class, 'postCRJ']);
-                Route::post('/posted', [CashReceiptsJournalCtrl::class, 'postedCRJ']);
-                Route::post('/unpost', [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
-                Route::post('/crjprint', [CashReceiptsJournalCtrl::class, 'crjprint']);
-
-                Route::get('/checker/{brcode}/{date_from}/{date_to}', [CRJprinting1Ctrl::class, 'crjprint1_data']); //crjprint1
-                // check datas of crj before printing
-                Route::get('/check-datas/{company_code}/{brcode}/{date_from}/{date_to}', [CashReceiptsJournalCtrl::class, 'checkDatas']);
-
                 // CRJ Cache management (warm at 07:00, 12-hour cooldown)
                 Route::prefix('cache')->group(function () {
                     Route::get('status',   [CRJCachingCtrl::class, 'status']);
                     Route::post('warm',    [CRJCachingCtrl::class, 'warmCache']);
                     Route::delete('clear', [CRJCachingCtrl::class, 'clearCache']);
                 });
+
+                Route::post('/extract', [CashReceiptsJournalCtrl::class, 'getAllData']);
+                Route::post('/post', [CashReceiptsJournalCtrl::class, 'postCRJ']);
+                Route::post('/posted', [CashReceiptsJournalCtrl::class, 'postedCRJ']);
+                Route::post('/unpost', [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
 
                 Route::group(
                     ['prefix' => 'print'],

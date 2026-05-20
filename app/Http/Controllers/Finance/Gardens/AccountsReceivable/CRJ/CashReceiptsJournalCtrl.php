@@ -54,7 +54,7 @@ class CashReceiptsJournalCtrl extends Controller
 
         $is_posted = CRJHead::where('brcode', $details->brcode)
             ->whereBetween('ordate', [$details->start_period, $details->end_period])
-            ->where('posted', 0)
+            ->where('posted', 1)
             ->first();
 
         if ($is_posted) {
@@ -224,19 +224,23 @@ class CashReceiptsJournalCtrl extends Controller
         }
     }
 
-    public function getAllData(Request $request): JsonResponse
+    public function getAllData(Request $request)
     {
         set_time_limit(0);
 
         $validated = $request->validate([
             'brcode'       => 'required|string|max:10',
-            'start_period' => 'required|string|regex:/^\d{4}-\d{2}$/',
-            'end_period'   => 'required|string|regex:/^\d{4}-\d{2}$/',
+            'start_period' => 'required|date',
+            'end_period'   => 'required|date',
         ]);
 
-        $brcode      = trim($validated['brcode']);
-        $startPeriod = $validated['start_period'];
-        $endPeriod   = $validated['end_period'];
+        if (!$validated) {
+            return response()->json(['message' => 'Invalid input. Please provide brcode, start_period, and end_period in the correct format.'], 400);
+        }
+
+        $brcode      = trim($request->brcode);
+        $startPeriod = $request->start_period;
+        $endPeriod   = $request->end_period;
 
         [$dateFrom, $dateTo, $periodRange, $prevMonthRange] = $this->buildPeriodRanges($startPeriod, $endPeriod);
 
@@ -436,7 +440,7 @@ class CashReceiptsJournalCtrl extends Controller
 
         $totalAmount         = $cashAmount + $checkAmount + $cardAmount;
         $orStatus            = $isCancelled ? 'CANCELLED' : 'GOOD';
-        $matchedCashAccounts = $this->resolveMatchedCashAccounts($iarsDb, $orId, $cashAccountSet);
+        $matchedCashAccounts = $this->resolveMatchedCashAccounts($iarsDb, $orId, $cashAccountSet, $periodRange);
 
         [$contractNumber, $contractYear, $trivantageType] = $this->resolveContractInfo(
             $iarsDb,
@@ -541,13 +545,14 @@ class CashReceiptsJournalCtrl extends Controller
     // Per-OR: cash-account lookup
     // -------------------------------------------------------------------------
 
-    private function resolveMatchedCashAccounts(string $iarsDb, int $orId, array $cashAccountSet): array
+    private function resolveMatchedCashAccounts(string $iarsDb, int $orId, array $cashAccountSet, array $periodRange): array
     {
         $matched = [];
 
         DB::table("{$iarsDb}.dbo.tOrDetail")
             ->select('glcode', 'glname', 'debit')
             ->where('headuid', $orId)
+            ->whereBetween('TrDate', $periodRange) // ISSUE #1: ISSUE #1: old vs new OR Entry
             ->get()
             ->each(function ($row) use ($cashAccountSet, &$matched) {
                 $code = strtoupper(trim($row->glcode));
@@ -1263,11 +1268,11 @@ class CashReceiptsJournalCtrl extends Controller
                 'brcode'         => $brcode,
                 'orsource'       => $normalizedSrc,
                 'ornumber'       => $orNumber,
-                'lotid'          => $lot['lotid'],
-                'areaid'         => $lot['areaid'],
-                'areaname'       => str_replace(['?', 'Ñ'], 'N', $lot['areaname']),
-                'lotprice'       => round(floatval($lot['lotprice']), 2),
-                'totalprice'     => round(floatval($lot['totalprice']), 2),
+                'lotid'          => $lot->lotid,
+                'areaid'         => $lot->areaid,
+                'areaname'       => str_replace(['?', 'Ñ'], 'N', $lot->areaname),
+                'lotprice'       => round(floatval($lot->lotprice), 2),
+                'totalprice'     => round(floatval($lot->totalprice), 2),
                 'paytype'        => 'dp',
                 'principal'      => 0,
                 'interest'       => 0,
@@ -1297,6 +1302,7 @@ class CashReceiptsJournalCtrl extends Controller
             ->select('tOrDetail.glcode', 'tOrDetail.debit', 'tOrDetail.credit', 'tOrMast.vat')
             ->leftJoin("{$iarsDb}.dbo.tOrMast", 'tOrDetail.headuid', '=', 'tOrMast.uniqueid')
             ->where('tOrDetail.headuid', $orId)
+            ->whereBetween('tOrDetail.TrDate', $periodRange) // ISSUE #1: old vs new OR Entry
             ->get();
 
         foreach ($orDetails as $detail) {
@@ -1398,11 +1404,11 @@ class CashReceiptsJournalCtrl extends Controller
             ], 400);
         }
 
-        $totalLotPrice     = $reservationLots->sum(fn($lot) => round(floatval($lot['totalprice']), 2));
+        $totalLotPrice     = $reservationLots->sum(fn($lot) => round(floatval($lot->totalprice), 2));
         $runningShareTotal = 0.0;
 
         foreach ($reservationLots as $lot) {
-            $lotTotalPrice     = round(floatval($lot['totalprice']), 2);
+            $lotTotalPrice     = round(floatval($lot->totalprice), 2);
             $share             = round($creditAmt * ($lotTotalPrice / $totalLotPrice), 2);
             $runningShareTotal += $share;
 
@@ -1414,11 +1420,11 @@ class CashReceiptsJournalCtrl extends Controller
                 'brcode'         => $brcode,
                 'orsource'       => $normalizedSrc,
                 'ornumber'       => $orNumber,
-                'lotid'          => $lot['lotid'],
-                'areaid'         => $lot['areaid'],
-                'areaname'       => $lot['areaname'],
-                'lotprice'       => $lot['lotprice'],
-                'totalprice'     => $lot['totalprice'],
+                'lotid'          => $lot->lotid,
+                'areaid'         => $lot->areaid,
+                'areaname'       => $lot->areaname,
+                'lotprice'       => $lot->lotprice,
+                'totalprice'     => $lot->totalprice,
                 'paytype'        => 'reserve',
                 'principal'      => $share,
                 'interest'       => 0,
@@ -1613,7 +1619,7 @@ class CashReceiptsJournalCtrl extends Controller
         $contractprice = 0.0;
         foreach ($rslots as $lot) {
             $lotcount++;
-            $contractprice += round(floatval($lot['totalprice']), 2);
+            $contractprice += round(floatval($lot->totalprice), 2);
         }
 
         $breakdown1   = $prin;
@@ -1621,11 +1627,11 @@ class CashReceiptsJournalCtrl extends Controller
         $nanContracts = [];
 
         foreach ($rslots as $lot) {
-            $lotid         = $lot['lotid'];
-            $areaid        = $lot['areaid'];
-            $areaname      = str_replace(['?', 'Ñ'], 'N', $lot['areaname']);
-            $lotprice      = round(floatval($lot['lotprice']), 2);
-            $totallotprice = round(floatval($lot['totalprice']), 2);
+            $lotid         = $lot->lotid;
+            $areaid        = $lot->areaid;
+            $areaname      = str_replace(['?', 'Ñ'], 'N', $lot->areaname);
+            $lotprice      = round(floatval($lot->lotprice), 2);
+            $totallotprice = round(floatval($lot->totalprice), 2);
 
             $rate   = round($totallotprice / $contractprice, 4);
             $share1 = round($prin * $rate, 2);
