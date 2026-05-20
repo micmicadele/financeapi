@@ -12,6 +12,7 @@ use App\Models\Libraries\PIS\LBBranch;
 use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Console\Command;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Throwable;
 
@@ -120,7 +121,7 @@ class CRJCacheCommand extends Command
         ]));
 
         // getAllData returns a JsonResponse on error conditions
-        if ($result instanceof \Illuminate\Http\JsonResponse) {
+        if ($result instanceof JsonResponse) {
             $data = $result->getData(true);
             $msg  = $data['message'] ?? 'Unknown extraction error';
 
