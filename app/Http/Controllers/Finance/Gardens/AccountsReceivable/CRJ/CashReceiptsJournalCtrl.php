@@ -19,10 +19,18 @@ use App\Models\Finance\JvDvBodyDetail;
 use App\Models\Finance\JvDvHead;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class CashReceiptsJournalCtrl extends Controller
 {
+    private const VAT_RATE_NORMALIZED  = 0.12;
+    private const VAT_DIVISOR          = 1.12;
+    private const DEFAULT_CONTRACT_YEAR = 1976;
+    private const FALLBACK_CASH_ACCOUNT = '100 900-01';
+    private const BINAN_BRCODE          = '002';
+
     private DBConfigCtrl $db_conn;
     private CashReceiptsJournalHelpers $helpers;
 
@@ -32,8 +40,8 @@ class CashReceiptsJournalCtrl extends Controller
         $this->db_conn = new DBConfigCtrl();
     }
 
-    //-- Check if previous data are posted
-    private function checkIfPosted(object $details)
+    //-- Check if previous data are posted; returns an error message string, or null if all clear.
+    protected function checkIfPosted(object $details): ?string
     {
         $crjhead = CRJHead::where('brcode', $details->brcode)
             ->whereBetween('ordate', [$details->prevdate1, $details->prevdate2])
@@ -41,7 +49,7 @@ class CashReceiptsJournalCtrl extends Controller
             ->first();
 
         if ($crjhead) {
-            return response()->json(['message' => "NOTICE: Previous month not yet posted!"], 400);
+            return "NOTICE: Previous month not yet posted!";
         }
 
         $is_posted = CRJHead::where('brcode', $details->brcode)
@@ -50,1354 +58,65 @@ class CashReceiptsJournalCtrl extends Controller
             ->first();
 
         if ($is_posted) {
-            return response()->json(['message' => "NOTICE: Record already posted"], 400);
+            return "NOTICE: Record already posted";
         }
+
+        return null;
     }
 
-    //-- gathering of data
-    public function getAllData(string $brcode, string $start_period, string $end_period): \Illuminate\Http\JsonResponse
-    {
-        // TODO: CHANGE GET TO POST METHOD LATER
-        set_time_limit(0);
-
-        // COMMENT FOR THE REASON OF CRJ COULD SELECT SPECIFIC DAY
-        // $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
-
-        $date1 = date("m/d/Y H:i", strtotime($start_period . " 0:00"));
-        $date2 = date("m/d/Y H:i", strtotime($end_period . " 23:59"));
-
-        $date11 = $start_period;
-        $date21 = $end_period;
-
-        $prevdate1 = date("Y-m-d", strtotime(date("Y", strtotime($date1)) . "-" . date("m", strtotime($date1)) . "-1"));
-        $prevdate1 = date('Y-m-d', strtotime('-1 month', strtotime($prevdate1)));
-        $prevdate2 = date('Y-m-t', strtotime('-1 month', strtotime($prevdate1)));
-
-        // $brcode = $request->brcode;
-
-        $ordate1 = [$date1, $date2];
-        $ordate2 = [$date11, $date21];
-
-        $cn_data = [];
-
-        $details = (object) [
-            'brcode' => $brcode,
-            'start_period' => $start_period,
-            'end_period' => $end_period,
-            'prevdate1' => $prevdate1,
-            'prevdate2' => $prevdate2,
-        ];
-
-        //-- Check if previous data are posted
-        if ($response = $this->checkIfPosted($details)) return $response;
-
-        //-- Begin
-        $db = "IARS";
-        if ($brcode == "001") {
-            return response()->json(['message' => "ERROR: Head Office?"], 400);
-        }
-        if ($brcode != "018") $db = "IARS_" . $brcode;
-
-        try {
-
-            DB::beginTransaction();
-
-            // ! Review Delete everything?
-            //-- Remove everything
-            $rsdel = CRJHead::where('brcode', $brcode)
-                ->whereBetween('ordate', $ordate2)
-                ->get();
-
-            $uids = $rsdel->pluck('uid');
-            if ($uids->isNotEmpty()) {
-                CRJHead::whereIn('uid', $uids)->delete();
-                CRJLot::whereIn('headuid', $uids)->delete();
-                CRJLotDetail::whereIn('headuid', $uids)->delete();
-                CRJSundries::whereIn('headuid', $uids)->delete();
-            }
-
-            //-- Cash accounts
-            $rsca = DB::table($db . '.dbo.tCashAccounts')
-                ->whereRaw("LEFT(acctcode, 7) = '100 100'")
-                ->where('brcode', $brcode)
-                ->select('acctcode')
-                ->orderBy('acctcode')
-                ->get();
-
-            //$sql = "SELECT * FROM tormast WHERE brcode='$brcode' AND ordate BETWEEN '$date1' AND '$date2' AND posted=0 AND cancelled=0";
-            $rs = DB::table($db . '.dbo.tOrMast')
-                ->leftJoin($db . '.dbo.tOrDetail', 'tOrMast.UniqueId', '=', 'tOrDetail.headuid')
-                ->where('tOrMast.brcode', $brcode)
-                ->whereBetween('tOrMast.ordate', $ordate1)
-                ->where('tOrMast.posted', 0)
-                ->where('tOrMast.cancelled', 0)
-                ->get();
-
-            if (count($rs) > 0) {
-                return response()->json(['message' => "NOTICE: There are unposted ORs!"], 400);
-            }
-
-            $rs = DB::table($db . '.dbo.tOrMast')
-                ->select('uniqueid', 'recfromname', 'orsource', 'ornumber', 'ordate', 'refdoc', 'refnumber', 'checknumber', 'bankname', 'amount', 'chkamount', 'cardamount')
-                ->selectRaw('COALESCE(cancelled, 0) AS cancelled, vat')
-                ->where('brcode', $brcode)
-                ->whereBetween('ordate', $ordate1)
-                ->orderBy('orsource')
-                ->orderBy('ornumber')
-                ->orderBy('ordate')
-                ->get();
-
-            $cashAccountSet = [];
-            foreach ($rsca as $ca) {
-                $code = strtoupper(trim($ca->acctcode));
-                if (substr($code, 0, 8) !== '100 1000') {
-                    $cashAccountSet[$code] = true;
-                }
-            }
-
-            foreach ($rs as $row) {
-                $unikid = intval($row->uniqueid);
-                $payee = str_replace("'", "`", ($row->recfromname));
-                $orsource = trim($row->orsource);
-                $ornumber = trim($row->ornumber);
-                $ordate = $row->ordate;
-                $refdoc = intval($row->refdoc);
-                $refnum = strtoupper(trim($row->refnumber));
-                $cash1 = round(floatval($row->amount), 2);
-                $checkamt = round(floatval($row->chkamount), 2);
-                $cardamt = round(floatval($row->cardamount), 2);
-                $cancel = intval($row->cancelled);
-                $vatrate = floatval($row->vat);
-                $vatable = 0;
-                $netvat = 0;
-                $vatincome = 0;
-                $totalamt = $cash1 + $checkamt + $cardamt;
-                $contnum = "";
-                $contyear = 1976;
-                $trivtype = "";
-
-                if ($vatrate >= 1) $vatrate = 0.12;
-                if ($cancel == 1) $orstatus = "CANCELLED";
-                else $orstatus = "GOOD";
-                $arrfoundCashAccount = [];
-
-                //-- Cash
-                $rscash = DB::table($db . '.dbo.tOrDetail')
-                    ->select('glcode', 'glname', 'debit')
-                    ->where('headuid', $unikid)
-                    ->get();
-
-                foreach ($rscash as $cash) {
-                    $glcode = trim($cash->glcode);
-                    $glname = strtoupper(str_replace("Ñ", "N", trim($cash->glname)));
-                    $gldebit = round(floatval($cash->debit), 2);
-
-                    if (isset($cashAccountSet[$glcode])) {
-                        $arrfoundCashAccount[] = ['cashcode' => $glcode, 'cashname' => $glname, 'cashamt' => $gldebit];
-                    }
-                }
-
-                //-- Total credit
-                $rstotal = DB::table($db . '.dbo.tOrDetail')
-                    ->selectRaw('SUM(credit) As totalcr')
-                    ->where('headuid', $unikid)
-                    ->first();
-
-                $comprefnum = "";
-
-                if ($refdoc == 3) $comprefnum = 'tPNPA.OPNumber';
-                if ($refdoc == 4)  $comprefnum = 'tPNPA.ContractNumber';
-
-                if ($comprefnum != "") {
-                    $rs1 = DB::table($db . '.dbo.tPNPA')
-                        ->leftJoin($db . '.dbo.tTrivPlan', 'tPNPA.ContractNumber', '=', 'tTrivPlan.ContractNumber')
-                        ->where('tPNPA.BrCode', $brcode)
-                        ->where($comprefnum, $refnum)
-                        ->first();
-
-                    if ($rs1) {
-                        $contnum = strtoupper(trim($rs1->ContractNumber));
-                        $contyear = intval($rs1->ContractYear);
-                        $trivtype = is_null($rs1->TrivType) ? "" : strtoupper(trim($rs1->TrivType));
-                    }
-                }
-
-                //---update 01312019
-                $crjheadareaid = $this->resolveHeadAreaId($db, $refdoc, $refnum, $contnum);
-
-                $tmporsource = $this->normalizeOrSource($brcode, $orsource);
-
-                $data = (array) [
-                    'brcode' => $brcode,
-                    'orsource' => $tmporsource,
-                    'ornumber' => $ornumber,
-                    'ordate' => $ordate,
-                    'contractnumber' => $contnum,
-                    'payee' => trim($payee),
-                    'amount' => $totalamt,
-                    'cash' => $cash1,
-                    'card' => $cardamt,
-                    'chk' => $checkamt,
-                    'orstatus' => $orstatus,
-                    'netvat' => 0,
-                    'vat' => 0,
-                    'vatincome' => 0,
-                    'vatrate' => 0,
-                    'origsource' => $orsource,
-                    'areaid' => $crjheadareaid
-                ];
-
-                CRJHead::create($data);
-
-                if ($cancel == 1) continue;
-
-                $myuid = 0;
-
-                $oruid = CRJHead::select('uid')
-                    ->whereBetween('ordate', [$date1, $date2])
-                    ->where('orsource', $tmporsource)
-                    ->where('ornumber', $ornumber)
-                    ->where('brcode', $brcode)
-                    ->orderByDesc('uid')
-                    ->first();
-
-                if ($oruid) $myuid = $oruid->uid;
-
-                if ($contnum != "") {
-                    //-- Gather data from ledger
-                    //-- Lots under this account
-                    $rslots = DB::table("$db.dbo.tSlLots")
-                        ->select(
-                            'tab1.areaid',
-                            'tab1.areaname',
-                            'tab1.lotid',
-                            'tab1.lotprice',
-                            'tab1.totalprice'
-                        )
-                        ->leftJoin(
-                            DB::raw("(
-                                SELECT contractnumber, lotid, areaid, areaname, lotprice, totalprice
-                                FROM {$db}.dbo.tPNPA
-                                LEFT JOIN (
-                                    SELECT tLotBuyBody.buyerscode, tbl2.areaid, tbl2.lotid, tbl2.areaname, lotprice, totalprice
-                                    FROM {$db}.dbo.tLotBuyBody
-                                    LEFT JOIN (
-                                        SELECT tLots.*, areaname
-                                        FROM {$db}.dbo.tLots
-                                        LEFT JOIN {$db}.dbo.lbBranchLotArea ON tLots.areaid = lbBranchLotArea.areaid
-                                    ) AS tbl2 ON tLotBuyBody.lotid = tbl2.lotid
-                                ) AS tbl1 ON tPNPA.buyerscode = tbl1.buyerscode
-                                WHERE contractnumber = '{$contnum}'
-                            ) AS tab1"),
-                            'tSlLots.contractnumber',
-                            '=',
-                            'tab1.contractnumber'
-                        )
-                        ->where('tSlLots.contractnumber', $contnum)
-                        ->where('tSlLots.brcode', $brcode)
-                        ->distinct()
-                        ->get();
-
-
-                    if ($rslots->isEmpty() || $rslots[0]->lotprice == 0) {
-                        // old code - krbs
-                        // $sql = "SELECT DISTINCT tab1.areaid, tab1.areaname, tab1.lotid, tab1.contractprice as lotprice, tab1.contractprice as totalprice FROM tsllots LEFT JOIN (SELECT contractnumber, lotid, areaid, areaname, lotprice, totalprice, contractprice FROM tpnpa LEFT JOIN (SELECT tlotbuybody.buyerscode, tbl2.areaid, tbl2.lotid, tbl2.areaname, lotprice, totalprice FROM tlotbuybody LEFT JOIN (SELECT tlots.*, areaname FROM tlots LEFT JOIN lbbranchlotarea ON tlots.areaid=lbbranchlotarea.areaid) As tbl2 ON tlotbuybody.lotid=tbl2.lotid) As tbl1 ON tpnpa.buyerscode=tbl1.buyerscode WHERE contractnumber='$contnum') As tab1 ON tsllots.contractnumber=tab1.contractnumber WHERE tsllots.brcode='$brcode' AND tsllots.contractnumber='$contnum'";
-
-                        //-- 04072025 revise query; error index corruption
-                        $rslots = DB::table("{$db}.dbo.tSlLots")
-                            ->select(
-                                'tLots.areaid',
-                                'lbBranchLotArea.areaname',
-                                'tLotBuyBody.lotid',
-                                DB::raw('MAX(tPNPA.contractprice) as lotprice'),
-                                DB::raw('MAX(tPNPA.contractprice) as totalprice')
-                            )
-                            ->join("{$db}.dbo.tPNPA", 'tSlLots.contractnumber', '=', 'tPNPA.contractnumber')
-                            ->join("{$db}.dbo.tLotBuyBody", 'tPNPA.buyerscode', '=', 'tLotBuyBody.buyerscode')
-                            ->join("{$db}.dbo.tLots", 'tLotBuyBody.lotid', '=', 'tLots.lotid')
-                            ->join("{$db}.dbo.lbBranchLotArea", 'lbBranchiLotArea.AreaId', '=', 'tLots.AreaId')
-                            ->where('tSlLots.contractnumber', $contnum)
-                            ->where('tSlLots.brcode', $brcode)
-                            ->groupBy(
-                                'tLots.areaid',
-                                'lbBranchLotArea.areaname',
-                                'tLotBuyBody.lotid'
-                            )
-                            ->distinct()
-                            ->get();
-                    }
-
-
-                    //-- Ledger details
-                    $rs1 = DB::table($db . '.dbo.tSlBody')
-                        ->select('cashinbank', 'mimonth', 'contreclot', 'contrecplan', 'intinclot', 'intincplan', 'acctcode', 'debit', 'credit', 'insuranceprem')
-                        ->whereIn('refdoc', ['OR', 'SM', 'BC', 'CSBI', 'BOC'])
-                        ->where('contractnumber', '=', $contnum)
-                        ->where('refnumber', '=', $ornumber)
-                        ->where('brcode', '=', $brcode)
-                        ->first();
-
-                    if ($rs1) {
-                        $cib = 0;
-                        $insurance = 0;
-                        $plan1 = 0;
-                        $plan2 = 0;
-                        $debit = 0;
-                        $credit = 0;
-
-                        $dp1 = 0;
-                        $dp2 = 0;
-                        $fp1 = 0;
-                        $fp2 = 0;
-                        $ins1 = 0;
-                        $ins2 = 0;
-                        $cash1 = 0;
-                        $cash2 = 0;
-
-                        $arr_cib = explode("\r", $rs1->cashinbank); //-- dr
-                        $arr_month = explode("\r", $rs1->mimonth); //-- cr
-                        $arr_principal = explode("\r", $rs1->contreclot); //-- cr
-                        $arr_interest = explode("\r", $rs1->intinclot); //-- cr
-                        $arr_plan1 =  explode("\r", $rs1->contrecplan); //-- cr
-                        $arr_plan2 =  explode("\r", $rs1->intincplan); //-- cr
-                        $arr_acctcode =  explode("\r", $rs1->acctcode);
-                        $arr_debit =  explode("\r", $rs1->debit);
-                        $arr_credit =  explode("\r", $rs1->credit);
-                        $arr_insurance =  explode("\r", $rs1->insuranceprem); //-- cr
-
-                        foreach ($arr_cib as $item) $cib += round(floatval(str_replace(",", "", $item)), 2);
-                        foreach ($arr_insurance as $item) $insurance += round(floatval(str_replace(",", "", $item)), 2);
-                        foreach ($arr_plan1 as $item) $plan1 += round(floatval(str_replace(",", "", $item)), 2);
-                        foreach ($arr_plan2 as $item) $plan2 += round(floatval(str_replace(",", "", $item)), 2);
-
-                        if (trim($rs1->mimonth) != "") {
-                            for ($i = 0; $i < count($arr_month); $i++) {
-                                $type = strtoupper(trim(str_replace("[", "", str_replace("]", "", $arr_month[$i]))));
-                                if ($type == "FP" || $type == "FULLPAYMENT") {
-                                    $fp1 += round(floatval(str_replace(",", "", (!isset($arr_principal[$i]) ? 0 : $arr_principal[$i]))), 2);
-                                    $fp2 += round(floatval(str_replace(",", "", (!isset($arr_interest[$i]) ? 0 : $arr_interest[$i]))), 2);
-                                } else if ($type == "AT NEED" || $type == "AT-NEED") {
-                                    $cash1 += round(floatval(str_replace(",", "", (!isset($arr_principal[$i]) ? 0 : $arr_principal[$i]))), 2);
-                                    $cash2 += round(floatval(str_replace(",", "", (!isset($arr_interest[$i]) ? 0 : $arr_interest[$i]))), 2);
-                                } else if ($type == "DP" || $type == "DOWNPAYMENT") {
-                                    $dp1 += round(floatval(str_replace(",", "", (!isset($arr_principal[$i]) ? 0 : $arr_principal[$i]))), 2);
-                                    $dp2 += round(floatval(str_replace(",", "", (!isset($arr_interest[$i]) ? 0 : $arr_interest[$i]))), 2);
-                                } else if ($type == "CASH") {
-                                    $cash1 += round(floatval(str_replace(",", "", (!isset($arr_principal[$i]) ? 0 : $arr_principal[$i]))), 2);
-                                    $cash2 += round(floatval(str_replace(",", "", (!isset($arr_interest[$i]) ? 0 : $arr_interest[$i]))), 2);
-                                } else {
-                                    $lef3 = substr($type, 0, 3);
-                                    if ($lef3 == "JAN" || $lef3 == "FEB" || $lef3 == "MAR" || $lef3 == "APR" || $lef3 == "MAY" || $lef3 == "JUN" || $lef3 == "JUL" || $lef3 == "AUG" || $lef3 == "SEP" || $lef3 == "OCT" || $lef3 == "NOV" || $lef3 == "DEC") {
-                                        $ins1 += round(floatval(str_replace(",", "", (!isset($arr_principal[$i]) ? 0 : $arr_principal[$i]))), 2);
-                                        $ins2 += round(floatval(str_replace(",", "", (!isset($arr_interest[$i]) ? 0 : $arr_interest[$i]))), 2);
-                                    }
-                                }
-                            }
-
-                            //-- CRJ Lot
-                            if ($fp1 != 0 || $fp2 != 0) {
-                                $lotcount = 0;
-                                $contractprice = 0;
-                                $breakdown1 = $fp1;
-                                $breakdown2 = $fp2;
-                                $charfp = "fp";
-                                $disopno = "";
-
-                                //-- Cash ?
-                                $rschkme = DB::table($db . '.dbo.tPNPA')
-                                    ->select('saleid', 'tPNPA.OPNumber')
-                                    ->leftJoin($db . '.dbo.tOrderPayment', 'tPNPA.OPNumber', '=', 'tOrderPayment.OPNumber')
-                                    ->where('tPNPA.brcode', $brcode)
-                                    ->where('tPNPA.contractnumber', $contnum)
-                                    ->get();
-
-                                if (intval($rschkme->saleid) == 1) {
-                                    $charfp = "cash";
-                                    $disopno = $rschkme->OPNumber;
-                                }
-
-                                if ($disopno != "") {
-                                    $rschkme = DB::table($db . '.dbo.tCashSales')
-                                        ->where('brcode', $brcode)
-                                        ->where('OPNumber', $disopno)
-                                        ->first();
-
-                                    if ($rschkme->count() > 0) $charfp = "cash";
-
-                                    $rschkme = DB::table($db . '.dbo.tATNeed')
-                                        ->where('brcode', $brcode)
-                                        ->where('OPNumber', $disopno)
-                                        ->first();
-
-                                    if ($rschkme->count() > 0) $charfp = "cash";
-                                }
-
-                                $vatable += $fp1 + $fp2;
-
-                                $data = (array) [
-                                    'brcode' => $brcode,
-                                    'orsource' => $tmporsource,
-                                    'ornumber' => $ornumber,
-                                    'paytype' => $charfp,
-                                    'principal' => $fp1,
-                                    'interest' => $fp2,
-                                    'headuid' => $myuid,
-                                ];
-
-                                CRJLot::create($data);
-
-                                //-- CRJ Lot detail
-                                foreach ($rslots as $lot) {
-                                    $lotcount++;
-                                    $contractprice += round(floatval($lot["totalprice"]), 2);
-                                }
-
-                                foreach ($rslots as $lot) {
-                                    $lotid = $lot["lotid"];
-                                    $areaid = $lot["areaid"];
-                                    $areaname = ($lot["areaname"]);
-                                    $areaname = str_replace("?", "N", str_replace("Ñ", "N", $areaname));
-                                    $lotprice = round(floatval($lot["lotprice"]), 2);
-                                    $totallotprice = round(floatval($lot["totalprice"]), 2);
-
-                                    $rate = round($totallotprice / $contractprice, 4);
-                                    $share1 = round($fp1 * $rate, 2);
-                                    $share2 = round($fp2 * $rate, 2);
-
-                                    if ($totallotprice == 0) {
-                                        $share1 = round($fp1 / $lotcount, 2);
-                                        $share2 = round($fp2 / $lotcount, 2);
-                                    }
-
-                                    $breakdown1 -= $share1;
-                                    $breakdown2 -= $share2;
-
-                                    if ($breakdown1 <= 100) {
-                                        $share1 += $breakdown1;
-                                        $breakdown1 = 0;
-                                    }
-                                    if ($breakdown2 <= 100) {
-                                        $share2 += $breakdown2;
-                                        $breakdown2 = 0;
-                                    }
-                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $cn_data[] = "CN " . $contnum;
-                                    if (is_nan($share1) == 1) $share1 = 0;
-                                    if (is_nan($share2) == 1) $share2 = 0;
-
-                                    $data = (array) [
-                                        'brcode' => $brcode,
-                                        'orsource' => $tmporsource,
-                                        'ornumber' => $ornumber,
-                                        'lotid' => $lotid,
-                                        'areaid' => $areaid,
-                                        'areaname' => $areaname,
-                                        'lotprice' => $lotprice,
-                                        'totalprice' => $totallotprice,
-                                        'paytype' => $charfp,
-                                        'principal' => $share1,
-                                        'interest' => $share2,
-                                        'contractnumber' => $contnum,
-                                        'contractyear' => $contyear,
-                                        'headuid' => $myuid,
-                                    ];
-
-                                    CRJLotDetail::create($data);
-                                }
-                            }
-
-                            if ($dp1 != 0 || $dp2 != 0) {
-                                $lotcount = 0;
-                                $contractprice = 0;
-                                $breakdown1 = $dp1;
-                                $breakdown2 = $dp2;
-                                //-- CRJ Lot
-                                $vatable += $dp1 + $dp2;
-
-                                $data = (array) [
-                                    'brcode' => $brcode,
-                                    'orsource' => $tmporsource,
-                                    'ornumber' => $ornumber,
-                                    'paytype' => 'dp',
-                                    'principal' => $dp1,
-                                    'interest' => $dp2,
-                                    'headuid' => $myuid,
-                                ];
-
-                                CRJLot::create($data);
-
-                                //-- CRJ Lot detail
-                                foreach ($rslots as $lot) {
-                                    $lotcount++;
-                                    $contractprice += round(floatval($lot["totalprice"]), 2);
-                                }
-
-                                foreach ($rslots as $lot) {
-                                    $lotid = $lot["lotid"];
-                                    $areaid = $lot["areaid"];
-                                    $areaname = ($lot["areaname"]);
-                                    $areaname = str_replace("?", "N", str_replace("Ñ", "N", $areaname));
-                                    $lotprice = round(floatval($lot["lotprice"]), 2);
-                                    $totallotprice = round(floatval($lot["totalprice"]), 2);
-                                    $rate = round($totallotprice / $contractprice, 4);
-                                    $share1 = round($dp1 * $rate, 2);
-                                    $share2 = round($dp2 * $rate, 2);
-
-                                    if ($totallotprice == 0) {
-                                        $share1 = round($dp1 / $lotcount, 2);
-                                        $share2 = round($dp2 / $lotcount, 2);
-                                    }
-
-                                    $breakdown1 -= $share1;
-                                    $breakdown2 -= $share2;
-
-                                    if ($breakdown1 <= 100) {
-                                        $share1 += $breakdown1;
-                                        $breakdown1 = 0;
-                                    }
-                                    if ($breakdown2 <= 100) {
-                                        $share2 += $breakdown2;
-                                        $breakdown2 = 0;
-                                    }
-                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $cn_data[] = "CN " . $contnum;
-                                    if (is_nan($share1) == 1) $share1 = 0;
-                                    if (is_nan($share2) == 1) $share2 = 0;
-
-                                    $data = (array) [
-                                        'brcode' => $brcode,
-                                        'orsource' => $tmporsource,
-                                        'ornumber' => $ornumber,
-                                        'lotid' => $lotid,
-                                        'areaid' => $areaid,
-                                        'areaname' => $areaname,
-                                        'lotprice' => $lotprice,
-                                        'totalprice' => $totallotprice,
-                                        'paytype' => 'dp',
-                                        'principal' => $share1,
-                                        'interest' => $share2,
-                                        'contractnumber' => $contnum,
-                                        'contractyear' => $contyear,
-                                        'headuid' => $myuid,
-                                    ];
-
-                                    CRJLotDetail::create($data);
-                                }
-                            }
-
-                            if ($cash1 != 0 || $cash2 != 0) {
-                                $lotcount = 0;
-                                $contractprice = 0;
-                                $breakdown1 = $cash1;
-                                $breakdown2 = $cash2;
-                                //-- CRJ Lot
-                                $vatable += $cash1 + $cash2;
-
-                                $data = (array) [
-                                    'brcode' => $brcode,
-                                    'orsource' => $tmporsource,
-                                    'ornumber' => $ornumber,
-                                    'paytype' => 'cash',
-                                    'principal' => $cash1,
-                                    'interest' => $cash2,
-                                    'headuid' => $myuid,
-                                ];
-
-                                CRJLot::create($data);
-
-                                //-- CRJ Lot detail
-                                foreach ($rslots as $lot) {
-                                    $lotcount++;
-                                    $contractprice += round(floatval($lot["totalprice"]), 2);
-                                }
-
-                                foreach ($rslots as $lot) {
-                                    $lotid = $lot["lotid"];
-                                    $areaid = $lot["areaid"];
-                                    $areaname = ($lot["areaname"]);
-                                    $areaname = str_replace("?", "N", str_replace("Ñ", "N", $areaname));
-                                    $lotprice = round(floatval($lot["lotprice"]), 2);
-                                    $totallotprice = round(floatval($lot["totalprice"]), 2);
-                                    $rate = round($totallotprice / $contractprice, 4);
-                                    $share1 = round($cash1 * $rate, 2);
-                                    $share2 = round($cash2 * $rate, 2);
-
-                                    if ($totallotprice == 0) {
-                                        $share1 = round($cash1 / $lotcount, 2);
-                                        $share2 = round($cash2 / $lotcount, 2);
-                                    }
-
-                                    $breakdown1 -= $share1;
-                                    $breakdown2 -= $share2;
-
-                                    if ($breakdown1 <= 100) {
-                                        $share1 += $breakdown1;
-                                        $breakdown1 = 0;
-                                    }
-                                    if ($breakdown2 <= 100) {
-                                        $share2 += $breakdown2;
-                                        $breakdown2 = 0;
-                                    }
-                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $cn_data[] = "CN " . $contnum;
-                                    if (is_nan($share1) == 1) $share1 = 0;
-                                    if (is_nan($share2) == 1) $share2 = 0;
-
-                                    $data = (array) [
-                                        'brcode' => $brcode,
-                                        'orsource' => $tmporsource,
-                                        'ornumber' => $ornumber,
-                                        'lotid' => $lotid,
-                                        'areaid' => $areaid,
-                                        'areaname' => $areaname,
-                                        'lotprice' => $lotprice,
-                                        'totalprice' => $totallotprice,
-                                        'paytype' => 'cash',
-                                        'principal' => $share1,
-                                        'interest' => $share2,
-                                        'contractnumber' => $contnum,
-                                        'contractyear' => $contyear,
-                                        'headuid' => $myuid
-                                    ];
-
-                                    CRJLotDetail::create($data);
-                                }
-                            }
-
-                            if ($ins1 != 0 || $ins2 != 0) {
-                                $lotcount = 0;
-                                $contractprice = 0;
-                                $breakdown1 = $ins1;
-                                $breakdown2 = $ins2;
-
-                                $disvat = $ins2 - round($ins2 / 1.12, 2);
-                                //-- CRJ Lot
-                                $vatable += $ins1 + $ins2;
-
-                                $data = (array) [
-                                    'brcode' => $brcode,
-                                    'orsource' => $tmporsource,
-                                    'ornumber' => $ornumber,
-                                    'principal' => $ins1,
-                                    'interest' => $ins2,
-                                    'headuid' => $myuid,
-                                    'vat' => $disvat
-                                ];
-
-                                CRJLot::create($data);
-
-                                //-- CRJ Lot detail
-                                foreach ($rslots as $lot) {
-                                    $lotcount++;
-                                    $contractprice += round(floatval($lot["totalprice"]), 2);
-                                }
-
-                                foreach ($rslots as $lot) {
-                                    $lotid = $lot["lotid"];
-                                    $areaid = $lot["areaid"];
-                                    $areaname = ($lot["areaname"]);
-                                    $areaname = str_replace("?", "N", str_replace("Ñ", "N", $areaname));
-                                    $lotprice = round(floatval($lot["lotprice"]), 2);
-                                    $totallotprice = round(floatval($lot["totalprice"]), 2);
-                                    $rate = round($totallotprice / $contractprice, 4);
-                                    $share1 = round($ins1 * $rate, 2);
-                                    $share2 = round($ins2 * $rate, 2);
-
-                                    if ($totallotprice == 0) {
-                                        $share1 = round($ins1 / $lotcount, 2);
-                                        $share2 = round($ins2 / $lotcount, 2);
-                                    }
-
-                                    $breakdown1 -= $share1;
-                                    $breakdown2 -= $share2;
-
-                                    if ($breakdown1 <= 100) {
-                                        $share1 += $breakdown1;
-                                        $breakdown1 = 0;
-                                    }
-                                    if ($breakdown2 <= 100) {
-                                        $share2 += $breakdown2;
-                                        $breakdown2 = 0;
-                                    }
-                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $cn_data[] = "CN " . $contnum;
-                                    if (is_nan($share1) == 1) $share1 = 0;
-                                    if (is_nan($share2) == 1) $share2 = 0;
-
-                                    if ($lotcount == 1) {
-                                        $share1 = $ins1;
-                                        $share2 = $ins2;
-                                    }
-
-                                    $data = (array) [
-                                        'brcode' => $brcode,
-                                        'orsource' => $tmporsource,
-                                        'ornumber' => $ornumber,
-                                        'lotid' => $lotid,
-                                        'areaid' => $areaid,
-                                        'areaname' => $areaname,
-                                        'lotprice' => $lotprice,
-                                        'totalprice' => $totallotprice,
-                                        'principal' => $share1,
-                                        'interest' => $share2,
-                                        'contractnumber' => $contnum,
-                                        'contractyear' => $contyear,
-                                        'headuid' => $myuid,
-                                        'vat' => $disvat,
-                                    ];
-
-                                    CRJLotDetail::create($data);
-                                }
-                            }
-                        } else {
-                            foreach ($arr_principal as $item) $ins1 += round(floatval(str_replace(",", "", $item)), 2);
-                            foreach ($arr_interest as $item) $ins2 += round(floatval(str_replace(",", "", $item)), 2);
-
-                            if ($ins1 != 0 || $ins2 != 0) {
-                                $lotcount = 0;
-                                $contractprice = 0;
-                                $breakdown1 = $ins1;
-                                $breakdown2 = $ins2;
-
-                                $disvat = $ins2 - round($ins2 / 1.12, 2);
-                                //-- CRJ Lot
-                                $vatable += $ins1 + $ins2;
-
-                                $data = (array) [
-                                    'brcode' => $brcode,
-                                    'orsource' => $tmporsource,
-                                    'ornumber' => $ornumber,
-                                    'principal' => $ins1,
-                                    'interest' => $ins2,
-                                    'headuid' => $myuid,
-                                    'vat' => $disvat
-                                ];
-
-                                CRJLot::create($data);
-
-                                //-- CRJ Lot detail
-                                foreach ($rslots as $lot) {
-                                    $lotcount++;
-                                    $contractprice += round(floatval($lot["totalprice"]), 2);
-                                }
-
-                                foreach ($rslots as $lot) {
-                                    $lotid = $lot["lotid"];
-                                    $areaid = $lot["areaid"];
-                                    $areaname = ($lot["areaname"]);
-                                    $areaname = str_replace("?", "N", str_replace("Ñ", "N", $areaname));
-                                    $lotprice = round(floatval($lot["lotprice"]), 2);
-                                    $totallotprice = round(floatval($lot["totalprice"]), 2);
-                                    $rate = round($totallotprice / $contractprice, 4);
-                                    $share1 = round($ins1 * $rate, 2);
-                                    $share2 = round($ins2 * $rate, 2);
-
-                                    $breakdown1 -= $share1;
-                                    $breakdown2 -= $share2;
-
-                                    if ($breakdown1 <= 100) {
-                                        $share1 += $breakdown1;
-                                        $breakdown1 = 0;
-                                    }
-                                    if ($breakdown2 <= 100) {
-                                        $share2 += $breakdown2;
-                                        $breakdown2 = 0;
-                                    }
-                                    if (is_nan($share1) == 1 || is_nan($share2) == 1) $cn_data[] = "CN " . $contnum;
-                                    if (is_nan($share1) == 1) $share1 = 0;
-                                    if (is_nan($share2) == 1) $share2 = 0;
-
-                                    $data = (array) [
-                                        'brcode' => $brcode,
-                                        'orsource' => $tmporsource,
-                                        'ornumber' => $ornumber,
-                                        'lotid' => $lotid,
-                                        'areaid' => $areaid,
-                                        'areaname' => $areaname,
-                                        'lotprice' => $lotprice,
-                                        'totalprice' => $totallotprice,
-                                        'principal' => $share1,
-                                        'interest' => $share2,
-                                        'contractnumber' => $contnum,
-                                        'contractyear' => $contyear,
-                                        'headuid' => $myuid,
-                                        'vat' => $disvat
-                                    ];
-
-                                    CRJLotDetail::create($data);
-                                }
-                            }
-                        }
-
-                        //-- CRJ Sundries
-                        //-- Cash in bank
-                        if ($cib != 0) {
-                            $cashcode = '';
-
-                            if (count($arrfoundCashAccount) > 0) {
-                                foreach ($arrfoundCashAccount as $rec) {
-                                    $cashcode = $rec["cashcode"];
-                                    $cashname = $rec["cashname"];
-                                    $cashamt = $rec["cashamt"];
-
-                                    $data = (array) [
-                                        'brcode' => $brcode,
-                                        'orsource' => $tmporsource,
-                                        'ornumber' => $ornumber,
-                                        'acctcode' => $cashcode,
-                                        'debit' => $cashamt,
-                                        'credit' => 0,
-                                        'remarks' => '',
-                                        'contractyear' => $contyear,
-                                        'headuid' => $myuid,
-                                    ];
-
-                                    CRJSundries::create($data);
-                                }
-                            } else {
-                                if (substr(trim($cashcode), 0, 3) != "100") {
-                                    $cashcode = "100 900-01";
-                                    $cashname = "ADVANCES TO EGMPC MAIN";
-
-                                    $data = (array) [
-                                        'brcode' => $brcode,
-                                        'orsource' => $tmporsource,
-                                        'ornumber' => $ornumber,
-                                        'acctcode' => $cashcode,
-                                        'debit' => $cib,
-                                        'credit' => 0,
-                                        'remarks' => '',
-                                        'contractyear' => $contyear,
-                                        'headuid' => $myuid,
-                                    ];
-
-                                    CRJSundries::create($data);
-                                }
-                            }
-                        }
-
-                        //-- EPI - Principal
-                        if ($plan1 != 0) {
-
-                            $data = [];
-                            if ($trivtype == "TRIVANTAGE GOLD") {
-                                $data = (array) [
-                                    'brcode' => $brcode,
-                                    'orsource' => $tmporsource,
-                                    'ornumber' => $ornumber,
-                                    'acctcode' => '100 200-06',
-                                    'debit' => 0,
-                                    'credit' => $plan1,
-                                    'remarks' => $trivtype,
-                                    'contractyear' => $contyear,
-                                    'headuid' => $myuid
-                                ];
-                            } elseif ($trivtype == "TRIVANTAGE PLUS") {
-                                if ($vatrate > 0) $vatable += $plan1;
-                                $data = (array) [
-                                    'brcode' => $brcode,
-                                    'orsource' => $tmporsource,
-                                    'ornumber' => $ornumber,
-                                    'acctcode' => '100 200-03',
-                                    'debit' => 0,
-                                    'credit' => $plan1,
-                                    'remarks' => $trivtype,
-                                    'contractyear' => $contyear,
-                                    'headuid' => $myuid
-                                ];
-                            } else {
-                                if ($vatrate > 0) $vatable += $plan1;
-                                // $sql = "INSERT INTO fin_tbl_crjsundries (brcode, orsource, ornumber, acctcode, debit, credit, remarks, contractyear, headuid) VALUES ('$brcode', '$tmporsource', '$ornumber', '100 200-02', 0, $plan1, '$trivtype', $contyear, $myuid)";
-                                $data = (array) [
-                                    'brcode' => $brcode,
-                                    'orsource' => $tmporsource,
-                                    'ornumber' => $ornumber,
-                                    'acctcode' => '100 200-02',
-                                    'debit' => 0,
-                                    'credit' => $plan1,
-                                    'remarks' => $trivtype,
-                                    'contractyear' => $contyear,
-                                    'headuid' => $myuid
-                                ];
-                            }
-
-                            CRJSundries::create($data);
-                        }
-
-                        //-- EPI - Interest
-                        if ($plan2 != 0) {
-                            $data = [];
-                            if ($trivtype == "TRIVANTAGE GOLD") {
-                                $data = (array) [
-                                    'brcode' => $brcode,
-                                    'orsource' => $tmporsource,
-                                    'ornumber' => $ornumber,
-                                    'acctcode' => '400 200-05',
-                                    'debit' => '0',
-                                    'credit' => $plan2,
-                                    'remarks' => $trivtype,
-                                    'contractyear' => $contyear,
-                                    'headuid' => $myuid,
-                                ];
-                            } else {
-                                if ($vatrate == 0) $disvat = 0;
-                                else {
-                                    $vatable += $plan2;
-                                    $newcr = round($plan2 / 1.12, 2);
-                                    $disvat = ($plan2 - $newcr);
-                                }
-                                $vatincome += $disvat;
-                                $data = (array) [
-                                    'brcode' => $brcode,
-                                    'orsource' => $tmporsource,
-                                    'ornumber' => $ornumber,
-                                    'acctcode' => '400 200-03',
-                                    'debit' => 0,
-                                    'credit' => $plan2,
-                                    'remarks' => $trivtype,
-                                    'contractyear' => $contyear,
-                                    'headuid' => $myuid,
-                                    'vat' => $disvat,
-                                ];
-                            }
-
-                            CRJSundries::create($data);
-                        }
-
-                        //-- EPI - Insurance
-                        if ($insurance != 0) {
-                            if ($vatrate == 0) $disvat = 0;
-                            else {
-                                $vatable += $insurance;
-
-                                $newcr = round($insurance / 1.12, 2);
-                                $disvat = ($insurance - $newcr);
-                                $vatincome += $disvat;
-                            }
-
-                            $vatincome += $insurance;
-
-                            $data = (array) [
-                                'brcode' => $brcode,
-                                'orsource' => $tmporsource,
-                                'ornumber' => $ornumber,
-                                'acctcode' => '400 400-27',
-                                'debit' => 0,
-                                'credit' => $insurance,
-                                'remarks' => '',
-                                'contractyear' => $contyear,
-                                'headuid' => $myuid,
-                                'vat' => $disvat,
-                            ];
-
-                            CRJSundries::create($data);
-                        }
-
-                        if (trim($rs1->acctcode) != "") {
-                            for ($i = 0; $i < count($arr_acctcode); $i++) {
-                                $acde = trim($arr_acctcode[$i]);
-                                $arr_acde = explode(" ", $acde);
-                                $acdr = round(floatval(str_replace(",", "", (!isset($arr_debit[$i]) ? 0 : $arr_debit[$i]))), 2);
-                                $accr = round(floatval(str_replace(",", "", (!isset($arr_credit[$i]) ? 0 : $arr_credit[$i]))), 2);
-                                $debit += $acdr;
-                                $credit += $accr;
-                                $newcr = $accr;
-                                $newdr = $acdr;
-                                $disvat = 0;
-                                if ($acde != "") {
-                                    if (intval($arr_acde[0]) >= 400 && intval($arr_acde[0]) <= 499) {
-                                        if ($vatrate == 0) $disvat = 0;
-                                        else {
-                                            if ($acde != "400 300-02") { //--Added 11292018 for VAT (Kapag 2 ang entry ng INCOME)
-                                                $vatable += ($accr - $acdr);
-                                                $newcr = round(($accr - $acdr) / 1.12, 2);
-                                                $disvat = ($accr - $acdr - $newcr);
-                                            }
-                                        }
-                                        $vatincome += $disvat;
-                                    }
-                                    $data = (array) [
-                                        'brcode' => $brcode,
-                                        'orsource' => $tmporsource,
-                                        'ornumber' => $ornumber,
-                                        'acctcode' => $acde,
-                                        'debit' => $acdr,
-                                        'credit' => $accr,
-                                        'remarks' => '',
-                                        'contractyear' => $contyear,
-                                        'headuid' => $myuid,
-                                        'vat' => $disvat
-                                    ];
-
-                                    CRJSundries::create($data);
-
-                                    if ($acde == "502 210") {
-                                        // $sql = "SELECT * FROM fin_tbl_crjlot_detail WHERE brcode='$brcode' AND orsource='$tmporsource' AND ornumber='$ornumber'";
-                                        $rschkmenow = DB::table('fin_tbl_crjlot_detail')
-                                            ->where('brcode', $brcode)
-                                            ->where('orsource', $tmporsource)
-                                            ->where('ornumber', $ornumber)
-                                            ->first();
-
-                                        if (!$rschkmenow) {
-                                            foreach ($rslots as $lot) {
-                                                $lotid = $lot["lotid"];
-                                                $areaid = $lot["areaid"];
-                                                $areaname = ($lot["areaname"]);
-                                                $areaname = str_replace("?", "N", str_replace("Ñ", "N", $areaname));
-                                                $lotprice = round(floatval($lot["lotprice"]), 2);
-                                                $totallotprice = round(floatval($lot["totalprice"]), 2);
-
-                                                $data = (array) [
-                                                    'brcode' => $brcode,
-                                                    'orsource' => $tmporsource,
-                                                    'ornumber' => $ornumber,
-                                                    'lotid' => $lotid,
-                                                    'areaid' => $areaid,
-                                                    'areaname' => $areaname,
-                                                    'lotprice' => $lotprice,
-                                                    'totalprice' => $totallotprice,
-                                                    'paytype' => 'dp',
-                                                    'principal' => 0,
-                                                    'interest' => 0,
-                                                    'contractnumber' => $contnum,
-                                                    'contractyear' => $contyear,
-                                                    'headuid' => $myuid,
-                                                ];
-
-                                                CRJLotDetail::create($data);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    //-- Check if total credit = ledger credit
-                    $ledger_cr = round($credit + $insurance + $plan1 + $plan2 + $dp1 + $dp2 + $fp1 + $fp2 + $ins1 + $ins2 + $cash1 + $cash2, 2);
-                    $ledger_dr = round($cib + $debit, 2);
-
-                    if ($ledger_cr != $ledger_dr) {
-                        //-- Remove everything
-                        $rsdel = CRJHead::where('brcode', $brcode)
-                            ->whereBetween('ordate', $ordate1)
-                            ->get();
-
-                        foreach ($rsdel as $del) {
-                            $del_orsrc = $del["orsource"];
-                            $del_ornum = $del["ornumber"];
-
-                            CRJHead::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
-                            CRJLot::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
-                            CRJLotDetail::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
-                            CRJSundries::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
-                        }
-
-                        DB::rollBack();
-                        return response()->json(['message' => "NOTICE: Please check Contract #$contnum -> OR #$ornumber -> dr=$ledger_dr -> cr=$ledger_cr"], 400);
-                    }
-                } else {
-                    $rsbody = DB::table($db . '.dbo.tOrDetail')
-                        ->select('tOrDetail.glcode', 'tOrDetail.debit', 'tOrDetail.credit', 'tOrMast.vat')
-                        ->leftJoin($db . '.dbo.tOrMast', 'tOrDetail.headuid', '=', 'tOrMast.uniqueid')
-                        ->where('tOrDetail.headuid', $unikid)
-                        ->get();
-
-                    foreach ($rsbody as $item) {
-                        $acde = trim($item->glcode);
-                        $arr_acde = explode(" ", $acde);
-                        $acdr = round(floatval($item->debit), 2);
-                        $accr = round(floatval($item->credit), 2);
-                        $newcr = $accr;
-                        $newdr = $acdr;
-                        $disvat = 0;
-                        $myvatrate = round(floatval($item->vat), 2);
-                        if ($myvatrate >= 1) $myvatrate = 0.12;
-                        $myvatrate += 1;
-
-                        if (intval($arr_acde[0]) >= 400 && intval($arr_acde[0]) <= 499) {
-
-                            if ($acde != "400 300-02") { //--Added 11292018 for VAT (Kapag 2 ang entry ng INCOME)
-                                $vatable += ($accr - $acdr);
-                                $newcr = round(($accr - $acdr) / $myvatrate, 2);
-                                $disvat = ($accr - $acdr - $newcr);
-                                $vatincome += $disvat;
-                            }
-                        }
-
-                        if ($acde == "200 600-25" && $accr > 0) { //-- Customer's deposits
-                            //-- CRJ Lot
-                            $data = (array) [
-                                'brcode'    => $brcode,
-                                'orsource'  => $tmporsource,
-                                'ornumber'  => $ornumber,
-                                'paytype'   => 'reserve',
-                                'principal' => $accr,
-                                'interest'  => $acdr,
-                                'headuid'   => $myuid,
-                            ];
-
-                            CRJLot::create($data);
-
-                            $rsdeplot = DB::table($db . '.dbo.tLotResBody')
-                                ->select('tab1.lotid', 'tab1.areaid', 'tab1.areaname', 'tLotResBody.lotprice', 'tLotResBody.totalprice')
-                                ->leftJoin(
-                                    DB::raw("(
-                                        SELECT tLots.*, lbBranchLotArea.areaname
-                                        FROM {$db}.dbo.tLots
-                                        LEFT JOIN {$db}.dbo.lbBranchLotArea ON tLots.areaid = lbBranchLotArea.areaid
-                                    ) AS tab1"),
-                                    'tLotResBody.lotid',
-                                    '=',
-                                    'tab1.lotid'
-                                )
-                                ->where('tLotResBody.brcode', $brcode)
-                                ->where('tLotResBody.reservecode', $refnum)
-                                ->get();
-
-                            if ($rsdeplot->count() <= 0) {
-                                $rsdel = CRJHead::where('brcode', $brcode)
-                                    ->whereBetween('ordate', $ordate2)
-                                    ->get();
-
-                                foreach ($rsdel as $del) {
-                                    $del_orsrc = $del["orsource"];
-                                    $del_ornum = $del["ornumber"];
-
-                                    CRJHead::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
-                                    CRJLot::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
-                                    DB::table('fin_tbl_crjlot_detail')->where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
-                                    CRJSundries::where('brcode', $brcode)->where('orsource', $del_orsrc)->where('ornumber', $del_ornum)->delete();
-                                }
-
-                                return response()->json(['message' => "NOTICE: Invalid reference document and number for O.R.#$ornumber -> $refnum"], 400);
-                            }
-
-                            if ($rsdeplot->count() > 0) {
-                                $totaldeplots = 0;
-                                $totaldeplotshare = 0;
-                                foreach ($rsdeplot as $mydep) {
-                                    $totaldeplots += round(floatval($mydep["totalprice"]), 2);
-                                }
-                                foreach ($rsdeplot as $mydep) {
-                                    $deplotid = $mydep["lotid"];
-                                    $deplotareaid = $mydep["areaid"];
-                                    $deplotareaname = $mydep["areaname"];
-                                    $deplotprice = $mydep["lotprice"];
-                                    $deplottotalprice = $mydep["totalprice"];
-                                    $deplot = round(floatval($mydep["totalprice"]), 2);
-                                    $share = round($accr * ($deplot / $totaldeplots), 2);
-                                    $totaldeplotshare += $share;
-                                    if ($totaldeplotshare > $accr) $share -= $totaldeplotshare - $accr;
-
-                                    $data = (array) [
-                                        'brcode' => $brcode,
-                                        'orsource' => $tmporsource,
-                                        'ornumber' => $ornumber,
-                                        'lotid' => $deplotid,
-                                        'areaid' => $deplotareaid,
-                                        'areaname' => $deplotareaname,
-                                        'lotprice' => $deplotprice,
-                                        'totalprice' => $deplottotalprice,
-                                        'paytype' => 'reserve',
-                                        'principal' => $share,
-                                        'interest' => 0,
-                                        'contractnumber' => '',
-                                        'contractyear' => 0,
-                                        'headuid' => $myuid,
-                                    ];
-
-                                    CRJLotDetail::create($data);
-                                }
-                            }
-                        }
-
-                        $data = (array) [
-                            'brcode' => $brcode,
-                            'orsource' => $tmporsource,
-                            'ornumber' => $ornumber,
-                            'acctcode' => $acde,
-                            'debit' => $acdr,
-                            'credit' => $accr,
-                            'remarks' => '',
-                            'contractyear' => $contyear,
-                            'headuid' => $myuid,
-                            'vat' => $disvat,
-                        ];
-
-                        CRJSundries::create($data);
-                    }
-                }
-
-                if ($vatrate > 0 && $vatable > 0) {
-                    $vat = $vatable - round($vatable / (1 + $vatrate), 2);
-
-                    //-- CRJ Head
-                    CRJHead::where('brcode', $brcode)
-                        ->where('orsource', $tmporsource)
-                        ->where('ornumber', $ornumber)
-                        ->update([
-                            'netvat' => $netvat,
-                            'vatrate' => $vatrate,
-                            'vat' => $vat,
-                            'vatincome' => $vatincome,
-                        ]);
-                }
-            }
-
-            //Gather cancelled contract
-            if ($brcode == "018") $db1 = "IARS";
-            else $db1 = "IARS_" . $brcode;
-
-            $rs_cancel = DB::table($db1 . '.dbo.tPNPA')
-                ->select('ContractNumber', 'ContractDate', 'ContractYear', 'CancelDate')
-                ->where('Cancelled', 1)
-                ->whereDate('CancelDate', '<=', $date2)
-                ->whereNotIn('ContractNumber', function ($query) use ($date2, $db1) {
-                    $query->select('ContractNumber')
-                        ->from('TFINANCE.dbo.fin_tbl_cancelContract')
-                        ->whereDate('CancelDate', '<=', $date2);
-                })
-                ->orderBy('ContractNumber')
-                ->get();
-
-            if (count($rs_cancel) > 0) {
-                foreach ($rs_cancel as $rowc) {
-                    $contno = trim($rowc->ContractNumber);
-                    $ContractDate = date("Y-m-d", strtotime($rowc->ContractDate));
-                    $ContractYear = intval($rowc->ContractYear);
-                    $CancelDate = date("Y-m-d", strtotime($rowc->CancelDate));
-
-                    $rs_runbal = DB::table($db1 . '.dbo.tSlBody')
-                        ->select('RunBal', 'RunBalTriv')
-                        ->where('ContractNumber', $contno)
-                        ->whereDate('RefDate', '<=', $CancelDate)
-                        ->orderByDesc('UniqueId')
-                        ->first();
-
-                    $RunBal = empty($rs_runbal) ? '0' : round(floatval($rs_runbal->RunBal), 2);
-                    $RunBalTriv = empty($rs_runbal) ? '0' : round(floatval($rs_runbal->RunBalTriv), 2);
-
-                    if (($RunBal + $RunBalTriv) > 0) {
-                        $rs_chk = CancelContract::select('contractnumber', 'cancelDate')
-                            ->where('contractnumber', $contno)
-                            ->whereDate('cancelDate', $CancelDate)
-                            ->first();
-
-                        if (empty($rs_chk)) {
-
-                            $data = [
-                                'brcode' => $brcode,
-                                'cancelDate' => $CancelDate,
-                                'contractnumber' => $contno,
-                                'ContractDate' => $ContractDate,
-                                'ContractYear' => $ContractYear,
-                                'lot_bal' => $RunBal,
-                                'triv_bal' => $RunBalTriv,
-                            ];
-
-                            CancelContract::create($data);
-                        }
-                    }
-                }
-            }
-
-            // Check if O
-            // $query = "SELECT DISTINCT p.ContractNumber FROM tPNPA AS p LEFT OUTER JOIN fin_tbl_crjhead AS crj ON p.ContractNumber = crj.contractnumber LEFT OUTER JOIN tOrMast AS O ON O.RefNumber = crj.contractnumber
-            // WHERE crj.ordate BETWEEN '$date1' AND '$date2' AND crj.brcode ='$brcode' AND p.Cancelled = 1";
-
-            //-- For binan only
-            if ($brcode == "002") {
-                // Remap old account codes to new codes.
-                // Keyed as [$old => $new] to prevent silent duplicate-key loss
-                // (the original [$new => $old] array had 4 duplicate new-code keys).
-                $codeRemaps = [
-                    '01000'      => '100 100-02-14',
-                    '100 900-01' => '100 100-02-14',
-                    '02158'      => '200 600-28',
-                    '04300'      => '400 300',
-                    '04301'      => '400 300-01',
-                    '04301-01'   => '400 300-02',
-                    '04302'      => '400 300-03',
-                    '04303'      => '400 300-04',
-                    '04411'      => '400 400-04',
-                    '04415'      => '400 400-07',
-                    '04802-03'   => '400 400-07',
-                    '04803-01'   => '400 400-09',
-                    '04803-02'   => '400 400-10',
-                    '04803-03'   => '400 400-04',
-                    '04803-05'   => '400 400-11',
-                    '04804-11'   => '400 400-21',
-                    '07156'      => '503 380',
-                    '07164'      => '503 370',
-                    '503 410'    => '503 370',
-                    '04422'      => '400 400-13',
-                    '04800'      => '400 400',
-                    '04804'      => '400 400-28',
-                    '04804-13'   => '400 400-23',
-                    '501210'     => '501 120',
-                ];
-
-                foreach ($codeRemaps as $old => $new) {
-                    CRJSundries::where('brcode', $brcode)
-                        ->where('acctcode', $old)
-                        ->update(['acctcode' => $new]);
-                }
-            }
-
-            DB::commit();
-
-            return response()->json(['new_contracts' => $cn_data], 200);
-        } catch (QueryException $e) {
-            DB::rollback();
-            return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
-        }
-    }
-
-    public function postedCRJ(Request $request)
+    public function postedCRJ(Request $request): JsonResponse
     {
         $selectedDate = new DateHelperCtrl();
 
         $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
 
-        $myarr = [];
-        $brcode = trim($request->brcode);
+        $brcode     = trim($request->brcode);
+        $startdate  = Carbon::parse($date_periods->start_period);
+        $enddate    = Carbon::parse($date_periods->end_period);
 
-        $startdate = Carbon::parse($date_periods->start_period);
-        $enddate = Carbon::parse($date_periods->end_period);
-        $days = $startdate->diffInDays($enddate);
+        // Single query for the whole month; group by date in PHP — O(1 query) instead of O(days queries).
+        $rowsByDate = CRJHead::where('brcode', $brcode)
+            ->whereBetween('ordate', [$date_periods->start_period, $date_periods->end_period])
+            ->select('ordate', 'posted')
+            ->get()
+            ->groupBy('ordate');
 
-        for ($i = 0; $i <= $days; $i++) {
-            $disdate = date('m/d/Y', strtotime($startdate . ' + ' . $i . ' days'));
+        $statusByDate = [];
+        $current = $startdate->copy();
 
-            $rs = CRJHead::where('brcode', $brcode)
-                ->where('ordate', $disdate)
-                ->get();
+        while ($current->lte($enddate)) {
+            $disdate = $current->format('m/d/Y');
+            $dayRows = $rowsByDate->get($disdate);
 
-            if ($rs->isEmpty()) {
-                $myarr[] = ['brcode' => $brcode, 'ordate' => $disdate . ' - no data'];
-            } elseif ($rs->where('posted', 1)->count() < $rs->count()) {
-                $myarr[] = ['brcode' => $brcode, 'ordate' => $disdate . ' - not posted'];
+            if (!$dayRows || $dayRows->isEmpty()) {
+                $label = 'no data';
+            } elseif ($dayRows->where('posted', 1)->count() < $dayRows->count()) {
+                $label = 'not posted';
             } else {
-                $myarr[] = ['brcode' => $brcode, 'ordate' => $disdate . ' - POSTED'];
+                $label = 'POSTED';
             }
+
+            $statusByDate[] = ['brcode' => $brcode, 'ordate' => "$disdate - $label"];
+            $current->addDay();
         }
 
-        return response()->json($myarr, 400);
+        return response()->json($statusByDate, 200);
     }
 
-    public function postCrj(Request $request)
+    public function postCrj(Request $request): JsonResponse
     {
         $selectedDate = new DateHelperCtrl();
         $date_periods = $selectedDate->dateRangeHandler((object) ['mnth' => $request->month, 'yr' => $request->year]);
 
-        $brcode = $request->brcode;
-        $date1 = $date_periods->start_period;
-        $date2 = $date_periods->end_period;
-        $ordate1 = [$date1, $date2];
-        $postedby = (string) $request->EmpId . " [" . date("mdYHi") . "]";
-        $jvno1 = date("Y-m", strtotime($date1)) . "-01";
-        $jvno2 = date("Y-m", strtotime($date2)) . "-03";
-        $today = date("m/d/Y");
-        $monthof = date("F Y", strtotime($date1));
-        $encoded = (string) $request->EmpId . " [" . date("mdYHi") . "]";
+        $brcode    = $request->brcode;
+        $date1     = $date_periods->start_period;
+        $date2     = $date_periods->end_period;
+        $ordate1   = [$date1, $date2];
+        $stampedBy = (string) $request->EmpId . ' [' . date('mdYHi') . ']';
+        $jvno1     = Carbon::parse($date1)->format('Y-m') . '-01';
+        $jvno2     = Carbon::parse($date2)->format('Y-m') . '-03';
+        $today     = date('m/d/Y');
+        $monthof   = Carbon::parse($date1)->format('F Y');
 
         $rschk = JvDvHead::where('brcode', $brcode)
             ->whereIn('jvnumber', [$jvno1, $jvno2])
@@ -1414,8 +133,8 @@ class CashReceiptsJournalCtrl extends Controller
             CRJHead::where('brcode', $brcode)
                 ->whereBetween('ordate', $ordate1)
                 ->update([
-                    'posted' => 1,
-                    'postedBy' => $postedby
+                    'posted'   => 1,
+                    'postedBy' => $stampedBy,
                 ]);
 
             // Creation of JV
@@ -1435,42 +154,27 @@ class CashReceiptsJournalCtrl extends Controller
             }
 
             //-- JV -> 01: Realization of GPR
-            $this->createJvBlock($brcode, $jvno1, $date1, $date2, $today, $monthof, $sign1, $sign2, $sign3, $encoded);
+            $this->createJvBlock($brcode, $jvno1, $date1, $date2, $today, $monthof, $sign1, $sign2, $sign3, $stampedBy);
 
             //-- JV -> 03: Adjustment on rebates and discounts
-            $this->createJvBlock($brcode, $jvno2, $date1, $date2, $today, $monthof, $sign1, $sign2, $sign3, $encoded);
+            $this->createJvBlock($brcode, $jvno2, $date1, $date2, $today, $monthof, $sign1, $sign2, $sign3, $stampedBy);
 
-            $rsupdate = CRJHead::select(
-                DB::raw('DISTINCT(fin_tbl_crjhead.contractnumber) as contno'),
-                'fin_tbl_crjhead.brcode',
-                'fin_tbl_crjhead.contractnumber',
-                'fin_tbl_crjlot_detail.areaid',
-                'fin_tbl_crjhead.ornumber'
-            )
-                ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjhead.contractnumber', '=', 'fin_tbl_crjlot_detail.contractnumber')
-                ->where(function ($query) {
-                    $query->whereNull('fin_tbl_crjhead.areaid')
-                        ->orWhere('fin_tbl_crjhead.areaid', '=', '');
-                })
-                ->where('fin_tbl_crjhead.contractnumber', '<>', '')
-                ->where('fin_tbl_crjlot_detail.areaid', '<>', '')
-                ->whereBetween('ordate', $ordate1)
-                ->orderBy('fin_tbl_crjhead.contractnumber')
-                ->get();
-
-            if (count($rsupdate) > 0) {
-                foreach ($rsupdate as $recarea) {
-                    $xbrcode = trim($recarea["brcode"]);
-                    $xcontno = trim($recarea["contno"]);
-                    $xareaid = trim($recarea["areaid"]);
-                    $xornumber = trim($recarea["ornumber"]);
-
-                    CRJHead::where('brcode', $xbrcode)
-                        ->where('contractnumber', $xcontno)
-                        ->where('ornumber', $xornumber)
-                        ->update(['areaid' => $xareaid]);
-                }
-            }
+            // Backfill areaid for any CRJHead rows that are missing it.
+            // Single JOIN UPDATE replaces the previous N individual updates — O(1 query).
+            DB::update(
+                "
+                UPDATE h
+                   SET h.areaid = d.areaid
+                  FROM fin_tbl_crjhead h
+                 INNER JOIN fin_tbl_crjlot_detail d
+                         ON h.contractnumber = d.contractnumber
+                        AND d.areaid <> ''
+                 WHERE h.brcode = ?
+                   AND (h.areaid IS NULL OR h.areaid = '')
+                   AND h.contractnumber <> ''
+                   AND h.ordate BETWEEN ? AND ?",
+                [$brcode, $date1, $date2]
+            );
 
             DB::commit();
 
@@ -1481,7 +185,7 @@ class CashReceiptsJournalCtrl extends Controller
         }
     }
 
-    public function unpostCrj(Request $request)
+    public function unpostCrj(Request $request): JsonResponse
     {
         $selectedDate = new DateHelperCtrl();
 
@@ -1490,9 +194,9 @@ class CashReceiptsJournalCtrl extends Controller
         $brcode = $request->brcode;
         $date1 = $date_periods->start_period;
         $date2 = $date_periods->end_period;
-        $postedby = $request->wc_empid . " [" . date("mdYHi") . "]";
-        $jvno1 = date("Y-m", strtotime($date1)) . "-01";
-        $jvno2 = date("Y-m", strtotime($date1)) . "-03";
+        $stampedBy = (string) $request->wc_empid . ' [' . date('mdYHi') . ']';
+        $jvno1     = Carbon::parse($date1)->format('Y-m') . '-01';
+        $jvno2     = Carbon::parse($date1)->format('Y-m') . '-03';
 
         try {
             DB::beginTransaction();
@@ -1505,15 +209,14 @@ class CashReceiptsJournalCtrl extends Controller
             CRJHead::where('brcode', $brcode)
                 ->whereBetween('ordate', [$date1, $date2])
                 ->update([
-                    'posted' => 0,
-                    'remarks' => $postedby,
+                    'posted'  => 0,
+                    'remarks' => $stampedBy,
                 ]);
 
             DB::commit();
 
             return response()->json(['message' => "CRJ Successfully unposted with JV # $jvno1 and $jvno2"], 200);
         } catch (\Exception $e) {
-            // Something went wrong with the query
             DB::rollBack();
             return response()->json([
                 'message' => 'Error: ' . $e->getMessage()
@@ -1521,128 +224,1313 @@ class CashReceiptsJournalCtrl extends Controller
         }
     }
 
-    // TODO: Check if this function is still needed
-    public function checkDatas(string $company_code, string $brcode, string $start_period, string $end_period): \Illuminate\Http\JsonResponse
+    public function getAllData(Request $request): JsonResponse
     {
-        $otherbrcode = [];
+        set_time_limit(0);
 
-        // LAHAT MERON NETO SA PRINTING
-        $coa = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
-            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
-            ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
-            ->where('fin_tbl_crjsundries.brcode', '=', $brcode)
-            ->orderBy('fin_tbl_crjsundries.acctcode')
+        $validated = $request->validate([
+            'brcode'       => 'required|string|max:10',
+            'start_period' => 'required|string|regex:/^\d{4}-\d{2}$/',
+            'end_period'   => 'required|string|regex:/^\d{4}-\d{2}$/',
+        ]);
+
+        $brcode      = trim($validated['brcode']);
+        $startPeriod = $validated['start_period'];
+        $endPeriod   = $validated['end_period'];
+
+        [$dateFrom, $dateTo, $periodRange, $prevMonthRange] = $this->buildPeriodRanges($startPeriod, $endPeriod);
+
+        $postCheck = (object) [
+            'brcode'       => $brcode,
+            'start_period' => $startPeriod,
+            'end_period'   => $endPeriod,
+            'prevdate1'    => $prevMonthRange[0],
+            'prevdate2'    => $prevMonthRange[1],
+        ];
+
+        if ($errorMsg = $this->checkIfPosted($postCheck)) {
+            return response()->json(['message' => $errorMsg], 400);
+        }
+
+        if ($brcode === '001') {
+            return response()->json(['message' => 'ERROR: Head Office?'], 400);
+        }
+
+        $iarsDb = $this->resolveIarsDb($brcode);
+
+        try {
+            DB::beginTransaction();
+
+            $this->clearExistingCrjData($brcode, $periodRange);
+
+            $cashAccountSet = $this->buildCashAccountSet($iarsDb, $brcode);
+
+            if ($this->hasUnpostedOfficialReceipts($iarsDb, $brcode, [$dateFrom, $dateTo])) {
+                return response()->json(['message' => 'NOTICE: There are unposted ORs!'], 400);
+            }
+
+            $officialReceipts   = $this->fetchOfficialReceipts($iarsDb, $brcode, [$dateFrom, $dateTo]);
+            $processedContracts = [];
+
+            foreach ($officialReceipts as $receipt) {
+                $error = $this->processOfficialReceipt(
+                    $iarsDb,
+                    $brcode,
+                    $receipt,
+                    $cashAccountSet,
+                    [$dateFrom, $dateTo],
+                    $periodRange,
+                    $processedContracts
+                );
+
+                if ($error instanceof JsonResponse) {
+                    return $error;
+                }
+            }
+
+            $this->syncCancelledContracts($iarsDb, $brcode, $dateTo);
+
+            if ($brcode === self::BINAN_BRCODE) {
+                $this->applyBinanAccountRemaps($brcode);
+            }
+
+            DB::commit();
+
+            return response()->json(['new_contracts' => $processedContracts], 200);
+        } catch (QueryException $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Period / date helpers
+    // -------------------------------------------------------------------------
+
+    /** Returns [$dateFrom, $dateTo, $periodRange, $prevMonthRange]. */
+    private function buildPeriodRanges(string $startPeriod, string $endPeriod): array
+    {
+        $dateFrom       = date('m/d/Y H:i', strtotime($startPeriod . ' 0:00'));
+        $dateTo         = date('m/d/Y H:i', strtotime($endPeriod . ' 23:59'));
+        $prevMonthStart = Carbon::parse($startPeriod)->startOfMonth()->subMonth();
+
+        return [
+            $dateFrom,
+            $dateTo,
+            [$startPeriod, $endPeriod],
+            [
+                $prevMonthStart->format('Y-m-d'),
+                $prevMonthStart->copy()->endOfMonth()->format('Y-m-d'),
+            ],
+        ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Setup / teardown helpers
+    // -------------------------------------------------------------------------
+
+    private function clearExistingCrjData(string $brcode, array $periodRange): void
+    {
+        $existingUids = CRJHead::where('brcode', $brcode)
+            ->whereBetween('ordate', $periodRange)
+            ->pluck('uid');
+
+        if ($existingUids->isNotEmpty()) {
+            CRJHead::whereIn('uid', $existingUids)->delete();
+            CRJLot::whereIn('headuid', $existingUids)->delete();
+            CRJLotDetail::whereIn('headuid', $existingUids)->delete();
+            CRJSundries::whereIn('headuid', $existingUids)->delete();
+        }
+    }
+
+    private function buildCashAccountSet(string $iarsDb, string $brcode): array
+    {
+        $set = [];
+        DB::table("{$iarsDb}.dbo.tCashAccounts")
+            ->whereRaw("LEFT(acctcode, 7) = '100 100'")
+            ->where('brcode', $brcode)
+            ->select('acctcode')
+            ->orderBy('acctcode')
+            ->get()
+            ->each(function ($row) use (&$set) {
+                $code = strtoupper(trim($row->acctcode));
+                if (substr($code, 0, 8) !== '100 1000') {
+                    $set[$code] = true;
+                }
+            });
+
+        return $set;
+    }
+
+    private function hasUnpostedOfficialReceipts(string $iarsDb, string $brcode, array $dateRange): bool
+    {
+        return DB::table("{$iarsDb}.dbo.tOrMast")
+            ->leftJoin("{$iarsDb}.dbo.tOrDetail", 'tOrMast.UniqueId', '=', 'tOrDetail.headuid')
+            ->where('tOrMast.brcode', $brcode)
+            ->whereBetween('tOrMast.ordate', $dateRange)
+            ->where('tOrMast.posted', 0)
+            ->where('tOrMast.cancelled', 0)
+            ->exists();
+    }
+
+    private function fetchOfficialReceipts(string $iarsDb, string $brcode, array $dateRange): Collection
+    {
+        return DB::table("{$iarsDb}.dbo.tOrMast")
+            ->select(
+                'uniqueid',
+                'recfromname',
+                'orsource',
+                'ornumber',
+                'ordate',
+                'refdoc',
+                'refnumber',
+                'checknumber',
+                'bankname',
+                'amount',
+                'chkamount',
+                'cardamount'
+            )
+            ->selectRaw('COALESCE(cancelled, 0) AS cancelled, vat')
+            ->where('brcode', $brcode)
+            ->whereBetween('ordate', $dateRange)
+            ->orderBy('orsource')
+            ->orderBy('ornumber')
+            ->orderBy('ordate')
+            ->get();
+    }
+
+    // -------------------------------------------------------------------------
+    // Main per-OR processor
+    // -------------------------------------------------------------------------
+
+    /**
+     * Processes one official receipt row.
+     * Returns a JsonResponse on validation failure, or null on success.
+     * Mutates $processedContracts in place.
+     */
+    private function processOfficialReceipt(
+        string $iarsDb,
+        string $brcode,
+        object $receipt,
+        array  $cashAccountSet,
+        array  $dateRange,
+        array  $periodRange,
+        array  &$processedContracts
+    ): ?JsonResponse {
+        $orId        = intval($receipt->uniqueid);
+        $payee       = str_replace("'", '`', $receipt->recfromname);
+        $rawSource   = trim($receipt->orsource);
+        $orNumber    = trim($receipt->ornumber);
+        $orDate      = $receipt->ordate;
+        $refDocType  = intval($receipt->refdoc);
+        $refNumber   = strtoupper(trim($receipt->refnumber));
+        $cashAmount  = round(floatval($receipt->amount), 2);
+        $checkAmount = round(floatval($receipt->chkamount), 2);
+        $cardAmount  = round(floatval($receipt->cardamount), 2);
+        $isCancelled = intval($receipt->cancelled) === 1;
+        $vatRate     = floatval($receipt->vat);
+
+        if ($vatRate >= 1) {
+            $vatRate = self::VAT_RATE_NORMALIZED;
+        }
+
+        $totalAmount         = $cashAmount + $checkAmount + $cardAmount;
+        $orStatus            = $isCancelled ? 'CANCELLED' : 'GOOD';
+        $matchedCashAccounts = $this->resolveMatchedCashAccounts($iarsDb, $orId, $cashAccountSet);
+
+        [$contractNumber, $contractYear, $trivantageType] = $this->resolveContractInfo(
+            $iarsDb,
+            $brcode,
+            $refDocType,
+            $refNumber
+        );
+
+        $areaId        = $this->resolveHeadAreaId($iarsDb, $refDocType, $refNumber, $contractNumber);
+        $normalizedSrc = $this->normalizeOrSource($brcode, $rawSource);
+
+        CRJHead::create([
+            'brcode'         => $brcode,
+            'orsource'       => $normalizedSrc,
+            'ornumber'       => $orNumber,
+            'ordate'         => $orDate,
+            'contractnumber' => $contractNumber,
+            'payee'          => trim($payee),
+            'amount'         => $totalAmount,
+            'cash'           => $cashAmount,
+            'card'           => $cardAmount,
+            'chk'            => $checkAmount,
+            'orstatus'       => $orStatus,
+            'netvat'         => 0,
+            'vat'            => 0,
+            'vatincome'      => 0,
+            'vatrate'        => 0,
+            'origsource'     => $rawSource,
+            'areaid'         => $areaId,
+        ]);
+
+        if ($isCancelled) {
+            return null;
+        }
+
+        $headUid = CRJHead::where('brcode', $brcode)
+            ->where('orsource', $normalizedSrc)
+            ->where('ornumber', $orNumber)
+            ->whereBetween('ordate', $dateRange)
+            ->orderByDesc('uid')
+            ->value('uid') ?? 0;
+
+        // Accumulates vatable amount, vatincome, and the effective vatrate for the head update.
+        $vatAccumulator = ['vatable' => 0.0, 'vatincome' => 0.0, 'vatrate' => $vatRate];
+
+        if ($contractNumber !== '') {
+            $error = $this->processContractedReceipt(
+                $iarsDb,
+                $brcode,
+                $orNumber,
+                $contractNumber,
+                $contractYear,
+                $trivantageType,
+                $normalizedSrc,
+                $headUid,
+                $matchedCashAccounts,
+                $dateRange,
+                $vatAccumulator,
+                $processedContracts
+            );
+
+            if ($error instanceof JsonResponse) {
+                return $error;
+            }
+        } else {
+            $error = $this->processNonContractedReceipt(
+                $iarsDb,
+                $brcode,
+                $orId,
+                $orNumber,
+                $refNumber,
+                $normalizedSrc,
+                $headUid,
+                $periodRange,
+                $vatAccumulator
+            );
+
+            if ($error instanceof JsonResponse) {
+                return $error;
+            }
+        }
+
+        if ($vatAccumulator['vatrate'] > 0 && $vatAccumulator['vatable'] > 0) {
+            $computedVat = $vatAccumulator['vatable']
+                - round($vatAccumulator['vatable'] / (1 + $vatAccumulator['vatrate']), 2);
+
+            CRJHead::where('brcode', $brcode)
+                ->where('orsource', $normalizedSrc)
+                ->where('ornumber', $orNumber)
+                ->update([
+                    'netvat'    => 0,
+                    'vatrate'   => $vatAccumulator['vatrate'],
+                    'vat'       => $computedVat,
+                    'vatincome' => $vatAccumulator['vatincome'],
+                ]);
+        }
+
+        return null;
+    }
+
+    // -------------------------------------------------------------------------
+    // Per-OR: cash-account lookup
+    // -------------------------------------------------------------------------
+
+    private function resolveMatchedCashAccounts(string $iarsDb, int $orId, array $cashAccountSet): array
+    {
+        $matched = [];
+
+        DB::table("{$iarsDb}.dbo.tOrDetail")
+            ->select('glcode', 'glname', 'debit')
+            ->where('headuid', $orId)
+            ->get()
+            ->each(function ($row) use ($cashAccountSet, &$matched) {
+                $code = strtoupper(trim($row->glcode));
+                if (isset($cashAccountSet[$code])) {
+                    $matched[] = [
+                        'cashcode' => $code,
+                        'cashname' => strtoupper(str_replace(['Ã\'', 'Ñ'], 'N', trim($row->glname))),
+                        'cashamt'  => round(floatval($row->debit), 2),
+                    ];
+                }
+            });
+
+        return $matched;
+    }
+
+    // -------------------------------------------------------------------------
+    // Per-OR: contract resolution
+    // -------------------------------------------------------------------------
+
+    /** Returns [$contractNumber, $contractYear, $trivantageType]. */
+    private function resolveContractInfo(
+        string $iarsDb,
+        string $brcode,
+        int    $refDocType,
+        string $refNumber
+    ): array {
+        $columnMap = [3 => 'tPNPA.OPNumber', 4 => 'tPNPA.ContractNumber'];
+
+        if (!isset($columnMap[$refDocType])) {
+            return ['', self::DEFAULT_CONTRACT_YEAR, ''];
+        }
+
+        $row = DB::table("{$iarsDb}.dbo.tPNPA")
+            ->leftJoin("{$iarsDb}.dbo.tTrivPlan", 'tPNPA.ContractNumber', '=', 'tTrivPlan.ContractNumber')
+            ->where('tPNPA.BrCode', $brcode)
+            ->where($columnMap[$refDocType], $refNumber)
+            ->first();
+
+        if (!$row) {
+            return ['', self::DEFAULT_CONTRACT_YEAR, ''];
+        }
+
+        return [
+            strtoupper(trim($row->ContractNumber)),
+            intval($row->ContractYear),
+            is_null($row->TrivType) ? '' : strtoupper(trim($row->TrivType)),
+        ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Contracted OR path
+    // -------------------------------------------------------------------------
+
+    private function processContractedReceipt(
+        string $iarsDb,
+        string $brcode,
+        string $orNumber,
+        string $contractNumber,
+        int    $contractYear,
+        string $trivantageType,
+        string $normalizedSrc,
+        int    $headUid,
+        array  $matchedCashAccounts,
+        array  $dateRange,
+        array  &$vatAccumulator,
+        array  &$processedContracts
+    ): ?JsonResponse {
+        $contractLots = $this->fetchContractLots($iarsDb, $brcode, $contractNumber);
+
+        $ledgerEntry = DB::table("{$iarsDb}.dbo.tSlBody")
+            ->select(
+                'cashinbank',
+                'mimonth',
+                'contreclot',
+                'contrecplan',
+                'intinclot',
+                'intincplan',
+                'acctcode',
+                'debit',
+                'credit',
+                'insuranceprem'
+            )
+            ->whereIn('refdoc', ['OR', 'SM', 'BC', 'CSBI', 'BOC'])
+            ->where('contractnumber', $contractNumber)
+            ->where('refnumber', $orNumber)
+            ->where('brcode', $brcode)
+            ->first();
+
+        if (!$ledgerEntry) {
+            return null;
+        }
+
+        $parsed = $this->parseLedgerEntry($ledgerEntry);
+
+        // Classify mimonth payment types; also handles the no-mimonth fallback.
+        $payAmounts = $this->classifyPaymentTypes(
+            $parsed['monthTypeLines'],
+            $parsed['principalLines'],
+            $parsed['interestLines'],
+            $parsed['mimonthRaw']
+        );
+
+        $this->writeMiMonthOrFallbackLots(
+            $brcode,
+            $normalizedSrc,
+            $orNumber,
+            $iarsDb,
+            $contractNumber,
+            $contractYear,
+            $contractLots,
+            $headUid,
+            $payAmounts,
+            $vatAccumulator,
+            $processedContracts
+        );
+
+        $this->writeCashInBankSundries(
+            $brcode,
+            $normalizedSrc,
+            $orNumber,
+            $headUid,
+            $contractYear,
+            $parsed['cashInBank'],
+            $matchedCashAccounts
+        );
+
+        $this->writeEpiPrincipalSundry(
+            $brcode,
+            $normalizedSrc,
+            $orNumber,
+            $headUid,
+            $contractYear,
+            $parsed['epiPrincipal'],
+            $trivantageType,
+            $vatAccumulator
+        );
+
+        $this->writeEpiInterestSundry(
+            $brcode,
+            $normalizedSrc,
+            $orNumber,
+            $headUid,
+            $contractYear,
+            $parsed['epiInterest'],
+            $trivantageType,
+            $vatAccumulator
+        );
+
+        $this->writeInsuranceSundry(
+            $brcode,
+            $normalizedSrc,
+            $orNumber,
+            $headUid,
+            $contractYear,
+            $parsed['insurance'],
+            $vatAccumulator
+        );
+
+        [$extraDebit, $extraCredit] = $this->writeAdditionalLedgerSundries(
+            $brcode,
+            $normalizedSrc,
+            $orNumber,
+            $headUid,
+            $contractYear,
+            $contractNumber,
+            $contractLots,
+            $parsed,
+            $vatAccumulator
+        );
+
+        // Ledger balance verification
+        $ledgerCredit = round(
+            $extraCredit
+                + $parsed['insurance']
+                + $parsed['epiPrincipal']
+                + $parsed['epiInterest']
+                + $payAmounts['dp'][0]          + $payAmounts['dp'][1]
+                + $payAmounts['fp'][0]          + $payAmounts['fp'][1]
+                + $payAmounts['installment'][0] + $payAmounts['installment'][1]
+                + $payAmounts['cash'][0]        + $payAmounts['cash'][1],
+            2
+        );
+        $ledgerDebit = round($parsed['cashInBank'] + $extraDebit, 2);
+
+        if ($ledgerCredit !== $ledgerDebit) {
+            $this->purgeOrRecords(
+                CRJHead::where('brcode', $brcode)->whereBetween('ordate', $dateRange)->get()
+            );
+            DB::rollBack();
+            return response()->json([
+                'message' => "NOTICE: Please check Contract #{$contractNumber} -> OR #{$orNumber} -> dr={$ledgerDebit} -> cr={$ledgerCredit}",
+            ], 400);
+        }
+
+        return null;
+    }
+
+    private function fetchContractLots(string $iarsDb, string $brcode, string $contractNumber): Collection
+    {
+        $lots = DB::table("{$iarsDb}.dbo.tSlLots")
+            ->select('tab1.areaid', 'tab1.areaname', 'tab1.lotid', 'tab1.lotprice', 'tab1.totalprice')
+            ->leftJoin(
+                DB::raw("(
+                    SELECT contractnumber, lotid, areaid, areaname, lotprice, totalprice
+                    FROM {$iarsDb}.dbo.tPNPA
+                    LEFT JOIN (
+                        SELECT tLotBuyBody.buyerscode, tbl2.areaid, tbl2.lotid, tbl2.areaname, lotprice, totalprice
+                        FROM {$iarsDb}.dbo.tLotBuyBody
+                        LEFT JOIN (
+                            SELECT tLots.*, areaname
+                            FROM {$iarsDb}.dbo.tLots
+                            LEFT JOIN {$iarsDb}.dbo.lbBranchLotArea ON tLots.areaid = lbBranchLotArea.areaid
+                        ) AS tbl2 ON tLotBuyBody.lotid = tbl2.lotid
+                    ) AS tbl1 ON tPNPA.buyerscode = tbl1.buyerscode
+                    WHERE contractnumber = '{$contractNumber}'
+                ) AS tab1"),
+                'tSlLots.contractnumber',
+                '=',
+                'tab1.contractnumber'
+            )
+            ->where('tSlLots.contractnumber', $contractNumber)
+            ->where('tSlLots.brcode', $brcode)
             ->distinct()
             ->get();
 
-        if (count($coa) <= 0) {
-            return response()->json(['message' => 'Sorry, we could not retrieve any account records.'], 400);
+        if ($lots->isEmpty() || $lots[0]->lotprice == 0) {
+            // Fallback (04072025): index corruption on primary query.
+            $lots = DB::table("{$iarsDb}.dbo.tSlLots")
+                ->select(
+                    'tLots.areaid',
+                    'lbBranchLotArea.areaname',
+                    'tLotBuyBody.lotid',
+                    DB::raw('MAX(tPNPA.contractprice) as lotprice'),
+                    DB::raw('MAX(tPNPA.contractprice) as totalprice')
+                )
+                ->join("{$iarsDb}.dbo.tPNPA", 'tSlLots.contractnumber', '=', 'tPNPA.contractnumber')
+                ->join("{$iarsDb}.dbo.tLotBuyBody", 'tPNPA.buyerscode', '=', 'tLotBuyBody.buyerscode')
+                ->join("{$iarsDb}.dbo.tLots", 'tLotBuyBody.lotid', '=', 'tLots.lotid')
+                ->join("{$iarsDb}.dbo.lbBranchLotArea", 'lbBranchiLotArea.AreaId', '=', 'tLots.AreaId')
+                ->where('tSlLots.contractnumber', $contractNumber)
+                ->where('tSlLots.brcode', $brcode)
+                ->groupBy('tLots.areaid', 'lbBranchLotArea.areaname', 'tLotBuyBody.lotid')
+                ->distinct()
+                ->get();
         }
 
-        if ($brcode == "002" || $brcode == "004" || $brcode == "011") {
-            if ($brcode == "001") {
-                return response()->json(['message' => 'Head Office?'], 400);
-            }
-
-            $bookcode_area_gpr = areaGPR::where('brcode', '<>', $brcode)
-                ->where('bookcode', $brcode)
-                ->select('brcode', 'areaid', 'areaname')
-                ->groupBy('brcode', 'areaid', 'areaname')
-                ->get();
-
-            foreach ($bookcode_area_gpr as $gpr) {
-                $otherbrcode[] = trim($gpr["brcode"]);
-            }
-
-            // CRJ DATA
-            $crj_details = CRJHead::whereIn('brcode', $otherbrcode)
-                ->whereNotIn('uid', function ($query) use ($otherbrcode, $brcode) {
-                    $query->select('headuid')
-                        ->distinct()
-                        ->from('fin_tbl_crjlot_detail')
-                        ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
-                        ->whereIn('fin_tbl_crjlot_detail.brcode', $otherbrcode)
-                        ->where(function ($query) use ($brcode) {
-                            $query->where('fin_tbl_areagpr.bookcode', $brcode)
-                                ->orWhere('fin_tbl_areagpr.expansion', 1);
-                        });
-                })
-                ->whereBetween('ordate', [$start_period, $end_period])
-                ->orderBy('fin_tbl_crjhead.orsource')
-                ->orderBy('fin_tbl_crjhead.ornumber')
-                ->get();
-
-            if (count($crj_details) <= 0) {
-                return response()->json(['message' => 'Sorry, we could not retrieve any CRJ records.'], 400);
-            }
-        } else {
-            // validate data for crjprint1_pdf and CRJPrinting2
-            $crj_details = CRJHead::select('uid')
-                ->where('brcode', $brcode)
-                ->whereNotIn('uid', function ($query) use ($brcode) {
-                    $query->select('fin_tbl_crjhead_1.uid')
-                        ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
-                        ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
-                        ->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
-                        ->where('fin_tbl_crjhead_1.brcode', '=', $brcode)
-                        ->orWhere(function ($query) use ($brcode) {
-                            $query->where('fin_tbl_crjhead_1.brcode', '=', $brcode)
-                                ->where('fin_tbl_areagpr.expansion', '=', 1);
-                        });
-                })
-                ->whereBetween('ordate', [$start_period, $end_period])
-                ->orderBy('fin_tbl_crjhead.orsource')
-                ->orderBy('fin_tbl_crjhead.ornumber')
-                ->get();
-
-            if (count($crj_details) <= 0) {
-                return response()->json(['message' => 'Sorry, we could not retrieve any CRJ records.'], 400);
-            }
-
-            // validate data for crjprint1_pdf
-            $lot_area_gpr = areaGPR::select('bookcode', 'areaid', 'areaname')
-                ->where('brcode', $brcode)
-                // ->where('bookcode', '<>', $brcode)
-                ->where('areaid', '<>', '')
-                ->where('areaname', '<>', '')
-                ->where('expansion', '1')
-                ->orderBy('areaid')
-                ->distinct()
-                ->get();
-
-            if (count($lot_area_gpr) <= 0) {
-                return response()->json(['message' => 'Sorry, we could not retrieve any Area GPR records for CRJ Lot.'], 400);
-            }
-
-            // validate data for CRJPrinting2
-            $exp_area_gpr = areaGPR::select('areaid', 'areaname', 'bookcode')
-                ->where('brcode', '=', $brcode)
-                ->where('expansion', '=', 1)
-                ->distinct()
-                ->get();
-
-            if (count($exp_area_gpr) <= 0) {
-                return response()->json(['message' => 'Sorry, we could not retrieve any Area GPR records for CRJ Expand.'], 400);
-            }
-
-            // validate data for CRJPrinting11_09182018
-            $orsource = CRJHead::select('orsource')
-                ->where('brcode', $brcode)
-                ->whereBetween('ordate', [$start_period, $end_period])
-                ->orderBy('orsource')
-                ->distinct()
-                ->get();
-
-            if (count($orsource) <= 0) {
-                return response()->json(['message' => 'Sorry, we could not retrieve any OR Source records.'], 400);
-            }
-        }
-
-        return response()->json(['message' => 'Loading... Please wait...'], 200);
+        return $lots;
     }
 
-    private function resolveHeadAreaId(string $db, int $refdoc, string $refnum, string $contnum): string
+    /**
+     * Parses all CR-delimited fields from a tSlBody row into scalar totals and line arrays.
+     * Accumulates cashInBank, insurance, epiPrincipal, epiInterest as numeric totals.
+     */
+    private function parseLedgerEntry(object $entry): array
+    {
+        $split = fn(string $field): array => explode("\r", $field);
+
+        $cashInBankLines = $split($entry->cashinbank);
+        $insuranceLines  = $split($entry->insuranceprem);
+        $epiPrinLines    = $split($entry->contrecplan);
+        $epiInterLines   = $split($entry->intincplan);
+
+        return [
+            'cashInBank'     => array_sum(array_map([$this->helpers, 'parseAmount'], $cashInBankLines)),
+            'insurance'      => array_sum(array_map([$this, 'parseAmount'], $insuranceLines)),
+            'epiPrincipal'   => array_sum(array_map([$this, 'parseAmount'], $epiPrinLines)),
+            'epiInterest'    => array_sum(array_map([$this, 'parseAmount'], $epiInterLines)),
+            'mimonthRaw'     => $entry->mimonth,
+            'acctcodeRaw'    => $entry->acctcode,
+            'monthTypeLines' => $split($entry->mimonth),
+            'principalLines' => $split($entry->contreclot),
+            'interestLines'  => $split($entry->intinclot),
+            'acctcodeLines'  => $split($entry->acctcode),
+            'debitLines'     => $split($entry->debit),
+            'creditLines'    => $split($entry->credit),
+        ];
+    }
+
+    /**
+     * Classifies mimonth payment type strings into fp/dp/installment/cash buckets.
+     * When mimonth is empty, sums contreclot/intinclot directly into installment.
+     * Returns ['fp'=>[p,i], 'dp'=>[p,i], 'installment'=>[p,i], 'cash'=>[p,i]].
+     */
+    private function classifyPaymentTypes(
+        array  $monthTypeLines,
+        array  $principalLines,
+        array  $interestLines,
+        string $mimonthRaw
+    ): array {
+        $totals = ['fp' => [0.0, 0.0], 'dp' => [0.0, 0.0], 'installment' => [0.0, 0.0], 'cash' => [0.0, 0.0]];
+
+        if (trim($mimonthRaw) === '') {
+            // No mimonth — treat the entire contreclot/intinclot as installment.
+            foreach ($principalLines as $item) $totals['installment'][0] += $this->helpers->parseFormattedAmount($item);
+            foreach ($interestLines  as $item) $totals['installment'][1] += $this->helpers->parseFormattedAmount($item);
+            return $totals;
+        }
+
+        $monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+        foreach ($monthTypeLines as $i => $rawType) {
+            $type = strtoupper(trim(str_replace(['[', ']'], '', $rawType)));
+            $p    = $this->helpers->parseFormattedAmount($principalLines[$i] ?? 0);
+            $intr = $this->helpers->parseFormattedAmount($interestLines[$i] ?? 0);
+
+            if (in_array($type, ['FP', 'FULLPAYMENT'], true)) {
+                $totals['fp'][0] += $p;
+                $totals['fp'][1] += $intr;
+            } elseif (in_array($type, ['AT NEED', 'AT-NEED', 'CASH'], true)) {
+                $totals['cash'][0] += $p;
+                $totals['cash'][1] += $intr;
+            } elseif (in_array($type, ['DP', 'DOWNPAYMENT'], true)) {
+                $totals['dp'][0] += $p;
+                $totals['dp'][1] += $intr;
+            } elseif (in_array(substr($type, 0, 3), $monthNames, true)) {
+                $totals['installment'][0] += $p;
+                $totals['installment'][1] += $intr;
+            }
+        }
+
+        return $totals;
+    }
+
+    /**
+     * Writes CRJLot + CRJLotDetail rows for all classified payment types.
+     * Handles both mimonth and no-mimonth paths (the latter via classifyPaymentTypes).
+     */
+    private function writeMiMonthOrFallbackLots(
+        string     $brcode,
+        string     $normalizedSrc,
+        string     $orNumber,
+        string     $iarsDb,
+        string     $contractNumber,
+        int        $contractYear,
+        Collection $contractLots,
+        int        $headUid,
+        array      $payAmounts,
+        array      &$vatAccumulator,
+        array      &$processedContracts
+    ): void {
+        [$fpP, $fpI]   = $payAmounts['fp'];
+        [$dpP, $dpI]   = $payAmounts['dp'];
+        [$insP, $insI] = $payAmounts['installment'];
+        [$csP, $csI]   = $payAmounts['cash'];
+
+        if ($fpP != 0 || $fpI != 0) {
+            $fullPayType = $this->resolveFullPaymentType($iarsDb, $brcode, $contractNumber);
+            $vatAccumulator['vatable'] += $fpP + $fpI;
+            array_push($processedContracts, ...$this->writeLotAndDetail(
+                $brcode,
+                $normalizedSrc,
+                $orNumber,
+                $fullPayType,
+                $fpP,
+                $fpI,
+                0.0,
+                $headUid,
+                $contractYear,
+                $contractNumber,
+                $contractLots
+            ));
+        }
+
+        if ($dpP != 0 || $dpI != 0) {
+            $vatAccumulator['vatable'] += $dpP + $dpI;
+            array_push($processedContracts, ...$this->writeLotAndDetail(
+                $brcode,
+                $normalizedSrc,
+                $orNumber,
+                'dp',
+                $dpP,
+                $dpI,
+                0.0,
+                $headUid,
+                $contractYear,
+                $contractNumber,
+                $contractLots
+            ));
+        }
+
+        if ($csP != 0 || $csI != 0) {
+            $vatAccumulator['vatable'] += $csP + $csI;
+            array_push($processedContracts, ...$this->writeLotAndDetail(
+                $brcode,
+                $normalizedSrc,
+                $orNumber,
+                'cash',
+                $csP,
+                $csI,
+                0.0,
+                $headUid,
+                $contractYear,
+                $contractNumber,
+                $contractLots
+            ));
+        }
+
+        if ($insP != 0 || $insI != 0) {
+            $vatComponent = $insI - round($insI / self::VAT_DIVISOR, 2);
+            $vatAccumulator['vatable'] += $insP + $insI;
+
+            // singleLotOverride = true only when there was a real mimonth list.
+            $singleLotOverride = trim($payAmounts['_mimonthRaw'] ?? '') !== '';
+            // zeroPriceFallback = false only when there was no mimonth (raw accumulation path).
+            $zeroPriceFallback = $singleLotOverride;
+
+            array_push($processedContracts, ...$this->writeLotAndDetail(
+                $brcode,
+                $normalizedSrc,
+                $orNumber,
+                'installment',
+                $insP,
+                $insI,
+                $vatComponent,
+                $headUid,
+                $contractYear,
+                $contractNumber,
+                $contractLots,
+                $singleLotOverride,
+                $zeroPriceFallback
+            ));
+        }
+    }
+
+    private function resolveFullPaymentType(string $iarsDb, string $brcode, string $contractNumber): string
+    {
+        $contract = DB::table("{$iarsDb}.dbo.tPNPA")
+            ->select('saleid', 'tPNPA.OPNumber')
+            ->leftJoin("{$iarsDb}.dbo.tOrderPayment", 'tPNPA.OPNumber', '=', 'tOrderPayment.OPNumber')
+            ->where('tPNPA.brcode', $brcode)
+            ->where('tPNPA.contractnumber', $contractNumber)
+            ->first();
+
+        if (!$contract || intval($contract->saleid) !== 1) {
+            return 'fp';
+        }
+
+        $opNumber = $contract->OPNumber;
+        $isCash   = DB::table("{$iarsDb}.dbo.tCashSales")
+            ->where('brcode', $brcode)->where('OPNumber', $opNumber)->exists()
+            || DB::table("{$iarsDb}.dbo.tATNeed")
+            ->where('brcode', $brcode)->where('OPNumber', $opNumber)->exists();
+
+        return $isCash ? 'cash' : 'fp';
+    }
+
+    // -------------------------------------------------------------------------
+    // Sundry writers
+    // -------------------------------------------------------------------------
+
+    private function writeCashInBankSundries(
+        string $brcode,
+        string $normalizedSrc,
+        string $orNumber,
+        int    $headUid,
+        int    $contractYear,
+        float  $cashInBank,
+        array  $matchedCashAccounts
+    ): void {
+        if ($cashInBank == 0) {
+            return;
+        }
+
+        if (!empty($matchedCashAccounts)) {
+            foreach ($matchedCashAccounts as $account) {
+                CRJSundries::create([
+                    'brcode'       => $brcode,
+                    'orsource'     => $normalizedSrc,
+                    'ornumber'     => $orNumber,
+                    'acctcode'     => $account['cashcode'],
+                    'debit'        => $account['cashamt'],
+                    'credit'       => 0,
+                    'remarks'      => '',
+                    'contractyear' => $contractYear,
+                    'headuid'      => $headUid,
+                ]);
+            }
+            return;
+        }
+
+        // No matched cash account found — use fallback code.
+        CRJSundries::create([
+            'brcode'       => $brcode,
+            'orsource'     => $normalizedSrc,
+            'ornumber'     => $orNumber,
+            'acctcode'     => self::FALLBACK_CASH_ACCOUNT,
+            'debit'        => $cashInBank,
+            'credit'       => 0,
+            'remarks'      => '',
+            'contractyear' => $contractYear,
+            'headuid'      => $headUid,
+        ]);
+    }
+
+    private function writeEpiPrincipalSundry(
+        string $brcode,
+        string $normalizedSrc,
+        string $orNumber,
+        int    $headUid,
+        int    $contractYear,
+        float  $epiPrincipal,
+        string $trivantageType,
+        array  &$vatAccumulator
+    ): void {
+        if ($epiPrincipal == 0) {
+            return;
+        }
+
+        $acctMap  = ['TRIVANTAGE GOLD' => '100 200-06', 'TRIVANTAGE PLUS' => '100 200-03'];
+        $acctCode = $acctMap[$trivantageType] ?? '100 200-02';
+
+        if ($trivantageType !== 'TRIVANTAGE GOLD' && $vatAccumulator['vatrate'] > 0) {
+            $vatAccumulator['vatable'] += $epiPrincipal;
+        }
+
+        CRJSundries::create([
+            'brcode'       => $brcode,
+            'orsource'     => $normalizedSrc,
+            'ornumber'     => $orNumber,
+            'acctcode'     => $acctCode,
+            'debit'        => 0,
+            'credit'       => $epiPrincipal,
+            'remarks'      => $trivantageType,
+            'contractyear' => $contractYear,
+            'headuid'      => $headUid,
+        ]);
+    }
+
+    private function writeEpiInterestSundry(
+        string $brcode,
+        string $normalizedSrc,
+        string $orNumber,
+        int    $headUid,
+        int    $contractYear,
+        float  $epiInterest,
+        string $trivantageType,
+        array  &$vatAccumulator
+    ): void {
+        if ($epiInterest == 0) {
+            return;
+        }
+
+        if ($trivantageType === 'TRIVANTAGE GOLD') {
+            CRJSundries::create([
+                'brcode'       => $brcode,
+                'orsource'     => $normalizedSrc,
+                'ornumber'     => $orNumber,
+                'acctcode'     => '400 200-05',
+                'debit'        => 0,
+                'credit'       => $epiInterest,
+                'remarks'      => $trivantageType,
+                'contractyear' => $contractYear,
+                'headuid'      => $headUid,
+            ]);
+            return;
+        }
+
+        $vatComponent = 0.0;
+        if ($vatAccumulator['vatrate'] > 0) {
+            $vatAccumulator['vatable'] += $epiInterest;
+            $vatComponent = $epiInterest - round($epiInterest / self::VAT_DIVISOR, 2);
+        }
+        $vatAccumulator['vatincome'] += $vatComponent;
+
+        CRJSundries::create([
+            'brcode'       => $brcode,
+            'orsource'     => $normalizedSrc,
+            'ornumber'     => $orNumber,
+            'acctcode'     => '400 200-03',
+            'debit'        => 0,
+            'credit'       => $epiInterest,
+            'remarks'      => $trivantageType,
+            'contractyear' => $contractYear,
+            'headuid'      => $headUid,
+            'vat'          => $vatComponent,
+        ]);
+    }
+
+    private function writeInsuranceSundry(
+        string $brcode,
+        string $normalizedSrc,
+        string $orNumber,
+        int    $headUid,
+        int    $contractYear,
+        float  $insurance,
+        array  &$vatAccumulator
+    ): void {
+        if ($insurance == 0) {
+            return;
+        }
+
+        $vatComponent = 0.0;
+        if ($vatAccumulator['vatrate'] > 0) {
+            $vatAccumulator['vatable'] += $insurance;
+            $vatComponent = $insurance - round($insurance / self::VAT_DIVISOR, 2);
+            $vatAccumulator['vatincome'] += $vatComponent;
+        }
+
+        $vatAccumulator['vatincome'] += $insurance;
+
+        CRJSundries::create([
+            'brcode'       => $brcode,
+            'orsource'     => $normalizedSrc,
+            'ornumber'     => $orNumber,
+            'acctcode'     => '400 400-27',
+            'debit'        => 0,
+            'credit'       => $insurance,
+            'remarks'      => '',
+            'contractyear' => $contractYear,
+            'headuid'      => $headUid,
+            'vat'          => $vatComponent,
+        ]);
+    }
+
+    /**
+     * Writes sundries from the acctcode/debit/credit lines in tSlBody.
+     * Returns [totalDebit, totalCredit] accumulated across those lines.
+     */
+    private function writeAdditionalLedgerSundries(
+        string     $brcode,
+        string     $normalizedSrc,
+        string     $orNumber,
+        int        $headUid,
+        int        $contractYear,
+        string     $contractNumber,
+        Collection $contractLots,
+        array      $parsed,
+        array      &$vatAccumulator
+    ): array {
+        if (trim($parsed['acctcodeRaw']) === '') {
+            return [0.0, 0.0];
+        }
+
+        $totalDebit  = 0.0;
+        $totalCredit = 0.0;
+
+        foreach ($parsed['acctcodeLines'] as $i => $rawCode) {
+            $acctCode = trim($rawCode);
+            if ($acctCode === '') {
+                continue;
+            }
+
+            $debitAmt  = $this->helpers->parseFormattedAmount($parsed['debitLines'][$i] ?? 0);
+            $creditAmt = $this->helpers->parseFormattedAmount($parsed['creditLines'][$i] ?? 0);
+            $totalDebit  += $debitAmt;
+            $totalCredit += $creditAmt;
+
+            $vatComponent = 0.0;
+            $acctPrefix   = intval(explode(' ', $acctCode)[0]);
+
+            // Income accounts: compute VAT component if applicable. (11292018: skip 400 300-02)
+            if (
+                $acctPrefix >= 400 && $acctPrefix <= 499
+                && $vatAccumulator['vatrate'] > 0
+                && $acctCode !== '400 300-02'
+            ) {
+                $net           = round(($creditAmt - $debitAmt) / self::VAT_DIVISOR, 2);
+                $vatComponent  = ($creditAmt - $debitAmt) - $net;
+                $vatAccumulator['vatable']   += ($creditAmt - $debitAmt);
+                $vatAccumulator['vatincome'] += $vatComponent;
+            }
+
+            CRJSundries::create([
+                'brcode'       => $brcode,
+                'orsource'     => $normalizedSrc,
+                'ornumber'     => $orNumber,
+                'acctcode'     => $acctCode,
+                'debit'        => $debitAmt,
+                'credit'       => $creditAmt,
+                'remarks'      => '',
+                'contractyear' => $contractYear,
+                'headuid'      => $headUid,
+                'vat'          => $vatComponent,
+            ]);
+
+            if ($acctCode === '502 210') {
+                $this->writeLotDetailsForCode502210(
+                    $brcode,
+                    $normalizedSrc,
+                    $orNumber,
+                    $headUid,
+                    $contractNumber,
+                    $contractYear,
+                    $contractLots
+                );
+            }
+        }
+
+        return [$totalDebit, $totalCredit];
+    }
+
+    private function writeLotDetailsForCode502210(
+        string     $brcode,
+        string     $normalizedSrc,
+        string     $orNumber,
+        int        $headUid,
+        string     $contractNumber,
+        int        $contractYear,
+        Collection $contractLots
+    ): void {
+        $alreadyExists = DB::table('fin_tbl_crjlot_detail')
+            ->where('brcode', $brcode)
+            ->where('orsource', $normalizedSrc)
+            ->where('ornumber', $orNumber)
+            ->exists();
+
+        if ($alreadyExists) {
+            return;
+        }
+
+        foreach ($contractLots as $lot) {
+            CRJLotDetail::create([
+                'brcode'         => $brcode,
+                'orsource'       => $normalizedSrc,
+                'ornumber'       => $orNumber,
+                'lotid'          => $lot['lotid'],
+                'areaid'         => $lot['areaid'],
+                'areaname'       => str_replace(['?', 'Ñ'], 'N', $lot['areaname']),
+                'lotprice'       => round(floatval($lot['lotprice']), 2),
+                'totalprice'     => round(floatval($lot['totalprice']), 2),
+                'paytype'        => 'dp',
+                'principal'      => 0,
+                'interest'       => 0,
+                'contractnumber' => $contractNumber,
+                'contractyear'   => $contractYear,
+                'headuid'        => $headUid,
+            ]);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Non-contracted OR path
+    // -------------------------------------------------------------------------
+
+    private function processNonContractedReceipt(
+        string $iarsDb,
+        string $brcode,
+        int    $orId,
+        string $orNumber,
+        string $refNumber,
+        string $normalizedSrc,
+        int    $headUid,
+        array  $periodRange,
+        array  &$vatAccumulator
+    ): ?JsonResponse {
+        $orDetails = DB::table("{$iarsDb}.dbo.tOrDetail")
+            ->select('tOrDetail.glcode', 'tOrDetail.debit', 'tOrDetail.credit', 'tOrMast.vat')
+            ->leftJoin("{$iarsDb}.dbo.tOrMast", 'tOrDetail.headuid', '=', 'tOrMast.uniqueid')
+            ->where('tOrDetail.headuid', $orId)
+            ->get();
+
+        foreach ($orDetails as $detail) {
+            $acctCode  = trim($detail->glcode);
+            $debitAmt  = round(floatval($detail->debit), 2);
+            $creditAmt = round(floatval($detail->credit), 2);
+
+            $effectiveVatRate = round(floatval($detail->vat), 2);
+            if ($effectiveVatRate >= 1) $effectiveVatRate = self::VAT_RATE_NORMALIZED;
+            $vatDivisor = 1 + $effectiveVatRate;
+
+            $vatComponent = 0.0;
+            $acctPrefix   = intval(explode(' ', $acctCode)[0]);
+
+            if ($acctPrefix >= 400 && $acctPrefix <= 499 && $acctCode !== '400 300-02') {
+                $net          = round(($creditAmt - $debitAmt) / $vatDivisor, 2);
+                $vatComponent = ($creditAmt - $debitAmt) - $net;
+                $vatAccumulator['vatable']   += ($creditAmt - $debitAmt);
+                $vatAccumulator['vatincome'] += $vatComponent;
+            }
+
+            if ($acctCode === '200 600-25' && $creditAmt > 0) {
+                $error = $this->processReservationDeposit(
+                    $iarsDb,
+                    $brcode,
+                    $orNumber,
+                    $refNumber,
+                    $normalizedSrc,
+                    $headUid,
+                    $periodRange,
+                    $creditAmt,
+                    $debitAmt
+                );
+                if ($error instanceof JsonResponse) {
+                    return $error;
+                }
+            }
+
+            CRJSundries::create([
+                'brcode'       => $brcode,
+                'orsource'     => $normalizedSrc,
+                'ornumber'     => $orNumber,
+                'acctcode'     => $acctCode,
+                'debit'        => $debitAmt,
+                'credit'       => $creditAmt,
+                'remarks'      => '',
+                'contractyear' => self::DEFAULT_CONTRACT_YEAR,
+                'headuid'      => $headUid,
+                'vat'          => $vatComponent,
+            ]);
+        }
+
+        return null;
+    }
+
+    private function processReservationDeposit(
+        string $iarsDb,
+        string $brcode,
+        string $orNumber,
+        string $refNumber,
+        string $normalizedSrc,
+        int    $headUid,
+        array  $periodRange,
+        float  $creditAmt,
+        float  $debitAmt
+    ): ?JsonResponse {
+        CRJLot::create([
+            'brcode'    => $brcode,
+            'orsource'  => $normalizedSrc,
+            'ornumber'  => $orNumber,
+            'paytype'   => 'reserve',
+            'principal' => $creditAmt,
+            'interest'  => $debitAmt,
+            'headuid'   => $headUid,
+        ]);
+
+        $reservationLots = DB::table("{$iarsDb}.dbo.tLotResBody")
+            ->select('tab1.lotid', 'tab1.areaid', 'tab1.areaname', 'tLotResBody.lotprice', 'tLotResBody.totalprice')
+            ->leftJoin(
+                DB::raw("(
+                    SELECT tLots.*, lbBranchLotArea.areaname
+                    FROM {$iarsDb}.dbo.tLots
+                    LEFT JOIN {$iarsDb}.dbo.lbBranchLotArea ON tLots.areaid = lbBranchLotArea.areaid
+                ) AS tab1"),
+                'tLotResBody.lotid',
+                '=',
+                'tab1.lotid'
+            )
+            ->where('tLotResBody.brcode', $brcode)
+            ->where('tLotResBody.reservecode', $refNumber)
+            ->get();
+
+        if ($reservationLots->isEmpty()) {
+            $this->purgeOrRecords(
+                CRJHead::where('brcode', $brcode)->whereBetween('ordate', $periodRange)->get()
+            );
+            return response()->json([
+                'message' => "NOTICE: Invalid reference document and number for O.R.#{$orNumber} -> {$refNumber}",
+            ], 400);
+        }
+
+        $totalLotPrice     = $reservationLots->sum(fn($lot) => round(floatval($lot['totalprice']), 2));
+        $runningShareTotal = 0.0;
+
+        foreach ($reservationLots as $lot) {
+            $lotTotalPrice     = round(floatval($lot['totalprice']), 2);
+            $share             = round($creditAmt * ($lotTotalPrice / $totalLotPrice), 2);
+            $runningShareTotal += $share;
+
+            if ($runningShareTotal > $creditAmt) {
+                $share -= $runningShareTotal - $creditAmt;
+            }
+
+            CRJLotDetail::create([
+                'brcode'         => $brcode,
+                'orsource'       => $normalizedSrc,
+                'ornumber'       => $orNumber,
+                'lotid'          => $lot['lotid'],
+                'areaid'         => $lot['areaid'],
+                'areaname'       => $lot['areaname'],
+                'lotprice'       => $lot['lotprice'],
+                'totalprice'     => $lot['totalprice'],
+                'paytype'        => 'reserve',
+                'principal'      => $share,
+                'interest'       => 0,
+                'contractnumber' => '',
+                'contractyear'   => 0,
+                'headuid'        => $headUid,
+            ]);
+        }
+
+        return null;
+    }
+
+    // -------------------------------------------------------------------------
+    // Post-loop: cancelled contracts + Biñan remaps
+    // -------------------------------------------------------------------------
+
+    private function syncCancelledContracts(string $iarsDb, string $brcode, string $dateTo): void
+    {
+        $cancelled = DB::table("{$iarsDb}.dbo.tPNPA")
+            ->select('ContractNumber', 'ContractDate', 'ContractYear', 'CancelDate')
+            ->where('Cancelled', 1)
+            ->whereDate('CancelDate', '<=', $dateTo)
+            ->whereNotIn('ContractNumber', function ($query) use ($dateTo) {
+                $query->select('ContractNumber')
+                    ->from('TFINANCE.dbo.fin_tbl_cancelContract')
+                    ->whereDate('CancelDate', '<=', $dateTo);
+            })
+            ->orderBy('ContractNumber')
+            ->get();
+
+        foreach ($cancelled as $contract) {
+            $contractNumber = trim($contract->ContractNumber);
+            $cancelDate     = date('Y-m-d', strtotime($contract->CancelDate));
+
+            $runningBalance = DB::table("{$iarsDb}.dbo.tSlBody")
+                ->select('RunBal', 'RunBalTriv')
+                ->where('ContractNumber', $contractNumber)
+                ->whereDate('RefDate', '<=', $cancelDate)
+                ->orderByDesc('UniqueId')
+                ->first();
+
+            $lotBalance  = $runningBalance ? round(floatval($runningBalance->RunBal), 2)     : 0.0;
+            $trivBalance = $runningBalance ? round(floatval($runningBalance->RunBalTriv), 2) : 0.0;
+
+            if (($lotBalance + $trivBalance) <= 0) {
+                continue;
+            }
+
+            $alreadyRecorded = CancelContract::where('contractnumber', $contractNumber)
+                ->whereDate('cancelDate', $cancelDate)
+                ->exists();
+
+            if (!$alreadyRecorded) {
+                CancelContract::create([
+                    'brcode'         => $brcode,
+                    'cancelDate'     => $cancelDate,
+                    'contractnumber' => $contractNumber,
+                    'ContractDate'   => date('Y-m-d', strtotime($contract->ContractDate)),
+                    'ContractYear'   => intval($contract->ContractYear),
+                    'lot_bal'        => $lotBalance,
+                    'triv_bal'       => $trivBalance,
+                ]);
+            }
+        }
+    }
+
+    private function applyBinanAccountRemaps(string $brcode): void
+    {
+        // Keyed [$old => $new]; original [$new => $old] had duplicate new-code keys.
+        $codeRemaps = [
+            '01000'      => '100 100-02-14',
+            '100 900-01' => '100 100-02-14',
+            '02158'      => '200 600-28',
+            '04300'      => '400 300',
+            '04301'      => '400 300-01',
+            '04301-01'   => '400 300-02',
+            '04302'      => '400 300-03',
+            '04303'      => '400 300-04',
+            '04411'      => '400 400-04',
+            '04415'      => '400 400-07',
+            '04802-03'   => '400 400-07',
+            '04803-01'   => '400 400-09',
+            '04803-02'   => '400 400-10',
+            '04803-03'   => '400 400-04',
+            '04803-05'   => '400 400-11',
+            '04804-11'   => '400 400-21',
+            '07156'      => '503 380',
+            '07164'      => '503 370',
+            '503 410'    => '503 370',
+            '04422'      => '400 400-13',
+            '04800'      => '400 400',
+            '04804'      => '400 400-28',
+            '04804-13'   => '400 400-23',
+            '501210'     => '501 120',
+        ];
+
+        $whens    = '';
+        $bindings = [];
+        foreach ($codeRemaps as $old => $new) {
+            $whens     .= 'WHEN ? THEN ? ';
+            $bindings[] = $old;
+            $bindings[] = $new;
+        }
+
+        $placeholders = implode(',', array_fill(0, count($codeRemaps), '?'));
+        DB::update(
+            "UPDATE fin_tbl_crjsundries SET acctcode = CASE acctcode {$whens}ELSE acctcode END WHERE brcode = ? AND acctcode IN ({$placeholders})",
+            array_merge($bindings, [$brcode], array_keys($codeRemaps))
+        );
+    }
+
+    protected function resolveHeadAreaId(string $db, int $refdoc, string $refnum, string $contnum): string
     {
         if ($refdoc === 1) {
             $row = DB::table($db . '.dbo.tLots')
@@ -1680,7 +1568,149 @@ class CashReceiptsJournalCtrl extends Controller
         return '';
     }
 
-    private function normalizeOrSource(string $brcode, string $orsource): string
+    /**
+     * Creates one CRJLot record and one CRJLotDetail record per lot in $rslots.
+     * Apportions $prin/$intr across lots by totalprice ratio with remainder correction.
+     * For installment paytype, $vat is stored on both CRJLot and CRJLotDetail.
+     * For other paytypes, $paytype is stored on both.
+     *
+     * @param  bool $singleLotOverride  When true, a single-lot contract assigns $prin/$intr
+     *                                  directly to that lot (installment mimonth != "" branch).
+     * @param  bool $zeroPriceFallback  When true, lots with zero totalprice fall back to equal
+     *                                  division (all blocks except installment mimonth == "").
+     * @return string[]  Contract number strings ('CN xxx') for any NaN share calculations.
+     */
+    protected function writeLotAndDetail(
+        string $brcode,
+        string $orsource,
+        string $ornumber,
+        string $paytype,
+        float  $prin,
+        float  $intr,
+        float  $vat,
+        int    $headuid,
+        int    $contyear,
+        string $contnum,
+        Collection $rslots,
+        bool   $singleLotOverride = false,
+        bool   $zeroPriceFallback = true
+    ): array {
+        $lotData = [
+            'brcode'    => $brcode,
+            'orsource'  => $orsource,
+            'ornumber'  => $ornumber,
+            'paytype'   => $paytype,
+            'principal' => $prin,
+            'interest'  => $intr,
+            'headuid'   => $headuid,
+        ];
+        if ($paytype === 'installment') {
+            $lotData['vat'] = $vat;
+        }
+        CRJLot::create($lotData);
+
+        $lotcount      = 0;
+        $contractprice = 0.0;
+        foreach ($rslots as $lot) {
+            $lotcount++;
+            $contractprice += round(floatval($lot['totalprice']), 2);
+        }
+
+        $breakdown1   = $prin;
+        $breakdown2   = $intr;
+        $nanContracts = [];
+
+        foreach ($rslots as $lot) {
+            $lotid         = $lot['lotid'];
+            $areaid        = $lot['areaid'];
+            $areaname      = str_replace(['?', 'Ñ'], 'N', $lot['areaname']);
+            $lotprice      = round(floatval($lot['lotprice']), 2);
+            $totallotprice = round(floatval($lot['totalprice']), 2);
+
+            $rate   = round($totallotprice / $contractprice, 4);
+            $share1 = round($prin * $rate, 2);
+            $share2 = round($intr * $rate, 2);
+
+            if ($zeroPriceFallback && $totallotprice == 0) {
+                $share1 = round($prin / $lotcount, 2);
+                $share2 = round($intr / $lotcount, 2);
+            }
+
+            $breakdown1 -= $share1;
+            $breakdown2 -= $share2;
+
+            if ($breakdown1 <= 100) {
+                $share1 += $breakdown1;
+                $breakdown1 = 0;
+            }
+            if ($breakdown2 <= 100) {
+                $share2 += $breakdown2;
+                $breakdown2 = 0;
+            }
+
+            if (is_nan($share1) || is_nan($share2)) $nanContracts[] = 'CN ' . $contnum;
+            if (is_nan($share1)) $share1 = 0.0;
+            if (is_nan($share2)) $share2 = 0.0;
+
+            if ($singleLotOverride && $lotcount === 1) {
+                $share1 = $prin;
+                $share2 = $intr;
+            }
+
+            $detailData = [
+                'brcode'         => $brcode,
+                'orsource'       => $orsource,
+                'ornumber'       => $ornumber,
+                'lotid'          => $lotid,
+                'areaid'         => $areaid,
+                'areaname'       => $areaname,
+                'lotprice'       => $lotprice,
+                'totalprice'     => $totallotprice,
+                'principal'      => $share1,
+                'interest'       => $share2,
+                'contractnumber' => $contnum,
+                'contractyear'   => $contyear,
+                'headuid'        => $headuid,
+            ];
+
+            if ($paytype === 'installment') {
+                $detailData['vat'] = $vat;
+            } else {
+                $detailData['paytype'] = $paytype;
+            }
+
+            CRJLotDetail::create($detailData);
+        }
+
+        return $nanContracts;
+    }
+
+    /**
+     * Deletes all CRJHead, CRJLot, CRJLotDetail, and CRJSundries rows
+     * that belong to the given CRJHead collection (matched by uid / headuid).
+     */
+    protected function purgeOrRecords(Collection $heads): void
+    {
+        $uids = $heads->pluck('uid');
+        if ($uids->isEmpty()) return;
+
+        CRJHead::whereIn('uid', $uids)->delete();
+        CRJLot::whereIn('headuid', $uids)->delete();
+        CRJLotDetail::whereIn('headuid', $uids)->delete();
+        CRJSundries::whereIn('headuid', $uids)->delete();
+    }
+
+    protected function parseAmount(mixed $value): float
+    {
+        return round(floatval(str_replace(',', '', (string) $value)), 2);
+    }
+
+    protected function resolveIarsDb(string $brcode): string
+    {
+        return $brcode === '018' ? 'IARS' : 'IARS_' . $brcode;
+    }
+
+    protected function normalizeOrSource(string $brcode, string $orsource): string
     {
         if ($brcode === '021' && in_array($orsource, ['806', '807', '808', '809', '810', '811', '021-1'])) {
             return '021';

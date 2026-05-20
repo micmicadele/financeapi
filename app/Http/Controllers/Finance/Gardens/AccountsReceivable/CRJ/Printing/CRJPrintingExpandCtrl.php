@@ -503,8 +503,8 @@ class CRJPrintingExpandCtrl extends Controller
 
         foreach ($lots as $lot) {
             $coltype[]   = $lot->paytype;
-            $principal[] = (float) $lot->principal == 0 ? 0 : $lot->principal;
-            $interest[]  = (float) $lot->interest  == 0 ? 0 : $lot->interest;
+            $principal[] = (float) $lot->principal  == 0 ? 0 : $lot->principal;
+            $interest[]  = (float) $lot->interest   == 0 ? 0 : $lot->interest;
             $intvat[]    = (float) $lot->vat        == 0 ? 0 : $lot->vat;
         }
 
@@ -584,12 +584,12 @@ class CRJPrintingExpandCtrl extends Controller
 
             $evat = 0.0;
             foreach ($entry['intvat'] as $v) {
-                $parsed     = round((float) str_replace(',', '', $v), 2);
+                $parsed     = $this->helpers->parseFormattedAmount($v);
                 $evat      += $parsed;
                 $grandevat += $parsed;
             }
             foreach ($entry['sunvat'] as $v) {
-                $parsed     = round((float) str_replace(',', '', $v), 2);
+                $parsed     = $this->helpers->parseFormattedAmount($v);
                 $evat      += $parsed;
                 $grandevat += $parsed;
             }
@@ -611,16 +611,16 @@ class CRJPrintingExpandCtrl extends Controller
             ];
 
             foreach ($entry['principal'] as $v) {
-                $totalprincipal += round((float) str_replace(',', '', $v), 2);
+                $totalprincipal += $this->helpers->parseFormattedAmount($v);
             }
             foreach ($entry['interest'] as $v) {
-                $totalinterest += round((float) str_replace(',', '', $v), 2);
+                $totalinterest += $this->helpers->parseFormattedAmount($v);
             }
             foreach ($entry['debit'] as $v) {
-                $detaildr += round((float) str_replace(',', '', $v), 2);
+                $detaildr += $this->helpers->parseFormattedAmount($v);
             }
             foreach ($entry['credit'] as $v) {
-                $detailcr += round((float) str_replace(',', '', $v), 2);
+                $detailcr += $this->helpers->parseFormattedAmount($v);
             }
         }
 
@@ -661,7 +661,7 @@ class CRJPrintingExpandCtrl extends Controller
             $lottype = $entry['lottype'];
 
             foreach ($entry['principal'] as $v) {
-                $val = round((float) str_replace(',', '', $v), 2);
+                $val = $this->helpers->parseFormattedAmount($v);
                 if ($lottype === 'epi') {
                     $sumtotalcrypt += $val;
                 } else {
@@ -670,7 +670,7 @@ class CRJPrintingExpandCtrl extends Controller
                 $sumtotalcr += $val;
             }
             foreach ($entry['interest'] as $v) {
-                $val = round((float) str_replace(',', '', $v), 2);
+                $val = $this->helpers->parseFormattedAmount($v);
                 if ($lottype === 'epi') {
                     $sumtotalintecrypt += $val;
                 } else {
@@ -679,7 +679,7 @@ class CRJPrintingExpandCtrl extends Controller
                 $sumtotalcr += $val;
             }
             foreach ($entry['intvat'] as $v) {
-                $val = round((float) str_replace(',', '', $v), 2);
+                $val = $this->helpers->parseFormattedAmount($v);
                 if ($lottype === 'epi') {
                     $sumtotalintecrypt -= $val;
                 } else {
@@ -689,9 +689,9 @@ class CRJPrintingExpandCtrl extends Controller
             }
 
             foreach ($entry['acctcode'] as $h => $code) {
-                $dr  = round((float) str_replace(',', '', $entry['debit'][$h]  ?? 0), 2);
-                $cr  = round((float) str_replace(',', '', $entry['credit'][$h] ?? 0), 2);
-                $vat = round((float) str_replace(',', '', $entry['sunvat'][$h] ?? 0), 2);
+                $dr  = $this->helpers->parseFormattedAmount($entry['debit'][$h]  ?? 0);
+                $cr  = $this->helpers->parseFormattedAmount($entry['credit'][$h] ?? 0);
+                $vat = $this->helpers->parseFormattedAmount($entry['sunvat'][$h] ?? 0);
 
                 $sumtotalcr  += $cr;
                 $sumtotaldr  += $dr;

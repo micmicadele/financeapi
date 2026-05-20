@@ -113,7 +113,11 @@ class CRJCacheCommand extends Command
     private function runExtraction(string $brcode, string $dateFrom, string $dateTo): void
     {
         $ctrl    = app(CashReceiptsJournalCtrl::class);
-        $result  = $ctrl->getAllData($brcode, $dateFrom, $dateTo);
+        $result  = $ctrl->getAllData(new Request([
+            'brcode'     => $brcode,
+            'start_date' => $dateFrom,
+            'end_date'   => $dateTo,
+        ]));
 
         // getAllData returns a JsonResponse on error conditions
         if ($result instanceof \Illuminate\Http\JsonResponse) {
@@ -182,7 +186,7 @@ class CRJCacheCommand extends Command
 
         foreach ($printTypes as $printType) {
             // Skip if already cached (e.g. manual warm ran recently)
-            if ($this->cache->getPdfPath($brcode, $companyCode, $printType, $period) !== null) {
+            if ($this->cache->getPdfPath($brcode, $companyCode, $printType, $dateFrom, $dateTo) !== null) {
                 $this->line("  [{$brcode}]   {$printType} — already cached, skipping");
                 continue;
             }
@@ -190,7 +194,7 @@ class CRJCacheCommand extends Command
             try {
                 $this->buildAndCachePrint($brcode, $companyCode, $dateFrom, $dateTo, $period, $printType);
                 // Verify the PDF was actually stored (controller may have returned 404 with no data)
-                if ($this->cache->getPdfPath($brcode, $companyCode, $printType, $period) !== null) {
+                if ($this->cache->getPdfPath($brcode, $companyCode, $printType, $dateFrom, $dateTo) !== null) {
                     $this->line("  [{$brcode}]   {$printType} — cached");
                 } else {
                     $this->warn("  [{$brcode}]   {$printType} — no records found, skipped");
