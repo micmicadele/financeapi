@@ -10,16 +10,15 @@ use App\Models\Finance\CRJjvEntry;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\ORSource;
-use App\Models\Finance\SJHead;
+use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class CRJPrinting2Ctrl extends Controller
 {
     private CashReceiptsJournalHelpers $helpers;
 
-    public function __construct()
+    public function __construct(private readonly CRJCacheService $cache)
     {
         $this->helpers = new CashReceiptsJournalHelpers();
     }
@@ -44,6 +43,7 @@ class CRJPrinting2Ctrl extends Controller
         $date2       = $validated['end_period'];
         $jvno        = date('Y-m', strtotime($date1));
         $repyear     = (int) date('Y', strtotime($date2));
+        $period      = date('Y-m', strtotime($date1));
 
         $totals = [
             'gprlot'   => 0.0,
@@ -56,6 +56,22 @@ class CRJPrinting2Ctrl extends Controller
 
         if (!$this->hasNonExpansionRecords($brcode, $date1, $date2)) {
             return response()->json(['message' => 'Cash Receipt Journal is not found.'], 404);
+        }
+
+        // Layer 3 — serve cached PDF directly (no DB calls)
+        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint2', $date1, $date2);
+        if ($cachedPdfPath !== null) {
+            return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
+        }
+
+        // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
+        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint2', $date1, $date2);
+        if ($cachedView !== null) {
+            $pdf = Pdf::loadView(
+                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
+                $cachedView
+            )->setPaper('folio', 'landscape');
+            return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
         }
 
         $coaTemplate = $this->buildChartOfAccountsMap($brcode, $date1, $date2);
@@ -109,9 +125,7 @@ class CRJPrinting2Ctrl extends Controller
 
             foreach ($uniqueSources as $source) {
                 $source     = trim($source);
-                $sourceName = strtoupper(trim(
-                    ORSource::where('sourcecode', $source)->value('sourcename') ?? ''
-                ));
+                $sourceName = $this->cache->getOrSourceName($source);
 
                 $orSourceResult = $this->buildOrSourceData($crjEntries, $source);
                 $bookEntries    = $this->buildBookEntries($crjEntries, $source, $coaMap);
@@ -212,6 +226,11 @@ class CRJPrinting2Ctrl extends Controller
             ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo]
         )->setPaper('folio', 'landscape');
 
+        // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
+        $viewData = ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo];
+        $this->cache->storeViewData($brcode, $companyCode, 'crjprint2', $date1, $date2, $viewData);
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint2', $date1, $date2, $pdf->output());
+
         return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
     }
 
@@ -303,7 +322,7 @@ class CRJPrinting2Ctrl extends Controller
         $contnumber = trim($crjHead->contractnumber ?? '');
         $ordate     = !empty($crjHead->ordate) ? date('Y-m-d', strtotime($crjHead->ordate)) : '';
         $amount     = round((float) ($crjHead->amount ?? 0), 2);
-        $cntype     = $this->resolveContractType($contnumber, $brcode);
+        $cntype     = $this->helpers->resolveContractType($contnumber, $brcode);
 
         $coltype   = [];
         $principal = [];
@@ -372,28 +391,6 @@ class CRJPrinting2Ctrl extends Controller
             'sunvat'    => $sunvats,
             'cntype'    => $cntype,
         ];
-    }
-
-    private function resolveContractType(string $contnumber, string $brcode): string
-    {
-        $epi = SJHead::select('epi')
-            ->where('contno', $contnumber)
-            ->where('brcode', $brcode)
-            ->where('epi', 1)
-            ->first();
-
-        if ($epi) {
-            return 'epi';
-        }
-
-        $dbase = 'IARS_' . $brcode;
-        $lot   = DB::table("{$dbase}.dbo.tLots")
-            ->where('ContractNumber', $contnumber)
-            ->where('BrCode', $brcode)
-            ->where('epiTag', 1)
-            ->first();
-
-        return $lot ? 'epi' : '';
     }
 
     // -------------------------------------------------------------------------
@@ -608,19 +605,19 @@ class CRJPrinting2Ctrl extends Controller
         // JV #1 – Realization of GPR
         if ($gprlot > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $bookcode, $date1, $date2, $jvno1, '200 400-01', 'UNREALIZED GROSS PROFIT LOT', $gprlot, 0.0, 1, $rem));
-            $jv1[] = $this->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $gprlot, 0.0);
+            $jv1[] = $this->helpers->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $gprlot, 0.0);
         }
         if ($gprplan > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $bookcode, $date1, $date2, $jvno1, '200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $gprplan, 0.0, 1, $rem));
-            $jv1[] = $this->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $gprplan, 0.0);
+            $jv1[] = $this->helpers->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $gprplan, 0.0);
         }
         if ($gprlot > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $bookcode, $date1, $date2, $jvno1, '400 100-09', 'REALIZED GROSS PROFIT - LOT', 0.0, $gprlot, 1, $rem));
-            $jv1[] = $this->jvLine('400 100-09', 'REALIZED GROSS PROFIT - LOT', 0.0, $gprlot);
+            $jv1[] = $this->helpers->jvLine('400 100-09', 'REALIZED GROSS PROFIT - LOT', 0.0, $gprlot);
         }
         if ($gprplan > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $bookcode, $date1, $date2, $jvno1, '400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan, 1, $rem));
-            $jv1[] = $this->jvLine('400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan);
+            $jv1[] = $this->helpers->jvLine('400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan);
         }
         if ($gprlot > 0 || $gprplan > 0) {
             $total   = $gprlot + $gprplan;
@@ -634,20 +631,20 @@ class CRJPrinting2Ctrl extends Controller
         if ($output > 0 || $disc > 0) {
             if ($ugpLot > 0) {
                 CRJjvEntry::create($this->jvEntryData($brcode, $bookcode, $date1, $date2, $jvno3, '200 400-01', 'UNREALIZED GROSS PROFIT LOT', $ugpLot, 0.0, 1, $vatDisc));
-                $jv3[] = $this->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $ugpLot, 0.0);
+                $jv3[] = $this->helpers->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $ugpLot, 0.0);
             }
             if ($ugpPlan > 0) {
                 CRJjvEntry::create($this->jvEntryData($brcode, $bookcode, $date1, $date2, $jvno3, '200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $ugpPlan, 0.0, 1, $vatDisc));
-                $jv3[] = $this->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $ugpPlan, 0.0);
+                $jv3[] = $this->helpers->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $ugpPlan, 0.0);
             }
         }
         if ($disc > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $bookcode, $date1, $date2, $jvno3, '502 210', 'REBATES AND DISCOUNTS', 0.0, $disc + $vatDisc, 1, $rem));
-            $jv3[] = $this->jvLine('502 210', 'REBATES AND DISCOUNTS', 0.0, $disc + $vatDisc);
+            $jv3[] = $this->helpers->jvLine('502 210', 'REBATES AND DISCOUNTS', 0.0, $disc + $vatDisc);
         }
         if ($output > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $bookcode, $date1, $date2, $jvno3, '200 500-01', 'EVAT - OUTPUT TAX', 0.0, $output, 1, $rem));
-            $jv3[] = $this->jvLine('200 500-01', 'EVAT - OUTPUT TAX', 0.0, $output);
+            $jv3[] = $this->helpers->jvLine('200 500-01', 'EVAT - OUTPUT TAX', 0.0, $output);
         }
         if ($output > 0 || $disc > 0) {
             $total   = $disc + $vatDisc + $output;
@@ -683,13 +680,4 @@ class CRJPrinting2Ctrl extends Controller
         ];
     }
 
-    private function jvLine(string $acctcode, string $acctname, float $debit, float $credit): array
-    {
-        return [
-            'acctcode' => $acctcode,
-            'acctname' => $acctname,
-            'debit'    => $debit,
-            'credit'   => $credit,
-        ];
-    }
 }
