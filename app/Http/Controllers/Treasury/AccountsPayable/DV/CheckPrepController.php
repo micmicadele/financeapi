@@ -201,7 +201,7 @@ class CheckPrepController extends Controller
                 foreach ($request->dvchck as $dv) {
                     DVCheckData::updateOrCreate(
                         ["brcode" => $request->brcode, "accountnumber" => $request->acctnum, "dvnumber" => $dv['dvnumber'], "checkstatus" => 5],
-                        [...$request->all(), "payee" => $dv["payee"], "tin" => $dv["tin"], "checkamount" => $dv["checkamount"], "checkstatus" => 0, "remarks" => $request->empid . " [" . date('m-d-Y H:i:s') . "]"]
+                        [...$request->all(), "payee" => $dv["payee"], "tin" => $dv["tin"], "checkamount" => $dv["checkamount"], "dvnumber" => $dv['dvnumber'], "checkstatus" => 0, "remarks" => $request->empid . " [" . date('m-d-Y H:i:s') . "]"]
                     );
 
                     CheckBook::where("brcode", $request->brcode)
@@ -239,7 +239,7 @@ class CheckPrepController extends Controller
         try {
             DB::connection("tfinance")->transaction(function () use ($request) {
                 $library = new LibrariesCtrl;
-                foreach ($request->checklist as $dv) {
+                foreach ($request->dvchck as $dv) {
                     $branch = $library->getBranchDetails($dv["brcode"]);
                     DvCheckTransmit::create($dv + ["tfor" => $request->Signatory, "company" => $branch->company, "dvno" => $dv["dvnumber"], "chkno" => $dv["checknumber"], "chkamt" => $dv["checkamount"], "sessionid" => $request->empid]);
 
