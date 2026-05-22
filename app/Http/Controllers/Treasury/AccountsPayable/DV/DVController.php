@@ -969,7 +969,7 @@ class DVController extends Controller
                 ->where('tEmployee.LevelID', [1, 2])
                 ->orderBy('tEmployee.EmpID', 'desc')
                 ->first();
-
+            return $signatoryQuery;
             if (!empty($signatoryQuery)) {
                 $signatory = (object) [
                     'brcode' => $request->brcode,
