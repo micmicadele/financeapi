@@ -24,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use App\Http\Controllers\UsersController;
+use App\Models\Libraries\PIS\Employee;
 use DateTime;
 
 class DVController extends Controller
@@ -939,6 +940,7 @@ class DVController extends Controller
             return response()->json(['errors' => $validation->errors()], 422);
         }
 
+
         $request['dvnumber'] = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
 
         $dv = DVHead::select('tDVHead.*', 'lbBranch.company', 'lbBranch.BusName')
@@ -951,6 +953,31 @@ class DVController extends Controller
         if (empty($dv)) {
             return response()->json(['message' => 'DV not found.'], 404);
         }
+
+        $signatory = (object) [
+            'brcode' => '001',
+            'Name' => 'ERNESTO N. UMALI',
+            'TIN' => 'BUDGET AND COMPLIANCE MANAGER / 1231896010000'
+        ];
+
+        if ($request->brcode != '001') {
+            $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
+                ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
+                ->where('lbBranch.BrCode', '=', $request->brcode)
+                ->where('tEmployee.Positn', 'like', '%Manager%')
+                ->where('tEmployee.LevelID', [1, 2])
+                ->orderBy('tEmployee.EmpID', 'desc')
+                ->first();
+
+            if (!empty($signatory)) {
+                $signatory = (object) [
+                    'brcode' => $request->brcode,
+                    'Name' => strtoupper($signatory?->Name),
+                    'TIN' => strtoupper($signatory?->Position) . ' / ' . str_pad(intval($signatory?->TIN), 13, "0", STR_PAD_RIGHT),
+                ];
+            }
+        }
+
 
         $certNum = trim($dv?->certno);
 
@@ -1124,7 +1151,7 @@ class DVController extends Controller
 
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.DV.2307',
-            ['dvDetails' => $details]
+            ['signatory' => $signatory, 'dvDetails' => $details]
         )->setPaper('a3', 'portrait');
 
         return $pdf->stream('2307_form_' . $request->brcode . '_' . $request->dvnumber . ".pdf");
