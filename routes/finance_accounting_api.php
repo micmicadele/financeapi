@@ -239,6 +239,9 @@ Route::group(
     Route::post('extract/ITP', [IAPSMiscExtractionCtrl::class, 'inputTaxProoflistExtract']);
 
 
+    // Saving
+    Route::post('save/ITP', [IAPSMiscExtractionCtrl::class, 'saveInputTax']);
+
 
 
 

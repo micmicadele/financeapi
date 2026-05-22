@@ -13,6 +13,28 @@ class InputTax extends Model
     use HasFactory;
     protected $connection = 'tfinance';
     protected $table = 'tInputTax';
+    protected $primaryKey = 'uid';
+    protected $fillable = [
+        'seq_no',
+        'recnum',
+        'origbrcode',
+        'brcode',
+        'dvdate',
+        'dvnumber',
+        'refdoc',
+        'tax_month',
+        'tin',
+        'registered_name',
+        'address1',
+        'address2',
+        'gtservpurchase',
+        'gtcappurchase',
+        'gtothpurchase',
+        'inputamt',
+        'tinuid',
+        'modified'
+    ];
+
     public $timestamps = false;
 
 }
