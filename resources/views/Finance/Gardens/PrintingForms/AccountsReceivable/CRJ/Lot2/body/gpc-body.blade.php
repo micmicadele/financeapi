@@ -1,23 +1,30 @@
-@if ($child_key == 'gpc' && count($child['gpc']['lots']))
-    @php $counter = 0; @endphp
+@if ($child_key == 'gpc' && count($child['gpc']['lots']) > 0)
 
     @foreach ($child_val as $gpc_type)
         {{-- IF LOT, PLAN OR DISCOUNT IS SET --}}
-        @if (count($gpc_type) > 0)
+        @php
+            $has_data = false;
+            foreach ($gpc_type as $_k => $_v) {
+                if ($_k !== 'grand_total' && !empty($_v['data'])) {
+                    $has_data = true;
+                    break;
+                }
+            }
+        @endphp
+        @if ($has_data)
             {{-- GPC HEADER --}}
             @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.gpc-header', [
                 'header' => $header,
                 'branch' => $parent,
             ])
 
-            <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; top:25mm; color:#222;">
+            <table style="font-size:9px; position:relative; width:100%; height:7mm; left:0mm; color:#222;">
                 @php
                     $gcolx1 = $gcol101 = $gcol81 = $gcol91 = $gcol71 = $gcol61 = $gcol51 = $gcol41 = $gcol31 = $gcol21 = $gcol11 = 0;
                 @endphp
 
                 @foreach ($gpc_type as $area => $val)
-                    {{-- IF AREA DETAILS ARE SET --}}
-                    @if ($counter < count($child_val) && $area != 'summary')
+                    @if ($area !== 'grand_total')
                         {{-- GPC BODY --}}
                         @if (!empty($val['data']) && count($val['data']) > 0)
                             @php
@@ -35,114 +42,100 @@
                                     $gpc_row_counter++;
                                 @endphp
 
-                                @if ($gpc_row_counter > 25 && $total_account != 25)
-                                    @include(
-                                        'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.accounts-page-cut',
-                                        ['header' => $header, 'branch' => $parent]
-                                    )
-
-                                    @php
-                                        $gpc_row_counter = 0;
-                                        $gpc_row_counter++;
-                                    @endphp
-                                @endif
-
                                 <tr>
                                     <td width=62 align='center'>{{ $x['contyear'] }}</td>
                                     <td width=62 align='right'>
-                                        {{ $x['col1'] }}
+                                        {{ $x['col1'] ?? '-' }}
                                     </td>
                                     <td width=62 align='right'>
-                                        {{ $x['col2'] }}
+                                        {{ $x['col2'] ?? '-' }}
                                     </td>
                                     <td width=62 align='right'>
-                                        {{ $x['col3'] }}
+                                        {{ $x['col3'] ?? '-' }}
                                     </td>
                                     <td width=62 align='right'>
-                                        {{ $x['col4'] }}
+                                        {{ $x['col4'] ?? '-' }}
                                     </td>
                                     <td width=62 align='right'>
-                                        {{ $x['col5'] }}
+                                        {{ $x['col5'] ?? '-' }}
                                     </td>
                                     <td width=62 align='right'>
-                                        {{ $x['col6'] }}
+                                        {{ $x['col6'] ?? '-' }}
                                     </td>
                                     <td width=62 align='right'>
-                                        {{ $x['col7'] }}
+                                        {{ $x['col7'] ?? '-' }}
                                     </td>
                                     <td width=62 align='right'>
-                                        {{ $x['col9a'] }}
+                                        {{ $x['col9a'] ?? '-' }}
                                     </td>
                                     <td width=40 align='right'>
-                                        {{ $x['coldisc'] }}
+                                        {{ $x['coldisc'] ?? '-' }}
                                     </td>
                                     <td width=62 align='right'>
-                                        {{ $x['col8'] }}
+                                        {{ $x['col8'] ?? '-' }}
                                     </td>
                                     <td width=40 align='right'>
-                                        {{ $x['col9'] }}
+                                        {{ $x['col9'] ?? '-' }}
                                     </td>
                                     <td width=62 align='right'>
-                                        {{ $x['col10'] }}
+                                        {{ $x['col10'] ?? '-' }}
                                     </td>
                                 </tr>
 
                                 @if ($gpc_row_counter > 32)
                                     @include(
-                                        'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.accounts-page-cut',
+                                        'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.gpc-page-cut',
                                         ['header' => $header, 'branch' => $parent]
                                     )
                                     @php $gpc_row_counter = 0;  @endphp
                                 @endif
                             @endforeach
+
+                            <tr>
+                                <td style="border-top:1px solid black;" colspan=13>&nbsp;</td>
+                            </tr>
+
+                            <tr>
+                                <td align='right' style="font-size:9px;">
+                                    <b>SUB - TOTAL</b>
+                                </td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['col11'] ?? '-' }}</b>
+                                </td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['col21'] ?? '-' }}</b>
+                                </td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['col31'] ?? '-' }}</b>
+                                </td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['col41'] ?? '-' }}</b>
+                                </td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['col51'] ?? '-' }}</b>
+                                </td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['col61'] ?? '-' }}</b>
+                                </td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['col71'] ?? '-' }}</b>
+                                </td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['col91'] ?? '-' }}</b>
+                                </td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['colx1'] ?? '-' }}</b>
+                                </td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['col81'] ?? '-' }}</b>
+                                </td>
+                                <td align='right'>&nbsp;</td>
+                                <td align='right'>
+                                    <b>{{ $val['subtotal']['col101'] ?? '-' }}</b>
+                                </td>
+                            </tr>
                         @endif
-
-                        <tr>
-                            <td style="border-top:1px solid black;" colspan=13>&nbsp;</td>
-                        </tr>
-
-                        <tr>
-                            <td align='right' style="font-size:9px;">
-                                <b>SUB - TOTAL</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['col11'] }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['col21'] }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['col31'] }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['col41'] }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['col51'] }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['col61'] }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['col71'] }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['col91'] }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['colx1'] }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['col81'] }}</b>
-                            </td>
-                            <td align='right'>&nbsp;</td>
-                            <td align='right'>
-                                <b>{{ $val['subtotal']['col101'] }}</b>
-                            </td>
-                        </tr>
                     @endif
-
-                    @php $counter++; @endphp
                 @endforeach
 
                 <tr>
@@ -150,47 +143,47 @@
                         <b> TOTAL</b>
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcol11'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcol11'] ?? '-' }}</b>
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcol21'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcol21'] ?? '-' }}</b>
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcol31'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcol31'] ?? '-' }}</b>
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcol41'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcol41'] ?? '-' }}</b>
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcol51'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcol51'] ?? '-' }}</b>
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcol61'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcol61'] ?? '-' }}</b>
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcol71'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcol71'] ?? '-' }}</b>
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcol91'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcol91'] ?? '-' }}</b>
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcolx1'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcolx1'] ?? '-' }}</b>
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcol81'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcol81'] ?? '-' }}</b>
                     </td>
                     <td align='right'>
                         &nbsp;
                     </td>
                     <td align='right'>
-                        <b>{{ $gpc_type['grand_total']['gcol101'] }}</b>
+                        <b>{{ $gpc_type['grand_total']['gcol101'] ?? '-' }}</b>
                     </td>
                 </tr>
             </table>
 
-            @include('Finance.components.page-footer', [
+            {{-- @include('Finance.components.page-footer', [
                 'footer_details' => (array) $header,
-            ])
+            ]) --}}
 
             <div style="page-break-after: always; "></div>
         @endif

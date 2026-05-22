@@ -4,7 +4,7 @@
         'branch' => $parent,
     ])
 
-    <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222;">
+    <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; color:#222;">
         @foreach ($child_val['data'] as $row => $val)
             @php
                 $orsource_row_counter += count($val['acctcode']);
@@ -103,7 +103,7 @@
         </tr>
     </table>
 
-    @include('Finance.components.page-footer', ['footer_details' => (array) $header])
+    {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
 
     @if (isset($child['accounts']['data']) && count($child['accounts']['data']) > 0)
         <div style="page-break-after: always; "></div>
