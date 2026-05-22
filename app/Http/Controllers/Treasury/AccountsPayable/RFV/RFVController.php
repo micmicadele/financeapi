@@ -1710,7 +1710,7 @@ class RFVController extends Controller
                 ->where('lbBranch.BrCode', '=', $request->brcode)
                 ->where('tEmployee.eRem', 'Active')
                 ->where('tEmployee.Positn', 'like', '%Manager%')
-                ->where('tEmployee.LevelID', [1, 2])
+                ->whereIn('tEmployee.LevelID', [1, 2])
                 ->orderBy('tEmployee.EmpID', 'desc')
                 ->first();
 

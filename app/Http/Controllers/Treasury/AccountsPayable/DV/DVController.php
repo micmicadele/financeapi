@@ -966,11 +966,10 @@ class DVController extends Controller
                 ->where('lbBranch.BrCode', '=', $request->brcode)
                 ->where('tEmployee.Positn', 'like', '%Manager%')
                 ->where('tEmployee.eRem', 'Active')
-                ->where('tEmployee.LevelID', [1, 2])
+                ->whereIn('tEmployee.LevelID', [1, 2])
                 ->orderBy('tEmployee.EmpID', 'desc')
-                ->toRawSql();
+                ->first();
 
-            return $signatoryQuery;
             if (!empty($signatoryQuery)) {
                 $signatory = (object) [
                     'brcode' => $request->brcode,
