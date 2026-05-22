@@ -968,7 +968,8 @@ class DVController extends Controller
                 ->where('tEmployee.eRem', 'Active')
                 ->where('tEmployee.LevelID', [1, 2])
                 ->orderBy('tEmployee.EmpID', 'desc')
-                ->first();
+                ->toRawSql();
+
             return $signatoryQuery;
             if (!empty($signatoryQuery)) {
                 $signatory = (object) [
