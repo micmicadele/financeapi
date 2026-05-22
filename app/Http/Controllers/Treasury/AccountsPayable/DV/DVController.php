@@ -969,11 +969,11 @@ class DVController extends Controller
                 ->orderBy('tEmployee.EmpID', 'desc')
                 ->first();
 
-            if (!empty($signatory)) {
+            if (!empty($signatoryQuery)) {
                 $signatory = (object) [
                     'brcode' => $request->brcode,
-                    'Name' => strtoupper($signatory?->Name),
-                    'TIN' => strtoupper($signatory?->Position) . ' / ' . str_pad(intval($signatory?->TIN), 13, "0", STR_PAD_RIGHT),
+                    'Name' => strtoupper($signatoryQuery?->Name),
+                    'TIN' => strtoupper($signatoryQuery?->Position) . ' / ' . str_pad(intval($signatoryQuery?->TIN), 13, "0", STR_PAD_RIGHT),
                 ];
             }
         }
