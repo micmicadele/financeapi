@@ -965,6 +965,7 @@ class DVController extends Controller
                 ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
                 ->where('lbBranch.BrCode', '=', $request->brcode)
                 ->where('tEmployee.Positn', 'like', '%Manager%')
+                ->where('tEmployee.eRem', 'Active')
                 ->where('tEmployee.LevelID', [1, 2])
                 ->orderBy('tEmployee.EmpID', 'desc')
                 ->first();
