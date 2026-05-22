@@ -1705,7 +1705,7 @@ class RFVController extends Controller
         ];
 
         if ($request->brcode != '001') {
-            $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
+            $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname,1) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
                 ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
                 ->where('lbBranch.BrCode', '=', $request->brcode)
                 ->where('tEmployee.Positn', 'like', '%Manager%')
