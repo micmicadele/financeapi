@@ -101,6 +101,12 @@ class JVController extends Controller
         ]);
 
         $brcode = $request->brcode;
+        $branch = LBBranch::where('BrLoc', $brcode)
+            ->select('BrCode')
+            ->first();
+
+        $brcode = $branch->BrCode ?? $brcode;
+
         $jvnumber = $request->jvnumber;
         $entryAccounts = $request->entryAccounts;
 
@@ -171,11 +177,11 @@ class JVController extends Controller
                 }
 
                 $hasDetailedEntryFields =
-                    !empty($account['gross']) ||
-                    !empty($account['tin']) ||
-                    !empty($account['taxpayer']) ||
-                    !empty($account['details']) ||
-                    !empty($account['atc_code']);
+                    array_key_exists('gross', $account) ||
+                    array_key_exists('tin', $account) ||
+                    array_key_exists('taxpayer', $account) ||
+                    array_key_exists('details', $account) ||
+                    array_key_exists('atc_code', $account);
 
                 $entryData = [
                     'brcode' => $brcode,
@@ -192,15 +198,7 @@ class JVController extends Controller
 
                 if ($hasDetailedEntryFields) {
 
-                    $detailData = array_merge($entryData, [
-                        'gross' => $account['gross'] ?? 0,
-                        'tin' => $account['tin'] ?? null,
-                        'taxpayer' => $account['taxpayer'] ?? null,
-                        'details' => $account['details'] ?? null,
-                        'atc_code' => $account['atc_code'] ?? null,
-                    ]);
-
-                    JvDvBodyDetail::create($detailData);
+                    $this->saveJvBodyDetail($entryData, $account, $brcode);
                 } else {
 
                     JvDvBody::create($entryData);
@@ -224,5 +222,59 @@ class JVController extends Controller
                 'error' => $e->getMessage()
             ], 500);
         }
+    }
+    // Detailed entry
+    public function saveJvBodyDetail($entryData, $account, $brcode)
+    {
+        $detailData = array_merge($entryData, [
+            'brcode' => $brcode,
+            'gross' => $account['gross'] ?? 0,
+            'tin' => $account['tin'] ?? null,
+            'taxpayer' => $account['taxpayer'] ?? null,
+            'details' => $account['details'] ?? null,
+            'atc_code' => $account['atc_code'] ?? null,
+        ]);
+
+        return JvDvBodyDetail::create($detailData);
+    }
+
+    public function fetchJvData(Request $request)
+    {
+        $jvnumber = $request->jvnumber;
+
+        $jvHead = JvDvHead::from('tJvDvHead as jvhead')
+            ->leftJoin(
+                'PIS.dbo.lbBranch as branch',
+                'jvhead.brcode',
+                '=',
+                'branch.BrCode'
+            )
+            ->where('jvhead.jvnumber', $jvnumber)
+            ->select(
+                'jvhead.*',
+                'branch.BrLoc as branchLocation'
+            )
+            ->first();
+
+        $jvBody = JvDvBody::where('jvnumber', $jvnumber)
+            ->get();
+
+        $jvBodyDetail = JvDvBodyDetail::where('jvnumber', $jvnumber)
+            ->get();
+
+        return response()->json([
+            'head' => $jvHead,
+            'body' => $jvBody,
+            'bodyDetail' => $jvBodyDetail,
+        ]);
+    }
+
+    public function fetchJvAccount($jvNumber, $brcode)
+    {
+        $entryAccounts = JvDvBody::where('jvnumber', $jvNumber)
+            ->where('brcode', $brcode)
+            ->get();
+
+        return response()->json($entryAccounts);
     }
 }
