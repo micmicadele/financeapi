@@ -20,4 +20,5 @@ class CRJLot extends Model
         'headuid',
     ];
     protected $connection = 'tfinance';
+    public $timestamps = false;
 }

@@ -6,7 +6,7 @@
 
     @php $total_account = count($child_val['data']); @endphp
 
-    <table style="font-size:11px; position:relative; height:7mm; left:0mm; top:20mm; color:#222;">
+    <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; color:#222;">
         @foreach ($child_val['data'] as $row => $val)
             @php $account_row_counter++; @endphp
 
@@ -52,7 +52,7 @@
         </tr>
     </table>
 
-    @include('Finance.components.page-footer', ['footer_details' => (array) $header])
+    {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
 
     @if (isset($child['gpc']) && count($child['gpc']) > 0)
         <div style="page-break-after: always; "></div>

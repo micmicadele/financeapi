@@ -26,6 +26,7 @@ class Deposits extends Model
         'approved_at',
     ];
 
+
     public function files()
     {
         return $this->hasMany(Files::class, 'reference_id', 'uid');
