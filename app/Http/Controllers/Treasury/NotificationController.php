@@ -39,6 +39,7 @@ class NotificationController extends Controller
             ->where('trea_tbl_notification.notification_type', '=', $request->notification_type)
             ->get();
 
+
         if (count($notification) > 0) {
             return response()->json($notification);
         }

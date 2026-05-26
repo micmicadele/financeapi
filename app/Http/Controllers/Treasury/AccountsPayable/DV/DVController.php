@@ -24,6 +24,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use App\Http\Controllers\UsersController;
+use App\Models\Libraries\PIS\Employee;
+use DateTime;
 
 class DVController extends Controller
 {
@@ -586,6 +588,19 @@ class DVController extends Controller
         $head->dvdate = date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $head->dvdate)));
         $head->duedate = date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $head->duedate)));
 
+        // current date reference
+        $current = new DateTime();
+        $dvDate = new DateTime($head->dvdate);
+
+        // check if DV date is in a past month (strictly earlier month/year)
+        $isLocked = ($dvDate->format('Y-m') < $current->format('Y-m'));
+
+        if ($isLocked) {
+            return response()->json([
+                'message' => 'Editing is no longer allowed for DV records from previous months.'
+            ], 422);
+        }
+
         $head['entries'] = DVBody::where('dvnumber', '=', $request->dvnumber)
             ->where('brcode', '=', $request->brcode)
             ->get();
@@ -925,6 +940,7 @@ class DVController extends Controller
             return response()->json(['errors' => $validation->errors()], 422);
         }
 
+
         $request['dvnumber'] = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
 
         $dv = DVHead::select('tDVHead.*', 'lbBranch.company', 'lbBranch.BusName')
@@ -937,6 +953,32 @@ class DVController extends Controller
         if (empty($dv)) {
             return response()->json(['message' => 'DV not found.'], 404);
         }
+
+        $signatory = (object) [
+            'brcode' => '001',
+            'Name' => 'ERNESTO N. UMALI',
+            'TIN' => 'BUDGET AND COMPLIANCE MANAGER / 1231896010000'
+        ];
+
+        if ($request->brcode != '001') {
+            $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname,1) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
+                ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
+                ->where('lbBranch.BrCode', '=', $request->brcode)
+                ->where('tEmployee.Positn', 'like', '%Manager%')
+                ->where('tEmployee.eRem', 'Active')
+                ->whereIn('tEmployee.LevelID', [1, 2])
+                ->orderBy('tEmployee.EmpID', 'desc')
+                ->first();
+
+            if (!empty($signatoryQuery)) {
+                $signatory = (object) [
+                    'brcode' => $request->brcode,
+                    'Name' => strtoupper($signatoryQuery?->Name),
+                    'TIN' => strtoupper($signatoryQuery?->Position) . ' / ' . str_pad(intval($signatoryQuery?->TIN), 13, "0", STR_PAD_RIGHT),
+                ];
+            }
+        }
+
 
         $certNum = trim($dv?->certno);
 
@@ -1110,7 +1152,7 @@ class DVController extends Controller
 
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.DV.2307',
-            ['dvDetails' => $details]
+            ['signatory' => $signatory, 'dvDetails' => $details]
         )->setPaper('a3', 'portrait');
 
         return $pdf->stream('2307_form_' . $request->brcode . '_' . $request->dvnumber . ".pdf");

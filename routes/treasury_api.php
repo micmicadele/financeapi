@@ -11,6 +11,7 @@ use App\Http\Controllers\Treasury\Libraries\BankController;
 use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
 use App\Http\Controllers\Treasury\NotificationController;
 use App\Http\Controllers\UsersController;
+use App\Http\Controllers\Treasury\AccountsPayable\JV\JVController;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -153,7 +154,6 @@ Route::group(["prefix" => "al"], function () {
 });
 
 
-// TODO:
 Route::group(
     ['prefix' => '/debit-credit-memo'],
     function () {
@@ -168,7 +168,7 @@ Route::group(
         Route::post('/save-balance', [MemoEntryCtrl::class, 'balanceSave']);
         Route::patch('/update-dcmemo/id-{dmcmnum}', [MemoEntryCtrl::class, 'update']);
 
-        // fetch
+        // fetch0
         Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
         Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
         Route::get('/employee-advances/empid-{empid}', [MemoEntryCtrl::class, 'getEmployeeAdvances']);
@@ -181,6 +181,7 @@ Route::group(
         Route::get('/print-ledger/id-{dmcm_no}/particular-{particular}/empname-{empname}', [MemoEntryCtrl::class, 'printLedger']);
     }
 );
+
 Route::group(
     ['prefix' => 'notification'],
     function () {
@@ -189,5 +190,22 @@ Route::group(
         Route::post('/dashboard', [NotificationController::class, 'getNotifDashboard']);
 
         Route::post('/', [NotificationController::class, 'getNotification']);
+    }
+);
+
+// Ron
+// Journal Voucher
+Route::group(
+    ['prefix' => 'accounts-payable'],
+    function () {
+
+        Route::group(
+            ['prefix' => 'jv'],
+            function () {
+
+                Route::get('/alljv', [JVController::class, 'getAllJV']);
+                Route::post('/save', [JVController::class, 'saveJvData']);
+            }
+        );
     }
 );

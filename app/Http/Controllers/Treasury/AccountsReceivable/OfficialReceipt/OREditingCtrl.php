@@ -60,6 +60,7 @@ class OREditingCtrl extends Controller
             ->leftJoin('PIS.dbo.lbBranch', 'requests.BrCode', '=', 'PIS.dbo.lbBranch.BrCode')
             ->whereIn('requests.BrCode', $branchAccess)
             ->where('requests.Status', 0)
+            ->whereIn('requests.type', ['edit', 'cancel'])
             ->orderBy('requests.OrNumber', 'desc')
             ->get();
 

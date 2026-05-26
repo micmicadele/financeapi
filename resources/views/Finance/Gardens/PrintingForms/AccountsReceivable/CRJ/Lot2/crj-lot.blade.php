@@ -1,92 +1,104 @@
 <!doctype html>
-
 <html lang="en">
-<meta charset="UTF-8">
-<title>CASH RECEIPTS JOURNAL</title>
 
 <head>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css">
-
+    <meta charset="UTF-8">
+    <title>CASH RECEIPTS JOURNAL</title>
     <style>
-        /** Define the margins of your page **/
         @page {
             margin: 70px 25px;
         }
 
-        header {
-            position: fixed;
-            top: -60px;
-            left: 0px;
-            right: 0px;
-            height: 50px;
+        body {
+            margin: 0;
+            font-family: DejaVu Sans, sans-serif;
+            font-size: 11px;
         }
 
-        footer {
+        .footer {
             position: fixed;
-            bottom: -60px;
-            left: 0px;
-            right: 0px;
-            height: 20px;
+            left: 0;
+            right: 0;
+            bottom: -40px;
+            width: 100%;
+        }
+
+        .page-footer-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9px;
+        }
+
+        .page-footer-table td {
+            border-top: 1px solid #a7a7a7;
+            padding-top: 3px;
         }
 
         .page-number:before {
             content: "Page: " counter(page);
         }
+
+        .content {
+            width: 100%;
+        }
     </style>
 </head>
 
 <body>
-    <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
+    <div class="footer">
+        <table class="page-footer-table" width="100%">
+            <tr>
+                <td style="text-align: left;">
+                    <b>Finance v2 | Run Date: {{ now()->format('j-F Y h:i a') }} | CASH RECEIPTS JOURNAL |
+                        {{ $header['start_period'] }} - {{ $header['end_period'] }} </b>
+                </td>
+                <td style="text-align: right;">
+                    <strong class="page-number"></strong>
+                </td>
+            </tr>
+        </table>
+    </div>
 
-        {{-- @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.main-header', [
-            'header' => $header,
-        ]) --}}
+    <div class="content">
+        @foreach ($body as $parent => $section)
+            @php $orsource_row_counter = $account_row_counter = $gpc_row_counter = 0; @endphp
 
-        @foreach ($body as $parent => $child)
-            @foreach ($child as $child_key => $child_val)
-                @php
-                    $orsource_row_counter = $account_row_counter = $gpc_row_counter = 0;
-                @endphp
+            @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.orsource-body', [
+                'child_key' => 'orsource',
+                'child' => $section,
+                'child_val' => $section['orsource'],
+            ])
 
-                {{-- ORSOURCE HERE --}}
-                @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.orsource-body', [
-                    'child_key' => $child_key,
-                    'child' => $child,
-                ])
-
-                {{-- ACCOUNTS HERE --}}
+            @if (count($section['accounts']) > 0)
                 @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.accounts-body', [
-                    'child_key' => $child_key,
-                    'child' => $child,
+                    'child_key' => 'accounts',
+                    'child' => $section,
+                    'child_val' => $section['accounts'],
                 ])
+            @endif
 
-                {{-- GPC HERE --}}
+            @if (count($section['gpc']) > 0 && count($section['gpc']['lots']) > 0)
                 @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.gpc-body', [
-                    'child_key' => $child_key,
-                    'child' => $child,
+                    'child_key' => 'gpc',
+                    'child' => $section,
+                    'child_val' => $section['gpc'],
                 ])
-            @endforeach
+            @endif
         @endforeach
 
-        {{-- JV INFO HERE --}}
         @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.jv-body', [
             'jv_info' => $jv_info,
         ])
 
+        @if (!empty($breakdown))
+            <div style="page-break-after: always;"></div>
 
-        @if ($breakdown && count($breakdown) > 0)
-            <div style="page-break-after: always; "></div>
-
-            {{-- BREAKDOWN HERE --}}
             @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.breakdown', [
                 'breakdown' => $breakdown,
                 'jvno' => $header['jvno'],
             ])
         @endif
-
-        {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
-
-    </page>
+    </div>
 </body>
 
 </html>

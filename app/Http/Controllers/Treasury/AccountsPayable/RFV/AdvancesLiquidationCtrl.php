@@ -93,6 +93,13 @@ class AdvancesLiquidationCtrl extends Controller
         return $jv ? intval($jv->jvnum) + 1 : 1;
     }
 
+    private function convertStrAmount($amount)
+    {
+        if (!$amount || $amount == "") return 0;
+        if (!str_contains($amount, ",")) return floatval($amount);
+        return floatval(str_replace(",", "", $amount));
+    }
+
     public function saveAL(Request $request)
     {
         try {
@@ -106,7 +113,7 @@ class AdvancesLiquidationCtrl extends Controller
                     JvHead::create($request->all() + [
                         "jvnum" => $jvnum,
                         "jvdate" => (clone $jvdate)->format("Y-m-d"),
-                        "amount" => str_replace(',', '', $request->rfvamount),
+                        "amount" => $this->convertStrAmount($request->rfvamount),
                         "printed" => 1,
                         "posted" => $rfv->posted,
                         "cancelled" => 0,
