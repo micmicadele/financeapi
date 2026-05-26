@@ -205,7 +205,8 @@ Route::group(
 
                 Route::get('/alljv', [JVController::class, 'getAllJV']);
                 Route::post('/save', [JVController::class, 'saveJvData']);
-                Route::get('/fetch/{jvnumber}', [JVController::class, 'fetchJvData']);
+                Route::post('/fetch/{jvnumber}', [JVController::class, 'fetchJvData']);
+                Route::post('/cancel/{jvnumber}', [JVController::class, 'cancelJV']);
             }
         );
     }

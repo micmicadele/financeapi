@@ -4,11 +4,12 @@ namespace App\Models\Finance;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\TrimOnFetch;
 
 class JvDvDetail extends Model
 {
     use HasFactory;
-    public $timestamps = false;
+    use TrimOnFetch;
     protected $connection = 'tfinance';
     protected $table = 'tJvDvDetail';
     protected $fillable = [
@@ -26,4 +27,6 @@ class JvDvDetail extends Model
         'uid',
         'atc_code',
     ];
+
+    public $timestamps = false;
 }
