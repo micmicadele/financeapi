@@ -9,9 +9,12 @@ use App\Traits\TrimOnFetch;
 class JvDvDetail extends Model
 {
     use HasFactory;
+
     use TrimOnFetch;
     protected $connection = 'tfinance';
+
     protected $table = 'tJvDvDetail';
+
     protected $fillable = [
         'brcode',
         'jvnumber',

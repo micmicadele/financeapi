@@ -10,11 +10,14 @@ use App\Traits\TrimOnFetch;
 class JvDvBody extends Model
 {
     use HasFactory;
+
     use TrimOnFetch;
 
     public $timestamps = false;
     protected $connection = 'tfinance';
+
     protected $table = 'tJvDvBody';
+
     protected $fillable = [
         'brcode',
         'jvnumber',
@@ -25,4 +28,11 @@ class JvDvBody extends Model
         'uniqueid',
         'remarks',
     ];
+
+    public function headForBranch()
+    {
+        return JvDvHead::query()
+            ->where('brcode', $this->brcode)
+            ->where('jvnumber', $this->jvnumber);
+    }
 }

@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 class RFVBody extends Model
 {
     use HasFactory;
+
     protected $connection = 'tfinance';
+
     protected $table = 'trfvbody';
 
     protected $fillable = [
@@ -27,4 +29,11 @@ class RFVBody extends Model
     ];
 
     public $timestamps = false;
+
+    public function headForBranch()
+    {
+        return RFVHead::query()
+            ->where('brcode', $this->brcode)
+            ->where('rfvnum', $this->rfvnum);
+    }
 }

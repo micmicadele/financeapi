@@ -204,6 +204,11 @@ Route::group(
             function () {
 
                 Route::get('/alljv', [JVController::class, 'getAllJV']);
+                Route::post('/extract-rrf', [JVController::class, 'extractRrf']);
+                Route::post('/reverse-jv', [JVController::class, 'reverseJv']);
+                Route::post('/transfer-expense', [JVController::class, 'transferExpense']);
+                Route::post('/take-up-sharing', [JVController::class, 'takeUpSharing']);
+                Route::post('/take-up-expense', [JVController::class, 'takeUpExpense']);
                 Route::post('/save', [JVController::class, 'saveJvData']);
                 Route::post('/fetch/{jvnumber}', [JVController::class, 'fetchJvData']);
                 Route::post('/cancel/{jvnumber}', [JVController::class, 'cancelJV']);
