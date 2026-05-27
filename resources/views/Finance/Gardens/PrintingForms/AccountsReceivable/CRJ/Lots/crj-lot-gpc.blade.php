@@ -6,7 +6,7 @@
             <div style="font-style: italic;">{{ $header['period_covered'] }}</div>
         </td>
     </table>
-    <div style='position:absolute; top:28mm;'>
+    <div style='position:absolute;'>
         <table border=0 cellspacing=0 cellpadding=0 style='font-size:11px; font-weight:600;'>
             <tr>
                 <td colspan=13>

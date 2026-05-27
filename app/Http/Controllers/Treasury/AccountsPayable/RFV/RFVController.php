@@ -15,6 +15,7 @@ use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
+use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\JvBody;
@@ -47,7 +48,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -1697,6 +1698,31 @@ class RFVController extends Controller
             ], 404);
         }
 
+        $signatory = (object) [
+            'brcode' => '001',
+            'Name' => 'ERNESTO N. UMALI',
+            'TIN' => 'BUDGET AND COMPLIANCE MANAGER / 1231896010000'
+        ];
+
+        if ($request->brcode != '001') {
+            $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname,1) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
+                ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
+                ->where('lbBranch.BrCode', '=', $request->brcode)
+                ->where('tEmployee.eRem', 'Active')
+                ->where('tEmployee.Positn', 'like', '%Manager%')
+                ->whereIn('tEmployee.LevelID', [1, 2])
+                ->orderBy('tEmployee.EmpID', 'desc')
+                ->first();
+
+            if (!empty($signatoryQuery)) {
+                $signatory = (object) [
+                    'brcode' => $request->brcode,
+                    'Name' => strtoupper($signatoryQuery?->Name),
+                    'TIN' => strtoupper($signatoryQuery?->Position) . ' / ' . str_pad(intval($signatoryQuery?->TIN), 13, "0", STR_PAD_RIGHT),
+                ];
+            }
+        }
+
         $rfvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat(str_replace([":AM", ":PM"], '', $rfv->rfvdate))));
 
         //break down gross on month
@@ -1804,7 +1830,7 @@ class RFVController extends Controller
                 'credit' => $credit,
             ];
         }
-        $pdf = Pdf::loadView('Finance.Gardens.PrintingForms.AccountsPayable.2307', ['rfvDetails' => $details])->setPaper('a3', 'portrait');
+        $pdf = Pdf::loadView('Finance.Gardens.PrintingForms.AccountsPayable.2307', ['signatory' => $signatory, 'rfvDetails' => $details])->setPaper('a3', 'portrait');
         return $pdf->stream(
             '2307_form_' . $branch_code . '_' . $rfv_number . ".pdf"
         );

@@ -69,7 +69,7 @@ class CHAPELSORCtrl extends Controller
                 ->selectRaw('RTRIM(tbl_tORDetail.AcctCode) as acctcode, RTRIM(tbl_tORDetail.AcctName) as acctname, tbl_tORDetail.Debit as debit, tbl_tORDetail.Credit as credit')
                 ->where('tbl_tORDetail.Ornumber', $request->ornumber)
                 ->where('tbl_tORDetail.BrCode', $request->brcode)
-                ->where('tbl_tORDetai.headuid', $orDetails->Uniqueid)
+                ->where('tbl_tORDetail.headuid', $orDetails->Uniqueid)
                 ->get();
 
 
