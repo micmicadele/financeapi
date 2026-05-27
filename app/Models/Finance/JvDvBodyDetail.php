@@ -13,7 +13,9 @@ class JvDvBodyDetail extends Model
 
     public $timestamps = false;
     protected $connection = 'tfinance';
+
     protected $table = 'tJvDvBodyDetail';
+
     protected $fillable = [
         'brcode',
         'jvnumber',
@@ -29,4 +31,11 @@ class JvDvBodyDetail extends Model
         'uid',
         'atc_code',
     ];
+
+    public function headForBranch()
+    {
+        return JvDvHead::query()
+            ->where('brcode', $this->brcode)
+            ->where('jvnumber', $this->jvnumber);
+    }
 }
