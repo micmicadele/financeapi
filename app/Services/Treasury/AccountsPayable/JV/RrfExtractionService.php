@@ -166,7 +166,7 @@ class RrfExtractionService
 
                 return [
                     ...$row,
-                    'acctname' => $row['acctname'] ?: $this->accountName($row['acctcode']),
+                    'acctname' => $row['acctname'] ?? $this->accountName($row['acctcode']),
                     'is_revolving_fund' => $isRevolving,
                 ];
             })
@@ -183,7 +183,7 @@ class RrfExtractionService
             'id' => $row['acctcode'].'-'.$index,
             'account' => [
                 'code' => $row['acctcode'],
-                'name' => $row['acctname'] ?: 'NOT DEFINED',
+                'name' => $row['acctname'] ?? 'NOT DEFINED',
             ],
             'amounts' => [
                 'debit' => $debit,

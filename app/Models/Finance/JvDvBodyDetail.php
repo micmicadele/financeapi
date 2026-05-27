@@ -11,7 +11,6 @@ class JvDvBodyDetail extends Model
     use HasFactory;
     use TrimOnFetch;
 
-
     public $timestamps = false;
     protected $connection = 'tfinance';
 
@@ -32,8 +31,6 @@ class JvDvBodyDetail extends Model
         'uid',
         'atc_code',
     ];
-
-    public $timestamps = false;
 
     public function headForBranch()
     {

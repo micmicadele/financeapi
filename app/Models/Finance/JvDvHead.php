@@ -48,8 +48,6 @@ class JvDvHead extends Model
         'supplier',
     ];
 
-    public $timestamps = false;
-
     public function bodyForBranch()
     {
         return JvDvBody::query()

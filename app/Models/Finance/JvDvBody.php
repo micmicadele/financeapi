@@ -29,8 +29,6 @@ class JvDvBody extends Model
         'remarks',
     ];
 
-    public $timestamps = false;
-
     public function headForBranch()
     {
         return JvDvHead::query()
