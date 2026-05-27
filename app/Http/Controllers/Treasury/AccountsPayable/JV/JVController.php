@@ -8,8 +8,9 @@ use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
 use App\Models\Libraries\PIS\LBBranch;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use App\Models\Libraries\Finance\TFINGLTrans;
+use Illuminate\Support\Facades\Validator;
 
 
 class JVController extends Controller
@@ -82,50 +83,63 @@ class JVController extends Controller
 
     public function saveJvData(Request $request)
     {
+        $validator = Validator::make($request->all(), [
 
-        $request->validate([
             'brcode' => 'required|string',
-            'jvdate' => 'required|date',
+            'jvnumber' => 'required|string',
+            'jvdate' => 'required|date_format:m/d/Y',
             'particulars' => 'required|string',
-            'bookdate' => 'required|date',
+            'bookdate' => 'required|date_format:m/d/Y',
+
             'preparedby' => 'required|string',
             'approvedby' => 'required|string',
             'checkedby' => 'required|string',
-            'entryAccounts' => 'required|array',
+
+            'entryAccounts' => 'required|array|min:1',
+
             'entryAccounts.*.acctcode' => 'required|string',
             'entryAccounts.*.acctname' => 'required|string',
             'entryAccounts.*.debit' => 'required|numeric',
             'entryAccounts.*.credit' => 'required|numeric',
+
+        ], [
+
+            'brcode.required' => 'Branch code is required.',
+            'jvdate.date_format' => 'JV Date must be YYYY/MM/DD format.',
+
+            'particulars.required' => 'Particulars is required.',
+            'preparedby.required' => 'Prepared By is required.',
+            'approvedby.required' => 'Approved By is required.',
+            'checkedby.required' => 'Checked By is required.',
+            'entryAccounts.required' => 'Please add at least one account entry.',
+            'entryAccounts.min' => 'Please add account entry.',
+            'entryAccounts.*.acctcode.required' => 'Account code is required.',
+            'entryAccounts.*.acctname.required' => 'Account name is required.',
+
         ]);
 
-        $brcode = $request->brcode;
-        $jvdate = $request->jvdate;
-        $particulars = $request->particulars;
-        $bookdate = $request->bookdate;
-        $dvnumber = $request->dvnumber;
-        $dvamount = $request->dvamount;
-        $rrfnumber = $request->rrfnumber;
-        $dmnumber = $request->dmnumber;
-        $bank = $request->bank;
-        $acctno = $request->acctno;
-        $checkno = $request->checkno;
-        $preparedby = $request->preparedby;
-        $approvedby = $request->approvedby;
-        $checkedby = $request->checkedby;
-        $encoded = $request->encoded;
-        $edited = $request->edited;
-        $dvbrcode = $request->dvbrcode;
-        $transtype = $request->transtype;
-        $canceldv = $request->canceldv;
-        $prevjv = $request->prevjv;
-        $temporaryjv = $request->temporaryjv;
-        $referenceDoc = $request->referenceDoc;
-        $referenceNo = $request->referenceNo;
-        $supplier = $request->supplier;
+        if ($validator->fails()) {
 
-        $entryAccounts = $request->entryAccounts;
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed.',
+                'errors' => $validator->errors(),
+                'debug' => [
+                    'received_payload' => $request->all(),
+                ]
+            ], 422);
+        }
+
+        $brcode = $request->brcode;
+
+        $branch = LBBranch::where('BrLoc', $brcode)
+            ->select('BrCode')
+            ->first();
+
+        $brcode = $branch->BrCode ?? $brcode;
 
         $jvnumber = $request->jvnumber;
+        $entryAccounts = $request->entryAccounts;
 
         $existingJV = JvDvHead::where('jvnumber', $jvnumber)
             ->where('brcode', $brcode)
@@ -138,94 +152,216 @@ class JVController extends Controller
             ], 409);
         }
 
-        if (!$entryAccounts) {
-            return response()->json([
-                'message' => 'No entry accounts provided.',
-            ]);
-        }
-
         DB::connection('tfinance')->beginTransaction();
+
         try {
 
             $jvdvhead = [
                 'brcode' => $brcode,
                 'jvnumber' => $jvnumber,
-                'jvdate' => $jvdate,
-                'particulars' => $particulars,
-                'bookdate' => $bookdate,
-                'dvnumber' => $dvnumber,
-                'dvamount' => $dvamount,
-                'rrfnumber' => $rrfnumber,
-                'dmnumber' => $dmnumber,
+                'jvdate' => $request->jvdate,
+                'particulars' => $request->particulars,
+                'bookdate' => $request->bookdate,
+
+                'dvnumber' => $request->dvnumber,
+                'dvamount' => $request->dvamount,
+                'rrfnumber' => $request->rrfnumber,
+                'dmnumber' => $request->dmnumber,
+
                 'posted' => 0,
                 'cancelled' => 0,
                 'canceldate' => null,
-                'bank' => $bank,
-                'acctno' => $acctno,
-                'checkno' => $checkno,
-                'preparedby' => $preparedby,
-                'approvedby' => $approvedby,
-                'checkedby' => $checkedby,
-                'encoded' => $encoded,
-                'edited' => $edited,
-                'dvbrcode' => $dvbrcode,
-                'transtype' => $transtype,
-                'canceldv' => $canceldv,
-                'prevjv' => $prevjv,
-                'temporaryjv' => $temporaryjv,
-                'referenceDoc' => $referenceDoc,
-                'referenceNo' => $referenceNo,
-                'supplier' => $supplier
-            ];
 
-            JvDvHead::create($jvdvhead);
+                'bank' => $request->bank,
+                'acctno' => $request->acctno,
+                'checkno' => $request->checkno,
+
+                'preparedby' => $request->preparedby,
+                'approvedby' => $request->approvedby,
+                'checkedby' => $request->checkedby,
+
+                'encoded' => $request->encoded,
+                'edited' => $request->edited,
+
+                'dvbrcode' => $request->dvbrcode,
+                'transtype' => $request->transtype,
+                'canceldv' => $request->canceldv,
+                'prevjv' => $request->prevjv,
+                'temporaryjv' => $request->temporaryjv,
+
+                'referenceDoc' => $request->referenceDoc,
+                'referenceNo' => $request->referenceNo,
+                'supplier' => $request->supplier,
+            ];
+            DB::connection('tfinance')
+                ->table('tJvDvHead')
+                ->insert($jvdvhead);
 
             foreach ($entryAccounts as $account) {
 
-                $hasDetailedEntryFields =
-                    !empty($account['gross']) ||
-                    !empty($account['tin']) ||
-                    !empty($account['taxpayer']);
-                !empty($account['details']) ||
-                    !empty($account['atc_code']);
-                $entryData = [
-                    'brcode' => $brcode,
-                    'jvnumber' => $jvnumber,
-                    'acctcode' => $account['acctcode'],
-                    'acctname' => $account['acctname'],
-                    'debit' => $account['debit'] ?? 0,
-                    'credit' => $account['credit'] ?? 0,
-                    'remarks' => $account['remarks'] ?? null,
-                ];
-
-
-                if ($hasDetailedEntryFields) {
-
-                    $detailData = array_merge($entryData, [
-                        'gross' => $account['gross'] ?? 0,
-                        'tin' => $account['tin'] ?? null,
-                        'taxpayer' => $account['taxpayer'] ?? null,
-                    ]);
-
-                    JvDvBodyDetail::create($detailData);
-                } else {
-
-                    JvDvBody::create($entryData);
+                if (
+                    ($account['debit'] ?? 0) <= 0 &&
+                    ($account['credit'] ?? 0) <= 0
+                ) {
+                    throw new \Exception(
+                        'Debit and Credit cannot both be zero.'
+                    );
                 }
+
+                DB::connection('tfinance')
+                    ->table('tJvDvBody')
+                    ->insert([
+                        'brcode' => $brcode,
+                        'jvnumber' => $jvnumber,
+
+                        'acctcode' => $account['acctcode'],
+                        'acctname' => $account['acctname'],
+
+                        'debit' => $account['debit'] ?? 0,
+                        'credit' => $account['credit'] ?? 0,
+
+                        'remarks' => $account['remarks'] ?? null,
+                    ]);
             }
 
             DB::connection('tfinance')->commit();
+
             return response()->json([
+                'success' => true,
                 'message' => 'JV data saved successfully.',
                 'jvnumber' => $jvnumber
             ]);
         } catch (\Exception $e) {
+
             DB::connection('tfinance')->rollBack();
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to save JV data.',
                 'error' => $e->getMessage()
             ], 500);
         }
+    }
+    // Detailed entry, save in JvDvAr
+    public function saveJvBodyDetail($entryData, $account, $brcode)
+    {
+        $detailData = array_merge($entryData, [
+            'brcode' => $brcode,
+            'gross' => $account['gross'] ?? 0,
+            'tin' => $account['tin'] ?? null,
+            'taxpayer' => $account['taxpayer'] ?? null,
+            'details' => $account['details'] ?? null,
+            'atc_code' => $account['atc_code'] ?? null,
+        ]);
+
+        return JvDvBodyDetail::create($detailData);
+    }
+
+    public function fetchJvData(Request $request)
+    {
+        $jvnumber = $request->input('jvnumber');
+
+        $validator = Validator::make([
+            'jvnumber' => $jvnumber,
+        ], [
+            'jvnumber' => 'required|string',
+        ], [
+            'jvnumber.required' => 'JV Number is required.',
+        ]);
+
+        if ($validator->fails()) {
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed.',
+                'errors' => $validator->errors(),
+                'debug' => [
+                    'received_payload' => $request->all(),
+                ]
+            ], 422);
+        }
+
+        $jvHead = JvDvHead::from('tJvDvHead as jvhead')
+            ->leftJoin(
+                'PIS.dbo.lbBranch as branch',
+                'jvhead.brcode',
+                '=',
+                'branch.BrCode'
+            )
+            ->where('jvhead.jvnumber', $jvnumber)
+            ->select(
+                'jvhead.*',
+                'branch.BrLoc as branchLocation'
+            )
+            ->first();
+
+        if (empty($jvHead)) {
+
+            return response()->json([
+                'success' => false,
+                'message' => "No JV data found for JV Number: {$jvnumber}.",
+            ], 404);
+        }
+
+        $jvBody = JvDvBody::where('jvnumber', $jvnumber)
+            ->get();
+
+        $jvBodyDetail = JvDvBodyDetail::where('jvnumber', $jvnumber)
+            ->get();
+
+        return response()->json([
+            'head' => $jvHead,
+            'body' => $jvBody,
+            'bodyDetail' => $jvBodyDetail,
+        ]);
+    }
+
+    public function fetchJvAccount($jvNumber, $brcode)
+    {
+        $entryAccounts = JvDvBody::where('jvnumber', $jvNumber)
+            ->where('brcode', $brcode)
+            ->get();
+
+        return response()->json($entryAccounts);
+    }
+
+    public function cancelJV(Request $request)
+    {
+        $brcode = $request->brcode;
+        $jvnumber = $request->jvnumber;
+
+        $cutoffdate = date('Y-m-d');
+        $cancelon = now();
+        $rem = 'Cancelled';
+
+        $posted = TFINGLTrans::where('brcode', $brcode)
+            ->where('cutoffdate', $cutoffdate)
+            ->where('posted', 1)
+            ->first();
+
+        if ($posted) {
+            return response()->json([
+                'message' => 'Book entries already posted!'
+            ], 422);
+        }
+
+        $updated = JvDvHead::where('brcode', $brcode)
+            ->where('jvnumber', $jvnumber)
+            ->update([
+                'cancelled' => 1,
+                'posted' => 0,
+                'canceldate' => $cancelon,
+                'remarks' => $rem,
+            ]);
+
+        if (!$updated) {
+            return response()->json([
+                'message' => 'An unknown error occurred!'
+            ], 500);
+        }
+
+        return response()->json([
+            'message' => "JV#{$jvnumber} has been cancelled!"
+        ]);
     }
 }
