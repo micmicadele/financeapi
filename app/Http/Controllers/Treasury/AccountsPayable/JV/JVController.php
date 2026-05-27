@@ -263,6 +263,10 @@ class JVController extends Controller
             'brcode' => ['required', 'string', 'max:10'],
             'rrfno' => ['required', 'string', 'max:30'],
             'dvno' => ['required', 'string', 'max:30'],
+        ], [
+            'brcode.required' => 'Branch code is required.',
+            'rrfno.required' => 'RRF number is required.',
+            'dvno.required' => 'DV number is required.',
         ]);
 
         if ($validator->fails()) {
