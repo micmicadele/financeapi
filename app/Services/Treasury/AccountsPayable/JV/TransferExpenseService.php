@@ -330,8 +330,8 @@ class TransferExpenseService
     {
         return $entries
             ->map(fn (array $entry) => [
-                'acctcode' => $entry['account']['code'],
-                'acctname' => $entry['account']['name'],
+                'acctcode' => $entry['acctcode'],
+                'acctname' => $entry['acctname'],
                 'debit' => $entry['amounts']['debit'],
                 'credit' => $entry['amounts']['credit'],
             ])
@@ -454,10 +454,8 @@ class TransferExpenseService
 
         return [
             'id' => 'transfer-'.$row['acctcode'].'-'.$index,
-            'account' => [
-                'code' => $row['acctcode'],
-                'name' => $row['acctname'],
-            ],
+            'acctcode' => $row['acctcode'],
+            'acctname' => $row['acctname'],
             'amounts' => [
                 'debit' => $debit,
                 'credit' => $credit,

@@ -75,8 +75,8 @@ class TakeUpExpenseService
     {
         return JvDvsharing::query()
             ->selectRaw('? as branchCode', [self::BAESA_BRANCH])
-            ->selectRaw('acctcode as accountCode')
-            ->selectRaw('MAX(acctname) as accountName')
+            ->selectRaw('acctcode')
+            ->selectRaw('MAX(acctname) as acctname')
             ->selectRaw('ROUND(SUM(COALESCE(debit, 0)), 2) as debit')
             ->selectRaw('ROUND(SUM(COALESCE(credit, 0)), 2) as credit')
             ->where('jvno', $jvno)
@@ -140,7 +140,7 @@ class TakeUpExpenseService
     private function sumNetForPrefixes(Collection $rows, array $prefixes, int $length): float
     {
         return round($rows
-            ->filter(fn (array $row) => in_array(substr($row['accountCode'], 0, $length), $prefixes, true))
+            ->filter(fn (array $row) => in_array(substr($row['acctcode'], 0, $length), $prefixes, true))
             ->sum(fn (array $row) => $this->netAmount($row)), 2);
     }
 
@@ -149,12 +149,12 @@ class TakeUpExpenseService
         return round((float) $row['debit'] - (float) $row['credit'], 2);
     }
 
-    private function jvEntry(string $accountCode, string $accountName, float $debit, float $credit): array
+    private function jvEntry(string $acctcode, string $acctname, float $debit, float $credit): array
     {
         return [
             'branchCode' => '',
-            'accountCode' => $accountCode,
-            'accountName' => $accountName,
+            'acctcode' => $acctcode,
+            'acctname' => $acctname,
             'debit' => round($debit, 2),
             'credit' => round($credit, 2),
         ];
@@ -167,8 +167,8 @@ class TakeUpExpenseService
                 'source' => $brcode,
                 'brcode' => $brcode,
                 'jvnumber' => $jvno,
-                'acctcode' => $row['accountCode'],
-                'acctname' => $row['accountName'],
+                'acctcode' => $row['acctcode'],
+                'acctname' => $row['acctname'],
                 'debit' => $row['debit'],
                 'credit' => $row['credit'],
             ])
@@ -181,8 +181,8 @@ class TakeUpExpenseService
             ->values()
             ->map(fn (array $row, int $index) => [
                 'id' => 'takeup-expense-detail-'.($index + 1),
-                'accountCode' => $row['accountCode'],
-                'accountName' => $row['accountName'],
+                'acctcode' => $row['acctcode'],
+                'acctname' => $row['acctname'],
                 'taxpayer' => '',
                 'tin' => '',
                 'particulars' => '',
@@ -196,8 +196,8 @@ class TakeUpExpenseService
     {
         return [
             'branchCode' => trim((string) $row->branchCode),
-            'accountCode' => trim((string) $row->accountCode),
-            'accountName' => trim((string) $row->accountName),
+            'acctcode' => trim((string) $row->acctcode),
+            'acctname' => trim((string) $row->acctname),
             'debit' => round((float) $row->debit, 2),
             'credit' => round((float) $row->credit, 2),
         ];
@@ -206,16 +206,12 @@ class TakeUpExpenseService
     private function responseRow(array $row, int $index): array
     {
         return [
-            'id' => 'take-up-expense-'.$row['accountCode'].'-'.$index,
+            'id' => 'take-up-expense-'.$row['acctcode'].'-'.$index,
             'branchCode' => $row['branchCode'],
-            'accountCode' => $row['accountCode'],
-            'accountName' => $row['accountName'],
+            'acctcode' => $row['acctcode'],
+            'acctname' => $row['acctname'],
             'debit' => $row['debit'],
             'credit' => $row['credit'],
-            'account' => [
-                'code' => $row['accountCode'],
-                'name' => $row['accountName'],
-            ],
             'amounts' => [
                 'debit' => $row['debit'],
                 'credit' => $row['credit'],

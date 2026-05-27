@@ -236,10 +236,8 @@ class ReverseJvService
 
         return [
             'id' => 'reverse-'.$entry['acctcode'].'-'.$index,
-            'account' => [
-                'code' => $entry['acctcode'],
-                'name' => $entry['acctname'],
-            ],
+            'acctcode' => $entry['acctcode'],
+            'acctname' => $entry['acctname'],
             'amounts' => [
                 'debit' => $debit,
                 'credit' => $credit,

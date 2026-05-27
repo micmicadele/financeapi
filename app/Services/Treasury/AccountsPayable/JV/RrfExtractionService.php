@@ -181,10 +181,8 @@ class RrfExtractionService
 
         return [
             'id' => $row['acctcode'].'-'.$index,
-            'account' => [
-                'code' => $row['acctcode'],
-                'name' => $row['acctname'] ?? 'NOT DEFINED',
-            ],
+            'acctcode' => $row['acctcode'],
+            'acctname' => $row['acctname'] ?? 'NOT DEFINED',
             'amounts' => [
                 'debit' => $debit,
                 'credit' => $credit,
