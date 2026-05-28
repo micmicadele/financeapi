@@ -17,17 +17,25 @@ use Throwable;
 use Illuminate\Support\Facades\DB;
 use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\UsersController;
 
 
 class JVController extends Controller
 {
+    private DateHelperCtrl $dateHelper;
+    private UsersController $auth;
+
     public function __construct(
         private RrfExtractionService $rrfExtractionService,
         private ReverseJvService $reverseJvService,
         private TransferExpenseService $transferExpenseService,
         private TakeUpSharingService $takeUpSharingService,
         private TakeUpExpenseService $takeUpExpenseService
-    ) {}
+    ) {
+        $this->dateHelper = new DateHelperCtrl();
+        $this->auth = new UsersController();
+    }
     // private $dateToday;
     // private $dateHelper;
     // private $jvHelper;
@@ -41,10 +49,28 @@ class JVController extends Controller
     //     $this->auth = new UsersController();
     // }
 
-    public function getAllJV()
+    public function getAllJV(Request $request)
     {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'empid' => 'required',
+            ],
+            [
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
 
-        $allJvData = JvDvHead::from('tJvDvHead as jvhead')
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()], 422);
+        }
+
+        $branchAccess = $this->auth->getBranches($request->empid)->getData();
+        $branchCodes = array_map(function ($item) {
+            return $item->branch_code;
+        }, $branchAccess);
+
+        $query = JvDvHead::from('tJvDvHead as jvhead')
             ->leftJoin('PIS.dbo.lbBranch as branch', 'jvhead.brcode', '=', 'branch.BrCode')
             ->select(
                 'jvhead.jvnumber',
@@ -54,17 +80,38 @@ class JVController extends Controller
                 'jvhead.posted',
                 'jvhead.cancelled',
                 'branch.BrLoc as branchLocation'
-            )
-            ->get();
+            );
 
-        if ($allJvData->isEmpty()) {
-            return response()->json([
-                'message' => 'No JVs found',
-                'data' => [],
-            ]);
+        if (isset($request->brcode) && trim($request->brcode) != '') {
+            $query->where('jvhead.brcode', '=', $request->brcode);
+        } else {
+            $query->whereIn('jvhead.brcode', $branchCodes);
         }
 
-        return response()->json($allJvData);
+        if (!empty($request->fromDate) && !empty($request->toDate)) {
+            $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
+            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+
+            $query->whereBetween(DB::raw('CAST(jvhead.jvdate AS DATE)'), [$fromDate, $toDate]);
+        } elseif (!empty($request->fromDate)) {
+            $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
+
+            $query->whereDate('jvhead.jvdate', '=', $fromDate);
+        } elseif (!empty($request->toDate)) {
+            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+
+            $query->whereDate('jvhead.jvdate', '=', $toDate);
+        } else {
+            $fromDate = date('Y-m-01');
+
+            $query->whereDate('jvhead.jvdate', '=', $fromDate);
+        }
+
+        $allJvData = $query->orderBy('jvhead.jvnumber', 'desc')
+            ->orderBy('branch.BrLoc', 'asc')
+            ->get();
+
+        return response()->json($allJvData, 200);
     }
 
 
@@ -263,6 +310,10 @@ class JVController extends Controller
             'brcode' => ['required', 'string', 'max:10'],
             'rrfno' => ['required', 'string', 'max:30'],
             'dvno' => ['required', 'string', 'max:30'],
+        ], [
+            'brcode.required' => 'Branch code is required.',
+            'rrfno.required' => 'RRF number is required.',
+            'dvno.required' => 'DV number is required.',
         ]);
 
         if ($validator->fails()) {
