@@ -50,7 +50,7 @@ class TakeUpSharingService
 
             if (! $completion['valid']) {
                 return $this->errorResponse(
-                    "Incomplete list of branch as of yet\n\nCompiled: ".$completion['compiled'],
+                    "Incomplete list of branch as of yet\n\nCompiled: " . $completion['compiled'],
                     $brcode,
                     $bookdate,
                     $jvno,
@@ -77,7 +77,7 @@ class TakeUpSharingService
 
         $rows = $entries
             ->values()
-            ->map(fn (array $row, int $index) => $this->responseRow($row, $index));
+            ->map(fn(array $row, int $index) => $this->responseRow($row, $index));
         $shareArray = $this->buildShareArray($brcode, $currentJvNo, $sharingRows);
         $details = $this->buildDetails($sharingRows);
         $particulars = $this->buildParticulars($brcode, $period);
@@ -94,8 +94,8 @@ class TakeUpSharingService
                 'generated_at' => Carbon::now()->format('Y-m-d H:i:s'),
             ],
             'summary' => [
-                'total_debit' => round($rows->sum(fn (array $row) => $row['amounts']['debit']), 2),
-                'total_credit' => round($rows->sum(fn (array $row) => $row['amounts']['credit']), 2),
+                'total_debit' => round($rows->sum(fn(array $row) => $row['amounts']['debit']), 2),
+                'total_credit' => round($rows->sum(fn(array $row) => $row['amounts']['credit']), 2),
             ],
             'data' => $rows->all(),
             'entries' => $rows->all(),
@@ -157,7 +157,7 @@ class TakeUpSharingService
                         $compiled = trim($branch);
                     }
 
-                    $compiled .= ','.trim($branch);
+                    $compiled .= ',' . trim($branch);
                 }
             });
 
@@ -208,7 +208,7 @@ class TakeUpSharingService
             ->distinct()
             ->orderBy('brcode')
             ->pluck('brcode')
-            ->map(fn ($branch) => trim((string) $branch))
+            ->map(fn($branch) => trim((string) $branch))
             ->filter()
             ->values();
     }
@@ -233,7 +233,7 @@ class TakeUpSharingService
             ->orderByRaw($this->accountOrderSql('acctcode'))
             ->orderBy('acctcode')
             ->get()
-            ->map(fn ($row) => $this->normalizeSharingRow($row));
+            ->map(fn($row) => $this->normalizeSharingRow($row));
     }
 
     private function branchSharingRows(string $brcode, string $jvno): Collection
@@ -253,7 +253,7 @@ class TakeUpSharingService
             ->orderByRaw($this->accountOrderSql('acctcode'))
             ->orderBy('acctcode')
             ->get()
-            ->map(fn ($row) => $this->normalizeSharingRow($row));
+            ->map(fn($row) => $this->normalizeSharingRow($row));
     }
 
     private function buildTakeUpEntries(string $brcode, Collection $sharingRows): Collection
@@ -266,7 +266,7 @@ class TakeUpSharingService
     private function buildBranchTakeUpEntries(string $brcode, Collection $sharingRows): Collection
     {
         $rows = $this->expenseDebitEntries($sharingRows);
-        $total = round($rows->sum(fn (array $row) => $row['debit']), 2);
+        $total = round($rows->sum(fn(array $row) => $row['debit']), 2);
 
         if ($total != 0.0) {
             $rows->push($this->jvEntry('700 540', 'MANAGEMENT FEE', 0, $total));
@@ -283,8 +283,8 @@ class TakeUpSharingService
         $this->advanceCreditDefinitions()
             ->each(function (array $definition) use ($sharingRows, $rows) {
                 $total = round($sharingRows
-                    ->filter(fn (array $row) => $row['branchCode'] === $definition['branch'])
-                    ->sum(fn (array $row) => $this->netAmount($row)), 2);
+                    ->filter(fn(array $row) => $row['branchCode'] === $definition['branch'])
+                    ->sum(fn(array $row) => $this->netAmount($row)), 2);
 
                 if ($total != 0.0) {
                     $rows->push($this->jvEntry($definition['code'], $definition['name'], 0, $total));
@@ -302,7 +302,7 @@ class TakeUpSharingService
 
                 return $this->jvEntry($definition['code'], $definition['name'], $total, 0);
             })
-            ->filter(fn (array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
+            ->filter(fn(array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
             ->values();
     }
 
@@ -315,7 +315,7 @@ class TakeUpSharingService
             ['prefix' => '904', 'code' => '904 100', 'name' => 'HUMAN RESOURCE/PERSONNEL DEPARTMENT'],
             ['prefix' => '905', 'code' => '905 100', 'name' => 'MANAGEMENT INFORMATION SYSTEM DEPARTMENT'],
             ['prefix' => '906', 'code' => '906 100', 'name' => 'OFFICE OF THE PRESIDENT'],
-            ['prefix' => '1000', 'code' => '1000 000', 'name' => 'CONFIDENTIAL EXPENSES'],
+            ['prefix' => '1000', 'code' => '1000 000', 'name' => 'EXECUTIVE EXPENSES'],
             ['prefix' => '1100', 'code' => '1100 000', 'name' => 'CENTRAL DEPARTMENT EXPENSES'],
         ]);
     }
@@ -338,8 +338,8 @@ class TakeUpSharingService
     private function sumNetForPrefixes(Collection $rows, array $prefixes, int $length): float
     {
         return round($rows
-            ->filter(fn (array $row) => in_array(substr($row['acctcode'], 0, $length), $prefixes, true))
-            ->sum(fn (array $row) => $this->netAmount($row)), 2);
+            ->filter(fn(array $row) => in_array(substr($row['acctcode'], 0, $length), $prefixes, true))
+            ->sum(fn(array $row) => $this->netAmount($row)), 2);
     }
 
     private function netAmount(array $row): float
@@ -361,7 +361,7 @@ class TakeUpSharingService
     private function buildShareArray(string $brcode, string $jvno, Collection $sharingRows): Collection
     {
         return $sharingRows
-            ->map(fn (array $row) => [
+            ->map(fn(array $row) => [
                 'source' => $brcode,
                 'brcode' => $brcode,
                 'jvnumber' => $jvno,
@@ -377,8 +377,8 @@ class TakeUpSharingService
     {
         return $sharingRows
             ->values()
-            ->map(fn (array $row, int $index) => [
-                'id' => 'takeup-sharing-detail-'.($index + 1),
+            ->map(fn(array $row, int $index) => [
+                'id' => 'takeup-sharing-detail-' . ($index + 1),
                 'acctcode' => $row['acctcode'],
                 'acctname' => $row['acctname'],
                 'taxpayer' => '',
@@ -393,10 +393,10 @@ class TakeUpSharingService
     private function buildParticulars(string $brcode, Carbon $period): string
     {
         if (in_array($brcode, self::MAIN_BRANCHES, true)) {
-            return 'To take up sharing of expenses for the month of '.$period->format('F Y');
+            return 'To take up sharing of expenses for the month of ' . $period->format('F Y');
         }
 
-        return 'To take up sharing of Head Office, Confidential expense and Central Services for the month of '.$period->format('F Y');
+        return 'To take up sharing of Head Office, Executive expense and Central Services for the month of ' . $period->format('F Y');
     }
 
     private function normalizeSharingRow(object $row): array
@@ -413,7 +413,7 @@ class TakeUpSharingService
     private function responseRow(array $row, int $index): array
     {
         return [
-            'id' => 'take-up-sharing-'.$row['acctcode'].'-'.$index,
+            'id' => 'take-up-sharing-' . $row['acctcode'] . '-' . $index,
             'branchCode' => $row['branchCode'],
             'acctcode' => $row['acctcode'],
             'acctname' => $row['acctname'],
