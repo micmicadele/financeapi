@@ -545,7 +545,7 @@ class StatementOfIncome extends Controller
             $schedule = "Schedule F";
         } else if ($xacctcode == 1000) {
             $condition = "left(acctcode,4)='1000'";
-            $title = "CONFIDENTIAL EXPENSES";
+            $title = "EXECUTIVE EXPENSES";
             $schedule = "Schedule G";
         } else if ($xacctcode == 1100) {
             $condition = "left(acctcode,4)='1100'";
@@ -1090,7 +1090,7 @@ class StatementOfIncome extends Controller
                         $subArr->percentage = $var["percentage"];
                         $subArr->percentage2 = $var["percentage2"];
                         if ($sched == 'G' && intval($xacctcode) == 1000) {
-                            $subArr->title = 'CONFIDENTIAL EXPENSES';
+                            $subArr->title = 'EXECUTIVE EXPENSES';
                             array_push($disarray->g, $subArr);
                         } else if ($sched == 'H' && intval($xacctcode) == 1100) {
                             $subArr->title = 'CENTRAL DEPARTMENT EXPENSES';
@@ -1163,7 +1163,7 @@ class StatementOfIncome extends Controller
             DB::raw("distinct(acctcode) as acctcode"),
             "acctname",
             DB::raw("CASE WHEN left(acctcode,5)= '400 1' THEN 'Schedule A' WHEN left(acctcode,2)='50' THEN 'Schedule B' WHEN left(acctcode,3)='600' THEN 'Schedule C' WHEN left(acctcode,3)='700' THEN 'Schedule D' WHEN left(acctcode,3)='800' THEN 'Schedule E' WHEN left(acctcode,2)='90' THEN 'Schedule F' WHEN left(acctcode,4)='1000' THEN 'Schedule G' WHEN left(acctcode,4)='1100' THEN 'Schedule H' WHEN acctcode='700 460' THEN 'Schedule I' END as Sched"),
-            DB::raw("CASE WHEN left(acctcode,5)= '400 1' THEN 'REALIZED GROSS PROFIT' WHEN left(acctcode,2)='50' THEN 'DIRECT COST' WHEN left(acctcode,3)='600' THEN 'MARKETING AND SELLING EXPENSES' WHEN left(acctcode,3)='700' THEN 'GENERAL AND ADMINISTRATIVE EXPENSES' WHEN left(acctcode,3)='800' THEN 'PARK OPERATING EXPENSE' WHEN left(acctcode,2)='90' THEN 'HEAD OFFICE EXPENSE' WHEN left(acctcode,4)='1000' THEN 'CONFIDENTIAL EXPENSES' WHEN left(acctcode,4)='1100' THEN 'CENTRAL DEPARTMENT EXPENSES' WHEN acctcode='700 460' THEN 'PROVISION FOR INCOME TAX' END as Title")
+            DB::raw("CASE WHEN left(acctcode,5)= '400 1' THEN 'REALIZED GROSS PROFIT' WHEN left(acctcode,2)='50' THEN 'DIRECT COST' WHEN left(acctcode,3)='600' THEN 'MARKETING AND SELLING EXPENSES' WHEN left(acctcode,3)='700' THEN 'GENERAL AND ADMINISTRATIVE EXPENSES' WHEN left(acctcode,3)='800' THEN 'PARK OPERATING EXPENSE' WHEN left(acctcode,2)='90' THEN 'HEAD OFFICE EXPENSE' WHEN left(acctcode,4)='1000' THEN 'EXECUTIVE EXPENSES' WHEN left(acctcode,4)='1100' THEN 'CENTRAL DEPARTMENT EXPENSES' WHEN acctcode='700 460' THEN 'PROVISION FOR INCOME TAX' END as Title")
         )
             ->where(DB::raw('left(acctcode,4)'), $acctcode)
             ->orderBy('acctcode')

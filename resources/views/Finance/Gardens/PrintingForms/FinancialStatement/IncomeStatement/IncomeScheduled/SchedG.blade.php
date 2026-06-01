@@ -121,7 +121,7 @@
             }
         @endphp
         <tr>
-            <td class="font-bold">TOTAL CONFIDENTIAL EXPENSE</td>
+            <td class="font-bold">TOTAL EXECUTIVE EXPENSE</td>
             <td class="text-right border-bottom-double">{{ number_format($subbg_amount1, 2) }}</td>
             <td class="text-right border-bottom-double">{{ number_format($subgl_amount1, 2) }}</td>
             <td class="text-right border-bottom-double">{{ number_format($subvariance1, 2) }}</td>
