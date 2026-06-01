@@ -179,11 +179,12 @@ class IAPSPrintingCtrl extends Controller
    array_push($data, $final_data);
   }
 
-  $branch = LBBranch::select('paycoref')
+  $branch = LBBranch::select('paycoref','BusName')
    ->where('BrCode', $request->brcode)->first();
   $header = [
-   'branch_name' => ! $branch ? '' : $branch->paycoref,
+   'branch_name' => ! $branch ? '' : $branch->BusName,
    'month'       => Carbon::parse($request->dateFrom)->format("F"),
+   'year'        => Carbon::parse($request->dateFrom)->format("Y"),
    'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
   ];
 

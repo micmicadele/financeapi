@@ -158,8 +158,8 @@ class IAPSExtractionCtrl extends Controller
          }
         } else {
          $final_data['AcctCode'] .= $AcctCode . "<br>";
-         $final_data['cCredit']  .= number_format($lnCredit, 2) . "<br>";
-         $final_data['cDebit']   .= number_format($lnDebit, 2) . "<br>";
+         $final_data['cCredit']  .= $lnCredit == 0 ?"--<br>":number_format($lnCredit, 2) . "<br>";
+         $final_data['cDebit']   .= $lnCredit == 0 ?"--<br>":number_format($lnDebit, 2) . "<br>";
 
          break 1;
         }
