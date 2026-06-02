@@ -179,10 +179,10 @@ class IAPSPrintingCtrl extends Controller
    array_push($data, $final_data);
   }
 
-  $branch = LBBranch::select('paycoref','BusName')
+  $branch = LBBranch::select('paycoref','BrLoc')
    ->where('BrCode', $request->brcode)->first();
   $header = [
-   'branch_name' => ! $branch ? '' : $branch->BusName,
+   'branch_name' => ! $branch ? '' : $branch->BrLoc,
    'month'       => Carbon::parse($request->dateFrom)->format("F"),
    'year'        => Carbon::parse($request->dateFrom)->format("Y"),
    'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
@@ -210,6 +210,7 @@ class IAPSPrintingCtrl extends Controller
    ->whereBetween('rfvdate', [$request->dateFrom, $request->dateTo])
    ->where('rrfnum', '>', 0)
    ->distinct('rrfnum')
+   ->whereNotNull('postedby')
    ->orderby('rrfnum')
    ->get();
 
@@ -217,7 +218,8 @@ class IAPSPrintingCtrl extends Controller
    $tmprrfnum = "";
    foreach ($getRRFHead as $row) {
     $arrpostdate = explode("(", $row->postedby);
-    $rrfdate     = date("Y-m-d", strtotime(substr($arrpostdate[1], 0, 10)));
+
+    $rrfdate = Carbon::parse(rtrim($arrpostdate[1], ')'))->format("m/d/Y");
     if ($row->rrfnum != $tmprrfnum) {
      $array = ["rrfnum" => $row->rrfnum, "rrfdate" => $rrfdate];
      array_push($disarray, $array);
@@ -265,11 +267,12 @@ class IAPSPrintingCtrl extends Controller
 
    }
 
-   $branch = LBBranch::select('paycoref')
+   $branch = LBBranch::select('paycoref','BrLoc')
     ->where('BrCode', $request->brcode)->first();
    $header = [
-    'branch_name' => ! $branch ? '' : $branch->paycoref,
+    'branch_name' => ! $branch ? '' : $branch->BrLoc,
     'month'       => Carbon::parse($request->dateFrom)->format("F"),
+    'year'        => Carbon::parse($request->dateFrom)->format("Y"),
     'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
    ];
 
@@ -426,11 +429,12 @@ class IAPSPrintingCtrl extends Controller
    }
    array_push($data, $final_data);
   }
-  $branch = LBBranch::select('paycoref')
+  $branch = LBBranch::select('paycoref','BrLoc')
    ->where('BrCode', $request->brcode)->first();
   $header = [
-   'branch_name' => ! $branch ? '' : $branch->paycoref,
+   'branch_name' => ! $branch ? '' : $branch->BrLoc,
    'month'       => Carbon::parse($request->dateFrom)->format("F"),
+   'year'        => Carbon::parse($request->dateFrom)->format("Y"),
    'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
   ];
 
@@ -515,11 +519,12 @@ class IAPSPrintingCtrl extends Controller
 
   }
   // return $data;
-  $branch = LBBranch::select('paycoref')
+  $branch = LBBranch::select('paycoref','BrLoc')
    ->where('BrCode', $request->brcode)->first();
   $header = [
-   'branch_name' => ! $branch ? '' : $branch->paycoref,
+   'branch_name' => ! $branch ? '' : $branch->BrLoc,
    'month'       => Carbon::parse($request->dateFrom)->format("F"),
+   'year'        => Carbon::parse($request->dateFrom)->format("Y"),
    'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
   ];
 
@@ -1114,11 +1119,12 @@ class IAPSPrintingCtrl extends Controller
   }
 
   // return $data;
-  $branch = LBBranch::select('paycoref')
+  $branch = LBBranch::select('paycoref','BrLoc')
    ->where('BrCode', $request->brcode)->first();
   $header = [
-   'branch_name' => ! $branch ? '' : $branch->paycoref,
+   'branch_name' => ! $branch ? '' : $branch->BrLoc,
    'month'       => Carbon::parse($request->dateFrom)->format("F"),
+   'year'        => Carbon::parse($request->dateFrom)->format("Y"),
    'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
   ];
 
@@ -1344,11 +1350,12 @@ class IAPSPrintingCtrl extends Controller
    array_push($data, $final_data);
   }
 
-  $branch = LBBranch::select('paycoref')
+  $branch = LBBranch::select('paycoref','BrLoc')
    ->where('BrCode', $request->brcode)->first();
   $header = [
-   'branch_name' => ! $branch ? '' : $branch->paycoref,
+   'branch_name' => ! $branch ? '' : $branch->BrLoc,
    'month'       => Carbon::parse($request->dateFrom)->format("F"),
+   'year'        => Carbon::parse($request->dateFrom)->format("Y"),
    'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
   ];
 

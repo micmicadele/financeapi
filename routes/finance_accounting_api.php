@@ -172,7 +172,7 @@ Route::group(
                 // RFV
                 Route::post('print/RFRB', [IAPSPrintingCtrl::class, 'printRRF']);
                 Route::post('print/RFVSum', [IAPSPrintingCtrl::class, 'printRFV']);
-                Route::post('print/CRB', [IAPSPrintingCtrl::class, 'printCrb']);
+                Route::post('print/RFVCRB', [IAPSPrintingCtrl::class, 'printCrb']);
 
                 // RFV
 

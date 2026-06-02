@@ -8,32 +8,34 @@
     <!-- <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"> -->
 
     <style>
-        /** Define the margins of your page **/
-        @page {
-            margin: 70px 25px;
-        }
-        body {
-            font-family: 'Poppins', sans-serif;
-        }
-        header {
-            position: fixed;
-            top: -60px;
-            left: 0px;
-            right: 0px;
-            height: 50px;
-        }
+    /** Define the margins of your page **/
+    @page {
+        margin: 70px 25px;
+    }
 
-        footer {
-            position: fixed;
-            bottom: -60px;
-            left: 0px;
-            right: 0px;
-            height: 20px;
-        }
+    body {
+        font-family: 'Poppins', sans-serif;
+    }
 
-        .page-number:before {
-            content: "Page: " counter(page);
-        }
+    header {
+        position: fixed;
+        top: -60px;
+        left: 0px;
+        right: 0px;
+        height: 50px;
+    }
+
+    footer {
+        position: fixed;
+        bottom: -60px;
+        left: 0px;
+        right: 0px;
+        height: 20px;
+    }
+
+    .page-number:before {
+        content: "Page: "counter(page);
+    }
     </style>
 </head>
 
@@ -41,62 +43,63 @@
     @include('Finance.components.page-footer', ['footer_details' => $footer])
     @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.rfvcd-header-main')
     @php
-        // initialize
+    // initialize
 
-        $rowcounter = 0;
-        $totalChkAmount = 0;
-        use Carbon\Carbon;
+    $rowcounter = 0;
+    $totalChkAmount = 0;
+    use Carbon\Carbon;
     @endphp
-    <page >
+    <page>
         <!-- Define header and footer blocks before your content -->
-    <table style="font-size:11px; position:relative;  height:7mm;top:4mm; color:#222;" >
-         <tr>
-            <td width='121.5mm' colspan="6" height='16' style='text-align: right;'>
-                   <b><u>{{ $bank }}</u></b>
-            </td>
-        </tr>
-        @foreach ($body as $data)
-        <tr>
+        <table style="font-size:11px; position:relative;  height:7mm;top:8mm; color:#222;" cellpadding="0 1"
+            cellspacing="0 1">
+            <tr>
+                <td width='121.5mm' colspan="6" style='text-align: right;'>
+                    <b><u>{{ $bank }}</u></b>
+                </td>
+            </tr>
+            @foreach ($body as $data)
+            <tr>
 
-            @php
+                @php
                 $totalChkAmount+= $data['ChkAmount'];
-            @endphp
-            @if($rowcounter >= 38)
-              <tr>
+                @endphp
+                @if($rowcounter >= 38)
+            <tr>
                 <td colspan="6">
                     <div style="page-break-after: always;"></div>
                 </td>
-              </tr>
-              @php
-                    $rowcounter = 1;
-              @endphp
+            </tr>
+            @php
+            $rowcounter = 1;
+            @endphp
             @endif
             <tr>
-                <td width='16mm' height='16' style='text-align: left;'>
-                        {{ Carbon::parse($data['ChkDate'])->format('d-M')}}
+                <td width='16mm' style='text-align: left;'>
+                    {{ Carbon::parse($data['ChkDate'])->format('d-M')}}
                 </td>
-                <td width='121.5mm' height='16' style='text-align: left;'>
-                          {{$data['Payee'] .'--'. $rowcounter}}
+                <td width='121.5mm' style='text-align: left;'>
+                    {{$data['Payee']}}
                 </td>
-                <td width='15mm' height='16' style='text-align: center;'>
-                          {{$data['RFVNum']}}
+                <td width='15mm' style='text-align: center;'>
+                    {{$data['RFVNum']}}
                 </td>
-                <td width='12mm' height='16' style='text-align: right;'>
-                          {{$data['ChkNum']}}
+                <td width='12mm' style='text-align: right;'>
+                    {{$data['ChkNum']}}
                 </td>
-                <td width='15mm' height='16' style='text-align: right;'>
-                          {{number_format($data['ChkAmount'],2)}}
+                <td width='15mm' style='text-align: right;'>
+                    {{number_format($data['ChkAmount'],2)}}
                 </td>
-                 <td width='12mm' height='16' style='text-align: center;'>
-                          {{$data['CStat']}}
+                <td width='12mm' style='text-align: center;'>
+                    {{$data['CStat']}}
                 </td>
             </tr>
-        </tr>
-        @php
-           $rowcounter++;
-        @endphp
-        @endforeach
-         <tr>
+            </tr>
+            @php
+            $rowcounter++;
+            @endphp
+            @endforeach
+            <tr>
 
                 <td colspan="23">
                     <hr />
@@ -108,7 +111,7 @@
 
             </tr>
         </table>
-       </div>
+        </div>
     </page>
 
 </body>
