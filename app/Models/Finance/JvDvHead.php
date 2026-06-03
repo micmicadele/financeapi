@@ -12,7 +12,6 @@ class JvDvHead extends Model
     use HasFactory;
     use TrimOnFetch;
 
-    public $timestamps = false;
     protected $connection = 'tfinance';
 
     protected $table = 'tJvDvHead';
@@ -66,4 +65,6 @@ class JvDvHead extends Model
     {
         return $this->belongsTo(LBBranch::class, 'brcode', 'BrCode');
     }
+
+    public $timestamps = false;
 }
