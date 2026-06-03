@@ -56,36 +56,21 @@ class JVController extends Controller
 
     public function getAllJV(Request $request)
     {
-
         $validation = Validator::make(
             $request->all(),
             [
-                'empid' => 'required'
+                'empid' => 'required',
             ],
             [
-                'empid.required' => 'You are not authenticated, please re-login.'
+                'empid.required' => 'You are not authenticated, please re-login.',
             ]
         );
 
         if ($validation->fails()) {
-            return response()->json([
-                'message' => $validation->errors()
-            ], 422);
+            return response()->json(['message' => $validation->errors()], 422);
         }
 
-        $date_from = $request->fromDate ?? date('Y-m-d');
-        $date_to = $request->toDate ?? date('Y-m-d');
-
-        if (strtotime($date_from) > strtotime($date_to)) {
-            return response()->json([
-                'message' => 'Invalid date range: The start date must be before or equal to the end date.'
-            ], 400);
-        }
-
-        // get user branch access
         $branchAccess = $this->auth->getBranches($request->empid)->getData();
-
-        // map branch code for whereIn query
         $branchCodes = array_map(function ($item) {
             return $item->branch_code;
         }, $branchAccess);
@@ -102,33 +87,36 @@ class JVController extends Controller
                 'branch.BrLoc as branchLocation'
             );
 
-        if ($request->brcode) {
-
-            $query->where('jvhead.brcode', $request->brcode)
-                ->whereBetween(
-                    DB::raw('CAST(jvhead.jvdate AS DATE)'),
-                    [$date_from, $date_to]
-                );
-        } elseif ($request->fromDate || $request->toDate) {
-
-            $query->whereBetween(
-                DB::raw('CAST(jvhead.jvdate AS DATE)'),
-                [$date_from, $date_to]
-            )->whereIn('jvhead.brcode', $branchCodes);
+        if (isset($request->brcode) && trim($request->brcode) != '') {
+            $query->where('jvhead.brcode', '=', $request->brcode);
         } else {
-
-            $query->whereDate(
-                'jvhead.jvdate',
-                date('Y-m-01')
-            )->whereIn('jvhead.brcode', $branchCodes);
+            $query->whereIn('jvhead.brcode', $branchCodes);
         }
 
-        $allJvData = $query
-            ->orderBy('jvhead.jvnumber', 'DESC')
-            ->orderBy('branch.BrLoc', 'ASC')
+        if (!empty($request->fromDate) && !empty($request->toDate)) {
+            $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
+            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+
+            $query->whereBetween(DB::raw('CAST(jvhead.jvdate AS DATE)'), [$fromDate, $toDate]);
+        } elseif (!empty($request->fromDate)) {
+            $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
+
+            $query->whereDate('jvhead.jvdate', '=', $fromDate);
+        } elseif (!empty($request->toDate)) {
+            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+
+            $query->whereDate('jvhead.jvdate', '=', $toDate);
+        } else {
+            $fromDate = date('Y-m-01');
+
+            $query->whereDate('jvhead.jvdate', '=', $fromDate);
+        }
+
+        $allJvData = $query->orderBy('jvhead.jvnumber', 'desc')
+            ->orderBy('branch.BrLoc', 'asc')
             ->get();
 
-        return response()->json($allJvData);
+        return response()->json($allJvData, 200);
     }
 
 
