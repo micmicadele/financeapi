@@ -19,7 +19,7 @@ class TransferExpenseService
      */
     private const EXPENSE_GROUPS = [
         'department' => ['901', '902', '903', '904', '905', '906', '907'],
-        'executive' => ['1000'],
+        'confidential' => ['1000'],
         'central' => ['1100'],
     ];
 
@@ -123,7 +123,7 @@ class TransferExpenseService
             ->where('transtype', 'transfer')
             ->distinct()
             ->pluck('brcode')
-            ->map(fn($branch) => trim((string) $branch))
+            ->map(fn ($branch) => trim((string) $branch))
             ->filter()
             ->values();
 
@@ -152,7 +152,7 @@ class TransferExpenseService
     {
         return $this->mergeExpenseCollections(
             $this->jvBodyRows($brcode, $startDate, ['901', '902', '903', '904', '905', '906'], 'JV-DEPARTMENT'),
-            $this->jvBodyRows($brcode, $startDate, ['1000'], 'JV-EXECUTIVE'),
+            $this->jvBodyRows($brcode, $startDate, ['1000'], 'JV-CONFIDENTIAL'),
             $this->jvBodyRows($brcode, $startDate, ['1100'], 'JV-CENTRAL')
         );
     }
@@ -161,7 +161,7 @@ class TransferExpenseService
     {
         return $this->mergeExpenseCollections(
             $this->dvRows($brcode, $startDate, ['901', '902', '903', '904', '905', '906', '907'], 'DV-DEPARTMENT'),
-            $this->dvRows($brcode, $startDate, ['1000'], 'DV-EXECUTIVE'),
+            $this->dvRows($brcode, $startDate, ['1000'], 'DV-CONFIDENTIAL'),
             $this->dvRows($brcode, $startDate, ['1100'], 'DV-CENTRAL')
         );
     }
@@ -170,7 +170,7 @@ class TransferExpenseService
     {
         return $this->mergeExpenseCollections(
             $this->crjRows($brcode, $startDate, ['901', '902', '903', '904', '905', '906', '907'], 'CRJ-DEPARTMENT'),
-            $this->crjRows($brcode, $startDate, ['1000'], 'CRJ-EXECUTIVE'),
+            $this->crjRows($brcode, $startDate, ['1000'], 'CRJ-CONFIDENTIAL'),
             $this->crjRows($brcode, $startDate, ['1100'], 'CRJ-CENTRAL')
         );
     }
@@ -198,7 +198,7 @@ class TransferExpenseService
             ->where($this->accountPrefixPredicate('acctcode', ['901', '902', '903', '904', '905', '906', '907', '1000', '1100'], true))
             ->groupBy('acctcode', 'acctname')
             ->get()
-            ->map(fn($row) => $this->normalizeExpenseRow($row, 'SHARING', true));
+            ->map(fn ($row) => $this->normalizeExpenseRow($row, 'SHARING', true));
     }
 
     public function getHoTakeupEntries(string $brcode, string $startDate, string $endDate): Collection
@@ -213,24 +213,24 @@ class TransferExpenseService
             ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
             ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
             ->where('brcode', $brcode)
-            ->where('jvnumber', $this->periodJvPrefix($startDate) . '-05')
+            ->where('jvnumber', $this->periodJvPrefix($startDate).'-05')
             ->whereNotIn('acctcode', self::SHARING_EXCLUDED_ACCOUNTS)
             ->where($this->accountPrefixPredicate('acctcode', ['901', '902', '903', '904', '905', '906', '907', '1000', '1100'], true))
             ->groupBy('acctcode', 'acctname')
             ->get()
-            ->map(fn($row) => $this->normalizeExpenseRow($row, 'TAKEUP', true));
+            ->map(fn ($row) => $this->normalizeExpenseRow($row, 'TAKEUP', true));
     }
 
     public function mergeExpenseCollections(Collection ...$collections): Collection
     {
-        return collect($collections)->flatMap(fn(Collection $collection) => $collection)->values();
+        return collect($collections)->flatMap(fn (Collection $collection) => $collection)->values();
     }
 
     public function aggregateExpenses(Collection $expenses): Collection
     {
         // Use collection grouping instead of repeated manual looping and totaling.
         return $expenses
-            ->filter(fn(array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
+            ->filter(fn (array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
             ->groupBy('acctcode')
             ->map(function (Collection $group) {
                 $first = $group->first();
@@ -242,10 +242,10 @@ class TransferExpenseService
                     'credit' => round($group->sum('credit'), 2),
                     'source' => $group->pluck('source')->unique()->implode('+'),
                     'group' => $this->expenseGroupFor($first['acctcode']),
-                    'sharing' => $group->contains(fn(array $row) => $row['sharing']),
+                    'sharing' => $group->contains(fn (array $row) => $row['sharing']),
                 ];
             })
-            ->filter(fn(array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
+            ->filter(fn (array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
             ->sortBy('acctcode')
             ->values();
     }
@@ -258,7 +258,7 @@ class TransferExpenseService
     public function buildPreviewRows(Collection $expenses): Collection
     {
         return $this->distributeSharing($expenses)
-            ->map(fn(array $row, int $index) => $this->responseRow($row, $index))
+            ->map(fn (array $row, int $index) => $this->responseRow($row, $index))
             ->values();
     }
 
@@ -267,27 +267,27 @@ class TransferExpenseService
         $period = Carbon::parse($bookdate)->format('F Y');
 
         if ($brcode == '011' || $brcode == '001') {
-            return 'To transfer sharing of expenses for the month of ' . $period;
+            return 'To transfer sharing of expenses for the month of '.$period;
         }
 
-        return 'To transfer Head Office expense to Main for the month of ' . $period;
+        return 'To transfer Head Office expense to Main for the month of '.$period;
     }
 
     public function computeDepartmentTotals(Collection $entries): Collection
     {
         return $entries
-            ->groupBy(fn(array $row) => $row['tags']['group'])
-            ->map(fn(Collection $group) => [
-                'debit' => round($group->sum(fn(array $row) => $row['amounts']['debit']), 2),
-                'credit' => round($group->sum(fn(array $row) => $row['amounts']['credit']), 2),
+            ->groupBy(fn (array $row) => $row['tags']['group'])
+            ->map(fn (Collection $group) => [
+                'debit' => round($group->sum(fn (array $row) => $row['amounts']['debit']), 2),
+                'credit' => round($group->sum(fn (array $row) => $row['amounts']['credit']), 2),
             ]);
     }
 
     public function computeBranchTotals(Collection $entries): array
     {
         return [
-            'total_debit' => round($entries->sum(fn(array $row) => $row['amounts']['debit']), 2),
-            'total_credit' => round($entries->sum(fn(array $row) => $row['amounts']['credit']), 2),
+            'total_debit' => round($entries->sum(fn (array $row) => $row['amounts']['debit']), 2),
+            'total_credit' => round($entries->sum(fn (array $row) => $row['amounts']['credit']), 2),
         ];
     }
 
@@ -298,8 +298,8 @@ class TransferExpenseService
 
     public function buildShareDistribution(Collection $expenses): Collection
     {
-        // Keep the computed amounts unchanged and store sharing
-        //info separately for preview/apply handling.
+    // Keep the computed amounts unchanged and store sharing
+    //info separately for preview/apply handling.
         $shareArray = $this->buildShareArray($expenses);
 
         return $expenses->map(function (array $row) use ($shareArray) {
@@ -313,9 +313,9 @@ class TransferExpenseService
     public function buildShareArray(Collection $expenses): Collection
     {
         return $expenses
-            ->filter(fn(array $row) => $row['sharing'])
+            ->filter(fn (array $row) => $row['sharing'])
             ->groupBy('group')
-            ->map(fn(Collection $group) => [
+            ->map(fn (Collection $group) => [
                 'debit' => round($group->sum('debit'), 2),
                 'credit' => round($group->sum('credit'), 2),
             ]);
@@ -329,7 +329,7 @@ class TransferExpenseService
     public function applyTransferEntries(Collection $entries): array
     {
         return $entries
-            ->map(fn(array $entry) => [
+            ->map(fn (array $entry) => [
                 'acctcode' => $entry['acctcode'],
                 'acctname' => $entry['acctname'],
                 'debit' => $entry['amounts']['debit'],
@@ -347,7 +347,7 @@ class TransferExpenseService
                 'branch_code' => $brcode,
                 'bookdate' => $bookdate,
                 'particulars' => $this->buildParticulars($brcode, $bookdate),
-                'sharing_mode' => $entries->contains(fn(array $row) => $row['tags']['sharing']),
+                'sharing_mode' => $entries->contains(fn (array $row) => $row['tags']['sharing']),
                 'department_totals' => $this->computeDepartmentTotals($entries),
                 'record_count' => $entries->count(),
                 'generated_at' => Carbon::now()->format('Y-m-d H:i:s'),
@@ -381,7 +381,7 @@ class TransferExpenseService
             ->where($this->accountPrefixPredicate("{$table}.acctcode", $prefixes, true))
             ->groupBy("{$table}.acctcode", "{$table}.acctname")
             ->get()
-            ->map(fn($row) => $this->normalizeExpenseRow($row, $source));
+            ->map(fn ($row) => $this->normalizeExpenseRow($row, $source));
     }
 
     private function dvRows(string $brcode, string $startDate, array $prefixes, string $source): Collection
@@ -405,7 +405,7 @@ class TransferExpenseService
             ->where($this->accountPrefixPredicate("{$table}.acctcode", $prefixes, true))
             ->groupBy("{$table}.acctcode", "{$table}.acctname")
             ->get()
-            ->map(fn($row) => $this->normalizeExpenseRow($row, $source));
+            ->map(fn ($row) => $this->normalizeExpenseRow($row, $source));
     }
 
     private function crjRows(string $brcode, string $startDate, array $prefixes, string $source): Collection
@@ -429,7 +429,7 @@ class TransferExpenseService
             ->where($this->accountPrefixPredicate('fin_tbl_crjsundries.acctcode', $prefixes, true))
             ->groupBy('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->get()
-            ->map(fn($row) => $this->normalizeExpenseRow($row, $source));
+            ->map(fn ($row) => $this->normalizeExpenseRow($row, $source));
     }
 
     private function normalizeExpenseRow(object $row, string $source, bool $sharing = false): array
@@ -453,7 +453,7 @@ class TransferExpenseService
         $credit = round((float) $row['credit'], 2);
 
         return [
-            'id' => 'transfer-' . $row['acctcode'] . '-' . $index,
+            'id' => 'transfer-'.$row['acctcode'].'-'.$index,
             'acctcode' => $row['acctcode'],
             'acctname' => $row['acctname'],
             'amounts' => [
@@ -477,7 +477,7 @@ class TransferExpenseService
         $compact = str_replace(' ', '', $acctcode);
 
         foreach (self::EXPENSE_GROUPS as $group => $prefixes) {
-            if (collect($prefixes)->contains(fn(string $prefix) => str_starts_with($compact, $prefix))) {
+            if (collect($prefixes)->contains(fn (string $prefix) => str_starts_with($compact, $prefix))) {
                 return $group;
             }
         }
@@ -536,7 +536,7 @@ class TransferExpenseService
             ->where($this->expenseAccountPredicate('tDvBody.acctcode'))
             ->distinct()
             ->pluck('tDvHead.brcode')
-            ->map(fn($branch) => trim((string) $branch))
+            ->map(fn ($branch) => trim((string) $branch))
             ->filter()
             ->values();
     }
@@ -555,7 +555,7 @@ class TransferExpenseService
             ->where($this->expenseAccountPredicate('tJvDvBody.acctcode'))
             ->distinct()
             ->pluck('tJvDvHead.brcode')
-            ->map(fn($branch) => trim((string) $branch))
+            ->map(fn ($branch) => trim((string) $branch))
             ->filter();
     }
 
