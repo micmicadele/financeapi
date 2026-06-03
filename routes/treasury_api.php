@@ -210,11 +210,8 @@ Route::group(
                 Route::post('/take-up-sharing', [JVController::class, 'takeUpSharing']);
                 Route::post('/take-up-expense', [JVController::class, 'takeUpExpense']);
                 Route::post('/save', [JVController::class, 'saveJvData']);
-                Route::get('/fetch/{brcode}/{jvnumber}', [JVController::class, 'fetchJvData']);
-                Route::post('/delete', [JVController::class, 'deleteJV']);
-                Route::post('/cancel', [JVController::class, 'cancelJV']);
-                Route::post('/unpost', [JVController::class, 'unpostJV']);
-                Route::post('/postjv', [JVController::class, 'postJV']);
+                Route::post('/fetch/{jvnumber}', [JVController::class, 'fetchJvData']);
+                Route::post('/cancel/{jvnumber}', [JVController::class, 'cancelJV']);
             }
         );
     }
