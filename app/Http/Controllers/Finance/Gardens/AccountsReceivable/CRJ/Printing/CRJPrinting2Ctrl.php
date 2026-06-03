@@ -9,7 +9,6 @@ use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJSundries;
-use App\Models\Finance\ORSource;
 use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -127,8 +126,8 @@ class CRJPrinting2Ctrl extends Controller
                 $source     = trim($source);
                 $sourceName = $this->cache->getOrSourceName($source);
 
-                $orSourceResult = $this->buildOrSourceData($crjEntries, $source);
-                $bookEntries    = $this->buildBookEntries($crjEntries, $source, $coaMap);
+                $orSourceResult = $this->helpers->buildOrSourceData($crjEntries, $source);
+                $bookEntries    = $this->helpers->buildBookEntries($crjEntries, $source, $coaMap);
 
                 $gpc = [];
 
@@ -383,175 +382,6 @@ class CRJPrinting2Ctrl extends Controller
             'intvat'    => $intvat,
             'sunvat'    => $sunvats,
             'cntype'    => $cntype,
-        ];
-    }
-
-    // OR-source detail rows with running totals
-    private function buildOrSourceData(array $crjEntries, string $source): array
-    {
-        $rows      = [];
-        $detailPri = 0.0;
-        $detailInt = 0.0;
-        $detailDr  = 0.0;
-        $detailCr  = 0.0;
-        $totalEvat = 0.0;
-
-        foreach ($crjEntries as $entry) {
-            if (trim($entry['orsrc']) !== $source) {
-                continue;
-            }
-
-            $evat = 0.0;
-            foreach ($entry['intvat'] as $v) {
-                $evat += (float) $v;
-            }
-            foreach ($entry['sunvat'] as $v) {
-                $evat += (float) $v;
-            }
-            $totalEvat += $evat;
-
-            $contnumPrint = trim($entry['orstatus']) === 'CANCELLED'
-                ? $entry['orstatus']
-                : $entry['contnum'];
-
-            $rows[] = [
-                'ordate'    => $entry['ordate'],
-                'ornum'     => $entry['ornum'],
-                'contnum'   => $contnumPrint,
-                'payee'     => $entry['payee'],
-                'paytype'   => $entry['paytype'],
-                'principal' => $entry['principal'],
-                'interest'  => $entry['interest'],
-                'acctcode'  => $entry['acctcode'],
-                'debit'     => $entry['debit'],
-                'credit'    => $entry['credit'],
-                'evat'      => round($evat, 2),
-            ];
-
-            foreach ($entry['principal'] as $v) {
-                $detailPri += (float) $v;
-            }
-            foreach ($entry['interest'] as $v) {
-                $detailInt += (float) $v;
-            }
-            foreach ($entry['debit'] as $v) {
-                $detailDr += (float) $v;
-            }
-            foreach ($entry['credit'] as $v) {
-                $detailCr += (float) $v;
-            }
-        }
-
-        return [
-            'data'    => $rows,
-            'summary' => [
-                'principal' => $detailPri,
-                'interest'  => $detailInt,
-                'debit'     => $detailDr,
-                'credit'    => $detailCr,
-                'evat'      => $totalEvat,
-            ],
-        ];
-    }
-
-    // Book entries (COA) block – O(entries) via keyed map
-    private function buildBookEntries(array $crjEntries, string $source, array &$coaMap): array
-    {
-        $sumPrin      = 0.0;
-        $sumCrypt     = 0.0;
-        $sumInte      = 0.0;
-        $sumInteCrypt = 0.0;
-        $sumVat       = 0.0;
-        $sumDr        = 0.0;
-        $sumCr        = 0.0;
-
-        // Reset balances for this source pass
-        foreach ($coaMap as &$entry) {
-            $entry['debit']  = 0.0;
-            $entry['credit'] = 0.0;
-        }
-        unset($entry);
-
-        foreach ($crjEntries as $suma) {
-            if (trim($suma['orsrc']) !== $source) {
-                continue;
-            }
-
-            $cntype = $suma['cntype'];
-
-            foreach ($suma['principal'] as $v) {
-                $amt = (float) $v;
-                $cntype === 'epi' ? ($sumCrypt += $amt) : ($sumPrin += $amt);
-                $sumCr += $amt;
-            }
-            foreach ($suma['interest'] as $v) {
-                $amt = (float) $v;
-                $cntype === 'epi' ? ($sumInteCrypt += $amt) : ($sumInte += $amt);
-                $sumCr += $amt;
-            }
-            foreach ($suma['intvat'] as $v) {
-                $amt = (float) $v;
-                $cntype === 'epi' ? ($sumInteCrypt -= $amt) : ($sumInte -= $amt);
-                $sumVat += $amt;
-            }
-
-            foreach (array_keys($suma['acctcode']) as $h) {
-                $code = trim($suma['acctcode'][$h]);
-                $dr   = (float) $suma['debit'][$h];
-                $cr   = (float) $suma['credit'][$h];
-                $vat  = (float) $suma['sunvat'][$h];
-
-                $sumDr  += $dr;
-                $sumCr  += $cr;
-                $sumVat += $vat;
-
-                if (isset($coaMap[$code])) {
-                    $coaMap[$code]['debit']  += $dr;
-                    $coaMap[$code]['credit'] += ($cr - $vat);
-                }
-            }
-        }
-
-        foreach (
-            [
-                '100 200-01' => $sumPrin,
-                '100 200-07' => $sumCrypt,
-                '400 200-01' => $sumInte,
-                '400 200-02' => $sumInteCrypt,
-                '200 500-01' => $sumVat,
-            ] as $code => $value
-        ) {
-            if (isset($coaMap[$code])) {
-                $coaMap[$code]['credit'] = $value;
-            }
-        }
-
-        ksort($coaMap);
-
-        $accountRows = [];
-        foreach ($coaMap as $entry) {
-            $dr = round((float) $entry['debit'],  2);
-            $cr = round((float) $entry['credit'], 2);
-
-            if ($dr == 0 && $cr == 0) {
-                continue;
-            }
-
-            $accountRows[] = [
-                'acctcode' => $entry['acctcode'],
-                'acctname' => $entry['acctname'],
-                'pdr'      => $dr,
-                'pcr'      => $cr,
-            ];
-        }
-
-        if (empty($accountRows)) {
-            return [];
-        }
-
-        return [
-            'data'    => $accountRows,
-            'summary' => ['debit' => $sumDr, 'credit' => $sumCr],
         ];
     }
 

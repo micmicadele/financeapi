@@ -2,7 +2,7 @@
 
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CRJCachingCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting1Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting2Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting11_09182018;
@@ -47,9 +47,9 @@ Route::group(
                         Route::post('/crjprint11',          [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
                         Route::post('/crjprint1_expand',    [CRJPrintingExpandCtrl::class, 'CRJPrintingExpand']);
                         // ELSE
-                        Route::post('/crjprint1',           [CRJprinting1Ctrl::class, 'CRJPrinting1']); //crjprint1
+                        Route::post('/crjprint1',           [CRJPrinting1Ctrl::class, 'CRJPrinting1']); //crjprint1
                         Route::post('/crjprint2',           [CRJPrinting2Ctrl::class, 'CRJPrinting2']); //crjprint
-                        Route::post('crjprint11_09182018',  [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
+                        Route::post('/crjprint11_09182018',  [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
                     }
                 );
             }

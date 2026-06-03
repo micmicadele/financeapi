@@ -8,14 +8,11 @@ use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJSundries;
-use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
 use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CRJPrintingExpandCtrl extends Controller
 {
@@ -26,19 +23,10 @@ class CRJPrintingExpandCtrl extends Controller
         $this->helpers = new CashReceiptsJournalHelpers();
     }
 
-    // Public API
     public function CRJPrintingExpand(Request $request)
-    // public function CRJPrintingExpand($company_code, $brcode, $start_period, $end_period)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
-
-        // $request = new Request([
-        //     'company_code' => $company_code,
-        //     'brcode'       => $brcode,
-        //     'start_period' => $start_period,
-        //     'end_period'   => $end_period,
-        // ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',
@@ -226,8 +214,6 @@ class CRJPrintingExpandCtrl extends Controller
             'period_covered' => $start_period,
         ];
 
-        // return   ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData, 'jv_info' => []];
-
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.crj-expand',
             ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData, 'jv_info' => []]
@@ -239,161 +225,6 @@ class CRJPrintingExpandCtrl extends Controller
         $this->cache->storePdf($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period, $pdf->output());
 
         return $pdf->stream('CRJ-LOTS_' . $end_period . '.pdf');
-    }
-
-    // =========================================================================
-    // Public GPC methods â€“ kept for backward compatibility, delegate to helpers
-    // =========================================================================
-
-    public function lotGrossProfitComputation(
-        array $data,
-        int &$contyear,
-        float &$totalgprcrypt,
-        float &$totaloutput,
-        float &$totalgprlot,
-        float &$totalevat_crypt,
-        array &$jv1arrdetails
-    ): array {
-        $lotData = [];
-
-        $this->helpers->grossProfitComputationLot(
-            $data['otherbrcode'],
-            $data['areaid'],
-            $data['start_period'],
-            $data['end_period'],
-            $data['dis_source'],
-            (int) $data['repyear'],
-            $lotData,
-            $totalgprlot,
-            $totaloutput
-        );
-
-        return $lotData;
-    }
-
-    public function planAndPlusGrossProfitComputation(
-        array $data,
-        float &$total_vat_plan,
-        float &$totalgprplan,
-        float &$totaloutput
-    ): array {
-        $planData = ['data' => [], 'summary' => []];
-        $plusData = ['data' => [], 'summary' => []];
-
-        $this->helpers->grossProfitComputationPlan(
-            $data['otherbrcode'],
-            (int) $data['repyear'],
-            (int) $data['contyear'],
-            $data['start_period'],
-            $data['end_period'],
-            $data['areaid'],
-            $data['dis_source'],
-            $planData,
-            $totaloutput,
-            $totalgprplan,
-            $total_vat_plan
-        );
-
-        $this->helpers->groosProfitComputationPlus(
-            $data['otherbrcode'],
-            $data['areaid'],
-            (int) $data['repyear'],
-            (int) $data['contyear'],
-            $data['dis_source'],
-            $data['start_period'],
-            $data['end_period'],
-            $plusData,
-            $planData
-        );
-
-        return ['plan_data' => $planData, 'plus_data' => $plusData];
-    }
-
-    public function plusGrossProfitComputation(
-        object $details,
-        float &$totaloutput,
-        float &$total_vat_plan,
-        float &$totalgprplan,
-        int &$contyear
-    ): array {
-        $plusData = ['data' => [], 'summary' => []];
-        $planData = ['data' => [], 'summary' => []];
-
-        $this->helpers->groosProfitComputationPlus(
-            $details->otherbrcode,
-            $details->areaid,
-            (int) $details->repyear,
-            $contyear,
-            $details->dis_source,
-            $details->date1,
-            $details->date2,
-            $plusData,
-            $planData
-        );
-
-        return $plusData;
-    }
-
-    public function discountGrossProfitComputation(
-        array $data,
-        float &$totaldiscount,
-        float &$total_vat_disc,
-        float &$totaldisc_crypt,
-        float &$total_vat_disc1
-    ): array {
-        $discountData = [];
-
-        $this->helpers->getDiscount(
-            $data['otherbrcode'],
-            $data['areaid'],
-            $data['start_period'],
-            $data['end_period'],
-            (int) $data['repyear'],
-            (int) $data['contyear'],
-            $total_vat_disc,
-            $totaldiscount,
-            $data['dis_source'],
-            $discountData
-        );
-
-        return $discountData;
-    }
-
-    public function getTotalDrCr(object $data, string $paytype, float &$total1, float &$total2): void
-    {
-        $sundries = CRJSundries::select('fin_tbl_crjsundries.uid', 'debit', 'credit')
-            ->leftJoin('fin_tbl_crjlot_detail', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjlot_detail.headuid')
-            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->whereBetween('fin_tbl_crjhead.ordate', [$data->date1, $data->date2])
-            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
-            ->where('fin_tbl_crjsundries.orsource', $data->dis_source)
-            ->where('fin_tbl_crjsundries.brcode', $data->otherbrcode)
-            ->where('fin_tbl_crjlot_detail.paytype', $paytype)
-            ->where('fin_tbl_crjlot_detail.areaid', $data->areaid)
-            ->where('fin_tbl_crjsundries.contractyear', $data->yr)
-            ->where('fin_tbl_crjsundries.remarks', 'trivantage')
-            ->distinct()
-            ->get();
-
-        foreach ($sundries as $row) {
-            $total1 += round((float) $row->debit,  2);
-            $total2 += round((float) $row->credit, 2);
-        }
-    }
-
-    public function getBranch(string $brcode): object
-    {
-        return (object) $this->helpers->getBranch($brcode);
-    }
-
-    public function getGPRAndDevCostByAreaId(array $data, float &$gpr, float &$devcost): void
-    {
-        [$gpr, $devcost] = $this->helpers->getGprDevcostByAreaId(
-            $data['otherbrcode'],
-            $data['areaid'],
-            (int) $data['contyear'],
-            (int) $data['repyear']
-        );
     }
 
     // Private helpers
@@ -499,9 +330,9 @@ class CRJPrintingExpandCtrl extends Controller
 
         foreach ($lots as $lot) {
             $coltype[]   = $lot->paytype;
-            $principal[] = (float) $lot->principal  == 0 ? 0 : $lot->principal;
-            $interest[]  = (float) $lot->interest   == 0 ? 0 : $lot->interest;
-            $intvat[]    = (float) $lot->vat        == 0 ? 0 : $lot->vat;
+            $principal[] = round((float) $lot->principal, 2);
+            $interest[]  = round((float) $lot->interest,  2);
+            $intvat[]    = round((float) $lot->vat,       2);
         }
 
         $sundries = CRJSundries::where('brcode', $brcode)

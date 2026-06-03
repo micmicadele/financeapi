@@ -9,8 +9,8 @@ use App\Models\Finance\CRJjvEntry;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
-use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
+use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +19,7 @@ class CRJPrinting11_09182018 extends Controller
 {
     private CashReceiptsJournalHelpers $helpers;
 
-    public function __construct()
+    public function __construct(private readonly CRJCacheService $cache)
     {
         $this->helpers = new CashReceiptsJournalHelpers();
     }
@@ -73,6 +73,22 @@ class CRJPrinting11_09182018 extends Controller
             return response()->json(['message' => 'Cash Receipt Journal is not found.'], 404);
         }
 
+        // Layer 3 — serve cached PDF directly (no DB calls, no JV writes)
+        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2);
+        if ($cachedPdfPath !== null) {
+            return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
+        }
+
+        // Layer 2 — serve pre-computed view data (skips all DB queries and JV writes)
+        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2);
+        if ($cachedView !== null) {
+            $pdf = Pdf::loadView(
+                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
+                $cachedView
+            )->setPaper('folio', 'landscape');
+            return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
+        }
+
         $coaTemplate = $this->buildChartOfAccountsMap($brcode, $date1, $date2);
 
         $crjRows = CRJHead::select(
@@ -116,9 +132,7 @@ class CRJPrinting11_09182018 extends Controller
 
         foreach ($uniqueSources as $source) {
             $source     = trim($source);
-            $sourceName = strtoupper(trim(
-                ORSource::where('sourcecode', $source)->value('sourcename') ?? ''
-            ));
+            $sourceName = $this->cache->getOrSourceName($source);
 
             // COA map is re-zeroed per source inside buildBookEntries
             $coaMap = $coaTemplate;
@@ -228,6 +242,10 @@ class CRJPrinting11_09182018 extends Controller
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
             ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo]
         )->setPaper('folio', 'landscape');
+
+        $viewData = ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo];
+        $this->cache->storeViewData($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2, $viewData);
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2, $pdf->output());
 
         return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
     }
@@ -475,11 +493,11 @@ class CRJPrinting11_09182018 extends Controller
                 'payee'     => $entry['payee'],
                 'paytype'   => $entry['paytype'],
                 'principal' => $entry['principal'],
-                'interest'  => $entry['interest'],
+                'intvat'    => $entry['interest'],
                 'acctcode'  => $entry['acctcode'],
                 'debit'     => $entry['debit'],
                 'credit'    => $entry['credit'],
-                'evat'      => $evat != 0.0 ? round($evat, 2) : 0,
+                'evat'      => $this->helpers->formatOrDash($evat),
             ];
 
             foreach ($entry['principal'] as $v) {
@@ -499,11 +517,11 @@ class CRJPrinting11_09182018 extends Controller
         return [
             'data'    => $rows,
             'summary' => [
-                'principal' => (float) $detailPri,
-                'interest'  => (float) $detailInt,
-                'debit'     => (float) $detailDr,
-                'credit'    => (float) $detailCr,
-                'evat'      => (float) $totalEvat,
+                'principal' => $this->helpers->formatOrDash($detailPri),
+                'interest'  => $this->helpers->formatOrDash($detailInt),
+                'debit'     => $this->helpers->formatOrDash($detailDr),
+                'credit'    => $this->helpers->formatOrDash($detailCr),
+                'evat'      => $this->helpers->formatOrDash($totalEvat),
             ],
         ];
     }
@@ -620,8 +638,8 @@ class CRJPrinting11_09182018 extends Controller
             $accountRows[] = [
                 'acctcode' => $entry['acctcode'],
                 'acctname' => $entry['acctname'],
-                'pdr'      => $dr != 0 ? $dr : 0,
-                'pcr'      => $cr != 0 ? $cr : 0,
+                'pdr'      => $this->helpers->formatOrDash($dr),
+                'pcr'      => $this->helpers->formatOrDash($cr),
             ];
         }
 
@@ -632,8 +650,8 @@ class CRJPrinting11_09182018 extends Controller
         return [
             'data'    => $accountRows,
             'summary' => [
-                'debit'  => (float) $sumDr,
-                'credit' => (float) $sumCr,
+                'debit'  => $this->helpers->formatOrDash($sumDr),
+                'credit' => $this->helpers->formatOrDash($sumCr),
             ],
         ];
     }
@@ -685,34 +703,34 @@ class CRJPrinting11_09182018 extends Controller
         if ($gprlot > 0 || $gprentomb > 0) {
             $debit = $gprlot + $gprentomb;
             CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '200 400-01', 'UNREALIZED GROSS PROFIT LOT', $debit, 0.0, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $debit, 0.0);
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $debit, 0.0);
         }
         if ($gprcrypt > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '200 400-04', 'UNREALIZED GROSS PROFIT CRYPT', $gprcrypt, 0.0, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('200 400-04', 'UNREALIZED GROSS PROFIT CRYPT', $gprcrypt, 0.0);
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('200 400-04', 'UNREALIZED GROSS PROFIT CRYPT', $gprcrypt, 0.0);
         }
         if ($gprplan > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $gprplan, 0.0, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $gprplan, 0.0);
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $gprplan, 0.0);
         }
 
         if ($gprlot > 0 || $gprentomb > 0) {
             $credit = $gprlot + $gprentomb;
             CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '400 100-09', 'REALIZED GROSS PROFIT - LOT', 0.0, $credit, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('400 100-09', 'REALIZED GROSS PROFIT - LOT', 0.0, $credit);
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('400 100-09', 'REALIZED GROSS PROFIT - LOT', 0.0, $credit);
         }
         if ($gprcrypt > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '400 100-10', 'REALIZED GROSS PROFIT - CRYPT', 0.0, $gprcrypt, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('400 100-10', 'REALIZED GROSS PROFIT - CRYPT', 0.0, $gprcrypt);
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('400 100-10', 'REALIZED GROSS PROFIT - CRYPT', 0.0, $gprcrypt);
         }
         if ($gprplan > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan);
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan);
         }
 
         if ($gprlot > 0 || $gprcrypt > 0 || $gprentomb > 0 || $gprplan > 0) {
             $tot = $gprlot + $gprcrypt + $gprentomb + $gprplan;
-            $jvInfo[$jvno1][] = $this->jvLine('', 'TOTAL', $tot, $tot);
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('', 'TOTAL', $tot, $tot);
         }
 
         // JV #3 – Adjustments on rebates and discounts
@@ -724,15 +742,15 @@ class CRJPrinting11_09182018 extends Controller
 
             if ($ugpLot > 0) {
                 CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '200 400-01', 'UNREALIZED GROSS PROFIT LOT', $ugpLot, 0.0, 0, $rem));
-                $jvInfo[$jvno2][] = $this->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $ugpLot, 0.0);
+                $jvInfo[$jvno2][] = $this->helpers->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $ugpLot, 0.0);
             }
             if ($ugpCrypt > 0) {
                 CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '200 400-04', 'UNREALIZED GROSS PROFIT CRYPT', $ugpCrypt, 0.0, 0, $rem));
-                $jvInfo[$jvno2][] = $this->jvLine('200 400-04', 'UNREALIZED GROSS PROFIT CRYPT', $ugpCrypt, 0.0);
+                $jvInfo[$jvno2][] = $this->helpers->jvLine('200 400-04', 'UNREALIZED GROSS PROFIT CRYPT', $ugpCrypt, 0.0);
             }
             if ($ugpPlan > 0) {
                 CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $ugpPlan, 0.0, 0, $rem));
-                $jvInfo[$jvno2][] = $this->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $ugpPlan, 0.0);
+                $jvInfo[$jvno2][] = $this->helpers->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $ugpPlan, 0.0);
             }
         }
 
@@ -740,18 +758,18 @@ class CRJPrinting11_09182018 extends Controller
         if ($disTotalDiscount > 0) {
             $credit = $disTotalDiscount + $vatDisc + $vatDiscCrypt;
             CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '502 210', 'REBATES AND DISCOUNTS', 0.0, $credit, 0, $rem));
-            $jvInfo[$jvno2][] = $this->jvLine('502 210', 'REBATES AND DISCOUNTS', 0.0, $credit);
+            $jvInfo[$jvno2][] = $this->helpers->jvLine('502 210', 'REBATES AND DISCOUNTS', 0.0, $credit);
         }
 
         $disTotalOutput = $output + $evatCrypt + $evatEntomb + $evatPlan;
         if ($disTotalOutput > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '200 500-01', 'EVAT - OUTPUT TAX', 0.0, $disTotalOutput, 0, $rem));
-            $jvInfo[$jvno2][] = $this->jvLine('200 500-01', 'EVAT - OUTPUT TAX', 0.0, $disTotalOutput);
+            $jvInfo[$jvno2][] = $this->helpers->jvLine('200 500-01', 'EVAT - OUTPUT TAX', 0.0, $disTotalOutput);
         }
 
         if ($output > 0 || $disc > 0 || $discCrypt > 0) {
             $tot = $disTotalDiscount + $vatDisc + $vatDiscCrypt + $disTotalOutput;
-            $jvInfo[$jvno2][] = $this->jvLine('', 'TOTAL', $tot, $tot);
+            $jvInfo[$jvno2][] = $this->helpers->jvLine('', 'TOTAL', $tot, $tot);
         }
     }
 
@@ -779,16 +797,6 @@ class CRJPrinting11_09182018 extends Controller
             'credit'    => $credit,
             'expansion' => $expansion,
             'remarks'   => $remarks,
-        ];
-    }
-
-    private function jvLine(string $acctcode, string $acctname, float $debit, float $credit): array
-    {
-        return [
-            'acctcode' => $acctcode,
-            'acctname' => $acctname,
-            'debit'    => $debit  != 0 ? number_format($debit,  2) : '-',
-            'credit'   => $credit != 0 ? number_format($credit, 2) : '-',
         ];
     }
 
@@ -1130,9 +1138,6 @@ class CRJPrinting11_09182018 extends Controller
         float  &$totalevat_plan,
         float  &$totalgprplan
     ): array {
-        $totalevat_plan = 0.0;
-        $totalgprplan   = 0.0;
-
         $planGprData = ['data' => [], 'subtotal' => [], 'grandtotal' => []];
         $disyr       = (int) date('Y');
 
@@ -1277,9 +1282,6 @@ class CRJPrinting11_09182018 extends Controller
         float  &$totalgprplan,
         float  &$totalevat_plan
     ): array {
-        $totalgprplan   = 0.0;
-        $totalevat_plan = 0.0;
-
         $plusGprData = ['data' => [], 'subtotal' => [], 'grand_total' => []];
         $disyr       = (int) date('Y');
 
