@@ -219,6 +219,8 @@ class CRJPrinting2Ctrl extends Controller
             'branch_details' => $branchDetails['branch_name'],
             'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($date1)),
             'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($date1)),
+            'start_period'   => date('Y-m-d', strtotime($date1)),
+            'end_period'     => date('Y-m-d', strtotime($date2)),
         ];
 
         $pdf = Pdf::loadView(
@@ -234,10 +236,7 @@ class CRJPrinting2Ctrl extends Controller
         return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
     }
 
-    // -------------------------------------------------------------------------
     // Record existence guard (mirrors legacy crjprint2.php first SQL)
-    // -------------------------------------------------------------------------
-
     private function hasNonExpansionRecords(string $brcode, string $date1, string $date2): bool
     {
         return CRJHead::whereNotIn('uid', function ($query) use ($brcode) {
@@ -260,10 +259,7 @@ class CRJPrinting2Ctrl extends Controller
             ->exists();
     }
 
-    // -------------------------------------------------------------------------
     // COA map keyed by acctcode for O(1) lookup
-    // -------------------------------------------------------------------------
-
     private function buildChartOfAccountsMap(string $brcode, string $date1, string $date2): array
     {
         $rows = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
@@ -300,10 +296,7 @@ class CRJPrinting2Ctrl extends Controller
         return $map;
     }
 
-    // -------------------------------------------------------------------------
     // CRJ entry builder – O(1) COA accumulation via keyed map
-    // -------------------------------------------------------------------------
-
     private function buildCrjEntry(object $row, string $brcode, array &$coaMap): array
     {
         $headuid  = $row->uid;
@@ -393,10 +386,7 @@ class CRJPrinting2Ctrl extends Controller
         ];
     }
 
-    // -------------------------------------------------------------------------
     // OR-source detail rows with running totals
-    // -------------------------------------------------------------------------
-
     private function buildOrSourceData(array $crjEntries, string $source): array
     {
         $rows      = [];
@@ -464,10 +454,7 @@ class CRJPrinting2Ctrl extends Controller
         ];
     }
 
-    // -------------------------------------------------------------------------
     // Book entries (COA) block – O(entries) via keyed map
-    // -------------------------------------------------------------------------
-
     private function buildBookEntries(array $crjEntries, string $source, array &$coaMap): array
     {
         $sumPrin      = 0.0;
@@ -568,10 +555,7 @@ class CRJPrinting2Ctrl extends Controller
         ];
     }
 
-    // -------------------------------------------------------------------------
     // JV persistence – called once after all loops (matches legacy end-of-script)
-    // -------------------------------------------------------------------------
-
     private function persistJvEntries(
         string $brcode,
         string $bookcode,
@@ -679,5 +663,4 @@ class CRJPrinting2Ctrl extends Controller
             'remarks'   => $remarks,
         ];
     }
-
 }

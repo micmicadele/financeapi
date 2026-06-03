@@ -24,10 +24,7 @@ class CRJPrinting1Ctrl extends Controller
         $this->helpers = new CashReceiptsJournalHelpers();
     }
 
-    // -------------------------------------------------------------------------
     // Entry point — POST
-    // -------------------------------------------------------------------------
-
     public function CRJPrinting1(Request $request): Response
     {
         set_time_limit(0);
@@ -138,20 +135,51 @@ class CRJPrinting1Ctrl extends Controller
                     $discountData = [];
 
                     $this->helpers->grossProfitComputationLot(
-                        $brcode, $areaid, $date1, $date2, $source, $repyear,
-                        $lotData, $totals['gprlot'], $totals['output']
+                        $brcode,
+                        $areaid,
+                        $date1,
+                        $date2,
+                        $source,
+                        $repyear,
+                        $lotData,
+                        $totals['gprlot'],
+                        $totals['output']
                     );
                     $this->helpers->grossProfitComputationPlan(
-                        $brcode, $repyear, $contyear, $date1, $date2, $areaid, $source,
-                        $planData, $totals['output'], $totals['gprplan'], $totals['vat_plan']
+                        $brcode,
+                        $repyear,
+                        $contyear,
+                        $date1,
+                        $date2,
+                        $areaid,
+                        $source,
+                        $planData,
+                        $totals['output'],
+                        $totals['gprplan'],
+                        $totals['vat_plan']
                     );
                     $this->helpers->groosProfitComputationPlus(
-                        $brcode, $areaid, $repyear, $contyear, $source, $date1, $date2,
-                        $plusData, $planData
+                        $brcode,
+                        $areaid,
+                        $repyear,
+                        $contyear,
+                        $source,
+                        $date1,
+                        $date2,
+                        $plusData,
+                        $planData
                     );
                     $this->helpers->getDiscount(
-                        $brcode, $areaid, $date1, $date2, $repyear, $contyear,
-                        $totals['vat_disc'], $totals['discount'], $source, $discountData
+                        $brcode,
+                        $areaid,
+                        $date1,
+                        $date2,
+                        $repyear,
+                        $contyear,
+                        $totals['vat_disc'],
+                        $totals['discount'],
+                        $source,
+                        $discountData
                     );
 
                     $gpc = ['lots' => $lotData];
@@ -216,10 +244,7 @@ class CRJPrinting1Ctrl extends Controller
         return $pdf->stream('crj_' . $date1 . '.pdf');
     }
 
-    // -------------------------------------------------------------------------
     // Private helpers
-    // -------------------------------------------------------------------------
-
     private function hasCrjHeadRecords(string $brcode, string $date1, string $date2): bool
     {
         return CRJHead::whereIn('uid', function ($query) use ($brcode) {
@@ -257,14 +282,16 @@ class CRJPrinting1Ctrl extends Controller
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }
 
-        foreach ([
-            '100 200-01' => 'CONTRACTS RECEIVABLE LOT',
-            '100 200-04' => 'CONTRACTS RECEIVABLE CRYPT',
-            '100 200-07' => 'CONTRACTS RECEIVABLE EPI CRYPT',
-            '400 200-01' => 'INTEREST INCOME - LOT',
-            '400 200-02' => 'INTEREST INCOME - CRYPT',
-            '200 500-01' => 'EVAT - OUTPUT TAX',
-        ] as $code => $name) {
+        foreach (
+            [
+                '100 200-01' => 'CONTRACTS RECEIVABLE LOT',
+                '100 200-04' => 'CONTRACTS RECEIVABLE CRYPT',
+                '100 200-07' => 'CONTRACTS RECEIVABLE EPI CRYPT',
+                '400 200-01' => 'INTEREST INCOME - LOT',
+                '400 200-02' => 'INTEREST INCOME - CRYPT',
+                '200 500-01' => 'EVAT - OUTPUT TAX',
+            ] as $code => $name
+        ) {
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }
 
@@ -413,5 +440,4 @@ class CRJPrinting1Ctrl extends Controller
 
         return $jvInfo;
     }
-
 }

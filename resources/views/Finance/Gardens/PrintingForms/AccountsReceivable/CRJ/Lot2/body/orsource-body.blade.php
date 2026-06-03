@@ -38,9 +38,11 @@
                     @endforeach
                 </td>
                 <td width=70 align='right'>
-                    @foreach ($val['intvat'] as $interest)
-                        {{ $interest }} <br />
-                    @endforeach
+                    @if (isset($val['intvat']) && count($val['intvat']) > 0)
+                        @foreach ($val['intvat'] as $interest)
+                            {{ $interest }} <br />
+                        @endforeach
+                    @endif
                 </td>
                 <td width=10>&nbsp;</td>
                 <td width=80>

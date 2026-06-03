@@ -135,12 +135,12 @@ class UsersController extends Controller
     public function getAccountantAccess(string $EmpID, string $company)
     {
         $company_name = (array) [
-            'EG'   => 'EGMPC',
+            'EG'        => 'EGMPC',
             'CREMATORY' => 'CREMATORY',
-            'CHAPELS' => 'MORTUARY',
-            'PLMI' => 'KIA',
-            'VENTURES' => 'VENTURES',
-            'PAW' => 'GARDEN PAWS'
+            'CHAPELS'   => 'MORTUARY',
+            'PLMI'      => 'KIA',
+            'VENTURES'  => 'VENTURES',
+            'PAW'       => 'GARDEN PAWS'
         ];
 
         $query = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')

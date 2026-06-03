@@ -270,6 +270,7 @@ class CashReceiptsJournalCtrl extends Controller
             $cashAccountSet = $this->buildCashAccountSet($iarsDb, $brcode);
 
             if ($this->hasUnpostedOfficialReceipts($iarsDb, $brcode, [$dateFrom, $dateTo])) {
+                DB::rollBack();
                 return response()->json(['message' => 'NOTICE: There are unposted ORs!'], 400);
             }
 
@@ -288,6 +289,7 @@ class CashReceiptsJournalCtrl extends Controller
                 );
 
                 if ($error instanceof JsonResponse) {
+                    DB::rollBack();
                     return $error;
                 }
             }
@@ -307,11 +309,9 @@ class CashReceiptsJournalCtrl extends Controller
         }
     }
 
-    // -------------------------------------------------------------------------
     // Period / date helpers
-    // -------------------------------------------------------------------------
 
-    /** Returns [$dateFrom, $dateTo, $periodRange, $prevMonthRange]. */
+    // Returns [$dateFrom, $dateTo, $periodRange, $prevMonthRange].
     private function buildPeriodRanges(string $startPeriod, string $endPeriod): array
     {
         $dateFrom       = date('m/d/Y H:i', strtotime($startPeriod . ' 0:00'));
@@ -329,9 +329,7 @@ class CashReceiptsJournalCtrl extends Controller
         ];
     }
 
-    // -------------------------------------------------------------------------
     // Setup / teardown helpers
-    // -------------------------------------------------------------------------
 
     private function clearExistingCrjData(string $brcode, array $periodRange): void
     {
@@ -403,15 +401,11 @@ class CashReceiptsJournalCtrl extends Controller
             ->get();
     }
 
-    // -------------------------------------------------------------------------
     // Main per-OR processor
-    // -------------------------------------------------------------------------
 
-    /**
-     * Processes one official receipt row.
-     * Returns a JsonResponse on validation failure, or null on success.
-     * Mutates $processedContracts in place.
-     */
+    // Processes one official receipt row.
+    // Returns a JsonResponse on validation failure, or null on success.
+    // Mutates $processedContracts in place.
     private function processOfficialReceipt(
         string $iarsDb,
         string $brcode,
@@ -541,10 +535,7 @@ class CashReceiptsJournalCtrl extends Controller
         return null;
     }
 
-    // -------------------------------------------------------------------------
     // Per-OR: cash-account lookup
-    // -------------------------------------------------------------------------
-
     private function resolveMatchedCashAccounts(string $iarsDb, int $orId, array $cashAccountSet, array $periodRange): array
     {
         $matched = [];
@@ -568,11 +559,9 @@ class CashReceiptsJournalCtrl extends Controller
         return $matched;
     }
 
-    // -------------------------------------------------------------------------
     // Per-OR: contract resolution
-    // -------------------------------------------------------------------------
 
-    /** Returns [$contractNumber, $contractYear, $trivantageType]. */
+    // Returns [$contractNumber, $contractYear, $trivantageType].
     private function resolveContractInfo(
         string $iarsDb,
         string $brcode,
@@ -602,9 +591,7 @@ class CashReceiptsJournalCtrl extends Controller
         ];
     }
 
-    // -------------------------------------------------------------------------
     // Contracted OR path
-    // -------------------------------------------------------------------------
 
     private function processContractedReceipt(
         string $iarsDb,
@@ -802,10 +789,8 @@ class CashReceiptsJournalCtrl extends Controller
         return $lots;
     }
 
-    /**
-     * Parses all CR-delimited fields from a tSlBody row into scalar totals and line arrays.
-     * Accumulates cashInBank, insurance, epiPrincipal, epiInterest as numeric totals.
-     */
+    // Parses all CR-delimited fields from a tSlBody row into scalar totals and line arrays.
+    // Accumulates cashInBank, insurance, epiPrincipal, epiInterest as numeric totals.
     private function parseLedgerEntry(object $entry): array
     {
         $split = fn(string $field): array => explode("\r", $field);
@@ -831,11 +816,9 @@ class CashReceiptsJournalCtrl extends Controller
         ];
     }
 
-    /**
-     * Classifies mimonth payment type strings into fp/dp/installment/cash buckets.
-     * When mimonth is empty, sums contreclot/intinclot directly into installment.
-     * Returns ['fp'=>[p,i], 'dp'=>[p,i], 'installment'=>[p,i], 'cash'=>[p,i]].
-     */
+    // Classifies mimonth payment type strings into fp/dp/installment/cash buckets.
+    // When mimonth is empty, sums contreclot/intinclot directly into installment.
+    // Returns ['fp'=>[p,i], 'dp'=>[p,i], 'installment'=>[p,i], 'cash'=>[p,i]].
     private function classifyPaymentTypes(
         array  $monthTypeLines,
         array  $principalLines,
@@ -876,10 +859,8 @@ class CashReceiptsJournalCtrl extends Controller
         return $totals;
     }
 
-    /**
-     * Writes CRJLot + CRJLotDetail rows for all classified payment types.
-     * Handles both mimonth and no-mimonth paths (the latter via classifyPaymentTypes).
-     */
+    // Writes CRJLot + CRJLotDetail rows for all classified payment types.
+    // Handles both mimonth and no-mimonth paths (the latter via classifyPaymentTypes).
     private function writeMiMonthOrFallbackLots(
         string     $brcode,
         string     $normalizedSrc,
@@ -999,10 +980,7 @@ class CashReceiptsJournalCtrl extends Controller
         return $isCash ? 'cash' : 'fp';
     }
 
-    // -------------------------------------------------------------------------
     // Sundry writers
-    // -------------------------------------------------------------------------
-
     private function writeCashInBankSundries(
         string $brcode,
         string $normalizedSrc,
@@ -1167,10 +1145,8 @@ class CashReceiptsJournalCtrl extends Controller
         ]);
     }
 
-    /**
-     * Writes sundries from the acctcode/debit/credit lines in tSlBody.
-     * Returns [totalDebit, totalCredit] accumulated across those lines.
-     */
+    // Writes sundries from the acctcode/debit/credit lines in tSlBody.
+    // Returns [totalDebit, totalCredit] accumulated across those lines.
     private function writeAdditionalLedgerSundries(
         string     $brcode,
         string     $normalizedSrc,
@@ -1283,10 +1259,7 @@ class CashReceiptsJournalCtrl extends Controller
         }
     }
 
-    // -------------------------------------------------------------------------
     // Non-contracted OR path
-    // -------------------------------------------------------------------------
-
     private function processNonContractedReceipt(
         string $iarsDb,
         string $brcode,
@@ -1437,10 +1410,7 @@ class CashReceiptsJournalCtrl extends Controller
         return null;
     }
 
-    // -------------------------------------------------------------------------
     // Post-loop: cancelled contracts + Biñan remaps
-    // -------------------------------------------------------------------------
-
     private function syncCancelledContracts(string $iarsDb, string $brcode, string $dateTo): void
     {
         $cancelled = DB::table("{$iarsDb}.dbo.tPNPA")
@@ -1574,12 +1544,11 @@ class CashReceiptsJournalCtrl extends Controller
         return '';
     }
 
+    // Creates one CRJLot record and one CRJLotDetail record per lot in $rslots.
+    // Apportions $prin/$intr across lots by totalprice ratio with remainder correction.
+    // For installment paytype, $vat is stored on both CRJLot and CRJLotDetail.
+    // For other paytypes, $paytype is stored on both.
     /**
-     * Creates one CRJLot record and one CRJLotDetail record per lot in $rslots.
-     * Apportions $prin/$intr across lots by totalprice ratio with remainder correction.
-     * For installment paytype, $vat is stored on both CRJLot and CRJLotDetail.
-     * For other paytypes, $paytype is stored on both.
-     *
      * @param  bool $singleLotOverride  When true, a single-lot contract assigns $prin/$intr
      *                                  directly to that lot (installment mimonth != "" branch).
      * @param  bool $zeroPriceFallback  When true, lots with zero totalprice fall back to equal
@@ -1587,19 +1556,19 @@ class CashReceiptsJournalCtrl extends Controller
      * @return string[]  Contract number strings ('CN xxx') for any NaN share calculations.
      */
     protected function writeLotAndDetail(
-        string $brcode,
-        string $orsource,
-        string $ornumber,
-        string $paytype,
-        float  $prin,
-        float  $intr,
-        float  $vat,
-        int    $headuid,
-        int    $contyear,
-        string $contnum,
-        Collection $rslots,
-        bool   $singleLotOverride = false,
-        bool   $zeroPriceFallback = true
+        string      $brcode,
+        string      $orsource,
+        string      $ornumber,
+        string      $paytype,
+        float       $prin,
+        float       $intr,
+        float       $vat,
+        int         $headuid,
+        int         $contyear,
+        string      $contnum,
+        Collection  $rslots,
+        bool        $singleLotOverride = false,
+        bool        $zeroPriceFallback = true
     ): array {
         $lotData = [
             'brcode'    => $brcode,
@@ -1691,10 +1660,8 @@ class CashReceiptsJournalCtrl extends Controller
         return $nanContracts;
     }
 
-    /**
-     * Deletes all CRJHead, CRJLot, CRJLotDetail, and CRJSundries rows
-     * that belong to the given CRJHead collection (matched by uid / headuid).
-     */
+    // Deletes all CRJHead, CRJLot, CRJLotDetail, and CRJSundries rows
+    // that belong to the given CRJHead collection (matched by uid / headuid).
     protected function purgeOrRecords(Collection $heads): void
     {
         $uids = $heads->pluck('uid');
@@ -1724,11 +1691,9 @@ class CashReceiptsJournalCtrl extends Controller
         return $orsource;
     }
 
-    /**
-     * Creates a JvDvHead record and inserts deduplicated tJvDvBody / JVDvAr rows
-     * for the given JV number.  Deduplication uses a keyed map — O(n) instead of
-     * the previous O(n²) inner-foreach scan.
-     */
+    // Creates a JvDvHead record and inserts deduplicated tJvDvBody / JVDvAr rows
+    // for the given JV number.  Deduplication uses a keyed map — O(n) instead of
+    // the previous O(n²) inner-foreach scan.
     private function createJvBlock(
         string $brcode,
         string $jvno,

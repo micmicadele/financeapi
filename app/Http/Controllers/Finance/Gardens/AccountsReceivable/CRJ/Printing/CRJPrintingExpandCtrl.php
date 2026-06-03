@@ -27,34 +27,30 @@ class CRJPrintingExpandCtrl extends Controller
     }
 
     // Public API
-
-    // public function CRJPrintingExpand(Request $request)
-    public function CRJPrintingExpand($company_code, $brcode, $start_period, $end_period, $user_id)
+    public function CRJPrintingExpand(Request $request)
+    // public function CRJPrintingExpand($company_code, $brcode, $start_period, $end_period)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
-        $request = new Request([
-            'company_code' => $company_code,
-            'brcode'       => $brcode,
-            'start_period' => $start_period,
-            'end_period'   => $end_period,
-            'user_id'      => $user_id,
-        ]);
+        // $request = new Request([
+        //     'company_code' => $company_code,
+        //     'brcode'       => $brcode,
+        //     'start_period' => $start_period,
+        //     'end_period'   => $end_period,
+        // ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',
             'brcode'       => 'required|string',
             'start_period' => 'required|date_format:Y-m-d',
             'end_period'   => 'required|date_format:Y-m-d|after_or_equal:start_period',
-            'user_id'      => 'required|string',
         ]);
 
         $brcode         = trim($validated['brcode']);
         $company_code   = trim($validated['company_code']);
         $start_period   = $validated['start_period'];
         $end_period     = $validated['end_period'];
-        $user_id        = trim($validated['user_id']);
         $repyear        = (int) date('Y', strtotime($end_period));
 
         if ($brcode !== '002' && $brcode !== '004' && $brcode !== '011') {

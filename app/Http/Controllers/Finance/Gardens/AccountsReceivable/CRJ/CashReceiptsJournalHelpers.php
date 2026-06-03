@@ -13,10 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 class CashReceiptsJournalHelpers extends Controller
 {
-    // -------------------------------------------------------------------------
     // Constants
-    // -------------------------------------------------------------------------
-
     private const PCF_RATE         = 0.1;
     private const VAT_DIVISOR      = 1.12;
     private const GPC_START_YEAR   = 1990;
@@ -24,10 +21,8 @@ class CashReceiptsJournalHelpers extends Controller
     private const REBATE_ACCT_CODE = '502 210';
     private const TRIVANTAGE       = 'TRIVANTAGE';
     private const TRIVANTAGE_PLUS  = 'TRIVANTAGE PLUS';
-    // -------------------------------------------------------------------------
-    // Public methods
-    // -------------------------------------------------------------------------
 
+    // Public methods
     public function createJV(
         string $brcode,
         string $bookcode,
@@ -659,14 +654,11 @@ class CashReceiptsJournalHelpers extends Controller
         return empty($total) ? 0.0 : round((float) $total, 2);
     }
 
-    // -------------------------------------------------------------------------
     // GPR / devcost lookups
-    // -------------------------------------------------------------------------
 
+    // Look up GPR and development cost for a given area by areaid.
+    // When repyear >= 2017 and contyear == repyear, the previous year's rates are used.
     /**
-     * Look up GPR and development cost for a given area by areaid.
-     * When repyear >= 2017 and contyear == repyear, the previous year's rates are used.
-     *
      * @return array{0: float, 1: float}  [gpr, devcost]
      */
     public function getGprDevcostByAreaId(string $brcode, string $areaid, int $contyear, int $repyear): array
@@ -766,10 +758,18 @@ class CashReceiptsJournalHelpers extends Controller
                 'evat'      => $this->formatOrDash($evat),
             ];
 
-            foreach ($entry['principal'] as $v) { $detailPri += (float) $v; }
-            foreach ($entry['interest']  as $v) { $detailInt += (float) $v; }
-            foreach ($entry['debit']     as $v) { $detailDr  += (float) $v; }
-            foreach ($entry['credit']    as $v) { $detailCr  += (float) $v; }
+            foreach ($entry['principal'] as $v) {
+                $detailPri += (float) $v;
+            }
+            foreach ($entry['interest']  as $v) {
+                $detailInt += (float) $v;
+            }
+            foreach ($entry['debit']     as $v) {
+                $detailDr  += (float) $v;
+            }
+            foreach ($entry['credit']    as $v) {
+                $detailCr  += (float) $v;
+            }
         }
 
         return [
@@ -844,13 +844,15 @@ class CashReceiptsJournalHelpers extends Controller
             }
         }
 
-        foreach ([
-            '100 200-01' => $sumPrin,
-            '100 200-07' => $sumCrypt,
-            '400 200-01' => $sumInte,
-            '400 200-02' => $sumInteCrypt,
-            '200 500-01' => $sumVat,
-        ] as $code => $value) {
+        foreach (
+            [
+                '100 200-01' => $sumPrin,
+                '100 200-07' => $sumCrypt,
+                '400 200-01' => $sumInte,
+                '400 200-02' => $sumInteCrypt,
+                '200 500-01' => $sumVat,
+            ] as $code => $value
+        ) {
             if (isset($coaMap[$code])) {
                 $coaMap[$code]['credit'] = $value;
             }
@@ -929,13 +931,9 @@ class CashReceiptsJournalHelpers extends Controller
         return '';
     }
 
-    // -------------------------------------------------------------------------
     // Private helpers
-    // -------------------------------------------------------------------------
 
-    /**
-     * Returns a Closure for whereIn(headuid) subqueries against fin_tbl_crjhead.
-     */
+    // Returns a Closure for whereIn(headuid) subqueries against fin_tbl_crjhead.
     private function buildCrjHeadSubquery(
         string $brcode,
         string $orsrc,

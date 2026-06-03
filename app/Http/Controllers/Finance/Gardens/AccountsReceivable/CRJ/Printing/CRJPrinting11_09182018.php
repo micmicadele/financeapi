@@ -38,7 +38,7 @@ class CRJPrinting11_09182018 extends Controller
             'brcode'       => 'required|string',
             'start_period' => 'required|date',
             'end_period'   => 'required|date',
-            'user_id'      => 'required|string',
+            'user_id'      => 'required',
         ]);
 
         $companyCode = trim($validated['company_code']);
