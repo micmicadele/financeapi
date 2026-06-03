@@ -40,10 +40,10 @@ class TakeUpExpenseService
         $entries = $this->buildTakeUpEntries($expenseRows);
         $rows = $entries
             ->values()
-            ->map(fn (array $row, int $index) => $this->responseRow($row, $index));
+            ->map(fn(array $row, int $index) => $this->responseRow($row, $index));
         $shareArray = $this->buildShareArray($brcode, $currentJvNo, $expenseRows);
         $details = $this->buildDetails($expenseRows);
-        $particulars = 'To take up sharing of expenses for the month of '.$period->format('F Y');
+        $particulars = 'To take up sharing of expenses for the month of ' . $period->format('F Y');
 
         return [
             'success' => true,
@@ -57,8 +57,8 @@ class TakeUpExpenseService
                 'generated_at' => Carbon::now()->format('Y-m-d H:i:s'),
             ],
             'summary' => [
-                'total_debit' => round($rows->sum(fn (array $row) => $row['amounts']['debit']), 2),
-                'total_credit' => round($rows->sum(fn (array $row) => $row['amounts']['credit']), 2),
+                'total_debit' => round($rows->sum(fn(array $row) => $row['amounts']['debit']), 2),
+                'total_credit' => round($rows->sum(fn(array $row) => $row['amounts']['credit']), 2),
             ],
             'data' => $rows->all(),
             'entries' => $rows->all(),
@@ -87,7 +87,7 @@ class TakeUpExpenseService
             ->orderByRaw($this->accountOrderSql('acctcode'))
             ->orderBy('acctcode')
             ->get()
-            ->map(fn ($row) => $this->normalizeRow($row));
+            ->map(fn($row) => $this->normalizeRow($row));
     }
 
     private function buildTakeUpEntries(Collection $expenseRows): Collection
@@ -96,8 +96,8 @@ class TakeUpExpenseService
 
         // Credited the total source 011 net amount to this account.
         $managementFee = round($expenseRows
-            ->filter(fn (array $row) => $row['branchCode'] === self::BAESA_BRANCH)
-            ->sum(fn (array $row) => $this->netAmount($row)), 2);
+            ->filter(fn(array $row) => $row['branchCode'] === self::BAESA_BRANCH)
+            ->sum(fn(array $row) => $this->netAmount($row)), 2);
 
         if ($managementFee != 0.0) {
             $rows->push($this->jvEntry(
@@ -119,7 +119,7 @@ class TakeUpExpenseService
 
                 return $this->jvEntry($definition['code'], $definition['name'], $total, 0);
             })
-            ->filter(fn (array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
+            ->filter(fn(array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
             ->values();
     }
 
@@ -132,7 +132,7 @@ class TakeUpExpenseService
             ['prefix' => '904', 'code' => '904 100', 'name' => 'HUMAN RESOURCE/PERSONNEL DEPARTMENT'],
             ['prefix' => '905', 'code' => '905 100', 'name' => 'MANAGEMENT INFORMATION SYSTEM DEPARTMENT'],
             ['prefix' => '906', 'code' => '906 100', 'name' => 'OFFICE OF THE PRESIDENT'],
-            ['prefix' => '1000', 'code' => '1000 000', 'name' => 'CONFIDENTIAL EXPENSES'],
+            ['prefix' => '1000', 'code' => '1000 000', 'name' => 'EXECUTIVE EXPENSES'],
             ['prefix' => '1100', 'code' => '1100 000', 'name' => 'CENTRAL DEPARTMENT EXPENSES'],
         ]);
     }
@@ -140,8 +140,8 @@ class TakeUpExpenseService
     private function sumNetForPrefixes(Collection $rows, array $prefixes, int $length): float
     {
         return round($rows
-            ->filter(fn (array $row) => in_array(substr($row['acctcode'], 0, $length), $prefixes, true))
-            ->sum(fn (array $row) => $this->netAmount($row)), 2);
+            ->filter(fn(array $row) => in_array(substr($row['acctcode'], 0, $length), $prefixes, true))
+            ->sum(fn(array $row) => $this->netAmount($row)), 2);
     }
 
     private function netAmount(array $row): float
@@ -163,7 +163,7 @@ class TakeUpExpenseService
     private function buildShareArray(string $brcode, string $jvno, Collection $expenseRows): Collection
     {
         return $expenseRows
-            ->map(fn (array $row) => [
+            ->map(fn(array $row) => [
                 'source' => $brcode,
                 'brcode' => $brcode,
                 'jvnumber' => $jvno,
@@ -179,8 +179,8 @@ class TakeUpExpenseService
     {
         return $expenseRows
             ->values()
-            ->map(fn (array $row, int $index) => [
-                'id' => 'takeup-expense-detail-'.($index + 1),
+            ->map(fn(array $row, int $index) => [
+                'id' => 'takeup-expense-detail-' . ($index + 1),
                 'acctcode' => $row['acctcode'],
                 'acctname' => $row['acctname'],
                 'taxpayer' => '',
@@ -206,7 +206,7 @@ class TakeUpExpenseService
     private function responseRow(array $row, int $index): array
     {
         return [
-            'id' => 'take-up-expense-'.$row['acctcode'].'-'.$index,
+            'id' => 'take-up-expense-' . $row['acctcode'] . '-' . $index,
             'branchCode' => $row['branchCode'],
             'acctcode' => $row['acctcode'],
             'acctname' => $row['acctname'],
