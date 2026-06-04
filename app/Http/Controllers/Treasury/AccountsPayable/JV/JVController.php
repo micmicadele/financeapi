@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\JV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\UsersController;
 use App\Models\Finance\JvDvHead;
 use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
@@ -11,6 +13,7 @@ use App\Services\Treasury\AccountsPayable\JV\RrfExtractionService;
 use App\Services\Treasury\AccountsPayable\JV\TakeUpExpenseService;
 use App\Services\Treasury\AccountsPayable\JV\TakeUpSharingService;
 use App\Services\Treasury\AccountsPayable\JV\TransferExpenseService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
@@ -21,13 +24,19 @@ use App\Models\Libraries\PIS\LBBranch;
 
 class JVController extends Controller
 {
+    private DateHelperCtrl $dateHelper;
+    private UsersController $auth;
+
     public function __construct(
         private RrfExtractionService $rrfExtractionService,
         private ReverseJvService $reverseJvService,
         private TransferExpenseService $transferExpenseService,
         private TakeUpSharingService $takeUpSharingService,
         private TakeUpExpenseService $takeUpExpenseService
-    ) {}
+    ) {
+        $this->dateHelper = new DateHelperCtrl();
+        $this->auth = new UsersController();
+    }
     // private $dateToday;
     // private $dateHelper;
     // private $jvHelper;
@@ -41,7 +50,7 @@ class JVController extends Controller
     //     $this->auth = new UsersController();
     // }
 
-    public function getAllJV()
+    public function getAllJV(Request $request)
     {
         $validation = Validator::make(
             $request->all(),
@@ -76,7 +85,7 @@ class JVController extends Controller
 
         if (isset($request->brcode) && trim($request->brcode) != '') {
             $query->where('jvhead.brcode', '=', $request->brcode);
-        } else {
+        } elseif (!empty($branchCodes)) {
             $query->whereIn('jvhead.brcode', $branchCodes);
         }
 
@@ -104,10 +113,7 @@ class JVController extends Controller
             ->get();
 
         if ($allJvData->isEmpty()) {
-            return response()->json([
-                'message' => 'No JVs found',
-                'data' => [],
-            ]);
+            return response()->json([]);
         }
 
         return response()->json($allJvData, 200);
@@ -639,6 +645,107 @@ class JVController extends Controller
             ], 500);
         }
     }
+
+    public function printJV(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'jvnumber' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $brcode = trim($request->brcode);
+        $jvnumber = trim($request->jvnumber);
+
+        $head = JvDvHead::from('tJvDvHead as jvhead')
+            ->leftJoin('PIS.dbo.lbBranch as branch', 'jvhead.brcode', '=', 'branch.BrCode')
+            ->select(
+                'jvhead.*',
+                'branch.BrLoc as branchLocation',
+                'branch.BusName as branchName',
+                'branch.BrAddress as branchAddress',
+                'branch.company'
+            )
+            ->where('jvhead.jvnumber', $jvnumber)
+            ->where('jvhead.brcode', $brcode)
+            ->first();
+
+        if (empty($head)) {
+            return response()->json(['message' => 'JV not found.'], 404);
+        }
+
+        $body = JvDvBody::select(
+            'acctcode',
+            'acctname',
+            DB::raw('SUM(debit) as debit'),
+            DB::raw('SUM(credit) as credit'),
+            DB::raw('MIN(uniqueid) as uniqueid')
+        )
+            ->where('jvnumber', $jvnumber)
+            ->where('brcode', $brcode)
+            ->groupBy('acctcode', 'acctname')
+            ->orderBy('uniqueid')
+            ->get()
+            ->toArray();
+
+        if (count($body) == 0) {
+            return response()->json(['message' => 'No Data Found'], 400);
+        }
+
+        $references = collect([
+            trim($head->dvnumber ?? '') !== '' ? 'DV#' . trim($head->dvnumber) : '',
+            trim($head->checkno ?? '') !== '' ? 'CHECK#' . trim($head->checkno) : '',
+            trim($head->rrfnumber ?? '') !== '' ? 'RRF#' . trim($head->rrfnumber) : '',
+        ])->filter()->implode(' ');
+
+        $particulars = trim($head->particulars ?? '');
+
+        if ($references !== '') {
+            $particulars .= ' (REFERENCE: ' . $references . ')';
+        }
+
+        $branchName = $head->branchName ?: $head->branchLocation;
+        $branchNameParts = explode('-', $branchName);
+
+        if (isset($branchNameParts[1])) {
+            $branchName = trim($branchNameParts[0] ?? '');
+        }
+
+        $header = (object) [
+            'jvnumber' => $head->jvnumber,
+            'bookdate' => $head->bookdate ? date('d-M-Y', strtotime($head->bookdate)) : '',
+            'jvdate' => $head->jvdate ? date('d-M-Y', strtotime($head->jvdate)) : '',
+            'particulars' => $particulars,
+            'branchName' => $branchName,
+            'branchLocation' => $head->branchLocation,
+            'branchAddress' => $head->branchAddress,
+            'company' => $head->company,
+            'draftLabel' => intval($head->posted) === 0 ? 'D R A F T' : '',
+            'cancelledLabel' => intval($head->cancelled) === 1 ? 'C A N C E L L E D' : '',
+            'dateprinted' => date('M d, Y h:i A'),
+        ];
+
+        if ($header->cancelledLabel !== '') {
+            $header->draftLabel = '';
+        }
+
+        $signatories = (object) [
+            'preparedby' => trim(strtoupper($head->preparedby ?? '')),
+            'checkedby' => trim(strtoupper($head->checkedby ?? '')),
+            'approvedby' => trim(strtoupper($head->approvedby ?? '')),
+        ];
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.JV.JV',
+            ['header' => $header, 'body' => $body, 'signatories' => $signatories]
+        )->setPaper('letter', 'portrait');
+
+        return $pdf->stream('jv_' . $brcode . '_' . $jvnumber . '.pdf');
+    }
+
     // Detailed entry, save in JvDvAr
     public function saveJvBodyDetail($entryData, $account, $brcode)
     {
