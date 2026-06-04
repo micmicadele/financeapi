@@ -128,8 +128,8 @@ class CRJPrinting1Ctrl extends Controller
                 if ($companyCode !== 'xxx') {
                     $contyear     = (int) date('Y');
                     $lotData      = [];
-                    $planData     = ['data' => [], 'summary' => []];
-                    $plusData     = ['data' => [], 'summary' => []];
+                    $planData     = [];
+                    $plusData     = [];
                     $discountData = [];
 
                     $this->helpers->grossProfitComputationLot(
@@ -180,20 +180,20 @@ class CRJPrinting1Ctrl extends Controller
                         $discountData
                     );
 
-                    $gpc = ['lots' => $lotData];
-                    if (!empty($planData['data'])) {
-                        $gpc[] = ['plan' => $planData];
-                    }
-                    if (!empty($plusData['data'])) {
-                        $gpc[] = ['plus' => $plusData];
-                    }
+                    $gpc = [
+                        'lots' => !empty($lotData['sections'])      ? $lotData      : null,
+                        'plan' => !empty($planData['rows'])          ? $planData     : null,
+                        'plus' => !empty($plusData['rows'])          ? $plusData     : null,
+                        'disc' => !empty($discountData['sections'])  ? $discountData : null,
+                    ];
                 }
 
-                $key = $source . '^' . $sourceName;
-                $orsourceData[$key] = [
-                    'orsource' => $orSourceResult,
-                    'accounts' => $bookEntries,
-                    'gpc'      => $gpc,
+                $orsourceData[$source] = [
+                    'source_code' => $source,
+                    'source_name' => $sourceName,
+                    'orsource'    => $orSourceResult,
+                    'accounts'    => $bookEntries,
+                    'gpc'         => $gpc,
                 ];
             }
         }

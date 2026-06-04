@@ -1,77 +1,63 @@
 @if ($child_key == 'orsource' && count($child_val['data']) > 0)
     @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.orsource-main-header', [
-        'header' => $header,
-        'branch' => $parent,
+        'header'    => $header,
+        'or_brcode' => $child['source_code'],
+        'or_brname' => $child['source_name'],
     ])
 
     <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; color:#222;">
-        @foreach ($child_val['data'] as $row => $val)
+        @foreach ($child_val['data'] as $val)
             @php
-                $orsource_row_counter += count($val['acctcode']);
+                $orsource_row_counter += $val['row_count'];
             @endphp
 
             @if ($orsource_row_counter > 32 && $orsource_row_counter != 32)
                 @include(
                     'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.orsource-page-cut',
-                    ['header' => $header, 'branch' => $parent]
+                    [
+                        'header'    => $header,
+                        'or_brcode' => $child['source_code'],
+                        'or_brname' => $child['source_name'],
+                    ]
                 )
 
                 @php
-                    $orsource_row_counter = 0;
-                    $orsource_row_counter += count($val['acctcode']);
+                    $orsource_row_counter = $val['row_count'];
                 @endphp
             @endif
 
-            <tr style="border-bottom: 1px dotted black">
-                <td width=60 align='center'>{{ $val['ordate'] }}</td>
-                <td width=60 align='center'>{{ $val['ornum'] }}</td>
-                <td width=70 align='center'>{{ $val['contnum'] }}</td>
-                <td width=160 align='center'>{{ $val['payee'] }}</td>
-                <td width=70>
-                    @foreach ($val['paytype'] as $paytype)
-                        {{ strtoupper($paytype) }} <br />
-                    @endforeach
-                </td>
-                <td width=70 align='right'>
-                    @foreach ($val['principal'] as $principal)
-                        {{ $principal }} <br />
-                    @endforeach
-                </td>
-                <td width=70 align='right'>
-                    @if (isset($val['intvat']) && count($val['intvat']) > 0)
-                        @foreach ($val['intvat'] as $interest)
-                            {{ $interest }} <br />
-                        @endforeach
+            @foreach ($val['payment_lines'] as $i => $line)
+                <tr style="border-bottom: 1px dotted black">
+                    @if ($loop->first)
+                        <td width=60 align='center' rowspan="{{ $val['row_count'] }}">{{ $val['ordate'] }}</td>
+                        <td width=60 align='center' rowspan="{{ $val['row_count'] }}">{{ $val['ornum'] }}</td>
+                        <td width=70 align='center' rowspan="{{ $val['row_count'] }}">{{ $val['contnum'] }}</td>
+                        <td width=160 align='center' rowspan="{{ $val['row_count'] }}">{{ $val['payee'] }}</td>
                     @endif
-                </td>
-                <td width=10>&nbsp;</td>
-                <td width=80>
-                    @foreach ($val['acctcode'] as $acctcode)
-                        {{ $acctcode }} <br />
-                    @endforeach
-                </td>
-                <td width=70 align='right'>
-                    @foreach ($val['debit'] as $debit)
-                        {{ $debit }}<br />
-                    @endforeach
-                </td>
-                <td width=70 align='right'>
-                    @foreach ($val['credit'] as $credit)
-                        {{ $credit }}<br />
-                    @endforeach
-                </td>
-                <td width=70 align='right'>
-                    {{ $val['evat'] }}
-                </td>
-            </tr>
+                    <td width=70>{{ $line ? $line['type'] : '' }}</td>
+                    <td width=70 align='right'>{{ $line ? $line['principal'] : '' }}</td>
+                    <td width=70 align='right'>{{ $line ? $line['interest'] : '' }}</td>
+                    <td width=10>&nbsp;</td>
+                    <td width=80>{{ isset($val['sundry_lines'][$i]) && $val['sundry_lines'][$i] ? $val['sundry_lines'][$i]['code'] : '' }}</td>
+                    <td width=70 align='right'>{{ isset($val['sundry_lines'][$i]) && $val['sundry_lines'][$i] ? $val['sundry_lines'][$i]['debit'] : '' }}</td>
+                    <td width=70 align='right'>{{ isset($val['sundry_lines'][$i]) && $val['sundry_lines'][$i] ? $val['sundry_lines'][$i]['credit'] : '' }}</td>
+                    @if ($loop->first)
+                        <td width=70 align='right' rowspan="{{ $val['row_count'] }}">{{ $val['evat'] }}</td>
+                    @endif
+                </tr>
+            @endforeach
 
             @if ($orsource_row_counter > 32)
                 @include(
                     'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.orsource-page-cut',
-                    ['header' => $header, 'branch' => $parent]
+                    [
+                        'header'    => $header,
+                        'or_brcode' => $child['source_code'],
+                        'or_brname' => $child['source_name'],
+                    ]
                 )
 
-                @php $orsource_row_counter = 0;  @endphp
+                @php $orsource_row_counter = 0; @endphp
             @endif
         @endforeach
 

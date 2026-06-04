@@ -198,18 +198,19 @@ class CRJPrinting11_09182018 extends Controller
                 );
 
                 $gpc = [
-                    'lots' => $lotData      ?? [],
-                    'plan' => $planData     ?? [],
-                    'plus' => $plusData     ?? [],
-                    'disc' => $discountData ?? [],
+                    'lots' => !empty($lotData['sections'])  ? $lotData  : null,
+                    'plan' => !empty($planData['rows'])      ? $planData : null,
+                    'plus' => !empty($plusData['rows'])      ? $plusData : null,
+                    'disc' => !empty($discountData['sections']) ? $discountData : null,
                 ];
             }
 
-            $key = $source . '^' . $sourceName;
-            $orsourceData[$key] = [
-                'orsource' => $orSourceResult,
-                'accounts' => $bookEntries,
-                'gpc'      => $gpc,
+            $orsourceData[$source] = [
+                'source_code' => $source,
+                'source_name' => $sourceName,
+                'orsource'    => $orSourceResult,
+                'accounts'    => $bookEntries,
+                'gpc'         => $gpc,
             ];
         }
 
@@ -445,32 +446,46 @@ class CRJPrinting11_09182018 extends Controller
                 ? $entry['orstatus']
                 : $entry['contnum'];
 
-            $rows[] = [
-                'ordate'    => $entry['ordate'],
-                'ornum'     => $entry['ornum'],
-                'contnum'   => $contnumPrint,
-                'payee'     => $entry['payee'],
-                'paytype'   => $entry['paytype'],
-                'principal' => $entry['principal'],
-                'intvat'    => $entry['interest'],
-                'acctcode'  => $entry['acctcode'],
-                'debit'     => $entry['debit'],
-                'credit'    => $entry['credit'],
-                'evat'      => $this->helpers->formatOrDash($evat),
-            ];
+            $paymentLines = [];
+            foreach ($entry['paytype'] as $i => $type) {
+                $prin = (float) ($entry['principal'][$i] ?? 0);
+                $intr = (float) ($entry['interest'][$i]  ?? 0);
+                $detailPri += $prin;
+                $detailInt += $intr;
+                $paymentLines[] = [
+                    'type'      => strtoupper($type),
+                    'principal' => $this->helpers->formatOrDash($prin),
+                    'interest'  => $this->helpers->formatOrDash($intr),
+                ];
+            }
 
-            foreach ($entry['principal'] as $v) {
-                $detailPri += (float) $v;
+            $sundryLines = [];
+            foreach ($entry['acctcode'] as $i => $code) {
+                $dr = (float) ($entry['debit'][$i]  ?? 0);
+                $cr = (float) ($entry['credit'][$i] ?? 0);
+                $detailDr += $dr;
+                $detailCr += $cr;
+                $sundryLines[] = [
+                    'code'   => $code,
+                    'debit'  => $this->helpers->formatOrDash($dr),
+                    'credit' => $this->helpers->formatOrDash($cr),
+                ];
             }
-            foreach ($entry['interest']  as $v) {
-                $detailInt += (float) $v;
-            }
-            foreach ($entry['debit']     as $v) {
-                $detailDr  += (float) $v;
-            }
-            foreach ($entry['credit']    as $v) {
-                $detailCr  += (float) $v;
-            }
+
+            $rowCount = max(1, count($paymentLines), count($sundryLines));
+            while (count($paymentLines) < $rowCount) $paymentLines[] = null;
+            while (count($sundryLines)  < $rowCount) $sundryLines[]  = null;
+
+            $rows[] = [
+                'ordate'        => $entry['ordate'],
+                'ornum'         => $entry['ornum'],
+                'contnum'       => $contnumPrint,
+                'payee'         => $entry['payee'],
+                'evat'          => $this->helpers->formatOrDash($evat),
+                'row_count'     => $rowCount,
+                'payment_lines' => $paymentLines,
+                'sundry_lines'  => $sundryLines,
+            ];
         }
 
         return [
@@ -840,10 +855,10 @@ class CRJPrinting11_09182018 extends Controller
             ->distinct()
             ->get();
 
-        $gprLotData  = [];
-        $prevAreaid  = '';
-        $area        = '';
-        $header      = 0;
+        $sections       = [];
+        $currentSection = null;
+        $prevAreaid     = '';
+        $header         = 0;
 
         $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0.0;
         $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = $gcolx1 = 0.0;
@@ -859,30 +874,26 @@ class CRJPrinting11_09182018 extends Controller
             $disLtype   = $lotTypeMap[$rowAreaid] ?? 'lot';
 
             if ($header > 0 && $prevAreaid !== $rowAreaid) {
-                $gprLotData[$area]['subtotal'] = [
-                    'col11' => $col11,
-                    'col21' => $col21,
-                    'col31' => $col31,
-                    'col41' => $col41,
-                    'col51' => $col51,
-                    'col61' => $col61,
-                    'col71' => $col71,
-                    'col81' => $col81,
-                    'col91' => $col91,
-                    'colx1' => $colx1,
-                    'col101' => $col101,
+                $currentSection['subtotal'] = [
+                    'col11'  => $col11  != 0 ? number_format($col11,  2) : '-',
+                    'col21'  => $col21  != 0 ? number_format($col21,  2) : '-',
+                    'col31'  => $col31  != 0 ? number_format($col31,  2) : '-',
+                    'col41'  => $col41  != 0 ? number_format($col41,  2) : '-',
+                    'col51'  => $col51  != 0 ? number_format($col51,  2) : '-',
+                    'col61'  => $col61  != 0 ? number_format($col61,  2) : '-',
+                    'col71'  => $col71  != 0 ? number_format($col71,  2) : '-',
+                    'col81'  => $col81  != 0 ? number_format($col81,  2) : '-',
+                    'col91'  => $col91  != 0 ? number_format($col91,  2) : '-',
+                    'colx1'  => $colx1  != 0 ? number_format($colx1,  2) : '-',
+                    'col101' => $col101 != 0 ? number_format($col101, 2) : '-',
                 ];
-                $area = '';
+                $sections[] = $currentSection;
                 $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0.0;
             }
 
             if ($prevAreaid !== $rowAreaid) {
-                $prevAreaid = $rowAreaid;
-                $area       = $rowAreaid . '-' . $areaname;
-            }
-
-            if (!isset($gprLotData[$area])) {
-                $gprLotData[$area] = ['data' => [], 'subtotal' => []];
+                $prevAreaid     = $rowAreaid;
+                $currentSection = ['label' => $areaname, 'rows' => [], 'subtotal' => []];
             }
 
             [$gpr, $devcost] = $this->helpers->getGprDevcostByAreaId($brcode, $rowAreaid, $contyear, $repyear);
@@ -991,57 +1002,60 @@ class CRJPrinting11_09182018 extends Controller
             if ($contyear >= 1976) {
                 $this->upsertJv1ArDetail($jv1arrdetails, $contyear, $cashGrossProfit + $instGrossProfit, 0.0);
 
-                $gprLotData[$area]['data'][] = [
+                $currentSection['rows'][] = [
                     'contyear' => $contyear,
-                    'col1'     => $col1,
-                    'col2'    => $col2,
-                    'col3'  => $col3,
-                    'col4'     => $col4,
-                    'col5'    => $col5,
-                    'col6'  => $col6,
-                    'col7'     => $col7,
-                    'col9a'   => $col9a,
-                    'coldisc' => $coldisc,
-                    'col8'     => $col8,
-                    'col9'    => $col9,
-                    'col10' => $col10,
+                    'col1'     => $col1    != 0 ? number_format($col1,    2) : '-',
+                    'col2'     => $col2    != 0 ? number_format($col2,    2) : '-',
+                    'col3'     => $col3    != 0 ? number_format($col3,    2) : '-',
+                    'col4'     => $col4    != 0 ? number_format($col4,    2) : '-',
+                    'col5'     => $col5    != 0 ? number_format($col5,    2) : '-',
+                    'col6'     => $col6    != 0 ? number_format($col6,    2) : '-',
+                    'col7'     => $col7    != 0 ? number_format($col7,    2) : '-',
+                    'col9a'    => $col9a   != 0 ? number_format($col9a,   2) : '-',
+                    'coldisc'  => $coldisc != 0 ? number_format($coldisc, 2) : '-',
+                    'col8'     => $col8    != 0 ? number_format($col8,    2) : '-',
+                    'col9'     => $col9    != 0 ? number_format($col9,    2) : '-',
+                    'col10'    => $col10   != 0 ? number_format($col10,   2) : '-',
                 ];
             }
 
             $header++;
 
-            $gprLotData[$area]['subtotal'] = [
-                'col11' => $col11,
-                'col21' => $col21,
-                'col31' => $col31,
-                'col41' => $col41,
-                'col51' => $col51,
-                'col61' => $col61,
-                'col71' => $col71,
-                'col81' => $col81,
-                'col91' => $col91,
-                'colx1' => $colx1,
-                'col101' => $col101,
-            ];
         }
 
-        if (isset($gprLotData[$area]['data'])) {
-            $gprLotData['grand_total'] = [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-                'gcol61' => $gcol61,
-                'gcol71' => $gcol71,
-                'gcol81' => $gcol81,
-                'gcol91' => $gcol91,
-                'gcolx1' => $gcolx1,
-                'gcol101' => $gcol101,
+        // Flush last section
+        if ($currentSection !== null) {
+            $currentSection['subtotal'] = [
+                'col11'  => $col11  != 0 ? number_format($col11,  2) : '-',
+                'col21'  => $col21  != 0 ? number_format($col21,  2) : '-',
+                'col31'  => $col31  != 0 ? number_format($col31,  2) : '-',
+                'col41'  => $col41  != 0 ? number_format($col41,  2) : '-',
+                'col51'  => $col51  != 0 ? number_format($col51,  2) : '-',
+                'col61'  => $col61  != 0 ? number_format($col61,  2) : '-',
+                'col71'  => $col71  != 0 ? number_format($col71,  2) : '-',
+                'col81'  => $col81  != 0 ? number_format($col81,  2) : '-',
+                'col91'  => $col91  != 0 ? number_format($col91,  2) : '-',
+                'colx1'  => $colx1  != 0 ? number_format($colx1,  2) : '-',
+                'col101' => $col101 != 0 ? number_format($col101, 2) : '-',
             ];
+            $sections[] = $currentSection;
         }
 
-        return $gprLotData;
+        return [
+            'sections'    => $sections,
+            'grand_total' => [
+                'gcol11' => $gcol11 > 0 ? number_format($gcol11, 2) : '-',
+                'gcol21' => $gcol21 > 0 ? number_format($gcol21, 2) : '-',
+                'gcol31' => $gcol31 > 0 ? number_format($gcol31, 2) : '-',
+                'gcol41' => $gcol41 > 0 ? number_format($gcol41, 2) : '-',
+                'gcol51' => $gcol51 > 0 ? number_format($gcol51, 2) : '-',
+                'gcol61' => $gcol61 > 0 ? number_format($gcol61, 2) : '-',
+                'gcol71' => $gcol71 > 0 ? number_format($gcol71, 2) : '-',
+                'gcol91' => $gcol91 > 0 ? number_format($gcol91, 2) : '-',
+                'gcolx1' => $gcolx1 > 0 ? number_format($gcolx1, 2) : '-',
+                'gcol81' => $gcol81 > 0 ? number_format($gcol81, 2) : '-',
+            ],
+        ];
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -1061,7 +1075,7 @@ class CRJPrinting11_09182018 extends Controller
         float  &$totalevat_plan,
         float  &$totalgprplan
     ): array {
-        $planGprData = ['data' => [], 'subtotal' => [], 'grandtotal' => []];
+        $planGprData = ['rows' => [], 'subtotal' => [], 'grand_total' => []];
         $disyr       = (int) date('Y');
 
         $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = 0.0;
@@ -1142,47 +1156,47 @@ class CRJPrinting11_09182018 extends Controller
             if ($yr >= 1976) {
                 $this->upsertJv1ArDetail($jv1arrdetails, $yr, 0.0, $instProfit);
 
-                $planGprData['data'][] = [
+                $planGprData['rows'][] = [
                     'yr'    => $yr,
-                    'col1'  => $col1,
-                    'col2'  => $col2,
-                    'col3'  => $col3,
-                    'col4'  => $col4,
-                    'col5'  => $col5,
-                    'col6'  => $col6,
-                    'col7'  => $col7,
-                    'col7a' => $col7a,
-                    'col8'  => $col8,
-                    'col9'  => $col9,
-                    'col10' => $col10,
+                    'col1'  => $col1  != 0 ? number_format($col1,  2) : '-',
+                    'col2'  => $col2  != 0 ? number_format($col2,  2) : '-',
+                    'col3'  => $col3  != 0 ? number_format($col3,  2) : '-',
+                    'col4'  => $col4  != 0 ? number_format($col4,  2) : '-',
+                    'col5'  => $col5  != 0 ? number_format($col5,  2) : '-',
+                    'col6'  => $col6  != 0 ? number_format($col6,  2) : '-',
+                    'col7'  => $col7  != 0 ? number_format($col7,  2) : '-',
+                    'col7a' => $col7a != 0 ? number_format($col7a, 2) : '-',
+                    'col8'  => $col8  != 0 ? number_format($col8,  2) : '-',
+                    'col9'  => $col9  != 0 ? number_format($col9,  2) : '-',
+                    'col10' => $col10 != 0 ? number_format($col10, 2) : '-',
                 ];
             }
         }
 
-        if (!empty($planGprData['data'])) {
-            $planGprData['subtotal'][] = [
-                'col11' => $col11,
-                'col21' => $col21,
-                'col31' => $col31,
-                'col41' => $col41,
-                'col51' => $col51,
-                'col61' => $col61,
-                'col71' => $col71,
-                'col81' => $col81,
-                'col91' => $col91,
-                'col101' => $col101,
+        if (!empty($planGprData['rows'])) {
+            $planGprData['subtotal'] = [
+                'col11'  => $col11  != 0 ? number_format($col11,  2) : '-',
+                'col21'  => $col21  != 0 ? number_format($col21,  2) : '-',
+                'col31'  => $col31  != 0 ? number_format($col31,  2) : '-',
+                'col41'  => $col41  != 0 ? number_format($col41,  2) : '-',
+                'col51'  => $col51  != 0 ? number_format($col51,  2) : '-',
+                'col61'  => $col61  != 0 ? number_format($col61,  2) : '-',
+                'col71'  => $col71  != 0 ? number_format($col71,  2) : '-',
+                'col81'  => $col81  != 0 ? number_format($col81,  2) : '-',
+                'col91'  => $col91  != 0 ? number_format($col91,  2) : '-',
+                'col101' => $col101 != 0 ? number_format($col101, 2) : '-',
             ];
-            $planGprData['grandtotal'][] = [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-                'gcol61' => $gcol61,
-                'gcol71' => $gcol71,
-                'gcol81' => $gcol81,
-                'gcol91' => $gcol91,
-                'gcol101' => $gcol101,
+            $planGprData['grand_total'] = [
+                'gcol11'  => $gcol11  != 0 ? number_format($gcol11,  2) : '-',
+                'gcol21'  => $gcol21  != 0 ? number_format($gcol21,  2) : '-',
+                'gcol31'  => $gcol31  != 0 ? number_format($gcol31,  2) : '-',
+                'gcol41'  => $gcol41  != 0 ? number_format($gcol41,  2) : '-',
+                'gcol51'  => $gcol51  != 0 ? number_format($gcol51,  2) : '-',
+                'gcol61'  => $gcol61  != 0 ? number_format($gcol61,  2) : '-',
+                'gcol71'  => $gcol71  != 0 ? number_format($gcol71,  2) : '-',
+                'gcol81'  => $gcol81  != 0 ? number_format($gcol81,  2) : '-',
+                'gcol91'  => $gcol91  != 0 ? number_format($gcol91,  2) : '-',
+                'gcol101' => $gcol101 != 0 ? number_format($gcol101, 2) : '-',
             ];
         }
 
@@ -1205,7 +1219,7 @@ class CRJPrinting11_09182018 extends Controller
         float  &$totalgprplan,
         float  &$totalevat_plan
     ): array {
-        $plusGprData = ['data' => [], 'subtotal' => [], 'grand_total' => []];
+        $plusGprData = ['rows' => [], 'subtotal' => [], 'grand_total' => []];
         $disyr       = (int) date('Y');
 
         $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = 0.0;
@@ -1286,47 +1300,47 @@ class CRJPrinting11_09182018 extends Controller
             if ($yr >= 1976) {
                 $this->upsertJv1ArDetail($jv1arrdetails, $yr, 0.0, $instProfit);
 
-                $plusGprData['data'][] = [
+                $plusGprData['rows'][] = [
                     'yr'    => $yr,
-                    'col1'  => $col1,
-                    'col2'  => $col2,
-                    'col3'  => $col3,
-                    'col4'  => $col4,
-                    'col5'  => $col5,
-                    'col6'  => $col6,
-                    'col7'  => $col7,
-                    'col7a' => $col7a,
-                    'col8'  => $col8,
-                    'col9'  => $col9,
-                    'col10' => $col10,
+                    'col1'  => $col1  != 0 ? number_format($col1,  2) : '-',
+                    'col2'  => $col2  != 0 ? number_format($col2,  2) : '-',
+                    'col3'  => $col3  != 0 ? number_format($col3,  2) : '-',
+                    'col4'  => $col4  != 0 ? number_format($col4,  2) : '-',
+                    'col5'  => $col5  != 0 ? number_format($col5,  2) : '-',
+                    'col6'  => $col6  != 0 ? number_format($col6,  2) : '-',
+                    'col7'  => $col7  != 0 ? number_format($col7,  2) : '-',
+                    'col7a' => $col7a != 0 ? number_format($col7a, 2) : '-',
+                    'col8'  => $col8  != 0 ? number_format($col8,  2) : '-',
+                    'col9'  => $col9  != 0 ? number_format($col9,  2) : '-',
+                    'col10' => $col10 != 0 ? number_format($col10, 2) : '-',
                 ];
             }
         }
 
-        if (!empty($plusGprData['data'])) {
-            $plusGprData['subtotal'][] = [
-                'col11' => $col11,
-                'col21' => $col21,
-                'col31' => $col31,
-                'col41' => $col41,
-                'col51' => $col51,
-                'col61' => $col61,
-                'col71' => $col71,
-                'col81' => $col81,
-                'col91' => $col91,
-                'col101' => $col101,
+        if (!empty($plusGprData['rows'])) {
+            $plusGprData['subtotal'] = [
+                'col11'  => $col11  != 0 ? number_format($col11,  2) : '-',
+                'col21'  => $col21  != 0 ? number_format($col21,  2) : '-',
+                'col31'  => $col31  != 0 ? number_format($col31,  2) : '-',
+                'col41'  => $col41  != 0 ? number_format($col41,  2) : '-',
+                'col51'  => $col51  != 0 ? number_format($col51,  2) : '-',
+                'col61'  => $col61  != 0 ? number_format($col61,  2) : '-',
+                'col71'  => $col71  != 0 ? number_format($col71,  2) : '-',
+                'col81'  => $col81  != 0 ? number_format($col81,  2) : '-',
+                'col91'  => $col91  != 0 ? number_format($col91,  2) : '-',
+                'col101' => $col101 != 0 ? number_format($col101, 2) : '-',
             ];
-            $plusGprData['grand_total'][] = [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-                'gcol61' => $gcol61,
-                'gcol71' => $gcol71,
-                'gcol81' => $gcol81,
-                'gcol91' => $gcol91,
-                'gcol101' => $gcol101,
+            $plusGprData['grand_total'] = [
+                'gcol11'  => $gcol11  != 0 ? number_format($gcol11,  2) : '-',
+                'gcol21'  => $gcol21  != 0 ? number_format($gcol21,  2) : '-',
+                'gcol31'  => $gcol31  != 0 ? number_format($gcol31,  2) : '-',
+                'gcol41'  => $gcol41  != 0 ? number_format($gcol41,  2) : '-',
+                'gcol51'  => $gcol51  != 0 ? number_format($gcol51,  2) : '-',
+                'gcol61'  => $gcol61  != 0 ? number_format($gcol61,  2) : '-',
+                'gcol71'  => $gcol71  != 0 ? number_format($gcol71,  2) : '-',
+                'gcol81'  => $gcol81  != 0 ? number_format($gcol81,  2) : '-',
+                'gcol91'  => $gcol91  != 0 ? number_format($gcol91,  2) : '-',
+                'gcol101' => $gcol101 != 0 ? number_format($gcol101, 2) : '-',
             ];
         }
 
@@ -1376,11 +1390,10 @@ class CRJPrinting11_09182018 extends Controller
             ->distinct()
             ->get();
 
-        $discountGprData = [];
-        $prevAreaid      = '';
-        $area            = '';
-        $printba         = false;
-        $header          = 0;
+        $sections       = [];
+        $currentSection = null;
+        $prevAreaid     = '';
+        $hasDiscount    = false;
 
         $col11 = $col21 = $col31 = $col41 = $col51 = 0.0;
         $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = 0.0;
@@ -1395,26 +1408,24 @@ class CRJPrinting11_09182018 extends Controller
             $areaname    = trim($row->areaname);
             $disLtype    = $lotTypeMap[$rowAreaid] ?? 'lot';
 
-            if ($header > 0 && $prevAreaid !== $rowAreaid) {
-                if (!empty($discountGprData[$area]['data'])) {
-                    $discountGprData[$area]['subtotal'] = [
-                        'col11' => $col11,
-                        'col21' => $col21,
-                        'col31' => $col31,
-                        'col41' => $col41,
-                        'col51' => $col51,
+            // Flush completed section on area boundary
+            if ($prevAreaid !== '' && $prevAreaid !== $rowAreaid) {
+                if ($currentSection !== null && !empty($currentSection['rows'])) {
+                    $currentSection['subtotal'] = [
+                        'col11' => $col11 != 0 ? number_format($col11, 2) : '-',
+                        'col21' => $col21 != 0 ? number_format($col21, 2) : '-',
+                        'col31' => $col31 != 0 ? number_format($col31, 2) : '-',
+                        'col41' => $col41 != 0 ? number_format($col41, 2) : '-',
+                        'col51' => $col51 != 0 ? number_format($col51, 2) : '-',
                     ];
+                    $sections[] = $currentSection;
                 }
                 $col11 = $col21 = $col31 = $col41 = $col51 = 0.0;
             }
 
             if ($prevAreaid !== $rowAreaid) {
-                $prevAreaid = $rowAreaid;
-                $area       = $rowAreaid . '-' . $areaname;
-            }
-
-            if (!isset($discountGprData[$area])) {
-                $discountGprData[$area] = ['data' => [], 'subtotal' => []];
+                $prevAreaid     = $rowAreaid;
+                $currentSection = ['label' => $areaname, 'rows' => [], 'subtotal' => []];
             }
 
             [$gpr,] = $this->helpers->getGprDevcostByAreaId($brcode, $rowAreaid, $rowContyear, $repyear);
@@ -1422,12 +1433,12 @@ class CRJPrinting11_09182018 extends Controller
             $discyear = $this->helpers->computeRebateDiscount($brcode, $source, $rowAreaid, $rowContyear, $date1, $date2);
 
             if ($discyear != 0) {
-                $printba   = true;
-                $discPcf   = round($discyear * 0.1, 2);
-                $discVat   = $discyear - round($discyear / 1.12, 2);
-                $discNet   = $discyear - ($discPcf + $discVat);
-                $discGpr   = round($discNet * $gpr, 2);
-                $discNetd  = $discyear - $discGpr - $discVat;
+                $hasDiscount = true;
+                $discPcf     = round($discyear * 0.1, 2);
+                $discVat     = $discyear - round($discyear / 1.12, 2);
+                $discNet     = $discyear - ($discPcf + $discVat);
+                $discGpr     = round($discNet * $gpr, 2);
+                $discNetd    = $discyear - $discGpr - $discVat;
 
                 if ($disLtype === 'crypt') {
                     $total_vat_disc_crypt += $discVat;
@@ -1455,41 +1466,44 @@ class CRJPrinting11_09182018 extends Controller
                 $gcol41 += $discGpr;
                 $gcol51 += $discNetd;
 
-                $discountGprData[$area]['data'][] = [
+                $currentSection['rows'][] = [
                     'contyear' => $rowContyear,
-                    'col1' => $col1,
-                    'col2' => $col2,
-                    'col3' => $col3,
-                    'col4' => $col4,
-                    'col5' => $col5,
-                    'col6' => $col6,
-                ];
-            }
-
-            $header++;
-
-            if (!empty($discountGprData[$area]['data'])) {
-                $discountGprData[$area]['subtotal'] = [
-                    'col11' => $col11,
-                    'col21' => $col21,
-                    'col31' => $col31,
-                    'col41' => $col41,
-                    'col51' => $col51,
+                    'col1'     => $col1 != 0 ? number_format($col1, 2) : '-',
+                    'col2'     => $col2 != 0 ? number_format($col2, 2) : '-',
+                    'col3'     => $col3 != 0 ? number_format($col3, 2) : '-',
+                    'col4'     => $col4 != 0 ? number_format($col4, 2) : '-',
+                    'col5'     => $col5 != 0 ? number_format($col5, 2) : '-',
+                    'col6'     => $col6 != 0 ? number_format($col6, 2) : '-',
                 ];
             }
         }
 
-        if ($printba && isset($discountGprData[$area]['data'])) {
-            $discountGprData['grandtotal'] = [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
+        // Flush last section
+        if ($currentSection !== null && !empty($currentSection['rows'])) {
+            $currentSection['subtotal'] = [
+                'col11' => $col11 != 0 ? number_format($col11, 2) : '-',
+                'col21' => $col21 != 0 ? number_format($col21, 2) : '-',
+                'col31' => $col31 != 0 ? number_format($col31, 2) : '-',
+                'col41' => $col41 != 0 ? number_format($col41, 2) : '-',
+                'col51' => $col51 != 0 ? number_format($col51, 2) : '-',
             ];
+            $sections[] = $currentSection;
         }
 
-        return array_filter($discountGprData, fn($item) => is_array($item) && !empty($item['data']));
+        if (!$hasDiscount) {
+            return [];
+        }
+
+        return [
+            'sections'    => $sections,
+            'grand_total' => [
+                'gcol11' => $gcol11 != 0 ? number_format($gcol11, 2) : '-',
+                'gcol21' => $gcol21 != 0 ? number_format($gcol21, 2) : '-',
+                'gcol31' => $gcol31 != 0 ? number_format($gcol31, 2) : '-',
+                'gcol41' => $gcol41 != 0 ? number_format($gcol41, 2) : '-',
+                'gcol51' => $gcol51 != 0 ? number_format($gcol51, 2) : '-',
+            ],
+        ];
     }
 
     // ──────────────────────────────────────────────────────────────────────────

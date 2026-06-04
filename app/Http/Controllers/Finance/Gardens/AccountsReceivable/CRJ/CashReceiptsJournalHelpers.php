@@ -77,14 +77,15 @@ class CashReceiptsJournalHelpers extends Controller
             ->distinct()
             ->get();
 
-        $prevAreaId  = '';
-        $header      = 0;
-        $currentArea = '';
+        $sections       = [];
+        $currentSection = null;
+        $prevAreaId     = '';
+        $header         = 0;
 
         // Area-level running totals
         $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0.0;
-        // Grand running totals
-        $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = $gcolx1 = 0.0;
+        // Grand running totals (gcol11 added — was previously missing, causing blank cash sales column)
+        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcolx1 = 0.0;
 
         foreach ($gpc_lot as $row) {
             $orsrc = trim($row['orsource']);
@@ -96,9 +97,9 @@ class CashReceiptsJournalHelpers extends Controller
             $areaname  = trim($row['areaname']);
             $contyear  = (int) $row['contractyear'];
 
-            // Flush area subtotal on area boundary
+            // Flush completed section on area boundary
             if ($header > 0 && $prevAreaId !== $rowAreaId) {
-                $lot_data[$currentArea]['summary'] = $this->buildLotAreaSummary(
+                $currentSection['subtotal'] = $this->buildLotAreaSummary(
                     $col11,
                     $col21,
                     $col31,
@@ -111,17 +112,13 @@ class CashReceiptsJournalHelpers extends Controller
                     $col101,
                     $colx1
                 );
+                $sections[] = $currentSection;
                 $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0.0;
             }
 
             if ($prevAreaId !== $rowAreaId) {
-                $prevAreaId  = $rowAreaId;
-                $currentArea = $orsrc . '-' . $areaname;
-            }
-
-            if (!isset($lot_data[$currentArea])) {
-                $lot_data[$currentArea]['data']    = [];
-                $lot_data[$currentArea]['summary'] = [];
+                $prevAreaId     = $rowAreaId;
+                $currentSection = ['label' => $areaname, 'rows' => [], 'subtotal' => []];
             }
 
             [$gpr, $devcost] = $this->getGprDevcostByAreaId($brcode, $rowAreaId, $contyear, $repyear);
@@ -157,43 +154,44 @@ class CashReceiptsJournalHelpers extends Controller
             $col101 += $instProfit;
             $colx1  += $disc;
 
-            $gcol21  += $cashPcf + $cashVat;
-            $gcol31  += $cashDev;
-            $gcol41  += $cashProfit;
-            $gcol51  += $dp;
-            $gcol61  += $fp;
-            $gcol71  += $inst;
-            $gcol81  += $instPcf + $instVat;
-            $gcol91  += $dp + $fp + $inst;
-            $gcol101 += $instProfit;
-            $gcolx1  += $disc;
+            $gcol11 += $cash;
+            $gcol21 += $cashPcf + $cashVat;
+            $gcol31 += $cashDev;
+            $gcol41 += $cashProfit;
+            $gcol51 += $dp;
+            $gcol61 += $fp;
+            $gcol71 += $inst;
+            $gcol81 += $instPcf + $instVat;
+            $gcol91 += $dp + $fp + $inst;
+            $gcolx1 += $disc;
 
             $totalgprlot += $cashProfit + $instProfit;
             $totaloutput += $cashVat + $instVat;
 
             if ($contyear >= self::MIN_DISPLAY_YEAR) {
-                $lot_data[$currentArea]['data'][] = [
+                $currentSection['rows'][] = [
                     'contyear' => $contyear,
-                    'col1'     => $this->roundOrZero($cash),
-                    'col2'     => $this->roundOrZero($cashPcf + $cashVat),
-                    'col3'     => $this->roundOrZero($cashDev),
-                    'col4'     => $this->roundOrZero($cashProfit),
-                    'col5'     => $this->roundOrZero($dp),
-                    'col6'     => $this->roundOrZero($fp),
-                    'col7'     => $this->roundOrZero($inst),
-                    'col9a'    => $this->roundOrZero($dp + $fp + $inst),
-                    'coldisc'  => $this->roundOrZero($disc),
-                    'col8'     => $this->roundOrZero($instPcf + $instVat),
-                    'col9'     => $gpr != 0 ? round($gpr, 4) : 0,
-                    'col10'    => $this->roundOrZero($instProfit),
+                    'col1'     => $this->formatOrDash($cash),
+                    'col2'     => $this->formatOrDash($cashPcf + $cashVat),
+                    'col3'     => $this->formatOrDash($cashDev),
+                    'col4'     => $this->formatOrDash($cashProfit),
+                    'col5'     => $this->formatOrDash($dp),
+                    'col6'     => $this->formatOrDash($fp),
+                    'col7'     => $this->formatOrDash($inst),
+                    'col9a'    => $this->formatOrDash($dp + $fp + $inst),
+                    'coldisc'  => $this->formatOrDash($disc),
+                    'col8'     => $this->formatOrDash($instPcf + $instVat),
+                    'col9'     => $gpr != 0 ? number_format($gpr, 4) : '-',
+                    'col10'    => $this->formatOrDash($instProfit),
                 ];
             }
 
             $header++;
         }
 
-        if ($header < count($gpc_lot)) {
-            $lot_data[$currentArea]['summary'] = $this->buildLotAreaSummary(
+        // Flush the last (or only) section — replaces the buggy $header < count($gpc_lot) condition
+        if ($currentSection !== null) {
+            $currentSection['subtotal'] = $this->buildLotAreaSummary(
                 $col11,
                 $col21,
                 $col31,
@@ -206,19 +204,24 @@ class CashReceiptsJournalHelpers extends Controller
                 $col101,
                 $colx1
             );
+            $sections[] = $currentSection;
         }
 
-        if (isset($lot_data[$currentArea]['data'])) {
-            $lot_data['summary'] = [
-                'gcol21'  => $gcol21,
-                'gcol31'  => $gcol31,
-                'gcol41'  => $gcol41,
-                'gcol51'  => $gcol51,
-                'gcol61'  => $gcol61,
-                'gcol71'  => $gcol71,
-                'gcol91'  => $gcol91,
-                'gcolx1'  => $gcolx1,
-                'gcol81'  => $gcol81,
+        if (!empty($sections)) {
+            $lot_data = [
+                'sections'    => $sections,
+                'grand_total' => [
+                    'gcol11' => $this->formatOrDash($gcol11),
+                    'gcol21' => $this->formatOrDash($gcol21),
+                    'gcol31' => $this->formatOrDash($gcol31),
+                    'gcol41' => $this->formatOrDash($gcol41),
+                    'gcol51' => $this->formatOrDash($gcol51),
+                    'gcol61' => $this->formatOrDash($gcol61),
+                    'gcol71' => $this->formatOrDash($gcol71),
+                    'gcol91' => $this->formatOrDash($gcol91),
+                    'gcolx1' => $this->formatOrDash($gcolx1),
+                    'gcol81' => $this->formatOrDash($gcol81),
+                ],
             ];
         }
     }
@@ -236,10 +239,7 @@ class CashReceiptsJournalHelpers extends Controller
         float  &$totalgprplan,
         float  &$total_vat_plan
     ): void {
-        if (!isset($plan_data['data'])) {
-            $plan_data['data'] = $plan_data['summary'] = [];
-        }
-
+        $rows        = [];
         $currentYear = (int) date('Y');
 
         $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = 0.0;
@@ -295,37 +295,55 @@ class CashReceiptsJournalHelpers extends Controller
             $totaloutput    += $cashVat + $instVat;
 
             if ($yr >= self::MIN_DISPLAY_YEAR) {
-                $plan_data['data'][] = [
-                    'col1'  => $this->roundOrZero($cashNet),
-                    'col2'  => $this->roundOrZero($cashVat),
-                    'col3'  => $cashNet > 0 ? $this->roundOrZero($cashCost) : 0,
-                    'col4'  => $cashNet > 0 ? $this->roundOrZero($cashProfit) : 0,
-                    'col5'  => $this->roundOrZero($dpNet),
-                    'col6'  => $this->roundOrZero($fpNet),
-                    'col7'  => $this->roundOrZero($instNet),
-                    'col7a' => $this->roundOrZero($installmentTotal),
-                    'col8'  => $this->roundOrZero($instVat),
-                    'col9'  => $gprTriv != 0 ? round($gprTriv, 4) : 0,
-                    'col10' => $this->roundOrZero($instProfit),
+                $rows[] = [
+                    'yr'    => $yr,
+                    'col1'  => $this->formatOrDash($cashNet),
+                    'col2'  => $this->formatOrDash($cashVat),
+                    'col3'  => $cashNet > 0 ? $this->formatOrDash($cashCost) : '-',
+                    'col4'  => $cashNet > 0 ? $this->formatOrDash($cashProfit) : '-',
+                    'col5'  => $this->formatOrDash($dpNet),
+                    'col6'  => $this->formatOrDash($fpNet),
+                    'col7'  => $this->formatOrDash($instNet),
+                    'col7a' => $this->formatOrDash($installmentTotal),
+                    'col8'  => $this->formatOrDash($instVat),
+                    'col9'  => $gprTriv != 0 ? number_format($gprTriv, 4) : '-',
+                    'col10' => $this->formatOrDash($instProfit),
                 ];
             }
         }
 
-        if (count($plan_data['data']) === 0) {
+        if (empty($rows)) {
             return;
         }
 
-        $plan_data['summary'][] = [
-            'col11'  => $col11,
-            'col21'  => $col21,
-            'col31'  => $col31,
-            'col41'  => $col41,
-            'col51'  => $col51,
-            'col61'  => $col61,
-            'col71'  => $col71,
-            'col81'  => $col81,
-            'col91'  => $col91,
-            'col101' => $col101,
+        $subtotal = [
+            'col11'  => $this->formatOrDash($col11),
+            'col21'  => $this->formatOrDash($col21),
+            'col31'  => $this->formatOrDash($col31),
+            'col41'  => $this->formatOrDash($col41),
+            'col51'  => $this->formatOrDash($col51),
+            'col61'  => $this->formatOrDash($col61),
+            'col71'  => $this->formatOrDash($col71),
+            'col81'  => $this->formatOrDash($col81),
+            'col91'  => $this->formatOrDash($col91),
+            'col101' => $this->formatOrDash($col101),
+        ];
+
+        $plan_data = [
+            'rows'        => $rows,
+            'subtotal'    => $subtotal,
+            'grand_total' => [
+                'gcol11'  => $subtotal['col11'],
+                'gcol21'  => $subtotal['col21'],
+                'gcol31'  => $subtotal['col31'],
+                'gcol41'  => $subtotal['col41'],
+                'gcol51'  => $subtotal['col51'],
+                'gcol61'  => $subtotal['col61'],
+                'gcol71'  => $subtotal['col71'],
+                'gcol81'  => $subtotal['col81'],
+                'gcol91'  => $subtotal['col91'],
+                'gcol101' => $subtotal['col101'],
+            ],
         ];
     }
 
@@ -340,10 +358,7 @@ class CashReceiptsJournalHelpers extends Controller
         array  &$plus_data,
         array  $plan_data
     ): void {
-        if (!isset($plus_data['data'])) {
-            $plus_data['data'] = $plus_data['summary'] = [];
-        }
-
+        $rows        = [];
         $currentYear = (int) date('Y');
 
         $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = 0.0;
@@ -394,44 +409,56 @@ class CashReceiptsJournalHelpers extends Controller
             $col101 += $instProfit;
 
             if ($yr >= self::MIN_DISPLAY_YEAR) {
-                $plus_data['data'][] = [
-                    'col1'  => $this->roundOrZero($cashNet),
-                    'col2'  => $this->roundOrZero($cashVat),
-                    'col3'  => $cashNet > 0 ? $this->roundOrZero($cashCost) : 0,
-                    'col4'  => $cashNet > 0 ? $this->roundOrZero($cashProfit) : 0,
-                    'col5'  => $this->roundOrZero($dpNet),
-                    'col6'  => $this->roundOrZero($fpNet),
-                    'col7'  => $this->roundOrZero($instNet),
-                    'col7a' => $this->roundOrZero($installmentTotal),
-                    'col8'  => $this->roundOrZero($instVat),
-                    'col9'  => $gprPlus != 0 ? round($gprPlus, 4) : 0,
-                    'col10' => $this->roundOrZero($instProfit),
+                $rows[] = [
+                    'yr'    => $yr,
+                    'col1'  => $this->formatOrDash($cashNet),
+                    'col2'  => $this->formatOrDash($cashVat),
+                    'col3'  => $cashNet > 0 ? $this->formatOrDash($cashCost) : '-',
+                    'col4'  => $cashNet > 0 ? $this->formatOrDash($cashProfit) : '-',
+                    'col5'  => $this->formatOrDash($dpNet),
+                    'col6'  => $this->formatOrDash($fpNet),
+                    'col7'  => $this->formatOrDash($instNet),
+                    'col7a' => $this->formatOrDash($installmentTotal),
+                    'col8'  => $this->formatOrDash($instVat),
+                    'col9'  => $gprPlus != 0 ? number_format($gprPlus, 4) : '-',
+                    'col10' => $this->formatOrDash($instProfit),
                 ];
             }
         }
 
-        if (count($plus_data['data']) === 0) {
+        if (empty($rows)) {
             return;
         }
 
-        $summary = [
-            'col11'  => $col11,
-            'col21'  => $col21,
-            'col31'  => $col31,
-            'col41'  => $col41,
-            'col51'  => $col51,
-            'col61'  => $col61,
-            'col71'  => $col71,
-            'col81'  => $col81,
-            'col91'  => $col91,
-            'col101' => $col101,
+        $subtotal = [
+            'col11'  => $this->formatOrDash($col11),
+            'col21'  => $this->formatOrDash($col21),
+            'col31'  => $this->formatOrDash($col31),
+            'col41'  => $this->formatOrDash($col41),
+            'col51'  => $this->formatOrDash($col51),
+            'col61'  => $this->formatOrDash($col61),
+            'col71'  => $this->formatOrDash($col71),
+            'col81'  => $this->formatOrDash($col81),
+            'col91'  => $this->formatOrDash($col91),
+            'col101' => $this->formatOrDash($col101),
         ];
 
-        $plus_data['summary'][] = $summary;
-
-        if (count($plan_data['data']) > 0) {
-            $plus_data['summary'][] = $summary;
-        }
+        $plus_data = [
+            'rows'        => $rows,
+            'subtotal'    => $subtotal,
+            'grand_total' => [
+                'gcol11'  => $subtotal['col11'],
+                'gcol21'  => $subtotal['col21'],
+                'gcol31'  => $subtotal['col31'],
+                'gcol41'  => $subtotal['col41'],
+                'gcol51'  => $subtotal['col51'],
+                'gcol61'  => $subtotal['col61'],
+                'gcol71'  => $subtotal['col71'],
+                'gcol81'  => $subtotal['col81'],
+                'gcol91'  => $subtotal['col91'],
+                'gcol101' => $subtotal['col101'],
+            ],
+        ];
     }
 
     public function getDiscount(
@@ -446,7 +473,7 @@ class CashReceiptsJournalHelpers extends Controller
         string $dis_source,
         array  &$discount_data
     ): void {
-        $rows = CRJLotDetail::select(
+        $dbRows = CRJLotDetail::select(
             'fin_tbl_crjlot_detail.orsource',
             'fin_tbl_crjlot_detail.areaid',
             'fin_tbl_crjlot_detail.areaname',
@@ -468,35 +495,42 @@ class CashReceiptsJournalHelpers extends Controller
             ->distinct()
             ->get();
 
-        $prevAreaId  = '';
-        $header      = 0;
-        $hasDiscount = false;
+        $sections       = [];
+        $currentSection = null;
+        $prevAreaId     = '';
+        $hasDiscount    = false;
 
         $col11 = $col21 = $col31 = $col41 = $col51 = 0.0;
         $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = 0.0;
 
-        foreach ($rows as $row) {
+        foreach ($dbRows as $row) {
             $orsrc = trim($row['orsource']);
             if ($orsrc !== $dis_source) {
                 continue;
             }
 
             $rowAreaId = trim($row['areaid']);
+            $areaname  = trim($row['areaname']);
             $contyear  = (int) $row['contractyear'];
 
-            if ($header > 0 && $prevAreaId !== $rowAreaId) {
-                $discount_data[] = [
-                    'col11' => $col11,
-                    'col21' => $col21,
-                    'col31' => $col31,
-                    'col41' => $col41,
-                    'col51' => $col51,
-                ];
+            // Flush completed section on area boundary (only if it has rows)
+            if ($prevAreaId !== '' && $prevAreaId !== $rowAreaId) {
+                if ($currentSection !== null && !empty($currentSection['rows'])) {
+                    $currentSection['subtotal'] = [
+                        'col11' => $this->formatOrDash($col11),
+                        'col21' => $this->formatOrDash($col21),
+                        'col31' => $this->formatOrDash($col31),
+                        'col41' => $this->formatOrDash($col41),
+                        'col51' => $this->formatOrDash($col51),
+                    ];
+                    $sections[] = $currentSection;
+                }
                 $col11 = $col21 = $col31 = $col41 = $col51 = 0.0;
             }
 
             if ($prevAreaId !== $rowAreaId) {
-                $prevAreaId = $rowAreaId;
+                $prevAreaId     = $rowAreaId;
+                $currentSection = ['label' => $areaname, 'rows' => [], 'subtotal' => []];
             }
 
             [$gpr] = $this->getGprDevcostByAreaId($brcode, $rowAreaId, $contyear, $repyear);
@@ -530,33 +564,39 @@ class CashReceiptsJournalHelpers extends Controller
             $gcol41 += $discGpr;
             $gcol51 += $discNetDisc;
 
-            $discount_data[] = [
+            $currentSection['rows'][] = [
                 'contyear' => $contyear,
-                'col1'     => $this->roundOrZero($discountAmount),
-                'col2'     => $this->roundOrZero($discPcf + $discVat),
-                'col3'     => $this->roundOrZero($discNet),
-                'col4'     => $gpr != 0 ? round($gpr, 4) : 0,
-                'col5'     => $this->roundOrZero($discGpr),
-                'col6'     => $this->roundOrZero($discNetDisc),
+                'col1'     => $this->formatOrDash($discountAmount),
+                'col2'     => $this->formatOrDash($discPcf + $discVat),
+                'col3'     => $this->formatOrDash($discNet),
+                'col4'     => $gpr != 0 ? number_format($gpr, 4) : '-',
+                'col5'     => $this->formatOrDash($discGpr),
+                'col6'     => $this->formatOrDash($discNetDisc),
             ];
+        }
 
-            $header++;
+        // Flush last section
+        if ($currentSection !== null && !empty($currentSection['rows'])) {
+            $currentSection['subtotal'] = [
+                'col11' => $this->formatOrDash($col11),
+                'col21' => $this->formatOrDash($col21),
+                'col31' => $this->formatOrDash($col31),
+                'col41' => $this->formatOrDash($col41),
+                'col51' => $this->formatOrDash($col51),
+            ];
+            $sections[] = $currentSection;
         }
 
         if ($hasDiscount) {
-            $discount_data[] = [
-                'col11' => $col11,
-                'col21' => $col21,
-                'col31' => $col31,
-                'col41' => $col41,
-                'col51' => $col51,
-            ];
-            $discount_data[] = [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
+            $discount_data = [
+                'sections'    => $sections,
+                'grand_total' => [
+                    'gcol11' => $this->formatOrDash($gcol11),
+                    'gcol21' => $this->formatOrDash($gcol21),
+                    'gcol31' => $this->formatOrDash($gcol31),
+                    'gcol41' => $this->formatOrDash($gcol41),
+                    'gcol51' => $this->formatOrDash($gcol51),
+                ],
             ];
         }
     }
@@ -1220,7 +1260,7 @@ class CashReceiptsJournalHelpers extends Controller
     }
 
     /**
-     * Build the lot area summary array with the original key naming convention.
+     * Build the lot area subtotal array — all values pre-formatted for display.
      */
     private function buildLotAreaSummary(
         float $col11,
@@ -1236,17 +1276,17 @@ class CashReceiptsJournalHelpers extends Controller
         float $colx1
     ): array {
         return [
-            'col11'  => $col11,
-            'col21'  => $col21,
-            'col31'  => $col31,
-            'col41'  => $col41,
-            'col51'  => $col51,
-            'col61'  => $col61,
-            'col71'  => $col71,
-            'col91'  => $col91,
-            'colx1'  => $colx1,
-            'col81'  => $col81,
-            'col101' => $col101,
+            'col11'  => $this->formatOrDash($col11),
+            'col21'  => $this->formatOrDash($col21),
+            'col31'  => $this->formatOrDash($col31),
+            'col41'  => $this->formatOrDash($col41),
+            'col51'  => $this->formatOrDash($col51),
+            'col61'  => $this->formatOrDash($col61),
+            'col71'  => $this->formatOrDash($col71),
+            'col91'  => $this->formatOrDash($col91),
+            'colx1'  => $this->formatOrDash($colx1),
+            'col81'  => $this->formatOrDash($col81),
+            'col101' => $this->formatOrDash($col101),
         ];
     }
 

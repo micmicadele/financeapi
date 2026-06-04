@@ -101,7 +101,7 @@
             ])
         @endif
 
-        @if (count($section['gpc']) > 0 && count($section['gpc']['lots']) > 0)
+        @if (!empty($section['gpc']['lots']['sections']))
             @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.gpc-body', [
                 'child_key' => 'gpc',
                 'child' => $section,

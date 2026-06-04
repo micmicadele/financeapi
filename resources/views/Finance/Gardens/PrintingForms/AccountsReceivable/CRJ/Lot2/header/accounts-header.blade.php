@@ -1,9 +1,3 @@
-@php
-    $source_details = explode('^', $branch);
-    $or_brcode = $source_details[0];
-    $or_brname = $source_details[1];
-@endphp
-
 <header>
     <div style="position:absolute; height:7mm; left:0mm; width:100%;">
         <table width="100%">

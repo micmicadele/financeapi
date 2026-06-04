@@ -1,7 +1,8 @@
 @if ($child_key == 'accounts' && isset($child['accounts']['data']) && count($child['accounts']['data']) > 0)
     @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.accounts-header', [
-        'header' => $header,
-        'branch' => $parent,
+        'header'    => $header,
+        'or_brcode' => $child['source_code'],
+        'or_brname' => $child['source_name'],
     ])
 
     @php $total_account = count($child_val['data']); @endphp
@@ -13,7 +14,7 @@
             @if ($account_row_counter > 27 && $total_account != 27)
                 @include(
                     'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.accounts-page-cut',
-                    ['header' => $header, 'branch' => $parent]
+                    ['header' => $header, 'or_brcode' => $child['source_code'], 'or_brname' => $child['source_name']]
                 )
                 @php
                     $account_row_counter = 0;
@@ -35,7 +36,7 @@
             @if ($account_row_counter > 32)
                 @include(
                     'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.accounts-page-cut',
-                    ['header' => $header, 'branch' => $parent]
+                    ['header' => $header, 'or_brcode' => $child['source_code'], 'or_brname' => $child['source_name']]
                 )
                 @php $account_row_counter = 0;  @endphp
             @endif

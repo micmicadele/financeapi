@@ -85,70 +85,52 @@
     </div>
 
 
-    @foreach ($body as $branch => $section)
+    @foreach ($body as $source => $section)
         @php
             $orsource_row_counter = $account_row_counter = $gpc_row_counter = 0;
+            $or_brcode = $section['source_code'];
+            $or_brname = $section['source_name'];
         @endphp
 
         {{-- OR Source Section --}}
         @if (count($section['orsource']['data']) > 0)
             @include(
                 'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.orsource-main-header',
-                ['header' => $header, 'branch' => $branch]
+                ['header' => $header, 'or_brcode' => $or_brcode, 'or_brname' => $or_brname]
             )
 
             <table class="data-table">
                 @foreach ($section['orsource']['data'] as $receipt)
-                    @php $orsource_row_counter += count($receipt['acctcode']); @endphp
+                    @php $orsource_row_counter += $receipt['row_count']; @endphp
 
                     @if ($orsource_row_counter > 32)
                         @include(
                             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.orsource-page-cut',
-                            ['header' => $header, 'branch' => $branch]
+                            ['header' => $header, 'or_brcode' => $or_brcode, 'or_brname' => $or_brname]
                         )
-                        @php $orsource_row_counter = count($receipt['acctcode']); @endphp
+                        @php $orsource_row_counter = $receipt['row_count']; @endphp
                     @endif
 
-                    <tr>
-                        <td width=60 align='center'>{{ $receipt['ordate'] }}</td>
-                        <td width=60 align='center'>{{ $receipt['ornum'] }}</td>
-                        <td width=70 align='center'>{{ $receipt['contnum'] ?? '' }}</td>
-                        <td width=160 align='center'>{{ $receipt['payee'] }}</td>
-                        <td width=70>
-                            @foreach ($receipt['paytype'] as $paytype)
-                                {{ $paytype }} <br />
-                            @endforeach
-                        </td>
-                        <td width=70 align='right'>
-                            @foreach ($receipt['principal'] as $amount)
-                                {{ !empty($amount) ? number_format((float) $amount, 2) : '-' }} <br />
-                            @endforeach
-                        </td>
-                        <td width=70 align='right'>
-                            @foreach ($receipt['interest'] as $amount)
-                                {{ !empty($amount) ? number_format((float) $amount, 2) : '-' }} <br />
-                            @endforeach
-                        </td>
-                        <td width=10>&nbsp;</td>
-                        <td width=80>
-                            @foreach ($receipt['acctcode'] as $acctcode)
-                                {{ $acctcode }} <br />
-                            @endforeach
-                        </td>
-                        <td width=70 align='right'>
-                            @foreach ($receipt['debit'] as $amount)
-                                {{ !empty($amount) ? number_format((float) $amount, 2) : '-' }}<br />
-                            @endforeach
-                        </td>
-                        <td width=70 align='right'>
-                            @foreach ($receipt['credit'] as $amount)
-                                {{ !empty($amount) ? number_format((float) $amount, 2) : '-' }}<br />
-                            @endforeach
-                        </td>
-                        <td width=70 align='right'>
-                            {{ !empty($receipt['evat']) ? number_format((float) $receipt['evat'], 2) : '-' }}
-                        </td>
-                    </tr>
+                    @foreach ($receipt['payment_lines'] as $i => $line)
+                        <tr>
+                            @if ($loop->first)
+                                <td width=60 align='center' rowspan="{{ $receipt['row_count'] }}">{{ $receipt['ordate'] }}</td>
+                                <td width=60 align='center' rowspan="{{ $receipt['row_count'] }}">{{ $receipt['ornum'] }}</td>
+                                <td width=70 align='center' rowspan="{{ $receipt['row_count'] }}">{{ $receipt['contnum'] ?? '' }}</td>
+                                <td width=160 align='center' rowspan="{{ $receipt['row_count'] }}">{{ $receipt['payee'] }}</td>
+                            @endif
+                            <td width=70>{{ $line ? $line['type'] : '' }}</td>
+                            <td width=70 align='right'>{{ $line ? $line['principal'] : '' }}</td>
+                            <td width=70 align='right'>{{ $line ? $line['interest'] : '' }}</td>
+                            <td width=10>&nbsp;</td>
+                            <td width=80>{{ isset($receipt['sundry_lines'][$i]) && $receipt['sundry_lines'][$i] ? $receipt['sundry_lines'][$i]['code'] : '' }}</td>
+                            <td width=70 align='right'>{{ isset($receipt['sundry_lines'][$i]) && $receipt['sundry_lines'][$i] ? $receipt['sundry_lines'][$i]['debit'] : '' }}</td>
+                            <td width=70 align='right'>{{ isset($receipt['sundry_lines'][$i]) && $receipt['sundry_lines'][$i] ? $receipt['sundry_lines'][$i]['credit'] : '' }}</td>
+                            @if ($loop->first)
+                                <td width=70 align='right' rowspan="{{ $receipt['row_count'] }}">{{ $receipt['evat'] }}</td>
+                            @endif
+                        </tr>
+                    @endforeach
                 @endforeach
 
                 <tr>
@@ -162,26 +144,14 @@
                 </tr>
                 <tr>
                     <td colspan=5 align='right'><b>TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
-                    <td align='right'>
-                        <b>{{ $section['orsource']['summary']['principal'] != 0 ? number_format($section['orsource']['summary']['principal'], 2) : '-' }}</b>
-                    </td>
-                    <td align='right'>
-                        <b>{{ $section['orsource']['summary']['interest'] != 0 ? number_format($section['orsource']['summary']['interest'], 2) : '-' }}</b>
-                    </td>
+                    <td align='right'><b>{{ $section['orsource']['summary']['principal'] }}</b></td>
+                    <td align='right'><b>{{ $section['orsource']['summary']['interest'] }}</b></td>
                     <td colspan=2>&nbsp;</td>
-                    <td align='right'>
-                        <b>{{ $section['orsource']['summary']['debit'] != 0 ? number_format($section['orsource']['summary']['debit'], 2) : '-' }}</b>
-                    </td>
-                    <td align='right'>
-                        <b>{{ $section['orsource']['summary']['credit'] != 0 ? number_format($section['orsource']['summary']['credit'], 2) : '-' }}</b>
-                    </td>
-                    <td align='right'>
-                        <b>{{ $section['orsource']['summary']['evat'] != 0 ? number_format($section['orsource']['summary']['evat'], 2) : '-' }}</b>
-                    </td>
+                    <td align='right'><b>{{ $section['orsource']['summary']['debit'] }}</b></td>
+                    <td align='right'><b>{{ $section['orsource']['summary']['credit'] }}</b></td>
+                    <td align='right'><b>{{ $section['orsource']['summary']['evat'] }}</b></td>
                 </tr>
             </table>
-
-            {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
 
             @if (count($section['accounts']['data']) > 0)
                 <div style="page-break-after: always;"></div>
@@ -192,7 +162,7 @@
         @if (isset($section['accounts']['data']) && count($section['accounts']['data']) > 0)
             @include(
                 'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.accounts-header',
-                ['header' => $header, 'branch' => $branch]
+                ['header' => $header, 'or_brcode' => $or_brcode, 'or_brname' => $or_brname]
             )
 
             @php $total_accounts = count($section['accounts']['data']); @endphp
@@ -204,7 +174,7 @@
                     @if ($account_row_counter > 27 && $total_accounts !== 27)
                         @include(
                             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.accounts-page-cut',
-                            ['header' => $header, 'branch' => $branch]
+                            ['header' => $header, 'or_brcode' => $or_brcode, 'or_brname' => $or_brname]
                         )
                         @php $account_row_counter = 1; @endphp
                     @endif
@@ -212,18 +182,14 @@
                     <tr>
                         <td width=90 align='left'>{{ $account['acctcode'] }}</td>
                         <td width=230 align='left'>{{ $account['acctname'] }}</td>
-                        <td width=100 align='right'>
-                            {{ $account['pdr'] != 0 ? number_format($account['pdr'], 2) : '-' }}
-                        </td>
-                        <td width=100 align='right'>
-                            {{ $account['pcr'] != 0 ? number_format($account['pcr'], 2) : '-' }}
-                        </td>
+                        <td width=100 align='right'>{{ $account['pdr'] }}</td>
+                        <td width=100 align='right'>{{ $account['pcr'] }}</td>
                     </tr>
 
                     @if ($account_row_counter > 32)
                         @include(
                             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.accounts-page-cut',
-                            ['header' => $header, 'branch' => $branch]
+                            ['header' => $header, 'or_brcode' => $or_brcode, 'or_brname' => $or_brname]
                         )
                         @php $account_row_counter = 0; @endphp
                     @endif
@@ -240,222 +206,238 @@
                 </tr>
                 <tr>
                     <td colspan=2 align='right'><b>TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
-                    <td align='right'>
-                        <b>{{ $section['accounts']['summary']['debit'] != 0 ? number_format($section['accounts']['summary']['debit'], 2) : '-' }}</b>
-                    </td>
-                    <td align='right'>
-                        <b>{{ $section['accounts']['summary']['credit'] != 0 ? number_format($section['accounts']['summary']['credit'], 2) : '-' }}</b>
-                    </td>
+                    <td align='right'><b>{{ $section['accounts']['summary']['debit'] }}</b></td>
+                    <td align='right'><b>{{ $section['accounts']['summary']['credit'] }}</b></td>
                 </tr>
             </table>
 
-            {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
-
-            @if (count($section['gpc']) > 0)
+            @if (!empty($section['gpc']['lots']['sections']))
                 <div style="page-break-after: always;"></div>
             @endif
         @endif
 
         {{-- GPC Section --}}
-        @if (count($section['gpc']) > 0 && count($section['gpc']['lots']) > 0)
-            @foreach ($section['gpc'] as $gpc_type)
-                @if (count($gpc_type) > 0)
-                    @include(
-                        'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.gpc-header',
-                        ['header' => $header, 'branch' => $branch]
-                    )
+        @if (!empty($section['gpc']['lots']['sections']))
+            @foreach ($section['gpc'] as $gpc_key => $gpc_type)
+                @if (!is_null($gpc_type))
+                    @php
+                        $is_sections_type = in_array($gpc_key, ['lots', 'disc']);
+                        $gpc_has_data = $is_sections_type
+                            ? !empty($gpc_type['sections'])
+                            : !empty($gpc_type['rows']);
+                    @endphp
 
-                    <table class="data-table-gpc">
-                        @php
-                            $grandTotals = array_fill_keys(
-                                ['col2', 'col3', 'col4', 'col5', 'col6', 'col7', 'col9', 'coldisc', 'col8'],
-                                0,
-                            );
-                        @endphp
+                    @if ($gpc_has_data)
+                        @include(
+                            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.gpc-header',
+                            [
+                                'header'    => $header,
+                                'or_brcode' => $or_brcode,
+                                'or_brname' => $or_brname,
+                                'gpc_key'   => $gpc_key,
+                            ]
+                        )
 
-                        @foreach ($gpc_type as $area => $areaData)
-                            @if ($area !== 'summary' && !empty($areaData['data']) && count($areaData['data']) > 0)
-                                @php
-                                    $areaTotals = array_fill_keys(
-                                        [
-                                            'col1',
-                                            'col2',
-                                            'col3',
-                                            'col4',
-                                            'col5',
-                                            'col6',
-                                            'col7',
-                                            'col9',
-                                            'coldisc',
-                                            'col8',
-                                            'col10',
-                                        ],
-                                        0,
-                                    );
-                                @endphp
+                        <table class="data-table-gpc">
 
-                                <tr>
-                                    <td colspan="13" height="6" style="font-size: 12px; padding-left:4px;">
-                                        <b><i>{{ $area }}</i></b>
-                                    </td>
-                                </tr>
+                            @if ($is_sections_type)
+                                {{-- lots / disc: area sections --}}
+                                @foreach ($gpc_type['sections'] as $section_gpc)
+                                    @if (!empty($section_gpc['rows']))
+                                        <tr>
+                                            <td colspan="{{ $gpc_key === 'disc' ? 7 : 13 }}" height="6"
+                                                style="font-size: 12px; padding-left:4px;">
+                                                <b><i>{{ $section_gpc['label'] }}</i></b>
+                                            </td>
+                                        </tr>
 
-                                @foreach ($areaData['data'] as $gpcRow)
-                                    @php
-                                        foreach (array_keys($areaTotals) as $col) {
-                                            $areaTotals[$col] += $gpcRow[$col] ?? 0;
-                                        }
-                                        foreach (array_keys($grandTotals) as $col) {
-                                            $grandTotals[$col] += $gpcRow[$col] ?? 0;
-                                        }
-                                        $gpc_row_counter++;
-                                    @endphp
+                                        @foreach ($section_gpc['rows'] as $gpcRow)
+                                            @php $gpc_row_counter++; @endphp
+
+                                            @if ($gpc_row_counter > 25)
+                                                @include(
+                                                    'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.accounts-page-cut',
+                                                    ['header' => $header, 'or_brcode' => $or_brcode, 'or_brname' => $or_brname]
+                                                )
+                                                @php $gpc_row_counter = 1; @endphp
+                                            @endif
+
+                                            @if ($gpc_key === 'disc')
+                                                <tr>
+                                                    <td width=62 align='center'>{{ $gpcRow['contyear'] }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col1'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col2'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col3'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col4'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col5'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col6'] ?? '-' }}</td>
+                                                </tr>
+                                            @else
+                                                <tr>
+                                                    <td width=40 align='center'>{{ $gpcRow['contyear'] }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col1'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col2'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col3'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col4'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col5'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col6'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col7'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col9a'] ?? '-' }}</td>
+                                                    <td width=40 align='right'>{{ $gpcRow['coldisc'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col8'] ?? '-' }}</td>
+                                                    <td width=40 align='right'>{{ $gpcRow['col9'] ?? '-' }}</td>
+                                                    <td width=62 align='right'>{{ $gpcRow['col10'] ?? '-' }}</td>
+                                                </tr>
+                                            @endif
+
+                                            @if ($gpc_row_counter > 32)
+                                                @include(
+                                                    'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.accounts-page-cut',
+                                                    ['header' => $header, 'or_brcode' => $or_brcode, 'or_brname' => $or_brname]
+                                                )
+                                                @php $gpc_row_counter = 0; @endphp
+                                            @endif
+                                        @endforeach
+
+                                        <tr>
+                                            <td colspan="{{ $gpc_key === 'disc' ? 7 : 13 }}">&nbsp;</td>
+                                        </tr>
+                                        <tr>
+                                            <td>&nbsp;</td>
+                                            <td colspan="{{ $gpc_key === 'disc' ? 6 : 12 }}"><hr /></td>
+                                        </tr>
+
+                                        @if ($gpc_key === 'disc')
+                                            {{-- Disc: blank at GPR RATE position (5), shift col41/col51 right --}}
+                                            <tr>
+                                                <td align='right' style="font-size:9px;"><b>SUB-TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col11'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col21'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col31'] ?? '-' }}</b></td>
+                                                <td align='right'>&nbsp;</td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col41'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col51'] ?? '-' }}</b></td>
+                                            </tr>
+                                        @else
+                                            <tr>
+                                                <td align='right' style="font-size:9px;"><b>SUB-TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col11'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col21'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col31'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col41'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col51'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col61'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col71'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col91'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['colx1'] ?? '-' }}</b></td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col81'] ?? '-' }}</b></td>
+                                                <td align='right'>&nbsp;</td>
+                                                <td align='right'><b>{{ $section_gpc['subtotal']['col101'] ?? '-' }}</b></td>
+                                            </tr>
+                                        @endif
+                                    @endif
+                                @endforeach
+
+                                {{-- Grand total --}}
+                                @if ($gpc_key === 'disc')
+                                    {{-- Disc: blank at GPR RATE position (5), shift gcol41/gcol51 right --}}
+                                    <tr>
+                                        <td align='right' style="font-size:9px;"><b>GRAND TOTAL</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol11'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol21'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol31'] ?? '-' }}</b></td>
+                                        <td align='right'>&nbsp;</td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol41'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol51'] ?? '-' }}</b></td>
+                                    </tr>
+                                @else
+                                    <tr>
+                                        <td align='right' style="font-size:9px;"><b>GRAND TOTAL</b></td>
+                                        <td align='right'>&nbsp;</td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol21'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol31'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol41'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol51'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol61'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol71'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol91'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcolx1'] ?? '-' }}</b></td>
+                                        <td align='right'><b>{{ $gpc_type['grand_total']['gcol81'] ?? '-' }}</b></td>
+                                        <td align='right'>&nbsp;</td>
+                                        <td align='right'>&nbsp;</td>
+                                    </tr>
+                                @endif
+
+                            @else
+                                {{-- plan / plus: flat year rows --}}
+                                @foreach ($gpc_type['rows'] as $row)
+                                    @php $gpc_row_counter++; @endphp
 
                                     @if ($gpc_row_counter > 25)
                                         @include(
                                             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.accounts-page-cut',
-                                            ['header' => $header, 'branch' => $branch]
+                                            ['header' => $header, 'or_brcode' => $or_brcode, 'or_brname' => $or_brname]
                                         )
                                         @php $gpc_row_counter = 1; @endphp
                                     @endif
 
                                     <tr>
-                                        <td width=40 align='center'>{{ $gpcRow['contyear'] }}</td>
-                                        <td width=62 align='right'>
-                                            {{ $gpcRow['col1'] != 0 ? number_format($gpcRow['col1'], 2) : '-' }}
-                                        </td>
-                                        <td width=62 align='right'>
-                                            {{ $gpcRow['col2'] != 0 ? number_format($gpcRow['col2'], 2) : '-' }}
-                                        </td>
-                                        <td width=62 align='right'>
-                                            {{ $gpcRow['col3'] != 0 ? number_format($gpcRow['col3'], 2) : '-' }}
-                                        </td>
-                                        <td width=62 align='right'>
-                                            {{ $gpcRow['col4'] != 0 ? number_format($gpcRow['col4'], 2) : '-' }}
-                                        </td>
-                                        <td width=62 align='right'>
-                                            {{ $gpcRow['col5'] != 0 ? number_format($gpcRow['col5'], 2) : '-' }}
-                                        </td>
-                                        <td width=62 align='right'>
-                                            {{ $gpcRow['col6'] != 0 ? number_format($gpcRow['col6'], 2) : '-' }}
-                                        </td>
-                                        <td width=62 align='right'>
-                                            {{ $gpcRow['col7'] != 0 ? number_format($gpcRow['col7'], 2) : '-' }}
-                                        </td>
-                                        <td width=62 align='right'>
-                                            {{ $gpcRow['col9a'] != 0 ? number_format($gpcRow['col9a'], 2) : '-' }}
-                                        </td>
-                                        <td width=40 align='right'>
-                                            {{ $gpcRow['coldisc'] != 0 ? number_format($gpcRow['coldisc'], 2) : '-' }}
-                                        </td>
-                                        <td width=62 align='right'>
-                                            {{ $gpcRow['col8'] != 0 ? number_format($gpcRow['col8'], 2) : '-' }}
-                                        </td>
-                                        <td width=40 align='right'>
-                                            {{ $gpcRow['col9'] != 0 ? number_format($gpcRow['col9'], 2) : '-' }}
-                                        </td>
-                                        <td width=62 align='right'>
-                                            {{ $gpcRow['col10'] != 0 ? number_format($gpcRow['col10'], 2) : '-' }}
-                                        </td>
+                                        <td width=40 align='center'>{{ $row['yr'] ?? '-' }}</td>
+                                        <td width=62 align='right'>{{ $row['col1'] ?? '-' }}</td>
+                                        <td width=62 align='right'>{{ $row['col2'] ?? '-' }}</td>
+                                        <td width=62 align='right'>{{ $row['col3'] ?? '-' }}</td>
+                                        <td width=62 align='right'>{{ $row['col4'] ?? '-' }}</td>
+                                        <td width=62 align='right'>{{ $row['col5'] ?? '-' }}</td>
+                                        <td width=62 align='right'>{{ $row['col6'] ?? '-' }}</td>
+                                        <td width=62 align='right'>{{ $row['col7'] ?? '-' }}</td>
+                                        <td width=62 align='right'>{{ $row['col7a'] ?? '-' }}</td>
+                                        <td width=62 align='right'>{{ $row['col8'] ?? '-' }}</td>
+                                        <td width=40 align='right'>{{ $row['col9'] ?? '-' }}</td>
+                                        <td width=62 align='right'>{{ $row['col10'] ?? '-' }}</td>
                                     </tr>
-
-                                    @if ($gpc_row_counter > 32)
-                                        @include(
-                                            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.components.accounts-page-cut',
-                                            ['header' => $header, 'branch' => $branch]
-                                        )
-                                        @php $gpc_row_counter = 0; @endphp
-                                    @endif
                                 @endforeach
 
                                 <tr>
-                                    <td colspan=13>&nbsp;</td>
+                                    <td colspan="12">&nbsp;</td>
                                 </tr>
                                 <tr>
-                                    <td>&nbsp;</td>
-                                    <td colspan=12>
-                                        <hr />
-                                    </td>
+                                    <td colspan=2>&nbsp;</td>
+                                    <td colspan=10><hr /></td>
                                 </tr>
                                 <tr>
-                                    <td align='right' style="font-size:9px;"><b>SUB-TOTAL</b>&nbsp;&nbsp;&nbsp;
-                                    </td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['col1'] != 0 ? number_format($areaTotals['col1'], 2) : '-' }}</b>
-                                    </td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['col2'] != 0 ? number_format($areaTotals['col2'], 2) : '-' }}</b>
-                                    </td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['col3'] != 0 ? number_format($areaTotals['col3'], 2) : '-' }}</b>
-                                    </td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['col4'] != 0 ? number_format($areaTotals['col4'], 2) : '-' }}</b>
-                                    </td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['col5'] != 0 ? number_format($areaTotals['col5'], 2) : '-' }}</b>
-                                    </td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['col6'] != 0 ? number_format($areaTotals['col6'], 2) : '-' }}</b>
-                                    </td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['col7'] != 0 ? number_format($areaTotals['col7'], 2) : '-' }}</b>
-                                    </td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['col9'] != 0 ? number_format($areaTotals['col9'], 2) : '-' }}</b>
-                                    </td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['coldisc'] != 0 ? number_format($areaTotals['coldisc'], 2) : '-' }}</b>
-                                    </td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['col8'] != 0 ? number_format($areaTotals['col8'], 2) : '-' }}</b>
-                                    </td>
+                                    <td align='right' style="font-size:9px;"><b>SUB-TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
+                                    <td align='right'><b>{{ $gpc_type['subtotal']['col11'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['subtotal']['col21'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['subtotal']['col31'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['subtotal']['col41'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['subtotal']['col51'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['subtotal']['col61'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['subtotal']['col71'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['subtotal']['col81'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['subtotal']['col91'] ?? '-' }}</b></td>
                                     <td align='right'>&nbsp;</td>
-                                    <td align='right'>
-                                        <b>{{ $areaTotals['col10'] != 0 ? number_format($areaTotals['col10'], 2) : '-' }}</b>
-                                    </td>
+                                    <td align='right'><b>{{ $gpc_type['subtotal']['col101'] ?? '-' }}</b></td>
+                                </tr>
+                                <tr>
+                                    <td align='right' style="font-size:9px;"><b>GRAND TOTAL</b></td>
+                                    <td align='right'><b>{{ $gpc_type['grand_total']['gcol11'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['grand_total']['gcol21'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['grand_total']['gcol31'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['grand_total']['gcol41'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['grand_total']['gcol51'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['grand_total']['gcol61'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['grand_total']['gcol71'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['grand_total']['gcol81'] ?? '-' }}</b></td>
+                                    <td align='right'><b>{{ $gpc_type['grand_total']['gcol91'] ?? '-' }}</b></td>
+                                    <td align='right'>&nbsp;</td>
+                                    <td align='right'><b>{{ $gpc_type['grand_total']['gcol101'] ?? '-' }}</b></td>
                                 </tr>
                             @endif
-                        @endforeach
 
-                        <tr>
-                            <td align='right' style="font-size:9px;"><b>GRAND TOTAL</b></td>
-                            <td align='right'>&nbsp;</td>
-                            <td align='right'>
-                                <b>{{ $grandTotals['col2'] != 0 ? number_format($grandTotals['col2'], 2) : '-' }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $grandTotals['col3'] != 0 ? number_format($grandTotals['col3'], 2) : '-' }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $grandTotals['col4'] != 0 ? number_format($grandTotals['col4'], 2) : '-' }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $grandTotals['col5'] != 0 ? number_format($grandTotals['col5'], 2) : '-' }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $grandTotals['col6'] != 0 ? number_format($grandTotals['col6'], 2) : '-' }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $grandTotals['col7'] != 0 ? number_format($grandTotals['col7'], 2) : '-' }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $grandTotals['col9'] != 0 ? number_format($grandTotals['col9'], 2) : '-' }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $grandTotals['coldisc'] != 0 ? number_format($grandTotals['coldisc'], 2) : '-' }}</b>
-                            </td>
-                            <td align='right'>
-                                <b>{{ $grandTotals['col8'] != 0 ? number_format($grandTotals['col8'], 2) : '-' }}</b>
-                            </td>
-                            <td align='right'>&nbsp;</td>
-                            <td align='right'>&nbsp;</td>
-                        </tr>
-                    </table>
+                        </table>
 
-                    {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
-
-                    <div style="page-break-after: always;"></div>
+                        <div style="page-break-after: always;"></div>
+                    @endif
                 @endif
             @endforeach
         @endif
@@ -487,12 +469,8 @@
                         <tr>
                             <td width=90 align="left">{{ $entry['acctcode'] }}</td>
                             <td width=230 align="center">{{ $entry['acctname'] }}</td>
-                            <td width=100 align="right">
-                                {{ $entry['debit'] != 0 ? number_format($entry['debit'], 2) : '-' }}
-                            </td>
-                            <td width=100 align="right">
-                                {{ $entry['credit'] != 0 ? number_format($entry['credit'], 2) : '-' }}
-                            </td>
+                            <td width=100 align="right">{{ $entry['debit'] }}</td>
+                            <td width=100 align="right">{{ $entry['credit'] }}</td>
                         </tr>
                     @endforeach
 
@@ -507,19 +485,13 @@
                     </tr>
                     <tr>
                         <td colspan=2 align='right'><b>TOTAL</b>&nbsp;&nbsp;&nbsp;</td>
-                        <td align='right'>
-                            <b>{{ $jv['summary']['debit'] != 0 ? number_format($jv['summary']['debit'], 2) : '-' }}</b>
-                        </td>
-                        <td align='right'>
-                            <b>{{ $jv['summary']['credit'] != 0 ? number_format($jv['summary']['credit'], 2) : '-' }}</b>
-                        </td>
+                        <td align='right'><b>{{ $jv['summary']['debit'] }}</b></td>
+                        <td align='right'><b>{{ $jv['summary']['credit'] }}</b></td>
                     </tr>
                 </table>
             @endif
         @endforeach
     @endif
-
-    {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
 
 </body>
 

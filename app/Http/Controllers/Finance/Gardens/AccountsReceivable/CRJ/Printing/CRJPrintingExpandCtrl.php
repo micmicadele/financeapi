@@ -95,8 +95,7 @@ class CRJPrintingExpandCtrl extends Controller
             'vat_plan'  => 0.0,
         ];
 
-        $orsourceData  = [];
-        $discountData  = [];
+        $orsourceData = [];
 
 
         foreach ($expansionAreas as $areaRecord) {
@@ -128,10 +127,11 @@ class CRJPrintingExpandCtrl extends Controller
                 $gpc = [];
 
                 if ($company_code !== 'xxx') {
-                    $contyear = (int) date('Y');
-                    $lotData  = [];
-                    $planData = ['data' => [], 'summary' => []];
-                    $plusData = ['data' => [], 'summary' => []];
+                    $contyear     = (int) date('Y');
+                    $lotData      = [];
+                    $planData     = [];
+                    $plusData     = [];
+                    $discountData = [];
 
                     $this->helpers->grossProfitComputationLot(
                         $otherBranchCode,
@@ -187,17 +187,19 @@ class CRJPrintingExpandCtrl extends Controller
                     }
 
                     $gpc = [
-                        'lots' => $lotData,
-                        'plan' => $planData,
-                        'plus' => $plusData,
+                        'lots' => !empty($lotData['sections'])     ? $lotData      : null,
+                        'plan' => !empty($planData['rows'])         ? $planData     : null,
+                        'plus' => !empty($plusData['rows'])         ? $plusData     : null,
+                        'disc' => !empty($discountData['sections']) ? $discountData : null,
                     ];
                 }
 
-                $key                 = $source . '^' . $sourceName;
-                $orsourceData[$key] = [
-                    'orsource' => $orSourceResult,
-                    'accounts' => $bookEntries,
-                    'gpc'      => $gpc,
+                $orsourceData[$source] = [
+                    'source_code' => $source,
+                    'source_name' => $sourceName,
+                    'orsource'    => $orSourceResult,
+                    'accounts'    => $bookEntries,
+                    'gpc'         => $gpc,
                 ];
             }
         }
@@ -397,69 +399,86 @@ class CRJPrintingExpandCtrl extends Controller
 
     private function buildOrSourceData(array $crjEntries, string $source): array
     {
-        $rows           = [];
-        $totalprincipal = 0.0;
-        $totalinterest  = 0.0;
-        $detaildr       = 0.0;
-        $detailcr       = 0.0;
-        $grandevat      = 0.0;
+        $rows      = [];
+        $detailPri = 0.0;
+        $detailInt = 0.0;
+        $detailDr  = 0.0;
+        $detailCr  = 0.0;
+        $totalEvat = 0.0;
 
         foreach ($crjEntries as $entry) {
             if (trim($entry['orsrc']) !== $source) {
                 continue;
             }
 
+            // EVAT: lot VAT amounts + sundry VAT amounts
             $evat = 0.0;
             foreach ($entry['intvat'] as $v) {
-                $parsed     = $this->helpers->parseFormattedAmount($v);
-                $evat      += $parsed;
-                $grandevat += $parsed;
+                $evat += (float) $v;
             }
             foreach ($entry['sunvat'] as $v) {
-                $parsed     = $this->helpers->parseFormattedAmount($v);
-                $evat      += $parsed;
-                $grandevat += $parsed;
+                $evat += (float) $v;
             }
+            $totalEvat += $evat;
+
+            $contnumPrint = trim($entry['orstatus']) === 'CANCELLED'
+                ? $entry['orstatus']
+                : $entry['contnum'];
+
+            // Zip paytype / principal / interest into one row per payment line
+            $paymentLines = [];
+            foreach ($entry['paytype'] as $i => $type) {
+                $prin = (float) ($entry['principal'][$i] ?? 0);
+                $intr = (float) ($entry['interest'][$i]  ?? 0);
+                $detailPri += $prin;
+                $detailInt += $intr;
+                $paymentLines[] = [
+                    'type'      => strtoupper($type),
+                    'principal' => $this->helpers->formatOrDash($prin),
+                    'interest'  => $this->helpers->formatOrDash($intr),
+                ];
+            }
+
+            // Zip acctcode / debit / credit into one row per sundry line
+            $sundryLines = [];
+            foreach ($entry['acctcode'] as $i => $code) {
+                $dr = (float) ($entry['debit'][$i]  ?? 0);
+                $cr = (float) ($entry['credit'][$i] ?? 0);
+                $detailDr += $dr;
+                $detailCr += $cr;
+                $sundryLines[] = [
+                    'code'   => $code,
+                    'debit'  => $this->helpers->formatOrDash($dr),
+                    'credit' => $this->helpers->formatOrDash($cr),
+                ];
+            }
+
+            $rowCount = max(1, count($paymentLines), count($sundryLines));
+
+            while (count($paymentLines) < $rowCount) $paymentLines[] = null;
+            while (count($sundryLines)  < $rowCount) $sundryLines[]  = null;
 
             $rows[] = [
-                'ordate'       => $entry['ordate'],
-                'ornum'        => $entry['ornum'],
-                'contnumprint' => trim($entry['orstatus']) === 'CANCELLED'
-                    ? $entry['orstatus']
-                    : $entry['contnum'],
-                'payee'        => $entry['payee'],
-                'paytype'      => $entry['paytype'],
-                'principal'    => $entry['principal'],
-                'interest'     => $entry['interest'],
-                'acctcode'     => $entry['acctcode'],
-                'debit'        => $entry['debit'],
-                'credit'       => $entry['credit'],
-                'myevat'       => $evat > 0 ? round($evat, 2) : 0,
+                'ordate'        => $entry['ordate'],
+                'ornum'         => $entry['ornum'],
+                'contnum'       => $contnumPrint,
+                'payee'         => $entry['payee'],
+                'evat'          => $this->helpers->formatOrDash($evat),
+                'row_count'     => $rowCount,
+                'payment_lines' => $paymentLines,
+                'sundry_lines'  => $sundryLines,
             ];
-
-            foreach ($entry['principal'] as $v) {
-                $totalprincipal += $this->helpers->parseFormattedAmount($v);
-            }
-            foreach ($entry['interest'] as $v) {
-                $totalinterest += $this->helpers->parseFormattedAmount($v);
-            }
-            foreach ($entry['debit'] as $v) {
-                $detaildr += $this->helpers->parseFormattedAmount($v);
-            }
-            foreach ($entry['credit'] as $v) {
-                $detailcr += $this->helpers->parseFormattedAmount($v);
-            }
         }
 
         return [
+            'data'    => $rows,
             'summary' => [
-                'principal' => $totalprincipal > 0 ? round($totalprincipal, 2) : 0,
-                'interest'  => $totalinterest  > 0 ? round($totalinterest,  2) : 0,
-                'debit'     => $detaildr       > 0 ? round($detaildr,       2) : 0,
-                'credit'    => $detailcr       > 0 ? round($detailcr,       2) : 0,
-                'evat'      => $grandevat      > 0 ? round($grandevat,      2) : 0,
+                'principal' => $this->helpers->formatOrDash($detailPri),
+                'interest'  => $this->helpers->formatOrDash($detailInt),
+                'debit'     => $this->helpers->formatOrDash($detailDr),
+                'credit'    => $this->helpers->formatOrDash($detailCr),
+                'evat'      => $this->helpers->formatOrDash($totalEvat),
             ],
-            'data' => $rows,
         ];
     }
 
@@ -556,8 +575,8 @@ class CRJPrintingExpandCtrl extends Controller
             $accountsData[] = [
                 'acctcode' => $acct['acctcode'],
                 'acctname' => $acct['acctname'],
-                'pdr'      => $dr > 0 ? round($dr, 2) : 0,
-                'pcr'      => $cr > 0 ? round($cr, 2) : 0,
+                'pdr'      => $this->helpers->formatOrDash($dr),
+                'pcr'      => $this->helpers->formatOrDash($cr),
             ];
         }
 
@@ -568,8 +587,8 @@ class CRJPrintingExpandCtrl extends Controller
         return [
             'data'    => $accountsData,
             'summary' => [
-                'debit'  => $sumtotaldr > 0 ? round($sumtotaldr, 2) : 0,
-                'credit' => $sumtotalcr > 0 ? round($sumtotalcr, 2) : 0,
+                'debit'  => $this->helpers->formatOrDash($sumtotaldr),
+                'credit' => $this->helpers->formatOrDash($sumtotalcr),
             ],
         ];
     }

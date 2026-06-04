@@ -4,12 +4,6 @@
 
 <div style="page-break-after: always; "></div>
 
-@php
-    $source_details = explode('^', $branch);
-    $or_brcode = $source_details[0];
-    $or_brname = $source_details[1];
-@endphp
-
 <div style="position:relative; left:0mm; height:7mm; font-size:11px; width:100%;">
 
     <table width="100%">
