@@ -10,8 +10,6 @@ use App\Models\Finance\CRJjvEntry;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
-use App\Models\Finance\ORSource;
-use App\Models\Finance\SJHead;
 use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -104,7 +102,7 @@ class CRJPrinting11Ctrl extends Controller
             return response()->json(['message' => 'Cash Receipt Journal is not found.'], 404);
         }
 
-        $coaTemplate = $this->buildChartOfAccountsMap($brcode, $date1, $date2);
+        $coaTemplate = $this->helpers->buildChartOfAccountsMap($brcode, $date1, $date2, ['100 200-01']);
 
         // Load ALL CRJ rows for the period globally (matches legacy crjprint11.php structure:
         // the OR-source loop iterates all sources, not nested per area).
@@ -156,7 +154,7 @@ class CRJPrinting11Ctrl extends Controller
             $source     = trim($source);
             $sourceName = $this->cache->getOrSourceName($source);
 
-            $orSourceResult = $this->buildOrSourceData($crjEntries, $source);
+            $orSourceResult = $this->helpers->buildOrSourceData($crjEntries, $source);
             $bookEntries    = $this->buildBookEntries($crjEntries, $source, $coaMap);
 
             $contyear = 0;
@@ -289,44 +287,6 @@ class CRJPrinting11Ctrl extends Controller
             ->exists();
     }
 
-    // COA map keyed by acctcode for O(1) lookup
-    private function buildChartOfAccountsMap(string $brcode, string $date1, string $date2): array
-    {
-        $rows = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
-            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
-            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
-            ->where('fin_tbl_crjsundries.acctcode', '!=', '100 200-01')
-            ->where('fin_tbl_crjhead.brcode', $brcode)
-            ->orderBy('fin_tbl_crjsundries.acctcode')
-            ->distinct()
-            ->get();
-
-        $map = [];
-        foreach ($rows as $row) {
-            $code = $row->acctcode;
-            $name = is_null($row->acctname)
-                ? ''
-                : trim(str_replace(['Ñ', '/', "'"], ['N', '|', '`'], $row->acctname));
-            $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
-        }
-
-        foreach (
-            [
-                '100 200-01' => 'CONTRACTS RECEIVABLE LOT',
-                '100 200-04' => 'CONTRACTS RECEIVABLE CRYPT',
-                '100 200-07' => 'CONTRACTS RECEIVABLE EPI CRYPT',
-                '400 200-01' => 'INTEREST INCOME - LOT',
-                '400 200-02' => 'INTEREST INCOME - CRYPT',
-                '200 500-01' => 'EVAT - OUTPUT TAX',
-            ] as $code => $name
-        ) {
-            $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
-        }
-
-        return $map;
-    }
-
     // CRJ entry builder
     private function buildCrjEntry(object $row, string $brcode, array $lotTypeMap): array
     {
@@ -433,74 +393,6 @@ class CRJPrinting11Ctrl extends Controller
         }
 
         return $ltype;
-    }
-
-    // OR-source detail rows with running totals
-    private function buildOrSourceData(array $crjEntries, string $source): array
-    {
-        $rows      = [];
-        $detailPri = 0.0;
-        $detailInt = 0.0;
-        $detailDr  = 0.0;
-        $detailCr  = 0.0;
-        $totalEvat = 0.0;
-
-        foreach ($crjEntries as $entry) {
-            if (trim($entry['orsrc']) !== $source) {
-                continue;
-            }
-
-            $evat = 0.0;
-            foreach ($entry['intvat'] as $v) {
-                $evat += (float) $v;
-            }
-            foreach ($entry['sunvat'] as $v) {
-                $evat += (float) $v;
-            }
-            $totalEvat += $evat;
-
-            $contnumPrint = trim($entry['orstatus']) === 'CANCELLED'
-                ? $entry['orstatus']
-                : $entry['contnum'];
-
-            $rows[] = [
-                'ordate'   => $entry['ordate'],
-                'ornum'    => $entry['ornum'],
-                'contnum'  => $contnumPrint,
-                'payee'    => $entry['payee'],
-                'paytype'  => $entry['paytype'],
-                'principal' => $entry['principal'],
-                'intvat'   => $entry['interest'],   // view expects key 'intvat' for interest column
-                'acctcode' => $entry['acctcode'],
-                'debit'    => $entry['debit'],
-                'credit'   => $entry['credit'],
-                'evat'     => $evat != 0.0 ? number_format($evat, 2) : '-',
-            ];
-
-            foreach ($entry['principal'] as $v) {
-                $detailPri += (float) $v;
-            }
-            foreach ($entry['interest']  as $v) {
-                $detailInt += (float) $v;
-            }
-            foreach ($entry['debit']     as $v) {
-                $detailDr  += (float) $v;
-            }
-            foreach ($entry['credit']    as $v) {
-                $detailCr  += (float) $v;
-            }
-        }
-
-        return [
-            'data'    => $rows,
-            'summary' => [
-                'principal' => $detailPri != 0 ? number_format($detailPri, 2) : '-',
-                'interest'  => $detailInt != 0 ? number_format($detailInt, 2) : '-',
-                'debit'     => $detailDr  != 0 ? number_format($detailDr,  2) : '-',
-                'credit'    => $detailCr  != 0 ? number_format($detailCr,  2) : '-',
-                'evat'      => $totalEvat != 0 ? number_format($totalEvat,  2) : '-',
-            ],
-        ];
     }
 
     // Book-entries (COA) block – O(entries) via keyed map
@@ -897,55 +789,9 @@ class CRJPrinting11Ctrl extends Controller
             [$gpr, $devcost] = $this->helpers->getGprDevcostByAreaId($brcode, $rowAreaid, $contyear, $repyear);
 
             // Cash lot calculation
-            $cash = $this->getTotalPayType($brcode, $rowAreaid, $contyear, $source, $date1, $date2, 'principal');
-            $cashlot = 0;
-
-            $rscount = CRJLotDetail::select('lotid', 'lotprice', 'principal')
-                ->whereIn('headuid', function ($q) use ($brcode, $source, $date1, $date2) {
-                    $q->select('uid')->from('fin_tbl_crjhead')
-                        ->where('brcode', $brcode)->where('orsource', $source)
-                        ->whereBetween('ordate', [$date1, $date2]);
-                })
-                ->where('contractyear', $contyear)->where('orsource', $source)
-                ->where('brcode', $brcode)->where('areaid', $rowAreaid)->where('paytype', 'cash')
-                ->get();
-
-            foreach ($rscount as $rslote) {
-                $dis_lotid = explode(0, $rslote['lotid']);
-                if (count($dis_lotid) > 3) {
-                    $pernolots = intval($dis_lotid[3]) - intval($dis_lotid[2]) + 1;
-                    $perlot50  = round(floatval($rslote['lotprice']) * 0.775, 2);
-                    $perdisc   = round(floatval($rslote['principal']) / $pernolots, 2);
-                    $perprin   = round(floatval($rslote['principal']), 2);
-                    if ($perdisc < $perlot50) {
-                        $perlot1 = floatval($rslote['lotprice']) - 15000;
-                        for ($i = 1; $i <= $pernolots; $i++) {
-                            if ($perprin >= $perlot1 * $i && $perprin <= floatval($rslote['lotprice']) * $i) {
-                                $cashlot += $i;
-                                break;
-                            }
-                        }
-                    } else {
-                        $cashlot += $pernolots;
-                    }
-                } else {
-                    $cashlot++;
-                }
-            }
-
-            $rscount2 = CRJLotDetail::selectRaw('SUM(addlot) AS total1, SUM(dedlot) AS total2, SUM(newpcf) AS total3')
-                ->whereIn('headuid', function ($q) use ($brcode, $source, $date1, $date2) {
-                    $q->select('uid')->from('fin_tbl_crjhead')
-                        ->where('brcode', $brcode)->where('orsource', $source)
-                        ->whereBetween('ordate', [$date1, $date2]);
-                })
-                ->where('contractyear', $contyear)->where('orsource', $source)
-                ->where('brcode', $brcode)->where('areaid', $rowAreaid)->where('paytype', 'cash')
-                ->first();
-
-            $addlot = (int) ($rscount2->total1 ?? 0);
-            $dedlot = (int) ($rscount2->total2 ?? 0);
-            $newpcf = (int) ($rscount2->total3 ?? 0);
+            $cash = $this->helpers->getCRJLotDetailPrincipal($brcode, $source, $rowAreaid, $contyear, $date1, $date2, 'principal');
+            $cashlot                    = $this->helpers->computeCashLotCount($brcode, $source, $rowAreaid, $contyear, $date1, $date2);
+            [$addlot, $dedlot, $newpcf] = $this->helpers->getCashLotAdjustments($brcode, $source, $rowAreaid, $contyear, $date1, $date2);
 
             $cashPcf         = $newpcf != 0 ? (float) $newpcf : round($cash * 0.1, 2);
             $cashVat         = $cash - round($cash / 1.12, 2);
@@ -953,28 +799,10 @@ class CRJPrinting11Ctrl extends Controller
             $cashNetOfPcfVat = $cash - ($cashPcf + $cashVat);
             $cashGrossProfit = $cashNetOfPcfVat - $cashDev;
 
-            // Discount from rebates account
-            $disc = 0.0;
-            $rsornya = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
-                ->whereIn('headuid', function ($q) use ($brcode, $source, $date1, $date2) {
-                    $q->select('uid')->from('fin_tbl_crjhead')
-                        ->where('brcode', $brcode)->where('orsource', $source)
-                        ->whereBetween('ordate', [$date1, $date2]);
-                })
-                ->where('acctcode', '502 210')->where('orsource', $source)->where('brcode', $brcode)
-                ->get();
-
-            foreach ($rsornya as $rownya) {
-                $rstotalnya = CRJLotDetail::select('areaid', 'contractyear')
-                    ->where('orsource', $rownya['orsource'])->where('ornumber', $rownya['ornumber'])->first();
-                if ($rstotalnya && trim($rstotalnya->areaid) == trim($rowAreaid) && (int) $rstotalnya->contractyear == $contyear) {
-                    $disc += (float) $rownya['debit'] - (float) $rownya['credit'];
-                }
-            }
-
-            $fp   = $this->getTotalPayType($brcode, $rowAreaid, $contyear, $source, $date1, $date2, 'fp');
-            $dp   = $this->getTotalPayType($brcode, $rowAreaid, $contyear, $source, $date1, $date2, 'dp');
-            $inst = $this->getTotalPayType($brcode, $rowAreaid, $contyear, $source, $date1, $date2, 'installment');
+            $disc = $this->helpers->computeRebateDiscount($brcode, $source, $rowAreaid, $contyear, $date1, $date2);
+            $fp   = $this->helpers->getCRJLotDetailPrincipal($brcode, $source, $rowAreaid, $contyear, $date1, $date2, 'fp');
+            $dp   = $this->helpers->getCRJLotDetailPrincipal($brcode, $source, $rowAreaid, $contyear, $date1, $date2, 'dp');
+            $inst = $this->helpers->getCRJLotDetailPrincipal($brcode, $source, $rowAreaid, $contyear, $date1, $date2, 'installment');
 
             $instPcf         = round(($dp + $fp + $inst - $disc) * 0.1, 2);
             $instVat         = ($dp + $fp + $inst - $disc) - round(($dp + $fp + $inst - $disc) / 1.12, 2);
@@ -1434,23 +1262,7 @@ class CRJPrinting11Ctrl extends Controller
 
             [$gpr,] = $this->helpers->getGprDevcostByAreaId($brcode, $rowAreaid, $rowContyear, $repyear);
 
-            $discyear = 0.0;
-            $rsornya  = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
-                ->whereIn('headuid', function ($q) use ($brcode, $source, $date1, $date2) {
-                    $q->select('uid')->from('fin_tbl_crjhead')
-                        ->where('brcode', $brcode)->where('orsource', $source)
-                        ->whereBetween('ordate', [$date1, $date2]);
-                })
-                ->where('acctcode', '502 210')->where('orsource', $source)->where('brcode', $brcode)
-                ->get();
-
-            foreach ($rsornya as $rownya) {
-                $rstotalnya = CRJLotDetail::select('areaid', 'contractyear')
-                    ->where('orsource', $rownya['orsource'])->where('ornumber', $rownya['ornumber'])->first();
-                if ($rstotalnya && trim($rstotalnya->areaid) == trim($rowAreaid) && (int) $rstotalnya->contractyear == $rowContyear) {
-                    $discyear += (float) $rownya['debit'] - (float) $rownya['credit'];
-                }
-            }
+            $discyear = $this->helpers->computeRebateDiscount($brcode, $source, $rowAreaid, $rowContyear, $date1, $date2);
 
             if ($discyear != 0) {
                 $printba    = true;
@@ -1521,29 +1333,6 @@ class CRJPrinting11Ctrl extends Controller
         }
 
         return array_filter($discount_gpr_data, fn($item) => !empty($item['data']));
-    }
-
-    // Data helpers used by GPC methods
-    private function getTotalPayType(
-        string $brcode,
-        string $areaid,
-        int    $contyear,
-        string $source,
-        string $date1,
-        string $date2,
-        string $paytype
-    ): float {
-        $result = CRJLotDetail::selectRaw('SUM(principal) as total')
-            ->whereIn('headuid', function ($q) use ($brcode, $source, $date1, $date2) {
-                $q->select('uid')->from('fin_tbl_crjhead')
-                    ->where('brcode', $brcode)->where('orsource', $source)
-                    ->whereBetween('ordate', [$date1, $date2]);
-            })
-            ->where('contractyear', $contyear)->where('orsource', $source)
-            ->where('paytype', $paytype)->where('brcode', $brcode)->where('areaid', $areaid)
-            ->first();
-
-        return round((float) ($result->total ?? 0), 2);
     }
 
     private function getTotalDrCr(

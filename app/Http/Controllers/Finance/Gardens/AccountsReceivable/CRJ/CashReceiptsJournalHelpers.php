@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\areaGPR;
+use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
+use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\SJHead;
@@ -604,35 +606,6 @@ class CashReceiptsJournalHelpers extends Controller
         return ['totaldr' => $totaldr, 'totalcr' => $totalcr];
     }
 
-    public function getAreaGPR(string $brcode, string $areaid, int $nyear, int $contyear, int $repyear, mixed &$area_gpr): void
-    {
-        $area_gpr = areaGPR::select('gpr', 'devcost')
-            ->where('brcode', $brcode)
-            ->where('areaid', $areaid)
-            ->where('nyear', $nyear)
-            ->first();
-
-        if (!$area_gpr) {
-            return;
-        }
-
-        $area_gpr->gpr     = round((float) $area_gpr->gpr, 4);
-        $area_gpr->devcost = round((float) $area_gpr->devcost, 2);
-
-        if ($repyear >= 2017 && $contyear === $repyear) {
-            $prevRow = areaGPR::select('gpr', 'devcost')
-                ->where('brcode', $brcode)
-                ->where('areaid', $areaid)
-                ->where('nyear', $contyear - 1)
-                ->first();
-
-            if ($prevRow) {
-                $area_gpr->gpr     = round((float) $prevRow->gpr, 4);
-                $area_gpr->devcost = round((float) $prevRow->devcost, 2);
-            }
-        }
-    }
-
     public function getCRJLotDetailPrincipal(
         string $brcode,
         string $orsrc,
@@ -715,7 +688,8 @@ class CashReceiptsJournalHelpers extends Controller
     }
 
     // Builds the OR-source detail rows and running-total summary for one source pass.
-    // Entry arrays (principal, interest, intvat, debit, credit, sunvat) must be raw floats.
+    // Output uses payment_lines + sundry_lines (zipped, pre-formatted) instead of
+    // parallel raw-float arrays. row_count carries the rowspan value for the template.
     // Used by CRJPrinting1, CRJPrinting2, CRJPrinting11.
     public function buildOrSourceData(array $crjEntries, string $source): array
     {
@@ -731,6 +705,7 @@ class CashReceiptsJournalHelpers extends Controller
                 continue;
             }
 
+            // EVAT: lot VAT amounts + sundry VAT amounts
             $evat = 0.0;
             foreach ($entry['intvat'] as $v) {
                 $evat += (float) $v;
@@ -744,32 +719,51 @@ class CashReceiptsJournalHelpers extends Controller
                 ? $entry['orstatus']
                 : $entry['contnum'];
 
-            $rows[] = [
-                'ordate'    => $entry['ordate'],
-                'ornum'     => $entry['ornum'],
-                'contnum'   => $contnumPrint,
-                'payee'     => $entry['payee'],
-                'paytype'   => $entry['paytype'],
-                'principal' => $entry['principal'],
-                'intvat'    => $entry['interest'],
-                'acctcode'  => $entry['acctcode'],
-                'debit'     => $entry['debit'],
-                'credit'    => $entry['credit'],
-                'evat'      => $this->formatOrDash($evat),
-            ];
+            // Zip paytype / principal / interest into one row per payment line
+            $paymentLines = [];
+            foreach ($entry['paytype'] as $i => $type) {
+                $prin = (float) ($entry['principal'][$i] ?? 0);
+                $intr = (float) ($entry['interest'][$i]  ?? 0);
+                $detailPri += $prin;
+                $detailInt += $intr;
+                $paymentLines[] = [
+                    'type'      => strtoupper($type),
+                    'principal' => $this->formatOrDash($prin),
+                    'interest'  => $this->formatOrDash($intr),
+                ];
+            }
 
-            foreach ($entry['principal'] as $v) {
-                $detailPri += (float) $v;
+            // Zip acctcode / debit / credit into one row per sundry line
+            $sundryLines = [];
+            foreach ($entry['acctcode'] as $i => $code) {
+                $dr = (float) ($entry['debit'][$i]  ?? 0);
+                $cr = (float) ($entry['credit'][$i] ?? 0);
+                $detailDr += $dr;
+                $detailCr += $cr;
+                $sundryLines[] = [
+                    'code'   => $code,
+                    'debit'  => $this->formatOrDash($dr),
+                    'credit' => $this->formatOrDash($cr),
+                ];
             }
-            foreach ($entry['interest']  as $v) {
-                $detailInt += (float) $v;
-            }
-            foreach ($entry['debit']     as $v) {
-                $detailDr  += (float) $v;
-            }
-            foreach ($entry['credit']    as $v) {
-                $detailCr  += (float) $v;
-            }
+
+            // Ensure at least 1 row (handles CANCELLED ORs with no lots or sundries)
+            $rowCount = max(1, count($paymentLines), count($sundryLines));
+
+            // Pad to rowCount so the template can iterate a single index range
+            while (count($paymentLines) < $rowCount) $paymentLines[] = null;
+            while (count($sundryLines)  < $rowCount) $sundryLines[]  = null;
+
+            $rows[] = [
+                'ordate'        => $entry['ordate'],
+                'ornum'         => $entry['ornum'],
+                'contnum'       => $contnumPrint,
+                'payee'         => $entry['payee'],
+                'evat'          => $this->formatOrDash($evat),
+                'row_count'     => $rowCount,
+                'payment_lines' => $paymentLines,
+                'sundry_lines'  => $sundryLines,
+            ];
         }
 
         return [
@@ -931,6 +925,146 @@ class CashReceiptsJournalHelpers extends Controller
         return '';
     }
 
+    // Builds the acctcode→entry map used by buildBookEntries and buildCrjEntry.
+    // JOIN version: single query against lbCoA for names + Ñ/slash/apostrophe normalisation.
+    // $excludeCodes: acctcodes to omit from the DB fetch — the fixed-accounts block below
+    //   always inserts canonical names for those codes, so they are never missing from the map.
+    //   Ctrl11 excludes ['100 200-01']; 09182018 excludes ['100 200-01','400 200-01','200 500-01'].
+    // ExpandCtrl stays local (takes array $otherBranchCodes, not string $brcode).
+    public function buildChartOfAccountsMap(
+        string $brcode,
+        string $date1,
+        string $date2,
+        array  $excludeCodes = []
+    ): array {
+        $query = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
+            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
+            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
+            ->where('fin_tbl_crjsundries.brcode', $brcode)
+            ->orderBy('fin_tbl_crjsundries.acctcode')
+            ->distinct();
+
+        if (!empty($excludeCodes)) {
+            $query->whereNotIn('fin_tbl_crjsundries.acctcode', $excludeCodes);
+        }
+
+        $map = [];
+        foreach ($query->get() as $row) {
+            $code = $row->acctcode;
+            $name = is_null($row->acctname)
+                ? ''
+                : trim(str_replace(['Ñ', '/', "'"], ['N', '|', '`'], $row->acctname));
+            $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
+        }
+
+        foreach (
+            [
+                '100 200-01' => 'CONTRACTS RECEIVABLE LOT',
+                '100 200-04' => 'CONTRACTS RECEIVABLE CRYPT',
+                '100 200-07' => 'CONTRACTS RECEIVABLE EPI CRYPT',
+                '400 200-01' => 'INTEREST INCOME - LOT',
+                '400 200-02' => 'INTEREST INCOME - CRYPT',
+                '200 500-01' => 'EVAT - OUTPUT TAX',
+            ] as $code => $name
+        ) {
+            $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
+        }
+
+        return $map;
+    }
+
+    // Builds one crjEntry array for Ctrl1/Ctrl2 printing loops.
+    // $row must carry uid, orsource, ornumber, orstatus, payee (the columns both callers select).
+    // Accumulates debit/credit into $coaMap in-place (O(1) keyed update).
+    // Used by CRJprinting1Ctrl and CRJPrinting2Ctrl; Ctrl11 and Expand have incompatible signatures and stay local.
+    public function buildCrjEntry(object $row, string $brcode, array &$coaMap): array
+    {
+        $headuid  = $row->uid;
+        $orsource = $row->orsource;
+        $ornumber = $row->ornumber;
+        $orstatus = $row->orstatus;
+        $payee    = str_replace('`', "'", ucwords(strtolower($row->payee)));
+
+        $crjHead = CRJHead::where('brcode', $brcode)
+            ->where('orsource', $orsource)
+            ->where('ornumber', $ornumber)
+            ->where('uid', $headuid)
+            ->orderByDesc('ordate')
+            ->first();
+
+        $contnumber = trim($crjHead->contractnumber ?? '');
+        $ordate     = substr($crjHead->ordate ?? '', 0, 10);
+        $amount     = round((float) ($crjHead->amount ?? 0), 2);
+        $cntype     = $this->resolveContractType($contnumber, $brcode);
+
+        $coltype   = [];
+        $principal = [];
+        $interest  = [];
+        $intvat    = [];
+        $acctcodes = [];
+        $debits    = [];
+        $credits   = [];
+        $sunvats   = [];
+
+        $lots = CRJLot::where('brcode', $brcode)
+            ->where('paytype', '<>', 'reserve')
+            ->where('orsource', $orsource)
+            ->where('ornumber', $ornumber)
+            ->where('headuid', $headuid)
+            ->get();
+
+        foreach ($lots as $lot) {
+            $coltype[]   = $lot->paytype;
+            $principal[] = (float) $lot->principal;
+            $interest[]  = (float) $lot->interest;
+            $intvat[]    = (float) $lot->vat;
+        }
+
+        $sundries = CRJSundries::where('brcode', $brcode)
+            ->where('orsource', $orsource)
+            ->where('ornumber', $ornumber)
+            ->where('headuid', $headuid)
+            ->get();
+
+        foreach ($sundries as $sundry) {
+            $code = trim($sundry->acctcode);
+            $dr   = round((float) $sundry->debit,  2);
+            $cr   = round((float) $sundry->credit, 2);
+            $vat  = round((float) $sundry->vat,    2);
+
+            $acctcodes[] = $code;
+            $debits[]    = $dr;
+            $credits[]   = $cr;
+            $sunvats[]   = $vat;
+
+            if (isset($coaMap[$code])) {
+                $coaMap[$code]['debit']  += $dr;
+                $coaMap[$code]['credit'] += $cr;
+            }
+        }
+
+        return [
+            'brcode'    => $brcode,
+            'orsrc'     => $orsource,
+            'ordate'    => $ordate,
+            'ornum'     => $ornumber,
+            'contnum'   => $contnumber,
+            'payee'     => $payee,
+            'amount'    => $amount,
+            'paytype'   => $coltype,
+            'principal' => $principal,
+            'interest'  => $interest,
+            'acctcode'  => $acctcodes,
+            'debit'     => $debits,
+            'credit'    => $credits,
+            'orstatus'  => $orstatus,
+            'intvat'    => $intvat,
+            'sunvat'    => $sunvats,
+            'cntype'    => $cntype,
+        ];
+    }
+
     // Private helpers
 
     // Returns a Closure for whereIn(headuid) subqueries against fin_tbl_crjhead.
@@ -975,7 +1109,7 @@ class CashReceiptsJournalHelpers extends Controller
     /**
      * Count the effective number of cash lots for a given area/period/contyear.
      */
-    private function computeCashLotCount(
+    public function computeCashLotCount(
         string $brcode,
         string $orsrc,
         string $areaid,
@@ -1023,7 +1157,7 @@ class CashReceiptsJournalHelpers extends Controller
      * Fetch addlot / dedlot / newpcf adjustments for cash lots.
      * Returns [addlot, dedlot, newpcf].
      */
-    private function getCashLotAdjustments(
+    public function getCashLotAdjustments(
         string $brcode,
         string $orsrc,
         string $areaid,
@@ -1050,7 +1184,7 @@ class CashReceiptsJournalHelpers extends Controller
     /**
      * Sum rebate (acct 502 210) discount amount for a given area/contyear.
      */
-    private function computeRebateDiscount(
+    public function computeRebateDiscount(
         string $brcode,
         string $orsrc,
         string $areaid,

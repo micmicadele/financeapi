@@ -7,8 +7,6 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJour
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
-use App\Models\Finance\CRJLot;
-use App\Models\Finance\CRJSundries;
 use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -73,7 +71,7 @@ class CRJPrinting2Ctrl extends Controller
             return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
         }
 
-        $coaTemplate = $this->buildChartOfAccountsMap($brcode, $date1, $date2);
+        $coaTemplate = $this->helpers->buildChartOfAccountsMap($brcode, $date1, $date2);
 
         if (empty($coaTemplate)) {
             return response()->json(['message' => 'Account Codes is not found.'], 404);
@@ -117,7 +115,7 @@ class CRJPrinting2Ctrl extends Controller
 
             $crjEntries = [];
             foreach ($crjRows as $row) {
-                $crjEntries[] = $this->buildCrjEntry($row, $brcode, $coaMap);
+                $crjEntries[] = $this->helpers->buildCrjEntry($row, $brcode, $coaMap);
             }
 
             $uniqueSources = array_unique(array_column($crjEntries, 'orsrc'));
@@ -256,133 +254,6 @@ class CRJPrinting2Ctrl extends Controller
             ->where('brcode', $brcode)
             ->whereBetween('ordate', [$date1, $date2])
             ->exists();
-    }
-
-    // COA map keyed by acctcode for O(1) lookup
-    private function buildChartOfAccountsMap(string $brcode, string $date1, string $date2): array
-    {
-        $rows = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
-            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
-            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
-            ->where('fin_tbl_crjsundries.brcode', $brcode)
-            ->orderBy('fin_tbl_crjsundries.acctcode')
-            ->distinct()
-            ->get();
-
-        $map = [];
-        foreach ($rows as $row) {
-            $code = $row->acctcode;
-            $name = is_null($row->acctname)
-                ? ''
-                : trim(str_replace(['Ñ', '/', "'"], ['N', '|', '`'], $row->acctname));
-            $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
-        }
-
-        foreach (
-            [
-                '100 200-01' => 'CONTRACTS RECEIVABLE LOT',
-                '100 200-04' => 'CONTRACTS RECEIVABLE CRYPT',
-                '100 200-07' => 'CONTRACTS RECEIVABLE EPI CRYPT',
-                '400 200-01' => 'INTEREST INCOME - LOT',
-                '400 200-02' => 'INTEREST INCOME - CRYPT',
-                '200 500-01' => 'EVAT - OUTPUT TAX',
-            ] as $code => $name
-        ) {
-            $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
-        }
-
-        return $map;
-    }
-
-    // CRJ entry builder – O(1) COA accumulation via keyed map
-    private function buildCrjEntry(object $row, string $brcode, array &$coaMap): array
-    {
-        $headuid  = $row->uid;
-        $orsource = $row->orsource;
-        $ornumber = $row->ornumber;
-        $orstatus = $row->orstatus;
-        $payee    = str_replace('`', "'", ucwords(strtolower($row->payee)));
-
-        $crjHead = CRJHead::where('brcode', $brcode)
-            ->where('orsource', $orsource)
-            ->where('ornumber', $ornumber)
-            ->where('uid', $headuid)
-            ->orderByDesc('ordate')
-            ->first();
-
-        $contnumber = trim($crjHead->contractnumber ?? '');
-        $ordate     = !empty($crjHead->ordate) ? date('Y-m-d', strtotime($crjHead->ordate)) : '';
-        $amount     = round((float) ($crjHead->amount ?? 0), 2);
-        $cntype     = $this->helpers->resolveContractType($contnumber, $brcode);
-
-        $coltype   = [];
-        $principal = [];
-        $interest  = [];
-        $intvat    = [];
-        $acctcodes = [];
-        $debits    = [];
-        $credits   = [];
-        $sunvats   = [];
-
-        $lots = CRJLot::where('brcode', $brcode)
-            ->where('paytype', '<>', 'reserve')
-            ->where('orsource', $orsource)
-            ->where('ornumber', $ornumber)
-            ->where('headuid', $headuid)
-            ->get();
-
-        foreach ($lots as $lot) {
-            $coltype[]   = $lot->paytype;
-            $principal[] = (float) $lot->principal;
-            $interest[]  = (float) $lot->interest;
-            $intvat[]    = (float) $lot->vat;
-        }
-
-        $sundries = CRJSundries::where('brcode', $brcode)
-            ->where('orsource', $orsource)
-            ->where('ornumber', $ornumber)
-            ->where('headuid', $headuid)
-            ->get();
-
-        foreach ($sundries as $sundry) {
-            $code = trim($sundry->acctcode);
-            $dr   = round((float) $sundry->debit,  2);
-            $cr   = round((float) $sundry->credit, 2);
-            $vat  = round((float) $sundry->vat,    2);
-
-            $acctcodes[] = $code;
-            $debits[]    = $dr;
-            $credits[]   = $cr;
-            $sunvats[]   = $vat;
-
-            // O(1) accumulation – fixes the original O(n²) linear scan and the bug
-            // where $newdr/$newcr were computed but never written back to $newcoa
-            if (isset($coaMap[$code])) {
-                $coaMap[$code]['debit']  += $dr;
-                $coaMap[$code]['credit'] += $cr;
-            }
-        }
-
-        return [
-            'brcode'    => $brcode,
-            'orsrc'     => $orsource,
-            'ordate'    => $ordate,
-            'ornum'     => $ornumber,
-            'contnum'   => $contnumber,
-            'payee'     => $payee,
-            'amount'    => $amount,
-            'paytype'   => $coltype,
-            'principal' => $principal,
-            'interest'  => $interest,
-            'acctcode'  => $acctcodes,
-            'debit'     => $debits,
-            'credit'    => $credits,
-            'orstatus'  => $orstatus,
-            'intvat'    => $intvat,
-            'sunvat'    => $sunvats,
-            'cntype'    => $cntype,
-        ];
     }
 
     // JV persistence – called once after all loops (matches legacy end-of-script)
