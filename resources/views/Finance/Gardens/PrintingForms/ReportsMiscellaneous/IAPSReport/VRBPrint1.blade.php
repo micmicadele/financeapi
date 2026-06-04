@@ -61,8 +61,8 @@
     @endphp
     <page>
         <!-- Define header and footer blocks before your content -->
-        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:-1mm; top:14mm; color:#222;"
-            cellpadding="0 1" cellspacing="0 1">
+        <table style="font-size:11px; position:relative; width:100%; height:7mm;  top:14mm; color:#222;"
+            cellspacing="0 1" cellpadding="0 1">
             @foreach ($body as $data)
             @php
 
@@ -90,7 +90,7 @@
             @endphp
             @endif
             <tr>
-                <td width='11mm' style='text-align: center;'>
+                <td width='8mm' style='text-align: center;'>
                     {{ Carbon::parse($data['Date'])->format('d')  }}
                 </td>
                 <td width='11mm' style='text-align: center;'>
@@ -99,32 +99,30 @@
                 <td width='58mm' style='text-align: left;'>
                     {{ ($data['Payee']) }}
                 </td>
-                <td width='16mm' style='text-align: center;'>
+                <td width='13mm' style='text-align: center;'>
                     {{ ($data['chkNo']) }}
                 </td>
-                <td width='18mm' style='text-align: left;'>
+                <td width='17mm' style='text-align: left;'>
                     {{  Carbon::parse($data['chkDate'])->format('m/d/Y') }}
                 </td>
-                <td width='17mm' style='text-align: right;'>
+                <td width='19mm' style='text-align: right;'>
                     {{ $data['vp'] == 0 ? '' : number_format($data['vp'],2) }}
                 </td>
-                <td width='17mm' style='text-align: right;'>
+                <td width='18mm' style='text-align: right;'>
                     {{ $data['drcost'] == 0 ? '' : number_format($data['drcost'],2) }}
                 </td>
-
-                <td width='17mm' style='text-align: right;'>
+                <td width='18mm' style='text-align: right;'>
                     {{ $data['mkt']  == 0 ? '' : number_format($data['mkt'],2)}}
                 </td>
-
-                <td width='17mm' style='text-align: right;'>
+                <td width='18mm' style='text-align: right;'>
                     {{ ($data['gen']) == 0 ? '' : number_format($data['gen'],2) }}
                 </td>
 
-                <td width='17mm' style='text-align: right;'>
+                <td width='19mm' style='text-align: right;'>
                     {{ ($data['park']) ==0 ? '' :number_format($data['park'],2) }}
                 </td>
 
-                <td width='19mm' style='text-align: right;'>
+                <td width='18mm' style='text-align: right;'>
                     {{ ($data['head']) == 0? '' :number_format($data['head'],2)}}
                 </td>
 
@@ -132,14 +130,15 @@
                     {{ ($data['confi']) == 0? '' : number_format($data['confi'],2) }}
                 </td>
 
-                <td width='17mm' style='text-align: right;'>
+                <td width='18mm' style='text-align: right;'>
                     {{ ($data['central']) == 0 ? '' : number_format($data['central'],2)}}
                 </td>
 
                 <td width='18mm' style='text-align: right;'>
                     {{ ($data['prov']) == 0 ? '0.00' : number_format($data['prov'],2)}}
                 </td>
-                <td width='24mm' style='text-align: left;'>
+
+                <td width='21mm' style='text-align: left;'>
                     @if(!empty($data['AcctCode']) && count($data['AcctCode']) > 0)
                     @foreach ($data['AcctCode'] as $acc)
                     {{trim($acc)}} <br />
@@ -153,7 +152,8 @@
                     @endphp
                     @endif
                 </td>
-                <td width='15mm' style='text-align: right;'>
+
+                <td width='19.5mm' style='text-align: right;'>
                     @if(!empty($data['cDebit']) && count($data['cDebit']) > 0)
                     @foreach ($data['cDebit'] as $debit)
                     {{$debit > 0 && $debit != '' ? number_format($debit,2) : '--'}} <br />
@@ -161,7 +161,7 @@
                     @endif
                 </td>
 
-                <td width='15mm' style='text-align: right;'>
+                <td width='19.5mm' style='text-align: right;'>
                     @if(!empty($data['cCredit']) && count($data['cCredit']) > 0)
                     @foreach ($data['cCredit'] as $credit)
                     {{$credit > 0 && $credit != '' ? number_format($credit,2) : '--'}} <br />
@@ -171,26 +171,40 @@
             </tr>
             @endforeach
             <tr>
-
                 <td colspan="17">
                     <hr />
                 </td>
             </tr>
-            <!-- <tr>
+            <tr>
                 <td colspan="5" align='right'><b>TOTAL : </b></td>
-                <td width="14mm" align='right'>{{number_format($totalVp,2)}}</td>
-                <td width="14mm" align='right'>{{number_format($totalDrVCost,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalMktg,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalGen,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalPark,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalHead,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalConfi,2)}}</td>
-                <td width="14mm" align='right'>{{number_format($totalCentral,2)}}</td>
-                <td width="14mm" align='right'>{{number_format($totalProv,2)}}</td>
-                <td width="27mm" align='right'>&nbsp;</td>
-                <td width="25mm" align='right'>{{number_format($totalDr,2)}}</td>
-                <td width="25mm" align='right'>{{number_format($totalCr,2)}}</td>
-            </tr> -->
+                <td width='19mm' align='right'>{{number_format($totalVp,2)}}</td>
+                <td width='18mm' align='right'>{{number_format($totalDrVCost,2)}}</td>
+                <td width='18mm' align='right'>{{number_format($totalMktg,2)}}</td>
+                <td width='18mm' align='right'>{{number_format($totalGen,2)}}</td>
+                <td width='18mm' align='right'>{{number_format($totalPark,2)}}</td>
+                <td width='18mm' align='right'>{{number_format($totalHead,2)}}</td>
+                <td width='17mm' align='right'>{{number_format($totalConfi,2)}}</td>
+                <td width='17mm' align='right'>{{number_format($totalCentral,2)}}</td>
+                <td width='17mm' align='right'>{{number_format($totalProv,2)}}</td>
+                <td width='21mm' align='right'>&nbsp;</td>
+                <td width='19.5mm' align='right'>{{number_format($totalDr,2)}}</td>
+                <td width='19.5mm' align='right'>{{number_format($totalCr,2)}}</td>
+            </tr>
+
+            <tr>
+                @php
+                $totalDebits = $totalDrVCost + $totalMktg + $totalGen + $totalPark + $totalHead + $totalConfi
+                + $totalCentral + $totalProv + $totalDr;
+                $totalCredits = $totalVp + $totalCr;
+                @endphp
+                <td colspan="5" align='right'><b>TOTAL DEBITS : </b></td>
+                <td width='19mm' align='right'>{{number_format($totalDebits,2)}}</td>
+            </tr>
+            <tr>
+                <td colspan="5" align='right'><b>TOTAL CREDITS : </b></td>
+                <td width='19mm' align='right'>&nbsp;</td>
+                <td width='19mm' align='right'>{{number_format($totalCredits,2)}}</td>
+            </tr>
         </table>
         </div>
     </page>

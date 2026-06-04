@@ -54,7 +54,7 @@
         <!-- Define header and footer blocks before your content -->
         @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.cdr-header-main')
 
-        <table style="font-size:11px; position:relative;  height:7mm;top:4mm; color:#222;">
+        <table style="font-size:11px; position:relative;  height:7mm;top:6mm; color:#222;">
 
             @foreach ($body as $bank => $data)
             @php
@@ -77,11 +77,14 @@
                 <td width='16mm' height='16' style='text-align: left;'>
                     {{ Carbon::parse($check['Date'])->format('d-M')}}
                 </td>
-                <td width='121.5mm' height='16' style='text-align: left;'>
+                <td width='105.5mm' height='16' style='text-align: left;'>
                     {{$check['Payee'] }}
                 </td>
                 <td width='15mm' height='16' style='text-align: center;'>
                     {{$check['RFV']}}
+                </td>
+                <td width='15mm' height='16' style='text-align: center;'>
+                    {{$check['DV']}}
                 </td>
                 <td width='12mm' height='16' style='text-align: right;'>
                     {{$check['CK']}}

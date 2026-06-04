@@ -11,7 +11,7 @@
      </table>
      <table style='font-size:10px; color:#222;'>
          <tr>
-             <th width='10mm' height='16' rowspan="2"
+             <th width='9mm' height='16' rowspan="2"
                  style='text-align: center;padding:0mm;border-right: .01mm solid #000;border-left: .01mm solid #000;border-bottom: .01mm solid #000;'
                  bgcolor='#f2f2f2'>
                  DATE
@@ -26,38 +26,38 @@
                  bgcolor='#f2f2f2'>
                  PAYEE
              </th>
-             <th width='16mm' height='16' rowspan="2"
+             <th width='12mm' height='16' rowspan="2"
                  style='text-align: center;border-right: .01mm solid #000;border-bottom: .01mm solid #000;'
                  bgcolor='#f2f2f2'>
                  CHK NO.
              </th>
-             <th width='16mm' height='16' rowspan="2"
+             <th width='17mm' height='16' rowspan="2"
                  style='text-align: center;border-right: .01mm solid #000;border-bottom: .01mm solid #000;'
                  bgcolor='#f2f2f2'>
                  CHK DATE.
              </th>
-             <th width='17mm' height='16' rowspan="2"
+             <th width='18mm' height='16' rowspan="2"
                  style='text-align: center;border-right: .01mm solid #000;border-bottom: .01mm solid #000;'
                  bgcolor='#f2f2f2'>
                  VP
              </th>
-             <th width='17mm' height='16' rowspan="2"
+             <th width='18mm' height='16' rowspan="2"
                  style='text-align: center;border-right: .01mm solid #000;border-bottom: .01mm solid #000;'
                  bgcolor='#f2f2f2'>
                  DIRECT</br> COST</br>
                  (500)
              </th>
-             <th width='17mm' height='16' rowspan="2"
+             <th width='18mm' height='16' rowspan="2"
                  style='text-align: center;border-right: .01mm solid #000;border-bottom: .01mm solid #000;'
                  bgcolor='#f2f2f2'>
                  MKTG & </br> SELLING </br>(600)
              </th>
-             <th width='17mm' height='16' rowspan="2"
+             <th width='18mm' height='16' rowspan="2"
                  style='text-align: center;border-right: .01mm solid #000;border-bottom: .01mm solid #000;'
                  bgcolor='#f2f2f2'>
                  GEN &<br /> ADMIN </br>(700)
              </th>
-             <th width='17mm' height='16' rowspan="2"
+             <th width='18mm' height='16' rowspan="2"
                  style='text-align: center;border-right: .01mm solid #000;border-bottom: .01mm solid #000;'
                  bgcolor='#f2f2f2'>
                  PARK </br> OPER.<br /> (800)

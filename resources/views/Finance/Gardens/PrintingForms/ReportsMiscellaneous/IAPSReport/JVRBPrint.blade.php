@@ -54,7 +54,7 @@
     @endphp
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
         @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.jvrb-header-main')
-        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:4mm;">
+        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:9mm;">
             @foreach ($body as $title => $data)
             @php
             $totalDebit =0;
@@ -112,7 +112,7 @@
         @endphp
         <div style="page-break-after: always;"></div>
         @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.jvrb-header-main')
-        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:4mm;">
+        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:9mm;">
             @endif
             @php
             $subtitlecounter++;
@@ -140,7 +140,7 @@
         </table>
         <div style="page-break-after: always;"></div>
         @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.jvrb-header-main')
-        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:4mm;">
+        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:9mm;">
             @endif
 
             @if($rowcounter == count($data))
@@ -158,7 +158,7 @@
         @if($titlecounter <= count($body)) <div style="page-break-after: always;">
             </div>
             @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.jvrb-header-main')
-            <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:4mm;">
+            <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:9mm;">
                 @endif
                 @endif
                 @endforeach
@@ -182,7 +182,7 @@
                         COVERAGE: </b>{{ $header['period'] }}</div>
                 <div style="position:absolute; width:100%; height:7mm; left:0mm; top:11mm;"></div>
             </header>
-            <table style='font-size:11px; width:50%;' border="1">
+            <table style='font-size:11px; width:50%;' border="1" cellpadding="0" cellspacing="0">
                 @foreach($data2 as $title => $summary)
                 @php
                 $totalSumCredit = 0;
@@ -225,7 +225,12 @@
                         COVERAGE: </b>{{ $header['period'] }}</div>
                 <div style="position:absolute; width:100%; height:7mm; left:0mm; top:11mm;"></div>
             </header>
-            <table style='font-size:11px; width:50%;' border="1">
+            <table style='font-size:11px; width:50%;' border="1" cellpadding="0" cellspacing="0">
+                @php
+                $totalSumCredit = 0;
+                $totalSumDebit = 0;
+                $yearRowCounter = 0;
+                @endphp
                 @foreach($data3 as $title => $summary)
 
                 <tr>
@@ -237,23 +242,30 @@
                     <td style="text-align: center;">CREDIT</td>
                 </tr>
                 @foreach($summary as $year)
+                @php
+                $yearRowCounter++;
+                @endphp
                 <tr>
                     <td style="text-align: center;">{{$year['Year']}}</td>
-                    <td style="text-align: right;">{{number_format($year['Debit'],2)}}</td>
-                    <td style="text-align: right;">{{number_format($year['Credit'],2)}}</td>
+                    <td style="text-align: right;"><b>{{number_format($year['Debit'],2)}}</b></td>
+                    <td style="text-align: right;"><b>{{number_format($year['Credit'],2)}}</b></td>
                 </tr>
                 @php
                 $totalSumCredit += $year['Credit'];
                 $totalSumDebit += $year['Debit'];
                 @endphp
                 @endforeach
-
-                @endforeach
                 <tr>
+                    <td style="text-align: center;"><b>TOTAL :</b></td>
+                    <td style="text-align: right;"><b>{{number_format($totalSumDebit,2)}}</b></td>
+                    <td style="text-align: right;"><b>{{number_format($totalSumCredit,2)}}</b></td>
+                </tr>
+                @endforeach
+                <!-- <tr>
                     <td style="text-align: center;"><b>TOTAL :</b></td>
                     <td style="text-align: right;">{{number_format($totalSumDebit,2)}}</td>
                     <td style="text-align: right;">{{number_format($totalSumCredit,2)}}</td>
-                </tr>
+                </tr> -->
             </table>
     </page>
 

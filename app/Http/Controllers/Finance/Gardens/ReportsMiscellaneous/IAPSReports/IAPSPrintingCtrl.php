@@ -1116,7 +1116,7 @@ class IAPSPrintingCtrl extends Controller
             }
         }
 
-  // return $data;
+
   $branch = LBBranch::select('paycoref','BrLoc')
    ->where('BrCode', $request->brcode)->first();
   $header = [
@@ -1966,7 +1966,7 @@ class IAPSPrintingCtrl extends Controller
                 }
             } else {
                 for ($i = 0; $i <= $arrloop; $i++) {
-                    $acct        = $acctcde . $i . " ";
+                    $acct = $acctcde . $i . " ";
                     $getAcctName = LBCoa::select('acctname')
                         ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acct])
                         ->orderBy('acctcode')
@@ -2006,11 +2006,10 @@ class IAPSPrintingCtrl extends Controller
                     }
                 }
                 if (count($acctCodes) > 0) {
-
                     foreach ($acctCodes as $key => $accts) {
-                        foreach ($accts as $acct) {
+                        foreach ($accts as $act) {
                             $getAcctName = LBCoa::select('acctname')
-                                ->where("acctcode", $acct->acctcode)
+                                ->where("acctcode", $act->acctcode)
                                 ->orderBy('acctcode')
                                 ->first();
 
@@ -2024,7 +2023,7 @@ class IAPSPrintingCtrl extends Controller
                                         ->where('tJvDvBody.brcode', $request->brcode)
                                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                                         ->where('cancelled', 0)
-                                        ->where('acctcode', $acct->acctcode)
+                                        ->where('acctcode', $act->acctcode)
                                         ->first();
                                 } else {
                                     $getJvBody = tJvDvBody::select(DB::raw("SUM(debit) as total1"), DB::raw("SUM(credit) as total2"))
@@ -2036,7 +2035,7 @@ class IAPSPrintingCtrl extends Controller
                                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                                         ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
                                         ->where('cancelled', 0)
-                                        ->where('acctcode', $acct->acctcode)
+                                        ->where('acctcode', $act->acctcode)
                                         ->first();
                                 }
 
@@ -2044,8 +2043,8 @@ class IAPSPrintingCtrl extends Controller
                                 $credit = ! $getJvBody || is_null($getJvBody->total2) ? 0 : $getJvBody->total2;
 
                                 if ($debit != 0 || $credit != 0) {
-                                    $data['DETAILED REPORT ' . $acctnme][] = [
-                                        'AcctCode' => $acct->acctcode,
+                                    $data['DETAILED REPORT ' . $acctnme . ' ['. $acct .']'][] = [
+                                        'AcctCode' => $act->acctcode,
                                         'AcctName' => $getAcctName->acctname,
                                         'Debit'    => $debit,
                                         'Credit'   => $credit,
@@ -2337,13 +2336,12 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
             $yearArr1 = collect($yearArr1)
-                ->filter() // removes empty values (including '')
-                ->unique() // removes duplicates
-                ->values() // reset indexes
-                ->all();
-            foreach ($yearArr1 as $key => $year) {
-                foreach ($year as $cYear) {
-                    echo $cYear->contractyear . "\n";
+               ->flatten(1)
+               ->unique()
+               ->values()
+               ->all();
+
+            foreach ($yearArr1 as $cYear) {
                     $debit  = 0;
                     $credit = 0;
                     if ($include_jv == 'yes') {
@@ -2414,15 +2412,16 @@ class IAPSPrintingCtrl extends Controller
                             'Credit' => $credit,
                         ];
                     }
-                }
+
             }
         }
 
-        $branch = LBBranch::select('paycoref')
+        $branch = LBBranch::select('paycoref','BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
         ];
 
@@ -2730,11 +2729,12 @@ class IAPSPrintingCtrl extends Controller
         }
         // return $data;
 
-        $branch = LBBranch::select('paycoref')
+        $branch = LBBranch::select('paycoref','BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
         ];
 
