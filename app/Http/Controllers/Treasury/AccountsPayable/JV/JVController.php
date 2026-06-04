@@ -17,31 +17,33 @@ use Throwable;
 use Illuminate\Support\Facades\DB;
 use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Http\Controllers\UsersController;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
 
 
 class JVController extends Controller
 {
+    private $jvHelper;
+    private $dateHelper;
+    private $auth;
+    private $dateToday;
+
     public function __construct(
         private RrfExtractionService $rrfExtractionService,
         private ReverseJvService $reverseJvService,
         private TransferExpenseService $transferExpenseService,
         private TakeUpSharingService $takeUpSharingService,
-        private TakeUpExpenseService $takeUpExpenseService
-    ) {}
-    // private $dateToday;
-    // private $dateHelper;
-    // private $jvHelper;
-    // private $auth;
+        private TakeUpExpenseService $takeUpExpenseService,
+        JVHelperCtrl $jvHelper
+    ) {
+        $this->dateToday = date('Y-m-d');
+        $this->dateHelper = new DateHelperCtrl();
+        $this->jvHelper = $jvHelper;
+        $this->auth = new UsersController();
+    }
 
-    // public function __construct()
-    // {
-    //     $this->dateToday = date('Y-m-d');
-    //     $this->dateHelper = new DateHelperCtrl();
-    //     // $this->jvHelper = new DVHelperCtrl();
-    //     $this->auth = new UsersController();
-    // }
-
-    public function getAllJV()
+    public function getAllJV(Request $request)
     {
         $validation = Validator::make(
             $request->all(),
@@ -654,64 +656,6 @@ class JVController extends Controller
         return JvDvBodyDetail::create($detailData);
     }
 
-    public function fetchJvData(Request $request)
-    {
-        $jvnumber = $request->input('jvnumber');
-
-        $validator = Validator::make([
-            'jvnumber' => $jvnumber,
-        ], [
-            'jvnumber' => 'required|string',
-        ], [
-            'jvnumber.required' => 'JV Number is required.',
-        ]);
-
-        if ($validator->fails()) {
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed.',
-                'errors' => $validator->errors(),
-                'debug' => [
-                    'received_payload' => $request->all(),
-                ]
-            ], 422);
-        }
-
-        $jvHead = JvDvHead::from('tJvDvHead as jvhead')
-            ->leftJoin(
-                'PIS.dbo.lbBranch as branch',
-                'jvhead.brcode',
-                '=',
-                'branch.BrCode'
-            )
-            ->where('jvhead.jvnumber', $jvnumber)
-            ->select(
-                'jvhead.*',
-                'branch.BrLoc as branchLocation'
-            )
-            ->first();
-
-        if (empty($jvHead)) {
-
-            return response()->json([
-                'success' => false,
-                'message' => "No JV data found for JV Number: {$jvnumber}.",
-            ], 404);
-        }
-
-        $jvBody = JvDvBody::where('jvnumber', $jvnumber)
-            ->get();
-
-        $jvBodyDetail = JvDvBodyDetail::where('jvnumber', $jvnumber)
-            ->get();
-
-        return response()->json([
-            'head' => $jvHead,
-            'body' => $jvBody,
-            'bodyDetail' => $jvBodyDetail,
-        ]);
-    }
 
     public function fetchJvAccount($jvNumber, $brcode)
     {
@@ -722,43 +666,232 @@ class JVController extends Controller
         return response()->json($entryAccounts);
     }
 
-    public function cancelJV(Request $request)
+    public function fetchJvData($brcode, $jvnumber)
     {
-        $brcode = $request->brcode;
-        $jvnumber = $request->jvnumber;
-
-        $cutoffdate = date('Y-m-d');
-        $cancelon = now();
-        $rem = 'Cancelled';
-
-        $posted = TFINGLTrans::where('brcode', $brcode)
-            ->where('cutoffdate', $cutoffdate)
-            ->where('posted', 1)
+        $jvhead = JvDvHead::from('tJvDvHead as jvhead')
+            ->leftJoin(
+                'PIS.dbo.lbBranch as branch',
+                'jvhead.brcode',
+                '=',
+                'branch.BrCode'
+            )
+            ->where('jvhead.brcode', $brcode)
+            ->where('jvhead.jvnumber', $jvnumber)
+            ->select(
+                'jvhead.*',
+                'branch.BrLoc as branchLocation'
+            )
             ->first();
 
-        if ($posted) {
+        if (!$jvhead) {
             return response()->json([
-                'message' => 'Book entries already posted!'
+                'success' => false,
+                'message' => "JV# {$jvnumber} not found.",
+            ], 404);
+        }
+
+        $jvbody = JvDvBody::where('brcode', $brcode)
+            ->where('jvnumber', $jvnumber)
+            ->get();
+
+        $entryAccounts = $jvbody->map(function ($body) {
+            return [
+                'brcode' => $body->brcode,
+                'jvnumber' => $body->jvnumber,
+                'acctcode' => $body->acctcode,
+                'acctname' => $body->acctname,
+                'debit' => $body->debit,
+                'credit' => $body->credit,
+                'remarks' => $body->remarks,
+            ];
+        });
+
+        // if the bodydetails need to fetch
+        // $jvbodyDetails = JvDvBodyDetail::where('brcode', $brcode)
+        //     ->where('jvnumber', $jvnumber)
+        //     ->get();
+
+        return response()->json([
+            'success' => true,
+            'head' => $jvhead,
+            'entryAccounts' => $entryAccounts,
+        ]);
+    }
+
+    public function updateJvData(Request $request, $brcode, $jvnumber)
+    {
+        try {
+            DB::connection('tfinance')->transaction(function () use ($request, $brcode, $jvnumber) {
+
+                $jvhead = JvDvHead::where('brcode', $brcode)
+                    ->where('jvnumber', $jvnumber)
+                    ->first();
+
+                if (!$jvhead) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "JV# {$jvnumber} not found.",
+                    ], 404);
+                }
+
+                $jvhead->update($request->only([
+                    'jvdate',
+                    'bookdate',
+                    'particulars',
+                    'preparedby',
+                    'approvedby',
+                    'checkedby',
+                ]));
+
+                // Update entry accounts logic here (soon)
+
+                return response()->json([
+                    'success' => true,
+                    'message' => "JV# {$jvnumber} updated successfully.",
+                ]);
+            });
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => "Failed to update JV# {$jvnumber}.",
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+
+    public function postJV(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+        ], [
+            'brcode.required' => 'Branch code is required.',
+            'brcode.string' => 'Branch code must be a valid string.',
+            'jvnumber.required' => 'JV number is required.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please fill in all required fields.',
+                'errors' => $validator->errors(),
             ], 422);
         }
 
-        $updated = JvDvHead::where('brcode', $brcode)
-            ->where('jvnumber', $jvnumber)
-            ->update([
-                'cancelled' => 1,
-                'posted' => 0,
-                'canceldate' => $cancelon,
-                'remarks' => $rem,
-            ]);
+        $result = $this->jvHelper->processPosting(
+            $request->brcode,
+            $request->jvnumber,
+        );
 
-        if (!$updated) {
+        return response()->json(
+            $result,
+            $result['success'] ? 200 : 500
+        );
+    }
+
+
+    public function unpostJV(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+            'cutoffdate' => 'required|date',
+        ], [
+            'brcode.required' => 'Branch code is required.',
+            'brcode.string' => 'Branch code must be a valid string.',
+            'jvnumber.required' => 'JV number is required.',
+
+            'cutoffdate.required' => 'Cutoff date is required.',
+            'cutoffdate.date' => 'Cutoff date must be a valid date.',
+        ]);
+
+        if ($validator->fails()) {
             return response()->json([
-                'message' => 'An unknown error occurred!'
-            ], 500);
+                'success' => false,
+                'message' => 'Please fill in all required fields.',
+                'errors' => $validator->errors(),
+            ], 422);
         }
 
-        return response()->json([
-            'message' => "JV#{$jvnumber} has been cancelled!"
+        $result = $this->jvHelper->processUnposting(
+            $request->brcode,
+            $request->jvnumber,
+            $request->cutoffdate,
+        );
+
+        return response()->json(
+            $result,
+            $result['success'] ? 200 : 400
+        );
+    }
+
+
+    public function cancelJV(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+            'cutoffdate' => 'required|date',
+        ], [
+            'brcode.required' => 'Branch code is required.',
+            'brcode.string' => 'Branch code must be a valid string.',
+            'jvnumber.required' => 'JV number is required.',
+            'cutoffdate.required' => 'Cutoff date is required.',
+            'cutoffdate.date' => 'Cutoff date must be a valid date.',
         ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please fill in all required fields.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $result = $this->jvHelper->processCancellation(
+            $request->brcode,
+            $request->jvnumber,
+            $request->cutoffdate,
+        );
+
+        return response()->json(
+            $result,
+            $result['success'] ? 200 : 400
+        );
+    }
+
+    public function deleteJV(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+            'cutoffdate' => 'required|date',
+        ], [
+            'brcode.required' => 'Branch code is required.',
+            'brcode.string' => 'Branch code must be a valid string.',
+            'jvnumber.required' => 'JV number is required.',
+            'cutoffdate.required' => 'Cutoff date is required.',
+            'cutoffdate.date' => 'Cutoff date must be a valid date.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please fill in all required fields.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $result = $this->jvHelper->processDeletion(
+            $request->brcode,
+            $request->jvnumber,
+            $request->cutoffdate
+        );
+
+        return response()->json(
+            $result,
+            $result['success'] ? 200 : 400
+        );
     }
 }
