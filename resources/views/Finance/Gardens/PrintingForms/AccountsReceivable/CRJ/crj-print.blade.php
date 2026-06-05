@@ -100,7 +100,7 @@
                 @foreach ($section['orsource']['data'] as $receipt)
                     @php $orsource_row_counter += $receipt['row_count']; @endphp
 
-                    @if ($orsource_row_counter > 26)
+                    @if ($orsource_row_counter > 28)
                         @include(
                             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.orsource-page-cut',
                             ['header' => $header, 'or_brcode' => $or_brcode, 'or_brname' => $or_brname]
@@ -109,7 +109,7 @@
                     @endif
 
                     @foreach ($receipt['payment_lines'] as $i => $line)
-                        <tr>
+                        <tr style="border-bottom: 1px dotted black">
                             @if ($loop->first)
                                 <td width=60 align='center' rowspan="{{ $receipt['row_count'] }}">
                                     {{ $receipt['ordate'] }}</td>

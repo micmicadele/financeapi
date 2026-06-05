@@ -77,16 +77,16 @@ class CRJPrintingExpandCtrl extends Controller
         }
 
         // Layer 3 — serve cached PDF directly (no DB calls)
-        $cachedPdfPath = $this->cache->getPdfPath($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
-        if ($cachedPdfPath !== null) {
-            return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
-        }
+        // $cachedPdfPath = $this->cache->getPdfPath($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
+        // if ($cachedPdfPath !== null) {
+        //     return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
+        // }
 
         // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
         $cachedView = $this->cache->getViewData($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
-                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.EXPAND.crj-expand',
+                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
                 $cachedView
             )->setPaper('folio', 'landscape');
             return $pdf->stream('CRJ-LOTS_' . $end_period . '.pdf');
@@ -226,12 +226,12 @@ class CRJPrintingExpandCtrl extends Controller
         ];
 
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.EXPAND.crj-expand',
-            ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData, 'jv_info' => []]
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
+            ['header' => $header, 'body' => $orsourceData, 'breakdown' => [], 'jv_info' => []]
         )->setPaper('folio', 'landscape');
 
         // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
-        $viewData = ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData, 'jv_info' => []];
+        $viewData = ['header' => $header, 'body' => $orsourceData, 'breakdown' => [], 'jv_info' => []];
         $this->cache->storeViewData($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period, $viewData);
         $this->cache->storePdf($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period, $pdf->output());
 
