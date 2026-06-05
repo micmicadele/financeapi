@@ -40,7 +40,8 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
+    => $footer])
     @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.dvm-header-main')
     @php
     // initialize
@@ -51,7 +52,7 @@
     @endphp
     <page>
         <!-- Define header and footer blocks before your content -->
-        <table style="font-size:11px; position:relative;  height:7mm;top:2mm; color:#222;">
+        <table style="font-size:11px; position:relative;  height:7mm;top:5mm; color:#222;">
             @foreach($body as $dvData)
             @php
             $rowcounter++;
@@ -66,15 +67,18 @@
                 <td width='33mm' style="text-align: center;">{{$dvData['Edited']}}</td>
             </tr>
             @endforeach
-        </table>
-        <hr>
-        <table>
             <tr>
+                <td colspan="7">
+                    <hr>
+                </td>
+            </tr>
+            <tr>
+                <td colspan="2"></td>
+                <td><b>TOTAL COUNT: {{$rowcounter}}</b></td>
 
-                <td>TOTAL COUNT:</td>
-                <td>{{$rowcounter}}</td>
             </tr>
         </table>
+
         </div>
     </page>
 

@@ -40,27 +40,30 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
+    => $footer])
     @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.cdr2-header-main')
 
     @php
     // initialize
 
     $rowcounter = 0;
+    $totalChkAmount = 0;
     $overAllTotal =0;
     use Carbon\Carbon;
     @endphp
     <page>
         <!-- Define header and footer blocks before your content -->
 
-        <table style="font-size:11px; position:relative;  height:7mm;top:4mm; color:#222;">
+        <table style="font-size:11px; position:relative;  height:7mm;top:10mm; color:#222;" border="1" cellpadding="0 1"
+            cellspacing="0 1">
             @foreach ($body as $bank => $data)
             @php
             $totalChkAmount = 0;
 
             @endphp
             <tr>
-                <td width='121.5mm' colspan="6" height='16' style='text-align: right;'>
+                <td width='121.5mm' colspan="6" style='text-align: right;'>
                     <b><u>{{ $bank}}</u></b>
                 </td>
             </tr>
@@ -72,22 +75,27 @@
             @endphp
             <tr>
 
-                <td width='121.5mm' height='16' style='text-align: left;'>
+                <td width='121.5mm' style='text-align: left;'>
                     {{$check['Payee'] }}
                 </td>
-                <td width='26mm' height='16' style='text-align: center;'>
+                <td width='26mm' style='text-align: center;'>
                     {{$check['DV']}}
                 </td>
-                <td width='26mm' height='16' style='text-align: right;'>
+                <td width='26mm' style='text-align: right;'>
                     {{$check['CK']}}
                 </td>
-                <td width='26mm' height='16' style='text-align: right;'>
+                <td width='26mm' style='text-align: right;'>
                     {{number_format($check['CheckAmt'],2)}}
                 </td>
 
             </tr>
             @endforeach
             @endforeach
+            <tr>
+                <td colspan="4">
+                    <hr />
+                </td>
+            </tr>
             <tr>
                 <td colspan="3" style="text-align: right;">
                     TOTAL
