@@ -23,10 +23,19 @@ class CRJPrintingExpandCtrl extends Controller
         $this->helpers = new CashReceiptsJournalHelpers();
     }
 
-    public function CRJPrintingExpand(Request $request)
+    // public function CRJPrintingExpand(Request $request)
+    public function CRJPrintingExpand($company_code, $brcode, $start_period, $end_period, $user_id)
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
+
+        $request = new Request([
+            'company_code' => $company_code,
+            'brcode'       => $brcode,
+            'start_period' => $start_period,
+            'end_period'   => $end_period,
+            'user_id'      => $user_id,
+        ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',
@@ -77,7 +86,7 @@ class CRJPrintingExpandCtrl extends Controller
         $cachedView = $this->cache->getViewData($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
-                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.crj-expand',
+                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.EXPAND.crj-expand',
                 $cachedView
             )->setPaper('folio', 'landscape');
             return $pdf->stream('CRJ-LOTS_' . $end_period . '.pdf');
@@ -217,7 +226,7 @@ class CRJPrintingExpandCtrl extends Controller
         ];
 
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Expand.crj-expand',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.EXPAND.crj-expand',
             ['header' => $header, 'body' => $orsourceData, 'discount' => $discountData, 'jv_info' => []]
         )->setPaper('folio', 'landscape');
 

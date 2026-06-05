@@ -55,23 +55,19 @@
             content: "Page: " counter(page);
         }
 
-        .content {
-            width: 100%;
-        }
-
         .data-table {
-            margin-top: 26mm;
+            margin-top: 20mm;
         }
 
         .data-table-gpc {
-            margin-top: 25mm;
+            margin-top: 32mm;
         }
     </style>
 </head>
 
 <body>
     <div class="footer">
-        <table class="page-footer-table" width="100%">
+        <table class="page_footer" width="100%">
             <tr>
                 <td style="text-align: left;">
                     <b>Finance v2 | Run Date: {{ now()->format('j-F Y h:i a') }} | CASH RECEIPTS JOURNAL |
@@ -85,40 +81,34 @@
     </div>
 
     @foreach ($body as $parent => $section)
-        @php $orsource_row_counter = $account_row_counter = $gpc_row_counter = 0; @endphp
+        @php $orsource_row_counter = $account_row_counter = 0; @endphp
 
-        @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.orsource-body', [
-            'child_key' => 'orsource',
+        @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.orsource-body', [
             'child' => $section,
-            'child_val' => $section['orsource'],
         ])
 
         @if (count($section['accounts']) > 0)
-            @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.accounts-body', [
-                'child_key' => 'accounts',
+            @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.accounts-body', [
                 'child' => $section,
-                'child_val' => $section['accounts'],
             ])
         @endif
 
         @if (!empty($section['gpc']['lots']['sections']))
-            @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.gpc-body', [
-                'child_key' => 'gpc',
+            @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.gpc-body', [
                 'child' => $section,
-                'child_val' => $section['gpc'],
             ])
         @endif
     @endforeach
 
     @if (count($jv_info) > 0)
-        @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.jv-body', [
+        @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.jv-body', [
             'jv_info' => $jv_info,
         ])
 
         @if (!empty($breakdown))
             <div style="page-break-after: always;"></div>
 
-            @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.body.breakdown', [
+            @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.breakdown', [
                 'breakdown' => $breakdown,
                 'jvno' => $header['jvno'],
             ])

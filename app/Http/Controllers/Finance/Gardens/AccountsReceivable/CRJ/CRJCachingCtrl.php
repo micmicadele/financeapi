@@ -33,7 +33,7 @@ class CRJCachingCtrl extends Controller
         $warmedAt      = $this->cache->getWarmedAt($brcode, $startPeriod);
         $remaining     = $isOnCooldown ? $this->cache->getCooldownRemainingMinutes($brcode, $startPeriod) : 0;
         $cachedPrints  = $this->cache->getCachedPrintTypes($brcode, $startPeriod, $endPeriod);
-        $cachedPdfs    = $this->cache->getCachedPdfFiles($brcode, $startPeriod);
+        $cachedPdfs    = $this->cache->getCachedPdfFiles($brcode, $startPeriod, $endPeriod);
 
         return response()->json([
             'brcode'                    => $brcode,

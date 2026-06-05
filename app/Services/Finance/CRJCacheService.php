@@ -247,9 +247,9 @@ class CRJCacheService
         return $found;
     }
 
-    public function getCachedPdfFiles(string $brcode, string $period): array
+    public function getCachedPdfFiles(string $brcode, string $start_period, string $end_period): array
     {
-        $dir = self::PDF_BASE_DIR . '/' . $brcode . '/' . $period;
+        $dir = self::PDF_BASE_DIR . '/' . $brcode . '/' . $start_period . '_' . $end_period;
         if (!Storage::disk(self::PDF_DISK)->exists($dir)) {
             return [];
         }

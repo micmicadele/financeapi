@@ -83,7 +83,7 @@ class CRJPrinting11_09182018 extends Controller
         $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
-                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
+                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
                 $cachedView
             )->setPaper('folio', 'landscape');
             return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
@@ -240,7 +240,7 @@ class CRJPrinting11_09182018 extends Controller
         ];
 
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
             ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo]
         )->setPaper('folio', 'landscape');
 
@@ -1020,7 +1020,6 @@ class CRJPrinting11_09182018 extends Controller
             }
 
             $header++;
-
         }
 
         // Flush last section

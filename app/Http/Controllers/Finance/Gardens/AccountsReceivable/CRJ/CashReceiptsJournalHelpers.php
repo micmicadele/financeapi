@@ -1232,31 +1232,26 @@ class CashReceiptsJournalHelpers extends Controller
         string $start_period,
         string $end_period
     ): float {
-        $sundries = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
-            ->whereIn('headuid', $this->buildCrjHeadSubquery($brcode, $orsrc, $start_period, $end_period, $areaid))
+        // Single query: JOIN crjlot_detail to apply the contractyear filter at the DB level,
+        // replacing the previous pattern that fired one CRJLotDetail query per sundry row.
+        $result = CRJSundries::selectRaw('SUM(debit) - SUM(credit) as disc')
+            ->whereIn('headuid', function ($q) use ($brcode, $orsrc, $start_period, $end_period, $areaid, $contyear) {
+                $q->select('fin_tbl_crjhead.uid')
+                    ->from('fin_tbl_crjhead')
+                    ->join('fin_tbl_crjlot_detail', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
+                    ->where('fin_tbl_crjhead.brcode', $brcode)
+                    ->where('fin_tbl_crjhead.orsource', $orsrc)
+                    ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
+                    ->where('fin_tbl_crjhead.areaid', $areaid)
+                    ->where('fin_tbl_crjlot_detail.contractyear', $contyear)
+                    ->distinct();
+            })
             ->where('acctcode', self::REBATE_ACCT_CODE)
             ->where('orsource', $orsrc)
             ->where('brcode', $brcode)
-            ->get();
+            ->value('disc');
 
-        $disc = 0.0;
-        foreach ($sundries as $entry) {
-            $detail = CRJLotDetail::select('areaid', 'contractyear')
-                ->where('orsource', $entry['orsource'])
-                ->where('ornumber', $entry['ornumber'])
-                ->first();
-
-            if (
-                $detail
-                && trim($detail->areaid) === trim($areaid)
-                && (int) $detail->contractyear === $contyear
-            ) {
-                $disc += (is_null($entry['debit'])  ? 0.0 : round((float) $entry['debit'],  2))
-                    - (is_null($entry['credit']) ? 0.0 : round((float) $entry['credit'], 2));
-            }
-        }
-
-        return $disc;
+        return $result ? round((float) $result, 2) : 0.0;
     }
 
     /**

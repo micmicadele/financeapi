@@ -1,15 +1,7 @@
 @if (count($jv_info) > 0)
 
-    {{-- @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.jv-header', [
-        'header' => $header,
-    ]) --}}
-
-    @php $counter = 1 @endphp
-
     @foreach ($jv_info as $jvno => $jv)
         @if (!empty($jv))
-            @php $jv_row_counter = 1; @endphp
-
             <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; color:#222;">
 
                 <tr>
@@ -27,12 +19,17 @@
 
                 @php
                     $counter = 1;
+                    $jv_row_counter = 0;
                 @endphp
 
                 @foreach ($jv as $val)
-                    @php
-                        $jv_row_counter++;
-                    @endphp
+                    @php $jv_row_counter++; @endphp
+
+                    {{-- Page-cut: fire before this row renders, but never on the TOTAL row --}}
+                    @if ($jv_row_counter > 30 && count($jv_info[$jvno]) !== $counter)
+                        @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.jv-page-cut')
+                        @php $jv_row_counter = 1; @endphp
+                    @endif
 
                     @if (count($jv_info[$jvno]) == $counter)
                         <tr>
@@ -50,12 +47,8 @@
                         <tr style="border-bottom: 1px dotted black">
                             <td width=90 height=8 align="left">{{ $val['acctcode'] }}</td>
                             <td width=230 align="center">{{ $val['acctname'] }}</td>
-                            <td width=100 align="right">
-                                {{ $val['debit'] }}
-                            </td>
-                            <td width=100 align="right">
-                                {{ $val['credit'] }}
-                            </td>
+                            <td width=100 align="right">{{ $val['debit'] }}</td>
+                            <td width=100 align="right">{{ $val['credit'] }}</td>
                         </tr>
                     @endif
 
@@ -63,8 +56,6 @@
                 @endforeach
 
             </table>
-
-            @php $jv_row_counter++ @endphp
         @endif
     @endforeach
 

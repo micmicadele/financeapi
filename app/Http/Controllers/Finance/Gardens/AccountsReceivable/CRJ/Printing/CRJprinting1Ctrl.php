@@ -52,7 +52,7 @@ class CRJPrinting1Ctrl extends Controller
         $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint1', $date1, $date2);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
-                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
+                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
                 $cachedView
             )->setPaper('folio', 'landscape');
             return $pdf->stream('crj_' . $date1 . '.pdf');
@@ -221,8 +221,8 @@ class CRJPrinting1Ctrl extends Controller
             'jvno'              => $jvno,
             'start_period'      => $date1,
             'end_period'        => $date2,
-            'branch_details'    => $branch,
-            'other_branch_name' => $otherBranch,
+            'branch_details'    => $branch['branch_name'],
+            'other_branch_name' => $otherBranch['branch_name'],
             'title'             => 'CASH RECEIPT JOURNAL',
             'print_name'        => 'CASH RECEIPT JOURNAL - ORIGINAL',
             'covered_period'    => 'COVERED PERIOD ' . date('F Y', strtotime($date1)),
@@ -232,7 +232,7 @@ class CRJPrinting1Ctrl extends Controller
         $viewData = ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo, 'breakdown' => []];
 
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
             $viewData
         )->setPaper('folio', 'landscape');
 

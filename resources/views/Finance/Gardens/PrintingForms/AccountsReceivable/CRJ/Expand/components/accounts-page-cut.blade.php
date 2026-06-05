@@ -1,29 +1,22 @@
 </table>
 
-{{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
+<div style="page-break-after: always;"></div>
 
-<div style="page-break-after: always; "></div>
-
-<div style="position:relative; left:0mm; height:7mm; font-size:11px;">
+<div style="position:relative; left:0mm; height:7mm; font-size:11px; margin-top:4mm;">
 
     <table width="100%">
         <tr>
             <td align='left'><b style='font-size:10px;'>BOOK ENTRIES</b></td>
             <td align='right'>
-                <b style='font-size:10px;'>OR SOURCE: {{ $or_brname }} [{{ $or_brcode }} ]</b>
+                <b style='font-size:10px;'>OR SOURCE: {{ $or_brname }} [{{ $or_brcode }}]</b>
             </td>
         </tr>
     </table>
 
-    <table style='font-size:11px; color:#222;'>
-        <tr>
-            <td width=90 align="center" style="border:1px solid black;">ACCOUNT CODE</td>
-            <td width=230 align="center" style="border:1px solid black;">ACCOUNT TITLE</td>
-            <td width=100 align="center" style="border:1px solid black;">DEBIT</td>
-            <td width=100 align="center" style="border:1px solid black;">CREDIT</td>
-        </tr>
+    <table style='font-size:11px; color:#222; width:100%;'>
+        @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.col-accounts')
     </table>
 
 </div>
 
-<table style="font-size:11px; position:relative; height:7mm; left:0mm; ">
+<table style="font-size:11px; position:relative; width:100%; color:#222;">

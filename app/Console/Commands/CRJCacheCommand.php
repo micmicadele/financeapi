@@ -116,9 +116,9 @@ class CRJCacheCommand extends Command
     {
         $ctrl    = app(CashReceiptsJournalCtrl::class);
         $result  = $ctrl->getAllData(new Request([
-            'brcode'     => $brcode,
-            'start_date' => $dateFrom,
-            'end_date'   => $dateTo,
+            'brcode'       => $brcode,
+            'start_period' => $dateFrom,
+            'end_period'   => $dateTo,
         ]));
 
         // getAllData returns a JsonResponse on error conditions

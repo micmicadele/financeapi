@@ -1,25 +1,23 @@
-@if ($child_key == 'orsource' && count($child_val['data']) > 0)
-    @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.orsource-main-header', [
-        'header'    => $header,
+@php $child_val = $child['orsource']; @endphp
+@if (count($child_val['data']) > 0)
+    @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.orsource-main-header', [
+        'header' => $header,
         'or_brcode' => $child['source_code'],
         'or_brname' => $child['source_name'],
     ])
 
-    <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; color:#222;">
+    <table class="data-table" style="font-size:11px; color:#222;">
         @foreach ($child_val['data'] as $val)
             @php
                 $orsource_row_counter += $val['row_count'];
             @endphp
 
             @if ($orsource_row_counter > 32 && $orsource_row_counter != 32)
-                @include(
-                    'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.orsource-page-cut',
-                    [
-                        'header'    => $header,
-                        'or_brcode' => $child['source_code'],
-                        'or_brname' => $child['source_name'],
-                    ]
-                )
+                @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.orsource-page-cut', [
+                    'header' => $header,
+                    'or_brcode' => $child['source_code'],
+                    'or_brname' => $child['source_name'],
+                ])
 
                 @php
                     $orsource_row_counter = $val['row_count'];
@@ -38,24 +36,27 @@
                     <td width=70 align='right'>{{ $line ? $line['principal'] : '' }}</td>
                     <td width=70 align='right'>{{ $line ? $line['interest'] : '' }}</td>
                     <td width=10>&nbsp;</td>
-                    <td width=80>{{ isset($val['sundry_lines'][$i]) && $val['sundry_lines'][$i] ? $val['sundry_lines'][$i]['code'] : '' }}</td>
-                    <td width=70 align='right'>{{ isset($val['sundry_lines'][$i]) && $val['sundry_lines'][$i] ? $val['sundry_lines'][$i]['debit'] : '' }}</td>
-                    <td width=70 align='right'>{{ isset($val['sundry_lines'][$i]) && $val['sundry_lines'][$i] ? $val['sundry_lines'][$i]['credit'] : '' }}</td>
+                    <td width=80>
+                        {{ isset($val['sundry_lines'][$i]) && $val['sundry_lines'][$i] ? $val['sundry_lines'][$i]['code'] : '' }}
+                    </td>
+                    <td width=70 align='right'>
+                        {{ isset($val['sundry_lines'][$i]) && $val['sundry_lines'][$i] ? $val['sundry_lines'][$i]['debit'] : '' }}
+                    </td>
+                    <td width=70 align='right'>
+                        {{ isset($val['sundry_lines'][$i]) && $val['sundry_lines'][$i] ? $val['sundry_lines'][$i]['credit'] : '' }}
+                    </td>
                     @if ($loop->first)
                         <td width=70 align='right' rowspan="{{ $val['row_count'] }}">{{ $val['evat'] }}</td>
                     @endif
                 </tr>
             @endforeach
 
-            @if ($orsource_row_counter > 32)
-                @include(
-                    'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.header.orsource-page-cut',
-                    [
-                        'header'    => $header,
-                        'or_brcode' => $child['source_code'],
-                        'or_brname' => $child['source_name'],
-                    ]
-                )
+            @if ($orsource_row_counter > 26)
+                @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.orsource-page-cut', [
+                    'header' => $header,
+                    'or_brcode' => $child['source_code'],
+                    'or_brname' => $child['source_name'],
+                ])
 
                 @php $orsource_row_counter = 0; @endphp
             @endif
@@ -90,8 +91,6 @@
             </td>
         </tr>
     </table>
-
-    {{-- @include('Finance.components.page-footer', ['footer_details' => (array) $header]) --}}
 
     @if (isset($child['accounts']['data']) && count($child['accounts']['data']) > 0)
         <div style="page-break-after: always; "></div>
