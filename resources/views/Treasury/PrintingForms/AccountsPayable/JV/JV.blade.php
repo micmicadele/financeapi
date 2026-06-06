@@ -82,32 +82,39 @@ $logo = 'pet.png';
                             {{ strtoupper($header->branchName) }}
                         </span>
                         <br>
+                        <span style="font-size:18px;">{{ strtoupper($header->branchLocation) }}</span>
+                        <br>
                         <span style="font-size:10px;">{{ strtoupper($header->branchAddress) }}</span>
                     </td>
                 </tr>
             </table>
         </header>
 
-        <table style="width: 100%; margin-top: 8mm; padding-left:5mm; padding-right:5mm; font-size:14px;">
+        <table style="width: 100%; margin-top: 2mm; padding-left:5mm; padding-right:5mm; font-size:14px;">
             <tr>
-                <td style="width: 18%;">Date Prepared</td>
-                <td style="width: 2%;">:</td>
-                <td style="width: 40%;">{{ $header->jvdate }}</td>
-                <td style="font-size:30px; color:red; letter-spacing:7px; text-align:left;">
+                <td colspan="2"
+                    style=" text-align: left; font-size: 12px; font-weight: bold; padding-left:15px; height:6mm; width:70%;">
+                </td>
+                <td
+                    style="font-size:30px; color:red; letter-spacing:7px; text-align:left; padding-top:0; padding-left:75mm;">
                     {{ $header->cancelledLabel ?: $header->draftLabel }}
                 </td>
+            </tr>
+            <tr>
+                <td style="width: 7%;">Date Prepared</td>
+                <td style="width: 2%;">:</td>
+                <td style="width: 35%;">{{ $header->jvdate }}</td>
             </tr>
             <tr>
                 <td>Book Date</td>
                 <td>:</td>
                 <td>{{ $header->bookdate }}</td>
-                <td>&nbsp;</td>
             </tr>
         </table>
 
         <div style="margin-top: 9mm; padding-left:5mm; padding-right:5mm;">
             <span style="text-decoration:underline; font-size:14px;">PARTICULARS</span>
-            <p style="font-size:14px; margin-top:2mm;">{{ $header->particulars }}</p>
+            <p style="font-size:14px; margin-top:1mm;">{{ $header->particulars }}</p>
         </div>
 
         <table style="width: 94%; margin-left:5mm; margin-right:5mm; margin-top:5mm; font-size:11px;">
