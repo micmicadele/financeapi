@@ -80,8 +80,6 @@
                         </span>
                         <br>
                         <span style="font-size:18px;">{{ strtoupper($header->branchLocation) }}</span>
-                        <br>
-                        <span style="font-size:10px;">{{ strtoupper($header->branchAddress) }}</span>
                     </td>
                 </tr>
             </table>
@@ -118,11 +116,11 @@
             @endforeach
 
             <tr>
-                <td colspan="3" style="text-align:right; letter-spacing:5px; padding-top:5mm; padding-right:5mm;">TOTAL</td>
-                <td style="text-align:right; border-top:2px solid black; padding-top:2mm;">
+                <td colspan="3" style="text-align:right; letter-spacing:5px; padding-top:2mm; padding-right:5mm; font-weight:bold;">TOTAL</td>
+                <td style="text-align:right; border-top:2px solid black; padding-top:2mm; font-weight:bold;">
                     {{ $totalDebit > 0 ? number_format($totalDebit, 2) : '' }}
                 </td>
-                <td style="text-align:right; border-top:2px solid black; padding-top:2mm;">
+                <td style="text-align:right; border-top:2px solid black; padding-top:2mm; font-weight:bold;">
                     {{ $totalCredit > 0 ? number_format($totalCredit, 2) : '' }}
                 </td>
             </tr>

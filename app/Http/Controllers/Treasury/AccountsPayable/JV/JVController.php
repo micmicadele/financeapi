@@ -8,6 +8,8 @@ use App\Http\Controllers\UsersController;
 use App\Models\Finance\JvDvHead;
 use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
+use App\Models\Finance\JVDvAr;
+use App\Models\Finance\JvDvsharing;
 use App\Services\Treasury\AccountsPayable\JV\ReverseJvService;
 use App\Services\Treasury\AccountsPayable\JV\RrfExtractionService;
 use App\Services\Treasury\AccountsPayable\JV\TakeUpExpenseService;
@@ -739,7 +741,7 @@ class JVController extends Controller
         ];
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.JV.JV',
+            'Treasury.PrintingForms.AccountsPayable.JV.jv',
             ['header' => $header, 'body' => $body, 'signatories' => $signatories]
         )->setPaper('a4', 'portrait');
 
@@ -761,8 +763,7 @@ class JVController extends Controller
         $brcode = trim($request->brcode);
         $jvnumber = trim($request->jvnumber);
 
-        $rows = DB::connection('tfinance')
-            ->table('tJvDvAr as ar')
+        $rows = JVDvAr::from('tJvDvAr as ar')
             ->leftJoin('tJvDvHead as jvhead', function ($join) {
                 $join->on('ar.brcode', '=', 'jvhead.brcode')
                     ->on('ar.jvnumber', '=', 'jvhead.jvnumber');
@@ -781,7 +782,6 @@ class JVController extends Controller
                 'jvhead.cancelled',
                 'branch.BrLoc as branchLocation',
                 'branch.BusName as branchName',
-                'branch.BrAddress as branchAddress',
                 'branch.company'
             )
             ->where('ar.jvnumber', $jvnumber)
@@ -827,7 +827,6 @@ class JVController extends Controller
             'jvnumber' => $head->jvnumber,
             'branchName' => $branchName,
             'branchLocation' => $branchLocation,
-            'branchAddress' => $head->branchAddress,
             'company' => $head->company,
             'draftLabel' => '',
             'cancelledLabel' => intval($head->cancelled) === 1 ? 'C A N C E L L E D' : '',
@@ -835,7 +834,7 @@ class JVController extends Controller
         ];
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.JV.JVAR',
+            'Treasury.PrintingForms.AccountsPayable.JV.jvar',
             ['header' => $header, 'body' => $body]
         )->setPaper('a4', 'portrait');
 
@@ -856,8 +855,7 @@ class JVController extends Controller
         $brcode = trim($request->brcode);
         $jvnumber = trim($request->jvnumber);
 
-        $rows = DB::connection('tfinance')
-            ->table('tJvDvBodyDetail as detail')
+        $rows = JvDvBodyDetail::from('tJvDvBodyDetail as detail')
             ->leftJoin('tJvDvHead as jvhead', function ($join) {
                 $join->on('detail.brcode', '=', 'jvhead.brcode')
                     ->on('detail.jvnumber', '=', 'jvhead.jvnumber');
@@ -874,7 +872,6 @@ class JVController extends Controller
                 'jvhead.cancelled',
                 'branch.BrLoc as branchLocation',
                 'branch.BusName as branchName',
-                'branch.BrAddress as branchAddress',
                 'branch.company'
             )
             ->where('detail.jvnumber', $jvnumber)
@@ -905,19 +902,17 @@ class JVController extends Controller
             $balancingRow = $bodyQuery->first();
 
             if (!empty($balancingRow)) {
-                DB::connection('tfinance')
-                    ->table('tJvDvBodyDetail')
-                    ->insert([
-                        'brcode' => $brcode,
-                        'jvnumber' => $jvnumber,
-                        'acctcode' => $balancingRow->acctcode,
-                        'acctname' => $balancingRow->acctname,
-                        'taxpayer' => '',
-                        'tin' => '',
-                        'gross' => 0,
-                        'debit' => round(floatval($balancingRow->debit ?? 0), 2),
-                        'credit' => round(floatval($balancingRow->credit ?? 0), 2),
-                    ]);
+                JvDvBodyDetail::create([
+                    'brcode' => $brcode,
+                    'jvnumber' => $jvnumber,
+                    'acctcode' => $balancingRow->acctcode,
+                    'acctname' => $balancingRow->acctname,
+                    'taxpayer' => '',
+                    'tin' => '',
+                    'gross' => 0,
+                    'debit' => round(floatval($balancingRow->debit ?? 0), 2),
+                    'credit' => round(floatval($balancingRow->credit ?? 0), 2),
+                ]);
 
                 $rows->push((object) [
                     'acctcode' => $balancingRow->acctcode,
@@ -961,7 +956,6 @@ class JVController extends Controller
             'jvnumber' => $head->jvnumber,
             'branchName' => $branchName,
             'branchLocation' => $branchLocation,
-            'branchAddress' => $head->branchAddress,
             'company' => $head->company,
             'draftLabel' => '',
             'cancelledLabel' => intval($head->cancelled) === 1 ? 'C A N C E L L E D' : '',
@@ -969,7 +963,7 @@ class JVController extends Controller
         ];
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.JV.JVDETAIL',
+            'Treasury.PrintingForms.AccountsPayable.JV.jvdetail',
             ['header' => $header, 'body' => $body]
         )->setPaper('a4', 'portrait');
 
@@ -995,14 +989,12 @@ class JVController extends Controller
             $period = strtoupper(date('F Y', strtotime(intval($jvParts[1]) . '/1/' . intval($jvParts[0]))));
         }
 
-        $branch = DB::connection('tfinance')
-            ->table('PIS.dbo.lbBranch')
+        $branch = LBBranch::query()
             ->select('BrLoc as branchLocation', 'BusName as branchName', 'BrAddress as branchAddress')
             ->where('BrCode', $brcode)
             ->first();
 
-        $sharingRowsFlat = DB::connection('tfinance')
-            ->table('tJvDvSharing as sharing')
+        $sharingRowsFlat = JvDvsharing::from('tJvDvSharing as sharing')
             ->leftJoin('PIS.dbo.lbBranch as branch', 'sharing.brcode', '=', 'branch.BrCode')
             ->select(
                 'sharing.brcode',
@@ -1048,8 +1040,7 @@ class JVController extends Controller
             ['length' => 4, 'code' => '1100', 'label' => 'CENTRAL SERVICES (1100 000)'],
         ];
 
-        $accountTotals = DB::connection('tfinance')
-            ->table('tJvDvSharing')
+        $accountTotals = JvDvsharing::from('tJvDvSharing')
             ->select('acctcode', DB::raw('SUM(debit - credit) as amount'))
             ->where('source', $brcode)
             ->where('jvno', $jvnumber)
@@ -1122,7 +1113,7 @@ class JVController extends Controller
         ];
 
         $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.AccountsPayable.JV.JVDVTRANSFER',
+            'Treasury.PrintingForms.AccountsPayable.JV.jvdvtransfer',
             ['header' => $header, 'pages' => $pages]
         )->setPaper('a4', 'portrait');
 

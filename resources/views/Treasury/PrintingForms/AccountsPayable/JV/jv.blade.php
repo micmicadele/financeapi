@@ -146,11 +146,11 @@ $logo = 'pet.png';
             @endforeach
 
             <tr>
-                <td colspan="2" style="text-align:right; letter-spacing:5px; padding-top:4mm;">TOTAL</td>
-                <td style="text-align:right; border-top:2px solid black; padding-top:2mm;">
+                <td colspan="2" style="text-align:right; letter-spacing:5px; padding-top:2mm; padding-right:5mm; font-weight:bold;">TOTAL</td>
+                <td style="text-align:right; border-top:2px solid black; padding-top:2mm; font-weight:bold;">
                     {{ $totalDebit > 0 ? number_format($totalDebit, 2) : '' }}
                 </td>
-                <td style="text-align:right; border-top:2px solid black; padding-top:2mm;">
+                <td style="text-align:right; border-top:2px solid black; padding-top:2mm; font-weight:bold;">
                     {{ $totalCredit > 0 ? number_format($totalCredit, 2) : '' }}
                 </td>
             </tr>
