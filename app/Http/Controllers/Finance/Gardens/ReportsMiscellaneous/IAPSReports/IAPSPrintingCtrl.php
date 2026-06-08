@@ -545,6 +545,8 @@ class IAPSPrintingCtrl extends Controller
     }
     public function printVRB(Request $request)
     {
+
+        set_time_limit(0);
         $n50dr      = 0;
         $n50cr      = 0;
         $n60dr      = 0;
@@ -1139,7 +1141,7 @@ class IAPSPrintingCtrl extends Controller
 
     public function vrbPrint1(Request $request)
     {
-
+        set_time_limit(0);
         $vp_code    = '200 100';
         $data       = [];
         $final_data = [];
