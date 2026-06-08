@@ -4,6 +4,7 @@ namespace App\Models\Finance;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class JvDvsharing extends Model
 {
@@ -19,4 +20,53 @@ class JvDvsharing extends Model
         'credit',
         'uid',
     ];
+
+    public static function transferSummaryBranches(string $sourceBrcode, string $bookdate)
+    {
+        return self::from('tJvDvSharing as sharing')
+            ->leftJoin('PIS.dbo.lbBranch as branch', 'sharing.source', '=', 'branch.BrCode')
+            ->select(
+                DB::raw('RTRIM(sharing.source) as brcode'),
+                DB::raw('RTRIM(branch.BrLoc) as branchLocation')
+            )
+            ->where('sharing.source', '<>', $sourceBrcode)
+            ->whereRaw('LEFT(sharing.jvno, 7) = ?', [$bookdate])
+            ->groupBy('sharing.source', 'branch.BrLoc')
+            ->orderBy('branch.BrLoc')
+            ->get()
+            ->values();
+    }
+
+    public static function transferSummaryAccounts(string $sourceBrcode, string $bookdate)
+    {
+        return self::from('tJvDvSharing as sharing')
+            ->leftJoin('lbCoA as coa', 'coa.acctcode', '=', 'sharing.acctcode')
+            ->select(
+                DB::raw('RTRIM(sharing.acctcode) as acctcode'),
+                DB::raw("RTRIM(COALESCE(MAX(coa.acctname), MAX(sharing.acctname), '')) as acctname")
+            )
+            ->where('sharing.source', '<>', $sourceBrcode)
+            ->whereRaw('LEFT(sharing.jvno, 7) = ?', [$bookdate])
+            ->groupBy('sharing.acctcode')
+            ->orderByRaw('TRY_CAST(LEFT(sharing.acctcode, 4) AS int)')
+            ->orderBy('sharing.acctcode')
+            ->get();
+    }
+
+    public static function transferSummaryAmounts(string $sourceBrcode, string $bookdate)
+    {
+        return self::query()
+            ->select(
+                DB::raw('RTRIM(source) as source'),
+                DB::raw('RTRIM(acctcode) as acctcode'),
+                DB::raw('ROUND(SUM(COALESCE(debit, 0) - COALESCE(credit, 0)), 2) as amount')
+            )
+            ->where('source', '<>', $sourceBrcode)
+            ->whereRaw('LEFT(jvno, 7) = ?', [$bookdate])
+            ->groupBy('source', 'acctcode')
+            ->get()
+            ->keyBy(function ($row) {
+                return trim($row->source ?? '') . '|' . trim($row->acctcode ?? '');
+            });
+    }
 }
