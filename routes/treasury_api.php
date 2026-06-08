@@ -211,7 +211,8 @@ Route::group(
                 Route::post('/take-up-expense', [JVController::class, 'takeUpExpense']);
                 Route::post('/reports/jv-print', [JVController::class, 'printJV']);
                 Route::post('/save', [JVController::class, 'saveJvData']);
-                Route::post('/fetch/{jvnumber}', [JVController::class, 'fetchJvData']);
+                Route::post('/fetch/{brcode}/{jvnumber}', [JVController::class, 'fetchJvData']);
+                Route::put('/update/{brcode}/{jvnumber}', [JVController::class, 'updateJvData']);
 
                 Route::post('/delete', [JVController::class, 'deleteJV']);
                 Route::post('/cancel', [JVController::class, 'cancelJV']);

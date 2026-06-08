@@ -17,6 +17,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\PIS\LBBranch;
@@ -767,6 +768,7 @@ class JVController extends Controller
 
     public function fetchJvData($brcode, $jvnumber)
     {
+
         $jvhead = JvDvHead::from('tJvDvHead as jvhead')
             ->leftJoin(
                 'PIS.dbo.lbBranch as branch',
@@ -789,6 +791,14 @@ class JVController extends Controller
             ], 404);
         }
 
+        // format dvamount to 2 decimal places
+        $jvhead->dvamount = number_format(
+            (float) ($jvhead->dvamount ?? 0),
+            2,
+            '.',
+            ''
+        );
+
         $jvbody = JvDvBody::where('brcode', $brcode)
             ->where('jvnumber', $jvnumber)
             ->get();
@@ -799,11 +809,19 @@ class JVController extends Controller
                 'jvnumber' => $body->jvnumber,
                 'acctcode' => $body->acctcode,
                 'acctname' => $body->acctname,
-                'debit' => $body->debit,
-                'credit' => $body->credit,
+                'debit' => number_format((float) $body->debit, 2, '.', ''),
+                'credit' => number_format((float) $body->credit, 2, '.', ''),
                 'remarks' => $body->remarks,
             ];
         });
+
+        $jvhead->jvdate = $jvhead->jvdate
+            ? Carbon::parse($jvhead->jvdate)->format('m/d/Y')
+            : null;
+
+        $jvhead->bookdate = $jvhead->bookdate
+            ? Carbon::parse($jvhead->bookdate)->format('m/d/Y')
+            : null;
 
         // if the bodydetails need to fetch
         // $jvbodyDetails = JvDvBodyDetail::where('brcode', $brcode)
@@ -820,36 +838,60 @@ class JVController extends Controller
     public function updateJvData(Request $request, $brcode, $jvnumber)
     {
         try {
-            DB::connection('tfinance')->transaction(function () use ($request, $brcode, $jvnumber) {
 
-                $jvhead = JvDvHead::where('brcode', $brcode)
-                    ->where('jvnumber', $jvnumber)
-                    ->first();
+            $jvhead = JvDvHead::where('brcode', $brcode)
+                ->where('jvnumber', $jvnumber)
+                ->first();
 
-                if (!$jvhead) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => "JV# {$jvnumber} not found.",
-                    ], 404);
-                }
-
-                $jvhead->update($request->only([
-                    'jvdate',
-                    'bookdate',
-                    'particulars',
-                    'preparedby',
-                    'approvedby',
-                    'checkedby',
-                ]));
-
-                // Update entry accounts logic here (soon)
-
+            if (!$jvhead) {
                 return response()->json([
-                    'success' => true,
-                    'message' => "JV# {$jvnumber} updated successfully.",
-                ]);
+                    'success' => false,
+                    'message' => "JV# {$jvnumber} not found.",
+                ], 404);
+            }
+
+            DB::connection('tfinance')->transaction(function () use (
+                $request,
+                $jvhead,
+                $brcode,
+                $jvnumber,
+            ) {
+
+                JvDvHead::where('brcode', $brcode)
+                    ->where('jvnumber', $jvnumber)
+                    ->update([
+                        'jvdate'      => $request->jvdate,
+                        'bookdate'    => $request->bookdate,
+                        'particulars' => $request->particulars,
+                        'preparedby'  => $request->preparedby,
+                        'approvedby'  => $request->approvedby,
+                        'checkedby'   => $request->checkedby,
+                    ]);
+
+                if ($request->has('entryAccounts')) {
+
+                    JvDvBody::where('brcode', $brcode)
+                        ->where('jvnumber', $jvnumber)
+                        ->delete();
+
+                    foreach ($request->entryAccounts as $entry) {
+
+                        JvDvBody::create([
+                            'brcode'    => $brcode,
+                            'jvnumber'  => $jvnumber,
+                            'acctcode'  => $entry['acctcode'],
+                            'acctname'  => $entry['acctname'],
+                            'debit'     => $entry['debit'] ?? 0,
+                            'credit'    => $entry['credit'] ?? 0,
+                            'remarks'   => $entry['remarks'] ?? null,
+                        ]);
+                    }
+                }
             });
+
+            return $this->fetchJvData($brcode, $jvnumber);
         } catch (\Exception $e) {
+
             return response()->json([
                 'success' => false,
                 'message' => "Failed to update JV# {$jvnumber}.",

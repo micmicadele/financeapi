@@ -206,7 +206,7 @@ class JVHelperCtrl extends Controller
         DB::connection('tfinance')->beginTransaction();
 
         try {
-            // Check if book entries are already posted (from legacy)
+            // Check if book entries are already posted (based from legacy)
             $postedEntry = tFin_GlTrans::where('brcode', $brcode)
                 ->where('cutoffdate', $cutoffdate)
                 ->where('posted', 1)
