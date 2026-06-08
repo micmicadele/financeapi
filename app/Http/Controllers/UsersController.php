@@ -135,7 +135,7 @@ class UsersController extends Controller
     public function getAccountantAccess(string $EmpID, string $company)
     {
         $company_name = (array) [
-            'EG'   => 'EGMPC',
+            'EG' => 'EGMPC',
             'CREMATORY' => 'CREMATORY',
             'CHAPELS' => 'MORTUARY',
             'PLMI' => 'KIA',
@@ -159,7 +159,7 @@ class UsersController extends Controller
     public function getBranchAccess(string $company)
     {
         $company_name = (array) [
-            'EG'   => 'EGMPC',
+            'EG' => 'EGMPC',
             'CREMATORY' => 'CREMATORY',
             'CHAPELS' => 'MORTUARY',
             'PLMI' => 'KIA',
