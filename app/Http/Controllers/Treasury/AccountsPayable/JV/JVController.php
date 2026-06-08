@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\JV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\UsersController;
 use App\Models\Finance\JvDvHead;
 use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
@@ -11,40 +13,59 @@ use App\Services\Treasury\AccountsPayable\JV\RrfExtractionService;
 use App\Services\Treasury\AccountsPayable\JV\TakeUpExpenseService;
 use App\Services\Treasury\AccountsPayable\JV\TakeUpSharingService;
 use App\Services\Treasury\AccountsPayable\JV\TransferExpenseService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 use Illuminate\Support\Facades\DB;
 use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
 
 
 class JVController extends Controller
 {
+    private $jvHelper;
+    private $dateHelper;
+    private $auth;
+    private $dateToday;
+
     public function __construct(
         private RrfExtractionService $rrfExtractionService,
         private ReverseJvService $reverseJvService,
         private TransferExpenseService $transferExpenseService,
         private TakeUpSharingService $takeUpSharingService,
-        private TakeUpExpenseService $takeUpExpenseService
-    ) {}
-    // private $dateToday;
-    // private $dateHelper;
-    // private $jvHelper;
-    // private $auth;
+        private TakeUpExpenseService $takeUpExpenseService,
+        JVHelperCtrl $jvHelper
+    ) {
+        $this->dateToday = date('Y-m-d');
+        $this->dateHelper = new DateHelperCtrl();
+        $this->jvHelper = $jvHelper;
+        $this->auth = new UsersController();
+    }
 
-    // public function __construct()
-    // {
-    //     $this->dateToday = date('Y-m-d');
-    //     $this->dateHelper = new DateHelperCtrl();
-    //     // $this->jvHelper = new DVHelperCtrl();
-    //     $this->auth = new UsersController();
-    // }
-
-    public function getAllJV()
+    public function getAllJV(Request $request)
     {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'empid' => 'required',
+            ],
+            [
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
 
-        $allJvData = JvDvHead::from('tJvDvHead as jvhead')
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()], 422);
+        }
+
+        $branchAccess = $this->auth->getBranches($request->empid)->getData();
+        $branchCodes = array_map(function ($item) {
+            return $item->branch_code;
+        }, $branchAccess);
+
+        $query = JvDvHead::from('tJvDvHead as jvhead')
             ->leftJoin('PIS.dbo.lbBranch as branch', 'jvhead.brcode', '=', 'branch.BrCode')
             ->select(
                 'jvhead.jvnumber',
@@ -54,17 +75,42 @@ class JVController extends Controller
                 'jvhead.posted',
                 'jvhead.cancelled',
                 'branch.BrLoc as branchLocation'
-            )
+            );
+
+        if (isset($request->brcode) && trim($request->brcode) != '') {
+            $query->where('jvhead.brcode', '=', $request->brcode);
+        } elseif (!empty($branchCodes)) {
+            $query->whereIn('jvhead.brcode', $branchCodes);
+        }
+
+        if (!empty($request->fromDate) && !empty($request->toDate)) {
+            $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
+            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+
+            $query->whereBetween(DB::raw('CAST(jvhead.jvdate AS DATE)'), [$fromDate, $toDate]);
+        } elseif (!empty($request->fromDate)) {
+            $fromDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->fromDate)));
+
+            $query->whereDate('jvhead.jvdate', '=', $fromDate);
+        } elseif (!empty($request->toDate)) {
+            $toDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat($request->toDate)));
+
+            $query->whereDate('jvhead.jvdate', '=', $toDate);
+        } else {
+            $fromDate = date('Y-m-01');
+
+            $query->whereDate('jvhead.jvdate', '=', $fromDate);
+        }
+
+        $allJvData = $query->orderBy('jvhead.jvnumber', 'desc')
+            ->orderBy('branch.BrLoc', 'asc')
             ->get();
 
         if ($allJvData->isEmpty()) {
-            return response()->json([
-                'message' => 'No JVs found',
-                'data' => [],
-            ]);
+            return response()->json([]);
         }
 
-        return response()->json($allJvData);
+        return response()->json($allJvData, 200);
     }
 
 
@@ -593,6 +639,107 @@ class JVController extends Controller
             ], 500);
         }
     }
+
+    public function printJV(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'jvnumber' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $brcode = trim($request->brcode);
+        $jvnumber = trim($request->jvnumber);
+
+        $head = JvDvHead::from('tJvDvHead as jvhead')
+            ->leftJoin('PIS.dbo.lbBranch as branch', 'jvhead.brcode', '=', 'branch.BrCode')
+            ->select(
+                'jvhead.*',
+                'branch.BrLoc as branchLocation',
+                'branch.BusName as branchName',
+                'branch.BrAddress as branchAddress',
+                'branch.company'
+            )
+            ->where('jvhead.jvnumber', $jvnumber)
+            ->where('jvhead.brcode', $brcode)
+            ->first();
+
+        if (empty($head)) {
+            return response()->json(['message' => 'JV not found.'], 404);
+        }
+
+        $body = JvDvBody::select(
+            'acctcode',
+            'acctname',
+            DB::raw('SUM(debit) as debit'),
+            DB::raw('SUM(credit) as credit'),
+            DB::raw('MIN(uniqueid) as uniqueid')
+        )
+            ->where('jvnumber', $jvnumber)
+            ->where('brcode', $brcode)
+            ->groupBy('acctcode', 'acctname')
+            ->orderBy('uniqueid')
+            ->get()
+            ->toArray();
+
+        if (count($body) == 0) {
+            return response()->json(['message' => 'No Data Found'], 400);
+        }
+
+        $references = collect([
+            trim($head->dvnumber ?? '') !== '' ? 'DV#' . trim($head->dvnumber) : '',
+            trim($head->checkno ?? '') !== '' ? 'CHECK#' . trim($head->checkno) : '',
+            trim($head->rrfnumber ?? '') !== '' ? 'RRF#' . trim($head->rrfnumber) : '',
+        ])->filter()->implode(' ');
+
+        $particulars = trim($head->particulars ?? '');
+
+        if ($references !== '') {
+            $particulars .= ' (REFERENCE: ' . $references . ')';
+        }
+
+        $branchName = $head->branchName ?: $head->branchLocation;
+        $branchNameParts = explode('-', $branchName);
+
+        if (isset($branchNameParts[1])) {
+            $branchName = trim($branchNameParts[0] ?? '');
+        }
+
+        $header = (object) [
+            'jvnumber' => $head->jvnumber,
+            'bookdate' => $head->bookdate ? date('d-M-Y', strtotime($head->bookdate)) : '',
+            'jvdate' => $head->jvdate ? date('d-M-Y', strtotime($head->jvdate)) : '',
+            'particulars' => $particulars,
+            'branchName' => $branchName,
+            'branchLocation' => $head->branchLocation,
+            'branchAddress' => $head->branchAddress,
+            'company' => $head->company,
+            'draftLabel' => intval($head->posted) === 0 ? 'D R A F T' : '',
+            'cancelledLabel' => intval($head->cancelled) === 1 ? 'C A N C E L L E D' : '',
+            'dateprinted' => date('M d, Y h:i A'),
+        ];
+
+        if ($header->cancelledLabel !== '') {
+            $header->draftLabel = '';
+        }
+
+        $signatories = (object) [
+            'preparedby' => trim(strtoupper($head->preparedby ?? '')),
+            'checkedby' => trim(strtoupper($head->checkedby ?? '')),
+            'approvedby' => trim(strtoupper($head->approvedby ?? '')),
+        ];
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.JV.JV',
+            ['header' => $header, 'body' => $body, 'signatories' => $signatories]
+        )->setPaper('letter', 'portrait');
+
+        return $pdf->stream('jv_' . $brcode . '_' . $jvnumber . '.pdf');
+    }
+
     // Detailed entry, save in JvDvAr
     public function saveJvBodyDetail($entryData, $account, $brcode)
     {
@@ -608,64 +755,6 @@ class JVController extends Controller
         return JvDvBodyDetail::create($detailData);
     }
 
-    public function fetchJvData(Request $request)
-    {
-        $jvnumber = $request->input('jvnumber');
-
-        $validator = Validator::make([
-            'jvnumber' => $jvnumber,
-        ], [
-            'jvnumber' => 'required|string',
-        ], [
-            'jvnumber.required' => 'JV Number is required.',
-        ]);
-
-        if ($validator->fails()) {
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed.',
-                'errors' => $validator->errors(),
-                'debug' => [
-                    'received_payload' => $request->all(),
-                ]
-            ], 422);
-        }
-
-        $jvHead = JvDvHead::from('tJvDvHead as jvhead')
-            ->leftJoin(
-                'PIS.dbo.lbBranch as branch',
-                'jvhead.brcode',
-                '=',
-                'branch.BrCode'
-            )
-            ->where('jvhead.jvnumber', $jvnumber)
-            ->select(
-                'jvhead.*',
-                'branch.BrLoc as branchLocation'
-            )
-            ->first();
-
-        if (empty($jvHead)) {
-
-            return response()->json([
-                'success' => false,
-                'message' => "No JV data found for JV Number: {$jvnumber}.",
-            ], 404);
-        }
-
-        $jvBody = JvDvBody::where('jvnumber', $jvnumber)
-            ->get();
-
-        $jvBodyDetail = JvDvBodyDetail::where('jvnumber', $jvnumber)
-            ->get();
-
-        return response()->json([
-            'head' => $jvHead,
-            'body' => $jvBody,
-            'bodyDetail' => $jvBodyDetail,
-        ]);
-    }
 
     public function fetchJvAccount($jvNumber, $brcode)
     {
@@ -676,43 +765,232 @@ class JVController extends Controller
         return response()->json($entryAccounts);
     }
 
-    public function cancelJV(Request $request)
+    public function fetchJvData($brcode, $jvnumber)
     {
-        $brcode = $request->brcode;
-        $jvnumber = $request->jvnumber;
-
-        $cutoffdate = date('Y-m-d');
-        $cancelon = now();
-        $rem = 'Cancelled';
-
-        $posted = TFINGLTrans::where('brcode', $brcode)
-            ->where('cutoffdate', $cutoffdate)
-            ->where('posted', 1)
+        $jvhead = JvDvHead::from('tJvDvHead as jvhead')
+            ->leftJoin(
+                'PIS.dbo.lbBranch as branch',
+                'jvhead.brcode',
+                '=',
+                'branch.BrCode'
+            )
+            ->where('jvhead.brcode', $brcode)
+            ->where('jvhead.jvnumber', $jvnumber)
+            ->select(
+                'jvhead.*',
+                'branch.BrLoc as branchLocation'
+            )
             ->first();
 
-        if ($posted) {
+        if (!$jvhead) {
             return response()->json([
-                'message' => 'Book entries already posted!'
+                'success' => false,
+                'message' => "JV# {$jvnumber} not found.",
+            ], 404);
+        }
+
+        $jvbody = JvDvBody::where('brcode', $brcode)
+            ->where('jvnumber', $jvnumber)
+            ->get();
+
+        $entryAccounts = $jvbody->map(function ($body) {
+            return [
+                'brcode' => $body->brcode,
+                'jvnumber' => $body->jvnumber,
+                'acctcode' => $body->acctcode,
+                'acctname' => $body->acctname,
+                'debit' => $body->debit,
+                'credit' => $body->credit,
+                'remarks' => $body->remarks,
+            ];
+        });
+
+        // if the bodydetails need to fetch
+        // $jvbodyDetails = JvDvBodyDetail::where('brcode', $brcode)
+        //     ->where('jvnumber', $jvnumber)
+        //     ->get();
+
+        return response()->json([
+            'success' => true,
+            'head' => $jvhead,
+            'entryAccounts' => $entryAccounts,
+        ]);
+    }
+
+    public function updateJvData(Request $request, $brcode, $jvnumber)
+    {
+        try {
+            DB::connection('tfinance')->transaction(function () use ($request, $brcode, $jvnumber) {
+
+                $jvhead = JvDvHead::where('brcode', $brcode)
+                    ->where('jvnumber', $jvnumber)
+                    ->first();
+
+                if (!$jvhead) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "JV# {$jvnumber} not found.",
+                    ], 404);
+                }
+
+                $jvhead->update($request->only([
+                    'jvdate',
+                    'bookdate',
+                    'particulars',
+                    'preparedby',
+                    'approvedby',
+                    'checkedby',
+                ]));
+
+                // Update entry accounts logic here (soon)
+
+                return response()->json([
+                    'success' => true,
+                    'message' => "JV# {$jvnumber} updated successfully.",
+                ]);
+            });
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => "Failed to update JV# {$jvnumber}.",
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+
+    public function postJV(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+        ], [
+            'brcode.required' => 'Branch code is required.',
+            'brcode.string' => 'Branch code must be a valid string.',
+            'jvnumber.required' => 'JV number is required.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please fill in all required fields.',
+                'errors' => $validator->errors(),
             ], 422);
         }
 
-        $updated = JvDvHead::where('brcode', $brcode)
-            ->where('jvnumber', $jvnumber)
-            ->update([
-                'cancelled' => 1,
-                'posted' => 0,
-                'canceldate' => $cancelon,
-                'remarks' => $rem,
-            ]);
+        $result = $this->jvHelper->processPosting(
+            $request->brcode,
+            $request->jvnumber,
+        );
 
-        if (!$updated) {
+        return response()->json(
+            $result,
+            $result['success'] ? 200 : 500
+        );
+    }
+
+
+    public function unpostJV(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+            'cutoffdate' => 'required|date',
+        ], [
+            'brcode.required' => 'Branch code is required.',
+            'brcode.string' => 'Branch code must be a valid string.',
+            'jvnumber.required' => 'JV number is required.',
+
+            'cutoffdate.required' => 'Cutoff date is required.',
+            'cutoffdate.date' => 'Cutoff date must be a valid date.',
+        ]);
+
+        if ($validator->fails()) {
             return response()->json([
-                'message' => 'An unknown error occurred!'
-            ], 500);
+                'success' => false,
+                'message' => 'Please fill in all required fields.',
+                'errors' => $validator->errors(),
+            ], 422);
         }
 
-        return response()->json([
-            'message' => "JV#{$jvnumber} has been cancelled!"
+        $result = $this->jvHelper->processUnposting(
+            $request->brcode,
+            $request->jvnumber,
+            $request->cutoffdate,
+        );
+
+        return response()->json(
+            $result,
+            $result['success'] ? 200 : 400
+        );
+    }
+
+
+    public function cancelJV(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+            'cutoffdate' => 'required|date',
+        ], [
+            'brcode.required' => 'Branch code is required.',
+            'brcode.string' => 'Branch code must be a valid string.',
+            'jvnumber.required' => 'JV number is required.',
+            'cutoffdate.required' => 'Cutoff date is required.',
+            'cutoffdate.date' => 'Cutoff date must be a valid date.',
         ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please fill in all required fields.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $result = $this->jvHelper->processCancellation(
+            $request->brcode,
+            $request->jvnumber,
+            $request->cutoffdate,
+        );
+
+        return response()->json(
+            $result,
+            $result['success'] ? 200 : 400
+        );
+    }
+
+    public function deleteJV(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+            'cutoffdate' => 'required|date',
+        ], [
+            'brcode.required' => 'Branch code is required.',
+            'brcode.string' => 'Branch code must be a valid string.',
+            'jvnumber.required' => 'JV number is required.',
+            'cutoffdate.required' => 'Cutoff date is required.',
+            'cutoffdate.date' => 'Cutoff date must be a valid date.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please fill in all required fields.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $result = $this->jvHelper->processDeletion(
+            $request->brcode,
+            $request->jvnumber,
+            $request->cutoffdate
+        );
+
+        return response()->json(
+            $result,
+            $result['success'] ? 200 : 400
+        );
     }
 }
