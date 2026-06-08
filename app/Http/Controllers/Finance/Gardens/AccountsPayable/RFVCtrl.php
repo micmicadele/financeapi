@@ -20,9 +20,6 @@ use Illuminate\Support\Facades\DB;
 class RFVCtrl extends Controller
 {
     private LibrariesCtrl $libraries;
-    public function getBranch()
-    {
-    }
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
