@@ -209,6 +209,7 @@ Route::group(
                 Route::post('/transfer-expense', [JVController::class, 'transferExpense']);
                 Route::post('/take-up-sharing', [JVController::class, 'takeUpSharing']);
                 Route::post('/take-up-expense', [JVController::class, 'takeUpExpense']);
+                Route::post('/reports/jv-print', [JVController::class, 'printJV']);
                 Route::post('/save', [JVController::class, 'saveJvData']);
                 Route::post('/fetch/{jvnumber}', [JVController::class, 'fetchJvData']);
 
