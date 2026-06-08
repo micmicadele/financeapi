@@ -1119,6 +1119,147 @@ class JVController extends Controller
 
         return $pdf->stream('jvdvtransfer_' . $brcode . '_' . $jvnumber . '.pdf');
     }
+
+    public function printJvDvTransferSummary(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'jvnumber' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $brcode = trim($request->brcode);
+        $jvnumber = trim($request->jvnumber);
+
+        if ($brcode !== '011') {
+            return response()->json(['message' => 'JV transfer summary is only available for branch 011.'], 404);
+        }
+
+        $head = JvDvHead::query()
+            ->where('jvnumber', $jvnumber)
+            ->where('brcode', $brcode)
+            ->first();
+
+        if (empty($head)) {
+            return response()->json(['message' => 'JV not found for transfer summary.'], 404);
+        }
+
+        $bookdate = substr($jvnumber, 0, 7);
+        $jvParts = explode('-', $jvnumber);
+        $period = '';
+
+        if (count($jvParts) >= 2) {
+            $period = strtoupper(date('F Y', strtotime(intval($jvParts[1]) . '/1/' . intval($jvParts[0]))));
+        }
+
+        $branch = LBBranch::query()
+            ->select('BrLoc as branchLocation', 'BusName as branchName', 'BrAddress as branchAddress')
+            ->where('BrCode', $brcode)
+            ->first();
+
+        $branches = JvDvsharing::transferSummaryBranches($brcode, $bookdate);
+
+        if ($branches->isEmpty()) {
+            return response()->json(['message' => 'No JV transfer summary branch data found.'], 404);
+        }
+
+        $accountRows = JvDvsharing::transferSummaryAccounts($brcode, $bookdate);
+
+        if ($accountRows->isEmpty()) {
+            return response()->json(['message' => 'No JV transfer summary account data found.'], 404);
+        }
+
+        $amounts = JvDvsharing::transferSummaryAmounts($brcode, $bookdate);
+
+        $departmentLabels = [
+            '901' => 'FINANCE DEPARTMENT',
+            '902' => 'MARKETING DEPARTMENT',
+            '903' => 'ADMINISTRATION DEPARTMENT',
+            '904' => 'HUMAN RESOURCE / PERSONNEL DEPARTMENT',
+            '905' => 'MANAGEMENT INFORMATION SYSTEM DEPARTMENT',
+            '906' => 'OFFICE OF THE PRESIDENT',
+            '1000' => 'EXECUTIVE EXPENSES',
+            '1100' => 'CENTRAL SERVICES',
+        ];
+
+        $sectionsByCode = [];
+        $grandTotals = [];
+
+        foreach ($branches as $summaryBranch) {
+            $grandTotals[trim($summaryBranch->brcode ?? '')] = 0;
+        }
+
+        foreach ($accountRows as $account) {
+            $acctcode = trim($account->acctcode ?? '');
+            $departmentCode = explode(' ', $acctcode)[0] ?? '';
+
+            if (!isset($departmentLabels[$departmentCode])) {
+                continue;
+            }
+
+            if (!isset($sectionsByCode[$departmentCode])) {
+                $sectionsByCode[$departmentCode] = [
+                    'code' => $departmentCode,
+                    'label' => $departmentLabels[$departmentCode],
+                    'rows' => [],
+                    'totals' => array_fill_keys(array_keys($grandTotals), 0),
+                    'total' => 0,
+                ];
+            }
+
+            $rowAmounts = [];
+            $rowTotal = 0;
+
+            foreach ($branches as $summaryBranch) {
+                $branchCode = trim($summaryBranch->brcode ?? '');
+                $amount = round(floatval($amounts->get($branchCode . '|' . $acctcode)->amount ?? 0), 2);
+
+                $rowAmounts[$branchCode] = $amount;
+                $rowTotal += $amount;
+                $sectionsByCode[$departmentCode]['totals'][$branchCode] += $amount;
+                $sectionsByCode[$departmentCode]['total'] += $amount;
+                $grandTotals[$branchCode] += $amount;
+            }
+
+            $sectionsByCode[$departmentCode]['rows'][] = [
+                'acctname' => strtoupper(trim($account->acctname ?? '')),
+                'amounts' => $rowAmounts,
+                'total' => $rowTotal,
+            ];
+        }
+
+        $sections = array_values(array_filter($sectionsByCode, function ($section) {
+            return count($section['rows']) > 0;
+        }));
+
+        if (count($sections) === 0) {
+            return response()->json(['message' => 'No JV transfer summary data found.'], 404);
+        }
+
+        $header = (object) [
+            'branchName' => strtoupper(trim($branch->branchName ?? 'ETERNAL GARDENS MEMORIAL PARK CORPORATION')),
+            'branchLocation' => strtoupper(trim($branch->branchLocation ?? '')),
+            'branchAddress' => strtoupper(trim($branch->branchAddress ?? '')),
+            'period' => $period,
+            'dateprinted' => date('F j, Y'),
+        ];
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.JV.jvdvtransfersummary',
+            [
+                'header' => $header,
+                'branches' => $branches,
+                'sections' => $sections,
+                'grandTotals' => $grandTotals,
+                'grandTotal' => array_sum($grandTotals),
+            ]
+        )->setPaper('a4', 'portrait');
+
+        return $pdf->stream('jvdvtransfersummary_' . $brcode . '_' . $jvnumber . '.pdf');
+    }
     // Detailed entry, save in JvDvAr
     public function saveJvBodyDetail($entryData, $account, $brcode)
     {
