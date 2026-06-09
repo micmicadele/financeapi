@@ -7,8 +7,7 @@
             <div style="font-style: italic;">{{ $header['period_covered'] ?? ($header['covered_period'] ?? '') }}</div>
         </td>
     </table>
-
-    <div style="position:absolute; width:100%; height:7mm; left:0mm; top:10mm;">
+    <div style="position:relative; width:100%; height:7mm; left:0mm; top:24mm;">
         <table width="100%">
             <tr>
                 <td align='left'><b style='font-size:12px;'>
@@ -27,10 +26,8 @@
                 </td>
             </tr>
         </table>
-
         <table style='width:100%; font-size:9px; color:#222;'>
             @include('Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.shared.col-gpc')
         </table>
     </div>
-
 </header>

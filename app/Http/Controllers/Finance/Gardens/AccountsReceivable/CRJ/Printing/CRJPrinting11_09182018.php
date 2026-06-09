@@ -14,6 +14,7 @@ use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 
 class CRJPrinting11_09182018 extends Controller
 {
@@ -28,10 +29,19 @@ class CRJPrinting11_09182018 extends Controller
     // Entry point – POST (params from request body, not URL)
     // ──────────────────────────────────────────────────────────────────────────
 
-    public function CRJPrinting11_09182018(Request $request)
+    public function CRJPrinting11_09182018(Request $request): Response
+    // public function CRJPrinting11_09182018($company_code, $brcode, $start_period, $end_period, $user_id): Response
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
+
+        // $request = new Request([
+        //     'company_code' => $company_code,
+        //     'brcode'       => $brcode,
+        //     'start_period' => $start_period,
+        //     'end_period'   => $end_period,
+        //     'user_id'      => $user_id,
+        // ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',

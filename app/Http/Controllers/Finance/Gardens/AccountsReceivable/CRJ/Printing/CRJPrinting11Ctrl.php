@@ -14,6 +14,7 @@ use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 
 class CRJPrinting11Ctrl extends Controller
 {
@@ -25,19 +26,19 @@ class CRJPrinting11Ctrl extends Controller
     }
 
     // Entry point – POST (params moved from URL to request body)
-    // public function CRJPrinting11(Request $request)
-    public function CRJPrinting11($company_code, $brcode, $start_period, $end_period, $user_id)
+    public function CRJPrinting11(Request $request): Response
+    // public function CRJPrinting11($company_code, $brcode, $start_period, $end_period, $user_id): Response
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
 
-        $request = new Request([
-            'company_code' => $company_code,
-            'brcode'       => $brcode,
-            'start_period' => $start_period,
-            'end_period'   => $end_period,
-            'user_id'      => $user_id,
-        ]);
+        // $request = new Request([
+        //     'company_code' => $company_code,
+        //     'brcode'       => $brcode,
+        //     'start_period' => $start_period,
+        //     'end_period'   => $end_period,
+        //     'user_id'      => $user_id,
+        // ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',
@@ -65,10 +66,10 @@ class CRJPrinting11Ctrl extends Controller
         }
 
         // Layer 3 — serve cached PDF directly (no DB calls)
-        // $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11', $date1, $date2);
-        // if ($cachedPdfPath !== null) {
-        //     return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
-        // }
+        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11', $date1, $date2);
+        if ($cachedPdfPath !== null) {
+            return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
+        }
 
         // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
         $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint11', $date1, $date2);
