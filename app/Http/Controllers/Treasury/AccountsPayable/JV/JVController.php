@@ -144,6 +144,8 @@ class JVController extends Controller
         return response()->json($jvData);
     }
 
+
+
     public function saveJvData(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -214,6 +216,12 @@ class JVController extends Controller
                 'message' => 'JV already exist.'
             ], 409);
         }
+
+        $this->jvHelper->validateBookNotPosted(
+            $request->company,
+            $brcode,
+            $request->bookdate
+        );
 
         DB::connection('tfinance')->beginTransaction();
 
