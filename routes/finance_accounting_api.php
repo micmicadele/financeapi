@@ -219,21 +219,36 @@ Route::group(
 
     // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
     Route::post('extract/PCV', [IAPSExtractionCtrl::class, 'extractPcvReport']);
+
     Route::post('extract/RFRB', [IAPSExtractionCtrl::class, 'extractRrfReport']);
     Route::post('extract/RFVSum', [IAPSExtractionCtrl::class, 'extractRFV']);
     Route::post('extract/RFVCRB', [IAPSExtractionCtrl::class, 'extractRfvCd']);
+
     Route::post('extract/VRB', [IAPSExtractionCtrl::class, 'extractVRB']);
     Route::post('extract/VRB1', [IAPSExtractionCtrl::class, 'extractVrb1']);
-    Route::post('extract/CRB', [IAPSExtractionCtrl::class, 'extractCDR']);
+
     Route::post('extract/JVRB', [IAPSExtractionCtrl::class, 'extractJVRB']);
+    Route::post('extract/JVRB1', [IAPSExtractionCtrl::class, 'extjvrb1']);
+
+    Route::post('extract/CRB', [IAPSExtractionCtrl::class, 'extractCDR']);
+    Route::post('extract/CRB2', [IAPSExtractionCtrl::class, 'extractcrb2']);
+    Route::post('extract/CRB3', [IAPSExtractionCtrl::class, 'extractcrb3']);
+    Route::post('extract/CRB4', [IAPSExtractionCtrl::class, 'extractCrb4']);
+
     Route::post('extract/SCD', [IAPSExtractionCtrl::class, 'extractSCD']);
+
     Route::post('extract/OC', [IAPSExtractionCtrl::class, 'extractCRB5']);
+
+    Route::post('extract/CFR', [IAPSExtractionCtrl::class, 'extractCFR']);
+
     Route::post('extract/SA', [IAPSExtractionCtrl::class, 'extractScAdvances']);
+    Route::post('extract/advances1', [IAPSExtractionCtrl::class, 'extractAdvances1']);
+    Route::post('extract/advances2', [IAPSExtractionCtrl::class, 'extractAdvances2']);
+
     Route::post('extract/DCR', [IAPSExtractionCtrl::class, 'extractDcr']);
     Route::post('extract/JVM', [IAPSExtractionCtrl::class, 'extractJvm']);
     Route::post('extract/DVM', [IAPSExtractionCtrl::class, 'extractDvm']);
     Route::post('extract/DRSI', [IAPSExtractionCtrl::class, 'extractDrSi']);
-    Route::post('extract/CFR', [IAPSExtractionCtrl::class, 'extractCFR']);
     Route::post('extract/DMCM', [IAPSMiscExtractionCtrl::class, 'debitcreditMemoExtract']);
     Route::post('extract/ITP', [IAPSMiscExtractionCtrl::class, 'inputTaxProoflistExtract']);
 
