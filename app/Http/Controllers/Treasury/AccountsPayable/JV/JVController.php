@@ -28,6 +28,17 @@ use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
 
 class JVController extends Controller
 {
+    private const TRANSFER_DEPARTMENTS = [
+        ['length' => 3, 'code' => '901', 'label' => 'FINANCE DEPARTMENT', 'account' => '901 100'],
+        ['length' => 3, 'code' => '902', 'label' => 'MARKETING DEPARTMENT', 'account' => '902 100'],
+        ['length' => 3, 'code' => '903', 'label' => 'ADMINISTRATION DEPARTMENT', 'account' => '903 100'],
+        ['length' => 3, 'code' => '904', 'label' => 'HUMAN RESOURCE / PERSONNEL DEPARTMENT', 'account' => '904 100'],
+        ['length' => 3, 'code' => '905', 'label' => 'MANAGEMENT INFORMATION SYSTEM DEPARTMENT', 'account' => '905 100'],
+        ['length' => 3, 'code' => '906', 'label' => 'OFFICE OF THE PRESIDENT', 'account' => '906 100'],
+        ['length' => 4, 'code' => '1000', 'label' => 'EXECUTIVE EXPENSES', 'account' => '1000 000'],
+        ['length' => 4, 'code' => '1100', 'label' => 'CENTRAL SERVICES', 'account' => '1100 000'],
+    ];
+
     private $jvHelper;
     private $dateHelper;
     private $auth;
@@ -1030,17 +1041,6 @@ class JVController extends Controller
             })
             ->values();
 
-        $departments = [
-            ['length' => 3, 'code' => '901', 'label' => 'FINANCE DEPARTMENT (901 100)'],
-            ['length' => 3, 'code' => '902', 'label' => 'MARKETING DEPARTMENT (902 100)'],
-            ['length' => 3, 'code' => '903', 'label' => 'ADMINISTRATION DEPARTMENT (903 100)'],
-            ['length' => 3, 'code' => '904', 'label' => 'HUMAN RESOURCE / PERSONNEL DEPARTMENT (904 100)'],
-            ['length' => 3, 'code' => '905', 'label' => 'MANAGEMENT INFORMATION SYSTEM DEPARTMENT (905 100)'],
-            ['length' => 3, 'code' => '906', 'label' => 'OFFICE OF THE PRESIDENT (906 100)'],
-            ['length' => 4, 'code' => '1000', 'label' => 'EXECUTIVE EXPENSES (1000 000)'],
-            ['length' => 4, 'code' => '1100', 'label' => 'CENTRAL SERVICES (1100 000)'],
-        ];
-
         $accountTotals = JvDvsharing::from('tJvDvSharing')
             ->select('acctcode', DB::raw('SUM(debit - credit) as amount'))
             ->where('source', $brcode)
@@ -1061,7 +1061,7 @@ class JVController extends Controller
             $branchShareTotal = 0;
             $branchGrandTotal = 0;
 
-            foreach ($departments as $department) {
+            foreach (self::TRANSFER_DEPARTMENTS as $department) {
                 $sectionRows = [];
                 $sectionShareTotal = 0;
                 $sectionGrandTotal = 0;
@@ -1089,7 +1089,7 @@ class JVController extends Controller
 
                 if (count($sectionRows) > 0) {
                     $sections[] = [
-                        'label' => $department['label'],
+                        'label' => $department['label'] . ' (' . $department['account'] . ')',
                         'rows' => $sectionRows,
                         'shareTotal' => $sectionShareTotal,
                         'grandTotal' => $sectionGrandTotal,
@@ -1135,8 +1135,20 @@ class JVController extends Controller
         $brcode = trim($request->brcode);
         $jvnumber = trim($request->jvnumber);
 
+        $branch = LBBranch::query()
+            ->select('BrLoc as branchLocation', 'BusName as branchName', 'BrAddress as branchAddress')
+            ->where('BrCode', '011')
+            ->first();
+
+        $branchLocation = trim($branch->branchLocation ?? 'branch 011');
+        $branchLocationParts = explode('-', (string) $branchLocation);
+
+        if (isset($branchLocationParts[1])) {
+            $branchLocation = trim($branchLocationParts[1] ?? '');
+        }
+
         if ($brcode !== '011') {
-            return response()->json(['message' => 'JV transfer summary is only available for branch 011.'], 404);
+            return response()->json(['message' => 'JV transfer summary is only available for ' . $branchLocation . ' branch.'], 404);
         }
 
         $head = JvDvHead::query()
@@ -1156,11 +1168,6 @@ class JVController extends Controller
             $period = strtoupper(date('F Y', strtotime(intval($jvParts[1]) . '/1/' . intval($jvParts[0]))));
         }
 
-        $branch = LBBranch::query()
-            ->select('BrLoc as branchLocation', 'BusName as branchName', 'BrAddress as branchAddress')
-            ->where('BrCode', $brcode)
-            ->first();
-
         $branches = JvDvsharing::transferSummaryBranches($brcode, $bookdate);
 
         if ($branches->isEmpty()) {
@@ -1175,16 +1182,7 @@ class JVController extends Controller
 
         $amounts = JvDvsharing::transferSummaryAmounts($brcode, $bookdate);
 
-        $departmentLabels = [
-            '901' => 'FINANCE DEPARTMENT',
-            '902' => 'MARKETING DEPARTMENT',
-            '903' => 'ADMINISTRATION DEPARTMENT',
-            '904' => 'HUMAN RESOURCE / PERSONNEL DEPARTMENT',
-            '905' => 'MANAGEMENT INFORMATION SYSTEM DEPARTMENT',
-            '906' => 'OFFICE OF THE PRESIDENT',
-            '1000' => 'EXECUTIVE EXPENSES',
-            '1100' => 'CENTRAL SERVICES',
-        ];
+        $departmentLabels = collect(self::TRANSFER_DEPARTMENTS)->pluck('label', 'code')->all();
 
         $sectionsByCode = [];
         $grandTotals = [];

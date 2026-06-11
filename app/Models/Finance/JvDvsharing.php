@@ -23,6 +23,8 @@ class JvDvsharing extends Model
 
     public static function transferSummaryBranches(string $sourceBrcode, string $bookdate)
     {
+        [$periodStart, $nextPeriodStart] = self::jvNoPeriodBounds($bookdate);
+
         return self::from('tJvDvSharing as sharing')
             ->leftJoin('PIS.dbo.lbBranch as branch', 'sharing.source', '=', 'branch.BrCode')
             ->select(
@@ -30,7 +32,8 @@ class JvDvsharing extends Model
                 DB::raw('RTRIM(branch.BrLoc) as branchLocation')
             )
             ->where('sharing.source', '<>', $sourceBrcode)
-            ->whereRaw('LEFT(sharing.jvno, 7) = ?', [$bookdate])
+            ->where('sharing.jvno', '>=', $periodStart)
+            ->where('sharing.jvno', '<', $nextPeriodStart)
             ->groupBy('sharing.source', 'branch.BrLoc')
             ->orderBy('branch.BrLoc')
             ->get()
@@ -39,6 +42,8 @@ class JvDvsharing extends Model
 
     public static function transferSummaryAccounts(string $sourceBrcode, string $bookdate)
     {
+        [$periodStart, $nextPeriodStart] = self::jvNoPeriodBounds($bookdate);
+
         return self::from('tJvDvSharing as sharing')
             ->leftJoin('lbCoA as coa', 'coa.acctcode', '=', 'sharing.acctcode')
             ->select(
@@ -46,7 +51,8 @@ class JvDvsharing extends Model
                 DB::raw("RTRIM(COALESCE(MAX(coa.acctname), MAX(sharing.acctname), '')) as acctname")
             )
             ->where('sharing.source', '<>', $sourceBrcode)
-            ->whereRaw('LEFT(sharing.jvno, 7) = ?', [$bookdate])
+            ->where('sharing.jvno', '>=', $periodStart)
+            ->where('sharing.jvno', '<', $nextPeriodStart)
             ->groupBy('sharing.acctcode')
             ->orderByRaw('TRY_CAST(LEFT(sharing.acctcode, 4) AS int)')
             ->orderBy('sharing.acctcode')
@@ -55,6 +61,8 @@ class JvDvsharing extends Model
 
     public static function transferSummaryAmounts(string $sourceBrcode, string $bookdate)
     {
+        [$periodStart, $nextPeriodStart] = self::jvNoPeriodBounds($bookdate);
+
         return self::query()
             ->select(
                 DB::raw('RTRIM(source) as source'),
@@ -62,11 +70,20 @@ class JvDvsharing extends Model
                 DB::raw('ROUND(SUM(COALESCE(debit, 0) - COALESCE(credit, 0)), 2) as amount')
             )
             ->where('source', '<>', $sourceBrcode)
-            ->whereRaw('LEFT(jvno, 7) = ?', [$bookdate])
+            ->where('jvno', '>=', $periodStart)
+            ->where('jvno', '<', $nextPeriodStart)
             ->groupBy('source', 'acctcode')
             ->get()
             ->keyBy(function ($row) {
                 return trim($row->source ?? '') . '|' . trim($row->acctcode ?? '');
             });
+    }
+
+    private static function jvNoPeriodBounds(string $bookdate): array
+    {
+        $periodStart = substr(trim($bookdate), 0, 7);
+        $nextPeriodStart = date('Y-m', strtotime($periodStart . '-01 +1 month'));
+
+        return [$periodStart, $nextPeriodStart];
     }
 }
