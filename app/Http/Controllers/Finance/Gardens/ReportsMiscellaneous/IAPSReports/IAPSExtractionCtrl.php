@@ -2877,7 +2877,7 @@ class IAPSExtractionCtrl extends Controller
    ->get();
 
   if (empty($getJV)) {
-   return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+   return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false]);
   }
   $data = [];
   foreach ($getJV as $jvData) {
@@ -2889,17 +2889,17 @@ class IAPSExtractionCtrl extends Controller
     ->first();
    if ($getDivision) {
     $data[] = [
-     "JvDate"      => $jvData->jvdate,
+     "JvDate"      => Carbon::parse($jvData->jvdate)->format('m-d-Y'),
      "JvNum"       => $jvData->jvnumber,
      "Particulars" => $jvData->particulars,
-     "BookDate"    => $jvData->bookdate,
+     "BookDate"    => Carbon::parse($jvData->bookdate)->format('m-d-Y'),
     ];
    }
   }
   if (count($data) > 0) {
-   return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+   return response()->json(['message' => 'Record Found', 'Rows' => $data, 'success' => true]);
   } else {
-   return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
   }
  }
 
@@ -2912,7 +2912,7 @@ class IAPSExtractionCtrl extends Controller
    ->get();
 
   if (empty($getDvHead)) {
-   return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+   return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false]);
   }
   $data = [];
   foreach ($getDvHead as $dvData) {
@@ -2934,7 +2934,7 @@ class IAPSExtractionCtrl extends Controller
      ->first();
     if ($getEdited) {
      $data[] = [
-      "DvDate"      => $dvData->dvdate,
+      "DvDate"      => Carbon::parse($dvData->dvdate)->format('m-d-Y'),
       "DvNum"       => $dvData->dvnumber,
       "Particulars" => $dvData->particulars,
       "Encoded"     => $getEmp->cname,
@@ -2944,9 +2944,9 @@ class IAPSExtractionCtrl extends Controller
    }
   }
   if (count($data) > 0) {
-   return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+   return response()->json(['message' => 'Record Found', 'Rows' => $data, 'success' => true]);
   } else {
-   return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
   }
  }
  public function extractDrSi(Request $request)
@@ -2958,9 +2958,9 @@ class IAPSExtractionCtrl extends Controller
    ->get();
 
   if (count($getInvoice) > 0) {
-   return response()->json(['message' => 'Record Found', 'Rows' => $getInvoice]);
+   return response()->json(['message' => 'Record Found', 'Rows' => $getInvoice, 'success' => true]);
   } else {
-   return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
   }
  }
 

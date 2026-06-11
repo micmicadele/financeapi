@@ -3199,7 +3199,6 @@ class IAPSPrintingCtrl extends Controller
 
  public function cashFlowReport(Request $request)
  {
-
   set_time_limit(0);
   ini_set('memory_limit', '10G');
   $looping  = new ForLooping();
@@ -3354,12 +3353,9 @@ class IAPSPrintingCtrl extends Controller
   $final_data = [];
   $old_data   = [];
   $crArray    = [];
+  $arrHeader1 = [];
   $summaryArr = [];
   for ($ix = 0; $ix <= 13; $ix++) {
-   $srcac   = "";
-   $lenme   = "";
-   $totalDr = 0;
-   $totalCr = 0;
    if ($ix >= 1 && $ix <= 12) {
     $srcac = $ix . "00";
     if ($ix >= 1 && $ix <= 9) {
@@ -3370,427 +3366,117 @@ class IAPSPrintingCtrl extends Controller
     for ($iy = 0; $iy <= 9; $iy++) {
      $tmpac  = substr($srcac, 0, $lenme) . $iy . " ";
      $lentmp = strlen($tmpac);
-
-     foreach ($header as $headData) {
-
-      $ac = substr(trim($headData['acctcode']), 0, $lentmp);
-      if ($ac == $tmpac) {
-       if ($headData['type'] == 'bank') {
-        $getDvNumbers = DvCheckData::select(DB::raw('DISTINCT dvnumber'))
-         ->where('brcode', $request->brcode)
-         ->where('bank', $headData['acctname'])
-         ->where(function ($query) use ($request) {
-          $query->orwhere('checkstatus', '!=', 4)
-           ->orWhere(function ($query) use ($request) {
-            $query->where('cancelledfrom', 'JV')
-             ->where('cancelledon', '<=', $request->dateTo);
-           });
-         })
-         ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
-         ->get();
-        if (count($getDvNumbers) > 0) {
-         foreach ($getDvNumbers as $dvnum) {
-          $getDvDate = DvHead::select('dvdate')
-           ->where('brcode', $request->brcode)
-           ->where('dvnumber', $dvnum->dvnumber)
-           ->first();
-          // $final_data['DvDate'] = $getDvDate ? $getDvDate->dvdate : "";
-          $countDvNumb = DvCheckData::selectRaw("COUNT(dvnumber) as ctr")
-           ->where('brcode', $request->brcode)
-           ->where('dvnumber', $dvnum->dvnumber)
-           ->where('bank', $headData['acctname'])
-           ->where('checkstatus', '<', 4)
-           ->first();
-
-          if ($countDvNumb->ctr > 1) {
-           $sumCheckAmount = DvCheckData::selectRaw("SUM(checkamount) as total")
-            ->where('checkstatus', '<', 4)
-            ->where('brcode', $request->brcode)
-            ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
-            ->where('dvnumber', $dvnum->dvnumber)
-            ->where('bank', $headData['acctname'])
-            ->first();
-          } else {
-           $sumCheckAmount = DvCheckData::selectRaw("checkamount as total")
-            ->where('brcode', $request->brcode)
-            ->where('dvnumber', $dvnum->dvnumber)
-            ->where(function ($query) use ($request) {
-             $query->where('checkstatus', '!=', 4)
-              ->orWhere(function ($query) use ($request) {
-               $query->where('cancelledfrom', 'JV')
-                ->where('cancelledon', '<=', $request->dateTo);
-              });
-            })
-            ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
-            ->where('bank', $headData['acctname'])
-            ->orderby('checkdate', 'desc')
-            ->first();
-          }
-          if ($sumCheckAmount) {
-           $totalCr += $sumCheckAmount->total;
-
-           $final_data[$tmpac][$headData['acctname'] . " [" . $headData['acctcode'] . "]"][] = [
-            "DvNumber" => $dvnum->dvnumber,
-            "DvDate"   => $getDvDate ? $getDvDate->dvdate : "",
-            "Debit"    => 0,
-            "Credit"   => $sumCheckAmount->total,
-           ];
-           $crArray[] = [
-            "dvno" => $dvnum->dvnumber,
-            "cr"   => $sumCheckAmount->total,
-           ];
-           $summaryArr[$headData['acctcode']] = [
-            "AcctCode"  => $headData['acctcode'],
-            "AcctTitle" => $headData['acctname'],
-            "Debit"     => 0,
-            "Credit"    => $totalCr,
-           ];
-
-           // $final_data['DvNumber'] = $dvnum->dvnumber;
-           // $final_data['AcctCode'] = $actData['acctcode'];
-           // $final_data['AcctName'] = $actData['acctname'];
-           // $final_data['Credit'] = $sumCheckAmount->total;
-           // $final_data['Debit'] = 0;
-          }
-         }
-        }
-
-        foreach ($dvnums['dvnumbers'] as $dvData) {
-
-         $getDvHead = DVHead::select('dvdate', 'jvnumber')
-          ->where('brcode', $request->brcode)
-          ->where('dvnumber', $dvData['dvnumber'])
-          ->first();
-         if (! $getDvHead) {
-          $jvnochk = 0;
-         } else {
-          $jvnochk = $getDvHead->jvnumber;
-         }
-
-         $getDebitTotal = DVBody::select(DB::raw("SUM(debit) as total1"))
-          ->where('brcode', $request->brcode)
-          ->where('acctcode', $headData['acctcode'])
-          ->where('dvnumber', $dvData['dvnumber'])
-          ->first();
-         $rate_cr = 1;
-         $debit   = ! $getDebitTotal || is_null($getDebitTotal->total1) ? 0 : $getDebitTotal->total1;
-         foreach ($crArray as $rec) {
-          $tmp_dvno = trim($rec["dvno"]);
-          $tmp_cr   = round(floatval($rec["cr"]), 2);
-          if ($dvData['dvnumber'] == $tmp_dvno) {
-           if ($tmp_cr < $debit) {
-            $rate_cr = round($tmp_cr / $debit, 12);
-            break;
-           }
-          }
-         }
-         if ($debit != 0) {
-          $totalDr                                                                          += $debit;
-          $totalCr                                                                          += $credit;
-          $final_data[$tmpac][$headData['acctname'] . " [" . $headData['acctcode'] . "]"][]  = [
-           "DvNumber" => $dvnum->dvnumber,
-           "DvDate"   => $getDvHead->dvdate,
-           "Debit"    => 0,
-           "Credit"   => $sumCheckAmount->total,
-          ];
-
-          $summaryArr[$headData['acctcode']] = [
-           "AcctCode"  => $headData['acctcode'],
-           "AcctTitle" => $headData['acctname'],
-           "Debit"     => $debit,
-           "Credit"    => $credit,
-          ];
-         }
-        }
-       } else {
-        foreach ($dvnums['dvnumbers'] as $dvData) {
-         $getDvHead = DVHead::select('dvdate', 'jvnumber')
-          ->where('brcode', $request->brcode)
-          ->where('dvnumber', $dvData['dvnumber'])
-          ->first();
-         if (! $getDvHead) {
-          $jvnochk = 0;
-         } else {
-          $jvnochk = $getDvHead->jvnumber;
-         }
-
-         $getDebitCreditTotal = DVBody::select(DB::raw("SUM(debit) as total1,SUM(credit) as total2"))
-          ->where('brcode', $request->brcode)
-          ->where('acctcode', $headData['acctcode'])
-          ->where('dvnumber', $dvData['dvnumber'])
-          ->first();
-         $rate_cr = 1;
-         $debit   = ! $getDebitCreditTotal || is_null($getDebitCreditTotal->total1) ? 0 : $getDebitCreditTotal->total1;
-         $credit  = ! $getDebitCreditTotal || is_null($getDebitCreditTotal->total2) ? 0 : $getDebitCreditTotal->total2;
-
-         $getCheckAmt = DVCheckData::select(DB::raw("SUM(checkamount) as total"))
-          ->where('brcode', $request->brcode)
-          ->where('checkstatus', '<=', 2)
-          ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
-          ->where('dvnumber', $dvData['dvnumber'])
-          ->first();
-
-         $ncr1     = ! $getCheckAmt || is_null($getCheckAmt->total) ? 0 : $getCheckAmt->total;
-         $getTotal = DVBody::select(DB::raw("SUM(credit) as total"))
-          ->where('brcode', $request->brcode)
-          ->where('dvnumber', $dvData['dvnumber'])
-          ->where('acctcode', $vp_code)
-          ->first();
-         $ndr1    = ! $getTotal || is_null($getTotal->total) ? 0 : $getTotal->total;
-         $rate_cr = 0;
-         if ($ncr1 == 0 && $ndr1 == 0) {
-          $rate_cr = 0;
-         } elseif ($ncr1 > 0 && $ndr1 > 0) {
-          $rate_cr = round($ncr1 / $ndr1, 12);
-         } else {
-          $rate_cr = $ncr1;
-         }
-         $debit    = round($debit * $rate_cr, 2);
-         $withTax  = round($debit * 0.1, 2);
-         $tendwndr = $debit - $withTax;
-
-         if ($headData['acctcode'] == $withholding) {
-          $getDvChkData = DVCheckData::where('brcode', $request->brcode)
-           ->where('dvnumber', $dvData['dvnumber'])
-           ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
-           ->first();
-          if ($getDvChkData->checkstatus != 4) {
-           $Dvbody = DVBody::where('brcode', $request->brcode)
-            ->where('dvnumber', $dvData['dvnumber'])
-            ->get();
-           if (count($Dvbody) > 0) {
-            foreach ($Dvbody as $dData) {
-             $withTax  = round(round($dData->debit, 2) * 0.1, 2);
-             $tendwndr = round($dData->debit, 2) - $withTax;
-             $DvChk    = DVCheckData::where('brcode', $request->brcode)
-              ->where('dvnumber', $dvData['dvnumber'])
-              ->where('checkamount', $tendwndr)
-              ->where('checkdate', '<', $request->dateFrom)
-              ->where(function ($query) use ($request) {
-               $query->where('checkstatus', '<=', 2)
-                ->orwhere(function ($query) use ($request) {
-                 $query->where('cancelledfrom', 'JV')
-                  ->where('cancelledon', '<=', $request->dateTo);
-                });
-              })
-              ->first();
-             if ($DvChk) {
-              $credit -= $withTax;
-             }
-            }
-           }
-          }
-         }
-         $dvChkData = DVCheckData::where('brcode', $request->brcode)
-          ->where('dvnumber', $dvData['dvnumber'])
-          ->where('checkamount', $tendwndr)
-          ->where('checkdate', '<=', $request->dateFrom)
-          ->where(function ($query) use ($request) {
-           $query->where('checkstatus', '<=', 2)
-            ->orwhere(function ($query) use ($request) {
-             $query->where('cancelledfrom', 'JV')
-              ->where('cancelledon', '<=', $request->dateTo);
-            });
-          })
-          ->first();
-         if ($dvChkData) {
-          $debit = 0;
-         }
-         if ($debit != 0 || $credit != 0) {
-          $totalDr                                                                          += $debit;
-          $totalCr                                                                          += $credit;
-          $final_data[$tmpac][$headData['acctname'] . " [" . $headData['acctcode'] . "]"][]  = [
-           "DvNumber" => $dvData['dvnumber'],
-           "DvDate"   => $getDvHead->dvdate,
-           "Debit"    => $debit,
-           "Credit"   => $credit,
-          ];
-          $summaryArr[$headData['acctcode']]  = [
-           "AcctCode"  => $headData['acctcode'],
-           "AcctTitle" => $headData['acctname'],
-           "Debit"     => $totalDr,
-           "Credit"    => $totalCr,
-          ];
-         }
-        }
-       }
-       if (count($dvnums['dvheads']) > 0) {
-        foreach ($dvnums['dvheads'] as $dvheadData) {
-         $getDvDate = DVHead::select('dvdate')
-          ->where('brcode', $request->brcode)
-          ->where('dvnumber', $dvheadData['dvnumber'])
-          ->first();
-
-         $getDvBody = DVBody::selectRaw("SUM(debit) as total1,SUM(credit) as total2")
-          ->where('brcode', $request->brcode)
-          ->where('acctcode', $headData['acctcode'])
-          ->where('dvnumber', $dvheadData['dvnumber'])
-          ->first();
-
-         $debit  = ! $getDvBody || is_null($getDvBody->total1) ? 0 : $getDvBody->total1;
-         $credit = ! $getDvBody || is_null($getDvBody->total2) ? 0 : $getDvBody->total2;
-
-         if ($debit != 0 || $credit != 0) {
-          $totalDr                                                                          += $debit;
-          $totalCr                                                                          += $credit;
-          $final_data[$tmpac][$headData['acctname'] . " [" . $headData['acctcode'] . "]"][]  = [
-           "DvNumber" => $dvheadData['dvnumber'],
-           "DvDate"   => $getDvDate->dvdate,
-           "Debit"    => $debit,
-           "Credit"   => $credit,
-          ];
-          $summaryArr[$headData['acctcode']]  = [
-           "AcctCode"  => $headData['acctcode'],
-           "AcctTitle" => $headData['acctname'],
-           "Debit"     => $totalDr,
-           "Credit"    => $totalCr,
-          ];
-         }
-        }
+     if (count($header) > 0) {
+      foreach ($header as $head) {
+       $ac = substr(trim($head["acctcode"]), 0, $lentmp);
+       if ($tmpac == $ac) {
+        $arrHeader1[] =
+         [
+         "myType"   => $head['type'],
+         "acctcode" => $head['acctcode'],
+         "acctname" => $head['acctname'],
+        ];
        }
       }
      }
     }
    } else {
-    if (count($header) > 0) {
-     foreach ($header as $headData) {
-      $ac = substr(trim($headData['acctcode']), 0, 1);
-      if ($ac == 0) {
-       $acde = trim($headData["acctcode"]);
-       if ($acde == "") {
-        continue;
-       }
-       if ($headData['type'] == 'bank') {
-        $getDvNumbers = DvCheckData::select(DB::raw('DISTINCT dvnumber'))
-         ->where('brcode', $request->brcode)
-         ->where('bank', $headData['acctname'])
-         ->where(function ($query) use ($request) {
-          $query->orwhere('checkstatus', '!=', 4)
-           ->orWhere(function ($query) use ($request) {
-            $query->where('cancelledfrom', 'JV')
-             ->where('cancelledon', '<=', $request->dateTo);
-           });
-         })
-         ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
-         ->get();
-        if (count($getDvNumbers) > 0) {
-         foreach ($getDvNumbers as $dvnum) {
-          $getDvDate = DvHead::select('dvdate')
-           ->where('brcode', $request->brcode)
-           ->where('dvnumber', $dvnum->dvnumber)
-           ->first();
-          $sumCheckAmount = DvCheckData::selectRaw("checkamount as total")
-           ->where('brcode', $request->brcode)
-           ->where('dvnumber', $dvnum->dvnumber)
-           ->where(function ($query) use ($request) {
-            $query->where('checkstatus', '!=', 4)
-             ->orWhere(function ($query) use ($request) {
-              $query->where('cancelledfrom', 'JV')
-               ->where('cancelledon', '<=', $request->dateTo);
-             });
-           })
-           ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
-           ->where('bank', $headData['acctname'])
-           ->orderby('checkdate', 'desc')
-           ->first();
-          $credit = ! $sumCheckAmount || is_null($sumCheckAmount->total) ? 0 : $sumCheckAmount->total;
-          if ($credit > 0) {
-           $totalCr                                                                += $sumCheckAmount->total;
-           $old_data[$headData['acctname'] . " [" . $headData['acctcode'] . "]"][]  = [
-            "DvNumber" => $dvnum->dvnumber,
-            "DvDate"   => $getDvDate ? $getDvDate->dvdate : "",
-            "Debit"    => 0,
-            "Credit"   => $sumCheckAmount->total,
-           ];
+    foreach ($header as $head) {
+     $ac = substr(trim($head["acctcode"]), 0, 1);
+     if ($ac == "0") {
+      $arrHeader1[] =
+       [
+       "myType"   => $head['type'],
+       "acctcode" => $head['acctcode'],
+       "acctname" => $head['acctname'],
+      ];
+     }
+    }
+   }
+  }
+  foreach ($arrHeader1 as $data) {
+   $totalCr = 0;
+   if ($data['myType'] == 'bank') {
+    $getDvNumbers = DvCheckData::select(DB::raw('DISTINCT dvnumber'))
+     ->where('brcode', $request->brcode)
+     ->where('bank', $data['acctname'])
+     ->where(function ($query) use ($request) {
+      $query->orwhere('checkstatus', '!=', 4)
+       ->orWhere(function ($query) use ($request) {
+        $query->where('cancelledfrom', 'JV')
+         ->where('cancelledon', '<=', $request->dateTo);
+       });
+     })
+     ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
+     ->get();
+    if (count($getDvNumbers) > 0) {
+     foreach ($getDvNumbers as $dvNumber) {
+      $getDvDate = DvHead::select('dvdate')
+       ->where('brcode', $request->brcode)
+       ->where('dvnumber', $dvNumber->dvnumber)
+       ->first();
+      $countDvNumb = DvCheckData::selectRaw("COUNT(dvnumber) as ctr")
+       ->where('brcode', $request->brcode)
+       ->where('dvnumber', $dvNumber->dvnumber)
+       ->where('bank', $data['acctname'])
+       ->where('checkstatus', '<', 4)
+       ->first();
+      if ($countDvNumb->ctr > 1) {
+       $sumCheckAmount = DvCheckData::selectRaw("SUM(checkamount) as total")
+        ->where('checkstatus', '<', 4)
+        ->where('brcode', $request->brcode)
+        ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
+        ->where('dvnumber', $dvNumber->dvnumber)
+        ->where('bank', $data['acctname'])
+        ->first();
+      } else {
+       $sumCheckAmount = DvCheckData::selectRaw("checkamount as total")
+        ->where('brcode', $request->brcode)
+        ->where('dvnumber', $dvNumber->dvnumber)
+        ->where(function ($query) use ($request) {
+         $query->where('checkstatus', '!=', 4)
+          ->orWhere(function ($query) use ($request) {
+           $query->where('cancelledfrom', 'JV')
+            ->where('cancelledon', '<=', $request->dateTo);
+          });
+        })
+        ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
+        ->where('bank', $data['acctname'])
+        ->orderby('checkdate', 'desc')
+        ->first();
+      }
+      if ($sumCheckAmount) {
+       $totalCr += $sumCheckAmount->total;
 
-           $summaryArr[$headData['acctcode']] = [
-            "AcctCode"  => $headData['acctcode'],
-            "AcctTitle" => $headData['acctname'],
-            "Debit"     => 0,
-            "Credit"    => $totalCr,
-           ];
-          }
-         }
-        }
-       } else {
+       $final_data[$data['acctname'] . " [" . $data['acctcode'] . "]"][] = [
+        "DvNumber" => $dvNumber->dvnumber,
+        "DvDate"   => $getDvDate ? $getDvDate->dvdate : "",
+        "Debit"    => 0,
+        "Credit"   => $sumCheckAmount->total,
+       ];
+       $crArray[] = [
+        "dvno" => $dvNumber->dvnumber,
+        "cr"   => $sumCheckAmount->total,
+       ];
+       $summaryArr[$data['acctcode']] = [
+        "AcctCode"  => $data['acctcode'],
+        "AcctTitle" => $data['acctname'],
+        "Debit"     => 0,
+        "Credit"    => $totalCr,
+       ];
 
-        foreach ($dvnums['dvnumbers'] as $dvData) {
-         $getDvHead = DVHead::select('dvdate', 'jvnumber')
-          ->where('brcode', $request->brcode)
-          ->where('dvnumber', $dvData['dvnumber'])
-          ->first();
-         if (! $getDvHead) {
-          $jvnochk = 0;
-         } else {
-          $jvnochk = $getDvHead->jvnumber;
-         }
-         $getDebitCreditTotal = DVBody::select(DB::raw("SUM(debit) as total1,SUM(credit) as total2"))
-          ->where('brcode', $request->brcode)
-          ->where('acctcode', $headData['acctcode'])
-          ->where('dvnumber', $dvData['dvnumber'])
-          ->first();
-         $debit  = ! $getDebitCreditTotal || is_null($getDebitCreditTotal->total1) ? 0 : $getDebitCreditTotal->total1;
-         $credit = ! $getDebitCreditTotal || is_null($getDebitCreditTotal->total2) ? 0 : $getDebitCreditTotal->total2;
-         if ($debit != 0 || $credit != 0) {
-          $totalDr                                                                += $debit;
-          $totalCr                                                                += $credit;
-          $old_data[$headData['acctname'] . " [" . $headData['acctcode'] . "]"][]  = [
-           "DvNumber" => $dvData['dvnumber'],
-           "DvDate"   => $getDvHead->dvdate,
-           "Debit"    => $debit,
-           "Credit"   => $credit,
-          ];
-          $summaryArr[$headData['acctcode']]  = [
-           "AcctCode"  => $headData['acctcode'],
-           "AcctTitle" => $headData['acctname'],
-           "Debit"     => $totalDr,
-           "Credit"    => $totalCr,
-          ];
-         }
-        }
-       }
-       if (count($dvnums['dvheads']) > 0) {
-        foreach ($dvnums['dvheads'] as $dvheadData) {
-         $getDvDate = DVHead::select('dvdate')
-          ->where('brcode', $request->brcode)
-          ->where('dvnumber', $dvheadData['dvnumber'])
-          ->first();
-
-         $getDvBody = DVBody::selectRaw("SUM(debit) as total1,SUM(credit) as total2")
-          ->where('brcode', $request->brcode)
-          ->where('acctcode', $headData['acctcode'])
-          ->where('dvnumber', $dvheadData['dvnumber'])
-          ->first();
-
-         $debit  = ! $getDvBody || is_null($getDvBody->total1) ? 0 : $getDvBody->total1;
-         $credit = ! $getDvBody || is_null($getDvBody->total2) ? 0 : $getDvBody->total2;
-
-         if ($debit != 0 || $credit != 0) {
-          $totalDr                                                                += $debit;
-          $totalCr                                                                += $credit;
-          $old_data[$headData['acctname'] . " [" . $headData['acctcode'] . "]"][]  = [
-           "DvNumber" => $dvheadData['dvnumber'],
-           "DvDate"   => $getDvDate->dvdate,
-           "Debit"    => $debit,
-           "Credit"   => $credit,
-          ];
-          $summaryArr[$headData['acctcode']]  = [
-           "AcctCode"  => $headData['acctcode'],
-           "AcctTitle" => $headData['acctname'],
-           "Debit"     => $totalDr,
-           "Credit"    => $totalCr,
-          ];
-         }
-        }
-       }
-       //here
-
+       // $final_data['DvNumber'] = $dvnum->dvnumber;
+       // $final_data['AcctCode'] = $actData['acctcode'];
+       // $final_data['AcctName'] = $actData['acctname'];
+       // $final_data['Credit'] = $sumCheckAmount->total;
+       // $final_data['Debit'] = 0;
       }
      }
     }
    }
   }
 
+  return $final_data;
   $branch = LBBranch::select('BrLoc', 'Add1')
    ->where('BrCode', $request->brcode)->first();
   $header = [
