@@ -175,7 +175,7 @@ $logo = 'pet.png';
                     </td>
                 </tr>
             </table>
-            <table class="page_footer" style="width: 100%; border-top: solid 1px #000;">
+            <table class="page_footer" style="width: 100%; margin-top:3mm; border-top: solid 1px #000;">
                 <tr>
                     <td style="text-align:left; width:90%; font-size:9px;">
                         Flow | Date Printed: <b>{{ $header->dateprinted }}</b>

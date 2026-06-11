@@ -28,6 +28,17 @@ use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
 
 class JVController extends Controller
 {
+    private const TRANSFER_DEPARTMENTS = [
+        ['length' => 3, 'code' => '901', 'label' => 'FINANCE DEPARTMENT', 'account' => '901 100'],
+        ['length' => 3, 'code' => '902', 'label' => 'MARKETING DEPARTMENT', 'account' => '902 100'],
+        ['length' => 3, 'code' => '903', 'label' => 'ADMINISTRATION DEPARTMENT', 'account' => '903 100'],
+        ['length' => 3, 'code' => '904', 'label' => 'HUMAN RESOURCE / PERSONNEL DEPARTMENT', 'account' => '904 100'],
+        ['length' => 3, 'code' => '905', 'label' => 'MANAGEMENT INFORMATION SYSTEM DEPARTMENT', 'account' => '905 100'],
+        ['length' => 3, 'code' => '906', 'label' => 'OFFICE OF THE PRESIDENT', 'account' => '906 100'],
+        ['length' => 4, 'code' => '1000', 'label' => 'EXECUTIVE EXPENSES', 'account' => '1000 000'],
+        ['length' => 4, 'code' => '1100', 'label' => 'CENTRAL SERVICES', 'account' => '1100 000'],
+    ];
+
     private $jvHelper;
     private $dateHelper;
     private $auth;
@@ -1030,17 +1041,6 @@ class JVController extends Controller
             })
             ->values();
 
-        $departments = [
-            ['length' => 3, 'code' => '901', 'label' => 'FINANCE DEPARTMENT (901 100)'],
-            ['length' => 3, 'code' => '902', 'label' => 'MARKETING DEPARTMENT (902 100)'],
-            ['length' => 3, 'code' => '903', 'label' => 'ADMINISTRATION DEPARTMENT (903 100)'],
-            ['length' => 3, 'code' => '904', 'label' => 'HUMAN RESOURCE / PERSONNEL DEPARTMENT (904 100)'],
-            ['length' => 3, 'code' => '905', 'label' => 'MANAGEMENT INFORMATION SYSTEM DEPARTMENT (905 100)'],
-            ['length' => 3, 'code' => '906', 'label' => 'OFFICE OF THE PRESIDENT (906 100)'],
-            ['length' => 4, 'code' => '1000', 'label' => 'EXECUTIVE EXPENSES (1000 000)'],
-            ['length' => 4, 'code' => '1100', 'label' => 'CENTRAL SERVICES (1100 000)'],
-        ];
-
         $accountTotals = JvDvsharing::from('tJvDvSharing')
             ->select('acctcode', DB::raw('SUM(debit - credit) as amount'))
             ->where('source', $brcode)
@@ -1061,7 +1061,7 @@ class JVController extends Controller
             $branchShareTotal = 0;
             $branchGrandTotal = 0;
 
-            foreach ($departments as $department) {
+            foreach (self::TRANSFER_DEPARTMENTS as $department) {
                 $sectionRows = [];
                 $sectionShareTotal = 0;
                 $sectionGrandTotal = 0;
@@ -1089,7 +1089,7 @@ class JVController extends Controller
 
                 if (count($sectionRows) > 0) {
                     $sections[] = [
-                        'label' => $department['label'],
+                        'label' => $department['label'] . ' (' . $department['account'] . ')',
                         'rows' => $sectionRows,
                         'shareTotal' => $sectionShareTotal,
                         'grandTotal' => $sectionGrandTotal,
@@ -1119,6 +1119,145 @@ class JVController extends Controller
         )->setPaper('a4', 'portrait');
 
         return $pdf->stream('jvdvtransfer_' . $brcode . '_' . $jvnumber . '.pdf');
+    }
+
+    public function printJvDvTransferSummary(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'jvnumber' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $brcode = trim($request->brcode);
+        $jvnumber = trim($request->jvnumber);
+
+        $branch = LBBranch::query()
+            ->select('BrLoc as branchLocation', 'BusName as branchName', 'BrAddress as branchAddress')
+            ->where('BrCode', '011')
+            ->first();
+
+        $branchLocation = trim($branch->branchLocation ?? 'branch 011');
+        $branchLocationParts = explode('-', (string) $branchLocation);
+
+        if (isset($branchLocationParts[1])) {
+            $branchLocation = trim($branchLocationParts[1] ?? '');
+        }
+
+        if ($brcode !== '011') {
+            return response()->json(['message' => 'JV transfer summary is only available for ' . $branchLocation . ' branch.'], 404);
+        }
+
+        $head = JvDvHead::query()
+            ->where('jvnumber', $jvnumber)
+            ->where('brcode', $brcode)
+            ->first();
+
+        if (empty($head)) {
+            return response()->json(['message' => 'JV not found for transfer summary.'], 404);
+        }
+
+        $bookdate = substr($jvnumber, 0, 7);
+        $jvParts = explode('-', $jvnumber);
+        $period = '';
+
+        if (count($jvParts) >= 2) {
+            $period = strtoupper(date('F Y', strtotime(intval($jvParts[1]) . '/1/' . intval($jvParts[0]))));
+        }
+
+        $branches = JvDvsharing::transferSummaryBranches($brcode, $bookdate);
+
+        if ($branches->isEmpty()) {
+            return response()->json(['message' => 'No JV transfer summary branch data found.'], 404);
+        }
+
+        $accountRows = JvDvsharing::transferSummaryAccounts($brcode, $bookdate);
+
+        if ($accountRows->isEmpty()) {
+            return response()->json(['message' => 'No JV transfer summary account data found.'], 404);
+        }
+
+        $amounts = JvDvsharing::transferSummaryAmounts($brcode, $bookdate);
+
+        $departmentLabels = collect(self::TRANSFER_DEPARTMENTS)->pluck('label', 'code')->all();
+
+        $sectionsByCode = [];
+        $grandTotals = [];
+
+        foreach ($branches as $summaryBranch) {
+            $grandTotals[trim($summaryBranch->brcode ?? '')] = 0;
+        }
+
+        foreach ($accountRows as $account) {
+            $acctcode = trim($account->acctcode ?? '');
+            $departmentCode = explode(' ', $acctcode)[0] ?? '';
+
+            if (!isset($departmentLabels[$departmentCode])) {
+                continue;
+            }
+
+            if (!isset($sectionsByCode[$departmentCode])) {
+                $sectionsByCode[$departmentCode] = [
+                    'code' => $departmentCode,
+                    'label' => $departmentLabels[$departmentCode],
+                    'rows' => [],
+                    'totals' => array_fill_keys(array_keys($grandTotals), 0),
+                    'total' => 0,
+                ];
+            }
+
+            $rowAmounts = [];
+            $rowTotal = 0;
+
+            foreach ($branches as $summaryBranch) {
+                $branchCode = trim($summaryBranch->brcode ?? '');
+                $amount = round(floatval($amounts->get($branchCode . '|' . $acctcode)->amount ?? 0), 2);
+
+                $rowAmounts[$branchCode] = $amount;
+                $rowTotal += $amount;
+                $sectionsByCode[$departmentCode]['totals'][$branchCode] += $amount;
+                $sectionsByCode[$departmentCode]['total'] += $amount;
+                $grandTotals[$branchCode] += $amount;
+            }
+
+            $sectionsByCode[$departmentCode]['rows'][] = [
+                'acctname' => strtoupper(trim($account->acctname ?? '')),
+                'amounts' => $rowAmounts,
+                'total' => $rowTotal,
+            ];
+        }
+
+        $sections = array_values(array_filter($sectionsByCode, function ($section) {
+            return count($section['rows']) > 0;
+        }));
+
+        if (count($sections) === 0) {
+            return response()->json(['message' => 'No JV transfer summary data found.'], 404);
+        }
+
+        $header = (object) [
+            'branchName' => strtoupper(trim($branch->branchName ?? 'ETERNAL GARDENS MEMORIAL PARK CORPORATION')),
+            'branchLocation' => strtoupper(trim($branch->branchLocation ?? '')),
+            'branchAddress' => strtoupper(trim($branch->branchAddress ?? '')),
+            'period' => $period,
+            'dateprinted' => date('F j, Y'),
+        ];
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.JV.jvdvtransfersummary',
+            [
+                'header' => $header,
+                'branches' => $branches,
+                'sections' => $sections,
+                'grandTotals' => $grandTotals,
+                'grandTotal' => array_sum($grandTotals),
+            ]
+        )->setPaper('a4', 'portrait');
+
+        return $pdf->stream('jvdvtransfersummary_' . $brcode . '_' . $jvnumber . '.pdf');
     }
     // Detailed entry, save in JvDvAr
     public function saveJvBodyDetail($entryData, $account, $brcode)
