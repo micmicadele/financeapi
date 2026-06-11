@@ -216,8 +216,13 @@ Route::group(
                 Route::post('/reports/jvar', [JVController::class, 'printJvAr']);
                 Route::post('/reports/jvar-print', [JVController::class, 'printJvAr']);
                 Route::post('/save', [JVController::class, 'saveJvData']);
-                Route::post('/fetch/{jvnumber}', [JVController::class, 'fetchJvData']);
-                Route::post('/cancel/{jvnumber}', [JVController::class, 'cancelJV']);
+                Route::post('/fetch/{brcode}/{jvnumber}', [JVController::class, 'fetchJvData']);
+                Route::put('/update/{brcode}/{jvnumber}', [JVController::class, 'updateJvData']);
+
+                Route::post('/delete', [JVController::class, 'deleteJV']);
+                Route::post('/cancel', [JVController::class, 'cancelJV']);
+                Route::post('/unpost', [JVController::class, 'unpostJV']);
+                Route::post('/postjv', [JVController::class, 'postJV']);
             }
         );
     }
