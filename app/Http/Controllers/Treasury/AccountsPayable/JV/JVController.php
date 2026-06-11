@@ -10,6 +10,8 @@ use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
 use App\Models\Finance\JVDvAr;
 use App\Models\Finance\JvDvsharing;
+use App\Models\Finance\DVHead;
+use App\Models\Finance\DVBody;
 use App\Services\Treasury\AccountsPayable\JV\ReverseJvService;
 use App\Services\Treasury\AccountsPayable\JV\RrfExtractionService;
 use App\Services\Treasury\AccountsPayable\JV\TakeUpExpenseService;
@@ -1421,5 +1423,43 @@ class JVController extends Controller
             $result,
             $result['success'] ? 200 : 400
         );
+    }
+
+    public function getDVPreview(Request $request)
+    {
+        $request['dvnumber'] = str_pad(
+            intval($request->dvnumber),
+            8,
+            "0",
+            STR_PAD_LEFT
+        );
+
+        $dv = DVHead::where('dvnumber', $request->dvnumber)
+            ->where('brcode', $request->brcode)
+            ->first();
+
+        if (!$dv) {
+            return response()->json([
+                'message' => 'DV not found.'
+            ], 404);
+        }
+
+        $details = DVBody::select(
+            'acctcode',
+            'acctname',
+            'debit',
+            'credit'
+        )
+            ->where('dvnumber', $request->dvnumber)
+            ->where('brcode', $request->brcode)
+            ->get();
+
+        return response()->json([
+            'payee' => $dv->payee,
+            'particulars' => $dv->particulars,
+            'details' => $details,
+            'totalDebit' => $details->sum('debit'),
+            'totalCredit' => $details->sum('credit'),
+        ]);
     }
 }

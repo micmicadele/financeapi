@@ -217,6 +217,7 @@ Route::group(
                 Route::post('/save', [JVController::class, 'saveJvData']);
                 Route::post('/fetch/{brcode}/{jvnumber}', [JVController::class, 'fetchJvData']);
                 Route::put('/update/{brcode}/{jvnumber}', [JVController::class, 'updateJvData']);
+                Route::post('/dv-preview', [JVController::class, 'getDVPreview']);
 
                 Route::post('/delete', [JVController::class, 'deleteJV']);
                 Route::post('/cancel', [JVController::class, 'cancelJV']);
