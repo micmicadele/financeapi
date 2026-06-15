@@ -212,6 +212,7 @@ Route::group(
                 Route::post('/reports/jv-print', [JVController::class, 'printJV']);
                 Route::post('/reports/jvdetail-print', [JVController::class, 'printJvDetail']);
                 Route::post('/reports/jvdvtransfer-print', [JVController::class, 'printJvDvTransfer']);
+                Route::post('/reports/jvdvtransfersummary-print', [JVController::class, 'printJvDvTransferSummary']);
                 Route::post('/reports/jvar', [JVController::class, 'printJvAr']);
                 Route::post('/reports/jvar-print', [JVController::class, 'printJvAr']);
                 Route::post('/save', [JVController::class, 'saveJvData']);
