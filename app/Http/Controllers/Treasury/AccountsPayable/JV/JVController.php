@@ -3,56 +3,51 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\JV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\UsersController;
 use App\Models\Finance\JvDvHead;
 use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
+use App\Models\Finance\JVDvAr;
+use App\Models\Finance\JvDvsharing;
+use App\Models\Finance\DVHead;
+use App\Models\Finance\DVBody;
 use App\Services\Treasury\AccountsPayable\JV\ReverseJvService;
 use App\Services\Treasury\AccountsPayable\JV\RrfExtractionService;
 use App\Services\Treasury\AccountsPayable\JV\TakeUpExpenseService;
 use App\Services\Treasury\AccountsPayable\JV\TakeUpSharingService;
 use App\Services\Treasury\AccountsPayable\JV\TransferExpenseService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\PIS\LBBranch;
-use App\Http\Controllers\Helpers\DateHelperCtrl;
-use App\Http\Controllers\UsersController;
-use Illuminate\Support\Carbon;
-use App\Models\Treasury\DVCheckData;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
 
 
 class JVController extends Controller
 {
-    private DateHelperCtrl $dateHelper;
-    private UsersController $auth;
     private $jvHelper;
+    private $dateHelper;
+    private $auth;
+    private $dateToday;
 
     public function __construct(
         private RrfExtractionService $rrfExtractionService,
         private ReverseJvService $reverseJvService,
         private TransferExpenseService $transferExpenseService,
         private TakeUpSharingService $takeUpSharingService,
-        private TakeUpExpenseService $takeUpExpenseService
+        private TakeUpExpenseService $takeUpExpenseService,
+        JVHelperCtrl $jvHelper
     ) {
+        $this->dateToday = date('Y-m-d');
         $this->dateHelper = new DateHelperCtrl();
+        $this->jvHelper = $jvHelper;
         $this->auth = new UsersController();
-        $this->jvHelper = new JVHelperCtrl();
     }
-    // private $dateToday;
-    // private $dateHelper;
-    // private $jvHelper;
-    // private $auth;
-
-    // public function __construct()
-    // {
-    //     $this->dateToday = date('Y-m-d');
-    //     $this->dateHelper = new DateHelperCtrl();
-    //     // $this->jvHelper = new DVHelperCtrl();
-    //     $this->auth = new UsersController();
-    // }
 
     public function getAllJV(Request $request)
     {
@@ -89,7 +84,7 @@ class JVController extends Controller
 
         if (isset($request->brcode) && trim($request->brcode) != '') {
             $query->where('jvhead.brcode', '=', $request->brcode);
-        } else {
+        } elseif (!empty($branchCodes)) {
             $query->whereIn('jvhead.brcode', $branchCodes);
         }
 
@@ -115,6 +110,10 @@ class JVController extends Controller
         $allJvData = $query->orderBy('jvhead.jvnumber', 'desc')
             ->orderBy('branch.BrLoc', 'asc')
             ->get();
+
+        if ($allJvData->isEmpty()) {
+            return response()->json([]);
+        }
 
         return response()->json($allJvData, 200);
     }
@@ -147,229 +146,182 @@ class JVController extends Controller
         return response()->json($jvData);
     }
 
+
+
     public function saveJvData(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'brcode'       => 'required|string',
-            'jvnumber'     => 'required|string',
-            'jvdate'       => 'required|date_format:m/d/Y',
-            'bookdate'     => 'required|date_format:m/d/Y',
-            'particulars'  => 'required|string',
 
-            'preparedby'   => 'required|string',
-            'approvedby'   => 'required|string',
-            'checkedby'    => 'required|string',
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+            'jvdate' => 'required|date_format:m/d/Y',
+            'particulars' => 'required|string',
+            'bookdate' => 'required|date_format:m/d/Y',
+
+            'preparedby' => 'required|string',
+            'approvedby' => 'required|string',
+            'checkedby' => 'required|string',
 
             'entryAccounts' => 'required|array|min:1',
 
             'entryAccounts.*.acctcode' => 'required|string',
             'entryAccounts.*.acctname' => 'required|string',
-            'entryAccounts.*.debit'    => 'required|numeric|min:0',
-            'entryAccounts.*.credit'   => 'required|numeric|min:0',
-
-
-            // will review first for detail accounts if needed in the future, currently not required
-            // 'detailAccounts'             => 'nullable|array',
-            // 'detailAccounts.*.acctcode'  => 'nullable|string',
-            // 'detailAccounts.*.acctname'  => 'nullable|string',
-            // 'detailAccounts.*.gross'     => 'nullable|numeric',
-            // 'detailAccounts.*.tin'       => 'nullable|string',
-            // 'detailAccounts.*.taxpayer'  => 'nullable|string',
-            // 'detailAccounts.*.details'   => 'nullable|string',
-            // 'detailAccounts.*.atc_code'  => 'nullable|string',
+            'entryAccounts.*.debit' => 'required|numeric',
+            'entryAccounts.*.credit' => 'required|numeric',
 
         ], [
-            'brcode.required' => 'Branch code is required.',
-            'jvnumber.required' => 'JV Number is required.',
-            'jvdate.required' => 'JV Date is required.',
-            'bookdate.required' => 'Book Date is required.',
-            'particulars.required' => 'Particulars is required.',
 
+            'brcode.required' => 'Branch code is required.',
+            'jvdate.date_format' => 'JV Date must be YYYY/MM/DD format.',
+
+            'particulars.required' => 'Particulars is required.',
             'preparedby.required' => 'Prepared By is required.',
             'approvedby.required' => 'Approved By is required.',
             'checkedby.required' => 'Checked By is required.',
-
             'entryAccounts.required' => 'Please add at least one account entry.',
-            'entryAccounts.min' => 'Please add at least one account entry.',
+            'entryAccounts.min' => 'Please add account entry.',
+            'entryAccounts.*.acctcode.required' => 'Account code is required.',
+            'entryAccounts.*.acctname.required' => 'Account name is required.',
+
         ]);
 
         if ($validator->fails()) {
+
             return response()->json([
                 'success' => false,
-                'message' => 'Please fill in all required fields.',
-                'errors'  => $validator->errors(),
+                'message' => 'Validation failed.',
+                'errors' => $validator->errors(),
+                'debug' => [
+                    'received_payload' => $request->all(),
+                ]
             ], 422);
         }
 
-        $branch = LBBranch::where('BrLoc', $request->brcode)
+        $brcode = $request->brcode;
+
+        $branch = LBBranch::where('BrLoc', $brcode)
             ->select('BrCode')
             ->first();
 
-        $brcode = $branch->BrCode ?? $request->brcode;
+        $brcode = $branch->BrCode ?? $brcode;
 
-        $existingJV = JvDvHead::where('brcode', $brcode)
-            ->where('jvnumber', $request->jvnumber)
-            ->exists();
+        $jvnumber = $request->jvnumber;
+        $entryAccounts = $request->entryAccounts;
+
+        $existingJV = JvDvHead::where('jvnumber', $jvnumber)
+            ->where('brcode', $brcode)
+            ->first();
 
         if ($existingJV) {
             return response()->json([
                 'success' => false,
-                'message' => 'JV Number already exists.'
+                'message' => 'JV already exist.'
             ], 409);
         }
 
-        $totalDebit = collect($request->entryAccounts)
-            ->sum(fn($row) => (float) ($row['debit'] ?? 0));
+        $this->jvHelper->validateBookNotPosted(
+            $request->company,
+            $brcode,
+            $request->bookdate
+        );
 
-        $totalCredit = collect($request->entryAccounts)
-            ->sum(fn($row) => (float) ($row['credit'] ?? 0));
-
-        if (round($totalDebit, 2) !== round($totalCredit, 2)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Total Debit and Total Credit must be equal.'
-            ], 422);
-        }
-
-        foreach ($request->entryAccounts as $row) {
-            if (
-                (float) ($row['debit'] ?? 0) <= 0 &&
-                (float) ($row['credit'] ?? 0) <= 0
-            ) {
-                return response()->json([
-                    'success' => false,
-                    'message' => "Account {$row['acctcode']} must have a Debit or Credit amount."
-                ], 422);
-            }
-        }
+        DB::connection('tfinance')->beginTransaction();
 
         try {
-            DB::connection('tfinance')->transaction(function () use ($request, $brcode) {
 
-                JvDvHead::create([
-                    'brcode'      => $brcode,
-                    'jvnumber'    => $request->jvnumber,
-                    'jvdate'      => Carbon::createFromFormat('m/d/Y', $request->jvdate)->format('Y-m-d'),
-                    'bookdate'    => Carbon::createFromFormat('m/d/Y', $request->bookdate)->format('Y-m-d'),
-                    'particulars' => $request->particulars,
+            $jvdvhead = [
+                'brcode' => $brcode,
+                'jvnumber' => $jvnumber,
+                'jvdate' => $request->jvdate,
+                'particulars' => $request->particulars,
+                'bookdate' => $request->bookdate,
 
-                    'dvnumber'    => $request->dvnumber,
-                    'dvamount'    => $request->dvamount,
-                    'rrfnumber'   => $request->rrfnumber,
-                    'dmnumber'    => $request->dmnumber,
+                'dvnumber' => $request->dvnumber,
+                'dvamount' => $request->dvamount,
+                'rrfnumber' => $request->rrfnumber,
+                'dmnumber' => $request->dmnumber,
 
-                    'posted'      => 0,
-                    'cancelled'   => 0,
+                'posted' => 0,
+                'cancelled' => 0,
+                'canceldate' => null,
 
-                    'bank'        => $request->bank,
-                    'acctno'      => $request->acctno,
-                    'checkno'     => $request->checkno,
+                'bank' => $request->bank,
+                'acctno' => $request->acctno,
+                'checkno' => $request->checkno,
 
-                    'preparedby'  => $request->preparedby,
-                    'approvedby'  => $request->approvedby,
-                    'checkedby'   => $request->checkedby,
+                'preparedby' => $request->preparedby,
+                'approvedby' => $request->approvedby,
+                'checkedby' => $request->checkedby,
 
-                    'encoded'     => $request->encoded,
-                    'edited'      => $request->edited,
+                'encoded' => $request->encoded,
+                'edited' => $request->edited,
 
-                    'dvbrcode'    => $request->dvbrcode,
-                    'transtype'   => $request->transtype,
-                    'canceldv'    => $request->canceldv,
-                    'prevjv'      => $request->prevjv,
-                    'temporaryjv' => $request->temporaryjv,
+                'dvbrcode' => $request->dvbrcode,
+                'transtype' => $request->transtype,
+                'canceldv' => $request->canceldv,
+                'prevjv' => $request->prevjv,
+                'temporaryjv' => $request->temporaryjv,
 
-                    'referenceDoc' => $request->referenceDoc,
-                    'referenceNo'  => $request->referenceNo,
-                    'supplier'     => $request->supplier,
-                ]);
+                'referenceDoc' => $request->referenceDoc,
+                'referenceNo' => $request->referenceNo,
+                'supplier' => $request->supplier,
+            ];
+            DB::connection('tfinance')
+                ->table('tJvDvHead')
+                ->insert($jvdvhead);
 
-                foreach ($request->entryAccounts as $row) {
+            foreach ($entryAccounts as $account) {
 
-                    JvDvBody::create([
-                        'brcode'   => $brcode,
-                        'jvnumber' => $request->jvnumber,
-                        'acctcode' => $row['acctcode'],
-                        'acctname' => $row['acctname'],
-                        'debit'    => $row['debit'] ?? 0,
-                        'credit'   => $row['credit'] ?? 0,
-                        'remarks'  => $row['remarks'] ?? null,
+                if (
+                    ($account['debit'] ?? 0) <= 0 &&
+                    ($account['credit'] ?? 0) <= 0
+                ) {
+                    throw new \Exception(
+                        'Debit and Credit cannot both be zero.'
+                    );
+                }
+
+                DB::connection('tfinance')
+                    ->table('tJvDvBody')
+                    ->insert([
+                        'brcode' => $brcode,
+                        'jvnumber' => $jvnumber,
+
+                        'acctcode' => $account['acctcode'],
+                        'acctname' => $account['acctname'],
+
+                        'debit' => $account['debit'] ?? 0,
+                        'credit' => $account['credit'] ?? 0,
+
+                        'remarks' => $account['remarks'] ?? null,
                     ]);
+            }
 
-                    if (!empty($row['detailAccounts'])) {
-
-                        foreach ($row['detailAccounts'] as $detail) {
-
-                            if (empty(array_filter($detail))) {
-                                continue;
-                            }
-
-                            $this->jvHelper->saveJvBodyDetail(
-                                [
-                                    'jvnumber' => $request->jvnumber,
-                                    'acctcode' => $row['acctcode'],
-                                    'acctname' => $row['acctname'],
-                                    'debit'    => $row['debit'] ?? 0,
-                                    'credit'   => $row['credit'] ?? 0,
-                                ],
-                                $detail,
-                                $brcode
-                            );
-                        }
-                    }
-                }
-
-                if (!empty($request->detailAccounts)) {
-
-                    foreach ($request->detailAccounts as $detail) {
-
-                        if (empty(array_filter($detail))) {
-                            continue;
-                        }
-
-                        $this->jvHelper->saveJvBodyDetail(
-                            [
-                                'jvnumber' => $request->jvnumber,
-                                'acctcode' => $detail['acctcode'] ?? null,
-                                'acctname' => $detail['acctname'] ?? null,
-                                'debit'    => $detail['debit'] ?? 0,
-                                'credit'   => $detail['credit'] ?? 0,
-                            ],
-                            $detail,
-                            $brcode
-                        );
-                    }
-                }
-
-                $this->jvHelper->deleteJvDetail(
-                    $brcode,
-                    $request->jvnumber
-                );
-            });
+            DB::connection('tfinance')->commit();
 
             return response()->json([
-                'success'  => true,
-                'message'  => 'JV data saved successfully.',
-                'jvnumber' => $request->jvnumber
+                'success' => true,
+                'message' => 'JV data saved successfully.',
+                'jvnumber' => $jvnumber
             ]);
         } catch (\Exception $e) {
+
+            DB::connection('tfinance')->rollBack();
 
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to save JV data.',
-                'error'   => $e->getMessage()
+                'error' => $e->getMessage()
             ], 500);
         }
     }
+
     public function extractRrf(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'brcode' => ['required', 'string', 'max:10'],
             'rrfno' => ['required', 'string', 'max:30'],
             'dvno' => ['required', 'string', 'max:30'],
-        ], [
-            'brcode.required' => 'Branch code is required.',
-            'rrfno.required' => 'RRF number is required.',
-            'dvno.required' => 'DV number is required.',
         ]);
 
         if ($validator->fails()) {
@@ -701,8 +653,511 @@ class JVController extends Controller
         }
     }
 
+    public function printJV(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'jvnumber' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $brcode = trim($request->brcode);
+        $jvnumber = trim($request->jvnumber);
+
+        $head = JvDvHead::from('tJvDvHead as jvhead')
+            ->leftJoin('PIS.dbo.lbBranch as branch', 'jvhead.brcode', '=', 'branch.BrCode')
+            ->select(
+                'jvhead.*',
+                'branch.BrLoc as branchLocation',
+                'branch.BusName as branchName',
+                'branch.BrAddress as branchAddress',
+                'branch.company'
+            )
+            ->where('jvhead.jvnumber', $jvnumber)
+            ->where('jvhead.brcode', $brcode)
+            ->first();
+
+        if (empty($head)) {
+            return response()->json(['message' => 'JV not found.'], 404);
+        }
+
+        $body = JvDvBody::select(
+            'acctcode',
+            'acctname',
+            DB::raw('SUM(debit) as debit'),
+            DB::raw('SUM(credit) as credit'),
+            DB::raw('MIN(uniqueid) as uniqueid')
+        )
+            ->where('jvnumber', $jvnumber)
+            ->where('brcode', $brcode)
+            ->groupBy('acctcode', 'acctname')
+            ->orderBy('uniqueid')
+            ->get()
+            ->toArray();
+
+        if (count($body) == 0) {
+            return response()->json(['message' => 'No Data Found'], 400);
+        }
+
+        $references = collect([
+            trim($head->dvnumber ?? '') !== '' ? 'DV#' . trim($head->dvnumber) : '',
+            trim($head->checkno ?? '') !== '' ? 'CHECK#' . trim($head->checkno) : '',
+            trim($head->rrfnumber ?? '') !== '' ? 'RRF#' . trim($head->rrfnumber) : '',
+        ])->filter()->implode(' ');
+
+        $particulars = trim($head->particulars ?? '');
+
+        if ($references !== '') {
+            $particulars .= ' (REFERENCE: ' . $references . ')';
+        }
+
+        $branchName = $head->branchName ?: $head->branchLocation;
+        $branchNameParts = explode('-', (string) $branchName);
+
+        if (isset($branchNameParts[1])) {
+            $branchName = trim($branchNameParts[0] ?? '');
+        }
+
+        $branchLocation = $head->branchLocation;
+        $branchLocationParts = explode('-', (string) $branchLocation);
+
+        if (isset($branchLocationParts[1])) {
+            $branchLocation = trim($branchLocationParts[1] ?? '');
+        }
+        $header = (object) [
+            'jvnumber' => $head->jvnumber,
+            'bookdate' => $head->bookdate ? date('d-M-Y', strtotime($head->bookdate)) : '',
+            'jvdate' => $head->jvdate ? date('d-M-Y', strtotime($head->jvdate)) : '',
+            'particulars' => $particulars,
+            'branchName' => $branchName,
+            'branchLocation' => $branchLocation,
+            'branchAddress' => $head->branchAddress,
+            'company' => $head->company,
+            'draftLabel' => intval($head->posted) === 0 ? 'D R A F T' : '',
+            'cancelledLabel' => intval($head->cancelled) === 1 ? 'C A N C E L L E D' : '',
+            'dateprinted' => date('M d, Y h:i A'),
+        ];
+
+        if ($header->cancelledLabel !== '') {
+            $header->draftLabel = '';
+        }
+
+        $signatories = (object) [
+            'preparedby' => trim(strtoupper($head->preparedby ?? '')),
+            'checkedby' => trim(strtoupper($head->checkedby ?? '')),
+            'approvedby' => trim(strtoupper($head->approvedby ?? '')),
+        ];
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.JV.jv',
+            ['header' => $header, 'body' => $body, 'signatories' => $signatories]
+        )->setPaper('a4', 'portrait');
+
+        return $pdf->stream('jv_' . $brcode . '_' . $jvnumber . '.pdf');
+    }
+
+
+    public function printJvAr(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'jvnumber' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $brcode = trim($request->brcode);
+        $jvnumber = trim($request->jvnumber);
+
+        $rows = JVDvAr::from('tJvDvAr as ar')
+            ->leftJoin('tJvDvHead as jvhead', function ($join) {
+                $join->on('ar.brcode', '=', 'jvhead.brcode')
+                    ->on('ar.jvnumber', '=', 'jvhead.jvnumber');
+            })
+            ->leftJoin('PIS.dbo.lbBranch as branch', 'ar.brcode', '=', 'branch.BrCode')
+            ->select(
+                'ar.acctcode',
+                'ar.acctname',
+                'ar.contractnumber',
+                'ar.contractyear',
+                'ar.areaid',
+                'ar.debit',
+                'ar.credit',
+                'jvhead.jvnumber',
+                'jvhead.dvnumber',
+                'jvhead.cancelled',
+                'branch.BrLoc as branchLocation',
+                'branch.BusName as branchName',
+                'branch.company'
+            )
+            ->where('ar.jvnumber', $jvnumber)
+            ->where('ar.brcode', $brcode)
+            ->orderBy('ar.uid')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return response()->json(['message' => 'No JV AR data found.'], 404);
+        }
+
+        $head = $rows->first();
+        $body = $rows
+            ->map(function ($row) {
+                return [
+                    'acctcode' => trim($row->acctcode ?? ''),
+                    'acctname' => trim($row->acctname ?? ''),
+                    'contractnumber' => trim($row->contractnumber ?? ''),
+                    'contractyear' => trim($row->contractyear ?? ''),
+                    'areaid' => trim($row->areaid ?? ''),
+                    'debit' => round(floatval($row->debit ?? 0), 2),
+                    'credit' => round(floatval($row->credit ?? 0), 2),
+                    'dvnumber' => trim($row->dvnumber ?? ''),
+                ];
+            })
+            ->toArray();
+
+        $branchName = $head->branchName ?: $head->branchLocation;
+        $branchNameParts = explode('-', (string) $branchName);
+
+        if (isset($branchNameParts[1])) {
+            $branchName = trim($branchNameParts[0] ?? '');
+        }
+
+        $branchLocation = $head->branchLocation;
+        $branchLocationParts = explode('-', (string) $branchLocation);
+
+        if (isset($branchLocationParts[1])) {
+            $branchLocation = trim($branchLocationParts[1] ?? '');
+        }
+
+        $header = (object) [
+            'jvnumber' => $head->jvnumber,
+            'branchName' => $branchName,
+            'branchLocation' => $branchLocation,
+            'company' => $head->company,
+            'draftLabel' => '',
+            'cancelledLabel' => intval($head->cancelled) === 1 ? 'C A N C E L L E D' : '',
+            'dateprinted' => date('M d, Y h:i A'),
+        ];
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.JV.jvar',
+            ['header' => $header, 'body' => $body]
+        )->setPaper('a4', 'portrait');
+
+        return $pdf->stream('jvar_' . $brcode . '_' . $jvnumber . '.pdf');
+    }
+
+    public function printJvDetail(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'jvnumber' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $brcode = trim($request->brcode);
+        $jvnumber = trim($request->jvnumber);
+
+        $rows = JvDvBodyDetail::from('tJvDvBodyDetail as detail')
+            ->leftJoin('tJvDvHead as jvhead', function ($join) {
+                $join->on('detail.brcode', '=', 'jvhead.brcode')
+                    ->on('detail.jvnumber', '=', 'jvhead.jvnumber');
+            })
+            ->leftJoin('PIS.dbo.lbBranch as branch', 'detail.brcode', '=', 'branch.BrCode')
+            ->select(
+                'detail.acctcode',
+                'detail.acctname',
+                'detail.taxpayer',
+                'detail.debit',
+                'detail.credit',
+                'jvhead.jvnumber',
+                'jvhead.dvnumber',
+                'jvhead.cancelled',
+                'branch.BrLoc as branchLocation',
+                'branch.BusName as branchName',
+                'branch.company'
+            )
+            ->where('detail.jvnumber', $jvnumber)
+            ->where('detail.brcode', $brcode)
+            ->orderBy('detail.uid')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return response()->json(['message' => 'No JV detail data found.'], 404);
+        }
+
+        $head = $rows->first();
+        $totalDebit = round(floatval($rows->sum('debit')), 2);
+        $totalCredit = round(floatval($rows->sum('credit')), 2);
+
+        if ($totalDebit == 0 || $totalCredit == 0) {
+            $bodyQuery = DB::connection('tfinance')
+                ->table('tJvDvBody')
+                ->where('jvnumber', $jvnumber)
+                ->where('brcode', $brcode);
+
+            if ($totalDebit == 0) {
+                $bodyQuery->where('debit', $totalCredit);
+            } else {
+                $bodyQuery->where('credit', $totalDebit);
+            }
+
+            $balancingRow = $bodyQuery->first();
+
+            if (!empty($balancingRow)) {
+                JvDvBodyDetail::create([
+                    'brcode' => $brcode,
+                    'jvnumber' => $jvnumber,
+                    'acctcode' => $balancingRow->acctcode,
+                    'acctname' => $balancingRow->acctname,
+                    'taxpayer' => '',
+                    'tin' => '',
+                    'gross' => 0,
+                    'debit' => round(floatval($balancingRow->debit ?? 0), 2),
+                    'credit' => round(floatval($balancingRow->credit ?? 0), 2),
+                ]);
+
+                $rows->push((object) [
+                    'acctcode' => $balancingRow->acctcode,
+                    'acctname' => $balancingRow->acctname,
+                    'taxpayer' => '',
+                    'debit' => round(floatval($balancingRow->debit ?? 0), 2),
+                    'credit' => round(floatval($balancingRow->credit ?? 0), 2),
+                    'dvnumber' => $head->dvnumber,
+                ]);
+            }
+        }
+
+        $body = $rows
+            ->map(function ($row) {
+                return [
+                    'acctcode' => trim($row->acctcode ?? ''),
+                    'acctname' => trim($row->acctname ?? ''),
+                    'taxpayer' => trim($row->taxpayer ?? ''),
+                    'debit' => round(floatval($row->debit ?? 0), 2),
+                    'credit' => round(floatval($row->credit ?? 0), 2),
+                    'dvnumber' => trim($row->dvnumber ?? ''),
+                ];
+            })
+            ->toArray();
+
+        $branchName = $head->branchName ?: $head->branchLocation;
+        $branchNameParts = explode('-', (string) $branchName);
+
+        if (isset($branchNameParts[1])) {
+            $branchName = trim($branchNameParts[0] ?? '');
+        }
+
+        $branchLocation = $head->branchLocation;
+        $branchLocationParts = explode('-', (string) $branchLocation);
+
+        if (isset($branchLocationParts[1])) {
+            $branchLocation = trim($branchLocationParts[1] ?? '');
+        }
+
+        $header = (object) [
+            'jvnumber' => $head->jvnumber,
+            'branchName' => $branchName,
+            'branchLocation' => $branchLocation,
+            'company' => $head->company,
+            'draftLabel' => '',
+            'cancelledLabel' => intval($head->cancelled) === 1 ? 'C A N C E L L E D' : '',
+            'dateprinted' => date('M d, Y h:i A'),
+        ];
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.JV.jvdetail',
+            ['header' => $header, 'body' => $body]
+        )->setPaper('a4', 'portrait');
+
+        return $pdf->stream('jvdetail_' . $brcode . '_' . $jvnumber . '.pdf');
+    }
+    public function printJvDvTransfer(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'jvnumber' => 'required',
+            'brcode' => 'required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $brcode = trim($request->brcode);
+        $jvnumber = trim($request->jvnumber);
+        $jvParts = explode('-', $jvnumber);
+        $period = '';
+
+        if (count($jvParts) >= 2) {
+            $period = strtoupper(date('F Y', strtotime(intval($jvParts[1]) . '/1/' . intval($jvParts[0]))));
+        }
+
+        $branch = LBBranch::query()
+            ->select('BrLoc as branchLocation', 'BusName as branchName', 'BrAddress as branchAddress')
+            ->where('BrCode', $brcode)
+            ->first();
+
+        $sharingRowsFlat = JvDvsharing::from('tJvDvSharing as sharing')
+            ->leftJoin('PIS.dbo.lbBranch as branch', 'sharing.brcode', '=', 'branch.BrCode')
+            ->select(
+                'sharing.brcode',
+                'branch.BrLoc as branchLocation',
+                'sharing.acctcode',
+                'sharing.acctname',
+                'sharing.debit',
+                'sharing.credit'
+            )
+            ->where('sharing.source', $brcode)
+            ->where('sharing.jvno', $jvnumber)
+            ->orderBy('sharing.brcode')
+            ->orderBy('sharing.acctcode')
+            ->get();
+
+        if ($sharingRowsFlat->isEmpty()) {
+            return response()->json(['message' => 'No JV transfer data found.'], 404);
+        }
+
+        $branches = $sharingRowsFlat
+            ->map(function ($row) {
+                return (object) [
+                    'brcode' => $row->brcode,
+                    'branchLocation' => $row->branchLocation,
+                ];
+            })
+            ->unique(function ($row) {
+                return trim($row->brcode ?? '');
+            })
+            ->sortBy(function ($row) {
+                return trim($row->brcode ?? '');
+            })
+            ->values();
+
+        $departments = [
+            ['length' => 3, 'code' => '901', 'label' => 'FINANCE DEPARTMENT (901 100)'],
+            ['length' => 3, 'code' => '902', 'label' => 'MARKETING DEPARTMENT (902 100)'],
+            ['length' => 3, 'code' => '903', 'label' => 'ADMINISTRATION DEPARTMENT (903 100)'],
+            ['length' => 3, 'code' => '904', 'label' => 'HUMAN RESOURCE / PERSONNEL DEPARTMENT (904 100)'],
+            ['length' => 3, 'code' => '905', 'label' => 'MANAGEMENT INFORMATION SYSTEM DEPARTMENT (905 100)'],
+            ['length' => 3, 'code' => '906', 'label' => 'OFFICE OF THE PRESIDENT (906 100)'],
+            ['length' => 4, 'code' => '1000', 'label' => 'EXECUTIVE EXPENSES (1000 000)'],
+            ['length' => 4, 'code' => '1100', 'label' => 'CENTRAL SERVICES (1100 000)'],
+        ];
+
+        $accountTotals = JvDvsharing::from('tJvDvSharing')
+            ->select('acctcode', DB::raw('SUM(debit - credit) as amount'))
+            ->where('source', $brcode)
+            ->where('jvno', $jvnumber)
+            ->groupBy('acctcode')
+            ->pluck('amount', 'acctcode');
+
+        $sharingRows = $sharingRowsFlat->groupBy(function ($row) {
+            return trim($row->brcode ?? '');
+        });
+
+        $pages = [];
+
+        foreach ($branches as $transferBranch) {
+            $rows = $sharingRows->get(trim($transferBranch->brcode ?? ''), collect());
+
+            $sections = [];
+            $branchShareTotal = 0;
+            $branchGrandTotal = 0;
+
+            foreach ($departments as $department) {
+                $sectionRows = [];
+                $sectionShareTotal = 0;
+                $sectionGrandTotal = 0;
+
+                foreach ($rows as $row) {
+                    $acctcode = trim($row->acctcode ?? '');
+
+                    if (substr($acctcode, 0, $department['length']) !== $department['code']) {
+                        continue;
+                    }
+
+                    $share = round(floatval($row->debit ?? 0) - floatval($row->credit ?? 0), 2);
+                    $grandTotal = round(floatval($accountTotals->get($acctcode, 0)), 2);
+                    $sectionShareTotal += $share;
+                    $sectionGrandTotal += $grandTotal;
+                    $branchShareTotal += $share;
+                    $branchGrandTotal += $grandTotal;
+
+                    $sectionRows[] = [
+                        'acctname' => strtoupper(trim($row->acctname ?? '')),
+                        'share' => $share,
+                        'total' => $grandTotal,
+                    ];
+                }
+
+                if (count($sectionRows) > 0) {
+                    $sections[] = [
+                        'label' => $department['label'],
+                        'rows' => $sectionRows,
+                        'shareTotal' => $sectionShareTotal,
+                        'grandTotal' => $sectionGrandTotal,
+                    ];
+                }
+            }
+
+            $pages[] = [
+                'branchName' => strtoupper(trim($transferBranch->branchLocation ?? '')),
+                'sections' => $sections,
+                'shareTotal' => $branchShareTotal,
+                'grandTotal' => $branchGrandTotal,
+            ];
+        }
+
+        $header = (object) [
+            'branchName' => strtoupper(trim($branch->branchName ?? '')),
+            'branchLocation' => strtoupper(trim($branch->branchLocation ?? '')),
+            'branchAddress' => strtoupper(trim($branch->branchAddress ?? '')),
+            'period' => $period,
+            'dateprinted' => date('F j, Y'),
+        ];
+
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.AccountsPayable.JV.jvdvtransfer',
+            ['header' => $header, 'pages' => $pages]
+        )->setPaper('a4', 'portrait');
+
+        return $pdf->stream('jvdvtransfer_' . $brcode . '_' . $jvnumber . '.pdf');
+    }
+    // Detailed entry, save in JvDvAr
+    public function saveJvBodyDetail($entryData, $account, $brcode)
+    {
+        $detailData = array_merge($entryData, [
+            'brcode' => $brcode,
+            'gross' => $account['gross'] ?? 0,
+            'tin' => $account['tin'] ?? null,
+            'taxpayer' => $account['taxpayer'] ?? null,
+            'details' => $account['details'] ?? null,
+            'atc_code' => $account['atc_code'] ?? null,
+        ]);
+
+        return JvDvBodyDetail::create($detailData);
+    }
+
+
+    public function fetchJvAccount($jvNumber, $brcode)
+    {
+        $entryAccounts = JvDvBody::where('jvnumber', $jvNumber)
+            ->where('brcode', $brcode)
+            ->get();
+
+        return response()->json($entryAccounts);
+    }
+
     public function fetchJvData($brcode, $jvnumber)
     {
+
         $jvhead = JvDvHead::from('tJvDvHead as jvhead')
             ->leftJoin(
                 'PIS.dbo.lbBranch as branch',
@@ -725,6 +1180,14 @@ class JVController extends Controller
             ], 404);
         }
 
+        // format dvamount to 2 decimal places
+        $jvhead->dvamount = number_format(
+            (float) ($jvhead->dvamount ?? 0),
+            2,
+            '.',
+            ''
+        );
+
         $jvbody = JvDvBody::where('brcode', $brcode)
             ->where('jvnumber', $jvnumber)
             ->get();
@@ -735,11 +1198,19 @@ class JVController extends Controller
                 'jvnumber' => $body->jvnumber,
                 'acctcode' => $body->acctcode,
                 'acctname' => $body->acctname,
-                'debit' => $body->debit,
-                'credit' => $body->credit,
+                'debit' => number_format((float) $body->debit, 2, '.', ''),
+                'credit' => number_format((float) $body->credit, 2, '.', ''),
                 'remarks' => $body->remarks,
             ];
         });
+
+        $jvhead->jvdate = $jvhead->jvdate
+            ? Carbon::parse($jvhead->jvdate)->format('m/d/Y')
+            : null;
+
+        $jvhead->bookdate = $jvhead->bookdate
+            ? Carbon::parse($jvhead->bookdate)->format('m/d/Y')
+            : null;
 
         // if the bodydetails need to fetch
         // $jvbodyDetails = JvDvBodyDetail::where('brcode', $brcode)
@@ -756,36 +1227,60 @@ class JVController extends Controller
     public function updateJvData(Request $request, $brcode, $jvnumber)
     {
         try {
-            DB::connection('tfinance')->transaction(function () use ($request, $brcode, $jvnumber) {
 
-                $jvhead = JvDvHead::where('brcode', $brcode)
-                    ->where('jvnumber', $jvnumber)
-                    ->first();
+            $jvhead = JvDvHead::where('brcode', $brcode)
+                ->where('jvnumber', $jvnumber)
+                ->first();
 
-                if (!$jvhead) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => "JV# {$jvnumber} not found.",
-                    ], 404);
-                }
-
-                $jvhead->update($request->only([
-                    'jvdate',
-                    'bookdate',
-                    'particulars',
-                    'preparedby',
-                    'approvedby',
-                    'checkedby',
-                ]));
-
-                // Update entry accounts logic here (soon)
-
+            if (!$jvhead) {
                 return response()->json([
-                    'success' => true,
-                    'message' => "JV# {$jvnumber} updated successfully.",
-                ]);
+                    'success' => false,
+                    'message' => "JV# {$jvnumber} not found.",
+                ], 404);
+            }
+
+            DB::connection('tfinance')->transaction(function () use (
+                $request,
+                $jvhead,
+                $brcode,
+                $jvnumber,
+            ) {
+
+                JvDvHead::where('brcode', $brcode)
+                    ->where('jvnumber', $jvnumber)
+                    ->update([
+                        'jvdate'      => $request->jvdate,
+                        'bookdate'    => $request->bookdate,
+                        'particulars' => $request->particulars,
+                        'preparedby'  => $request->preparedby,
+                        'approvedby'  => $request->approvedby,
+                        'checkedby'   => $request->checkedby,
+                    ]);
+
+                if ($request->has('entryAccounts')) {
+
+                    JvDvBody::where('brcode', $brcode)
+                        ->where('jvnumber', $jvnumber)
+                        ->delete();
+
+                    foreach ($request->entryAccounts as $entry) {
+
+                        JvDvBody::create([
+                            'brcode'    => $brcode,
+                            'jvnumber'  => $jvnumber,
+                            'acctcode'  => $entry['acctcode'],
+                            'acctname'  => $entry['acctname'],
+                            'debit'     => $entry['debit'] ?? 0,
+                            'credit'    => $entry['credit'] ?? 0,
+                            'remarks'   => $entry['remarks'] ?? null,
+                        ]);
+                    }
+                }
             });
+
+            return $this->fetchJvData($brcode, $jvnumber);
         } catch (\Exception $e) {
+
             return response()->json([
                 'success' => false,
                 'message' => "Failed to update JV# {$jvnumber}.",
@@ -795,7 +1290,7 @@ class JVController extends Controller
     }
 
 
-    public function postJV(Request $request, JVHelperCtrl $jvHelper)
+    public function postJV(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'brcode' => 'required|string',
@@ -814,7 +1309,7 @@ class JVController extends Controller
             ], 422);
         }
 
-        $result = $jvHelper->processPosting(
+        $result = $this->jvHelper->processPosting(
             $request->brcode,
             $request->jvnumber,
         );
@@ -928,5 +1423,43 @@ class JVController extends Controller
             $result,
             $result['success'] ? 200 : 400
         );
+    }
+
+    public function getDVPreview(Request $request)
+    {
+        $request['dvnumber'] = str_pad(
+            intval($request->dvnumber),
+            8,
+            "0",
+            STR_PAD_LEFT
+        );
+
+        $dv = DVHead::where('dvnumber', $request->dvnumber)
+            ->where('brcode', $request->brcode)
+            ->first();
+
+        if (!$dv) {
+            return response()->json([
+                'message' => 'DV not found.'
+            ], 404);
+        }
+
+        $details = DVBody::select(
+            'acctcode',
+            'acctname',
+            'debit',
+            'credit'
+        )
+            ->where('dvnumber', $request->dvnumber)
+            ->where('brcode', $request->brcode)
+            ->get();
+
+        return response()->json([
+            'payee' => $dv->payee,
+            'particulars' => $dv->particulars,
+            'details' => $details,
+            'totalDebit' => $details->sum('debit'),
+            'totalCredit' => $details->sum('credit'),
+        ]);
     }
 }

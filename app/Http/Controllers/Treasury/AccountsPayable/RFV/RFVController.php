@@ -48,7 +48,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -737,7 +737,11 @@ class RFVController extends Controller
                 $nextCheck = (int) $lastUsed + 1;
                 $checkNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
             }
-
+            if ($lastUsed === $chkTo) {
+                return response()->json([
+                    'error' => 'Series of Check Number are all used.'
+                ]);
+            }
             ///check cancelled Checks
             $isCancelled = CancelledCheck::where('BankName', $bank)
                 ->where('BrCode', $brCode)
@@ -1023,7 +1027,6 @@ class RFVController extends Controller
 
         $hasUnusedChecks = CheckBook::where('BankName', $bankName)
             ->where('BrCode', $brcode)
-            ->where('Status', 0)
             ->whereIn('ChkStat', ['C', 'U'])
             ->exists();
 

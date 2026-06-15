@@ -620,8 +620,10 @@ class SJPrintingMotherCtrl extends Controller
                         $contract_number = $data->contno;
                         $buyer = trim($data->buyer);
                         $previous_contract_number = $data->prevcn;
-                        $previous_lots = $data->prevlots == 0 ? '' : $data->prevlots;
-                        $previous_contract_price = $data->prevcp == 0 ? '' : $data->prevcp;
+                        $previous_lots = $data->prevlots == 0 ? 0 : (float) $data->prevlots;
+                        $previous_contract_price = $data->prevcp == 0
+                            ? 0
+                            : (float) $data->prevcp;
                         $remarks = '';
                         $appraisal = 0;
 
@@ -665,9 +667,9 @@ class SJPrintingMotherCtrl extends Controller
                                 $base_array->lot_price = $appraisal;
                                 $base_array->remarks = strtoupper($transaction_type)
                                     . "\nPrev CN: {$previous_contract_number}"
-                                    . "\nPrev CP: " . number_format($previous_contract_price, 2)
+                                    . "\nPrev CP: " . $previous_contract_price
                                     . "\nPrev Lots: {$previous_lots}"
-                                    . "\nApp. Inc.: " . number_format($appraisal, 2);
+                                    . "\nApp. Inc.: " . $appraisal;
                             }
 
                             if ($transaction_type === "TRANSFER" || $transaction_type === "DOWNGRADE" || $transaction_type === "REINSTATE" || $transaction_type === "RESTRUCTURE") {

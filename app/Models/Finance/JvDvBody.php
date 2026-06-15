@@ -12,6 +12,8 @@ class JvDvBody extends Model
     use HasFactory;
 
     use TrimOnFetch;
+
+    public $timestamps = false;
     protected $connection = 'tfinance';
 
     protected $table = 'tJvDvBody';
@@ -33,6 +35,4 @@ class JvDvBody extends Model
             ->where('brcode', $this->brcode)
             ->where('jvnumber', $this->jvnumber);
     }
-
-    public $timestamps = false;
 }

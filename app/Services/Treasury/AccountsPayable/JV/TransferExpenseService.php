@@ -23,7 +23,7 @@ class TransferExpenseService
         'central' => ['1100'],
     ];
 
-    private const SHARING_EXCLUDED_ACCOUNTS = [
+    private const DEPARTMENT_CLEARING_ACCOUNTS = [
         '901 100',
         '902 100',
         '903 100',
@@ -31,6 +31,10 @@ class TransferExpenseService
         '905 100',
         '906 100',
         '907 100',
+    ];
+
+    private const TAKEUP_CLEARING_ACCOUNTS = [
+        ...self::DEPARTMENT_CLEARING_ACCOUNTS,
         '1000 000',
         '1100 000',
     ];
@@ -186,16 +190,25 @@ class TransferExpenseService
             return collect();
         }
 
+        return $this->mergeExpenseCollections(
+            $this->hoSharingRows($startDate, ['901', '902', '903', '904', '905', '906', '907'], self::DEPARTMENT_CLEARING_ACCOUNTS),
+            $this->hoSharingRows($startDate, ['1000'], ['1000 000']),
+            $this->hoSharingRows($startDate, ['1100'], ['1100 000'])
+        );
+    }
+
+    private function hoSharingRows(string $startDate, array $prefixes, array $excludedAccounts): Collection
+    {
         return JvDvsharing::query()
             ->selectRaw("'SHARING' as source")
             ->select('acctcode', 'acctname')
             ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
             ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
-            ->where('brcode', $brcode)
+            ->where('brcode', self::HO_BRANCH)
             ->whereRaw('LEFT(jvno, 7) = ?', [$this->periodJvPrefix($startDate)])
             ->where('source', '<>', self::HO_BRANCH)
-            ->whereNotIn('acctcode', self::SHARING_EXCLUDED_ACCOUNTS)
-            ->where($this->accountPrefixPredicate('acctcode', ['901', '902', '903', '904', '905', '906', '907', '1000', '1100'], true))
+            ->whereNotIn('acctcode', $excludedAccounts)
+            ->where($this->accountPrefixPredicate('acctcode', $prefixes, true))
             ->groupBy('acctcode', 'acctname')
             ->get()
             ->map(fn($row) => $this->normalizeExpenseRow($row, 'SHARING', true));
@@ -214,7 +227,7 @@ class TransferExpenseService
             ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
             ->where('brcode', $brcode)
             ->where('jvnumber', $this->periodJvPrefix($startDate) . '-05')
-            ->whereNotIn('acctcode', self::SHARING_EXCLUDED_ACCOUNTS)
+            ->whereNotIn('acctcode', self::TAKEUP_CLEARING_ACCOUNTS)
             ->where($this->accountPrefixPredicate('acctcode', ['901', '902', '903', '904', '905', '906', '907', '1000', '1100'], true))
             ->groupBy('acctcode', 'acctname')
             ->get()

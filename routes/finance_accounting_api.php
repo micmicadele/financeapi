@@ -236,6 +236,11 @@ Route::group(
     Route::post('extract/DRSI', [IAPSExtractionCtrl::class, 'extractDrSi']);
     Route::post('extract/CFR', [IAPSExtractionCtrl::class, 'extractCFR']);
     Route::post('extract/DMCM', [IAPSMiscExtractionCtrl::class, 'debitcreditMemoExtract']);
+    Route::post('extract/ITP', [IAPSMiscExtractionCtrl::class, 'inputTaxProoflistExtract']);
+
+
+    // Saving
+    Route::post('save/ITP', [IAPSMiscExtractionCtrl::class, 'saveInputTax']);
 
 
 
