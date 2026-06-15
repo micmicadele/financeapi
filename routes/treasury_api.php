@@ -12,6 +12,7 @@ use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
 use App\Http\Controllers\Treasury\NotificationController;
 use App\Http\Controllers\UsersController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVController;
+use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -219,6 +220,7 @@ Route::group(
                 Route::post('/fetch/{brcode}/{jvnumber}', [JVController::class, 'fetchJvData']);
                 Route::put('/update/{brcode}/{jvnumber}', [JVController::class, 'updateJvData']);
                 Route::post('/dv-preview', [JVController::class, 'getDVPreview']);
+                Route::get('bank-accounts/{brcode}', [JVHelperCtrl::class, 'getBanks']);
 
                 Route::post('/delete', [JVController::class, 'deleteJV']);
                 Route::post('/cancel', [JVController::class, 'cancelJV']);

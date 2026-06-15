@@ -17,6 +17,7 @@ class JvDvBody extends Model
     protected $connection = 'tfinance';
 
     protected $table = 'tJvDvBody';
+    protected $primaryKey = 'uniqueid';
 
     protected $fillable = [
         'brcode',
