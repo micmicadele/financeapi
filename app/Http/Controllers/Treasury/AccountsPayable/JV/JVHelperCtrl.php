@@ -15,6 +15,7 @@ use App\Models\Treasury\DVCheckData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Finance\tFin_GlTrans;
+use App\Models\Treasury\CheckBook;
 
 class JVHelperCtrl extends Controller
 {
@@ -295,7 +296,7 @@ class JVHelperCtrl extends Controller
             ->delete();
     }
 
-    private function validateBookNotPosted(
+    public function validateBookNotPosted(
         string $company,
         string $brcode,
         string $bookDate
@@ -335,5 +336,20 @@ class JVHelperCtrl extends Controller
         if ($exists) {
             throw new \Exception('Book entries already posted.');
         }
+    }
+
+    public function getBanks($brcode)
+    {
+        return response()->json(
+            CheckBook::selectRaw("
+            BrCode as brcode,
+            bankname as bank,
+            acctnum
+        ")
+                ->where("brcode", $brcode)
+                ->orderBy("bankname")
+                ->orderBy("acctnum")
+                ->get()
+        );
     }
 }
