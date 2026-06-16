@@ -170,9 +170,11 @@ class AdvancesLiquidationCtrl extends Controller
         if ((clone $initial_query)->count() == 0) return response()->json(["message" => "No record found..", "status" => 401]);
         if ((clone $initial_query)->count() < 2) return response()->json(["message" => "Can't create AL..", "status" => 401]);
 
-        if ($branch->company == "KIA") $second_query = (clone $initial_query)->where("acctcode", "100 200-03")->count();
-        else if ($branch->company == "MORTUARY" || $branch->company == "VENTURES") $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "100 200-03", "100 500-01", "100 500-02", "100 500-03"])->count();
-        else $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "01213"])->count();
+        $second_query = (clone $initial_query)->where("acctname", "like", "%Advances%")->count();
+
+        // if ($branch->company == "KIA") $second_query = (clone $initial_query)->where("acctcode", "100 200-03")->count();
+        // else if ($branch->company == "MORTUARY" || $branch->company == "VENTURES") $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "100 200-03", "100 500-01", "100 500-02", "100 500-03"])->count();
+        // else $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "01213"])->count();
 
         if ($second_query == 0) return response()->json(["message" => "Can't create AL..", "status" => 401]);
 
