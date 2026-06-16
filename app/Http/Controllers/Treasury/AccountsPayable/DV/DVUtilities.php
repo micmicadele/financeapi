@@ -966,7 +966,7 @@ class DVUtilities extends Controller
             $vouchersPayable = (float) $totalDebit - (float) $totalCredit;
         }
 
-        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES") {
+        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES" || $details->Company == 'GARDEN PAWS') {
             $acctcode = '200 200';
         }
 
@@ -1170,7 +1170,7 @@ class DVUtilities extends Controller
             $vouchersPayable = (float) $totalDebit - (float) $totalCredit;
         }
 
-        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES") {
+        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES" || $details->Company == 'GARDEN PAWS') {
             $acctcode = '200 200';
         }
 
@@ -1278,7 +1278,7 @@ class DVUtilities extends Controller
             $vouchersPayable = (float) $totalDebit - (float) $totalCredit;
         }
 
-        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES") {
+        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES" || $details->Company == 'GARDEN PAWS') {
             $acctcode = '200 200';
         }
 

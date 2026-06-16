@@ -4,12 +4,18 @@ namespace App\Models\Finance;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\TrimOnFetch;
 
 class JvDvBodyDetail extends Model
 {
     use HasFactory;
+    use TrimOnFetch;
+
+    public $timestamps = false;
     protected $connection = 'tfinance';
+
     protected $table = 'tJvDvBodyDetail';
+
     protected $fillable = [
         'brcode',
         'jvnumber',
@@ -25,4 +31,11 @@ class JvDvBodyDetail extends Model
         'uid',
         'atc_code',
     ];
+
+    public function headForBranch()
+    {
+        return JvDvHead::query()
+            ->where('brcode', $this->brcode)
+            ->where('jvnumber', $this->jvnumber);
+    }
 }

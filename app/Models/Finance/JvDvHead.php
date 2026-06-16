@@ -2,6 +2,7 @@
 
 namespace App\Models\Finance;
 
+use App\Models\Libraries\PIS\LBBranch;
 use App\Traits\TrimOnFetch;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,8 +12,11 @@ class JvDvHead extends Model
     use HasFactory;
     use TrimOnFetch;
 
+    public $timestamps = false;
     protected $connection = 'tfinance';
+
     protected $table = 'tJvDvHead';
+
     protected $fillable = [
         'brcode',
         'jvnumber',
@@ -43,4 +47,23 @@ class JvDvHead extends Model
         'referenceNo',
         'supplier',
     ];
+
+    public function bodyForBranch()
+    {
+        return JvDvBody::query()
+            ->where('brcode', $this->brcode)
+            ->where('jvnumber', $this->jvnumber);
+    }
+
+    public function bodyDetailsForBranch()
+    {
+        return JvDvBodyDetail::query()
+            ->where('brcode', $this->brcode)
+            ->where('jvnumber', $this->jvnumber);
+    }
+
+    public function branch()
+    {
+        return $this->belongsTo(LBBranch::class, 'brcode', 'BrCode');
+    }
 }

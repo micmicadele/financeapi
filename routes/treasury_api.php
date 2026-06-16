@@ -12,6 +12,7 @@ use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
 use App\Http\Controllers\Treasury\NotificationController;
 use App\Http\Controllers\UsersController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVController;
+use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -204,7 +205,27 @@ Route::group(
             function () {
 
                 Route::get('/alljv', [JVController::class, 'getAllJV']);
+                Route::post('/extract-rrf', [JVController::class, 'extractRrf']);
+                Route::post('/reverse-jv', [JVController::class, 'reverseJv']);
+                Route::post('/transfer-expense', [JVController::class, 'transferExpense']);
+                Route::post('/take-up-sharing', [JVController::class, 'takeUpSharing']);
+                Route::post('/take-up-expense', [JVController::class, 'takeUpExpense']);
+                Route::post('/reports/jv-print', [JVController::class, 'printJV']);
+                Route::post('/reports/jvdetail-print', [JVController::class, 'printJvDetail']);
+                Route::post('/reports/jvdvtransfer-print', [JVController::class, 'printJvDvTransfer']);
+                Route::post('/reports/jvdvtransfersummary-print', [JVController::class, 'printJvDvTransferSummary']);
+                Route::post('/reports/jvar', [JVController::class, 'printJvAr']);
+                Route::post('/reports/jvar-print', [JVController::class, 'printJvAr']);
                 Route::post('/save', [JVController::class, 'saveJvData']);
+                Route::post('/fetch/{brcode}/{jvnumber}', [JVController::class, 'fetchJvData']);
+                Route::put('/update/{brcode}/{jvnumber}', [JVController::class, 'updateJvData']);
+                Route::post('/dv-preview', [JVController::class, 'getDVPreview']);
+                Route::get('bank-accounts/{brcode}', [JVHelperCtrl::class, 'getBanks']);
+
+                Route::post('/delete', [JVController::class, 'deleteJV']);
+                Route::post('/cancel', [JVController::class, 'cancelJV']);
+                Route::post('/unpost', [JVController::class, 'unpostJV']);
+                Route::post('/postjv', [JVController::class, 'postJV']);
             }
         );
     }
