@@ -1321,7 +1321,6 @@ class JVController extends Controller
             ], 404);
         }
 
-        // format dvamount to 2 decimal places
         $jvhead->dvamount = number_format(
             (float) ($jvhead->dvamount ?? 0),
             2,
@@ -1569,8 +1568,6 @@ class JVController extends Controller
 
     public function getDVPreview(Request $request)
     {
-        //validate first if nag eexist si dv number para hindi mag error if ever accident na null ung maipasa mo sa request hehe bading si jp -- okay na po hehe
-
         $validator = Validator::make($request->all(), [
             'dvnumber' => 'required',
             'brcode' => 'required',
@@ -1628,6 +1625,7 @@ class JVController extends Controller
         return response()->json([
             'payee' => $dv->payee,
             'particulars' => $dv->particulars,
+            'dvnumber' => $dvCheck->dvnumber,
             'details' => $details,
             'totalDebit' => $details->sum('debit'),
             'totalCredit' => $details->sum('credit'),
@@ -1638,5 +1636,88 @@ class JVController extends Controller
             // 'checkDate' => $dvCheck->checkdate,
             // 'checkAmount' => $dvCheck->checkamount,
         ]);
+    }
+
+    public function saveJvDvBodyDetail(Request $request)
+    {
+        $validate = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+            'entryAccountDetails' => 'required|array|min:1',
+            'entryAccountDetails.*.acctcode' => 'required|string',
+            'entryAccountDetails.*.acctname' => 'required|string',
+            'entryAccountDetails.*.taxpayer' => 'required|string',
+            'entryAccountDetails.*.tin' => 'required|string',
+            'entryAccountDetails.*.gross' => 'required',
+            'entryAccountDetails.*.debit' => 'required',
+            'entryAccountDetails.*.credit' => 'required',
+        ], [
+            'brcode.required' => 'Branch is required.',
+            'jvdate.date_format' => 'JV Date must be YYYY/MM/DD format.',
+            'entryAccountDetails.required' => 'Please add at least one account entry.',
+            'entryAccountDetails.min' => 'Please add account entry.',
+            'entryAccountDetails.*.acctcode.required' => 'Account code is required.',
+            'entryAccountDetails.*.acctname.required' => 'Account name is required.',
+            'entryAccountDetails.*.taxpayer.required' => 'Tax Payer is required.',
+            'entryAccountDetails.*.tin.required' => 'TIN is required.',
+            'entryAccountDetails.*.gross.required' => 'Gross is required.',
+            'entryAccountDetails.*.debit.required' => 'Debit is required.',
+            'entryAccountDetails.*.credit.required' => 'Credit is required.',
+        ]);
+
+        if ($validate->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed.',
+                'errors' => $validate->errors()
+            ], 422);
+        }
+
+        $branch = LBBranch::where('BrLoc', $request->brcode)
+            ->select('BrCode')
+            ->first();
+
+        $brcode = $branch->BrCode ?? $request->brcode;
+
+        DB::connection('tfinance')->beginTransaction();
+
+        try {
+
+            foreach ($request->entryAccountDetails as $detail) {
+
+                DB::connection('tfinance')
+                    ->table('tJvDvBodyDetail')
+                    ->insert([
+                        'brcode'    => $brcode,
+                        'jvnumber'  => $request->jvnumber,
+                        'acctcode'  => $detail['acctcode'],
+                        'acctname'  => $detail['acctname'],
+                        'taxpayer'  => $detail['taxpayer'],
+                        'tin'       => $detail['tin'],
+                        'gross'     => $detail['gross'],
+                        'debit'     => $detail['debit'],
+                        'credit'    => $detail['credit'],
+                        'details'   => $detail['details'] ?? null,
+                        'remarks'   => $detail['remarks'] ?? null,
+                        'atc_code'  => $detail['atc_code'] ?? null,
+                    ]);
+            }
+
+            DB::connection('tfinance')->commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'JV Detail successfully saved.'
+            ]);
+        } catch (\Exception $e) {
+
+            DB::connection('tfinance')->rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to save JV Detail.',
+                'error'   => $e->getMessage()
+            ], 500);
+        }
     }
 }
