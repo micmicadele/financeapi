@@ -3002,7 +3002,7 @@ class IAPSExtractionCtrl extends Controller
     ];
    }
   }
-  return $header;
+
   foreach ($dvnums['dvnumbers'] as $dvData) {
    $getDvBody = DVHead::select('tDvBody.acctcode', 'tDvBody.acctname')
     ->leftjoin('tDvBody', function ($join) {
