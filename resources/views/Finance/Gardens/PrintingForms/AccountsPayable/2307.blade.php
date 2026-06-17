@@ -19,9 +19,10 @@
 
     $image = 'imgfrm2307_enu_signed.bmp';
 
-    if ($signatory->brcode != '001') {
-        $image = 'imgfrm2307.bmp';
-    }
+    // if ($signatory->brcode != '001') {
+    //     $image = 'imgfrm2307.bmp';
+    // }
+
 @endphp
 
 <body>

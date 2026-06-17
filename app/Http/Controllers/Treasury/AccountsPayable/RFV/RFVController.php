@@ -48,7 +48,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -1707,33 +1707,26 @@ class RFVController extends Controller
             'TIN' => 'BUDGET AND COMPLIANCE MANAGER / 1231896010000'
         ];
 
-        if ($request->brcode != '001') {
-            $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname,1) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
-                ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
-                ->where('lbBranch.BrCode', '=', $request->brcode)
-                ->where('tEmployee.eRem', 'Active')
-                ->where('tEmployee.Positn', 'like', '%Manager%')
-                ->whereIn('tEmployee.LevelID', [1, 2])
-                ->orderBy('tEmployee.EmpID', 'desc')
-                ->first();
+        // if ($request->brcode != '001') {
+        //     $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname,1) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
+        //         ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
+        //         ->where('lbBranch.BrCode', '=', $request->brcode)
+        //         ->where('tEmployee.eRem', 'Active')
+        //         ->where('tEmployee.Positn', 'like', '%Manager%')
+        //         ->whereIn('tEmployee.LevelID', [1, 2])
+        //         ->orderBy('tEmployee.EmpID', 'desc')
+        //         ->first();
 
-            if (!empty($signatoryQuery)) {
-                $signatory = (object) [
-                    'brcode' => $request->brcode,
-                    'Name' => strtoupper($signatoryQuery?->Name),
-                    'TIN' => strtoupper($signatoryQuery?->Position) . ' / ' . str_pad(intval($signatoryQuery?->TIN), 13, "0", STR_PAD_RIGHT),
-                ];
-            }
-        }
+        //     if (!empty($signatoryQuery)) {
+        //         $signatory = (object) [
+        //             'brcode' => $request->brcode,
+        //             'Name' => strtoupper($signatoryQuery?->Name),
+        //             'TIN' => strtoupper($signatoryQuery?->Position) . ' / ' . str_pad(intval($signatoryQuery?->TIN), 13, "0", STR_PAD_RIGHT),
+        //         ];
+        //     }
+        // }
 
         $rfvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat(str_replace([":AM", ":PM"], '', $rfv->rfvdate))));
-
-        //break down gross on month
-
-        $range = $this->libraries->getQuarterRange($rfvDate);
-        $date_from = $range->date_from ?? '';
-        $date_to = $range->date_to ?? '';
-        // $quarter = $range->quarter ?? '';
 
         $quarter = '01';
         $startMonth = date('m', strtotime($rfvDate));
@@ -1750,6 +1743,27 @@ class RFVController extends Controller
         if ($startMonth == '03' || $startMonth == '06' || $startMonth == '09' || $startMonth == '12') {
             $quarter = 3;
         }
+
+        if ($startMonth == '01' || $startMonth == '02' || $startMonth == '03') {
+            $date_from->month = "01";
+        }
+        if ($startMonth == '04' || $startMonth == '05' || $startMonth == '06') {
+            $date_from->month = "04";
+        }
+        if ($startMonth == '07' || $startMonth == '08' || $startMonth == '09') {
+            $date_from->month = "07";
+        }
+        if ($startMonth == '10' || $startMonth == '11' || $startMonth == '12') {
+            $date_from->month = "10";
+        }
+
+        $endDate = date('Y-m-d', strtotime('+2 months', strtotime($date_from->year . '-' . $date_from->month . '-01')));
+
+        $date_to = (object) [
+            'year' => date('Y', strtotime($rfvDate)),
+            'month' => date('m', strtotime($endDate)),
+            'day' => date('t', strtotime($endDate)),
+        ];
 
         $acct_to_use = trim($rfv->company) != 'EGMPC' ? '200 400-04' : '200 500-04';
 

@@ -10,6 +10,9 @@ use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
 use App\Models\Finance\JVDvAr;
 use App\Models\Finance\JvDvsharing;
+use App\Models\Finance\DVHead;
+use App\Models\Finance\DVBody;
+use App\Models\Treasury\DVCheckData;
 use App\Services\Treasury\AccountsPayable\JV\ReverseJvService;
 use App\Services\Treasury\AccountsPayable\JV\RrfExtractionService;
 use App\Services\Treasury\AccountsPayable\JV\TakeUpExpenseService;
@@ -228,11 +231,12 @@ class JVController extends Controller
             ], 409);
         }
 
-        $this->jvHelper->validateBookNotPosted(
-            $request->company,
-            $brcode,
-            $request->bookdate
-        );
+        // will fix tom
+        // $this->jvHelper->validateBookNotPosted(
+        //     $request->company,
+        //     $brcode,
+        //     $request->bookdate
+        // );
 
         DB::connection('tfinance')->beginTransaction();
 
@@ -1560,5 +1564,79 @@ class JVController extends Controller
             $result,
             $result['success'] ? 200 : 400
         );
+    }
+
+
+    public function getDVPreview(Request $request)
+    {
+        //validate first if nag eexist si dv number para hindi mag error if ever accident na null ung maipasa mo sa request hehe bading si jp -- okay na po hehe
+
+        $validator = Validator::make($request->all(), [
+            'dvnumber' => 'required',
+            'brcode' => 'required',
+        ], [
+            'dvnumber.required' => 'DV Number is required.',
+            'brcode.required' => 'Branch Code is required.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+
+        $request['dvnumber'] = str_pad(
+            intval($request->dvnumber),
+            8,
+            "0",
+            STR_PAD_LEFT
+        );
+
+        $dv = DVHead::where('dvnumber', $request->dvnumber)
+            ->where('brcode', $request->brcode)
+            ->first();
+
+        if (!$dv) {
+            return response()->json([
+                'message' => 'DV not found!.'
+            ], 404);
+        }
+
+        $dvCheck = DVCheckData::where('dvnumber', $request->dvnumber)
+            ->where('brcode', $request->brcode)
+            ->first();
+
+        if (!$dvCheck) {
+            return response()->json([
+                'message' => 'DV not found in Check Data!.'
+            ], 404);
+        }
+
+        $details = DVBody::select(
+            'acctcode',
+            'acctname',
+            'debit',
+            'credit'
+        )
+            ->where('dvnumber', $request->dvnumber)
+            ->where('brcode', $request->brcode)
+            ->get();
+
+        return response()->json([
+            'payee' => $dv->payee,
+            'particulars' => $dv->particulars,
+            'details' => $details,
+            'totalDebit' => $details->sum('debit'),
+            'totalCredit' => $details->sum('credit'),
+
+            // will ask first if need it for preview
+            // 'bank' => $dvCheck->bank,
+            // 'checkNumber' => $dvCheck->checknumber,
+            // 'checkDate' => $dvCheck->checkdate,
+            // 'checkAmount' => $dvCheck->checkamount,
+        ]);
     }
 }

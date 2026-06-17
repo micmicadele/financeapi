@@ -125,7 +125,7 @@ class AdvancesLiquidationCtrl extends Controller
                 } else {
                     JvHead::where("jvnum", $jvnum)->where("brcode", $request->brcode)->update([
                         "jvdate" => (clone $jvdate)->format("Y-m-d"),
-                        "amount" => $request->rfvamount,
+                        "amount" => str_replace(',', '', $request->rfvamount),
                         "editedby" => $request->empid . ' ("' . (clone $jvdate)->format("m/d/Y") . '" ' . date('H:i:s') . ')',
                         "particular" => $request->particular,
                         "checkedby" => $request->checkedby,
@@ -170,14 +170,16 @@ class AdvancesLiquidationCtrl extends Controller
         if ((clone $initial_query)->count() == 0) return response()->json(["message" => "No record found..", "status" => 401]);
         if ((clone $initial_query)->count() < 2) return response()->json(["message" => "Can't create AL..", "status" => 401]);
 
-        if ($branch->company == "KIA") $second_query = (clone $initial_query)->where("acctcode", "100 200-03")->count();
-        else if ($branch->company == "MORTUARY" || $branch->company == "VENTURES") $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "100 200-03", "100 500-01", "100 500-02", "100 500-03"])->count();
-        else $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "01213"])->count();
+        $second_query = (clone $initial_query)->where("acctname", "like", "%Advances%")->count();
+
+        // if ($branch->company == "KIA") $second_query = (clone $initial_query)->where("acctcode", "100 200-03")->count();
+        // else if ($branch->company == "MORTUARY" || $branch->company == "VENTURES") $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "100 200-03", "100 500-01", "100 500-02", "100 500-03"])->count();
+        // else $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "01213"])->count();
 
         if ($second_query == 0) return response()->json(["message" => "Can't create AL..", "status" => 401]);
 
-        $jv = JvHead::selectRaw("posted, jvnum")->where("rfvnum", $rfvnum)->where("brcode", $brcode)->where("cancelled", 1)->first();
-        if (!$jv) return response()->json(["message" => "Continue", "status" => 201]);
+        $jv = JvHead::selectRaw("posted, jvnum, cancelled")->where("rfvnum", $rfvnum)->where("brcode", $brcode)->orderbyDesc("jvdate")->first();
+        if (!$jv || $jv->cancelled == 1) return response()->json(["message" => "Continue", "status" => 201]);
 
         if ($jv->posted == 1) return response()->json(["message" => "AL already posted..", "status" => 401]);
         return response()->json(["message" => "There's an existing record..", "status" => 401]);
