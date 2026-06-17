@@ -1714,7 +1714,7 @@ class RFVController extends Controller
                 ->where('tEmployee.eRem', 'Active')
                 ->where('tEmployee.Positn', 'like', '%Manager%')
                 ->whereIn('tEmployee.LevelID', [1, 2])
-                ->orderBy('tEmployee.EmpID', 'desc')
+                ->orderBy('tEmployee.EmpID', 'asc')
                 ->first();
 
             if (!empty($signatoryQuery)) {
