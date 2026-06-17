@@ -1913,6 +1913,7 @@ class IAPSMiscExtractionCtrl extends Controller
          if ($tcode == "") {
           $tcode = is_null($pcvData->details) ? "" : str_replace(" ", "", strtoupper(trim($pcvData->details)));
          }
+
         }
        }
       }
