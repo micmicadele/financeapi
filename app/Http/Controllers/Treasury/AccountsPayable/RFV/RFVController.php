@@ -1707,24 +1707,24 @@ class RFVController extends Controller
             'TIN' => 'BUDGET AND COMPLIANCE MANAGER / 1231896010000'
         ];
 
-        // if ($request->brcode != '001') {
-        //     $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname,1) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
-        //         ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
-        //         ->where('lbBranch.BrCode', '=', $request->brcode)
-        //         ->where('tEmployee.eRem', 'Active')
-        //         ->where('tEmployee.Positn', 'like', '%Manager%')
-        //         ->whereIn('tEmployee.LevelID', [1, 2])
-        //         ->orderBy('tEmployee.EmpID', 'desc')
-        //         ->first();
+        if ($request->brcode != '001') {
+            $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname,1) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
+                ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
+                ->where('lbBranch.BrCode', '=', $request->brcode)
+                ->where('tEmployee.eRem', 'Active')
+                ->where('tEmployee.Positn', 'like', '%Manager%')
+                ->whereIn('tEmployee.LevelID', [1, 2])
+                ->orderBy('tEmployee.EmpID', 'desc')
+                ->first();
 
-        //     if (!empty($signatoryQuery)) {
-        //         $signatory = (object) [
-        //             'brcode' => $request->brcode,
-        //             'Name' => strtoupper($signatoryQuery?->Name),
-        //             'TIN' => strtoupper($signatoryQuery?->Position) . ' / ' . str_pad(intval($signatoryQuery?->TIN), 13, "0", STR_PAD_RIGHT),
-        //         ];
-        //     }
-        // }
+            if (!empty($signatoryQuery)) {
+                $signatory = (object) [
+                    'brcode' => $request->brcode,
+                    'Name' => strtoupper($signatoryQuery?->Name),
+                    'TIN' => strtoupper($signatoryQuery?->Position) . ' / ' . str_pad(intval($signatoryQuery?->TIN), 13, "0", STR_PAD_RIGHT),
+                ];
+            }
+        }
 
         $rfvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat(str_replace([":AM", ":PM"], '', $rfv->rfvdate))));
 
