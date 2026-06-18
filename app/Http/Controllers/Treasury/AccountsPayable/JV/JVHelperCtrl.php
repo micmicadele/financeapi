@@ -9,14 +9,18 @@ use App\Models\Finance\JvDvHead;
 use App\Models\Finance\JvDvSharing;
 use App\Models\Finance\JvDvDetail;
 use App\Models\Finance\JvDvAr;
+use Carbon\Carbon;
 
 use App\Models\Treasury\DVCheckData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Finance\tFin_GlTrans;
+use App\Models\Treasury\CheckBook;
 
 class JVHelperCtrl extends Controller
 {
+
+
     public function fetchJvAccount($jvNumber, $brcode)
     {
         $entryAccounts = JvDvBody::where('jvnumber', $jvNumber)
@@ -290,5 +294,62 @@ class JVHelperCtrl extends Controller
         return JvDvDetail::where('brcode', $brcode)
             ->where('jvnumber', $jvnumber)
             ->delete();
+    }
+
+    public function validateBookNotPosted(
+        string $company,
+        string $brcode,
+        string $bookDate
+    ): void {
+
+        $jvBook = Carbon::createFromFormat(
+            'm/d/Y',
+            $bookDate
+        )->format('Y-m');
+
+        if ($company === 'CREMATORY') {
+
+            $exists = DB::connection('crematory')
+                ->table('fin_tbl_gltrans')
+                ->where('brcode', $brcode)
+                ->where('posted', 1)
+                ->whereRaw('LEFT(refdate, 7) = ?', [$jvBook])
+                ->exists();
+        } elseif ($company === 'MORTUARY') {
+
+            $exists = DB::connection('mortuary')
+                ->table('fin_tbl_gltrans')
+                ->where('brcode', $brcode)
+                ->where('posted', 1)
+                ->whereRaw('LEFT(refdate, 7) = ?', [$jvBook])
+                ->exists();
+        } else {
+
+            $exists = DB::connection('tfinance')
+                ->table('tfin_gltrans')
+                ->where('brcode', $brcode)
+                ->where('posted', 1)
+                ->whereRaw('LEFT(cutoffdate, 7) = ?', [$jvBook])
+                ->exists();
+        }
+
+        if ($exists) {
+            throw new \Exception('Book entries already posted.');
+        }
+    }
+
+    public function getBanks($brcode)
+    {
+        return response()->json(
+            CheckBook::selectRaw("
+            BrCode as brcode,
+            bankname as bank,
+            acctnum
+        ")
+                ->where("brcode", $brcode)
+                ->orderBy("bankname")
+                ->orderBy("acctnum")
+                ->get()
+        );
     }
 }
