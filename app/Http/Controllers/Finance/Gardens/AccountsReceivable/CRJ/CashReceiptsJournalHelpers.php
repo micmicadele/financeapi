@@ -795,14 +795,14 @@ class CashReceiptsJournalHelpers extends Controller
             while (count($sundryLines)  < $rowCount) $sundryLines[]  = null;
 
             $rows[] = [
-                'ordate'        => $entry['ordate'],
-                'ornum'         => $entry['ornum'],
-                'contnum'       => $contnumPrint,
-                'payee'         => $entry['payee'],
-                'evat'          => $this->formatOrDash($evat),
-                'row_count'     => $rowCount,
-                'payment_lines' => $paymentLines,
-                'sundry_lines'  => $sundryLines,
+                'ordate'         => $entry['ordate'],
+                'ornum'          => $entry['ornum'],
+                'contractnumber' => $contnumPrint,
+                'payee'          => $entry['payee'],
+                'evat'           => $this->formatOrDash($evat),
+                'row_count'      => $rowCount,
+                'payment_lines'  => $paymentLines,
+                'sundry_lines'   => $sundryLines,
             ];
         }
 
@@ -979,7 +979,7 @@ class CashReceiptsJournalHelpers extends Controller
     ): array {
         $query = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
+            ->leftJoin('TFINANCE.dbo.lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
             ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
             ->where('fin_tbl_crjsundries.brcode', $brcode)
             ->orderBy('fin_tbl_crjsundries.acctcode')
@@ -1291,5 +1291,10 @@ class CashReceiptsJournalHelpers extends Controller
     private function roundOrZero(float $value, int $decimals = 2): float
     {
         return $value != 0 ? round($value, $decimals) : 0.0;
+    }
+
+    public function parseAmount(mixed $value): float
+    {
+        return round(floatval(str_replace(',', '', (string) $value)), 2);
     }
 }

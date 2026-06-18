@@ -13,10 +13,7 @@ class CRJCachingCtrl extends Controller
 {
     public function __construct(private readonly CRJCacheService $cache) {}
 
-    // =========================================================================
     // GET /api/accounts-receivable/crj/cache/status?brcode=&period=
-    // =========================================================================
-
     public function status(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -47,11 +44,8 @@ class CRJCachingCtrl extends Controller
         ]);
     }
 
-    // =========================================================================
     // POST /api/accounts-receivable/crj/cache/warm
     // Body: { "brcode": "...", "period": "YYYY-MM" (optional), "force": true (optional) }
-    // =========================================================================
-
     public function warmCache(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -98,11 +92,8 @@ class CRJCachingCtrl extends Controller
         ]);
     }
 
-    // =========================================================================
     // DELETE /api/accounts-receivable/crj/cache/clear
     // Body: { "brcode": "...", "period": "YYYY-MM" (optional) }
-    // =========================================================================
-
     public function clearCache(Request $request): JsonResponse
     {
         $validated = $request->validate([

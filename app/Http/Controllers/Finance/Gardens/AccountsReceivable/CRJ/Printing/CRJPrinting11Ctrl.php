@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalHelpers;
-use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
 use App\Models\Finance\CRJLot;
@@ -27,18 +26,9 @@ class CRJPrinting11Ctrl extends Controller
 
     // Entry point – POST (params moved from URL to request body)
     public function CRJPrinting11(Request $request): Response
-    // public function CRJPrinting11($company_code, $brcode, $start_period, $end_period, $user_id): Response
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
-
-        // $request = new Request([
-        //     'company_code' => $company_code,
-        //     'brcode'       => $brcode,
-        //     'start_period' => $start_period,
-        //     'end_period'   => $end_period,
-        //     'user_id'      => $user_id,
-        // ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',
@@ -257,17 +247,20 @@ class CRJPrinting11Ctrl extends Controller
             'end_period'     => date('F d, Y', strtotime($date2)),
         ];
 
-        $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
-            ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo]
-        )->setPaper('folio', 'landscape');
-
-        // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
         $viewData = ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo];
-        $this->cache->storeViewData($brcode, $companyCode, 'crjprint11', $date1, $date2, $viewData);
-        $this->cache->storePdf($brcode, $companyCode, 'crjprint11', $date1, $date2, $pdf->output());
 
-        return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
+        $pdfBytes = Pdf::loadView(
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
+            $viewData
+        )->setPaper('folio', 'landscape')->output();
+
+        $this->cache->storeViewData($brcode, $companyCode, 'crjprint11', $date1, $date2, $viewData);
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint11', $date1, $date2, $pdfBytes);
+
+        return response($pdfBytes, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="CRJ-LOTS_' . $date2 . '.pdf"',
+        ]);
     }
 
     // Guard – mirrors legacy crjprint11.php first SQL

@@ -24,17 +24,9 @@ class CRJPrinting1Ctrl extends Controller
 
     // Entry point — POST
     public function CRJPrinting1(Request $request): Response
-    // public function CRJPrinting1($company_code, $brcode, $start_period, $end_period): Response
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
-
-        // $request = new Request([
-        //     'company_code' => $company_code,
-        //     'brcode'       => $brcode,
-        //     'start_period' => $start_period,
-        //     'end_period'   => $end_period,
-        // ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',
@@ -82,14 +74,7 @@ class CRJPrinting1Ctrl extends Controller
         // Build COA keyed by acctcode for O(1) look-up
         $coaTemplate = $this->helpers->buildChartOfAccountsMap($brcode, $date1, $date2);
 
-        $areaGprRecords = areaGPR::select('bookcode', 'areaid', 'areaname')
-            ->where('bookcode', '<>', $brcode)
-            ->where('areaname', '<>', '')
-            ->where('areaid', '<>', '')
-            ->where('brcode', $brcode)
-            ->orderBy('areaid')
-            ->distinct()
-            ->get();
+        $areaGprRecords = $this->checkAreaGprLocalThenHO($brcode);
 
         if ($areaGprRecords->isEmpty()) {
             return response()->json(['message' => 'No AREA GPR records found'], 400);
@@ -239,15 +224,18 @@ class CRJPrinting1Ctrl extends Controller
 
         $viewData = ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo, 'breakdown' => []];
 
-        $pdf = Pdf::loadView(
+        $pdfBytes = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
             $viewData
-        )->setPaper('folio', 'landscape');
+        )->setPaper('folio', 'landscape')->output();
 
         $this->cache->storeViewData($brcode, $companyCode, 'crjprint1', $date1, $date2, $viewData);
-        $this->cache->storePdf($brcode, $companyCode, 'crjprint1', $date1, $date2, $pdf->output());
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint1', $date1, $date2, $pdfBytes);
 
-        return $pdf->stream('crj_' . $date1 . '.pdf');
+        return response($pdfBytes, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="crj_' . $date1 . '.pdf"',
+        ]);
     }
 
     // Private helpers
@@ -327,5 +315,31 @@ class CRJPrinting1Ctrl extends Controller
         }
 
         return $jvInfo;
+    }
+
+    private function checkAreaGprLocalThenHO(string $brcode): mixed
+    {
+        $areaGprRecords = areaGPR::select('bookcode', 'areaid', 'areaname')
+            ->where('bookcode', '<>', $brcode)
+            ->where('areaname', '<>', '')
+            ->where('areaid', '<>', '')
+            ->where('brcode', $brcode)
+            ->orderBy('areaid')
+            ->distinct()
+            ->get();
+
+        if ($areaGprRecords->isEmpty()) {
+            $areaGprRecords = DB::connection('tfinance')
+                ->table('fin_tbl_areagpr')->select('bookcode', 'areaid', 'areaname')
+                ->where('bookcode', '<>', $brcode)
+                ->where('areaname', '<>', '')
+                ->where('areaid', '<>', '')
+                ->where('brcode', $brcode)
+                ->orderBy('areaid')
+                ->distinct()
+                ->get();
+        }
+
+        return $areaGprRecords;
     }
 }

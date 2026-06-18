@@ -25,18 +25,9 @@ class CRJPrintingExpandCtrl extends Controller
     }
 
     public function CRJPrintingExpand(Request $request)
-    // public function CRJPrintingExpand($company_code, $brcode, $start_period, $end_period, $user_id): Response
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
-
-        // $request = new Request([
-        //     'company_code' => $company_code,
-        //     'brcode'       => $brcode,
-        //     'start_period' => $start_period,
-        //     'end_period'   => $end_period,
-        //     'user_id'      => $user_id,
-        // ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',
@@ -223,20 +214,23 @@ class CRJPrintingExpandCtrl extends Controller
             'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
             'draft'          => '',
             'title'          => 'CASH RECEIPT JOURNAL - EXPANSION',
-            'period_covered' => $start_period,
+            'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
         ];
 
-        $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
-            ['header' => $header, 'body' => $orsourceData, 'breakdown' => [], 'jv_info' => []]
-        )->setPaper('folio', 'landscape');
-
-        // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
         $viewData = ['header' => $header, 'body' => $orsourceData, 'breakdown' => [], 'jv_info' => []];
-        $this->cache->storeViewData($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period, $viewData);
-        $this->cache->storePdf($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period, $pdf->output());
 
-        return $pdf->stream('CRJ-LOTS_' . $end_period . '.pdf');
+        $pdfBytes = Pdf::loadView(
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
+            $viewData
+        )->setPaper('folio', 'landscape')->output();
+
+        $this->cache->storeViewData($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period, $viewData);
+        $this->cache->storePdf($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period, $pdfBytes);
+
+        return response($pdfBytes, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="CRJ-LOTS_' . $end_period . '.pdf"',
+        ]);
     }
 
     // Private helpers
@@ -268,7 +262,7 @@ class CRJPrintingExpandCtrl extends Controller
     {
         $rows = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
+            ->leftJoin('TFINANCE.dbo.lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
             ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
             ->whereIn('fin_tbl_crjsundries.brcode', $otherBranchCodes)
             ->orderBy('fin_tbl_crjsundries.acctcode')
@@ -469,14 +463,14 @@ class CRJPrintingExpandCtrl extends Controller
             while (count($sundryLines)  < $rowCount) $sundryLines[]  = null;
 
             $rows[] = [
-                'ordate'        => $entry['ordate'],
-                'ornum'         => $entry['ornum'],
-                'contnum'       => $contnumPrint,
-                'payee'         => $entry['payee'],
-                'evat'          => $this->helpers->formatOrDash($evat),
-                'row_count'     => $rowCount,
-                'payment_lines' => $paymentLines,
-                'sundry_lines'  => $sundryLines,
+                'ordate'         => $entry['ordate'],
+                'ornum'          => $entry['ornum'],
+                'contractnumber' => $contnumPrint,
+                'payee'          => $entry['payee'],
+                'evat'           => $this->helpers->formatOrDash($evat),
+                'row_count'      => $rowCount,
+                'payment_lines'  => $paymentLines,
+                'sundry_lines'   => $sundryLines,
             ];
         }
 

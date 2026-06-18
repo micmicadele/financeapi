@@ -5,23 +5,23 @@ namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ;
 use App\Models\Finance\CRJjvEntry;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalHelpers;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
-use App\Http\Controllers\Helpers\DBConfigCtrl;
-use App\Models\Finance\areaGPR;
 use App\Models\Finance\CancelContract;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\JVDvAr;
-use App\Models\Finance\JvDvBody;
-use App\Models\Finance\JvDvBodyDetail;
-use App\Models\Finance\JvDvHead;
+use App\Models\Finance\tJvDvBody;
+use App\Models\Finance\tJvDvBodyDetail;
+use App\Models\Finance\tJvDvHead;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 
 class CashReceiptsJournalCtrl extends Controller
 {
@@ -31,13 +31,13 @@ class CashReceiptsJournalCtrl extends Controller
     private const FALLBACK_CASH_ACCOUNT = '100 900-01';
     private const BINAN_BRCODE          = '002';
 
-    private DBConfigCtrl $db_conn;
-    private CashReceiptsJournalHelpers $helpers;
+    private CashReceiptsJournalHelpers  $helpers;
+    // private UtilitiesCrl                $utilities;
 
     public function __construct()
     {
         $this->helpers = new CashReceiptsJournalHelpers();
-        $this->db_conn = new DBConfigCtrl();
+        // $this->utilities = new UtilitiesCrl();
     }
 
     //-- Check if previous data are posted; returns an error message string, or null if all clear.
@@ -117,8 +117,22 @@ class CashReceiptsJournalCtrl extends Controller
         $jvno2     = Carbon::parse($date2)->format('Y-m') . '-03';
         $today     = date('m/d/Y');
         $monthof   = Carbon::parse($date1)->format('F Y');
+        $user      = Auth::user();
 
-        $rschk = JvDvHead::where('brcode', $brcode)
+        // $check_if_valid_to_extract = $this->utilities->checkIfOngoing(
+        //     (array) ['CRJ EXTRACTION', 'SJ EXTRACTION', 'CRM EXTRACTION', 'SJ POSTING', 'SJ UNPOSTING', 'CRJ POSTING', 'CRJ UNPOSTING', 'CRM POSTING', 'CRM UNPOSTING'],
+        //     (array) [
+        //         'process' => 'CRJ',
+        //         'status' => 0,
+        //         'userID' => $user?->UserId
+        //     ]
+        // );
+
+        // if ($check_if_valid_to_extract['status']) {
+        //     return response()->json(['message' => $check_if_valid_to_extract['data']], 400);
+        // }
+
+        $rschk = tJvDvHead::where('brcode', $brcode)
             ->whereIn('jvnumber', [$jvno1, $jvno2])
             ->get();
 
@@ -130,7 +144,9 @@ class CashReceiptsJournalCtrl extends Controller
 
             DB::beginTransaction();
 
-            CRJHead::where('brcode', $brcode)
+            DB::connection('tfinance')
+                ->table('fin_tbl_crjhead')
+                ->where('brcode', $brcode)
                 ->whereBetween('ordate', $ordate1)
                 ->update([
                     'posted'   => 1,
@@ -142,7 +158,7 @@ class CashReceiptsJournalCtrl extends Controller
             $sign2 = "";
             $sign3 = "";
 
-            $rssign = JvDvHead::select('preparedby', 'checkedby', 'approvedby')
+            $rssign = tJvDvHead::select('preparedby', 'checkedby', 'approvedby')
                 ->where('brcode', $brcode)
                 ->orderByDesc('jvdate')
                 ->first();
@@ -165,8 +181,8 @@ class CashReceiptsJournalCtrl extends Controller
                 "
                 UPDATE h
                    SET h.areaid = d.areaid
-                  FROM fin_tbl_crjhead h
-                 INNER JOIN fin_tbl_crjlot_detail d
+                  FROM TFINANCE.dbo.fin_tbl_crjhead h
+                 INNER JOIN TFINANCE.dbo.fin_tbl_crjlot_detail d
                          ON h.contractnumber = d.contractnumber
                         AND d.areaid <> ''
                  WHERE h.brcode = ?
@@ -175,6 +191,13 @@ class CashReceiptsJournalCtrl extends Controller
                    AND h.ordate BETWEEN ? AND ?",
                 [$brcode, $date1, $date2]
             );
+
+            // $ongoing_process = OngoingProcess::find($check_if_valid_to_extract['data']);
+
+            // if (!empty($is_posted)) {
+            //     $ongoing_process->update(['status' => 1]);
+            //     return $is_posted;
+            // }
 
             DB::commit();
 
@@ -197,13 +220,27 @@ class CashReceiptsJournalCtrl extends Controller
         $stampedBy = (string) $request->wc_empid . ' [' . date('mdYHi') . ']';
         $jvno1     = Carbon::parse($date1)->format('Y-m') . '-01';
         $jvno2     = Carbon::parse($date1)->format('Y-m') . '-03';
+        $user      = Auth::user();
+
+        // $check_if_valid_to_extract = $this->utilities->checkIfOngoing(
+        //     (array) ['CRJ EXTRACTION', 'SJ EXTRACTION', 'CRM EXTRACTION', 'SJ POSTING', 'SJ UNPOSTING', 'CRJ POSTING', 'CRJ UNPOSTING', 'CRM POSTING', 'CRM UNPOSTING'],
+        //     (array) [
+        //         'process' => 'CRJ',
+        //         'status' => 0,
+        //         'userID' => $user?->UserId
+        //     ]
+        // );
+
+        // if ($check_if_valid_to_extract['status']) {
+        //     return response()->json(['message' => $check_if_valid_to_extract['data']], 400);
+        // }
 
         try {
             DB::beginTransaction();
 
-            JvDvHead::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
-            JvDvBody::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
-            JvDvBodyDetail::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
+            tJvDvHead::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
+            tJvDvBody::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
+            tJvDvBodyDetail::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
             JvDvAr::where('brcode', $brcode)->whereIn('jvnumber', [$jvno1, $jvno2])->delete();
 
             CRJHead::where('brcode', $brcode)
@@ -212,6 +249,13 @@ class CashReceiptsJournalCtrl extends Controller
                     'posted'  => 0,
                     'remarks' => $stampedBy,
                 ]);
+
+            // $ongoing_process = OngoingProcess::find($check_if_valid_to_extract['data']);
+
+            // if (!empty($is_posted)) {
+            //     $ongoing_process->update(['status' => 1]);
+            //     return $is_posted;
+            // }
 
             DB::commit();
 
@@ -227,6 +271,7 @@ class CashReceiptsJournalCtrl extends Controller
     public function getAllData(Request $request)
     {
         set_time_limit(0);
+        $selectedDate = new DateHelperCtrl();
 
         $validated = $request->validate([
             'brcode'       => 'required|string|max:10',
@@ -239,6 +284,7 @@ class CashReceiptsJournalCtrl extends Controller
         }
 
         $brcode      = trim($request->brcode);
+        $user        = Auth::user();
         $startPeriod = $request->start_period;
         $endPeriod   = $request->end_period;
 
@@ -260,6 +306,21 @@ class CashReceiptsJournalCtrl extends Controller
             return response()->json(['message' => 'ERROR: Head Office?'], 400);
         }
 
+        // $check_connection_to_head_office = $this->utilities->checkConnectionOfServer();
+
+        // if (!$check_connection_to_head_office) {
+        //     return response()->json(['message' => 'Can`t establish a connection to head office, extraction has been cancelled. Please try again later!'], 400);
+        // }
+
+        // $check_if_valid_to_extract = $this->utilities->checkIfOngoing(
+        //     (array) ['CRJ EXTRACTION', 'SJ EXTRACTION', 'CRM EXTRACTION', 'SJ POSTING', 'SJ UNPOSTING', 'CRJ POSTING', 'CRJ UNPOSTING', 'CRM POSTING', 'CRM UNPOSTING'],
+        //     (array) [
+        //         'process' => 'CRJ',
+        //         'status' => 0,
+        //         'userID' => $user?->UserId
+        //     ]
+        // );
+
         $iarsDb = $this->resolveIarsDb($brcode);
 
         try {
@@ -276,6 +337,7 @@ class CashReceiptsJournalCtrl extends Controller
 
             $officialReceipts   = $this->fetchOfficialReceipts($iarsDb, $brcode, [$dateFrom, $dateTo]);
             $processedContracts = [];
+            $balanceErrors      = [];
 
             foreach ($officialReceipts as $receipt) {
                 $error = $this->processOfficialReceipt(
@@ -285,7 +347,8 @@ class CashReceiptsJournalCtrl extends Controller
                     $cashAccountSet,
                     [$dateFrom, $dateTo],
                     $periodRange,
-                    $processedContracts
+                    $processedContracts,
+                    $balanceErrors
                 );
 
                 if ($error instanceof JsonResponse) {
@@ -300,9 +363,19 @@ class CashReceiptsJournalCtrl extends Controller
                 $this->applyBinanAccountRemaps($brcode);
             }
 
+            // $ongoing_process = OngoingProcess::find($check_if_valid_to_extract['data']);
+
+            // if (!empty($is_posted)) {
+            //     $ongoing_process->update(['status' => 1]);
+            //     return $is_posted;
+            // }
+
             DB::commit();
 
-            return response()->json(['new_contracts' => $processedContracts], 200);
+            return response()->json([
+                'new_contracts'  => $processedContracts,
+                'balance_errors' => $balanceErrors,
+            ], 200);
         } catch (QueryException $e) {
             DB::rollBack();
             return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
@@ -404,8 +477,9 @@ class CashReceiptsJournalCtrl extends Controller
     // Main per-OR processor
 
     // Processes one official receipt row.
-    // Returns a JsonResponse on validation failure, or null on success.
-    // Mutates $processedContracts in place.
+    // Returns a JsonResponse on hard failure, null on success.
+    // Ledger mismatches are collected into $balanceErrors (not a hard failure).
+    // Mutates $processedContracts and $balanceErrors in place.
     private function processOfficialReceipt(
         string $iarsDb,
         string $brcode,
@@ -413,7 +487,8 @@ class CashReceiptsJournalCtrl extends Controller
         array  $cashAccountSet,
         array  $dateRange,
         array  $periodRange,
-        array  &$processedContracts
+        array  &$processedContracts,
+        array  &$balanceErrors
     ): ?JsonResponse {
         $orId        = intval($receipt->uniqueid);
         $payee       = str_replace("'", '`', $receipt->recfromname);
@@ -481,7 +556,7 @@ class CashReceiptsJournalCtrl extends Controller
         $vatAccumulator = ['vatable' => 0.0, 'vatincome' => 0.0, 'vatrate' => $vatRate];
 
         if ($contractNumber !== '') {
-            $error = $this->processContractedReceipt(
+            $mismatch = $this->processContractedReceipt(
                 $iarsDb,
                 $brcode,
                 $orNumber,
@@ -496,8 +571,9 @@ class CashReceiptsJournalCtrl extends Controller
                 $processedContracts
             );
 
-            if ($error instanceof JsonResponse) {
-                return $error;
+            if ($mismatch !== null) {
+                $balanceErrors[] = $mismatch;
+                return null;
             }
         } else {
             $error = $this->processNonContractedReceipt(
@@ -578,6 +654,7 @@ class CashReceiptsJournalCtrl extends Controller
             ->leftJoin("{$iarsDb}.dbo.tTrivPlan", 'tPNPA.ContractNumber', '=', 'tTrivPlan.ContractNumber')
             ->where('tPNPA.BrCode', $brcode)
             ->where($columnMap[$refDocType], $refNumber)
+            ->select('tPNPA.ContractNumber', 'tPNPA.ContractYear', 'tTrivPlan.TrivType')
             ->first();
 
         if (!$row) {
@@ -592,6 +669,7 @@ class CashReceiptsJournalCtrl extends Controller
     }
 
     // Contracted OR path
+    // Returns null on success, or a mismatch record array when the ledger does not balance.
 
     private function processContractedReceipt(
         string $iarsDb,
@@ -606,7 +684,7 @@ class CashReceiptsJournalCtrl extends Controller
         array  $dateRange,
         array  &$vatAccumulator,
         array  &$processedContracts
-    ): ?JsonResponse {
+    ): ?array {
         $contractLots = $this->fetchContractLots($iarsDb, $brcode, $contractNumber);
 
         $ledgerEntry = DB::table("{$iarsDb}.dbo.tSlBody")
@@ -724,14 +802,20 @@ class CashReceiptsJournalCtrl extends Controller
         );
         $ledgerDebit = round($parsed['cashInBank'] + $extraDebit, 2);
 
-        if ($ledgerCredit !== $ledgerDebit) {
-            $this->purgeOrRecords(
-                CRJHead::where('brcode', $brcode)->whereBetween('ordate', $dateRange)->get()
-            );
-            DB::rollBack();
-            return response()->json([
-                'message' => "NOTICE: Please check Contract #{$contractNumber} -> OR #{$orNumber} -> dr={$ledgerDebit} -> cr={$ledgerCredit}",
-            ], 400);
+        if ($ledgerCredit != $ledgerDebit) {
+            // Keep CRJHead (for reference), purge only this OR's child records.
+            CRJLot::where('headuid', $headUid)->delete();
+            CRJLotDetail::where('headuid', $headUid)->delete();
+            CRJSundries::where('headuid', $headUid)->delete();
+
+            return [
+                'contractnumber' => $contractNumber,
+                'ornumber'       => $orNumber,
+                'orsource'       => $normalizedSrc,
+                'debit'          => $ledgerDebit,
+                'credit'         => $ledgerCredit,
+                'difference'     => round($ledgerDebit - $ledgerCredit, 2),
+            ];
         }
 
         return null;
@@ -778,7 +862,7 @@ class CashReceiptsJournalCtrl extends Controller
                 ->join("{$iarsDb}.dbo.tPNPA", 'tSlLots.contractnumber', '=', 'tPNPA.contractnumber')
                 ->join("{$iarsDb}.dbo.tLotBuyBody", 'tPNPA.buyerscode', '=', 'tLotBuyBody.buyerscode')
                 ->join("{$iarsDb}.dbo.tLots", 'tLotBuyBody.lotid', '=', 'tLots.lotid')
-                ->join("{$iarsDb}.dbo.lbBranchLotArea", 'lbBranchiLotArea.AreaId', '=', 'tLots.AreaId')
+                ->join("{$iarsDb}.dbo.lbBranchLotArea", 'lbBranchLotArea.AreaId', '=', 'tLots.AreaId')
                 ->where('tSlLots.contractnumber', $contractNumber)
                 ->where('tSlLots.brcode', $brcode)
                 ->groupBy('tLots.areaid', 'lbBranchLotArea.areaname', 'tLotBuyBody.lotid')
@@ -802,9 +886,9 @@ class CashReceiptsJournalCtrl extends Controller
 
         return [
             'cashInBank'     => array_sum(array_map([$this->helpers, 'parseAmount'], $cashInBankLines)),
-            'insurance'      => array_sum(array_map([$this, 'parseAmount'], $insuranceLines)),
-            'epiPrincipal'   => array_sum(array_map([$this, 'parseAmount'], $epiPrinLines)),
-            'epiInterest'    => array_sum(array_map([$this, 'parseAmount'], $epiInterLines)),
+            'insurance'      => array_sum(array_map([$this->helpers, 'parseAmount'], $insuranceLines)),
+            'epiPrincipal'   => array_sum(array_map([$this->helpers, 'parseAmount'], $epiPrinLines)),
+            'epiInterest'    => array_sum(array_map([$this->helpers, 'parseAmount'], $epiInterLines)),
             'mimonthRaw'     => $entry->mimonth,
             'acctcodeRaw'    => $entry->acctcode,
             'monthTypeLines' => $split($entry->mimonth),
@@ -818,14 +902,14 @@ class CashReceiptsJournalCtrl extends Controller
 
     // Classifies mimonth payment type strings into fp/dp/installment/cash buckets.
     // When mimonth is empty, sums contreclot/intinclot directly into installment.
-    // Returns ['fp'=>[p,i], 'dp'=>[p,i], 'installment'=>[p,i], 'cash'=>[p,i]].
+    // Returns ['fp'=>[p,i], 'dp'=>[p,i], 'installment'=>[p,i], 'cash'=>[p,i], '_mimonthRaw'=>string].
     private function classifyPaymentTypes(
         array  $monthTypeLines,
         array  $principalLines,
         array  $interestLines,
         string $mimonthRaw
     ): array {
-        $totals = ['fp' => [0.0, 0.0], 'dp' => [0.0, 0.0], 'installment' => [0.0, 0.0], 'cash' => [0.0, 0.0]];
+        $totals = ['fp' => [0.0, 0.0], 'dp' => [0.0, 0.0], 'installment' => [0.0, 0.0], 'cash' => [0.0, 0.0], '_mimonthRaw' => $mimonthRaw];
 
         if (trim($mimonthRaw) === '') {
             // No mimonth — treat the entire contreclot/intinclot as installment.
@@ -1129,8 +1213,6 @@ class CashReceiptsJournalCtrl extends Controller
             $vatAccumulator['vatincome'] += $vatComponent;
         }
 
-        $vatAccumulator['vatincome'] += $insurance;
-
         CRJSundries::create([
             'brcode'       => $brcode,
             'orsource'     => $normalizedSrc,
@@ -1229,7 +1311,8 @@ class CashReceiptsJournalCtrl extends Controller
         int        $contractYear,
         Collection $contractLots
     ): void {
-        $alreadyExists = DB::table('fin_tbl_crjlot_detail')
+        $alreadyExists = DB::connection('sqlsrv')
+            ->table('fin_tbl_crjlot_detail')
             ->where('brcode', $brcode)
             ->where('orsource', $normalizedSrc)
             ->where('ornumber', $orNumber)
@@ -1691,7 +1774,7 @@ class CashReceiptsJournalCtrl extends Controller
         return $orsource;
     }
 
-    // Creates a JvDvHead record and inserts deduplicated tJvDvBody / JVDvAr rows
+    // Creates a tJvDvHead record and inserts deduplicated ttJvDvBody / JVDvAr rows
     // for the given JV number.  Deduplication uses a keyed map — O(n) instead of
     // the previous O(n²) inner-foreach scan.
     private function createJvBlock(
@@ -1714,7 +1797,7 @@ class CashReceiptsJournalCtrl extends Controller
 
         if ($entries->isEmpty()) return;
 
-        JvDvHead::create([
+        tJvDvHead::create([
             'brcode'      => $brcode,
             'jvnumber'    => $jvno,
             'bookdate'    => $date2,
@@ -1761,7 +1844,7 @@ class CashReceiptsJournalCtrl extends Controller
         }
 
         foreach ($merged as $row) {
-            JvDvBody::create([
+            tJvDvBody::create([
                 'brcode'    => $brcode,
                 'jvnumber'  => $jvno,
                 'acctcode'  => $row['acctcode'],

@@ -10,6 +10,7 @@ use App\Models\Finance\CRJjvEntry;
 use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class CRJPrinting2Ctrl extends Controller
@@ -22,19 +23,10 @@ class CRJPrinting2Ctrl extends Controller
     }
 
     // Entry point – POST (params moved from URL to request body)
-
     public function CRJPrinting2(Request $request): Response
-    // public function CRJPrinting2($company_code, $brcode, $start_period, $end_period): Response
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
-
-        // $request = new Request([
-        //     'company_code' => $company_code,
-        //     'brcode'       => $brcode,
-        //     'start_period' => $start_period,
-        //     'end_period'   => $end_period,
-        // ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',
@@ -86,11 +78,7 @@ class CRJPrinting2Ctrl extends Controller
             return response()->json(['message' => 'Account Codes is not found.'], 404);
         }
 
-        $expansionAreas = areaGPR::select('areaid', 'areaname', 'bookcode')
-            ->where('brcode', $brcode)
-            ->where('expansion', 1)
-            ->distinct()
-            ->get();
+        $expansionAreas = $this->checkAreaGprLocalThenHO($brcode);
 
         if ($expansionAreas->isEmpty()) {
             return response()->json(['message' => 'Area Gross Profit is not found.'], 404);
@@ -214,8 +202,8 @@ class CRJPrinting2Ctrl extends Controller
         $this->persistJvEntries($brcode, $bookcode, $date1, $date2, $jvno, $totals, $jv1Info, $jv3Info);
 
         $jvInfo = [
-            $jvno . '-1' => $jv1Info,
-            $jvno . '-3' => $jv3Info,
+            $jvno . '-01' => $jv1Info,
+            $jvno . '-03' => $jv3Info,
         ];
 
         $header = [
@@ -229,17 +217,20 @@ class CRJPrinting2Ctrl extends Controller
             'end_period'     => date('Y-m-d', strtotime($date2)),
         ];
 
-        $pdf = Pdf::loadView(
+        $viewData = ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo, 'breakdown' => []];
+
+        $pdfBytes = Pdf::loadView(
             'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
-            ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo]
-        )->setPaper('folio', 'landscape');
+            $viewData
+        )->setPaper('folio', 'landscape')->output();
 
-        // Store rendered view data (Layer 2) + PDF bytes (Layer 3) for fast re-use
-        $viewData = ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo];
         $this->cache->storeViewData($brcode, $companyCode, 'crjprint2', $date1, $date2, $viewData);
-        $this->cache->storePdf($brcode, $companyCode, 'crjprint2', $date1, $date2, $pdf->output());
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint2', $date1, $date2, $pdfBytes);
 
-        return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
+        return response($pdfBytes, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="CRJ-LOTS_' . $date2 . '.pdf"',
+        ]);
     }
 
     // Record existence guard (mirrors legacy crjprint2.php first SQL)
@@ -314,8 +305,9 @@ class CRJPrinting2Ctrl extends Controller
             $jv1[] = $this->helpers->jvLine('400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan);
         }
         if ($gprlot > 0 || $gprplan > 0) {
-            $total   = $gprlot + $gprplan;
-            $jv1Info = ['data' => $jv1, 'summary' => ['debit' => $total, 'credit' => $total]];
+            $total = $gprlot + $gprplan;
+            $jv1[] = $this->helpers->jvLine('', 'TOTAL', $total, $total);
+            $jv1Info = $jv1;
         }
 
         // JV #3 – Adjustment on rebates and discounts
@@ -341,8 +333,9 @@ class CRJPrinting2Ctrl extends Controller
             $jv3[] = $this->helpers->jvLine('200 500-01', 'EVAT - OUTPUT TAX', 0.0, $output);
         }
         if ($output > 0 || $disc > 0) {
-            $total   = $disc + $vatDisc + $output;
-            $jv3Info = ['data' => $jv3, 'summary' => ['debit' => $total, 'credit' => $total]];
+            $total = $disc + $vatDisc + $output;
+            $jv3[] = $this->helpers->jvLine('', 'TOTAL', $total, $total);
+            $jv3Info = $jv3;
         }
     }
 
@@ -372,5 +365,26 @@ class CRJPrinting2Ctrl extends Controller
             'expansion' => $expansion,
             'remarks'   => $remarks,
         ];
+    }
+
+    private function checkAreaGprLocalThenHO(string $brcode): mixed
+    {
+        $areaGpr = areaGPR::select('areaid', 'areaname', 'bookcode')
+            ->where('brcode', $brcode)
+            ->where('expansion', 1)
+            ->distinct()
+            ->get();
+
+        if ($areaGpr->isEmpty()) {
+            $areaGpr = DB::connection('tfinance')
+                ->table('fin_tbl_areagpr')
+                ->select('areaid', 'areaname', 'bookcode')
+                ->where('brcode', $brcode)
+                ->where('expansion', 1)
+                ->distinct()
+                ->get();
+        }
+
+        return $areaGpr;
     }
 }

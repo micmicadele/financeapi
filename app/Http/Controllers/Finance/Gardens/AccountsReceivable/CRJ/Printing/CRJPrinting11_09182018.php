@@ -25,23 +25,11 @@ class CRJPrinting11_09182018 extends Controller
         $this->helpers = new CashReceiptsJournalHelpers();
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // Entry point – POST (params from request body, not URL)
-    // ──────────────────────────────────────────────────────────────────────────
-
     public function CRJPrinting11_09182018(Request $request): Response
-    // public function CRJPrinting11_09182018($company_code, $brcode, $start_period, $end_period, $user_id): Response
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
-
-        // $request = new Request([
-        //     'company_code' => $company_code,
-        //     'brcode'       => $brcode,
-        //     'start_period' => $start_period,
-        //     'end_period'   => $end_period,
-        //     'user_id'      => $user_id,
-        // ]);
 
         $validated = $request->validate([
             'company_code' => 'required|string',
@@ -249,16 +237,20 @@ class CRJPrinting11_09182018 extends Controller
             'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($date1)),
         ];
 
-        $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
-            ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo]
-        )->setPaper('folio', 'landscape');
-
         $viewData = ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo];
-        $this->cache->storeViewData($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2, $viewData);
-        $this->cache->storePdf($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2, $pdf->output());
 
-        return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
+        $pdfBytes = Pdf::loadView(
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
+            $viewData
+        )->setPaper('folio', 'landscape')->output();
+
+        $this->cache->storeViewData($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2, $viewData);
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2, $pdfBytes);
+
+        return response($pdfBytes, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="CRJ-LOTS_' . $date2 . '.pdf"',
+        ]);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -487,14 +479,14 @@ class CRJPrinting11_09182018 extends Controller
             while (count($sundryLines)  < $rowCount) $sundryLines[]  = null;
 
             $rows[] = [
-                'ordate'        => $entry['ordate'],
-                'ornum'         => $entry['ornum'],
-                'contnum'       => $contnumPrint,
-                'payee'         => $entry['payee'],
-                'evat'          => $this->helpers->formatOrDash($evat),
-                'row_count'     => $rowCount,
-                'payment_lines' => $paymentLines,
-                'sundry_lines'  => $sundryLines,
+                'ordate'         => $entry['ordate'],
+                'ornum'          => $entry['ornum'],
+                'contractnumber' => $contnumPrint,
+                'payee'          => $entry['payee'],
+                'evat'           => $this->helpers->formatOrDash($evat),
+                'row_count'      => $rowCount,
+                'payment_lines'  => $paymentLines,
+                'sundry_lines'   => $sundryLines,
             ];
         }
 
@@ -625,10 +617,6 @@ class CRJPrinting11_09182018 extends Controller
                 'pdr'      => $this->helpers->formatOrDash($dr),
                 'pcr'      => $this->helpers->formatOrDash($cr),
             ];
-        }
-
-        if (empty($accountRows)) {
-            return [];
         }
 
         return [

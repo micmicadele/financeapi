@@ -3,8 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJprinting1Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting11_09182018;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting2Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrintingExpandCtrl;
@@ -108,10 +108,7 @@ class CRJCacheCommand extends Command
         return $errorCount > 0 ? self::FAILURE : self::SUCCESS;
     }
 
-    // =========================================================================
     // Step 1 — Extraction
-    // =========================================================================
-
     private function runExtraction(string $brcode, string $dateFrom, string $dateTo): void
     {
         $ctrl    = app(CashReceiptsJournalCtrl::class);
@@ -135,10 +132,7 @@ class CRJCacheCommand extends Command
         }
     }
 
-    // =========================================================================
     // Step 2 — Warm Layer 1 shared caches
-    // =========================================================================
-
     private function warmSharedCaches(string $brcode): void
     {
         // areaGPR collection for the branch
@@ -153,10 +147,7 @@ class CRJCacheCommand extends Command
         }
     }
 
-    // =========================================================================
     // Step 3 — Warm per-print-type caches (Layer 2 + 3)
-    // =========================================================================
-
     private function warmPrintCaches(string $brcode, string $dateFrom, string $dateTo, string $period, bool $force): void
     {
         $companyCode = '001'; // Use full GPR computation path
@@ -254,10 +245,7 @@ class CRJCacheCommand extends Command
         $ctrl->$method($request);
     }
 
-    // =========================================================================
     // Helpers
-    // =========================================================================
-
     private function periodToDates(string $period): array
     {
         // $period format: 'Y-m' e.g. '2026-05'
