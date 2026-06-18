@@ -221,7 +221,8 @@ Route::group(
                 Route::put('/update/{brcode}/{jvnumber}', [JVController::class, 'updateJvData']);
                 Route::post('/dv-preview', [JVController::class, 'getDVPreview']);
                 Route::get('bank-accounts/{brcode}', [JVHelperCtrl::class, 'getBanks']);
-                Route::post('savedetail', [JVController::class, 'saveJvDvBodyDetail']);
+                Route::post('save/detail', [JVController::class, 'saveJvDvBodyDetail']);
+
 
                 Route::post('/delete', [JVController::class, 'deleteJV']);
                 Route::post('/cancel', [JVController::class, 'cancelJV']);
