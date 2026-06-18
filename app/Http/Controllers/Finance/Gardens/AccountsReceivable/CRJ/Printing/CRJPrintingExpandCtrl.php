@@ -46,11 +46,7 @@ class CRJPrintingExpandCtrl extends Controller
             return response()->json(['message' => 'Branch code not eligible for CRJ expansion.'], 400);
         }
 
-        $expansionAreas = areaGPR::select('brcode', 'areaid', 'areaname')
-            ->groupBy('brcode', 'areaid', 'areaname')
-            ->where('brcode', '<>', $brcode)
-            ->where('bookcode', $brcode)
-            ->get();
+        $expansionAreas = $this->checkAreaGprLocalThenHO($brcode);
 
         if ($expansionAreas->isEmpty()) {
             return response()->json(['message' => 'No data found.'], 404);
@@ -595,5 +591,26 @@ class CRJPrintingExpandCtrl extends Controller
                 'credit' => $this->helpers->formatOrDash($sumtotalcr),
             ],
         ];
+    }
+
+    private function checkAreaGprLocalThenHO(string $brcode): mixed
+    {
+        $areaGpr = areaGPR::select('brcode', 'areaid', 'areaname')
+            ->groupBy('brcode', 'areaid', 'areaname')
+            ->where('brcode', '<>', $brcode)
+            ->where('bookcode', $brcode)
+            ->get();
+
+        if ($areaGpr->isEmpty()) {
+            $areaGpr = DB::connection('tfin')
+                ->table('fin_tbl_areagpr')
+                ->select('brcode', 'areaid', 'areaname')
+                ->groupBy('brcode', 'areaid', 'areaname')
+                ->where('brcode', '<>', $brcode)
+                ->where('bookcode', $brcode)
+                ->get();
+        }
+
+        return $areaGpr;
     }
 }
