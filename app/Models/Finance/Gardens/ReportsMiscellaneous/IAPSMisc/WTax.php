@@ -12,6 +12,25 @@ class WTax extends Model
  protected $connection = 'tfinance';
  protected $table      = 'tWtax';
  protected $primaryKey = 'uid';
-
+ protected $fillable   = [
+  'origbrcode',
+  'brcode',
+  'contnumber',
+  'dvnumber',
+  'refdoc',
+  'tax_month',
+  'recnum',
+  'tin',
+  'registered_name',
+  'address1',
+  'address2',
+  'grossamt',
+  'taxcode',
+  'taxrate',
+  'taxamt',
+  'tinuid',
+  'remarks',
+  'modified',
+ ];
  public $timestamps = false;
 }

@@ -15,12 +15,14 @@ use App\Models\Finance\Gardens\ReportsMiscellaneous\IAPSReports\RFVHead;
 use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
 use App\Models\Finance\JvDvHead;
+use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\JvBody;
 use App\Models\Treasury\PCVBody;
 use App\Models\Treasury\PCVHead;
 use App\Models\Treasury\PISAdvancesHist;
+use App\Models\Treasury\RegAtcs;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -1643,6 +1645,7 @@ class IAPSMiscExtractionCtrl extends Controller
    ->where('origbrcode', $request->brcode)
    ->where('tax_month', $request->dateFrom)
    ->first();
+
   if ($checkWtax) {
    if ($checkWtax->posted == 1) {
     return response()->json(['message' => 'Sorry, data have been previously posted', 'Rows' => []], 400);
@@ -1703,12 +1706,13 @@ class IAPSMiscExtractionCtrl extends Controller
     return response()->json(["Rows" => $final_data, "message" => "Record found!"]);
 
    }
-
   }
+
   $getArCommApplied = ArCommApplied::where('bookcode', $request->brcode)
-   ->whereBetween('cadate', [$request->dateTo, $request->dateFrom])
+   ->whereBetween('cadate', [$request->dateFrom, $request->dateTo])
    ->orderby('contractnumber')
    ->get();
+
   if (count($getArCommApplied) > 0) {
    foreach ($getArCommApplied as $commData) {
     $seq_no++;
@@ -1731,14 +1735,17 @@ class IAPSMiscExtractionCtrl extends Controller
   $getDvHead = DVHead::selectRaw("dvnumber,dvdate,certno,rrfnumber,jvnumber")
    ->where('brcode', $request->brcode)
    ->where('cancelled', 0)
-   ->whereBetween('dvdate', [$request->dateTo, $request->dateFrom])
+   ->whereBetween('dvdate', [$request->dateFrom, $request->dateTo])
    ->orderby('dvnumber')
    ->get();
 
-  if (! $getDvHead) {
+  if ($getDvHead) {
    foreach ($getDvHead as $dvHeadData) {
-    if ($dvHeadData->certno != "") {
+    $jvno1 = is_null($dvHeadData->jvnumber) ? "" : $dvHeadData->jvnumber;
+
+    if ($dvHeadData->certno != "" && ! is_null($dvHeadData->certno)) {
      $arrCert = explode(",", $dvHeadData->certno);
+
      foreach ($arrCert as $cert) {
       if ($request->brcode == '001' || $request->brcode == '011') {
        $certnum1         = $request->brcode . "011-" . str_pad(trim(strval(intval($cert))), 8, "0", STR_PAD_LEFT);
@@ -1760,10 +1767,10 @@ class IAPSMiscExtractionCtrl extends Controller
         ->whereIn('acctcode', [$wtaxcode, '02115'])
         ->first();
       }
-      if (! $getCertification) {
+      if ($getCertification) {
        foreach ($getCertification as $certData) {
         $seq_no++;
-        $src      = "C#" . $cert . "-" . $certData->uid;
+        $src      = "C#" . $cert;
         $payer    = $certData->taxpayer;
         $tin      = $certData->tin;
         $chkpayee = str_replace('0', '1', substr(str_replace(' ', '', $tin), 0, 3));
@@ -1828,7 +1835,7 @@ class IAPSMiscExtractionCtrl extends Controller
          $uid   = 0;
          if ($lenme > 0) {
           $getAddress = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
-           ->where(DB::raw("LEFT(regname," . $lenme . ""), $payer)
+           ->where(DB::raw("LEFT(regname," . $lenme . ")"), $payer)
            ->orderby('uid')
            ->first();
           if ($getAddress) {
@@ -1882,11 +1889,11 @@ class IAPSMiscExtractionCtrl extends Controller
         ->where('tpcvhead.brcode', $request->brcode)
         ->where('tpcvhead.rfvnum', $rfvData->rfvnum)
         ->whereIN('acctcode', [$wtaxcode, '02115'])
-        ->first();
+        ->get();
        if ($getPcvBody) {
         foreach ($getPcvBody as $pcvData) {
          $seq_no++;
-         $src      = "P#" . "-" . $pcvData->pcvnum;
+         $src      = "P#" . $pcvData->pcvnum;
          $payer    = $pcvData->paidto;
          $tin      = $pcvData->tin;
          $chkpayee = str_replace('0', '1', substr(str_replace(' ', '', $tin), 0, 3));
@@ -1913,14 +1920,610 @@ class IAPSMiscExtractionCtrl extends Controller
          if ($tcode == "") {
           $tcode = is_null($pcvData->details) ? "" : str_replace(" ", "", strtoupper(trim($pcvData->details)));
          }
+         $getAtcCode = RegAtcs::select('atc_code', 'rate')->where('atc_code', $tcode)->first();
 
+         $tcode       = ! $getAtcCode ? 'WI140' : $getAtcCode->atc_code;
+         $trate       = ! $getAtcCode ? '10' : $getAtcCode->rate;
+         $credit      = round(floatval($pcvData->credit), 2);
+         $debit       = round(floatval($pcvData->debit), 2);
+         $tamt        = $debit > 0 ? ($debit * -1) : $credit;
+         $gamt        = round($tamt / ($trate / 100), 2);
+         $addr1       = "";
+         $addr2       = "";
+         $uid         = 0;
+         $getTaxPayer = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+          ->where('tin', $tinmust)
+          ->orderby('uid')
+          ->first();
+         if (! $getTaxPayer) {
+          $lenme = strlen(trim($payer));
+          $addr1 = "";
+          $addr2 = "";
+          $uid   = 0;
+          if ($lenme > 0) {
+           $getAddress = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+            ->where(DB::raw("LEFT(regname," . $lenme . ")"), $payer)
+            ->first();
+           if ($getAddress) {
+            $addr1   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr1)));
+            $addr2   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr2)));
+            $uid     = intval($getAddress->uid);
+            $tinmust = trim($getAddress->tin);
+           }
+          }
+         } else {
+          $addr1 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr1)));
+          $addr2 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr2)));
+          $uid   = intval($getTaxPayer->uid);
+         }
+         if ($tamt != 0) {
+          $final_data[] = [
+           "Seq"       => $seq_no,
+           "ContNo"    => "",
+           "DvNo"      => $dvHeadData->dvnumber,
+           "RefDoc"    => $src,
+           "Tin"       => $tinmust,
+           "RegName"   => $payer,
+           "Add1"      => $addr1,
+           "Add2"      => $addr2,
+           "Gross"     => $gamt,
+           "TaxCode"   => $tcode,
+           "TaxRate"   => $trate,
+           "TaxAmount" => $tamt,
+           "Uid"       => $uid,
+          ];
+         }
+        }
+       }
+      }
+      $getRfvNoPCV = RFVHead::select('trfvbody.*')
+       ->leftjoin('trfvbody', function ($join) {
+        $join->on('trfvhead.brcode', '=', 'trfvbody.brcode')
+         ->on('trfvhead.rfvnum', '=', 'trfvbody.rfvnum');
+       })
+       ->where('trfvhead.brcode', $request->brcode)
+       ->where('trfvhead.rrfnum', $rfno)
+       ->where('trfvhead.remarks', '!=', 'PCV')
+       ->where('cancelled', 0)
+       ->whereIN('acctcode', [$wtaxcode, '02115'])
+       ->get();
+      if ($getRfvNoPCV) {
+       foreach ($getRfvNoPCV as $rfvHData) {
+        $seq_no++;
+        $src      = "R1#" . $rfvHData->rfvnum;
+        $payer    = $rfvHData->paidto;
+        $tin      = $rfvHData->tin;
+        $chkpayee = str_replace('0', '1', substr(str_replace(' ', '', $tin), 0, 3));
+        if (ctype_alpha($chkpayee)) {
+         $payer = $tin;
+         $tin   = trim($rfvHData->paidto);
+        }
+        $paypos = stripos($payer, "[");
+        if ($paypos > 0) {
+         $payer = substr($payer, 0, $paypos);
+        }
+        $paypos = stripos($payer, "(");
+        if ($paypos > 0) {
+         $payer = substr($payer, 0, $paypos);
+        }
+        $payer   = str_replace("xxx", "", $payer);
+        $tin     = str_replace("-", "", $tin);
+        $tin1    = substr($tin, 0, 9);
+        $tin2    = str_pad(strval(intval(substr($tin, 9, 4))), 4, "0", STR_PAD_LEFT);
+        $tinmust = $tin1 . $tin2;
+        $trate   = 0;
+        $tcode   = is_null($rfvHData->atc_code) ? "" : str_replace(" ", "", strtoupper(trim($rfvHData->atc_code)));
+        if ($tcode == "") {
+         $tcode = is_null($rfvHData->details) ? "" : str_replace(" ", "", strtoupper(trim($rfvHData->details)));
+        }
+        $getAtcCode = RegAtcs::select('atc_code', 'rate')->where('atc_code', $tcode)->first();
+
+        $tcode  = ! $getAtcCode ? 'WI140' : $getAtcCode->atc_code;
+        $trate  = ! $getAtcCode ? '10' : $getAtcCode->rate;
+        $credit = round(floatval($rfvHData->credit), 2);
+        $debit  = round(floatval($rfvHData->debit), 2);
+        $tamt   = $debit > 0 ? ($debit * -1) : $credit;
+        $gamt   = 0;
+        if ($trate > 0) {
+         $gamt = round($tamt / ($trate / 100), 2);
+        }
+        $addr1       = "";
+        $addr2       = "";
+        $uid         = 0;
+        $getTaxPayer = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+         ->where('tin', $tinmust)
+         ->first();
+        if (! $getTaxPayer) {
+         $lenme = strlen(trim($payer));
+         $addr1 = "";
+         $addr2 = "";
+         $uid   = 0;
+         if ($lenme > 0) {
+          $getAddress = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+           ->where(DB::raw("LEFT(regname," . $lenme . ")"), $payer)
+           ->orderby('uid')
+           ->first();
+          if ($getAddress) {
+           $addr1   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr1)));
+           $addr2   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr2)));
+           $uid     = intval($getAddress->uid);
+           $tinmust = trim($getAddress->tin);
+          }
+         }
+        } else {
+         $addr1 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr1)));
+         $addr2 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr2)));
+         $uid   = intval($getTaxPayer->uid);
+        }
+        if ($tamt != 0) {
+         $final_data[] = [
+          "Seq"       => $seq_no,
+          "ContNo"    => "",
+          "DvNo"      => $dvHeadData->dvnumber,
+          "RefDoc"    => $src,
+          "Tin"       => $tinmust,
+          "RegName"   => $payer,
+          "Add1"      => $addr1,
+          "Add2"      => $addr2,
+          "Gross"     => $gamt,
+          "TaxCode"   => $tcode,
+          "TaxRate"   => $trate,
+          "TaxAmount" => $tamt,
+          "Uid"       => $uid,
+         ];
+        }
+       }
+      }
+      $getJvData = JvBody::whereIn('jvnum', [DB::raw("SELECT  tjvhead.jvnum  from tjvhead LEFT JOIN trfvhead ON tjvhead.brcode = trfvhead.brcode AND tjvhead.rfvnum
+      =trfvhead.rfvnum WHERE trfvhead.brcode = " . $request->brcode . " AND trfvhead.rrfnum =" . $rfno . " AND trfvhead.cancelled = 0 AND trfvhead.remarks != 'PCV'")])
+       ->where('brcode', $request->brcode)
+       ->whereIN('acctcode', [$wtaxcode, '02115'])
+       ->get();
+      if (count($getJvData) > 0) {
+       foreach ($getJvData as $jvData) {
+        $seq_no++;
+        $src      = "R2#" . $jvData->jvnum;
+        $payer    = $jvData->paidto;
+        $tin      = $jvData->tin;
+        $chkpayee = str_replace('0', '1', substr(str_replace(' ', '', $tin), 0, 3));
+        if (ctype_alpha($chkpayee)) {
+         $payer = $tin;
+         $tin   = trim($jvData->paidto);
+        }
+        $paypos = stripos($payer, "[");
+        if ($paypos > 0) {
+         $payer = substr($payer, 0, $paypos);
+        }
+        $paypos = stripos($payer, "(");
+        if ($paypos > 0) {
+         $payer = substr($payer, 0, $paypos);
+        }
+        $payer      = str_replace("xxx", "", $payer);
+        $tin        = str_replace("-", "", $tin);
+        $tin1       = substr($tin, 0, 9);
+        $tin2       = str_pad(strval(intval(substr($tin, 9, 4))), 4, "0", STR_PAD_LEFT);
+        $tinmust    = $tin1 . $tin2;
+        $trate      = 0;
+        $getAtcCode = RegAtcs::select('atc_code', 'rate')->where('atc_code', $tcode)->first();
+
+        $tcode       = ! $getAtcCode ? 'WI140' : $getAtcCode->atc_code;
+        $trate       = ! $getAtcCode ? '10' : $getAtcCode->rate;
+        $credit      = round(floatval($rfvHData->credit), 2);
+        $debit       = round(floatval($rfvHData->debit), 2);
+        $tamt        = $debit > 0 ? ($debit * -1) : $credit;
+        $gamt        = 0;
+        $addr1       = "";
+        $addr2       = "";
+        $uid         = 0;
+        $getTaxPayer = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+         ->where('tin', $tinmust)
+         ->first();
+        if (! $getTaxPayer) {
+         $lenme = strlen(trim($payer));
+         $addr1 = "";
+         $addr2 = "";
+         $uid   = 0;
+         if ($lenme > 0) {
+          $getAddress = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+           ->where(DB::raw("LEFT(regname," . $lenme . ")"), $payer)
+           ->orderby('uid')
+           ->first();
+          if ($getAddress) {
+           $addr1   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr1)));
+           $addr2   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr2)));
+           $uid     = intval($getAddress->uid);
+           $tinmust = trim($getAddress->tin);
+          }
+         }
+        } else {
+         $addr1 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr1)));
+         $addr2 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr2)));
+         $uid   = intval($getTaxPayer->uid);
+        }
+        if ($tamt != 0) {
+         $final_data[] = [
+          "Seq"       => $seq_no,
+          "ContNo"    => "",
+          "DvNo"      => $dvHeadData->dvnumber,
+          "RefDoc"    => $src,
+          "Tin"       => $tinmust,
+          "RegName"   => $payer,
+          "Add1"      => $addr1,
+          "Add2"      => $addr2,
+          "Gross"     => $gamt,
+          "TaxCode"   => $tcode,
+          "TaxRate"   => $trate,
+          "TaxAmount" => $tamt,
+          "Uid"       => $uid,
+         ];
         }
        }
       }
      }
+    } //End of RfvNum
+    if (floatval($jvno1) > 0) {
+     $getJvDvBodyDetail = JvDvBodyDetail::where('brcode', $request->brcode)
+      ->where('jvnumber', $jvno1)
+      ->whereIN('acctcode', [$wtaxcode, '02115'])
+      ->get();
+     if ($getJvDvBodyDetail) {
+      foreach ($getJvDvBodyDetail as $jvdvBody) {
+       $seq_no++;
+       $src      = "J#" . $jvno1;
+       $payer    = $jvdvBody->taxpayer;
+       $tin      = $jvdvBody->tin;
+       $chkpayee = str_replace('0', '1', substr(str_replace(' ', '', $tin), 0, 3));
+       if (ctype_alpha($chkpayee)) {
+        $payer = $tin;
+        $tin   = trim($jvdvBody->taxpayer);
+       }
+       $paypos = stripos($payer, "[");
+       if ($paypos > 0) {
+        $payer = substr($payer, 0, $paypos);
+       }
+       $paypos = stripos($payer, "(");
+       if ($paypos > 0) {
+        $payer = substr($payer, 0, $paypos);
+       }
+       $payer   = str_replace("xxx", "", $payer);
+       $tin     = str_replace("-", "", $tin);
+       $tin1    = substr($tin, 0, 9);
+       $tin2    = str_pad(strval(intval(substr($tin, 9, 4))), 4, "0", STR_PAD_LEFT);
+       $tinmust = $tin1 . $tin2;
+       $trate   = 0;
+       $tcode   = is_null($jvdvBody->atc_code) ? "" : str_replace(" ", "", strtoupper(trim($jvdvBody->atc_code)));
+       if ($tcode == "") {
+        $tcode = is_null($jvdvBody->details) ? "" : str_replace(" ", "", strtoupper(trim($jvdvBody->details)));
+       }
+       $getAtcCode = RegAtcs::select('atc_code', 'rate')->where('atc_code', $tcode)->first();
+
+       $tcode       = ! $getAtcCode ? 'WI140' : $getAtcCode->atc_code;
+       $trate       = ! $getAtcCode ? '10' : $getAtcCode->rate;
+       $credit      = round(floatval($jvdvBody->credit), 2);
+       $debit       = round(floatval($jvdvBody->debit), 2);
+       $tamt        = $debit > 0 ? ($debit * -1) : $credit;
+       $gamt        = round($tamt / ($trate / 100), 2);
+       $addr1       = "";
+       $addr2       = "";
+       $uid         = 0;
+       $getTaxPayer = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+        ->where('tin', $tinmust)
+        ->first();
+       if (! $getTaxPayer) {
+        $lenme = strlen(trim($payer));
+        $addr1 = "";
+        $addr2 = "";
+        $uid   = 0;
+        if ($lenme > 0) {
+         $getAddress = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+          ->where(DB::raw("LEFT(regname," . $lenme . ")"), $payer)
+          ->orderby('uid')
+          ->first();
+         if ($getAddress) {
+          $addr1   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr1)));
+          $addr2   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr2)));
+          $uid     = intval($getAddress->uid);
+          $tinmust = trim($getAddress->tin);
+         }
+        }
+       } else {
+        $addr1 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr1)));
+        $addr2 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr2)));
+        $uid   = intval($getTaxPayer->uid);
+       }
+       if ($tamt != 0) {
+        $final_data[] = [
+         "Seq"       => $seq_no,
+         "ContNo"    => "",
+         "DvNo"      => $dvHeadData->dvnumber,
+         "RefDoc"    => $src,
+         "Tin"       => $tinmust,
+         "RegName"   => $payer,
+         "Add1"      => $addr1,
+         "Add2"      => $addr2,
+         "Gross"     => $gamt,
+         "TaxCode"   => $tcode,
+         "TaxRate"   => $trate,
+         "TaxAmount" => $tamt,
+         "Uid"       => $uid,
+        ];
+       }
+      }
+     }
+    } // end of jvno1
+    $getDvBodyDetail = DVBodyDetail::where('brcode', $request->brcode)
+     ->where('dvnumber', $dvHeadData->dvnumber)
+     ->whereIN('acctcode', [$wtaxcode, '02115'])
+     ->get();
+    if (count($getDvBodyDetail) > 0) {
+     foreach ($getDvBodyDetail as $dvBodyDetailData) {
+      $seq_no++;
+      $src      = "D#" . $dvHeadData->dvnumber;
+      $payer    = $dvBodyDetailData->taxpayer;
+      $tin      = $dvBodyDetailData->tin;
+      $chkpayee = str_replace('0', '1', substr(str_replace(' ', '', $tin), 0, 3));
+      if (ctype_alpha($chkpayee)) {
+       $payer = $tin;
+       $tin   = trim($dvBodyDetailData->taxpayer);
+      }
+      $paypos = stripos($payer, "[");
+      if ($paypos > 0) {
+       $payer = substr($payer, 0, $paypos);
+      }
+      $paypos = stripos($payer, "(");
+      if ($paypos > 0) {
+       $payer = substr($payer, 0, $paypos);
+      }
+      $payer   = str_replace("xxx", "", $payer);
+      $tin     = str_replace("-", "", $tin);
+      $tin1    = substr($tin, 0, 9);
+      $tin2    = str_pad(strval(intval(substr($tin, 9, 4))), 4, "0", STR_PAD_LEFT);
+      $tinmust = $tin1 . $tin2;
+      $trate   = 0;
+      $tcode   = is_null($dvBodyDetailData->atc_code) ? "" : str_replace(" ", "", strtoupper(trim($dvBodyDetailData->atc_code)));
+      if ($tcode == "") {
+       $tcode = is_null($dvBodyDetailData->details) ? "" : str_replace(" ", "", strtoupper(trim($dvBodyDetailData->details)));
+      }
+      $getAtcCode = RegAtcs::select('atc_code', 'rate')->where('atc_code', $tcode)->first();
+
+      $tcode       = ! $getAtcCode ? 'WI140' : $getAtcCode->atc_code;
+      $trate       = ! $getAtcCode ? '10' : $getAtcCode->rate;
+      $credit      = round(floatval($dvBodyDetailData->credit), 2);
+      $debit       = round(floatval($dvBodyDetailData->debit), 2);
+      $tamt        = $debit > 0 ? ($debit * -1) : $credit;
+      $gamt        = round($tamt / ($trate / 100), 2);
+      $addr1       = "";
+      $addr2       = "";
+      $uid         = 0;
+      $getTaxPayer = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+       ->where('tin', $tinmust)
+       ->first();
+      if (! $getTaxPayer) {
+       $lenme = strlen(trim($payer));
+       $addr1 = "";
+       $addr2 = "";
+       $uid   = 0;
+       if ($lenme > 0) {
+        $getAddress = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+         ->where(DB::raw("LEFT(regname," . $lenme . ")"), $payer)
+         ->orderby('uid')
+         ->first();
+        if ($getAddress) {
+         $addr1   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr1)));
+         $addr2   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr2)));
+         $uid     = intval($getAddress->uid);
+         $tinmust = trim($getAddress->tin);
+        }
+       }
+      } else {
+       $addr1 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr1)));
+       $addr2 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr2)));
+       $uid   = intval($getTaxPayer->uid);
+      }
+      if ($tamt != 0) {
+       $final_data[] = [
+        "Seq"       => $seq_no,
+        "ContNo"    => "",
+        "DvNo"      => $dvHeadData->dvnumber,
+        "RefDoc"    => $src,
+        "Tin"       => $tinmust,
+        "RegName"   => $payer,
+        "Add1"      => $addr1,
+        "Add2"      => $addr2,
+        "Gross"     => $gamt,
+        "TaxCode"   => $tcode,
+        "TaxRate"   => $trate,
+        "TaxAmount" => $tamt,
+        "Uid"       => $uid,
+       ];
+      }
+     }
+    } else {
+     if ($dvHeadData->certno == "" && $dvHeadData->rrfnumber == "" && floatval($jvno1) == 0) {
+      $getDvBody = DVBody::where('brcode', $request->brcode)
+       ->where('dvnumber', $dvHeadData->dvnumber)
+       ->whereIN('acctcode', [$wtaxcode, '02115'])
+       ->get();
+      if (count($getDvBody) > 0) {
+       foreach ($getDvBody as $bodyData) {
+        $seq_no++;
+        $credit = round(floatval($bodyData->credit), 2);
+        $debit  = round(floatval($bodyData->debit), 2);
+        $tamt   = $debit > 0 ? ($debit * -1) : $credit;
+        $gamt   = $credit + $debit;
+
+        if ($tamt != 0) {
+         $final_data[] = [
+          "Seq"       => $seq_no,
+          "ContNo"    => "",
+          "DvNo"      => $dvHeadData->dvnumber,
+          "RefDoc"    => "D#" . $dvHeadData->dvnumber,
+          "Tin"       => "",
+          "RegName"   => "",
+          "Add1"      => "",
+          "Add2"      => "",
+          "Gross"     => $gamt,
+          "TaxCode"   => 'WI140',
+          "TaxRate"   => 10,
+          "TaxAmount" => $tamt,
+          "Uid"       => 0,
+         ];
+        }
+
+       }
+      }
+     }
+    }
+
+   }
+  } // end of loop for dvhead
+
+  //-- FROM JV ONLY WITH WITHHOLDING
+  $getJvDvHead = tJvDvHead::leftjoin('tJvDvBodyDetail', function ($join) {
+   $join->on('tJvDvhead.brcode', '=', 'tJvDvBodyDetail.brcode')
+    ->on('tJvDvhead.jvnumber', '=', 'tJvDvBodyDetail.jvnumber');
+  })
+   ->where('tJvDvHead.brcode', $request->brcode)
+   ->where('dvnumber', '')
+   ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
+   ->where('acctcode', $wtaxcode)
+   ->where('credit', '>', 0)
+   ->whereNotIn('tJvDvHead.jvnumber', [DB::raw("SELECT jvnumber FROM tDvHead WHERE brcode =" . $request->brcode)])
+   ->get();
+
+  if (count($getJvDvHead) > 0) {
+   foreach ($getJvDvHead as $jvdvData) {
+    $seq_no++;
+    $src      = "J#" . $jvno1;
+    $payer    = $jvdvData->taxpayer;
+    $tin      = $jvdvData->tin;
+    $chkpayee = str_replace('0', '1', substr(str_replace(' ', '', $tin), 0, 3));
+    if (ctype_alpha($chkpayee)) {
+     $payer = $tin;
+     $tin   = trim($jvdvData->taxpayer);
+    }
+    $paypos = stripos($payer, "[");
+    if ($paypos > 0) {
+     $payer = substr($payer, 0, $paypos);
+    }
+    $paypos = stripos($payer, "(");
+    if ($paypos > 0) {
+     $payer = substr($payer, 0, $paypos);
+    }
+    $payer      = str_replace("xxx", "", $payer);
+    $tin        = str_replace("-", "", $tin);
+    $tin1       = substr($tin, 0, 9);
+    $tin2       = str_pad(strval(intval(substr($tin, 9, 4))), 4, "0", STR_PAD_LEFT);
+    $tinmust    = $tin1 . $tin2;
+    $trate      = 0;
+    $getAtcCode = RegAtcs::select('atc_code', 'rate')->where('atc_code', $tcode)->first();
+
+    $tcode       = ! $getAtcCode ? 'WI140' : $getAtcCode->atc_code;
+    $trate       = ! $getAtcCode ? '10' : $getAtcCode->rate;
+    $credit      = round(floatval($jvdvData->credit), 2);
+    $debit       = round(floatval($jvdvData->debit), 2);
+    $tamt        = $debit > 0 ? ($debit * -1) : $credit;
+    $gamt        = round($tamt / ($trate / 100), 2);
+    $getTaxPayer = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+     ->where('tin', $tinmust)
+     ->first();
+    if (! $getTaxPayer) {
+     $lenme = strlen(trim($payer));
+     $addr1 = "";
+     $addr2 = "";
+     $uid   = 0;
+     if ($lenme > 0) {
+      $getAddress = TaxPayers::select(DB::raw('RTRIM(address1) as addr1'), DB::raw('RTRIM(address2) as addr2'), 'uid', 'tin')
+       ->where(DB::raw("LEFT(regname," . $lenme . ")"), $payer)
+       ->orderby('uid')
+       ->first();
+      if ($getAddress) {
+       $addr1   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr1)));
+       $addr2   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr2)));
+       $uid     = intval($getAddress->uid);
+       $tinmust = trim($getAddress->tin);
+      }
+     }
+    } else {
+     $addr1 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr1)));
+     $addr2 = strtoupper(str_replace(",", "", str_replace(".", "", $getTaxPayer->addr2)));
+     $uid   = intval($getTaxPayer->uid);
+    }
+    if ($tamt != 0) {
+     $final_data[] = [
+      "Seq"       => $seq_no,
+      "ContNo"    => "",
+      "DvNo"      => "",
+      "RefDoc"    => $src,
+      "Tin"       => $tinmust,
+      "RegName"   => $payer,
+      "Add1"      => $addr1,
+      "Add2"      => $addr2,
+      "Gross"     => $gamt,
+      "TaxCode"   => $tcode,
+      "TaxRate"   => $trate,
+      "TaxAmount" => $tamt,
+      "Uid"       => $uid,
+     ];
     }
    }
+  } //end of creating final data
+  $sorted = collect($final_data)
+   ->sortBy([
+    ['DvNo', 'asc'],
+    ['ContNo', 'asc'],
+   ])
+   ->values();
+
+  return $sorted;
+
+  try {
+   DB::connection('tfinance')->beginTransaction();
+   WTax::where('origbrcode', $request->brcode)
+    ->where('tax_month', $request->dateTo)
+    ->where('modified', 0)
+    ->delete();
+
+   foreach ($final_data as $data) {
+    $checking = WTax::select('dvnumber')
+     ->where('origbrcode', $request->brcode)
+     ->where('tax_month', $request->dateTo)
+     ->where('contnumber', $data->ContNo)
+     ->where('dvnumber', $data->DvNo)
+     ->where('refdoc', $data->RefDoc)
+     ->where('tin', $data->Tin)
+     ->where('modified', 1)
+     ->first();
+    if (! $checking) {
+     WTax::create([
+      'origbrcode'      => $request->brcode,
+      'brcode'          => $request->brcode,
+      'contnumber'      => $data->Conto,
+      'dvnumber'        => $data->DvNo,
+      'refdoc'          => $data->RefDoc,
+      'tax_month'       => $request->dateTo,
+      'recnum'          => 1,
+      'tin'             => $data->Tin,
+      'registered_name' => $data->RegName,
+      'address1'        => $data->Add1,
+      'address2'        => $data->Add2,
+      'grossamt'        => $data->Gross,
+      'taxcode'         => $data->TaxCode,
+      'taxrate'         => $data->TaxRate,
+      'taxamt'          => $data->TaxAmount,
+      'tinuid'          => $data->Uid,
+      'remarks'         => "",
+      'modified'        => 1,
+     ]);
+    }
+   }
+
+   DB::connection('tfinance')->commit();
+   return response()->json(['message' => 'WTax Prooflist extracted successfully', 'Posted' => 0]);
+  } catch (QueryException $e) {
+   DB::rollback();
+   return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
   }
-  return $final_data;
+//   return;
  }
 }
