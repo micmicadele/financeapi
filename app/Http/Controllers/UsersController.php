@@ -54,39 +54,9 @@ class UsersController extends Controller
 
     public function saveUserMenu(Request $request)
     {
-        try {
-            DB::transaction(function () use ($request) {
-                $library = new LibrariesCtrl;
-                $child = MenuChild::select("child_code")->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")->where("system_name", strtolower($request->System))->get()->toArray();
-                MenuUser::whereIn("child_code", $child)->where("EmpId", $request->EmpID)->delete();
-
-                foreach ($request->menus as $menu) {
-                    MenuUser::create([
-                        'EmpId' => $request->EmpID,
-                        'child_code' => $menu["ChildCode"],
-                    ]);
-                }
-
-                $employee = Employee::where("EmpId", $request->EmpID)->first();
-                $branch = $library->getEmployeeBranch($employee->Wname)->getData();
-
-                Users::updateOrCreate(
-                    ['EmpId' => $request->EmpID],
-                    [
-                        'brcode' => str_pad($branch->BrCode, 3, '0', STR_PAD_LEFT),
-                        'first_name' => $employee->Fname,
-                        'middle_name' => $employee->Mname,
-                        'last_name' => $employee->Lname,
-                        'suffix' => $employee->Suffix,
-                        'role' => 'treasury',
-                        'status' => 1
-                    ]
-                );
-            });
-            return response()->json(["message" => "User menu saved!", "status" => 201]);
-        } catch (Exception $e) {
-            return response()->json(["message" => $e->getMessage(), "status" => 401]);
-        }
+        $request->validate([
+            'emp_id' => 'required',
+        ]);
     }
 
 
@@ -118,7 +88,7 @@ class UsersController extends Controller
             return response()->json($menu);
         }
 
-        return response()->json(['message' => 'User Not Found'], 400);
+        return response()->json(['message' => 'No menu access found'], 400);
     }
 
     public function getBranches(string $EmpID)
@@ -185,11 +155,15 @@ class UsersController extends Controller
             DB::connection('tfinance')->beginTransaction();
 
             UserAccess::updateOrCreate(
-                ['emp_id' => $request->Employee],
+                [
+                    'emp_id' => $request->Employee,
+                    'program' => $request->program,
+                ],
+
                 [
                     'menu_id' => $request->codes,
                     'access_level' => $request?->user_access,
-                    'program' => $request->program,
+
                     'company' => $request->company,
                     'brcodes' => implode(',', $request?->branches),
                     'modified_by' => $request->modified_by,
@@ -220,6 +194,7 @@ class UsersController extends Controller
 
             HoAcct::where('empid', '=', $request->Employee)
                 ->whereNotIn('brcode', $request->branches)
+                ->where('program', '=', $request->program)
                 ->delete();
 
             foreach ($request->branches as $branch) {
@@ -238,6 +213,7 @@ class UsersController extends Controller
                     'brcode' => $branch,
                     'brname' => $this->getBranchName($branch),
                     'remarks' => date('Y-m-d H:i:s'),
+                    'program' => $request->program,
                 ]);
             }
 
