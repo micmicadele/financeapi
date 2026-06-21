@@ -228,6 +228,7 @@ Route::group(
                 Route::post('/cancel', [JVController::class, 'cancelJV']);
                 Route::post('/unpost', [JVController::class, 'unpostJV']);
                 Route::post('/postjv', [JVController::class, 'postJV']);
+                Route::post('/contract/{brcode}', [JVHelperCtrl::class, 'getContract']);
             }
         );
     }

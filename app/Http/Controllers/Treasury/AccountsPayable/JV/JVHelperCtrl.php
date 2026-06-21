@@ -352,4 +352,39 @@ class JVHelperCtrl extends Controller
                 ->get()
         );
     }
+
+    public function getContract($brcode)
+    {
+        try {
+
+            if ($brcode == '001') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No IARS database for Head Office.'
+                ], 400);
+            }
+
+            $database = ($brcode == '018')
+                ? 'IARS'
+                : 'IARS_' . $brcode;
+
+            $contracts = DB::connection('tfinance')
+                ->table($database . '.dbo.tPNPA')
+                ->select('ContractNumber', 'ContractYear')
+                ->orderBy('ContractNumber', 'asc')
+                ->get();
+
+            return response()->json([
+                'success' => true,
+                'database' => $database,
+                'data' => $contracts
+            ]);
+        } catch (\Exception $e) {
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
 }
