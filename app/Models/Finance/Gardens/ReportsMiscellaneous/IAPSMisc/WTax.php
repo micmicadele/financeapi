@@ -13,6 +13,7 @@ class WTax extends Model
  protected $table      = 'tWtax';
  protected $primaryKey = 'uid';
  protected $fillable   = [
+  'seq_no',
   'origbrcode',
   'brcode',
   'contnumber',

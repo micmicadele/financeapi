@@ -1643,12 +1643,13 @@ class IAPSMiscExtractionCtrl extends Controller
 
   $checkWtax = WTax::select('posted')
    ->where('origbrcode', $request->brcode)
-   ->where('tax_month', $request->dateFrom)
+   ->where('tax_month', $request->dateTo)
    ->first();
 
   if ($checkWtax) {
    if ($checkWtax->posted == 1) {
-    return response()->json(['message' => 'Sorry, data have been previously posted', 'Rows' => []], 400);
+
+    return response()->json(['message' => 'Sorry, data have been previously posted', 'Posted' => 1]);
    }
    $getWtax = WTax::where('brcode', $request->brcode)
     ->where('tax_month', $request->dateTo)
@@ -1659,10 +1660,11 @@ class IAPSMiscExtractionCtrl extends Controller
    if (count($getWtax) > 0) {
     foreach ($getWtax as $wTax) {
 
-     $cnArr             = explode('-', $wTax->contnumber);
+     $cnArr             = is_null($wTax->contnumber) || $wTax->contnumber == "" ? 0 : explode('-', $wTax->contnumber);
+     $cndisp1           = $cnArr == 0 ? "" : intval(substr(trim($cnArr[1]), 0, 7));
      $data['uid']       = $wTax->tinuid;
      $data['Seq']       = $wTax->seq_no;
-     $data['ContNo']    = intval(substr(trim($cnArr[1]), 0, 7));
+     $data['ContNo']    = $cndisp1;
      $data['DvNo']      = is_null($wTax->dvnumber) ? "" : $wTax->dvnumber;
      $data['RefDoc']    = $wTax->refdoc;
      $data['Br']        = $wTax->brcode;
@@ -1703,7 +1705,7 @@ class IAPSMiscExtractionCtrl extends Controller
      }
      $final_data[] = $data;
     }
-    return response()->json(["Rows" => $final_data, "message" => "Record found!"]);
+    return response()->json(["Rows" => $final_data, "message" => "Record found!", 'Posted' => 0]);
 
    }
   }
@@ -2379,7 +2381,7 @@ class IAPSMiscExtractionCtrl extends Controller
   } // end of loop for dvhead
 
   //-- FROM JV ONLY WITH WITHHOLDING
-  $getJvDvHead = tJvDvHead::leftjoin('tJvDvBodyDetail', function ($join) {
+  $getJvDvHead  = tJvDvHead::leftjoin('tJvDvBodyDetail', function ($join) {
    $join->on('tJvDvhead.brcode', '=', 'tJvDvBodyDetail.brcode')
     ->on('tJvDvhead.jvnumber', '=', 'tJvDvBodyDetail.jvnumber');
   })
@@ -2468,6 +2470,8 @@ class IAPSMiscExtractionCtrl extends Controller
     }
    }
   } //end of creating final data
+
+  $seq_no = 0;
   $sorted = collect($final_data)
    ->sortBy([
     ['DvNo', 'asc'],
@@ -2475,7 +2479,21 @@ class IAPSMiscExtractionCtrl extends Controller
    ])
    ->values();
 
-  return $sorted;
+  $sorted->transform(function ($item) use (&$seq_no) {
+   if ($item['TaxAmount'] != 0) {
+    $item['Seq'] = ++$seq_no;
+   }
+
+   return $item;
+  });
+
+  $sorted->transform(function ($item) use (&$seq_no) {
+   if ($item['TaxAmount'] == 0) {
+    $item['Seq'] = ++$seq_no;
+   }
+
+   return $item;
+  });
 
   try {
    DB::connection('tfinance')->beginTransaction();
@@ -2484,42 +2502,133 @@ class IAPSMiscExtractionCtrl extends Controller
     ->where('modified', 0)
     ->delete();
 
-   foreach ($final_data as $data) {
+   foreach ($sorted as $data) {
     $checking = WTax::select('dvnumber')
      ->where('origbrcode', $request->brcode)
      ->where('tax_month', $request->dateTo)
-     ->where('contnumber', $data->ContNo)
-     ->where('dvnumber', $data->DvNo)
-     ->where('refdoc', $data->RefDoc)
-     ->where('tin', $data->Tin)
+     ->where('contnumber', $data['ContNo'])
+     ->where('dvnumber', $data['DvNo'])
+     ->where('refdoc', $data['RefDoc'])
+     ->where('tin', $data['Tin'])
      ->where('modified', 1)
      ->first();
     if (! $checking) {
      WTax::create([
       'origbrcode'      => $request->brcode,
       'brcode'          => $request->brcode,
-      'contnumber'      => $data->Conto,
-      'dvnumber'        => $data->DvNo,
-      'refdoc'          => $data->RefDoc,
+      'contnumber'      => $data['ContNo'],
+      'dvnumber'        => $data['DvNo'],
+      'refdoc'          => $data['RefDoc'],
       'tax_month'       => $request->dateTo,
-      'recnum'          => 1,
-      'tin'             => $data->Tin,
-      'registered_name' => $data->RegName,
-      'address1'        => $data->Add1,
-      'address2'        => $data->Add2,
-      'grossamt'        => $data->Gross,
-      'taxcode'         => $data->TaxCode,
-      'taxrate'         => $data->TaxRate,
-      'taxamt'          => $data->TaxAmount,
-      'tinuid'          => $data->Uid,
+      'seq_no'          => $data['Seq'],
+      'recnum'          => $data['Seq'],
+      'tin'             => $data['Tin'],
+      'registered_name' => $data['RegName'],
+      'address1'        => $data['Add1'],
+      'address2'        => $data['Add2'],
+      'grossamt'        => $data['Gross'],
+      'taxcode'         => $data['TaxCode'],
+      'taxrate'         => $data['TaxRate'],
+      'taxamt'          => $data['TaxAmount'],
+      'tinuid'          => $data['Uid'],
       'remarks'         => "",
       'modified'        => 1,
      ]);
     }
    }
 
+//    Summary
+   $dvgtotal  = 0;
+   $jvgtotal  = 0;
+   $getArComm = ArCommApplied::selectRaw("DISTINCT(contractnumber) , cadate")
+    ->where('bookcode', $request->brcode)
+    ->whereBetween('cadate', [$request->dateFrom, $request->dateTo])
+    ->orderby('contractnumber')
+    ->get();
+
+   foreach ($getArComm as $arCommData) {
+    $getSumWtax = ArCommApplied::select(DB::raw("SUM(wtax) as total1"))
+     ->where('bookcode', $request->brcode)
+     ->where('cadate', $arCommData->cadate)
+     ->where('contractnumber', $arCommData->contractnumber)
+     ->first();
+    $wtaxTotal = 0;
+    if ($getSumWtax) {
+     $wtaxTotal = is_null($getSumWtax->total1) ? 0 : round(floatval($getSumWtax->total1), 2);
+    }
+    $dvgtotal += $wtaxTotal;
+
+    $getWtax = WTax::selectRaw("contnumber, remarks")
+     ->where('brcode', $request->brcode)
+     ->where('contnumber', $arCommData->contractnumber)
+     ->where('tax_month', $request->dateTo)
+     ->where(function ($query) use ($request) {
+      $query->where('dvtotal', '=', 0)
+       ->orwhereNull('dvtotal');
+     })
+     ->first();
+    if ($getWtax) {
+     $cn  = is_null($getWtax->contnumber) ? "" : trim($getWtax->contnumber);
+     $rem = is_null($getWtax->remarks) ? "" : trim($getWtax->remarks);
+     WTax::where('dvtotal', $wtaxTotal)
+      ->where('tax_month', $request->dateTo)
+      ->where('contnumber', $cn)
+      ->where('remarks', $rem)
+      ->update([
+       'dvtotal' => $wtaxTotal,
+      ]);
+    }
+   }
+
+   //Total From DV
+   $getAllWtax = WTax::selectRaw("dvnumber,brcode")
+    ->where('origbrcode', $request->brcode)
+    ->where('tax_month', $request->dateTo)
+    ->where('dvnumber', '!=', '')
+    ->orderby('dvnumber')
+    ->get();
+
+   foreach ($getAllWtax as $wtaxData) {
+    $getSums = DVBody::selectRaw("SUM(debit) as total1, SUM(credit) as total2")
+     ->where('brcode', $request->brcode)
+     ->whereIN('acctcode', [$wtaxcode, '02115'])
+     ->where('dvnumber', $wtaxData->dvnumber)
+     ->first();
+    $dr      = is_null($getSums->total1) || ! $getSums ? 0 : round(floatval($getSums->total1), 2);
+    $cr      = is_null($getSums->total2) || ! $getSums ? 0 : round(floatval($getSums->total2), 2);
+    $dvtotal = $cr - $dr;
+
+    $getSumJvDvBody = JvDvBody::selectRaw("SUM(debit) as total1,SUM(credit) as total2")
+     ->where('brcode', $request->brcode)
+     ->whereIN('acctcode', [$wtaxcode, '02115'])
+     ->whereIN('jvnumber', [DB::raw("SELECT jvnumber FROM tdvhead WHERE brcode=" . $request->brcode . " AND dvnumber=" . $wtaxData->dvnumber . " AND cancelled = 0 AND LEFT(jvnumber,2) = '20'")])
+     ->first();
+    $dr      = is_null($getSumJvDvBody->total1) || ! $getSumJvDvBody ? 0 : round(floatval($getSumJvDvBody->total1), 2);
+    $cr      = is_null($getSumJvDvBody->total2) || ! $getSumJvDvBody ? 0 : round(floatval($getSumJvDvBody->total2), 2);
+    $jvtotal = $cr - $dr;
+
+    if ($request->brcode == $wtaxData->brcode) {
+     $dvgtotal += $dvtotal;
+     $jvgtotal += $jvtotal;
+    }
+
+    WTax::where('brcode', $request->brcode)
+     ->where('dvnumber', $wtaxData->dvnumber)
+     ->where('tax_month', $request->dateTo)
+     ->update([
+      'dvtotal' => $dvtotal,
+      'jvtotal' => $jvtotal,
+     ]);
+   }
+
    DB::connection('tfinance')->commit();
-   return response()->json(['message' => 'WTax Prooflist extracted successfully', 'Posted' => 0]);
+
+   $getWtaxReports = WTax::where('brcode', $request->brcode)
+    ->where('tax_month', $request->dateTo)
+    ->where('taxamt', '!=', 0)
+    ->orderby('seq_no')
+    ->get();
+   return response()->json(['message' => 'WTax Prooflist extracted successfully', 'Rows' => $getWtaxReports, 'Posted' => 0]);
   } catch (QueryException $e) {
    DB::rollback();
    return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
