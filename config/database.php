@@ -512,7 +512,7 @@ return [
         'paw' => [
             'driver' => 'sqlsrv',
             'url' => env('DATABASE_URL'),
-            'host' => env('PRODUCTION_MODE') ? env('PROD_HOST') : env('DEV_HOST'),
+            'host' => env('PRODUCTION_MODE') ? '172.28.1.16' : '172.28.1.16',
             'port' => env('DB_PORT', '1433'),
             'database' => 'PAWSEG',
             'username' => env('DB_USERNAME', 'forge'),
