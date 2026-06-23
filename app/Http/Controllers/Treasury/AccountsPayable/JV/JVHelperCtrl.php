@@ -14,8 +14,9 @@ use Carbon\Carbon;
 use App\Models\Treasury\DVCheckData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Models\Finance\tFin_GlTrans;
 use App\Models\Treasury\CheckBook;
+use App\Models\Finance\tFin_GlTrans;
+use Illuminate\Validation\ValidationException;
 
 class JVHelperCtrl extends Controller
 {
@@ -69,7 +70,7 @@ class JVHelperCtrl extends Controller
 
             if (!empty($cancelDv)) {
             }
-            JvDvHead::where('brcode', $brcode)
+            $updated = JvDvHead::where('brcode', $brcode)
                 ->where('jvnumber', $jvnumber)
                 ->update([
                     'cancelled' => 0,
@@ -77,6 +78,10 @@ class JVHelperCtrl extends Controller
                     'temporaryjv' => 0,
                     'remarks' => $remarks,
                 ]);
+
+            if (!$updated) {
+                throw new \Exception('Unable to update JV status.');
+            }
 
             DB::connection('tfinance')->commit();
 
@@ -351,5 +356,101 @@ class JVHelperCtrl extends Controller
                 ->orderBy("acctnum")
                 ->get()
         );
+    }
+
+    public function getContract($brcode)
+    {
+        try {
+
+            if ($brcode == '001') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No IARS database for Head Office.'
+                ], 400);
+            }
+
+            $database = ($brcode == '018')
+                ? 'IARS'
+                : 'IARS_' . $brcode;
+
+            $contracts = DB::connection('tfinance')
+                ->table($database . '.dbo.tPNPA')
+                ->select('ContractNumber', 'ContractYear')
+                ->orderBy('ContractNumber', 'asc')
+                ->get();
+
+            return response()->json([
+                'success' => true,
+                'database' => $database,
+                'data' => $contracts
+            ]);
+        } catch (\Exception $e) {
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    // gl_trans checker not done yet, post and unpost
+    private function validatePostingCutoff(
+        string $brcode,
+        string $jvBook,
+        string $company = 'TFINANCE',
+        ?string $jvNumber = null,
+        string $trType = 'NEW'
+    ): void {
+
+        if ($trType === 'NEW' && !empty($jvNumber)) {
+
+            $exists = JvDvHead::where('brcode', $brcode)
+                ->where('jvnumber', $jvNumber)
+                ->exists();
+
+            if ($exists) {
+                throw ValidationException::withMessages([
+                    'jvnumber' => ['A record of the same JV number exists.']
+                ]);
+            }
+        }
+
+        $startDate = Carbon::createFromFormat('Y-m', $jvBook)
+            ->startOfMonth()
+            ->format('Y-m-d');
+
+        $endDate = Carbon::createFromFormat('Y-m', $jvBook)
+            ->endOfMonth()
+            ->format('Y-m-d');
+
+        if (
+            strtoupper($company) !== 'KIA' &&
+            strtoupper($company) !== 'VENTURES' &&
+            strtoupper($company) !== 'TFINANCE'
+        ) {
+
+            $isPosted = tFin_GlTrans::where('brcode', $brcode)
+                ->where('posted', 1)
+                ->whereBetween('refdate', [$startDate, $endDate])
+                ->exists();
+        } else {
+
+            if ($startDate < '2016-01-01') {
+                throw ValidationException::withMessages([
+                    'bookdate' => ['Already posted.']
+                ]);
+            }
+
+            $isPosted = tFin_GlTrans::where('brcode', $brcode)
+                ->where('posted', 1)
+                ->whereBetween('cutoffdate', [$startDate, $endDate])
+                ->exists();
+        }
+
+        if ($isPosted) {
+            throw ValidationException::withMessages([
+                'bookdate' => ['Book entries already posted.']
+            ]);
+        }
     }
 }
