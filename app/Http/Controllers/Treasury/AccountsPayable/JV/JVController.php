@@ -1784,9 +1784,6 @@ class JVController extends Controller
             'brcode.required' => 'Branch is required.',
             'jvnumber.required' => 'JV Number is required.',
 
-            'entryArDetails.required' => 'Please add at least one AR entry.',
-            'entryArDetails.min' => 'Please add at least one AR entry.',
-
             'entryArDetails.*.acctcode.required' => 'Account Code is required.',
             'entryArDetails.*.acctname.required' => 'Account Name is required.',
 
