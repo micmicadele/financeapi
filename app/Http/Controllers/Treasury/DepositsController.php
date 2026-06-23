@@ -8,6 +8,7 @@ use App\Models\BankList;
 use App\Models\Deposits;
 use App\Models\Finance\DVBody;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Treasury\DepositHist;
 use App\Models\Treasury\DVCheckData;
 use App\Models\Treasury\Files;
 use App\Services\Treasury\NotificationService;
@@ -54,6 +55,7 @@ class DepositsController extends Controller
             'amount' => 'required|max:255',
             'collectiondate' => 'required|max:255',
             'depositdate' => 'required|max:255',
+            'docs' => 'required|array|min:1',
         ];
     }
 
@@ -65,6 +67,7 @@ class DepositsController extends Controller
             'amount.required' => 'Amount is requiried',
             'collectiondate.required' => 'Collection Date is requiried',
             'depositdate.required' => 'Deposit Date is requiried',
+            'docs.required' => 'Documents are required',
         ];
     }
 
@@ -397,12 +400,44 @@ class DepositsController extends Controller
         try {
             DB::connection('tfinance')->beginTransaction();
             $notifType = 1; //deposit approval
-            Deposits::where('uid', $request->id)
-                ->update([
-                    'status' => 'Approved',
-                    'approved_by' => $request->approved_by,
-                    'approved_at' => Carbon::now(),
+            $deposit = Deposits::where('uid', $request->id)->first();
+
+            if (!$deposit) {
+                DB::connection('tfinance')->rollBack();
+                return response()->json(['message' => 'Deposit not found'], 404);
+            }
+
+
+            $dateToday = Carbon::now();
+            $updateData = [
+                'status' => 'Approved',
+                'approved_by' => $request->approved_by,
+                'approved_at' => $dateToday
+            ];
+
+            if ($request->filled('amount') && $request->amount != $deposit->amount) {
+                $histData = $deposit->only([
+                    'brcode',
+                    'acctcode',
+                    'amount',
+                    'collectiondate',
+                    'depositdate',
+                    'remarks',
+                    'status',
+                    'created_by',
+                    'approved_by',
+                    'approved_at',
+                    'deposit_id' => $request->id,
                 ]);
+
+                $histData['edited_by'] = $request->approved_by;
+                $histData['edit_date'] = $dateToday;
+
+                DepositHist::create($histData);
+
+                $updateData['amount'] = $request->amount;
+            }
+            $deposit->update($updateData);
 
             $this->notificationService->updateNotificationStatus($notifType, $request->id, $request->approved_by);
 

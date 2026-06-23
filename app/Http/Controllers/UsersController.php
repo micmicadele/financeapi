@@ -149,6 +149,7 @@ class UsersController extends Controller
         $request->validate([
             'codes' => 'required',
             'Employee' => 'required',
+
         ]);
 
         try {
@@ -268,8 +269,8 @@ class UsersController extends Controller
             foreach ($codes as $key => $value) {
                 array_push($array, ['code' => $value]);
             }
-
-            array_push($array, ['code' => '999-01']);
+            // ['code' => '000-02']
+            array_push($array, ['code' => '999-01'], ['code' => '000-02']);
         }
 
         return response()->json($array);
