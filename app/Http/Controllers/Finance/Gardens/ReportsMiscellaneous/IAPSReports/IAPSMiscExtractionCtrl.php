@@ -1674,8 +1674,8 @@ class IAPSMiscExtractionCtrl extends Controller
      $data['Add2']      = $wTax->address2;
      $data['Gross']     = is_null($wTax->grossamt) || $wTax->grossamt == 0 ? "" : number_format($wTax->grossamt, 2);
      $data['TaxCode']   = strtoupper($wTax->taxcode);
-     $data['TaxRate']   = is_null($wTax->taxrate) || $wTax->taxrate == 0 ? "" : number_format($wTax->taxrate);
-     $data['TaxAmount'] = is_null($wTax->taxamt) || $wTax->taxamt == 0 ? "" : number_format($wTax->taxamt);
+     $data['TaxRate']   = is_null($wTax->taxrate) || $wTax->taxrate == 0 ? "" : number_format($wTax->taxrate, 2);
+     $data['TaxAmount'] = is_null($wTax->taxamt) || $wTax->taxamt == 0 ? "" : number_format($wTax->taxamt, 2);
 
      $totalGross += $wTax->grossamt;
      $totalWtax  += $wTax->taxamt;
@@ -1705,7 +1705,7 @@ class IAPSMiscExtractionCtrl extends Controller
      }
      $final_data[] = $data;
     }
-    return response()->json(["Rows" => $final_data, "message" => "Record found!", 'Posted' => 0]);
+    return response()->json(["Rows" => $final_data, "message" => "Record found!", "TotalGross" => number_format($totalGross, 2), "TotalWtax" => number_format($totalWtax, 2), 'Posted' => 0]);
 
    }
   }

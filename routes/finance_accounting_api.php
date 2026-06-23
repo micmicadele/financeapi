@@ -234,7 +234,7 @@ Route::group(
     Route::post('extract/DMCM', [IAPSMiscExtractionCtrl::class, 'debitcreditMemoExtract']);
     Route::post('extract/ITP', [IAPSMiscExtractionCtrl::class, 'inputTaxProoflistExtract']);
 
-    Route::post('extract/WTAX', [IAPSMiscExtractionCtrl::class, 'extractWtaxProoflist']);
+    Route::post('extract/WTP', [IAPSMiscExtractionCtrl::class, 'extractWtaxProoflist']);
 
     // Saving
     Route::post('save/ITP', [IAPSMiscExtractionCtrl::class, 'saveInputTax']);
