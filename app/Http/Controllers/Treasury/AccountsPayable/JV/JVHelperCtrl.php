@@ -9,6 +9,7 @@ use App\Models\Finance\JvDvHead;
 use App\Models\Finance\JvDvSharing;
 use App\Models\Finance\JvDvDetail;
 use App\Models\Finance\JvDvAr;
+use App\Models\Finance\HistoryAction;
 use Carbon\Carbon;
 
 use App\Models\Treasury\DVCheckData;
@@ -301,47 +302,47 @@ class JVHelperCtrl extends Controller
             ->delete();
     }
 
-    public function validateBookNotPosted(
-        string $company,
-        string $brcode,
-        string $bookDate
-    ): void {
+    // public function validateBookNotPosted(
+    //     string $company,
+    //     string $brcode,
+    //     string $bookDate
+    // ): void {
 
-        $jvBook = Carbon::createFromFormat(
-            'm/d/Y',
-            $bookDate
-        )->format('Y-m');
+    //     $jvBook = Carbon::createFromFormat(
+    //         'm/d/Y',
+    //         $bookDate
+    //     )->format('Y-m');
 
-        if ($company === 'CREMATORY') {
+    //     if ($company === 'CREMATORY') {
 
-            $exists = DB::connection('crematory')
-                ->table('fin_tbl_gltrans')
-                ->where('brcode', $brcode)
-                ->where('posted', 1)
-                ->whereRaw('LEFT(refdate, 7) = ?', [$jvBook])
-                ->exists();
-        } elseif ($company === 'MORTUARY') {
+    //         $exists = DB::connection('crematory')
+    //             ->table('fin_tbl_gltrans')
+    //             ->where('brcode', $brcode)
+    //             ->where('posted', 1)
+    //             ->whereRaw('LEFT(refdate, 7) = ?', [$jvBook])
+    //             ->exists();
+    //     } elseif ($company === 'MORTUARY') {
 
-            $exists = DB::connection('mortuary')
-                ->table('fin_tbl_gltrans')
-                ->where('brcode', $brcode)
-                ->where('posted', 1)
-                ->whereRaw('LEFT(refdate, 7) = ?', [$jvBook])
-                ->exists();
-        } else {
+    //         $exists = DB::connection('mortuary')
+    //             ->table('fin_tbl_gltrans')
+    //             ->where('brcode', $brcode)
+    //             ->where('posted', 1)
+    //             ->whereRaw('LEFT(refdate, 7) = ?', [$jvBook])
+    //             ->exists();
+    //     } else {
 
-            $exists = DB::connection('tfinance')
-                ->table('tfin_gltrans')
-                ->where('brcode', $brcode)
-                ->where('posted', 1)
-                ->whereRaw('LEFT(cutoffdate, 7) = ?', [$jvBook])
-                ->exists();
-        }
+    //         $exists = DB::connection('tfinance')
+    //             ->table('tfin_gltrans')
+    //             ->where('brcode', $brcode)
+    //             ->where('posted', 1)
+    //             ->whereRaw('LEFT(cutoffdate, 7) = ?', [$jvBook])
+    //             ->exists();
+    //     }
 
-        if ($exists) {
-            throw new \Exception('Book entries already posted.');
-        }
-    }
+    //     if ($exists) {
+    //         throw new \Exception('Book entries already posted.');
+    //     }
+    // }
 
     public function getBanks($brcode)
     {
@@ -394,7 +395,7 @@ class JVHelperCtrl extends Controller
     }
 
     // gl_trans checker not done yet, post and unpost
-    private function validatePostingCutoff(
+    public function validatePostingCutoff(
         string $brcode,
         string $jvBook,
         string $company = 'TFINANCE',
@@ -452,5 +453,26 @@ class JVHelperCtrl extends Controller
                 'bookdate' => ['Book entries already posted.']
             ]);
         }
+    }
+
+    public function saveHistoryAction(
+        string $brcode,
+        string $jvnumber,
+        $jvdate,
+        string $actionType,
+        ?string $particulars,
+        ?string $empid,
+        ?string $reason = null
+    ) {
+        HistoryAction::create([
+            'brcode' => $brcode,
+            'program_name' => 'JV',
+            'transaction_number' => $jvnumber,
+            'transaction_date' => $jvdate,
+            'action_type' => $actionType,
+            'particulars' => $particulars,
+            'empid' => $empid,
+            'reason' => $reason,
+        ]);
     }
 }

@@ -1408,9 +1408,14 @@ class JVController extends Controller
                         'jvdate'      => $request->jvdate,
                         'bookdate'    => $request->bookdate,
                         'particulars' => $request->particulars,
+                        'dvnumber' => $request->dvnumber,
+                        'dvamount' => $request->dvamount,
+                        'bank' => $request->bank,
+                        'checkno' => $request->checkno,
                         'preparedby'  => $request->preparedby,
                         'approvedby'  => $request->approvedby,
                         'checkedby'   => $request->checkedby,
+                        'supplier' => $request->supplier,
                     ]);
 
                 if ($request->has('entryAccounts')) {
