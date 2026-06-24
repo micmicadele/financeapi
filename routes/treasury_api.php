@@ -169,7 +169,7 @@ Route::group(
         Route::post('/save-balance', [MemoEntryCtrl::class, 'balanceSave']);
         Route::patch('/update-dcmemo/id-{dmcmnum}', [MemoEntryCtrl::class, 'update']);
 
-        // fetch0
+        // fetch
         Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
         Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
         Route::get('/employee-advances/empid-{empid}', [MemoEntryCtrl::class, 'getEmployeeAdvances']);
@@ -221,11 +221,14 @@ Route::group(
                 Route::put('/update/{brcode}/{jvnumber}', [JVController::class, 'updateJvData']);
                 Route::post('/dv-preview', [JVController::class, 'getDVPreview']);
                 Route::get('bank-accounts/{brcode}', [JVHelperCtrl::class, 'getBanks']);
+                Route::post('save/detail', [JVController::class, 'saveJvDvBodyDetail']);
+                Route::post('save/jvdvar', [JVController::class, 'saveJvDvAr']);
 
                 Route::post('/delete', [JVController::class, 'deleteJV']);
                 Route::post('/cancel', [JVController::class, 'cancelJV']);
                 Route::post('/unpost', [JVController::class, 'unpostJV']);
                 Route::post('/postjv', [JVController::class, 'postJV']);
+                Route::post('/contract/{brcode}', [JVHelperCtrl::class, 'getContract']);
             }
         );
     }
