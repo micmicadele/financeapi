@@ -1165,17 +1165,17 @@ class JVController extends Controller
 
         $branch = LBBranch::query()
             ->select('BrLoc as branchLocation', 'BusName as branchName', 'BrAddress as branchAddress')
-            ->where('BrCode', '011')
+            ->where('BrCode', '003')
             ->first();
 
-        $branchLocation = trim($branch->branchLocation ?? 'branch 011');
+        $branchLocation = trim($branch->branchLocation ?? 'branch 003');
         $branchLocationParts = explode('-', (string) $branchLocation);
 
         if (isset($branchLocationParts[1])) {
             $branchLocation = trim($branchLocationParts[1] ?? '');
         }
 
-        if ($brcode !== '011') {
+        if ($brcode !== '003') {
             return response()->json(['message' => 'JV transfer summary is only available for ' . $branchLocation . ' branch.'], 404);
         }
 
