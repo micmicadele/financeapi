@@ -235,6 +235,7 @@ Route::group(
     Route::post('extract/ITP', [IAPSMiscExtractionCtrl::class, 'inputTaxProoflistExtract']);
 
     Route::post('extract/WTP', [IAPSMiscExtractionCtrl::class, 'extractWtaxProoflist']);
+    Route::post('getinfo/WTP', [IAPSMiscExtractionCtrl::class, 'getInfo']);
 
     // Saving
     Route::post('save/ITP', [IAPSMiscExtractionCtrl::class, 'saveInputTax']);

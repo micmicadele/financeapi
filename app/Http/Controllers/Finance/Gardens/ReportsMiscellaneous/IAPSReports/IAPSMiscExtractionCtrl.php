@@ -1624,6 +1624,20 @@ class IAPSMiscExtractionCtrl extends Controller
   }
  }
 
+ public function getInfo(Request $request)
+ {
+  $getInfo = TaxPayers::selectRaw("RTRIM(RegName) as RegName,RTRIM(Address1) as Address1, RTRIM(Address2) as Address2")
+   ->where('TIN', $request->tin)
+   ->first();
+
+  if (! $getInfo) {
+   return response()->json(['message' => 'No Data Found', 'success' => false, 'Info' => []]);
+  }
+  $regN             = explode("[", $getInfo->RegName);
+  $getInfo->RegName = $regN[0];
+  return response()->json(['message' => 'Data Found', 'success' => true, 'Info' => $getInfo]);
+ }
+
  public function extractWtaxProoflist(Request $request)
  {
 
