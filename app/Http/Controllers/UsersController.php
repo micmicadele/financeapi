@@ -275,4 +275,39 @@ class UsersController extends Controller
 
         return response()->json($array);
     }
+
+    public function getUserBranchAccess(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'empid' => 'required',
+            'program' => 'required',
+        ], [
+            'empid.required' => 'Employee ID is required',
+            'program.required' => 'Program is required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json([
+                'errors' => $validation->errors()->first(),
+            ], 400);
+        }
+
+        $array = array();
+
+        $menu = UserAccess::select('brcodes', 'access_level')
+            ->where('emp_id', '=', $request->empid)
+            ->where('program', '=', $request->program)
+            ->where('company', '=', $request->company)
+            ->first();
+
+        if (!empty($menu)) {
+            $brcodes = explode(",", $menu->brcodes);
+
+            foreach ($brcodes as $key => $value) {
+                array_push($array, ['brcode' => $value]);
+            }
+        }
+
+        return response()->json($array);
+    }
 }
