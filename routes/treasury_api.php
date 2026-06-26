@@ -224,11 +224,12 @@ Route::group(
                 Route::post('save/detail', [JVController::class, 'saveJvDvBodyDetail']);
                 Route::post('save/jvdvar', [JVController::class, 'saveJvDvAr']);
 
+                Route::post('/check-cutoff', [JVController::class, 'checkCutoffPostedAPI']);
                 Route::post('/delete', [JVController::class, 'deleteJV']);
                 Route::post('/cancel', [JVController::class, 'cancelJV']);
                 Route::post('/unpost', [JVController::class, 'unpostJV']);
                 Route::post('/postjv', [JVController::class, 'postJV']);
-                Route::post('/contract/{brcode}', [JVHelperCtrl::class, 'getContract']);
+                // Route::post('/contract/{brcode}', [JVHelperCtrl::class, 'getContract']);
             }
         );
     }

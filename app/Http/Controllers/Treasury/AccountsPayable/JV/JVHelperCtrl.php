@@ -10,14 +10,14 @@ use App\Models\Finance\JvDvSharing;
 use App\Models\Finance\JvDvDetail;
 use App\Models\Finance\JvDvAr;
 use App\Models\Finance\HistoryAction;
+use App\Models\Finance\tFin_GlTrans;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 use App\Models\Treasury\DVCheckData;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Treasury\CheckBook;
-use App\Models\Finance\tFin_GlTrans;
-use Illuminate\Validation\ValidationException;
 
 class JVHelperCtrl extends Controller
 {
@@ -101,19 +101,17 @@ class JVHelperCtrl extends Controller
         }
     }
 
-    public function processUnposting($brcode, $jvnumber, $cutoffdate, $remarks = null)
+    public function processUnposting($brcode, $jvnumber, $remarks = null)
     {
         DB::connection('tfinance')->beginTransaction();
 
         try {
-            // Check if book entries are already posted
-            $postedEntry = tFin_GlTrans::where('brcode', $brcode)
-                ->where('cutoffdate', $cutoffdate)
-                ->where('posted', 1)
-                ->first();
 
-            if ($postedEntry) {
-                throw new \Exception('Book entries already posted!');
+            // Check if the cutoff month is already posted
+            $check = $this->checkCutoffPosted($brcode, $jvnumber);
+
+            if (!$check['success']) {
+                throw new \Exception($check['message']);
             }
 
             $jv = JvDvHead::where('brcode', $brcode)
@@ -133,19 +131,26 @@ class JVHelperCtrl extends Controller
                     ->where('checknumber', $checkNo)
                     ->update([
                         'cancelledfrom' => null,
-                        'cancelledby' => null,
-                        'cancelledon' => null,
+                        'cancelledby'   => null,
+                        'cancelledon'   => null,
                     ]);
             }
 
             JvDvHead::where('brcode', $brcode)
                 ->where('jvnumber', $jvnumber)
                 ->update([
-                    'cancelled' => 0,
-                    'posted' => 0,
+                    'cancelled'   => 0,
+                    'posted'      => 0,
                     'temporaryjv' => 0,
-                    'remarks' => $remarks,
+                    'remarks'     => $remarks,
                 ]);
+
+            $this->saveHistoryAction(
+                $brcode,
+                $jvnumber,
+                'UNPOST',
+                $remarks
+            );
 
             DB::connection('tfinance')->commit();
 
@@ -154,6 +159,7 @@ class JVHelperCtrl extends Controller
                 'message' => 'JV unposted successfully.',
             ];
         } catch (\Exception $e) {
+
             DB::connection('tfinance')->rollBack();
 
             return [
@@ -163,19 +169,16 @@ class JVHelperCtrl extends Controller
         }
     }
 
-    public function processCancellation($brcode, $jvnumber, $cutoffdate, $remarks = null)
+    public function processCancellation($brcode, $jvnumber, $remarks = null)
     {
         DB::connection('tfinance')->beginTransaction();
 
         try {
-            // Check if book entries are already posted
-            $postedEntry = tFin_GlTrans::where('brcode', $brcode)
-                ->where('cutoffdate', $cutoffdate)
-                ->where('posted', 1)
-                ->first();
 
-            if ($postedEntry) {
-                throw new \Exception('Book entries already posted!');
+            $check = $this->checkCutoffPosted($brcode, $jvnumber);
+
+            if (!$check['success']) {
+                throw new \Exception($check['message']);
             }
 
             $jv = JvDvHead::where('brcode', $brcode)
@@ -195,6 +198,13 @@ class JVHelperCtrl extends Controller
                     'remarks' => $remarks,
                 ]);
 
+            $this->saveHistoryAction(
+                $brcode,
+                $jvnumber,
+                'UNPOST',
+                $remarks
+            );
+
             DB::connection('tfinance')->commit();
 
             return [
@@ -211,19 +221,14 @@ class JVHelperCtrl extends Controller
         }
     }
 
-    public function processDeletion($brcode, $jvnumber, $cutoffdate)
+    public function processDeletion($brcode, $jvnumber)
     {
         DB::connection('tfinance')->beginTransaction();
-
         try {
-            // Check if book entries are already posted (based from legacy)
-            $postedEntry = tFin_GlTrans::where('brcode', $brcode)
-                ->where('cutoffdate', $cutoffdate)
-                ->where('posted', 1)
-                ->first();
+            $check = $this->checkCutoffPosted($brcode, $jvnumber);
 
-            if ($postedEntry) {
-                throw new \Exception('Book entries already posted!');
+            if (!$check['success']) {
+                throw new \Exception($check['message']);
             }
 
             $jv = JvDvHead::where('brcode', $brcode)
@@ -233,6 +238,12 @@ class JVHelperCtrl extends Controller
             if (!$jv) {
                 throw new \Exception('JV not found.');
             }
+
+            $this->saveHistoryAction(
+                $brcode,
+                $jvnumber,
+                'DELETE'
+            );
 
             JvDvHead::where('brcode', $brcode)
                 ->where('jvnumber', $jvnumber)
@@ -302,47 +313,6 @@ class JVHelperCtrl extends Controller
             ->delete();
     }
 
-    // public function validateBookNotPosted(
-    //     string $company,
-    //     string $brcode,
-    //     string $bookDate
-    // ): void {
-
-    //     $jvBook = Carbon::createFromFormat(
-    //         'm/d/Y',
-    //         $bookDate
-    //     )->format('Y-m');
-
-    //     if ($company === 'CREMATORY') {
-
-    //         $exists = DB::connection('crematory')
-    //             ->table('fin_tbl_gltrans')
-    //             ->where('brcode', $brcode)
-    //             ->where('posted', 1)
-    //             ->whereRaw('LEFT(refdate, 7) = ?', [$jvBook])
-    //             ->exists();
-    //     } elseif ($company === 'MORTUARY') {
-
-    //         $exists = DB::connection('mortuary')
-    //             ->table('fin_tbl_gltrans')
-    //             ->where('brcode', $brcode)
-    //             ->where('posted', 1)
-    //             ->whereRaw('LEFT(refdate, 7) = ?', [$jvBook])
-    //             ->exists();
-    //     } else {
-
-    //         $exists = DB::connection('tfinance')
-    //             ->table('tfin_gltrans')
-    //             ->where('brcode', $brcode)
-    //             ->where('posted', 1)
-    //             ->whereRaw('LEFT(cutoffdate, 7) = ?', [$jvBook])
-    //             ->exists();
-    //     }
-
-    //     if ($exists) {
-    //         throw new \Exception('Book entries already posted.');
-    //     }
-    // }
 
     public function getBanks($brcode)
     {
@@ -359,120 +329,96 @@ class JVHelperCtrl extends Controller
         );
     }
 
-    public function getContract($brcode)
-    {
-        try {
+    // comment muna baka kailanganin
+    // public function getContract($brcode)
+    // {
+    //     try {
 
-            if ($brcode == '001') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No IARS database for Head Office.'
-                ], 400);
-            }
+    //         if ($brcode == '001') {
+    //             return response()->json([
+    //                 'success' => false,
+    //                 'message' => 'No IARS database for Head Office.'
+    //             ], 400);
+    //         }
 
-            $database = ($brcode == '018')
-                ? 'IARS'
-                : 'IARS_' . $brcode;
+    //         $database = ($brcode == '018')
+    //             ? 'IARS'
+    //             : 'IARS_' . $brcode;
 
-            $contracts = DB::connection('tfinance')
-                ->table($database . '.dbo.tPNPA')
-                ->select('ContractNumber', 'ContractYear')
-                ->orderBy('ContractNumber', 'asc')
-                ->get();
+    //         $contracts = DB::connection('tfinance')
+    //             ->table($database . '.dbo.tPNPA')
+    //             ->select('ContractNumber', 'ContractYear')
+    //             ->orderBy('ContractNumber', 'asc')
+    //             ->get();
 
-            return response()->json([
-                'success' => true,
-                'database' => $database,
-                'data' => $contracts
-            ]);
-        } catch (\Exception $e) {
+    //         return response()->json([
+    //             'success' => true,
+    //             'database' => $database,
+    //             'data' => $contracts
+    //         ]);
+    //     } catch (\Exception $e) {
 
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 500);
-        }
-    }
+    //         return response()->json([
+    //             'success' => false,
+    //             'message' => $e->getMessage()
+    //         ], 500);
+    //     }
+    // }
 
     // gl_trans checker not done yet, post and unpost
-    public function validatePostingCutoff(
-        string $brcode,
-        string $jvBook,
-        string $company = 'TFINANCE',
-        ?string $jvNumber = null,
-        string $trType = 'NEW'
-    ): void {
+    public function checkCutoffPosted($brcode, $jvnumber)
+    {
+        $parts = explode('-', trim($jvnumber));
 
-        if ($trType === 'NEW' && !empty($jvNumber)) {
-
-            $exists = JvDvHead::where('brcode', $brcode)
-                ->where('jvnumber', $jvNumber)
-                ->exists();
-
-            if ($exists) {
-                throw ValidationException::withMessages([
-                    'jvnumber' => ['A record of the same JV number exists.']
-                ]);
-            }
+        // Expected: YYYY-MM-DD-XXXXXX
+        if (count($parts) < 3) {
+            return [
+                'success' => false,
+                'message' => 'Invalid JV Number format.'
+            ];
         }
 
-        $startDate = Carbon::createFromFormat('Y-m', $jvBook)
-            ->startOfMonth()
-            ->format('Y-m-d');
+        $year = (int) $parts[0];
+        $month = (int) $parts[1];
 
-        $endDate = Carbon::createFromFormat('Y-m', $jvBook)
-            ->endOfMonth()
-            ->format('Y-m-d');
-
-        if (
-            strtoupper($company) !== 'KIA' &&
-            strtoupper($company) !== 'VENTURES' &&
-            strtoupper($company) !== 'TFINANCE'
-        ) {
-
-            $isPosted = tFin_GlTrans::where('brcode', $brcode)
-                ->where('posted', 1)
-                ->whereBetween('refdate', [$startDate, $endDate])
-                ->exists();
-        } else {
-
-            if ($startDate < '2016-01-01') {
-                throw ValidationException::withMessages([
-                    'bookdate' => ['Already posted.']
-                ]);
-            }
-
-            $isPosted = tFin_GlTrans::where('brcode', $brcode)
-                ->where('posted', 1)
-                ->whereBetween('cutoffdate', [$startDate, $endDate])
-                ->exists();
-        }
+        $isPosted = tFin_GlTrans::where('brcode', $brcode)
+            ->whereYear('cutoffdate', $year)
+            ->whereMonth('cutoffdate', $month)
+            ->where('posted', 1)
+            ->exists();
 
         if ($isPosted) {
-            throw ValidationException::withMessages([
-                'bookdate' => ['Book entries already posted.']
-            ]);
+            return [
+                'success' => false,
+                'message' => "Transactions for {$year}-" . str_pad($month, 2, '0', STR_PAD_LEFT) . " have already been posted."
+            ];
         }
+
+        return [
+            'success' => true
+        ];
     }
+
 
     public function saveHistoryAction(
         string $brcode,
         string $jvnumber,
-        $jvdate,
         string $actionType,
-        ?string $particulars,
-        ?string $empid,
         ?string $reason = null
-    ) {
+    ): void {
+        $jv = JvDvHead::where('brcode', $brcode)
+            ->where('jvnumber', $jvnumber)
+            ->first();
+
         HistoryAction::create([
-            'brcode' => $brcode,
-            'program_name' => 'JV',
+            'brcode'             => $brcode,
+            'program_name'       => 'Journal Voucher',
             'transaction_number' => $jvnumber,
-            'transaction_date' => $jvdate,
-            'action_type' => $actionType,
-            'particulars' => $particulars,
-            'empid' => $empid,
-            'reason' => $reason,
+            'transaction_date'   => now(),
+            'action_type'        => $actionType,
+            'particulars'        => $jv?->particulars,
+            'empid'              => auth()->user()->empid ?? null,
+            'reason'             => $reason,
         ]);
     }
 }
