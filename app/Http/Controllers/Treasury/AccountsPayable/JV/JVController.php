@@ -1408,9 +1408,14 @@ class JVController extends Controller
                         'jvdate'      => $request->jvdate,
                         'bookdate'    => $request->bookdate,
                         'particulars' => $request->particulars,
+                        'dvnumber' => $request->dvnumber,
+                        'dvamount' => $request->dvamount,
+                        'bank' => $request->bank,
+                        'checkno' => $request->checkno,
                         'preparedby'  => $request->preparedby,
                         'approvedby'  => $request->approvedby,
                         'checkedby'   => $request->checkedby,
+                        'supplier' => $request->supplier,
                     ]);
 
                 if ($request->has('entryAccounts')) {
@@ -1503,14 +1508,10 @@ class JVController extends Controller
         $validator = Validator::make($request->all(), [
             'brcode' => 'required|string',
             'jvnumber' => 'required|string',
-            'cutoffdate' => 'required|date',
         ], [
             'brcode.required' => 'Branch code is required.',
             'brcode.string' => 'Branch code must be a valid string.',
             'jvnumber.required' => 'JV number is required.',
-
-            'cutoffdate.required' => 'Cutoff date is required.',
-            'cutoffdate.date' => 'Cutoff date must be a valid date.',
         ]);
 
         if ($validator->fails()) {
@@ -1524,7 +1525,7 @@ class JVController extends Controller
         $result = $this->jvHelper->processUnposting(
             $request->brcode,
             $request->jvnumber,
-            $request->cutoffdate,
+            $request->remarks
         );
 
         return response()->json(
@@ -1539,13 +1540,10 @@ class JVController extends Controller
         $validator = Validator::make($request->all(), [
             'brcode' => 'required|string',
             'jvnumber' => 'required|string',
-            'cutoffdate' => 'required|date',
         ], [
             'brcode.required' => 'Branch code is required.',
             'brcode.string' => 'Branch code must be a valid string.',
             'jvnumber.required' => 'JV number is required.',
-            'cutoffdate.required' => 'Cutoff date is required.',
-            'cutoffdate.date' => 'Cutoff date must be a valid date.',
         ]);
 
         if ($validator->fails()) {
@@ -1558,8 +1556,7 @@ class JVController extends Controller
 
         $result = $this->jvHelper->processCancellation(
             $request->brcode,
-            $request->jvnumber,
-            $request->cutoffdate,
+            $request->jvnumber
         );
 
         return response()->json(
@@ -1573,13 +1570,10 @@ class JVController extends Controller
         $validator = Validator::make($request->all(), [
             'brcode' => 'required|string',
             'jvnumber' => 'required|string',
-            'cutoffdate' => 'required|date',
         ], [
             'brcode.required' => 'Branch code is required.',
             'brcode.string' => 'Branch code must be a valid string.',
             'jvnumber.required' => 'JV number is required.',
-            'cutoffdate.required' => 'Cutoff date is required.',
-            'cutoffdate.date' => 'Cutoff date must be a valid date.',
         ]);
 
         if ($validator->fails()) {
@@ -1593,7 +1587,6 @@ class JVController extends Controller
         $result = $this->jvHelper->processDeletion(
             $request->brcode,
             $request->jvnumber,
-            $request->cutoffdate
         );
 
         return response()->json(
@@ -1850,5 +1843,31 @@ class JVController extends Controller
                 'error' => $e->getMessage()
             ], 500);
         }
+    }
+
+    public function checkCutoffPostedAPI(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid request.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $result = $this->jvHelper->checkCutoffPosted(
+            $request->brcode,
+            $request->jvnumber
+        );
+
+        return response()->json(
+            $result,
+            $result['success'] ? 200 : 400
+        );
     }
 }
