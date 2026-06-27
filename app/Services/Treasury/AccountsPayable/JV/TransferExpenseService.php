@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class TransferExpenseService
 {
-    private const HO_BRANCH = '011';
+    private const HO_BRANCH = '003';
 
     /**
      * These are the account prefixes used to classify transfer expenses.
@@ -279,7 +279,7 @@ class TransferExpenseService
     {
         $period = Carbon::parse($bookdate)->format('F Y');
 
-        if ($brcode == '011' || $brcode == '001') {
+        if ($brcode == '003' || $brcode == '001') {
             return 'To transfer sharing of expenses for the month of ' . $period;
         }
 
