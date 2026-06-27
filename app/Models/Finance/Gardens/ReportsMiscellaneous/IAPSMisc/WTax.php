@@ -32,6 +32,7 @@ class WTax extends Model
   'tinuid',
   'remarks',
   'modified',
+  'isDeleted',
  ];
  public $timestamps = false;
 }
