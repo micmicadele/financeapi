@@ -737,7 +737,11 @@ class RFVController extends Controller
                 $nextCheck = (int) $lastUsed + 1;
                 $checkNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
             }
-
+            if ($lastUsed === $chkTo) {
+                return response()->json([
+                    'error' => 'Series of Check Number are all used.'
+                ]);
+            }
             ///check cancelled Checks
             $isCancelled = CancelledCheck::where('BankName', $bank)
                 ->where('BrCode', $brCode)
@@ -1023,7 +1027,6 @@ class RFVController extends Controller
 
         $hasUnusedChecks = CheckBook::where('BankName', $bankName)
             ->where('BrCode', $brcode)
-            ->where('Status', 0)
             ->whereIn('ChkStat', ['C', 'U'])
             ->exists();
 
@@ -1711,7 +1714,7 @@ class RFVController extends Controller
                 ->where('tEmployee.eRem', 'Active')
                 ->where('tEmployee.Positn', 'like', '%Manager%')
                 ->whereIn('tEmployee.LevelID', [1, 2])
-                ->orderBy('tEmployee.EmpID', 'desc')
+                ->orderBy('tEmployee.EmpID', 'asc')
                 ->first();
 
             if (!empty($signatoryQuery)) {
@@ -1724,13 +1727,6 @@ class RFVController extends Controller
         }
 
         $rfvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat(str_replace([":AM", ":PM"], '', $rfv->rfvdate))));
-
-        //break down gross on month
-
-        $range = $this->libraries->getQuarterRange($rfvDate);
-        $date_from = $range->date_from ?? '';
-        $date_to = $range->date_to ?? '';
-        // $quarter = $range->quarter ?? '';
 
         $quarter = '01';
         $startMonth = date('m', strtotime($rfvDate));
@@ -1747,6 +1743,27 @@ class RFVController extends Controller
         if ($startMonth == '03' || $startMonth == '06' || $startMonth == '09' || $startMonth == '12') {
             $quarter = 3;
         }
+
+        if ($startMonth == '01' || $startMonth == '02' || $startMonth == '03') {
+            $date_from->month = "01";
+        }
+        if ($startMonth == '04' || $startMonth == '05' || $startMonth == '06') {
+            $date_from->month = "04";
+        }
+        if ($startMonth == '07' || $startMonth == '08' || $startMonth == '09') {
+            $date_from->month = "07";
+        }
+        if ($startMonth == '10' || $startMonth == '11' || $startMonth == '12') {
+            $date_from->month = "10";
+        }
+
+        $endDate = date('Y-m-d', strtotime('+2 months', strtotime($date_from->year . '-' . $date_from->month . '-01')));
+
+        $date_to = (object) [
+            'year' => date('Y', strtotime($rfvDate)),
+            'month' => date('m', strtotime($endDate)),
+            'day' => date('t', strtotime($endDate)),
+        ];
 
         $acct_to_use = trim($rfv->company) != 'EGMPC' ? '200 400-04' : '200 500-04';
 

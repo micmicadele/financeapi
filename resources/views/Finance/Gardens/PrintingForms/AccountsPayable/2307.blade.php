@@ -22,6 +22,7 @@
     if ($signatory->brcode != '001') {
         $image = 'imgfrm2307.bmp';
     }
+
 @endphp
 
 <body>

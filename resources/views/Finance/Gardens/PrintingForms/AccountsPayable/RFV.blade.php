@@ -90,38 +90,38 @@
 
 <body>
     @php
-        $logo = 'eg.png';
+$logo = 'eg.png';
 
-        $remarks = $rfv_head['remarks'] ?? ($rfv_head->remarks ?? '');
+$remarks = $rfv_head['remarks'] ?? ($rfv_head->remarks ?? '');
 
-        $rowsPerPage = 10;
+$rowsPerPage = 10;
 
-        // reduce 1 row per 100 characters
-        $reduction = floor(strlen($remarks) / 100);
+// reduce 1 row per 100 characters
+$reduction = floor(strlen($remarks) / 100);
 
-        $rowsPerPage = max(1, $rowsPerPage - $reduction);
+$rowsPerPage = max(1, $rowsPerPage - $reduction);
 
-        $chunks = $final->chunk($rowsPerPage);
-        $grandDebit = $final->sum('debit');
-        $grandCredit = $final->sum('credit');
-        $chknumber = '';
-        if (!empty($body) && is_iterable($body)) {
-            foreach ($body as $rfv_head) {
-                $chknumber = $rfv_head->chknumber ?? ($rfv_head['chknumber'] ?? $chknumber);
-            }
-        }
+$chunks = $final->chunk($rowsPerPage);
+$grandDebit = $final->sum('debit');
+$grandCredit = $final->sum('credit');
+$chknumber = '';
+if (!empty($body) && is_iterable($body)) {
+    foreach ($body as $rfv_head) {
+        $chknumber = $rfv_head->chknumber ?? ($rfv_head['chknumber'] ?? $chknumber);
+    }
+}
 
-        if (trim($header->company) == 'VENTURES') {
-            $logo = 'batven.png';
-        } elseif (trim($header->company) == 'CREMATORY') {
-            $logo = 'ecc.png';
-        } elseif (trim($header->company) == 'MORTUARY') {
-            $logo = 'chapels.png';
-        } elseif (trim($header->company) == 'KIA') {
-            $logo = 'plmi.png';
-        } elseif (trim($header->company) == 'GARDEN PAWS') {
-            $logo = 'pet.png';
-        }
+if (trim($header->company) == 'VENTURES') {
+    $logo = 'batven.png';
+} elseif (trim($header->company) == 'CREMATORY') {
+    $logo = 'ecc.png';
+} elseif (trim($header->company) == 'MORTUARY') {
+    $logo = 'chapels.png';
+} elseif (trim($header->company) == 'KIA') {
+    $logo = 'plmi.png';
+} elseif (trim($header->company) == 'GARDEN PAWS') {
+    $logo = 'pet.png';
+}
 
     @endphp
 
@@ -181,14 +181,7 @@
                 <table>
                     @include('Finance.Gardens.PrintingForms.AccountsPayable.components.rfv-table-header')
                     <tbody>
-                        @php
-                            $pageDebit = $pageRows->sum('debit');
-                            $pageCredit = $pageRows->sum('credit');
 
-                            $isLastPage = $loop->last;
-                            $displayDebit = $isLastPage ? $grandDebit : $pageDebit;
-                            $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
-                        @endphp
 
                         @foreach ($pageRows as $row)
                             <tr style="font-size: 12px; border-left: 1px solid black; line-height: 1;">
@@ -204,6 +197,14 @@
                                     {{ $row['credit'] != 0 ? number_format($row['credit'], 2) : '' }}
                                 </td>
                             </tr>
+                            @php
+                                $pageDebit = collect($pageRows)->sum('debit');
+                                $pageCredit = collect($pageRows)->sum('credit');
+
+                                $isLastPage = $loop->last;
+                                $displayDebit = $isLastPage ? $grandDebit : $pageDebit;
+                                $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
+                            @endphp
                         @endforeach
 
                         @for ($k = $pageRows->count(); $k < $rowsPerPage; $k++)
