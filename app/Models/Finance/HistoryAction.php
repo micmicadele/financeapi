@@ -9,7 +9,7 @@ class HistoryAction extends Model
 {
     use HasFactory;
 
-    protected $connection = 'sqlsrv';
+    protected $connection = 'tfinance';
     protected $table = 'history_actions';
 
     protected $primaryKey = 'uniqueid';
