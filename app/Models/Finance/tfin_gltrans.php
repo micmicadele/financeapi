@@ -8,9 +8,9 @@ class tFin_GlTrans extends Model
 {
  use HasFactory;
 
- protected $_connection = 'sqlsrv';
- protected $_table      = 'tfin_gltrans';
- protected $_fillable   = [
+ protected $connection = 'sqlsrv';
+ protected $table      = 'tfin_gltrans';
+ protected $fillable   = [
   "brcode",
   "acctcode",
   "refno",
