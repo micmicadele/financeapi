@@ -123,7 +123,7 @@ class NotificationService
 
 
 
-    public function storeApprover($notificationId, $id, $ordinal = 1, $uploadedBy = null)
+    public function storeApprover($notificationId, $id, $ordinal = 1, $uploadedBy)
     {
 
         $notification_user = NotificationUser::where('notification_id', $notificationId)

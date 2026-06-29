@@ -119,6 +119,7 @@ class DepositsController extends Controller
             if ($validate->fails()) {
                 return response()->json(['message' => $validate->errors()->first()], 400);
             }
+            $user_id = $request->uploaded_by;
 
             $deposit = Deposits::create([
                 'brcode' => $request->brcode,
@@ -128,7 +129,7 @@ class DepositsController extends Controller
                 'depositdate' => $request->depositdate,
                 'remarks' => $request->remarks,
                 'status' => 'Pending',
-                'created_by' => $request->uploaded_by,
+                'created_by' => $user_id,
             ]);
 
             $this->imageUpload($request, $deposit);
@@ -140,7 +141,7 @@ class DepositsController extends Controller
                         'transaction_id' => $deposit->uid,
                         'notification_type' => 1,
                         'users' => $request->users,
-                        'uploaded_by' => $request->uploaded_by,
+                        'uploaded_by' => $user_id,
 
                     ])
                 );
