@@ -2,7 +2,7 @@
 
 <html lang="en">
 <meta charset="UTF-8">
-<title>cdr</title>
+<title>CDR</title>
 
 <head>
     <!-- <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"> -->
@@ -40,7 +40,8 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
+    => $footer])
 
     @php
     // initialize
@@ -54,7 +55,8 @@
         <!-- Define header and footer blocks before your content -->
         @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.cdr-header-main')
 
-        <table style="font-size:11px; position:relative;  height:7mm;top:4mm; color:#222;">
+        <table style="font-size:11px; position:relative;  height:7mm;top:9mm; color:#222;" cellpadding="0 1"
+            cellspacing="0 1">
 
             @foreach ($body as $bank => $data)
             @php
@@ -63,7 +65,7 @@
             @endphp
 
             <tr>
-                <td width='121.5mm' colspan="6" height='16' style='text-align: right;'>
+                <td width='121.5mm' colspan="7" height='16' style='text-align: right;'>
                     <b><u>{{ $bank}}</u></b>
                 </td>
             </tr>
@@ -74,22 +76,25 @@
             $allDatacounter++;
             @endphp
             <tr>
-                <td width='16mm' height='16' style='text-align: left;'>
+                <td width='16mm' style='text-align: left;'>
                     {{ Carbon::parse($check['Date'])->format('d-M')}}
                 </td>
-                <td width='121.5mm' height='16' style='text-align: left;'>
+                <td width='105.5mm' style='text-align: left;'>
                     {{$check['Payee'] }}
                 </td>
-                <td width='15mm' height='16' style='text-align: center;'>
+                <td width='15mm' style='text-align: center;'>
                     {{$check['RFV']}}
                 </td>
-                <td width='12mm' height='16' style='text-align: right;'>
+                <td width='15mm' style='text-align: center;'>
+                    {{$check['DV']}}
+                </td>
+                <td width='12mm' style='text-align: right;'>
                     {{$check['CK']}}
                 </td>
-                <td width='15mm' height='16' style='text-align: right;'>
+                <td width='20mm' style='text-align: right;'>
                     {{number_format($check['CheckAmt'],2)}}
                 </td>
-                <td width='12mm' height='16' style='text-align: center;'>
+                <td width='13mm' style='text-align: center;'>
                     {{$check['CStat']}}
                 </td>
             </tr>
@@ -98,21 +103,22 @@
         <div style="page-break-after: always;"></div>
         @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.cdr-header-main')
 
-        <table style="font-size:11px; position:relative;  height:7mm;top:4mm; color:#222;">
+        <table style="font-size:11px; position:relative;  height:7mm;top:9mm; color:#222;" cellpadding="0 1"
+            cellspacing="0 1">
             @endif
             @if($rowcounter == count($data))
             <tr>
                 <td style="text-align: right;" colspan="3">
                     &nbsp;
                 </td>
-                <td style="text-align: right;" colspan="3">
+                <td style="text-align: right;" colspan="4">
                     <b>
                         <hr width="100" />
                     </b>
                 </td>
             </tr>
             <tr>
-                <td colspan="5" width='121.5mm' height='16' style='text-align: right;'>
+                <td colspan="6" width='121.5mm' height='16' style='text-align: right;'>
                     {{number_format($totalChkAmount,2) }}
                 </td>
                 <td width='15mm' height='16' style='text-align: center;'>
@@ -132,7 +138,8 @@
 
         <div style="page-break-after: always;"></div>
         <header>
-            <table style="font-size: 11px; border-bottom: solid 1px black; width: 100%;">
+            <table style="font-size: 11px; border-bottom: solid 1px black; width: 100%;" cellpadding="0 1"
+                cellspacing="0 1">
                 <td>
                     <div><b>CHECK DISBURSEMENT SUMMARY - {{ $header['branch_name'] }}</b></div>
                     <div style="text-transform: uppercase;font-size:12px"><b>FOR THE MONTH OF {{$header['month']}} </b>

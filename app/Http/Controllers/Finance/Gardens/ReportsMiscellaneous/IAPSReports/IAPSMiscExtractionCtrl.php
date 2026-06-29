@@ -1439,7 +1439,7 @@ class IAPSMiscExtractionCtrl extends Controller
     foreach ($final_data as $data) {
      $seq_no++;
      InputTax::create([
-      "uid"             => $data['uid'],
+      "tinuid"          => $data['uid'],
       "seq_no"          => $seq_no,
       "recnum"          => $seq_no,
       "origbrcode"      => $request->brcode,
@@ -1581,6 +1581,12 @@ class IAPSMiscExtractionCtrl extends Controller
    $data   = $request->data;
    $chunks = (array_chunk($data, 1000));
 
+//    if (count($chunks[0]) > 0) {
+//     WTax::where('tax_month', $request->dateTo)
+//      ->where('brcode', $request->brcode)
+//      ->delete();
+//    }
+
    foreach ($chunks[0] as $chunk) {
     WTax::updateOrCreate(
      ['uid' => $chunk['uid']],
@@ -1601,6 +1607,7 @@ class IAPSMiscExtractionCtrl extends Controller
       "taxcode"         => (float)str_replace(',', '', $chunk['TaxCode']),
       "taxamt"          => (float)str_replace(',', '', $chunk['TaxAmount']),
       "modified"        => 1,
+      "isDeleted"       => $chunk['isDeleted'],
      ]
     );
    }
@@ -1705,6 +1712,7 @@ class IAPSMiscExtractionCtrl extends Controller
    $getWtax = WTax::where('brcode', $request->brcode)
     ->where('tax_month', $request->dateTo)
     ->where('taxamt', '!=', 0)
+    ->where('isDeleted', 0)
     ->orderby('seq_no')
     ->get();
 
@@ -1713,7 +1721,8 @@ class IAPSMiscExtractionCtrl extends Controller
 
      $cnArr             = is_null($wTax->contnumber) || $wTax->contnumber == "" ? 0 : explode('-', $wTax->contnumber);
      $cndisp1           = $cnArr == 0 ? "" : intval(substr(trim($cnArr[1]), 0, 7));
-     $data['uid']       = $wTax->tinuid;
+     $data['uid']       = $wTax->uid;
+     $data['tinuid']    = $wTax->tinuid;
      $data['Seq']       = $wTax->seq_no;
      $data['ContNo']    = $cndisp1;
      $data['DvNo']      = is_null($wTax->dvnumber) ? "" : $wTax->dvnumber;
@@ -1918,7 +1927,7 @@ class IAPSMiscExtractionCtrl extends Controller
           "TaxCode"   => $tcode,
           "TaxRate"   => $trate,
           "TaxAmount" => $tamt,
-          "Uid"       => $uid,
+          "Tinuid"    => $uid,
          ];
         }
        }
@@ -2123,7 +2132,7 @@ class IAPSMiscExtractionCtrl extends Controller
           "TaxCode"   => $tcode,
           "TaxRate"   => $trate,
           "TaxAmount" => $tamt,
-          "Uid"       => $uid,
+          "tinuid"    => $uid,
          ];
         }
        }
@@ -2208,7 +2217,7 @@ class IAPSMiscExtractionCtrl extends Controller
           "TaxCode"   => $tcode,
           "TaxRate"   => $trate,
           "TaxAmount" => $tamt,
-          "Uid"       => $uid,
+          "tinuid"    => $uid,
          ];
         }
        }
@@ -2299,7 +2308,7 @@ class IAPSMiscExtractionCtrl extends Controller
          "TaxCode"   => $tcode,
          "TaxRate"   => $trate,
          "TaxAmount" => $tamt,
-         "Uid"       => $uid,
+         "tinuid"    => $uid,
         ];
        }
       }
@@ -2388,7 +2397,7 @@ class IAPSMiscExtractionCtrl extends Controller
         "TaxCode"   => $tcode,
         "TaxRate"   => $trate,
         "TaxAmount" => $tamt,
-        "Uid"       => $uid,
+        "tinuid"    => $uid,
        ];
       }
      }
@@ -2420,7 +2429,7 @@ class IAPSMiscExtractionCtrl extends Controller
           "TaxCode"   => 'WI140',
           "TaxRate"   => 10,
           "TaxAmount" => $tamt,
-          "Uid"       => 0,
+          "tinuid"    => 0,
          ];
         }
 
@@ -2517,7 +2526,7 @@ class IAPSMiscExtractionCtrl extends Controller
       "TaxCode"   => $tcode,
       "TaxRate"   => $trate,
       "TaxAmount" => $tamt,
-      "Uid"       => $uid,
+      "tinuid"    => $uid,
      ];
     }
    }
@@ -2582,9 +2591,10 @@ class IAPSMiscExtractionCtrl extends Controller
       'taxcode'         => $data['TaxCode'],
       'taxrate'         => $data['TaxRate'],
       'taxamt'          => $data['TaxAmount'],
-      'tinuid'          => $data['Uid'],
+      'tinuid'          => $data['tinuid'],
       'remarks'         => "",
       'modified'        => 1,
+      'isDeleted'       => 0,
      ]);
     }
    }
@@ -2675,7 +2685,8 @@ class IAPSMiscExtractionCtrl extends Controller
 
    DB::connection('tfinance')->commit();
 
-   $getWtaxReports = WTax::where('brcode', $request->brcode)
+   $getWtaxReports = WTax::selectRaw("seq_no as Seq,contnumber as ContNo,dvnumber as DvNo,refdoc as RefDoc,brcode as Br,tin as Tin,registered_name as RegName,address1  as Add1,address2 as Add2,grossamt as Gross, taxcode as TaxCode, taxrate as TaxRate, taxamt as TaxAmount,COALESCE(isDeleted,0) as isDeleted,tinuid,uid")
+    ->where('brcode', $request->brcode)
     ->where('tax_month', $request->dateTo)
     ->where('taxamt', '!=', 0)
     ->orderby('seq_no')

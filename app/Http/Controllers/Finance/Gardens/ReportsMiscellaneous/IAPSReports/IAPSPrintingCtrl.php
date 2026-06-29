@@ -183,13 +183,14 @@ class IAPSPrintingCtrl extends Controller
             array_push($data, $final_data);
         }
 
-        $branch = LBBranch::select('paycoref')
-            ->where('BrCode', $request->brcode)->first();
-        $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
-            'month'       => Carbon::parse($request->dateFrom)->format("F"),
-            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
-        ];
+  $branch = LBBranch::select('paycoref','BrLoc')
+   ->where('BrCode', $request->brcode)->first();
+  $header = [
+   'branch_name' => ! $branch ? '' : $branch->BrLoc,
+   'month'       => Carbon::parse($request->dateFrom)->format("F"),
+   'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+   'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+  ];
 
         $footer['draft']          = 'Run Date: ';
         $footer['print_name']     = "PETTY CASH VOUCHER";
@@ -202,31 +203,33 @@ class IAPSPrintingCtrl extends Controller
         return $pdf->stream('rpcv' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
     }
 
-    public function printRRF(Request $request)
-    {
-        $disarray   = [];
-        $final_data = [];
-        $data       = [];
-        $getRRFHead = RFVHead::selectRaw("rrfnum,postedby")
-            ->where('brcode', $request->brcode)
-            ->whereBetween('rfvdate', [$request->dateFrom, $request->dateTo])
-            ->where('rrfnum', '>', 0)
-            ->distinct('rrfnum')
-            ->orderby('rrfnum')
-            ->get();
+ public function printRRF(Request $request)
+ {
+  $disarray   = [];
+  $final_data = [];
+  $data       = [];
+  $getRRFHead = RFVHead::selectRaw("rrfnum,postedby")
+   ->where('brcode', $request->brcode)
+   ->whereBetween('rfvdate', [$request->dateFrom, $request->dateTo])
+   ->where('rrfnum', '>', 0)
+   ->distinct('rrfnum')
+   ->whereNotNull('postedby')
+   ->orderby('rrfnum')
+   ->get();
 
-        if (count($getRRFHead) > 0) {
-            $tmprrfnum = "";
-            foreach ($getRRFHead as $row) {
-                $arrpostdate = explode("(", $row->postedby);
-                $rrfdate     = date("Y-m-d", strtotime(substr($arrpostdate[1], 0, 10)));
-                if ($row->rrfnum != $tmprrfnum) {
-                    $array = ["rrfnum" => $row->rrfnum, "rrfdate" => $rrfdate];
-                    array_push($disarray, $array);
-                    $tmprrfnum = $row->rrfnum;
-                }
-                continue;
-            }
+  if (count($getRRFHead) > 0) {
+   $tmprrfnum = "";
+   foreach ($getRRFHead as $row) {
+    $arrpostdate = explode("(", $row->postedby);
+
+    $rrfdate = Carbon::parse(rtrim($arrpostdate[1], ')'))->format("m/d/Y");
+    if ($row->rrfnum != $tmprrfnum) {
+     $array = ["rrfnum" => $row->rrfnum, "rrfdate" => $rrfdate];
+     array_push($disarray, $array);
+     $tmprrfnum = $row->rrfnum;
+    }
+    continue;
+   }
 
             foreach ($disarray as $rrData) {
                 $tmprrfnu   = "";
@@ -266,13 +269,14 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
 
-            $branch = LBBranch::select('paycoref')
-                ->where('BrCode', $request->brcode)->first();
-            $header = [
-                'branch_name' => ! $branch ? '' : $branch->paycoref,
-                'month'       => Carbon::parse($request->dateFrom)->format("F"),
-                'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
-            ];
+   $branch = LBBranch::select('paycoref','BrLoc')
+    ->where('BrCode', $request->brcode)->first();
+   $header = [
+    'branch_name' => ! $branch ? '' : $branch->BrLoc,
+    'month'       => Carbon::parse($request->dateFrom)->format("F"),
+    'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+    'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+   ];
 
             $footer['draft']          = 'Run Date: ';
             $footer['print_name']     = "REPLENISHMENT OF REVOLVING FUND";
@@ -334,109 +338,110 @@ class IAPSPrintingCtrl extends Controller
             $final_data['nCredit']   = 0;
             $final_data['nDebit']    = 0;
 
-            $final_data['rf']      = 0;
-            $final_data['drcost']  = 0;
-            $final_data['mkt']     = 0;
-            $final_data['gen']     = 0;
-            $final_data['park']    = 0;
-            $final_data['head']    = 0;
-            $final_data['confi']   = 0;
-            $final_data['central'] = 0;
-            $final_data['prov']    = 0;
-            foreach ($getBody as $dataBody) {
-                if ($dataBody->acctcode == '200 100' || $dataBody->acctcode == '02111' || $dataBody->acctcode == '100 100-02-54') {
-                    $final_data['rf'] += $dataBody->credit;
-                } else {
-                    for ($i = 1; $i <= 9; $i++) {
-                        switch ($i) {
-                            case 1:
-                                $tmpac = "50";
-                                break;
-                            case 2:
-                                $tmpac = "60";
-                                break;
-                            case 3:
-                                $tmpac = "70";
-                                break;
-                            case 4:
-                                $tmpac = "80";
-                                break;
-                            case 5:
-                                $tmpac = "90";
-                                break;
-                            case 6:
-                                $tmpac = "100";
-                                break;
-                            case 7:
-                                $tmpac = "110";
-                                break;
-                            case 8:
-                                $tmpac = "120";
-                                break;
-                            case 9:
-                                $tmpac = "";
-                                break;
-                        }
-                        if ($i >= 1 && $i <= 5) {
-                            for ($x = 0; $x <= 9; $x++) {
-                                $ac = $tmpac . $x . " ";
-                                if ($i == 1 && substr($dataBody->acctcode, 0, 4) == $ac) {
-                                    $final_data['drcost'] += $dataBody->debit - $dataBody->credit;
-                                    break 2;
-                                }
-                                if ($i == 2 && substr($dataBody->acctcode, 0, 4) == $ac) {
-                                    $final_data['mkt'] += $dataBody->debit - $dataBody->credit;
-                                    break 2;
-                                }
-                                if ($i == 3 && substr($dataBody->acctcode, 0, 4) == $ac) {
-                                    $final_data['gen'] += $dataBody->debit - $dataBody->credit;
-                                    break 2;
-                                }
-                                if ($i == 4 && substr($dataBody->acctcode, 0, 4) == $ac) {
-                                    $final_data['park'] += $dataBody->debit - $dataBody->credit;
-                                    break 2;
-                                }
-                                if ($i == 5 && substr($dataBody->acctcode, 0, 4) == $ac) {
-                                    $final_data['head'] += $dataBody->debit - $dataBody->credit;
-                                    break 2;
-                                }
-                            }
-                        } elseif ($i >= 1 && $i <= 5) {
-                            for ($x = 0; $x <= 9; $x++) {
-                                $ac = $tmpac . $x . " ";
-                                if ($i == 6 && substr($dataBody->acctcode, 0, 5) == $ac) {
-                                    $final_data['confi'] += $dataBody->debit - $dataBody->credit;
-                                    break 2;
-                                }
-                                if ($i == 7 && substr($dataBody->acctcode, 0, 5) == $ac) {
-                                    $final_data['central'] += $dataBody->credit - $dataBody->debit;
-                                    break 2;
-                                }
-                                if ($i == 8 && substr($dataBody->acctcode, 0, 5) == $ac) {
-                                    $final_data['prov'] += $dataBody->debit - $dataBody->credit;
-                                    break 2;
-                                }
-                            }
-                        } else {
-                            array_push($final_data['AcctCode'], $dataBody->acctcode);
-                            array_push($final_data['cCredit'], $dataBody->credit);
-                            array_push($final_data['cDebit'], $dataBody->debit);
-                            $final_data['nCredit'] += $dataBody->credit;
-                            $final_data['nDebit']  += $dataBody->debit;
-                            break 1;
-                        }
-                    }
-                }
-            }
-            array_push($data, $final_data);
+   $final_data['rf']      = 0;
+   $final_data['drcost']  = 0;
+   $final_data['mkt']     = 0;
+   $final_data['gen']     = 0;
+   $final_data['park']    = 0;
+   $final_data['head']    = 0;
+   $final_data['confi']   = 0;
+   $final_data['central'] = 0;
+   $final_data['prov']    = 0;
+   foreach ($getBody as $dataBody) {
+    if ($dataBody->acctcode == '200 100' || $dataBody->acctcode == '02111' || $dataBody->acctcode == '100 100-02-54') {
+     $final_data['rf'] += $dataBody->credit;
+    } else {
+     for ($i = 1; $i <= 9; $i++) {
+      switch ($i) {
+       case 1:
+        $tmpac = "50";
+        break;
+       case 2:
+        $tmpac = "60";
+        break;
+       case 3:
+        $tmpac = "70";
+        break;
+       case 4:
+        $tmpac = "80";
+        break;
+       case 5:
+        $tmpac = "90";
+        break;
+       case 6:
+        $tmpac = "100";
+        break;
+       case 7:
+        $tmpac = "110";
+        break;
+       case 8:
+        $tmpac = "120";
+        break;
+       case 9:
+        $tmpac = "";
+        break;
+      }
+      if ($i >= 1 && $i <= 5) {
+       for ($x = 0; $x <= 9; $x++) {
+        $ac = $tmpac . $x . " ";
+        if ($i == 1 && substr($dataBody->acctcode, 0, 4) == $ac) {
+         $final_data['drcost'] += $dataBody->debit - $dataBody->credit;
+         break 2;
         }
-        $branch = LBBranch::select('paycoref')
-            ->where('BrCode', $request->brcode)->first();
-        $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
-            'month'       => Carbon::parse($request->dateFrom)->format("F"),
-            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
-        ];
+        if ($i == 2 && substr($dataBody->acctcode, 0, 4) == $ac) {
+         $final_data['mkt'] += $dataBody->debit - $dataBody->credit;
+         break 2;
+        }
+        if ($i == 3 && substr($dataBody->acctcode, 0, 4) == $ac) {
+         $final_data['gen'] += $dataBody->debit - $dataBody->credit;
+         break 2;
+        }
+        if ($i == 4 && substr($dataBody->acctcode, 0, 4) == $ac) {
+         $final_data['park'] += $dataBody->debit - $dataBody->credit;
+         break 2;
+        }
+        if ($i == 5 && substr($dataBody->acctcode, 0, 4) == $ac) {
+         $final_data['head'] += $dataBody->debit - $dataBody->credit;
+         break 2;
+        }
+       }
+      } elseif ($i >= 1 && $i <= 5) {
+       for ($x = 0; $x <= 9; $x++) {
+        $ac = $tmpac . $x . " ";
+        if ($i == 6 && substr($dataBody->acctcode, 0, 5) == $ac) {
+         $final_data['confi'] += $dataBody->debit - $dataBody->credit;
+         break 2;
+        }
+        if ($i == 7 && substr($dataBody->acctcode, 0, 5) == $ac) {
+         $final_data['central'] += $dataBody->credit - $dataBody->debit;
+         break 2;
+        }
+        if ($i == 8 && substr($dataBody->acctcode, 0, 5) == $ac) {
+         $final_data['prov'] += $dataBody->debit - $dataBody->credit;
+         break 2;
+        }
+       }
+      } else {
+       array_push($final_data['AcctCode'], $dataBody->acctcode);
+       array_push($final_data['cCredit'], $dataBody->credit);
+       array_push($final_data['cDebit'], $dataBody->debit);
+       $final_data['nCredit'] += $dataBody->credit;
+       $final_data['nDebit']  += $dataBody->debit;
+       break 1;
+      }
+     }
+    }
+   }
+   array_push($data, $final_data);
+  }
+  $branch = LBBranch::select('paycoref','BrLoc')
+   ->where('BrCode', $request->brcode)->first();
+  $header = [
+   'branch_name' => ! $branch ? '' : $branch->BrLoc,
+   'month'       => Carbon::parse($request->dateFrom)->format("F"),
+   'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+   'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+  ];
 
         $footer['draft']          = 'Run Date: ';
         $footer['print_name']     = "REVOLVING FUND VOUCHER";
@@ -506,24 +511,27 @@ class IAPSPrintingCtrl extends Controller
                     $final_data['ChkNum']    = $rfvData->chknumber;
                     $final_data['CStat']     = "CANCELLED";
 
-                    if ($rfvData->Cancelled == 0) {
-                        $final_data['Payee']      = $payee;
-                        $final_data['RFVNum']     = $rfvData->rfvnum;
-                        $final_data['ChkAmount'] += $rfvData->rfvamount;
-                        $final_data['CStat']      = $cstat;
-                    }
-                    array_push($data, $final_data);
-                }
-            }
-        }
-        // return $data;
-        $branch = LBBranch::select('paycoref')
-            ->where('BrCode', $request->brcode)->first();
-        $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
-            'month'       => Carbon::parse($request->dateFrom)->format("F"),
-            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
-        ];
+     if ($rfvData->Cancelled == 0) {
+      $final_data['Payee']      = $payee;
+      $final_data['RFVNum']     = $rfvData->rfvnum;
+      $final_data['ChkAmount'] += $rfvData->rfvamount;
+      $final_data['CStat']      = $cstat;
+     }
+     array_push($data, $final_data);
+    }
+
+   }
+
+  }
+  // return $data;
+  $branch = LBBranch::select('paycoref','BrLoc')
+   ->where('BrCode', $request->brcode)->first();
+  $header = [
+   'branch_name' => ! $branch ? '' : $branch->BrLoc,
+   'month'       => Carbon::parse($request->dateFrom)->format("F"),
+   'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+   'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+  ];
 
         $footer['draft']          = 'Run Date: ';
         $footer['print_name']     = "CHECK REGISTER BOOK";
@@ -1108,14 +1116,15 @@ class IAPSPrintingCtrl extends Controller
             }
         }
 
-        // return $data;
-        $branch = LBBranch::select('paycoref')
-            ->where('BrCode', $request->brcode)->first();
-        $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
-            'month'       => Carbon::parse($request->dateFrom)->format("F"),
-            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
-        ];
+
+  $branch = LBBranch::select('paycoref','BrLoc')
+   ->where('BrCode', $request->brcode)->first();
+  $header = [
+   'branch_name' => ! $branch ? '' : $branch->BrLoc,
+   'month'       => Carbon::parse($request->dateFrom)->format("F"),
+   'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+   'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+  ];
 
         $footer['draft']          = 'Run Date: ';
         $footer['print_name']     = "DISBURSEMENT VOUCHER";
@@ -1148,7 +1157,7 @@ class IAPSPrintingCtrl extends Controller
             ->first();
 
         if (! $getDvDetail) {
-            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+            return response()->json(['message' => 'No data found', 'Rows' => [],'success' => false], 400);
         }
 
         if ($getDvDetail->dvdetaildr != $getDvDetail->dvdetailcr) {
@@ -1339,13 +1348,14 @@ class IAPSPrintingCtrl extends Controller
             array_push($data, $final_data);
         }
 
-        $branch = LBBranch::select('paycoref')
-            ->where('BrCode', $request->brcode)->first();
-        $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
-            'month'       => Carbon::parse($request->dateFrom)->format("F"),
-            'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
-        ];
+  $branch = LBBranch::select('paycoref','BrLoc')
+   ->where('BrCode', $request->brcode)->first();
+  $header = [
+   'branch_name' => ! $branch ? '' : $branch->BrLoc,
+   'month'       => Carbon::parse($request->dateFrom)->format("F"),
+   'year'        => Carbon::parse($request->dateFrom)->format("Y"),
+   'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
+  ];
 
         $footer['draft']          = 'Run Date: ';
         $footer['print_name']     = "DISBURSEMENT VOUCHER";
@@ -1956,7 +1966,7 @@ class IAPSPrintingCtrl extends Controller
                 }
             } else {
                 for ($i = 0; $i <= $arrloop; $i++) {
-                    $acct        = $acctcde . $i . " ";
+                    $acct = $acctcde . $i . " ";
                     $getAcctName = LBCoa::select('acctname')
                         ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acct])
                         ->orderBy('acctcode')
@@ -1996,11 +2006,10 @@ class IAPSPrintingCtrl extends Controller
                     }
                 }
                 if (count($acctCodes) > 0) {
-
                     foreach ($acctCodes as $key => $accts) {
-                        foreach ($accts as $acct) {
+                        foreach ($accts as $act) {
                             $getAcctName = LBCoa::select('acctname')
-                                ->where("acctcode", $acct->acctcode)
+                                ->where("acctcode", $act->acctcode)
                                 ->orderBy('acctcode')
                                 ->first();
 
@@ -2014,7 +2023,7 @@ class IAPSPrintingCtrl extends Controller
                                         ->where('tJvDvBody.brcode', $request->brcode)
                                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                                         ->where('cancelled', 0)
-                                        ->where('acctcode', $acct->acctcode)
+                                        ->where('acctcode', $act->acctcode)
                                         ->first();
                                 } else {
                                     $getJvBody = tJvDvBody::select(DB::raw("SUM(debit) as total1"), DB::raw("SUM(credit) as total2"))
@@ -2026,7 +2035,7 @@ class IAPSPrintingCtrl extends Controller
                                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                                         ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
                                         ->where('cancelled', 0)
-                                        ->where('acctcode', $acct->acctcode)
+                                        ->where('acctcode', $act->acctcode)
                                         ->first();
                                 }
 
@@ -2034,8 +2043,8 @@ class IAPSPrintingCtrl extends Controller
                                 $credit = ! $getJvBody || is_null($getJvBody->total2) ? 0 : $getJvBody->total2;
 
                                 if ($debit != 0 || $credit != 0) {
-                                    $data['DETAILED REPORT ' . $acctnme][] = [
-                                        'AcctCode' => $acct->acctcode,
+                                    $data['DETAILED REPORT ' . $acctnme . ' ['. $acct .']'][] = [
+                                        'AcctCode' => $act->acctcode,
                                         'AcctName' => $getAcctName->acctname,
                                         'Debit'    => $debit,
                                         'Credit'   => $credit,
@@ -2327,13 +2336,12 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
             $yearArr1 = collect($yearArr1)
-                ->filter() // removes empty values (including '')
-                ->unique() // removes duplicates
-                ->values() // reset indexes
-                ->all();
-            foreach ($yearArr1 as $key => $year) {
-                foreach ($year as $cYear) {
-                    echo $cYear->contractyear . "\n";
+               ->flatten(1)
+               ->unique()
+               ->values()
+               ->all();
+
+            foreach ($yearArr1 as $cYear) {
                     $debit  = 0;
                     $credit = 0;
                     if ($include_jv == 'yes') {
@@ -2404,15 +2412,16 @@ class IAPSPrintingCtrl extends Controller
                             'Credit' => $credit,
                         ];
                     }
-                }
+
             }
         }
 
-        $branch = LBBranch::select('paycoref')
+        $branch = LBBranch::select('paycoref','BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
         ];
 
@@ -2444,7 +2453,7 @@ class IAPSPrintingCtrl extends Controller
             ->first();
 
         if (! $getJvDetail) {
-            return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+            return response()->json(['message' => 'No data found', 'Rows' => [],'success' => false], 400);
         }
 
         if ($getJvDetail->jvdetaildr != $getJvDetail->jvdetailcr) {
@@ -2606,7 +2615,7 @@ class IAPSPrintingCtrl extends Controller
             ->orderby('bankname')
             ->get();
         if (empty($getcheckData)) {
-            return response()->json(['message' => 'No Record Found', 'Row' => []], 400);
+            return response()->json(['message' => 'No Record Found', 'Row' => [],'success' => false], 400);
         }
 
         foreach ($getcheckData as $chkData) {
@@ -2720,11 +2729,12 @@ class IAPSPrintingCtrl extends Controller
         }
         // return $data;
 
-        $branch = LBBranch::select('paycoref')
+        $branch = LBBranch::select('paycoref','BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
         ];
 
@@ -2755,7 +2765,7 @@ class IAPSPrintingCtrl extends Controller
             ->get();
 
         if (empty($getBankNames)) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+            return response()->json(['message' => 'No Record Found', 'Rows' => [],'success' => false], 400);
         }
 
         foreach ($getBankNames as $bank) {
@@ -2782,11 +2792,12 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
         }
-        $branch = LBBranch::select('paycoref')
+        $branch = LBBranch::select('paycoref','BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
         ];
 
@@ -2817,7 +2828,7 @@ class IAPSPrintingCtrl extends Controller
             ->get();
 
         if (empty($getBankNames)) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+            return response()->json(['message' => 'No Record Found', 'Rows' => [],'success' => false], 400);
         }
 
         foreach ($getBankNames as $bank) {
@@ -2845,12 +2856,13 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
         }
-        $branch = LBBranch::select('paycoref')
+        $branch = LBBranch::select('paycoref','BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
             'title' => "LIST OF CLEARED CHECK",
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
         ];
 
@@ -2881,7 +2893,7 @@ class IAPSPrintingCtrl extends Controller
             ->get();
 
         if (empty($getBankNames)) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+            return response()->json(['message' => 'No Record Found', 'Rows' => [],'success' => false], 400);
         }
 
         foreach ($getBankNames as $bank) {
@@ -2909,12 +2921,13 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
         }
-        $branch = LBBranch::select('paycoref')
+        $branch = LBBranch::select('paycoref','BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
             'title' => "LIST OF CANCELLED CHECK",
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format("Y"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
         ];
 
@@ -2946,9 +2959,6 @@ class IAPSPrintingCtrl extends Controller
             })
             ->get();
 
-        if (empty($getSched)) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
-        }
 
         foreach ($getSched as $scData) {
             $pos = stripos($scData->releasedby, "[");
@@ -2984,14 +2994,15 @@ class IAPSPrintingCtrl extends Controller
                 ->whereNOTNULL('releasedon')
                 ->whereBetween('releasedon', [$request->dateFrom, $request->dateTo])
                 ->first();
+        return $getchkData;
+
         } else {
             $getchkData = DvCheckData::where('checkstatus', 1)
                 ->whereNOTNULL('releasedon')
                 ->whereBetween('releasedon', [$request->dateFrom, $request->dateTo])
                 ->first();
-        }
-        if (empty($getchkData)) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        return $getchkData;
+
         }
 
         $data = [];
@@ -3070,6 +3081,9 @@ class IAPSPrintingCtrl extends Controller
             }
         }
 
+        if (empty($data)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => [],'success' => false]);
+        }
         $branch = LBBranch::select('paycoref')
             ->where('BrCode', $request->brcode)->first();
         $header = [
@@ -3106,7 +3120,7 @@ class IAPSPrintingCtrl extends Controller
             ->get();
 
         if (empty($getBankNames)) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+            return response()->json(['message' => 'No Record Found', 'Rows' => []]);
         }
         $pastMonth = Carbon::parse($request->dateFrom)->subMonth(6)->format('Y-m-d');
 
@@ -3823,7 +3837,7 @@ class IAPSPrintingCtrl extends Controller
             ->orderBy('acctname')
             ->get();
         if (empty($getData)) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+            return response()->json(['message' => 'No Record Found', 'Rows' => [],'success'=>false]);
         }
         $final_data = [];
         $summary = [];
@@ -3967,14 +3981,15 @@ class IAPSPrintingCtrl extends Controller
 
     public function printScAdvances2(Request $request)
     {
+        set_time_limit(0);
+
         $getData = LBCoa::select('acctcode', 'acctname')
             ->distinct()
             ->where(function ($query) {
-                $query->whereRaw("LEFT(acctname, 7) = 'ADVANCE'")
-                    ->orWhereRaw("LEFT(acctname, 7) = '100 900'")
-                    ->orWhereRaw("LEFT(acctname, 8) = '100 1000'")
-                    ->orWhereRaw("LEFT(acctname, 8) = '200 1000'")
-                    ->orWhereRaw("LEFT(acctname, 8) = '200 1100'")
+                $query->orWhereRaw("LEFT(acctcode, 7) = '100 900'")
+                    ->orWhereRaw("LEFT(acctcode, 8) = '100 1000'")
+                    ->orWhereRaw("LEFT(acctcode, 8) = '200 1000'")
+                    ->orWhereRaw("LEFT(acctcode, 8) = '200 1100'")
                     ->orWhereIn('acctcode', [
                         '100 300',
                         '100 500',
@@ -4014,7 +4029,7 @@ class IAPSPrintingCtrl extends Controller
                     $final_data[$data->acctname . " " . "[" . $data->acctcode . "]"][] = [
                         'ornumber' => $orData->ornumber,
                         'ordate'   => $orData->ordate,
-                        'particulars' => "CN#" . $orData->contractnumber,
+                        'particulars' => $orData->contractnumber !=''? "CN#". $orData->contractnumber: "From CRJ",
                         'debit'    => $orData->debit,
                         'credit'   => $orData->credit,
                     ];
@@ -4197,11 +4212,11 @@ class IAPSPrintingCtrl extends Controller
             }
         }
 
-        $branch = LBBranch::select('BusName')
+        $branch = LBBranch::select('BusName','BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
             'title' => "JOURNAL VOUCHER PREPARED BY BRANCH",
-            'branch_name' => ! $branch ? '' : $branch->BusName,
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
             'year'        => Carbon::parse($request->dateFrom)->format("Y"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
@@ -4288,8 +4303,8 @@ class IAPSPrintingCtrl extends Controller
             ->orderby('transdate')
             ->get();
 
-        if (empty($getInvoice)) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
+        if (count($getInvoice) == 0) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => [],'success'=>false]);
         }
 
         $branch = LBBranch::select('BrLoc')

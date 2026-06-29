@@ -40,7 +40,8 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
+    => $footer])
     @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.scadvances-header-main')
 
     @php
@@ -54,7 +55,7 @@
     @endphp
     <page>
         <!-- Define header and footer blocks before your content -->
-        <table style="font-size:11px; position:relative;  height:7mm;top:14mm; color:#222;" width=100%>
+        <table style="font-size:11px; position:relative;  height:7mm;top:2mm; color:#222;" width=100%>
 
             @foreach ($body as $acct => $data)
             @php
@@ -89,6 +90,13 @@
                 <td style="text-align: right;">{{ $item['credit']== 0 ? "" :number_format($item['credit'],2) }}</td>
             </tr>
             @endforeach
+            <tr>
+                <td colspan="3">
+                </td>
+                <td colspan="2">
+                    <hr>
+                </td>
+            </tr>
             <tr style="text-align: right;">
                 <td colspan="3">
                     <b>SUB-TOTAL</b>
@@ -101,9 +109,13 @@
                 </td>
             </tr>
             @endforeach
-            <tr></tr>
-            <tr></tr>
-            <tr></tr>
+            <tr>
+                <td colspan="3">
+                </td>
+                <td colspan="2">
+                    <hr>
+                </td>
+            </tr>
             <tr style="text-align: right;">
                 <td colspan="3">
                     <b>GRAND-TOTAL</b>
@@ -135,6 +147,13 @@
                 <td style="text-align: right;">{{number_format($sumData['credit'],2)}}</td>
             </tr>
             @endforeach
+            <tr>
+                <td colspan="2">
+                </td>
+                <td colspan="2">
+                    <hr>
+                </td>
+            </tr>
             <tr style="text-align: right;">
                 <td colspan="2">
                     <b>GRAND-TOTAL</b>
