@@ -63,6 +63,7 @@ class NotificationController extends Controller
             ->join('users', 'users.EmpId', '=', 'trea_tbl_notification_user.created_by')
             ->where('trea_tbl_notification_user.user_id', '=', $request->approver_id)
             ->where('trea_tbl_notification.notification_type', '=', $request->notification_type)
+            ->where('users.role', 'treasury')
             ->get();
 
         if (count($notifications) > 0) {
@@ -92,8 +93,11 @@ class NotificationController extends Controller
                 ->select(
                     'trea_tbl_deposits.*',
                     'trea_tbl_banks.bankbranch',
-                    'trea_tbl_banks.acctname as bankname'
+                    'trea_tbl_banks.acctname as bankname',
+                    'PIS.dbo.LBBranch.BrLoc'
                 )
+                // ->join('trea_tbl_deposits.brcode', '=', 'trea_tbl_banks.brcode')
+                ->leftJoin('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'trea_tbl_deposits.brcode')
                 ->where('trea_tbl_deposits.status', 'For Approval')
                 ->whereNull('approved_by')
                 ->where('trea_tbl_deposits.uid', $notification->transaction_id)
