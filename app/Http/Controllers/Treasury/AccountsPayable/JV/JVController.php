@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
+use App\Traits\JV\GeneratesEncodedEdited;
 
 
 class JVController extends Controller
@@ -47,6 +48,8 @@ class JVController extends Controller
     private $auth;
     private $dateToday;
 
+
+    use GeneratesEncodedEdited;
     public function __construct(
         private RrfExtractionService $rrfExtractionService,
         private ReverseJvService $reverseJvService,
@@ -60,6 +63,7 @@ class JVController extends Controller
         $this->jvHelper = $jvHelper;
         $this->auth = new UsersController();
     }
+
 
     public function getAllJV(Request $request)
     {
@@ -158,7 +162,35 @@ class JVController extends Controller
         return response()->json($jvData);
     }
 
+    public function checkJvExists(Request $request)
+    {
+        $request->validate([
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+        ]);
 
+        $branch = LBBranch::where('BrLoc', $request->brcode)
+            ->select('BrCode')
+            ->first();
+
+        $brcode = $branch->BrCode ?? $request->brcode;
+
+        $exists = JvDvHead::where('brcode', $brcode)
+            ->where('jvnumber', $request->jvnumber)
+            ->exists();
+
+        if ($exists) {
+            return response()->json([
+                'success' => false,
+                'message' => 'JV Number already exists for the selected branch.',
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'JV Number is available.',
+        ]);
+    }
 
     public function saveJvData(Request $request)
     {
@@ -232,12 +264,7 @@ class JVController extends Controller
             ], 409);
         }
 
-        // will fix tom
-        // $this->jvHelper->validateBookNotPosted(
-        //     $request->company,
-        //     $brcode,
-        //     $request->bookdate
-        // );
+        $encoded = $this->generateEncodedEdited($request->empid);
 
         DB::connection('tfinance')->beginTransaction();
 
@@ -267,10 +294,10 @@ class JVController extends Controller
                 'approvedby' => $request->approvedby,
                 'checkedby' => $request->checkedby,
 
-                'encoded' => $request->encoded,
+                'encoded' => $encoded,
                 'edited' => $request->edited,
 
-                'dvbrcode' => $request->dvbrcode,
+                'dvbrcode' => $brcode,
                 'transtype' => $request->transtype,
                 'canceldv' => $request->canceldv,
                 'prevjv' => $request->prevjv,
@@ -1394,12 +1421,14 @@ class JVController extends Controller
                     'message' => "JV# {$jvnumber} not found.",
                 ], 404);
             }
+            $edited = $this->generateEncodedEdited($request->empid);
 
             DB::connection('tfinance')->transaction(function () use (
                 $request,
                 $jvhead,
                 $brcode,
                 $jvnumber,
+                $edited,
             ) {
 
                 JvDvHead::where('brcode', $brcode)
@@ -1416,6 +1445,7 @@ class JVController extends Controller
                         'approvedby'  => $request->approvedby,
                         'checkedby'   => $request->checkedby,
                         'supplier' => $request->supplier,
+                        'edited' => $edited,
                     ]);
 
                 if ($request->has('entryAccounts')) {
@@ -1525,6 +1555,7 @@ class JVController extends Controller
         $result = $this->jvHelper->processUnposting(
             $request->brcode,
             $request->jvnumber,
+            $request->empid,
             $request->remarks
         );
 
@@ -1556,7 +1587,9 @@ class JVController extends Controller
 
         $result = $this->jvHelper->processCancellation(
             $request->brcode,
-            $request->jvnumber
+            $request->jvnumber,
+            $request->empid,
+            $request->remarks
         );
 
         return response()->json(
@@ -1587,11 +1620,13 @@ class JVController extends Controller
         $result = $this->jvHelper->processDeletion(
             $request->brcode,
             $request->jvnumber,
+            $request->empid,
         );
 
         return response()->json(
             $result,
             $result['success'] ? 200 : 400
+
         );
     }
 
