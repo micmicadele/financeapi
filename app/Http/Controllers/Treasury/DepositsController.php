@@ -270,7 +270,7 @@ class DepositsController extends Controller
                 })
 
                 ->where('tDvChkData.checkstatus', '=', 2)
-                ->where('tDVBody.acctcode', '=', $bank->acctcode)
+                ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
                 ->where('tDVBody.debit', '>', 0)
                 ->where('tDVBody.brcode', '=', $brcode)
                 ->whereDate('tDvHead.dvdate', '>=', Carbon::now()->subDays(3))  //added condition to filter checks from the last 3 days
