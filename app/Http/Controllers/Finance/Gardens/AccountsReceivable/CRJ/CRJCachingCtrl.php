@@ -13,10 +13,7 @@ class CRJCachingCtrl extends Controller
 {
     public function __construct(private readonly CRJCacheService $cache) {}
 
-    // =========================================================================
     // GET /api/accounts-receivable/crj/cache/status?brcode=&period=
-    // =========================================================================
-
     public function status(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -33,7 +30,7 @@ class CRJCachingCtrl extends Controller
         $warmedAt      = $this->cache->getWarmedAt($brcode, $startPeriod);
         $remaining     = $isOnCooldown ? $this->cache->getCooldownRemainingMinutes($brcode, $startPeriod) : 0;
         $cachedPrints  = $this->cache->getCachedPrintTypes($brcode, $startPeriod, $endPeriod);
-        $cachedPdfs    = $this->cache->getCachedPdfFiles($brcode, $startPeriod);
+        $cachedPdfs    = $this->cache->getCachedPdfFiles($brcode, $startPeriod, $endPeriod);
 
         return response()->json([
             'brcode'                    => $brcode,
@@ -47,11 +44,8 @@ class CRJCachingCtrl extends Controller
         ]);
     }
 
-    // =========================================================================
     // POST /api/accounts-receivable/crj/cache/warm
     // Body: { "brcode": "...", "period": "YYYY-MM" (optional), "force": true (optional) }
-    // =========================================================================
-
     public function warmCache(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -98,11 +92,8 @@ class CRJCachingCtrl extends Controller
         ]);
     }
 
-    // =========================================================================
     // DELETE /api/accounts-receivable/crj/cache/clear
     // Body: { "brcode": "...", "period": "YYYY-MM" (optional) }
-    // =========================================================================
-
     public function clearCache(Request $request): JsonResponse
     {
         $validated = $request->validate([
