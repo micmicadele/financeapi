@@ -239,7 +239,7 @@ class CheckPrepController extends Controller
         try {
             DB::connection("tfinance")->transaction(function () use ($request) {
                 $library = new LibrariesCtrl;
-                foreach ($request->dvchck as $dv) {
+                foreach ($request->checklist as $dv) {
                     $branch = $library->getBranchDetails($dv["brcode"]);
                     DvCheckTransmit::create($dv + ["tfor" => $request->Signatory, "company" => $branch->company, "dvno" => $dv["dvnumber"], "chkno" => $dv["checknumber"], "chkamt" => $dv["checkamount"], "sessionid" => $request->empid]);
 
