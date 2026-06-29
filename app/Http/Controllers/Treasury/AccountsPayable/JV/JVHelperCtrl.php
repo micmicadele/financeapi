@@ -11,7 +11,7 @@ use App\Models\Finance\JvDvDetail;
 use App\Models\Finance\JvDvAr;
 use App\Models\Finance\JvDefaultSign;
 use App\Models\Finance\HistoryAction;
-use App\Models\Finance\tFin_GlTrans;
+use App\Models\Finance\fin_gltrans;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -375,7 +375,6 @@ class JVHelperCtrl extends Controller
     {
         $parts = explode('-', trim($jvnumber));
 
-        // Expected: YYYY-MM-DD-XXXXXX
         if (count($parts) < 3) {
             return [
                 'success' => false,
@@ -386,7 +385,7 @@ class JVHelperCtrl extends Controller
         $year = (int) $parts[0];
         $month = (int) $parts[1];
 
-        $isPosted = tFin_GlTrans::where('brcode', $brcode)
+        $isPosted = fin_gltrans::where('brcode', $brcode)
             ->whereYear('cutoffdate', $year)
             ->whereMonth('cutoffdate', $month)
             ->where('posted', 1)
