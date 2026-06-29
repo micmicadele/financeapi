@@ -93,7 +93,7 @@ class NotificationService
             if ($notification) {
                 foreach ($approvers as $index => $id) {
                     //if theres a new approver set add it
-                    $this->storeApprover($notification->id, $id);
+                    $this->storeApprover($notification->id, $id, $index + 1, $request->uploaded_by);
                 }
             }
 
@@ -123,7 +123,7 @@ class NotificationService
 
 
 
-    public function storeApprover($notificationId, $id, $ordinal = 1, $uploadedBy = null)
+    public function storeApprover($notificationId, $id, $ordinal = 1, $uploadedBy)
     {
 
         $notification_user = NotificationUser::where('notification_id', $notificationId)

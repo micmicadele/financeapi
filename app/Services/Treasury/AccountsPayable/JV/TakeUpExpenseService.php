@@ -8,20 +8,20 @@ use Illuminate\Support\Collection;
 
 class TakeUpExpenseService
 {
-    private const BAESA_BRANCH = '011';
+    private const LIPA_BRANCH = '003';
 
     public function extract(string $brcode, string $bookdate, string $jvno, ?string $currentJvNo = null): array
     {
         $period = Carbon::parse($bookdate);
         $currentJvNo = trim((string) ($currentJvNo ?: $jvno));
 
-        if ($brcode !== self::BAESA_BRANCH) {
+        if ($brcode !== self::LIPA_BRANCH) {
             return $this->errorResponse(
-                'Take Up Expense is available for Baesa only.',
+                'Take Up Expense is available for Lipa only.',
                 $brcode,
                 $bookdate,
                 $jvno,
-                ['branch' => ['This action is only available for Baesa in the workflow.']]
+                ['branch' => ['This action is only available for Lipa in the workflow.']]
             );
         }
 
@@ -74,14 +74,14 @@ class TakeUpExpenseService
     private function expenseRows(string $brcode, string $jvno): Collection
     {
         return JvDvsharing::query()
-            ->selectRaw('? as branchCode', [self::BAESA_BRANCH])
+            ->selectRaw('? as branchCode', [self::LIPA_BRANCH])
             ->selectRaw('acctcode')
             ->selectRaw('MAX(acctname) as acctname')
             ->selectRaw('ROUND(SUM(COALESCE(debit, 0)), 2) as debit')
             ->selectRaw('ROUND(SUM(COALESCE(credit, 0)), 2) as credit')
             ->where('jvno', $jvno)
             ->where('brcode', $brcode)
-            ->where('source', self::BAESA_BRANCH)
+            ->where('source', self::LIPA_BRANCH)
             ->where($this->expenseAccountPredicate('acctcode'))
             ->groupBy('acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))
@@ -94,9 +94,9 @@ class TakeUpExpenseService
     {
         $rows = $this->expenseDebitEntries($expenseRows);
 
-        // Credited the total source 011 net amount to this account.
+        // Credited the total source 003 net amount to this account.
         $managementFee = round($expenseRows
-            ->filter(fn(array $row) => $row['branchCode'] === self::BAESA_BRANCH)
+            ->filter(fn(array $row) => $row['branchCode'] === self::LIPA_BRANCH)
             ->sum(fn(array $row) => $this->netAmount($row)), 2);
 
         if ($managementFee != 0.0) {

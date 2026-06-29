@@ -8,6 +8,7 @@ use App\Models\BankList;
 use App\Models\Deposits;
 use App\Models\Finance\DVBody;
 use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Treasury\DepositHist;
 use App\Models\Treasury\DVCheckData;
 use App\Models\Treasury\Files;
 use App\Services\Treasury\NotificationService;
@@ -54,6 +55,7 @@ class DepositsController extends Controller
             'amount' => 'required|max:255',
             'collectiondate' => 'required|max:255',
             'depositdate' => 'required|max:255',
+            'docs' => 'required|array|min:1',
         ];
     }
 
@@ -65,6 +67,7 @@ class DepositsController extends Controller
             'amount.required' => 'Amount is requiried',
             'collectiondate.required' => 'Collection Date is requiried',
             'depositdate.required' => 'Deposit Date is requiried',
+            'docs.required' => 'Documents are required',
         ];
     }
 
@@ -116,6 +119,7 @@ class DepositsController extends Controller
             if ($validate->fails()) {
                 return response()->json(['message' => $validate->errors()->first()], 400);
             }
+            $user_id = $request->uploaded_by;
 
             $deposit = Deposits::create([
                 'brcode' => $request->brcode,
@@ -125,7 +129,7 @@ class DepositsController extends Controller
                 'depositdate' => $request->depositdate,
                 'remarks' => $request->remarks,
                 'status' => 'Pending',
-                'created_by' => $request->uploaded_by,
+                'created_by' => $user_id,
             ]);
 
             $this->imageUpload($request, $deposit);
@@ -137,7 +141,7 @@ class DepositsController extends Controller
                         'transaction_id' => $deposit->uid,
                         'notification_type' => 1,
                         'users' => $request->users,
-                        'uploaded_by' => $request->uploaded_by,
+                        'uploaded_by' => $user_id,
 
                     ])
                 );
@@ -266,7 +270,7 @@ class DepositsController extends Controller
                 })
 
                 ->where('tDvChkData.checkstatus', '=', 2)
-                ->where('tDVBody.acctcode', '=', $bank->acctcode)
+                ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
                 ->where('tDVBody.debit', '>', 0)
                 ->where('tDVBody.brcode', '=', $brcode)
                 ->whereDate('tDvHead.dvdate', '>=', Carbon::now()->subDays(3))  //added condition to filter checks from the last 3 days
@@ -397,12 +401,44 @@ class DepositsController extends Controller
         try {
             DB::connection('tfinance')->beginTransaction();
             $notifType = 1; //deposit approval
-            Deposits::where('uid', $request->id)
-                ->update([
-                    'status' => 'Approved',
-                    'approved_by' => $request->approved_by,
-                    'approved_at' => Carbon::now(),
+            $deposit = Deposits::where('uid', $request->id)->first();
+
+            if (!$deposit) {
+                DB::connection('tfinance')->rollBack();
+                return response()->json(['message' => 'Deposit not found'], 404);
+            }
+
+
+            $dateToday = Carbon::now();
+            $updateData = [
+                'status' => 'Approved',
+                'approved_by' => $request->approved_by,
+                'approved_at' => $dateToday
+            ];
+
+            if ($request->filled('amount') && $request->amount != $deposit->amount) {
+                $histData = $deposit->only([
+                    'brcode',
+                    'acctcode',
+                    'amount',
+                    'collectiondate',
+                    'depositdate',
+                    'remarks',
+                    'status',
+                    'created_by',
+                    'approved_by',
+                    'approved_at',
+                    'deposit_id' => $request->id,
                 ]);
+
+                $histData['edited_by'] = $request->approved_by;
+                $histData['edit_date'] = $dateToday;
+
+                DepositHist::create($histData);
+
+                $updateData['amount'] = $request->amount;
+            }
+            $deposit->update($updateData);
 
             $this->notificationService->updateNotificationStatus($notifType, $request->id, $request->approved_by);
 

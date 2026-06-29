@@ -195,10 +195,21 @@ class CRJCacheService
     // Cache clearing
     // =========================================================================
 
+    /**
+     * Evicts Layer 2 (view data) and Layer 3 (PDF path) cache for a single
+     * print type. Used by the warm command when --force is specified, so that
+     * fresh compute always runs and JV entries are always re-generated.
+     */
+    public function evictPrintCache(string $brcode, string $company_code, string $print_type, string $start_period, string $end_period): void
+    {
+        Cache::forget($this->viewDataKey($brcode, $company_code, $print_type, $start_period, $end_period));
+        Cache::forget($this->pdfMetaKey($brcode, $company_code, $print_type, $start_period, $end_period));
+    }
+
     public function clearBranchCache(string $brcode, string $start_period, string $end_period): void
     {
         // Forget cooldown + view-data keys for all known print types
-        $printTypes = ['crjprint1', 'crjprint11', 'crjprint2', 'crjprint1_expand'];
+        $printTypes = ['crjprint1', 'crjprint11', 'crjprint11_09182018', 'crjprint2', 'crjprint1_expand'];
         $companyCodes = ['001', 'xxx'];
 
         Cache::forget($this->cooldownKey($brcode, $start_period));
@@ -221,7 +232,7 @@ class CRJCacheService
 
     public function getCachedPrintTypes(string $brcode, string $start_period, string $end_period): array
     {
-        $printTypes  = ['crjprint1', 'crjprint11', 'crjprint2', 'crjprint1_expand'];
+        $printTypes  = ['crjprint1', 'crjprint11', 'crjprint11_09182018', 'crjprint2', 'crjprint1_expand'];
         $companyCodes = ['001', 'xxx'];
         $found = [];
 
@@ -236,9 +247,9 @@ class CRJCacheService
         return $found;
     }
 
-    public function getCachedPdfFiles(string $brcode, string $period): array
+    public function getCachedPdfFiles(string $brcode, string $start_period, string $end_period): array
     {
-        $dir = self::PDF_BASE_DIR . '/' . $brcode . '/' . $period;
+        $dir = self::PDF_BASE_DIR . '/' . $brcode . '/' . $start_period . '_' . $end_period;
         if (!Storage::disk(self::PDF_DISK)->exists($dir)) {
             return [];
         }

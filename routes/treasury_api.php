@@ -223,6 +223,7 @@ Route::group(
                 Route::get('bank-accounts/{brcode}', [JVHelperCtrl::class, 'getBanks']);
                 Route::post('save/detail', [JVController::class, 'saveJvDvBodyDetail']);
                 Route::post('save/jvdvar', [JVController::class, 'saveJvDvAr']);
+                Route::post('/check-jv-exists', [JVController::class, 'checkJvExists']);
 
                 Route::post('/check-cutoff', [JVController::class, 'checkCutoffPostedAPI']);
                 Route::post('/delete', [JVController::class, 'deleteJV']);
@@ -230,6 +231,9 @@ Route::group(
                 Route::post('/unpost', [JVController::class, 'unpostJV']);
                 Route::post('/postjv', [JVController::class, 'postJV']);
                 // Route::post('/contract/{brcode}', [JVHelperCtrl::class, 'getContract']);
+
+                Route::get('/default-signatories/{brcode}', [JVHelperCtrl::class, 'getDefaultSignatories']);
+                Route::post('/default-signatories', [JVHelperCtrl::class, 'saveDefaultSignatories']);
             }
         );
     }
