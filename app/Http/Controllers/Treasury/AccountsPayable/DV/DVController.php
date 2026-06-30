@@ -1068,7 +1068,7 @@ class DVController extends Controller
                 atc_code
                 "
             )
-                ->where('brcode', '=', "'" . $request->brcode . "'")
+                ->where('brcode', '=',  $request->brcode)
                 ->whereIn(
                     DB::raw("CAST(SUBSTRING(CertNumber, 5,8) as numeric)"),
                     explode(',', $certNum)
@@ -1080,8 +1080,8 @@ class DVController extends Controller
 
         $data = $query->groupBy('tin', 'details', 'atc_code')
             ->orderBy('tin', 'desc')
-            ->toRawSql();
-        return $data;
+            ->get();
+
         if (count($data) == 0) {
             return response()->json(['message' => 'No withholding tax found'], 404);
         }
