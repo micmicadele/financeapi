@@ -40,7 +40,8 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
+    => $footer])
     @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.drsi-header-main')
     @php
     // initialize
@@ -67,8 +68,9 @@
                 <td width='33mm' style="text-align: center;">{{$drsiData['dvnumber']}}</td>
             </tr>
             @endforeach
+
         </table>
-        <hr>
+
 
         </div>
     </page>

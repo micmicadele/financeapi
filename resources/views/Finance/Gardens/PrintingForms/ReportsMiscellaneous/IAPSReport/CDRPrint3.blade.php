@@ -40,7 +40,8 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
+    => $footer])
     @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.cdr3-header-main')
     @php
     // initialize
@@ -53,7 +54,7 @@
     <page>
         <!-- Define header and footer blocks before your content -->
 
-        <table style="font-size:11px; position:relative;  height:7mm;top:4mm; color:#222;">
+        <table style="font-size:11px; position:relative;  height:7mm;top:10mm; color:#222;">
 
             @foreach ($body as $bank => $data)
             @php
@@ -62,7 +63,7 @@
             @endphp
 
             <tr>
-                <td width='121.5mm' colspan="6" height='16' style='text-align: right;'>
+                <td width='121.5mm' colspan="6" style='text-align: right;'>
                     <b><u>{{$bank}}</u></b>
                 </td>
             </tr>
@@ -72,19 +73,19 @@
             $totalChkAmount+=$check['CheckAmt'];
             @endphp
             <tr>
-                <td width='16mm' height='16' style='text-align: left;'>
-                    {{ Carbon::parse($check['Date'])->format('d-M')}}
+                <td width='20mm' style='text-align: left;'>
+                    {{ Carbon::parse($check['Date'])->format('d-M-Y')}}
                 </td>
-                <td width='121.5mm' height='16' style='text-align: left;'>
+                <td width='115.5mm' style='text-align: left;'>
                     {{$check['Payee']  }}
                 </td>
-                <td width='20.5mm' height='16' style='text-align: center;'>
+                <td width='20.5mm' style='text-align: center;'>
                     {{$check['DV']}}
                 </td>
-                <td width='20.5mm' height='16' style='text-align: right;'>
+                <td width='20.5mm' style='text-align: right;'>
                     {{$check['CK']}}
                 </td>
-                <td width='20.5mm' height='16' style='text-align: right;'>
+                <td width='20.5mm' style='text-align: right;'>
                     {{number_format($check['CheckAmt'],2)}}
                 </td>
             </tr>

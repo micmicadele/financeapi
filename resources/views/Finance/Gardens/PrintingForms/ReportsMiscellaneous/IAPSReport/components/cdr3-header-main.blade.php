@@ -2,19 +2,21 @@
  <header>
      <table style="font-size: 11px; border-bottom: solid 1px black; width: 100%;">
          <td>
-             <div><b>{{$header['title'].' - '. $header['branch_name'] }}</b></div>
-             <div style="text-transform: uppercase;font-size:12px"><b>FOR THE MONTH OF {{$header['month']}} </b></div>
+             <div><b>{{$header['title']}}</b></div>
+             <div style="text-transform: uppercase;font-size:12px"><b>{{$header['branch_name']}}</b></div>
+             <div style="text-transform: uppercase;font-size:12px"><b>FOR THE MONTH OF
+                     {{$header['month'].' '. $header['year']}} </b></div>
              <div style="text-transform: uppercase;font-size:12px"><b>PERIOD COVERAGE: </b>{{ $header['period'] }}</div>
          </td>
      </table>
      <table style='font-size:10px; color:#222;'>
          <tr>
-             <th width='15mm' height='16' rowspan="2"
+             <th width='20mm' height='16' rowspan="2"
                  style='text-align: center;padding:0mm;border-right: .01mm solid #000;border-left: .01mm solid #000;border-bottom: .01mm solid #000;'
                  bgcolor='#f2f2f2'>
                  DATE
              </th>
-             <th width='121.5mm' height='16' rowspan="2"
+             <th width='115.5mm' height='16' rowspan="2"
                  style='text-align: center;border-right: .01mm solid #000;border-bottom: .01mm solid #000;'
                  bgcolor='#f2f2f2'>
                  PAYEE

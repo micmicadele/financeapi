@@ -121,50 +121,50 @@ class IAPSExtractionCtrl extends Controller
                                         break;
                                 }
 
-                                if ($i >= 1 && $i <= 5) {
-                                    for ($x = 0; $x <= 9; $x++) {
-                                        $ac = $tmpac . $x . " ";
-                                        if ($i == 1 && substr($AcctCode, 0, 4) == $ac) {
-                                            $final_data['drcost'] += $lnDebit - $lnCredit;
-                                            break 2;
-                                        }
-                                        if ($i == 2 && substr($AcctCode, 0, 4) == $ac) {
-                                            $final_data['mkt'] += $lnDebit - $lnCredit;
-                                            break 2;
-                                        }
-                                        if ($i == 3 && substr($AcctCode, 0, 4) == $ac) {
-                                            $final_data['gen'] += $lnDebit - $lnCredit;
-                                            break 2;
-                                        }
-                                        if ($i == 4 && substr($AcctCode, 0, 4) == $ac) {
-                                            $final_data['park'] += $lnDebit - $lnCredit;
-                                            break 2;
-                                        }
-                                        if ($i == 5 && substr($AcctCode, 0, 4) == $ac) {
-                                            $final_data['head'] += $lnDebit - $lnCredit;
-                                            break 2;
-                                        }
-                                    }
-                                } elseif ($i >= 6 && $i <= 8) {
-                                    for ($x = 0; $x <= 9; $x++) {
-                                        $ac = $tmpac . $x . " ";
-                                        if ($i == 6 && substr($AcctCode, 0, 4) == $ac) {
-                                            $final_data['confi'] += $lnDebit - $lnCredit;
-                                            break 2;
-                                        }
-                                        if ($i == 7 && substr($AcctCode, 0, 4) == $ac) {
-                                            $final_data['central'] += $lnCredit - $lnDebit;
-                                            break 2;
-                                        }
-                                        if ($i == 8 && substr($AcctCode, 0, 4) == $ac) {
-                                            $final_data['prov'] += $lnDebit - $lnCredit;
-                                            break 2;
-                                        }
-                                    }
-                                } else {
-                                    $final_data['AcctCode'] .= $AcctCode . "<br>";
-                                    $final_data['cCredit']  .= number_format($lnCredit, 2) . "<br>";
-                                    $final_data['cDebit']   .= number_format($lnDebit, 2) . "<br>";
+        if ($i >= 1 && $i <= 5) {
+         for ($x = 0; $x <= 9; $x++) {
+          $ac = $tmpac . $x . " ";
+          if ($i == 1 && substr($AcctCode, 0, 4) == $ac) {
+           $final_data['drcost'] += $lnDebit - $lnCredit;
+           break 2;
+          }
+          if ($i == 2 && substr($AcctCode, 0, 4) == $ac) {
+           $final_data['mkt'] += $lnDebit - $lnCredit;
+           break 2;
+          }
+          if ($i == 3 && substr($AcctCode, 0, 4) == $ac) {
+           $final_data['gen'] += $lnDebit - $lnCredit;
+           break 2;
+          }
+          if ($i == 4 && substr($AcctCode, 0, 4) == $ac) {
+           $final_data['park'] += $lnDebit - $lnCredit;
+           break 2;
+          }
+          if ($i == 5 && substr($AcctCode, 0, 4) == $ac) {
+           $final_data['head'] += $lnDebit - $lnCredit;
+           break 2;
+          }
+         }
+        } elseif ($i >= 6 && $i <= 8) {
+         for ($x = 0; $x <= 9; $x++) {
+          $ac = $tmpac . $x . " ";
+          if ($i == 6 && substr($AcctCode, 0, 4) == $ac) {
+           $final_data['confi'] += $lnDebit - $lnCredit;
+           break 2;
+          }
+          if ($i == 7 && substr($AcctCode, 0, 4) == $ac) {
+           $final_data['central'] += $lnCredit - $lnDebit;
+           break 2;
+          }
+          if ($i == 8 && substr($AcctCode, 0, 4) == $ac) {
+           $final_data['prov'] += $lnDebit - $lnCredit;
+           break 2;
+          }
+         }
+        } else {
+         $final_data['AcctCode'] .= $AcctCode . "<br>";
+         $final_data['cCredit']  .= $lnCredit == 0 ?"--<br>":number_format($lnCredit, 2) . "<br>";
+         $final_data['cDebit']   .= $lnCredit == 0 ?"--<br>":number_format($lnDebit, 2) . "<br>";
 
                                     break 1;
                                 }

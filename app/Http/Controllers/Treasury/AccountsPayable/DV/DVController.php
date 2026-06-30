@@ -1068,7 +1068,7 @@ class DVController extends Controller
                 atc_code
                 "
             )
-                ->where('brcode', '=', "'" . $request->brcode . "'")
+                ->where('brcode', '=',  $request->brcode)
                 ->whereIn(
                     DB::raw("CAST(SUBSTRING(CertNumber, 5,8) as numeric)"),
                     explode(',', $certNum)

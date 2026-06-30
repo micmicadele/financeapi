@@ -9,11 +9,13 @@ use App\Models\Finance\JvDvHead;
 use App\Models\Finance\JvDvSharing;
 use App\Models\Finance\JvDvDetail;
 use App\Models\Finance\JvDvAr;
+use App\Models\Finance\JvDefaultSign;
 use App\Models\Finance\HistoryAction;
-use App\Models\Finance\tFin_GlTrans;
+use App\Models\Finance\fin_gltrans;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use App\Traits\JV\GeneratesEncodedEdited;
 
 use App\Models\Treasury\DVCheckData;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +24,7 @@ use App\Models\Treasury\CheckBook;
 class JVHelperCtrl extends Controller
 {
 
-
+    use GeneratesEncodedEdited;
     public function fetchJvAccount($jvNumber, $brcode)
     {
         $entryAccounts = JvDvBody::where('jvnumber', $jvNumber)
@@ -101,7 +103,7 @@ class JVHelperCtrl extends Controller
         }
     }
 
-    public function processUnposting($brcode, $jvnumber, $remarks = null)
+    public function processUnposting($brcode, $jvnumber, $empid, $remarks)
     {
         DB::connection('tfinance')->beginTransaction();
 
@@ -149,7 +151,8 @@ class JVHelperCtrl extends Controller
                 $brcode,
                 $jvnumber,
                 'UNPOST',
-                $remarks
+                $empid,
+                $remarks,
             );
 
             DB::connection('tfinance')->commit();
@@ -169,7 +172,7 @@ class JVHelperCtrl extends Controller
         }
     }
 
-    public function processCancellation($brcode, $jvnumber, $remarks = null)
+    public function processCancellation($brcode, $jvnumber, $empid,  $remarks)
     {
         DB::connection('tfinance')->beginTransaction();
 
@@ -201,7 +204,8 @@ class JVHelperCtrl extends Controller
             $this->saveHistoryAction(
                 $brcode,
                 $jvnumber,
-                'UNPOST',
+                'CANCELLED',
+                $empid,
                 $remarks
             );
 
@@ -221,7 +225,7 @@ class JVHelperCtrl extends Controller
         }
     }
 
-    public function processDeletion($brcode, $jvnumber)
+    public function processDeletion($brcode, $jvnumber, $empid)
     {
         DB::connection('tfinance')->beginTransaction();
         try {
@@ -242,7 +246,8 @@ class JVHelperCtrl extends Controller
             $this->saveHistoryAction(
                 $brcode,
                 $jvnumber,
-                'DELETE'
+                'DELETE',
+                $empid,
             );
 
             JvDvHead::where('brcode', $brcode)
@@ -370,7 +375,6 @@ class JVHelperCtrl extends Controller
     {
         $parts = explode('-', trim($jvnumber));
 
-        // Expected: YYYY-MM-DD-XXXXXX
         if (count($parts) < 3) {
             return [
                 'success' => false,
@@ -381,7 +385,7 @@ class JVHelperCtrl extends Controller
         $year = (int) $parts[0];
         $month = (int) $parts[1];
 
-        $isPosted = tFin_GlTrans::where('brcode', $brcode)
+        $isPosted = fin_gltrans::where('brcode', $brcode)
             ->whereYear('cutoffdate', $year)
             ->whereMonth('cutoffdate', $month)
             ->where('posted', 1)
@@ -399,11 +403,11 @@ class JVHelperCtrl extends Controller
         ];
     }
 
-
     public function saveHistoryAction(
         string $brcode,
         string $jvnumber,
         string $actionType,
+        string $empid,
         ?string $reason = null
     ): void {
         $jv = JvDvHead::where('brcode', $brcode)
@@ -417,8 +421,45 @@ class JVHelperCtrl extends Controller
             'transaction_date'   => now(),
             'action_type'        => $actionType,
             'particulars'        => $jv?->particulars,
-            'empid'              => auth()->user()->empid ?? null,
+            'empid'              => $this->generateEncodedEdited($empid),
             'reason'             => $reason,
+        ]);
+    }
+
+    public function getDefaultSignatories($brcode)
+    {
+        $sign = JvDefaultSign::where('brcode', $brcode)->first();
+
+        return response()->json([
+            'preparedby' => $sign?->preparedby,
+            'checkedby' => $sign?->checkedby,
+            'approvedby' => $sign?->approvedby,
+        ]);
+    }
+
+    public function saveDefaultSignatories(Request $request)
+    {
+        $request->validate([
+            'brcode' => 'required|string',
+            'preparedby' => 'nullable|string',
+            'checkedby' => 'nullable|string',
+            'approvedby' => 'nullable|string',
+        ]);
+
+        JvDefaultSign::updateOrCreate(
+            [
+                'brcode' => $request->brcode,
+            ],
+            [
+                'preparedby' => $request->preparedby,
+                'checkedby' => $request->checkedby,
+                'approvedby' => $request->approvedby,
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Default signatories saved successfully.'
         ]);
     }
 }
