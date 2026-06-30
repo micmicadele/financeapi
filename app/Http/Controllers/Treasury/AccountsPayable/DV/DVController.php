@@ -1080,8 +1080,8 @@ class DVController extends Controller
 
         $data = $query->groupBy('tin', 'details', 'atc_code')
             ->orderBy('tin', 'desc')
-            ->get();
-
+            ->toRawSql();
+        return $data;
         if (count($data) == 0) {
             return response()->json(['message' => 'No withholding tax found'], 404);
         }
