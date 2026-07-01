@@ -9,6 +9,7 @@ use App\Http\Controllers\Treasury\CheckController;
 use App\Http\Controllers\Treasury\DepositsController;
 use App\Http\Controllers\Treasury\Libraries\BankController;
 use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
+use App\Http\Controllers\Treasury\Libraries\ApproversController;
 use App\Http\Controllers\Treasury\NotificationController;
 use App\Http\Controllers\UsersController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVController;
@@ -19,6 +20,7 @@ Route::group(
     ['prefix' => 'user'],
     function () {
         Route::get('/dashboard/info', [UsersController::class, "getDashboard"]);
+        Route::get('treasury/all ', [UsersController::class, "getAllUsers"]);
         Route::get('/branch-access/{EmpID}', [UsersController::class, 'getBranches']);
         Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
         Route::get('/menu/{system}', [UsersController::class, "getMenu"]);
@@ -73,6 +75,18 @@ Route::group(
         Route::get('bank', [BankLibraryController::class, 'index']);
         Route::get('bank/{id}', [BankLibraryController::class, 'show']);
         Route::put('bank/{id}', [BankLibraryController::class, 'update']);
+
+        Route::get('modules', [ApproversController::class, 'modules']);
+        Route::post('modules', [ApproversController::class, 'storeModule']);
+        Route::get('modules/{id}', [ApproversController::class, 'showModule']);
+        Route::put('modules/{id}', [ApproversController::class, 'updateModule']);
+        Route::delete('modules/{id}', [ApproversController::class, 'destroyModule']);
+
+        Route::get('approvers', [ApproversController::class, 'index']);
+        Route::post('approvers', [ApproversController::class, 'store']);
+        Route::get('approvers/{id}', [ApproversController::class, 'show']);
+        Route::put('approvers/{id}', [ApproversController::class, 'update']);
+        Route::delete('approvers/{id}', [ApproversController::class, 'destroy']);
     }
 );
 

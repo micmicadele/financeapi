@@ -21,7 +21,6 @@ class UserAccess extends Model
         'brcodes',
         'access_level',
         'modified_by',
-
     ];
 
     public $timestamps = true;

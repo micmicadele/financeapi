@@ -24,6 +24,28 @@ class UsersController extends Controller
         return response()->json(Users::orderBy("first_name")->get());
     }
 
+    public function getAllUsers()
+    {
+        $users = Users::select('EmpId', 'first_name', 'middle_name', 'last_name', 'suffix')
+            ->where('role', 'treasury')
+            ->where('status', 1)
+            ->orderBy('first_name')
+            ->get()
+            ->map(function ($user) {
+                return [
+                    'EmpId' => $user->EmpId,
+                    'name' => trim(implode(' ', array_filter([
+                        $user->first_name,
+                        $user->middle_name,
+                        $user->last_name,
+                        $user->suffix,
+                    ]))),
+                ];
+            });
+
+        return response()->json($users);
+    }
+
     public function getMenu($system)
     {
         return response()->json(
@@ -38,7 +60,7 @@ class UsersController extends Controller
 
     public function getMenuAccess($empid, $system)
     {
-        $menu = MenuChild::select("menu_parent.parent_code as ParentCode", "menu_child.child_code as ChildCode", "menu_child.child_name as ChildName", "menu_parent.parent_name as ParentName")
+        $menu = MenuUser::select("menu_parent.parent_code as ParentCode", "menu_child.child_code as ChildCode", "menu_child.child_name as ChildName", "menu_parent.parent_name as ParentName")
             ->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")
             ->join("menu_user", "menu_user.child_code", "=", "menu_child.child_code")
             ->where("menu_parent.system_name", $system)
@@ -155,13 +177,16 @@ class UsersController extends Controller
         try {
             DB::connection('tfinance')->beginTransaction();
 
-            UserAccess::updateOrCreate(
+
+            UserAccess::where('emp_id', '=', $request->Employee)
+                ->where('program', '=', $request->program)
+                ->where('company', '=', $request->company)
+                ->delete();
+
+            UserAccess::create(
                 [
                     'emp_id' => $request->Employee,
                     'program' => $request->program,
-                ],
-
-                [
                     'menu_id' => $request->codes,
                     'access_level' => $request?->user_access,
 
@@ -270,7 +295,7 @@ class UsersController extends Controller
                 array_push($array, ['code' => $value]);
             }
             // ['code' => '000-02']
-            array_push($array, ['code' => '999-01'], ['code' => '000-02']);
+            array_push($array, ['code' => '999-01']);
         }
 
         return response()->json($array);
