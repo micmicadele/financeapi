@@ -85,7 +85,7 @@ class IAPSMiscExtractionCtrl extends Controller
    ->where('posted', 1)
    ->first();
   if ($checkInputTax) {
-   return response()->json(['message' => 'Sorry, data have been previously posted', 'Rows' => [], 'success' => false]);
+   return response()->json(['message' => 'Sorry, data have been previously posted', 'Rows' => [], 'Posted' => 1, 'success' => false]);
   }
   $totalServices = 0;
   $totalCapital  = 0;
@@ -94,6 +94,7 @@ class IAPSMiscExtractionCtrl extends Controller
   $getInputTax   = InputTax::select('*')
    ->where('brcode', $request->brcode)
    ->where('tax_month', $request->dateTo)
+   ->where(DB::raw('COALESCE(isDeleted,0)'), 0)
    ->orderby('dvdate')
    ->orderby('dvnumber')
    ->orderby('refdoc')
@@ -127,6 +128,7 @@ class IAPSMiscExtractionCtrl extends Controller
    $getAllInputTax = InputTax::where('brcode', $request->brcode)
     ->where('tax_month', $request->dateTo)
     ->where('inputamt', '!=', 0)
+    ->where(DB::raw('COALESCE(isDeleted,0)'), 0)
     ->orderby('seq_no')
     ->orderby('dvnumber')
     ->get();
@@ -190,6 +192,7 @@ class IAPSMiscExtractionCtrl extends Controller
      "OtherCapital" => number_format($othergoods, 2),
      "IntTax"       => number_format($intTax, 2),
      "IntTaxDv"     => number_format($intTaxDv, 2),
+     "isDeleted"    => 0,
      "modified"     => 1,
     ];
     $totalServices += $services;
@@ -234,6 +237,8 @@ class IAPSMiscExtractionCtrl extends Controller
     ->where('dvnumber', $dvnumbers[$ix])
     ->first();
    $arrDv[] = $dvnumbers[$ix];
+   $dvDate  = $getDvHead->dvdate;
+   $dvno    = $dvnumbers[$ix];
    $jvno    = floatval($getDvHead->jvnumber);
    if ($getDvHead->brcode != $request->brcode) {
     $jvno = 0;
@@ -589,14 +594,14 @@ class IAPSMiscExtractionCtrl extends Controller
         }
        }
       } else {
-       $getRfv = RFVHead::select('rfvnum')
+       $getRfv = RFVHead::selectRaw("RTRIM(rfvnum) as rfvnum")
         ->where('remarks', 'PCV')
         ->where('cancelled', 0)
         ->where('rrfnum', $rrfnum)
         ->where('brcode', $request->brcode)
         ->get();
-       foreach ($getRfv as $rfvnum) {
-        $rfv = intval($rfvnum);
+       foreach ($getRfv as $rfvData) {
+        $rfv = intval($rfvData->rfvnum);
         if ($rfv > 0) {
          $getPCV = PCVHead::where('rfvnum', $rfv)
           ->where('cancelled', 0)
@@ -1015,7 +1020,7 @@ class IAPSMiscExtractionCtrl extends Controller
         "Br"           => $request->brcode,
         "DvDate"       => $getDvHead->dvdate,
         "DvNo"         => $dvnumbers[$ix],
-        "RefDpc"       => $src,
+        "RefDoc"       => $src,
         "tax_month"    => $request->dateTo,
         "Tin"          => $tinmust,
         "RegName"      => is_null($payer) || $payer == "" ? "" : $payer,
@@ -1042,8 +1047,101 @@ class IAPSMiscExtractionCtrl extends Controller
      ->where('dvnumber', $dvnumbers[$ix])
      ->where('debit', '>', 0)
      ->whereIN('acctcode', [$inputTaxCode, '01215'])
-     ->first();
-    if (empty($getDvBodyDetail)) {
+     ->get();
+    if (count($getDvBodyDetail) > 0) {
+     foreach ($getDvBodyDetail as $dvbodyData) {
+      $seq_no++;
+      $src      = "D#" . $dvnumbers[$ix] . "-" . intval($dvbodyData->uid);
+      $tin      = $dvbodyData->tin;
+      $payer    = $dvbodyData->taxpayer;
+      $chkpayee = str_replace("0", "1", substr(str_replace(" ", "", $tin), 0, 3));
+      if (ctype_alpha($chkpayee)) {
+       $payer = $tin;
+       $tin   = trim($dvbodyData->taxpayer);
+      }
+      $paypos = stripos($payer, "[");
+      if ($paypos > 0) {
+       $payer = substr($payer, 0, $paypos);
+      }
+      $paypos = stripos($payer, "(");
+      if ($paypos > 0) {
+       $payer = substr($payer, 0, $paypos);
+      }
+      $tin       = str_replace("-", "", $tin);
+      $tin1      = substr($tin, 0, 9);
+      $tin2      = str_pad(strval(intval(substr($tin, 9, 4))), 4, "0", STR_PAD_LEFT);
+      $tinmust   = $tin1 . $tin2;
+      $input     = round(floatval($dvbodyData->debit), 2);
+      $compgross = round(($input * 1.12) / 0.12, 2);
+      $gross     = $compgross - $input;
+      $det       = is_null($dvbodyData->details) ? "GOOD" : strtoupper(substr(trim($dvbodyData->details), 0, 4));
+      $goods     = 0;
+      $capital   = 0;
+      $serv      = 0;
+      $uid       = "";
+      $addr1     = "";
+      $addr2     = "";
+      if ($det == "GOOD" || $det = "") {
+       $goods = $gross;
+      }
+      if ($det == "CAPI") {
+       $capital = $gross;
+      }
+      if ($det == "SERV") {
+       $serv = $gross;
+      }
+      $getAddress = TaxPayers::selectRaw("RTRIM(address1) as addr1,RTRIM(address2) as addr2,uid")
+       ->where('tin', $tinmust)
+       ->first();
+      if (! $getAddress) {
+       $lenme = strlen(trim($payer));
+       if ($lenme > 0) {
+        $getAddress = TaxPayers::selectRaw("RTRIM(address1) as addr1,RTRIM(address2) as addr2, uid,tin")
+         ->whereRaw("LEFT(regname, ?) = ?", [$lenme, $payer])
+         ->orderby('uid')
+         ->first();
+        if ($getAddress) {
+         $addr1   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr1)));
+         $addr2   = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr2)));
+         $uid     = intval($getAddress->uid);
+         $tinmust = intval($getAddress->tin);
+        }
+       }
+      } else {
+       $addr1 = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr1)));
+       $addr2 = strtoupper(str_replace(",", "", str_replace(".", "", $getAddress->addr2)));
+       $uid   = intval($getAddress->uid);
+      }
+      if ($input > 0) {
+       $final_data[]  = [
+        "tinuid"       => $uid,
+        "Seq"          => $seq_no,
+        "recnum"       => $seq_no,
+        "origbrcode"   => $request->brcode,
+        "Br"           => $request->brcode,
+        "DvDate"       => $getDvHead->dvdate,
+        "DvNo"         => $dvnumbers[$ix],
+        "RefDoc"       => $src,
+        "tax_month"    => $request->dateTo,
+        "Tin"          => $tinmust,
+        "RegName"      => is_null($payer) || $payer == "" ? "" : $payer,
+        "Add1"         => $addr1,
+        "Add2"         => $addr2,
+        "Services"     => number_format($serv, 2),
+        "Capital"      => number_format($capital, 2),
+        "OtherCapital" => number_format($goods, 2),
+        "IntTax"       => number_format($input, 2),
+        "IntTaxDv"     => 0,
+        "modified"     => 1,
+       ];
+       $totalServices += $serv;
+       $totalCapital  += $capital;
+       $totalOtherCap += $goods;
+       $totalInputTax += $input;
+      }
+     }
+
+     //// After Loop
      $getDvBody = DVBody::where('brcode', $request->brcode)
       ->where('dvnumber', $dvnumbers[$ix])
       ->whereIN('acctcode', [$inputTaxCode, '01215'])
@@ -1081,6 +1179,7 @@ class IAPSMiscExtractionCtrl extends Controller
    }
   }
   // end of for loop
+
   $getJvDvBodyDetail2 = JvDvBodyDetail::selectRaw("tJvDvBodyDetail.brcode,tJvDvBodyDetail.jvnumber,tJvDvBodyDetail.acctcode,tJvDvBodyDetail.acctname,tJvDvBodyDetail.taxpayer,tJvDvBodyDetail.tin,
         tJvDvBodyDetail.gross,tJvDvBodyDetail.debit,tJvDvBodyDetail.credit,tJvDvBodyDetail.details,tJvDvBodyDetail.remarks")
    ->leftjoin('tJvDvHead', function ($join) {
@@ -1167,7 +1266,7 @@ class IAPSMiscExtractionCtrl extends Controller
        "recnum"       => $seq_no,
        "origbrcode"   => $request->brcode,
        "Br"           => $request->brcode,
-       "DvDate"       => "",
+       "DvDate"       => $dvDate,
        "DvNo"         => "",
        "RefDoc"       => $src,
        "tax_month"    => $request->dateTo,
@@ -1287,9 +1386,9 @@ class IAPSMiscExtractionCtrl extends Controller
           "recnum"       => $seq_no,
           "origbrcode"   => $request->brcode,
           "Br"           => $request->brcode,
-          "DvDate"       => $getDvHead->dvdate,
+          "DvDate"       => $JvDvBodyHeadData->bookdate,
           "DvNo"         => "",
-          "RefDic"       => $src,
+          "RefDoc"       => $src,
           "tax_month"    => $request->dateTo,
           "Tin"          => $tinmust,
           "RegName"      => $payer,
@@ -1328,7 +1427,7 @@ class IAPSMiscExtractionCtrl extends Controller
        ->orwhere('jvnum', 0);
      })
      ->get();
-    if (! empty($getRfvBody)) {
+    if (count($getRfvBody) > 0) {
      foreach ($getRfvBody as $rfvBodyData) {
       $seq_no++;
       $src      = "J#" . $JvDvBodyHeadData->jvnumber;
@@ -1399,7 +1498,7 @@ class IAPSMiscExtractionCtrl extends Controller
         "recnum"       => $seq_no,
         "origbrcode"   => $request->brcode,
         "Br"           => $request->brcode,
-        "DvDate"       => $getDvHead->dvdate,
+        "DvDate"       => $rfvBodyData->bookdate,
         "DvNo"         => "",
         "RefDoc"       => $src,
         "tax_month"    => $request->dateTo,
@@ -1428,11 +1527,11 @@ class IAPSMiscExtractionCtrl extends Controller
   if (count($final_data) > 0) {
    try {
     DB::connection('tfinance')->beginTransaction();
-    InputTax::where('origbrcode', $request->brcode)
-     ->where('brcode', $request->brcode)
-     ->where('tax_month', $request->dateTo)
-     ->where('modified', 0)
-     ->delete();
+    // InputTax::where('origbrcode', $request->brcode)
+    //  ->where('brcode', $request->brcode)
+    //  ->where('tax_month', $request->dateTo)
+    //  ->where('modified', 0)
+    //  ->delete();
     $seq_no = 0;
     foreach ($final_data as $data) {
      $seq_no++;
@@ -1455,6 +1554,7 @@ class IAPSMiscExtractionCtrl extends Controller
       "gtothpurchase"   => intval($data['OtherCapital']),
       "inputamt"        => intval($data['IntTax']),
       "modified"        => 1,
+      "isDeleted"       => 0,
      ]);
     }
 
@@ -1464,8 +1564,8 @@ class IAPSMiscExtractionCtrl extends Controller
       "seq_no" => 0,
       "recnum" => 0,
      ]);
-    $seq_no         = 0;
-    $getAllInputTax = InputTax::selectRaw("dvnumber,refdoc,tin,inputamt,seq_no,uid")
+    $seq_no                = 0;
+    $getAllInputTaxNotZero = InputTax::selectRaw("dvnumber,refdoc,tin,inputamt,seq_no,uid")
      ->where('brcode', $request->brcode)
      ->where('tax_month', $request->dateTo)
      ->where('inputamt', '!=', 0)
@@ -1475,21 +1575,21 @@ class IAPSMiscExtractionCtrl extends Controller
      ->orderby('tin')
      ->get();
 
-    foreach ($getAllInputTax as $inputData) {
+    foreach ($getAllInputTaxNotZero as $noZeroData) {
      $seq_no++;
      InputTax::where('brcode', $request->brcode)
       ->where('tax_month', $request->dateTo)
-      ->where('dvnumber', $inputData->dvnumber)
-      ->where('refdoc', $inputData->refdoc)
-      ->where('tin', $inputData->tin)
-      ->where('inputamt', $inputData->inputamt)
-      ->where('uid', $inputData->uid)
+      ->where('dvnumber', $noZeroData->dvnumber)
+      ->where('refdoc', $noZeroData->refdoc)
+      ->where('tin', $noZeroData->tin)
+      ->where('inputamt', $noZeroData->inputamt)
+      ->where('uid', $noZeroData->uid)
       ->update([
        "seq_no" => $seq_no,
        "recnum" => $seq_no,
       ]);
     }
-    $getAllInputTax = InputTax::selectRaw("dvnumber,refdoc,tin,inputamt,seq_no,uid")
+    $getAllInputTaxZero = InputTax::selectRaw("dvnumber,refdoc,tin,inputamt,seq_no,uid")
      ->where('brcode', $request->brcode)
      ->where('tax_month', $request->dateTo)
      ->where('inputamt', 0)
@@ -1498,15 +1598,15 @@ class IAPSMiscExtractionCtrl extends Controller
      ->orderby('refdoc')
      ->orderby('tin')
      ->get();
-    foreach ($getAllInputTax as $inputData) {
+    foreach ($getAllInputTaxZero as $zeroData) {
      $seq_no++;
      InputTax::where('brcode', $request->brcode)
       ->where('tax_month', $request->dateTo)
-      ->where('dvnumber', $inputData->dvnumber)
-      ->where('refdoc', $inputData->refdoc)
-      ->where('tin', $inputData->tin)
-      ->where('inputamt', $inputData->inputamt)
-      ->where('uid', $inputData->uid)
+      ->where('dvnumber', $zeroData->dvnumber)
+      ->where('refdoc', $zeroData->refdoc)
+      ->where('tin', $zeroData->tin)
+      ->where('inputamt', $zeroData->inputamt)
+      ->where('uid', $zeroData->uid)
       ->update([
        "seq_no" => $seq_no,
        "recnum" => $seq_no,
@@ -1563,39 +1663,77 @@ class IAPSMiscExtractionCtrl extends Controller
     $getInputTax = InputTax::where('inputamt', '!=', 0)
      ->where('brcode', $request->brcode)
      ->where('tax_month', $request->dateTo)
+     ->where(DB::raw('COALESCE(isDeleted,0)'), 0)
      ->orderby('seq_no')
      ->orderby('dvnumber')
      ->get();
     $rowsData = [];
-    foreach ($getInputTax as $inputTax) {
-     $intTaxDv     = 0;
-     $nextDvNumber = $getAllInputTax->where('seq_no', $inputTax->seq_no + 1)->pluck('dvnumber')->first();
-     if ($inputTax->dvnumber != $nextDvNumber) {
-      $intTaxDv = $inputTax->dvtotal + $inputTax->jvtotal;
+
+    foreach ($getInputTax as $inputData) {
+     $registered_name = $inputData->registered_name;
+     $address1        = $inputData->address1;
+     $address2        = $inputData->address2;
+     $services        = $inputData->gtservpurchase;
+     $capitalgoods    = $inputData->gtcappurchase;
+     $othergoods      = $inputData->gtothpurchase;
+     $intTax          = $inputData->inputamt;
+     $intTaxDv        = 0;
+
+     $nextDvNumber = $getInputTax->where('seq_no', $inputData->seq_no + 1)->pluck('dvnumber')->first();
+     if ($inputData->dvnumber != $nextDvNumber) {
+      $intTaxDv = $inputData->dvtotal + $inputData->jvtotal;
+     }
+
+     $getTaxPayer = TaxPayers::selectRaw("uid,RegName,Address1,Address2")
+      ->where("TIN", $inputData->tin)
+      ->first();
+     if ($getTaxPayer) {
+      $explodedRegName = explode("[", $getTaxPayer->RegName);
+      $disRegName      = $explodedRegName[0];
+      if ($inputData->registered_name != $disRegName || $address1 != $getTaxPayer->Address1 || $address2 != $getTaxPayer->Address2) {
+       InputTax::where('TIN', $inputData->tin)
+        ->update([
+         "tinuid"          => $getTaxPayer->uid,
+         "registered_name" => $disRegName,
+         "address1"        => $getTaxPayer->Address1,
+         "address2"        => $getTaxPayer->Address2,
+        ]);
+       $registered_name = $disRegName;
+       $address1        = $getTaxPayer->Address1;
+       $address2        = $getTaxPayer->Address2;
+      }
      }
      $rowsData[] = [
-      "Seq"          => $inputTax->seq_no,
-      "DvDate"       => $inputTax->dvdate,
-      "DvNo"         => $inputTax->dvnumber,
-      "RefDoc"       => $inputTax->refdoc,
-      "Br"           => $inputTax->brcode,
-      "Tin"          => $inputTax->tin,
-      "RegName"      => $inputTax->registered_name,
-      "Add1"         => $inputTax->address1,
-      "Add2"         => $inputTax->address2,
-      "Services"     => $inputTax->Services,
-      "Capital"      => $inputTax->gtcappurchase,
-      "OtherCapital" => $inputTax->gtotpurchase,
-      "IntTax"       => $inputTax->inputamt,
-      "IntTaxDv"     => $intTaxDv,
-      "isDelete"     => 0,
-      "uid"          => $inputTax->uid,
-      "tinuid"       => $inputTax->tinuid,
+      "uid"          => $inputData->uid,
+      "tinuid"       => $inputData->tinuid,
+      "Seq"          => $inputData->seq_no,
+      "recnum"       => $inputData->seq_no,
+      "origbrcode"   => $inputData->brcode,
+      "Br"           => $inputData->brcode,
+      "DvDate"       => $inputData->dvdate,
+      "DvNo"         => $inputData->dvnumber,
+      "RefDoc"       => $inputData->refdoc,
+      "tax_month"    => $inputData->tax_month,
+      "Tin"          => $inputData->tin,
+      "RegName"      => $registered_name,
+      "Add1"         => $address1,
+      "Add2"         => $address2,
+      "Services"     => number_format($services, 2),
+      "Capital"      => number_format($capitalgoods, 2),
+      "OtherCapital" => number_format($othergoods, 2),
+      "IntTax"       => number_format($intTax, 2),
+      "IntTaxDv"     => number_format($intTaxDv, 2),
+      "modified"     => 1,
+      "isDeleted"    => 0,
      ];
+     $totalServices += $services;
+     $totalCapital  += $capitalgoods;
+     $totalOtherCap += $othergoods;
+     $totalInputTax += $intTax;
     }
 
     DB::connection('tfinance')->commit();
-    return response()->json(['message' => 'Input Tax extracted successfully', 'Rows' => $rowsData, 'success' => true]);
+    return response()->json(["Rows" => $rowsData, 'Services' => number_format($totalServices, 2), 'Capital' => number_format($totalCapital, 2), 'OtherCap' => number_format($totalOtherCap, 2), 'InputTax' => number_format($totalInputTax, 2), "message" => "Extracted Successfully!", 'success' => true]);
    } catch (QueryException $e) {
     DB::rollback();
     return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
@@ -1626,17 +1764,18 @@ class IAPSMiscExtractionCtrl extends Controller
       "seq_no"          => $chunk['Seq'],
       "recnum"          => $chunk['Seq'],
       "origbrcode"      => $chunk['Br'],
-      "contnumber"      => $chunk['ContNo'],
+      "contnumber"      => is_null($chunk['ContNo']) ? "" : $chunk['ContNo'],
       "brcode"          => $chunk['Br'],
       "tax_month"       => $request->dateTo,
-      "dvnumber"        => $chunk['DvNo'],
+      "dvnumber"        => is_null($chunk['DvNo']) ? "" : $chunk['DvNo'],
       "refdoc"          => $chunk['RefDoc'],
       "tin"             => $chunk['Tin'],
       "registered_name" => $chunk['RegName'],
       "address1"        => $chunk['Add1'],
       "address2"        => $chunk['Add2'],
       "grossamt"        => (float)str_replace(',', '', $chunk['Gross']),
-      "taxcode"         => (float)str_replace(',', '', $chunk['TaxCode']),
+      "taxcode"         => $chunk['TaxCode'],
+      "taxrate"         => $chunk['TaxRate'],
       "taxamt"          => (float)str_replace(',', '', $chunk['TaxAmount']),
       "modified"        => 1,
       "isDeleted"       => $chunk['isDeleted'],
@@ -1675,11 +1814,12 @@ class IAPSMiscExtractionCtrl extends Controller
       "recnum"          => $chunk['Seq'],
       "origbrcode"      => $chunk['Br'],
       "brcode"          => $chunk['Br'],
-      "dvdate"          => $chunk['DvDate'],
-      "dvnumber"        => $chunk['DvNo'],
-      "refdoc"          => $chunk['RefDoc'],
-      "tax_month"       => $chunk['tax_month'],
+      "dvdate"          => is_null($chunk['DvDate']) ? "" : $chunk['DvDate'],
+      "dvnumber"        => is_null($chunk['DvNo']) ? "" : $chunk['DvNo'],
+      "refdoc"          => is_null($chunk['RefDoc']) ? "" : $chunk['RefDoc'],
+      "tax_month"       => $request->dateTo,
       "tin"             => $chunk['Tin'],
+      "tinuid"          => "",
       "registered_name" => $chunk['RegName'],
       "address1"        => $chunk['Add1'],
       "address2"        => $chunk['Add2'],
@@ -1688,6 +1828,7 @@ class IAPSMiscExtractionCtrl extends Controller
       "gtothpurchase"   => (float)str_replace(',', '', $chunk['OtherCapital']),
       "inputamt"        => (float)str_replace(',', '', $chunk['IntTax']),
       "modified"        => 1,
+      "isDeleted"       => $chunk['isDeleted'],
      ]
     );
    }
@@ -1739,12 +1880,12 @@ class IAPSMiscExtractionCtrl extends Controller
   if ($checkWtax) {
    if ($checkWtax->posted == 1) {
 
-    return response()->json(['message' => 'Sorry, data have been previously posted', 'Posted' => 1]);
+    return response()->json(['message' => 'Sorry, data have been previously posted', 'Posted' => 1, 'success' => false, 'Rows' => []]);
    }
    $getWtax = WTax::where('brcode', $request->brcode)
     ->where('tax_month', $request->dateTo)
     ->where('taxamt', '!=', 0)
-    ->where('isDeleted', 0)
+    ->where(DB::raw('COALESCE(isDeleted,0)'), 0)
     ->orderby('seq_no')
     ->get();
 
@@ -1762,8 +1903,8 @@ class IAPSMiscExtractionCtrl extends Controller
      $data['Br']        = $wTax->brcode;
      $data['Tin']       = $wTax->tin;
      $data['RegName']   = $wTax->registered_name;
-     $data['Add1']      = $wTax->address1;
-     $data['Add2']      = $wTax->address2;
+     $data['Add1']      = is_null($wTax->address1) ? "" : $wTax->address1;
+     $data['Add2']      = is_null($wTax->address2) ? "" : $wTax->address2;
      $data['Gross']     = is_null($wTax->grossamt) || $wTax->grossamt == 0 ? "" : number_format($wTax->grossamt, 2);
      $data['TaxCode']   = strtoupper($wTax->taxcode);
      $data['TaxRate']   = is_null($wTax->taxrate) || $wTax->taxrate == 0 ? "" : number_format($wTax->taxrate, 2);
@@ -1777,12 +1918,12 @@ class IAPSMiscExtractionCtrl extends Controller
       ->where('TIN', $wTax->tin)
       ->first();
      if ($getTaxPayer) {
-      $data['uid'] = $getTaxPayer->uid;
-      $xregName    = strtoupper(trim($getTaxPayer->RegName));
-      $arrReg      = explode('[', $xregName);
-      $disRegName  = trim($arrReg[0]);
-      $disAddress1 = trim($getTaxPayer->Address1);
-      $disAddress2 = trim($getTaxPayer->Address2);
+      $data['tinuid'] = $getTaxPayer->uid;
+      $xregName       = strtoupper(trim($getTaxPayer->RegName));
+      $arrReg         = explode('[', $xregName);
+      $disRegName     = trim($arrReg[0]);
+      $disAddress1    = trim($getTaxPayer->Address1);
+      $disAddress2    = trim($getTaxPayer->Address2);
       if ($data['RegName'] != $disRegName || $data['Add1'] != $disAddress1 || $data['Add2'] != $disAddress2) {
        WTax::where('tin', $data['Tin'])
         ->update([
@@ -1798,7 +1939,7 @@ class IAPSMiscExtractionCtrl extends Controller
      }
      $final_data[] = $data;
     }
-    return response()->json(["Rows" => $final_data, "message" => "Record found!", "TotalGross" => number_format($totalGross, 2), "TotalWtax" => number_format($totalWtax, 2), 'Posted' => 0]);
+    return response()->json(["Rows" => $final_data, "message" => "Record found!", "TotalGross" => number_format($totalGross, 2), "TotalWtax" => number_format($totalWtax, 2), 'Posted' => 0, 'success' => true]);
 
    }
   }
@@ -2721,9 +2862,10 @@ class IAPSMiscExtractionCtrl extends Controller
     ->where('brcode', $request->brcode)
     ->where('tax_month', $request->dateTo)
     ->where('taxamt', '!=', 0)
+    ->where(DB::raw('COALESCE(isDeleted,0)'), 0)
     ->orderby('seq_no')
     ->get();
-   return response()->json(['message' => 'WTax Prooflist extracted successfully', 'Rows' => $getWtaxReports, 'Posted' => 0]);
+   return response()->json(['message' => 'WTax Prooflist extracted successfully', 'Rows' => $getWtaxReports, 'Posted' => 0, 'success' => true]);
   } catch (QueryException $e) {
    DB::rollback();
    return response()->json(['message' => 'Error: ' . $e->getMessage()], 400);
