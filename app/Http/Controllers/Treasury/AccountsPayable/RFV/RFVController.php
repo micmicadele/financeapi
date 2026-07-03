@@ -48,7 +48,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -668,32 +668,30 @@ class RFVController extends Controller
                 ]);
             }
 
-            $currentChk = CheckBook::where('BankName', $bank)
-                ->whereNotIn('ChkStat', ['D'])
-                ->where('BrCode', $brCode)
-                ->where('Status', 0)
-                ->min('ChkNumFr');
-
-            CheckBook::where('BankName', $bank)
-                ->where('ChkNumFr', $currentChk)
-                ->where('BrCode', $brCode)
-                ->update([
-                    'ChkStat' => 'C'
-                ]);
-
             $record = CheckBook::where('BankName', $bank)
-                ->where('ChkNumFr', $currentChk)
-                ->where('ChkStat', 'C')
                 ->where('BrCode', $brCode)
                 ->where('Status', 0)
+                ->whereNotIn('ChkStat', ['D'])
+                ->where(function ($q) {
+                    $q->whereNull('LastChkNum')
+                        ->orWhereColumn('LastChkNum', '<', 'ChkNumTo');
+                })
+                ->orderBy('ChkNumFr')
+                ->lockForUpdate()
                 ->first();
 
             if (!$record) {
                 DB::connection('tfinance')->rollBack();
+
                 return response()->json([
-                    'error' => 'No record found'
+                    'error' => 'Series of Check Number are all used.'
                 ]);
             }
+
+            $record->update([
+                'ChkStat' => 'C'
+            ]);
+
             $checkNum = null;
             $LastChk = $record->LastChkNum;
             $chkFr = $record->ChkNumFr;
@@ -706,23 +704,24 @@ class RFVController extends Controller
                 if ((int) $LastChk < (int) $chkTo) {
                     $val = (int) $LastChk + 1;
                     $checkNum = str_pad($val, $length, '0', STR_PAD_LEFT);
-                } elseif ((int) $LastChk == (int) $chkTo) {
-
-                    $currentChk2 = CheckBook::where('BankName', $bank)
-                        ->whereNotIn('ChkStat', ['D'])
-                        ->where('BrCode', $brCode)
-                        ->where('Status', 0)
-                        ->min('ChkNumFr');
-
-                    if (!$currentChk2) {
-                        DB::connection('tfinance')->rollBack();
-                        return response()->json([
-                            'error' => 'Series of Check Number are all used.'
-                        ]);
-                    }
-
-                    $checkNum = $currentChk2;
                 }
+                // elseif ((int) $LastChk == (int) $chkTo) {
+
+                //     $currentChk2 = CheckBook::where('BankName', $bank)
+                //         ->whereNotIn('ChkStat', ['D'])
+                //         ->where('BrCode', $brCode)
+                //         ->where('Status', 0)
+                //         ->min('ChkNumFr');
+
+                //     if (!$currentChk2) {
+                //         DB::connection('tfinance')->rollBack();
+                //         return response()->json([
+                //             'error' => 'Series of Check Number are all used.'
+                //         ]);
+                //     }
+
+                //     $checkNum = $currentChk2;
+                // }
             }
 
             /// Last Check From RFV
@@ -737,7 +736,7 @@ class RFVController extends Controller
                 $nextCheck = (int) $lastUsed + 1;
                 $checkNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
             }
-            if ($lastUsed === $chkTo) {
+            if ((int) $lastUsed === (int) $chkTo) {
                 return response()->json([
                     'error' => 'Series of Check Number are all used.'
                 ]);
@@ -1707,24 +1706,24 @@ class RFVController extends Controller
             'TIN' => 'BUDGET AND COMPLIANCE MANAGER / 1231896010000'
         ];
 
-        // if ($request->brcode != '001') {
-        //     $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname,1) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
-        //         ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
-        //         ->where('lbBranch.BrCode', '=', $request->brcode)
-        //         ->where('tEmployee.eRem', 'Active')
-        //         ->where('tEmployee.Positn', 'like', '%Manager%')
-        //         ->whereIn('tEmployee.LevelID', [1, 2])
-        //         ->orderBy('tEmployee.EmpID', 'desc')
-        //         ->first();
+        if ($request->brcode != '001') {
+            $signatoryQuery = Employee::select(DB::raw("CONCAT(RTRIM(tEmployee.Fname),' ', LEFT(tEmployee.Mname,1) , '. ', RTRIM(tEmployee.Lname)) as Name"), DB::raw('RTRIM(tEmployee.Positn) as Position'), 'tEmployee.TIN')
+                ->leftJoin('lbBranch', 'tEmployee.Division', 'lbBranch.BrLoc')
+                ->where('lbBranch.BrCode', '=', $request->brcode)
+                ->where('tEmployee.eRem', 'Active')
+                ->where('tEmployee.Positn', 'like', '%Manager%')
+                ->whereIn('tEmployee.LevelID', [1, 2])
+                ->orderBy('tEmployee.EmpID', 'asc')
+                ->first();
 
-        //     if (!empty($signatoryQuery)) {
-        //         $signatory = (object) [
-        //             'brcode' => $request->brcode,
-        //             'Name' => strtoupper($signatoryQuery?->Name),
-        //             'TIN' => strtoupper($signatoryQuery?->Position) . ' / ' . str_pad(intval($signatoryQuery?->TIN), 13, "0", STR_PAD_RIGHT),
-        //         ];
-        //     }
-        // }
+            if (!empty($signatoryQuery)) {
+                $signatory = (object) [
+                    'brcode' => $request->brcode,
+                    'Name' => strtoupper($signatoryQuery?->Name),
+                    'TIN' => strtoupper($signatoryQuery?->Position) . ' / ' . str_pad(intval($signatoryQuery?->TIN), 13, "0", STR_PAD_RIGHT),
+                ];
+            }
+        }
 
         $rfvDate = date('Y-m-d', strtotime($this->dateHelper->fixDateFormat(str_replace([":AM", ":PM"], '', $rfv->rfvdate))));
 

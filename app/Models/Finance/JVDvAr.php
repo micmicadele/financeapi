@@ -20,6 +20,11 @@ class JVDvAr extends Model
         'acctname',
         'debit',
         'credit',
+        'contractnumber',
+        'contractyear',
+        'areaid',
+        'plantype',
+        'remarks',
     ];
 
     public $timestamps = false;

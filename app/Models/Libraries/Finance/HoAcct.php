@@ -19,6 +19,7 @@ class HoAcct extends Model
         'brname',
         'remarks',
         'mainAccount',
+        'program',
     ];
 
     protected $casts = [

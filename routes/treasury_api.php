@@ -9,6 +9,7 @@ use App\Http\Controllers\Treasury\CheckController;
 use App\Http\Controllers\Treasury\DepositsController;
 use App\Http\Controllers\Treasury\Libraries\BankController;
 use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
+use App\Http\Controllers\Treasury\Libraries\ApproversController;
 use App\Http\Controllers\Treasury\NotificationController;
 use App\Http\Controllers\UsersController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVController;
@@ -19,6 +20,7 @@ Route::group(
     ['prefix' => 'user'],
     function () {
         Route::get('/dashboard/info', [UsersController::class, "getDashboard"]);
+        Route::get('treasury/all ', [UsersController::class, "getAllUsers"]);
         Route::get('/branch-access/{EmpID}', [UsersController::class, 'getBranches']);
         Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
         Route::get('/menu/{system}', [UsersController::class, "getMenu"]);
@@ -73,6 +75,18 @@ Route::group(
         Route::get('bank', [BankLibraryController::class, 'index']);
         Route::get('bank/{id}', [BankLibraryController::class, 'show']);
         Route::put('bank/{id}', [BankLibraryController::class, 'update']);
+
+        Route::get('modules', [ApproversController::class, 'modules']);
+        Route::post('modules', [ApproversController::class, 'storeModule']);
+        Route::get('modules/{id}', [ApproversController::class, 'showModule']);
+        Route::put('modules/{id}', [ApproversController::class, 'updateModule']);
+        Route::delete('modules/{id}', [ApproversController::class, 'destroyModule']);
+
+        Route::get('approvers', [ApproversController::class, 'index']);
+        Route::post('approvers', [ApproversController::class, 'store']);
+        Route::get('approvers/{id}', [ApproversController::class, 'show']);
+        Route::put('approvers/{id}', [ApproversController::class, 'update']);
+        Route::delete('approvers/{id}', [ApproversController::class, 'destroy']);
     }
 );
 
@@ -169,7 +183,7 @@ Route::group(
         Route::post('/save-balance', [MemoEntryCtrl::class, 'balanceSave']);
         Route::patch('/update-dcmemo/id-{dmcmnum}', [MemoEntryCtrl::class, 'update']);
 
-        // fetch0
+        // fetch
         Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
         Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
         Route::get('/employee-advances/empid-{empid}', [MemoEntryCtrl::class, 'getEmployeeAdvances']);
@@ -221,11 +235,19 @@ Route::group(
                 Route::put('/update/{brcode}/{jvnumber}', [JVController::class, 'updateJvData']);
                 Route::post('/dv-preview', [JVController::class, 'getDVPreview']);
                 Route::get('bank-accounts/{brcode}', [JVHelperCtrl::class, 'getBanks']);
+                Route::post('save/detail', [JVController::class, 'saveJvDvBodyDetail']);
+                Route::post('save/jvdvar', [JVController::class, 'saveJvDvAr']);
+                Route::post('/check-jv-exists', [JVController::class, 'checkJvExists']);
 
+                Route::post('/check-cutoff', [JVController::class, 'checkCutoffPostedAPI']);
                 Route::post('/delete', [JVController::class, 'deleteJV']);
                 Route::post('/cancel', [JVController::class, 'cancelJV']);
                 Route::post('/unpost', [JVController::class, 'unpostJV']);
                 Route::post('/postjv', [JVController::class, 'postJV']);
+                // Route::post('/contract/{brcode}', [JVHelperCtrl::class, 'getContract']);
+
+                Route::get('/default-signatories/{brcode}', [JVHelperCtrl::class, 'getDefaultSignatories']);
+                Route::post('/default-signatories', [JVHelperCtrl::class, 'saveDefaultSignatories']);
             }
         );
     }

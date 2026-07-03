@@ -382,8 +382,12 @@ class PCVController extends Controller
                     ->where('tpcvhead.brcode', $request->brcode)
                     ->where('rrfnum', $horrf)
                     ->where('rfvnum', $horfv)
-                    ->whereNotIn('acctcode', function ($query) {
-                        $query->select('acctcode')->from('lbcashaccts');
+                    ->whereNotIn('acctcode', function ($query) use ($request) {
+                        $query->select('acctcode')
+                            ->from('lbcashaccts')
+                            ->where(function ($w) use ($request) {
+                                $w->whereNull('company')->orWhere('company', $request->company);
+                            });
                     })
                     ->whereNotIn('acctcode', function ($query) use ($request) {
                         $query->select('acctcode')->from('tCashAccts')->where('brcode', $request->brcode);
@@ -666,13 +670,15 @@ class PCVController extends Controller
             foreach ($account_codes as $key => $data) {
                 $acctcode = trim($key);
 
-                $tCashAcct = DB::connection('tfinance')->table('TFINANCE.dbo.tCashAccts')
+                $tCashAcct = DB::connection('tfinance')
+                    ->table('TFINANCE.dbo.tCashAccts')
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
                     ->first();
 
                 if (empty($tCashAcct)) {
-                    $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
+                    $acctname = DB::connection('tfinance')
+                        ->table("$mydb.dbo.lbCoA")
                         ->where('acctcode', $acctcode)
                         ->value('acctname');
                     $acctname = !$acctname ? "NOT DEFINED" : trim($acctname);
@@ -786,8 +792,12 @@ class PCVController extends Controller
                 ->where('tpcvhead.cancelled', 0)
                 ->where('tpcvhead.brcode', $brcode)
                 ->where('tpcvhead.rrfnum', $temp_rrfnumber)
-                ->whereNotIn('tpcvbody.acctcode', function ($query) {
-                    $query->select('acctcode')->from('TFINANCE.dbo.lbcashaccts');
+                ->whereNotIn('tpcvbody.acctcode', function ($query) use ($company) {
+                    $query->select('acctcode')
+                        ->from('TFINANCE.dbo.lbcashaccts')
+                        ->where(function ($w) use ($company) {
+                            $w->whereNull('company')->orWhere('company', $company);
+                        });
                 })
                 ->get();
 
@@ -875,6 +885,9 @@ class PCVController extends Controller
             $dvnumber = $request->dvnumber;
             $brcode = $request->BrCode;
 
+            $branch_details = $this->pcvHelper->getBranchDetails($brcode);
+            $company = $branch_details->Company ?? "";
+
             $exist = PCVHead::leftJoin('tpcvbody', function ($join) {
                 $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
                     ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
@@ -884,8 +897,12 @@ class PCVController extends Controller
                 ->whereNotIn('acctcode', function ($query) use ($brcode) {
                     $query->select('acctcode')->from('tcashaccts')->where('brcode', $brcode);
                 })
-                ->whereNotIn('acctcode', function ($query) {
-                    $query->select('acctcode')->from('lbcashaccts');
+                ->whereNotIn('acctcode', function ($query) use ($company) {
+                    $query->select('acctcode')
+                        ->from('lbcashaccts')
+                        ->where(function ($w) use ($company) {
+                            $w->whereNull('company')->orWhere('company', $company);
+                        });
                 })
                 ->distinct()
                 ->first();
@@ -896,8 +913,6 @@ class PCVController extends Controller
 
             // $new_rrf = $this->pcvHelper->getNextSeries($brcode);
             $new_rrf = $temp_rrfnumber;
-            $branch_details = $this->pcvHelper->getBranchDetails($brcode);
-            $company = $branch_details->Company ?? "";
 
             $this->pcvHelper->identifyCodeByCompany($company, $vpcode, $rfvcode);
 
@@ -983,7 +998,8 @@ class PCVController extends Controller
 
             foreach ($account_codes as $key => $data) {
                 $acctcode = trim($key);
-                $tCashAcct = DB::connection('tfinance')->table('TFINANCE.dbo.tCashAccts')
+                $tCashAcct = DB::connection('tfinance')
+                    ->table('TFINANCE.dbo.tCashAccts')
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
                     ->first();
@@ -1058,7 +1074,7 @@ class PCVController extends Controller
 
             $rrfnumber = $this->pcvHelper->getNextSeries($brcode);
 
-            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $tmprrfnumber, 1, $mydb);
+            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $tmprrfnumber, 1, $mydb, $company);
 
             $totaldebit = 0;
             $totalcredit = 0;
@@ -1071,7 +1087,8 @@ class PCVController extends Controller
                     ->get();
 
                 if (!$tCashAcct) {
-                    $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
+                    $acctname = DB::connection('tfinance')
+                        ->table("$mydb.dbo.lbCoA")
                         ->where('acctcode', $acctcode)
                         ->value('acctname');
                     $acctname = $acctname ? trim($acctname) : "NOT DEFINED";
@@ -1098,7 +1115,8 @@ class PCVController extends Controller
             if ($company == 'CREMATORY') {
                 $newrfv = 0;
             } else {
-                $maxnum = DB::connection('tfinance')->table('TFINANCE.dbo.tRfvHead')
+                $maxnum = DB::connection('tfinance')
+                    ->table('TFINANCE.dbo.tRfvHead')
                     ->where('brcode', $brcode)
                     ->max('rfvnum');
 
@@ -1222,10 +1240,10 @@ class PCVController extends Controller
             $signatories = [];
 
             $branch_details = $this->pcvHelper->getBranchDetails($brcode);
-            $company = $branch_details->company ?? "";
+            $company = $branch_details->Company ?? "";
             $mydb = $branch_details->mydb ?? "";
 
-            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $temp_rrfnumber, 0, $mydb);
+            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $temp_rrfnumber, 0, $mydb, $company);
 
             if (count($acctcodes) == 0) {
                 return response()->json(['error' => 'No valid account codes found.'], 404);
@@ -1319,7 +1337,7 @@ class PCVController extends Controller
             $totaldebit = 0;
             $totalcredit = 0;
 
-            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $temp_rrfnumber, 1, $mydb);
+            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $temp_rrfnumber, 1, $mydb, $company);
 
             if (count($acctcodes) > 0) {
 
@@ -1404,6 +1422,10 @@ class PCVController extends Controller
             $rrfnumber = trim($request->rrfnumber);
             $signatories = [];
 
+            $branch_details = $this->pcvHelper->getBranchDetails($brcode);
+            $company = $branch_details->Company ?? "";
+            $mydb = $branch_details->mydb ?? "";
+
             $acctcodes = PCVHead::leftJoin('tpcvbody', function ($join) {
                 $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
                     ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
@@ -1411,10 +1433,14 @@ class PCVController extends Controller
                 ->where('tpcvhead.cancelled', 0)
                 ->where('tpcvhead.brcode', $brcode)
                 ->where('tpcvhead.rrfnum', $rrfnumber)
-                ->where(function ($query) {
+                ->where(function ($query) use ($company) {
                     $query->where('debit', '<>', 0)
-                        ->orWhereNotIn('acctcode', function ($sub) {
-                            $sub->select('acctcode')->from('lbcashaccts');
+                        ->orWhereNotIn('acctcode', function ($sub) use ($company) {
+                            $sub->select('acctcode')
+                                ->from('lbcashaccts')
+                                ->where(function ($w) use ($company) {
+                                    $w->whereNull('company')->orWhere('company', $company);
+                                });
                         });
                 })
                 ->distinct()
@@ -1423,10 +1449,6 @@ class PCVController extends Controller
             if (count($acctcodes) <= 0) {
                 return response()->json(['message' => 'No such record on file!'], 404);
             }
-
-            $branch_details = $this->pcvHelper->getBranchDetails($brcode);
-            $company = $branch_details->company ?? "";
-            $mydb = $branch_details->mydb ?? "";
 
             $this->pcvHelper->identifyCodeByCompany($company, $vpcode, $rfvcode);
             $this->pcvHelper->getRRFDetails($brcode, $rrfnumber, $signatories);

@@ -171,7 +171,7 @@ Route::group(
     // RFV
     Route::post('print/RFRB', [IAPSPrintingCtrl::class, 'printRRF']);
     Route::post('print/RFVSum', [IAPSPrintingCtrl::class, 'printRFV']);
-    Route::post('print/RFVCRB', [IAPSPrintingCtrl::class, 'printCrb']);
+    Route::post('print/CRB', [IAPSPrintingCtrl::class, 'printCrb']);
 
     // RFV
 
@@ -217,6 +217,13 @@ Route::group(
     // Debit Credit Memo
     Route::post('print/DMCM', [IAPSMiscPrintingCtrl::class, 'debitcreditMemoPrint']);
 
+    // Input Tax
+    Route::post('print/ITP', [IAPSMiscPrintingCtrl::class, 'printInputTax']);
+
+    // WTAX
+
+    Route::post('print/WTP', [IAPSMiscPrintingCtrl::class, 'printWTax']);
+
     // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
     Route::post('extract/PCV', [IAPSExtractionCtrl::class, 'extractPcvReport']);
 
@@ -249,11 +256,26 @@ Route::group(
     Route::post('extract/JVM', [IAPSExtractionCtrl::class, 'extractJvm']);
     Route::post('extract/DVM', [IAPSExtractionCtrl::class, 'extractDvm']);
     Route::post('extract/DRSI', [IAPSExtractionCtrl::class, 'extractDrSi']);
+    Route::post('extract/CFR', [IAPSExtractionCtrl::class, 'extractCFR']);
+
     Route::post('extract/DMCM', [IAPSMiscExtractionCtrl::class, 'debitcreditMemoExtract']);
     Route::post('extract/ITP', [IAPSMiscExtractionCtrl::class, 'inputTaxProoflistExtract']);
+    Route::post('extract/WTP', [IAPSMiscExtractionCtrl::class, 'extractWtaxProoflist']);
+    Route::post('getinfo/prooflist', [IAPSMiscExtractionCtrl::class, 'getInfo']);
 
     // Saving
     Route::post('save/ITP', [IAPSMiscExtractionCtrl::class, 'saveInputTax']);
+    Route::post('save/WTP', [IAPSMiscExtractionCtrl::class, 'saveWTax']);
+
+    // CSV
+    Route::post('csv/DMCM', [IAPSMiscPrintingCtrl::class, 'csvDMCM']);
+
+    // Input Tax
+    Route::post('csv/ITP', [IAPSMiscPrintingCtrl::class, 'csvInputTax']);
+
+    // WTAX
+
+    Route::post('csv/WTP', [IAPSMiscPrintingCtrl::class, 'csvWtax']);
 
    }
   );

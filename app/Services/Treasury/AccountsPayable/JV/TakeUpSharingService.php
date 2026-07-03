@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\DB;
 
 class TakeUpSharingService
 {
-    private const HO_BRANCH = '011';
+    private const HO_BRANCH = '003';
 
-    private const MAIN_BRANCHES = ['011', '001'];
+    private const MAIN_BRANCHES = ['003', '001'];
 
     private const LEGACY_BLOCKED_BRANCHES = ['004', '005'];
 

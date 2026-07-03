@@ -1,20 +1,14 @@
  <!-- Define header and footer blocks before your content -->
  <header>
-     <table style="font-size: 11px;  width: 100%;">
-         <td>
-             <img src="eg_logo.png" width=250 height=70 />
-         </td>
+       <table style="font-size: 11px; border-bottom: solid 1px black; width: 100%;">
+                <td>
+                    <div><b>DEBIT / CREDIT MEMO</b></div>
+                    <div><b>{{ $header['branch_name'] }}</b></div>
 
-     </table>
-     <table style="font-size: 11px; width: 100%;border-bottom: solid 1px black;">
-         <td style="text-align: left; text-transform: uppercase;font-size:15px">
-             <div><b>{{ $header['title'].' - '. $header['branch_name'] }}</b></div>
-
-             <div style=" text-transform: uppercase;font-size:10px"><b>PERIOD OF COVERAGE
-                     {{$header['period']}} </b></div>
-
-         </td>
-     </table>
+                    <div style="text-transform: uppercase;font-size:12px"><b>FOR THE MONTH OF {{$header['month']}} </b></div>
+                    <div style="text-transform: uppercase;font-size:12px"><b>PERIOD COVERAGE: </b>{{ $header['period'] }}</div>
+                </td>
+            </table>
      <table style='font-size:10px; color:#222;'>
          <tr>
              <th width='15mm' height='16' rowspan="2"
