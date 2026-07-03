@@ -218,9 +218,8 @@ class IAPSPrintingCtrl extends Controller
   if (count($getRRFHead) > 0) {
    $tmprrfnum = "";
    foreach ($getRRFHead as $row) {
-    $arrpostdate = explode("(", $row->postedby);
-
-    $rrfdate = Carbon::parse(rtrim($arrpostdate[1], ')'))->format("m/d/Y");
+    $arrayPostDate = is_null($row->postedby) ? "" : explode("(", $row->postedby);
+    $rrfdate       = $arrayPostDate == "" ? "" : date("Y-m-d", strtotime(substr($arrayPostDate[1], 0, 10)));
     if ($row->rrfnum != $tmprrfnum) {
      $array = ["rrfnum" => $row->rrfnum, "rrfdate" => $rrfdate];
      array_push($disarray, $array);

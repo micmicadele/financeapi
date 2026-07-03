@@ -47,8 +47,8 @@ class IAPSExtractionCtrl extends Controller
    ->orderby('pcvdate')
    ->orderby('pcvnum')
    ->get();
-  if (count($getPCV) < 0) {
-   return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+  if (count($getPCV) == 0) {
+   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
   }
 
   foreach ($getPCV as $row) {
@@ -180,7 +180,7 @@ class IAPSExtractionCtrl extends Controller
    array_push($data, $final_data);
   }
 
-  return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+  return response()->json(['message' => 'Record Found', 'Rows' => $data, 'success' => true]);
  }
 
  public function extractRrfReport(Request $request)
@@ -199,8 +199,9 @@ class IAPSExtractionCtrl extends Controller
   if (count($getRRFHead) > 0) {
    $tmprrfnum = "";
    foreach ($getRRFHead as $row) {
-    $arrpostdate = explode("(", $row->postedby);
-    $rrfdate     = date("Y-m-d", strtotime(substr($arrpostdate[1], 0, 10)));
+    $arrayPostDate = is_null($row->postedby) ? "" : explode("(", $row->postedby);
+    $rrfdate       = $arrayPostDate == "" ? "" : date("Y-m-d", strtotime(substr($arrayPostDate[1], 0, 10)));
+
     if ($row->rrfnum != $tmprrfnum) {
      $array = ["rrfnum" => $row->rrfnum, "rrfdate" => $rrfdate];
      array_push($disarray, $array);
@@ -231,9 +232,9 @@ class IAPSExtractionCtrl extends Controller
 
    }
 
-   return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+   return response()->json(['message' => 'Record Found', 'Rows' => $data, 'success' => true]);
   } else {
-   return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
   }
  }
 
@@ -376,9 +377,9 @@ class IAPSExtractionCtrl extends Controller
     }
     array_push($data, $final_data);
    }
-   return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+   return response()->json(['message' => 'Record Found', 'Rows' => $data, 'success' => true]);
   } else {
-   return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
   }
  }
  public function extractRfvCd(Request $request)
@@ -414,20 +415,22 @@ class IAPSExtractionCtrl extends Controller
       if (($pos = strpos($payee, "[")) !== false) {
        $payee = substr($payee, 0, $pos);
       }
-      $getTag = TagCheck::selectRaw("TagId,Cancelled,releasetag")
+      $getTag = TagCheck::select(DB::raw('COALESCE(TagId,0) as TagId'), 'Cancelled', 'releasetag')
        ->where('BrCode', $request->brcode)
        ->where('ChkNum', $rfvData->chknumber)
        ->where('BankName', $bankName)
        ->where('rfvNum', $rfvData->rfvnum)
        ->first();
-      $cstat = "";
-      if ($getTag->TagId <= 0) {
+      $cstat      = "";
+      $tagID      = ! $getTag || is_null($getTag->TagId) ? 0 : $getTag->TagId;
+      $releaseTag = ! $getTag || is_null($getTag->releasedtag) ? 0 : $getTag->releasedtag;
+      if ($tagID <= 0) {
        $cstat = "FOR PRINTING";
       }
-      if ($getTag->TagId == 1) {
+      if ($tagID == 1) {
        $cstat = "PREPARED";
       }
-      if ($getTag->releasetag == 1) {
+      if ($releaseTag == 1) {
        $cstat = "RELEASED";
       }
 
@@ -448,9 +451,9 @@ class IAPSExtractionCtrl extends Controller
      }
     }
    }
-   return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+   return response()->json(['message' => 'Record Found', 'Rows' => $data, 'success' => true]);
   } else {
-   return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
   }
  }
 
@@ -1026,9 +1029,9 @@ class IAPSExtractionCtrl extends Controller
   }
 
   if (count($data) > 0) {
-   return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+   return response()->json(['message' => 'Record Found', 'Rows' => $data, 'success' => true]);
   } else {
-   return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
   }
  }
 
@@ -1052,7 +1055,7 @@ class IAPSExtractionCtrl extends Controller
    ->first();
 
   if (! $getDvDetail) {
-   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false], 400);
+   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
   }
 
   if ($getDvDetail->dvdetaildr != $getDvDetail->dvdetailcr) {
@@ -1239,9 +1242,9 @@ class IAPSExtractionCtrl extends Controller
   }
 
   if (count($data) > 0) {
-   return response()->json(['message' => 'Record Found', 'Rows' => $data]);
+   return response()->json(['message' => 'Record Found', 'Rows' => $data, 'success' => true]);
   } else {
-   return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+   return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
   }
  }
 
@@ -1288,7 +1291,7 @@ class IAPSExtractionCtrl extends Controller
     ->orderby('jvnumber')
     ->first();
    if (! $getJvDvHead) {
-    return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+    return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
    }
   } else {
    $getJvDvHead = tJvDvHead::where('brcode', $request->brcode)
@@ -1299,7 +1302,7 @@ class IAPSExtractionCtrl extends Controller
     ->orderby('jvnumber')
     ->first();
    if (! $getJvDvHead) {
-    return response()->json(['message' => 'No data found', 'Rows' => []], 400);
+    return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
    }
   }
 
