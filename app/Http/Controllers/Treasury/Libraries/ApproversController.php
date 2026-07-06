@@ -102,9 +102,18 @@ class ApproversController extends Controller
 
     public function show(string $id)
     {
-        $approver = Approvers::with('module')->find($id);
+        $approvers = Approvers::with('module')->where('module_id', $id)->get();
 
-        return $this->resultChecker($approver);
+        $approversIds = [];
+        if ($approvers->isEmpty()) {
+            return response()->json([]);
+        }
+        foreach ($approvers as $approver) {
+            $approversIds[] = $approver->user_id;
+        }
+
+
+        return $this->resultChecker($approversIds);
     }
 
     public function update(Request $request, string $id)

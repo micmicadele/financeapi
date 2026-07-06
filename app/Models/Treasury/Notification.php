@@ -18,5 +18,6 @@ class Notification extends Model
         'transaction_id',
         'status',
         'date',
+        'user_id',
     ];
 }
