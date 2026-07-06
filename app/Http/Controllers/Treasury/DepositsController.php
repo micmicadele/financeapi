@@ -55,7 +55,7 @@ class DepositsController extends Controller
             'amount' => 'required|max:255',
             'collectiondate' => 'required|max:255',
             'depositdate' => 'required|max:255',
-            'docs' => 'required|array|min:1',
+
         ];
     }
 
@@ -67,7 +67,7 @@ class DepositsController extends Controller
             'amount.required' => 'Amount is requiried',
             'collectiondate.required' => 'Collection Date is requiried',
             'depositdate.required' => 'Deposit Date is requiried',
-            'docs.required' => 'Documents are required',
+
         ];
     }
 
@@ -112,9 +112,21 @@ class DepositsController extends Controller
     public function store(Request $request)
     {
 
+        // return $request->all();
         try {
             DB::connection('tfinance')->beginTransaction();
-            $validate = Validator::make($request->all(), $this->rules(), $this->message());
+            $rules = $this->rules();
+            $rules['docs'] = 'required|array|min:1';
+
+            $validate = Validator::make(
+                $request->all(),
+                $rules,
+                $this->message(),
+                [
+                    'docs.required' => 'Documents are required',
+                ]
+            );
+
 
             if ($validate->fails()) {
                 return response()->json(['message' => $validate->errors()->first()], 400);
@@ -159,7 +171,8 @@ class DepositsController extends Controller
 
         set_time_limit(0);
 
-        $validate = Validator::make($request->all(), $this->rules(), $this->message());
+        $validate = Validator::make($request->all(), [$this->rules()], $this->message());
+
 
         if ($validate->fails()) {
             return response()->json(['message' => $validate->errors()->first()], 400);
