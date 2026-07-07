@@ -38,7 +38,7 @@ class SJPrintingEpiChildCtrl extends Controller
         $arrnolots = array();
         $arrentry = array();
         $arrtrivplan = array();
-
+        $account_array = array();
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
@@ -83,9 +83,9 @@ class SJPrintingEpiChildCtrl extends Controller
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, 'complete', );
         // return $arrentry;
         //-- SJ Entry
-        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $final_array);
+        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $account_array);
         //-- JV Entry
-        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
+        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $account_array);
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
@@ -93,12 +93,12 @@ class SJPrintingEpiChildCtrl extends Controller
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal-epi',
-            ['header' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'portrait');
+            ['header' => $header, 'body' => $final_array, 'account' => $account_array]
+        )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_EPI_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
-    public function JVEntry($details, $branch_code, $sale_type, $arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$final_array)
+    public function JVEntry($details, $branch_code, $sale_type, $arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$account_array)
     {
 
         $arr_jv[] = ["acctcode" => "100 200-07", "acctname" => "CONTRACTS RECEIVABLE  EPI CRYPT", "debit" => 0, "credit" => 0];
@@ -172,7 +172,7 @@ class SJPrintingEpiChildCtrl extends Controller
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
 
-                $final_array['ACCOUNT']['ENTRY']['']['CLOSING ENTRY'][] = $sjentry;
+                $account_array['CLOSING ENTRY'][] = $sjentry;
             }
 
         }
@@ -188,7 +188,7 @@ class SJPrintingEpiChildCtrl extends Controller
         //     DB::commit();
         // }
     }
-    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry, &$trivtypes, &$sjentry, &$final_array)
+    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry, &$trivtypes, &$sjentry, &$account_array)
     {
         $sjentry = "";
         $arrsj = [
@@ -280,24 +280,20 @@ class SJPrintingEpiChildCtrl extends Controller
             $totaldebit += $debit;
             $totalcredit += $credit;
 
-            $sjentry = (object) [
-                'account_code' => '',
-                'account_name' => '',
-                'cdebit' => 0,
-                'ccredit' => 0,
-            ];
 
 
             $cdebit = $debit == 0 ? 0 : round(floatval($debit));
             $ccredit = $credit == 0 ? 0 : round(floatval($credit));
 
             if ($debit != 0 || $credit != 0) {
-                $sjentry->account_code = $acctcode;
-                $sjentry->account_name = $acctname;
-                $sjentry->cdebit = $cdebit;
-                $sjentry->ccredit = $ccredit;
+                $base_array = (object) [
+                    'account_code' => $acctcode,
+                    'account_name' => $acctname,
+                    'cdebit' => floatval($cdebit),
+                    'ccredit' => floatval($ccredit),
+                ];
 
-                $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
+                $account_array['SALES JOURNAL ENTRY'][] = $base_array;
             }
 
             if ($debit == 0) {
@@ -707,28 +703,30 @@ class SJPrintingEpiChildCtrl extends Controller
     public function checkRsLot($branch_code, $details, $area_id, $sale_type, $array_key)
     {
         if ($array_key != 'COMPLETE') {
-            $sjlot = SalesJournalLot::where('areaid', $area_id)
-                ->where('saletype', $sale_type)
-                ->pluck('headuid')
-                ->toArray();
-
             $rsLot = SalesJournalHead::where('brcode', $branch_code)
                 ->whereBetween('contdate', [$details->date1, $details->date2])
                 ->where('epi', 1)
-                ->whereIn('uid', $sjlot)
+                ->whereExists(function ($query) use ($area_id, $sale_type) {
+                    $query->select(DB::raw(1))
+                        ->from('fin_tbl_sjlot as lot')
+                        ->whereColumn('lot.headuid', 'fin_tbl_sjhead.uid')
+                        ->where('lot.areaid', $area_id)
+                        ->where('lot.saletype', $sale_type);
+                })
                 ->orderBy('contno')
                 ->get();
 
             return $rsLot;
         } else {
-            $sjlot = SalesJournalLot::where('areaid', $area_id)
-                ->pluck('headuid')
-                ->toArray();
-
             $rsLot = SalesJournalHead::where('brcode', $branch_code)
                 ->whereBetween('contdate', [$details->date1, $details->date2])
                 ->where('epi', 1)
-                ->whereIn('uid', $sjlot)
+                ->whereExists(function ($query) use ($area_id) {
+                    $query->select(DB::raw(1))
+                        ->from('fin_tbl_sjlot as lot')
+                        ->whereColumn('lot.headuid', 'fin_tbl_sjhead.uid')
+                        ->where('lot.areaid', $area_id);
+                })
                 ->orderBy('contno')
                 ->get();
 

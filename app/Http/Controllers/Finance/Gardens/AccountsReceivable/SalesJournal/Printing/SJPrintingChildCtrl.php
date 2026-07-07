@@ -40,6 +40,7 @@ class SJPrintingChildCtrl extends Controller
         $arrtrivplan = array();
         $trivtypes = array();
         $arrnolots = array();
+        $account_array = array();
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
@@ -90,9 +91,9 @@ class SJPrintingChildCtrl extends Controller
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete');
         // return $arrnolots;
 
-        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrjvent, $trivtypes, $sjentry, $final_array);
+        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrjvent, $trivtypes, $sjentry, $account_array);
         // return $arrjvent;
-        $this->JVEntry($details, $branch_code, 2, $arrsj, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
+        $this->JVEntry($details, $branch_code, 2, $arrsj, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $account_array);
 
         // return $final_array;
         if (count($final_array) == 0) {
@@ -102,7 +103,7 @@ class SJPrintingChildCtrl extends Controller
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal3',
-            ['header' => $header, 'body' => $final_array]
+            ['header' => $header, 'body' => $final_array, 'account' => $account_array]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_4_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
@@ -146,7 +147,7 @@ class SJPrintingChildCtrl extends Controller
         }
 
     }
-    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrjvent, &$trivtypes, &$sjentry, &$final_array)
+    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrjvent, &$trivtypes, &$sjentry, &$account_array)
     {
         $sjentry = "";
         $juanslife = 0;
@@ -381,8 +382,8 @@ class SJPrintingChildCtrl extends Controller
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
 
-                $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
-
+                // $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
+                $account_array['SALES JOURNAL ENTRY'][] = $sjentry;
             }
         }
     }
@@ -390,29 +391,24 @@ class SJPrintingChildCtrl extends Controller
     {
         $areagpr = areaGPR::where('brcode', $branch_code)
             ->where('bookcode', '<>', $branch_code)
-            ->distinct()
-            ->pluck('areaid')
-            ->toArray();
-
+            ->select('areaid');
 
         $areagpr1 = areaGPR::where('brcode', $branch_code)
             ->where('bookcode', $branch_code)
             ->where('expansion', 1)
-            ->pluck('areaid')
-            ->toArray();
+            ->select('areaid');
 
-        $sjlot = SalesJournalLot::whereNotIn('areaid', $areagpr)
-            ->whereNotIn('areaid', $areagpr1)
-            ->pluck('headuid')
-            ->toArray();
-
-        $juanscount = SalesJournalHead::where('brcode', $branch_code)
+        return SalesJournalHead::where('brcode', $branch_code)
             ->where('juanslife', '>', 0)
             ->whereBetween('contdate', [$details->date1, $details->date2])
             ->where('epi', 0)
-            ->whereIn('uid', $sjlot)
+            ->whereIn('uid', function ($query) use ($areagpr, $areagpr1) {
+                $query->select('headuid')
+                    ->from('fin_tbl_sjlot')
+                    ->whereNotIn('areaid', $areagpr)
+                    ->whereNotIn('areaid', $areagpr1);
+            })
             ->count();
-        return $juanscount;
     }
     public function JuansLife($branch_code, $details)
     {
@@ -444,7 +440,7 @@ class SJPrintingChildCtrl extends Controller
     }
 
 
-    public function JVEntry($details, $branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$final_array)
+    public function JVEntry($details, $branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$account_array)
     {
 
         //-- JV Entries
@@ -609,7 +605,8 @@ class SJPrintingChildCtrl extends Controller
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
 
-                $final_array['ACCOUNT']['']['']['CLOSING ENTRY'][] = $sjentry;
+                // $final_array['ACCOUNT']['']['']['CLOSING ENTRY'][] = $sjentry;
+                $account_array['CLOSING ENTRY'][] = $sjentry;
             }
 
         }
@@ -986,12 +983,22 @@ class SJPrintingChildCtrl extends Controller
                 }
 
 
-                $rslot = SalesJournalHead::where('brcode', $branch_code)
-                    ->whereBetween('contdate', [$details->date1, $details->date2])
-                    ->where('epi', 0)
-                    ->whereIn('uid', $headuid)
-                    ->orderBy('contno')
-                    ->get();
+                $headuid = array_values(array_unique($headuid));
+
+                $rslot = collect();
+
+                foreach (array_chunk($headuid, 2000) as $chunk) {
+                    $rslot = $rslot->merge(
+                        SalesJournalHead::where('brcode', $branch_code)
+                            ->whereBetween('contdate', [$details->date1, $details->date2])
+                            ->where('epi', 0)
+                            ->whereIn('uid', $chunk)
+                            ->orderBy('contno')
+                            ->get()
+                    );
+                }
+
+                $rslot = $rslot->sortBy('contno')->values();
                 foreach ($rslot as $data) {
                     $unique_id = $data->uid;
                     $contract_date = substr($data->contdate, 0, 10);
