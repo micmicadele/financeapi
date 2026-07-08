@@ -96,7 +96,7 @@ $logo = 'pet.png';
                     style=" text-align: left; font-size: 12px; font-weight: bold; padding-left:15px; height:6mm; width:70%;">
                 </td>
                 <td
-                    style="font-size:30px; color:red; letter-spacing:7px; text-align:left; padding-top:0; padding-left:75mm;">
+                    style="font-size:30px; color:red; letter-spacing:3px; text-align:left; padding-top:0; padding-left:75mm;">
                     {{ $header->cancelledLabel ?: $header->draftLabel }}
                 </td>
             </tr>
