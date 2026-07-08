@@ -39,7 +39,7 @@ class SJPrinting2Ctrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         $details->jv_number = date("Y-m", strtotime($date_to)) . "-02";
-
+        $account_array = [];
         //report header
         $header = (array) 
             [
@@ -84,27 +84,26 @@ class SJPrinting2Ctrl extends Controller
         // return $arrentry;
 
         //-- SJ Entries
-        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $final_array);
+        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $account_array);
 
         ///REmove SJ Entry
         $this->removeSJEntry($details, $branch_code);
         //-- JV Entry
-        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
-        // return $final_array;
-        //return $final_array;
-        if (count($final_array) == 0) {
+        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $account_array);
+
+        if (count($account_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
 
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal2',
-            ['header' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'portrait');
+            ['header' => $header, 'body' => $final_array, 'account' => $account_array]
+        )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_1_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
-    public function JVEntry($details, $branch_code, $sale_type, $arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$final_array)
+    public function JVEntry($details, $branch_code, $sale_type, $arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$account_array)
     {
 
         //-- JV Entries
@@ -268,12 +267,12 @@ class SJPrinting2Ctrl extends Controller
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
 
-                $final_array['ACCOUNT']['ENTRY']['']['CLOSING ENTRY'][] = $sjentry;
+                $account_array['CLOSING ENTRY'][] = $sjentry;
             }
 
         }
     }
-    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry, &$trivtypes, &$sjentry, &$final_array)
+    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry, &$trivtypes, &$sjentry, &$account_array)
     {
         $juanslife = $this->juansLife($branch_code, $details);
         $juanscount = $this->juansCounts($branch_code, $details);
@@ -391,7 +390,8 @@ class SJPrinting2Ctrl extends Controller
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
 
-                $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
+                $account_array['SALES JOURNAL ENTRY'][] = $sjentry;
+                // $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
             }
         }
     }
@@ -494,17 +494,16 @@ class SJPrinting2Ctrl extends Controller
     {
 
 
-        $sj_lot = SalesJournalLot::where('areaid', $area_id)
-            ->where('saletype', $sale_type)
-            ->pluck('headuid')
-            ->toArray();
-
-
-
         $lot_data = SalesJournalHead::where('brcode', $branch_code)
             ->whereBetween('contdate', [$date1, $date2])
             ->where('epi', $epi)
-            ->whereIn('uid', $sj_lot)
+            ->whereExists(function ($query) use ($area_id, $sale_type) {
+                $query->select(DB::raw(1))
+                    ->from('fin_tbl_sjlot as lot')
+                    ->whereColumn('lot.headuid', 'fin_tbl_sjhead.uid')
+                    ->where('lot.areaid', $area_id)
+                    ->where('lot.saletype', $sale_type);
+            })
             ->orderBy('contno')
             ->get();
         // $sj_lot = $array_key != 'COMPLETE' ?
