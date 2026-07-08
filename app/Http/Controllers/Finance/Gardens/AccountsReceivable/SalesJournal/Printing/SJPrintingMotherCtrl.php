@@ -39,7 +39,7 @@ class SJPrintingMotherCtrl extends Controller
         $arrnolots = [];
         $arrentry = [];
         $arrtrivplan = [];
-
+        $account_array = [];
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
@@ -89,9 +89,9 @@ class SJPrintingMotherCtrl extends Controller
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete', $arrtrivplan, $arrentry);
 
         // return $arrnolots;
-        $this->SJEntry($details, $branch_code, $arrsj, $arrentry, $final_array);
+        $this->SJEntry($details, $branch_code, $arrsj, $arrentry, $account_array);
 
-        $this->JVEntry($branch_code, $arr_jv, $arrnolots, $arrentry, $arrtrivplan, $details, $final_array);
+        $this->JVEntry($branch_code, $arr_jv, $arrnolots, $arrentry, $arrtrivplan, $details, $account_array);
 
         // return $final_array;
 
@@ -102,8 +102,8 @@ class SJPrintingMotherCtrl extends Controller
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal3',
-            ['header' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'portrait');
+            ['header' => $header, 'body' => $final_array, 'account' => $account_array]
+        )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_4_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
@@ -137,7 +137,7 @@ class SJPrintingMotherCtrl extends Controller
             return response()->json(['message' => "NOTICE: No data found!"], 400);
         }
     }
-    public function SJEntry($details, $branch_code, &$arrsj, &$arrentry, &$final_array)
+    public function SJEntry($details, $branch_code, &$arrsj, &$arrentry, &$account_array)
     {
         //-- SJ Entries
         $juanslife = 0;
@@ -346,15 +346,15 @@ class SJPrintingMotherCtrl extends Controller
                     'cdebit' => $cdebit,
                     'ccredit' => $ccredit,
                 ];
-
-                $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $base_array;
+                $account_array['SALES JOURNAL ENTRY'][] = $base_array;
+                // $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $base_array;
             }
 
         }
 
         //-- End SJ Entries
     }
-    public function JVEntry($branch_code, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, $details, &$final_array)
+    public function JVEntry($branch_code, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, $details, &$account_array)
     {
         //-- JV Entries
         $arr_jv = [
@@ -527,8 +527,8 @@ class SJPrintingMotherCtrl extends Controller
                     'cdebit' => $cdebit,
                     'ccredit' => $ccredit,
                 ];
-
-                $final_array['ACCOUNT']['ENTRY']['']['CLOSING ENTRY'][] = $base_array;
+                $account_array['CLOSING ENTRY'][] = $base_array;
+                // $final_array['ACCOUNT']['ENTRY']['']['CLOSING ENTRY'][] = $base_array;
             }
         }
     }
@@ -603,14 +603,20 @@ class SJPrintingMotherCtrl extends Controller
                         ->toArray();
                 }
 
+                $results = collect();
 
-                $rslot = SalesJournalHead::where('brcode', $branch_code)
-                    ->whereBetween('contdate', [$details->date1, $details->date2])
-                    ->where('epi', 0)
-                    // ->where('contno', '018-0007602')
-                    ->whereIn('uid', $headuid)
-                    ->orderBy('contno')
-                    ->get();
+                foreach (array_chunk(array_unique($headuid), 2000) as $chunk) {
+                    $results = $results->merge(
+                        SalesJournalHead::where('brcode', $branch_code)
+                            ->whereBetween('contdate', [$details->date1, $details->date2])
+                            ->where('epi', 0)
+                            ->whereIn('uid', $chunk)
+                            ->orderBy('contno')
+                            ->get()
+                    );
+                }
+
+                $rslot = $results->sortBy('contno')->values();
 
                 // Check if any records were found
                 if ($rslot->isNotEmpty()) {
@@ -973,41 +979,33 @@ class SJPrintingMotherCtrl extends Controller
         }
         return $sj_triv;
     }
-    public function getLotType($branch_code, $date1, $date2, )
+    public function getLotType($branch_code, $date1, $date2)
     {
-        $sj_head = SalesJournalHead::where('brcode', $branch_code)
-            ->whereBetween('contdate', [$date1, $date2])
-            ->where('epi', 0)
-            ->pluck('uid')
-            ->toArray();
         $area_gpr_1 = areaGPR::where('brcode', $branch_code)
             ->where('bookcode', $branch_code)
             ->where('expansion', 1)
-            ->distinct()
-            ->pluck('areaid')
-            ->toArray();
+            ->pluck('areaid');
+
         $area_gpr_2 = areaGPR::where('brcode', $branch_code)
             ->where('bookcode', '<>', $branch_code)
+            ->pluck('areaid');
+
+        return SalesJournalLot::select(
+            'areaid as id',
+            'areaname as name'
+        )
+            ->whereIn('headuid', function ($query) use ($branch_code, $date1, $date2) {
+                $query->select('uid')
+                    ->from('fin_tbl_sjhead')
+                    ->where('brcode', $branch_code)
+                    ->whereBetween('contdate', [$date1, $date2])
+                    ->where('epi', 0);
+            })
+            ->whereNotIn('areaid', $area_gpr_1)
+            ->whereNotIn('areaid', $area_gpr_2)
             ->distinct()
-            ->pluck('areaid')
-            ->toArray();
-
-        if (!empty($sj_head)) {
-            $lot = SalesJournalLot::select(
-                'areaid as id',
-                'areaname as name',
-            )->whereIn('headuid', $sj_head)
-                ->whereNotIn('areaid', $area_gpr_1)
-                ->whereNotIn('areaid', $area_gpr_2)
-                ->distinct()
-                ->orderBy('areaname')
-                ->get();
-
-            if (empty($lot)) {
-                return [];
-            }
-        }
-        return $lot;
+            ->orderBy('areaname')
+            ->get();
     }
     public function checkDataPerType($details, $branch_code, $sale_type, $type)
     {
