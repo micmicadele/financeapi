@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalHelpers;
+use App\Http\Controllers\Helpers\StringHelperCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;
@@ -12,8 +13,8 @@ use App\Models\Finance\SJHead;
 use App\Services\Finance\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpFoundation\Response;
 
 class CRJPrintingExpandCtrl extends Controller
 {
@@ -28,6 +29,7 @@ class CRJPrintingExpandCtrl extends Controller
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
+        $user = Auth::user();
 
         $validated = $request->validate([
             'company_code' => 'required|string',
@@ -36,6 +38,7 @@ class CRJPrintingExpandCtrl extends Controller
             'end_period'   => 'required|date_format:Y-m-d|after_or_equal:start_period',
         ]);
 
+        $user_brcode    = $user->BrCode ?? "";
         $brcode         = trim($validated['brcode']);
         $company_code   = trim($validated['company_code']);
         $start_period   = $validated['start_period'];
@@ -46,7 +49,11 @@ class CRJPrintingExpandCtrl extends Controller
             return response()->json(['message' => 'Branch code not eligible for CRJ expansion.'], 400);
         }
 
-        $expansionAreas = $this->checkAreaGprLocalThenHO($brcode);
+        $expansionAreas = areaGPR::select('brcode', 'areaid', 'areaname')
+            ->groupBy('brcode', 'areaid', 'areaname')
+            ->where('brcode', '<>', $brcode)
+            ->where('bookcode', $brcode)
+            ->get();
 
         if ($expansionAreas->isEmpty()) {
             return response()->json(['message' => 'No data found.'], 404);
@@ -74,7 +81,7 @@ class CRJPrintingExpandCtrl extends Controller
         $cachedView = $this->cache->getViewData($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
-                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
+                'Finance.PrintingForms.CRJ.crj-print-expand',
                 $cachedView
             )->setPaper('folio', 'landscape');
             return $pdf->stream('CRJ-LOTS_' . $end_period . '.pdf');
@@ -84,16 +91,19 @@ class CRJPrintingExpandCtrl extends Controller
         $branchDetails = $this->helpers->getBranch($brcode);
 
         $totals = [
-            'gprlot'    => 0.0,
-            'gprplan'   => 0.0,
-            'output'    => 0.0,
-            'discount'  => 0.0,
-            'vat_disc'  => 0.0,
-            'vat_plan'  => 0.0,
+            'gprlot'          => 0.0,
+            'gprcrypt'        => 0.0,
+            'gprplan'         => 0.0,
+            'output'          => 0.0,
+            'evat_crypt'      => 0.0,
+            'discount'        => 0.0,
+            'vat_disc'        => 0.0,
+            'totaldisc_crypt' => 0.0,
+            'total_vat_disc1' => 0.0,
+            'vat_plan'        => 0.0,
         ];
 
         $orsourceData = [];
-
 
         foreach ($expansionAreas as $areaRecord) {
             $otherBranchCode = trim($areaRecord->brcode);
@@ -104,6 +114,7 @@ class CRJPrintingExpandCtrl extends Controller
                 ->where('brcode', $otherBranchCode)
                 ->where('areaid', $areaid)
                 ->orderBy('orsource')
+                ->orderBy('ordate')
                 ->orderBy('ornumber')
                 ->get();
 
@@ -113,6 +124,7 @@ class CRJPrintingExpandCtrl extends Controller
             }
 
             $uniqueSources = array_unique(array_column($crjEntries, 'orsrc'));
+            $contyear      = (int) date('Y');
 
             foreach ($uniqueSources as $source) {
                 $source     = trim($source);
@@ -121,14 +133,21 @@ class CRJPrintingExpandCtrl extends Controller
                 $orSourceResult = $this->buildOrSourceData($crjEntries, $source);
                 $bookEntries    = $this->buildBookEntries($crjEntries, $source, $coaTemplate);
 
-                $gpc = [];
+                $gpc          = [];
+                $discountData = [];
+
+                // Determine area lot type once per area (area-level: crypt/entombment/lot)
+                [$areaLotType] = $this->resolveLotType('', $otherBranchCode, $areaid);
+                $isCryptArea   = in_array($areaLotType, ['crypt', 'epi', 'entombment']);
 
                 if ($company_code !== 'xxx') {
-                    $contyear     = (int) date('Y');
-                    $lotData      = [];
-                    $planData     = [];
-                    $plusData     = [];
-                    $discountData = [];
+                    $lotData  = [];
+                    $planData = [];
+                    $plusData = [];
+
+                    // Snapshot before to compute per-area deltas for crypt JV routing
+                    $lotBefore  = $totals['gprlot'];
+                    $outBefore  = $totals['output'];
 
                     $this->helpers->grossProfitComputationLot(
                         $otherBranchCode,
@@ -141,6 +160,22 @@ class CRJPrintingExpandCtrl extends Controller
                         $totals['gprlot'],
                         $totals['output']
                     );
+
+                    // Prefix each LOT section label with OR source code — matches legacy expand format
+                    foreach ($lotData['sections'] ?? [] as &$sec) {
+                        $sec['label'] = $source . ' - ' . $sec['label'];
+                    }
+                    unset($sec);
+
+                    // Route crypt/entombment GPC into separate JV crypt buckets
+                    if ($isCryptArea) {
+                        $lotDelta = $totals['gprlot'] - $lotBefore;
+                        $outDelta = $totals['output'] - $outBefore;
+                        $totals['gprlot']     -= $lotDelta;
+                        $totals['gprcrypt']   += $lotDelta;
+                        $totals['output']     -= $outDelta;
+                        $totals['evat_crypt'] += $outDelta;
+                    }
 
                     $this->helpers->grossProfitComputationPlan(
                         $otherBranchCode,
@@ -165,10 +200,15 @@ class CRJPrintingExpandCtrl extends Controller
                         $start_period,
                         $end_period,
                         $plusData,
-                        $planData
+                        $planData,
+                        $totals['vat_plan']
                     );
 
-                    if ($company_code === '001') {
+                    // Discounts only for head-office users — matches legacy crjprint1_expand.php line 1173: if ($mybr=="001")
+                    if ($user_brcode === '001') {
+                        $discBefore    = $totals['discount'];
+                        $vatDiscBefore = $totals['vat_disc'];
+
                         $this->helpers->getDiscount(
                             $otherBranchCode,
                             $areaid,
@@ -179,44 +219,81 @@ class CRJPrintingExpandCtrl extends Controller
                             $totals['vat_disc'],
                             $totals['discount'],
                             $source,
+                            // Expansion: areas at the other branch booked to this branch (legacy crjprint1_expand.php)
+                            fn($q) => $q->where('bookcode', $brcode),
                             $discountData
                         );
+
+                        if ($isCryptArea) {
+                            $discDelta    = $totals['discount']  - $discBefore;
+                            $vatDiscDelta = $totals['vat_disc']  - $vatDiscBefore;
+                            $totals['discount']        -= $discDelta;
+                            $totals['totaldisc_crypt'] += $discDelta;
+                            $totals['vat_disc']        -= $vatDiscDelta;
+                            $totals['total_vat_disc1'] += $vatDiscDelta;
+                        }
+                    }
+
+                    // Combined PLAN+PLUS grand total — matches legacy expand combined TOTAL row (lines 1152-1168)
+                    $planPlusCombined = null;
+                    if (!empty($planData['rows']) || !empty($plusData['rows'])) {
+                        $planGt = $planData['grand_total'] ?? [];
+                        $plusGt = $plusData['grand_total'] ?? [];
+                        $combined = [];
+                        foreach (['gcol11', 'gcol21', 'gcol31', 'gcol41', 'gcol51', 'gcol61', 'gcol71', 'gcol81', 'gcol91', 'gcol101'] as $k) {
+                            $v1  = (float) str_replace(',', '', $planGt[$k] ?? '0');
+                            $v2  = (float) str_replace(',', '', $plusGt[$k] ?? '0');
+                            $sum = $v1 + $v2;
+                            $combined[$k] = $sum !== 0.0 ? number_format($sum, 2) : '-';
+                        }
+                        $planPlusCombined = $combined;
                     }
 
                     $gpc = [
-                        'lots' => !empty($lotData['sections'])     ? $lotData      : null,
-                        'plan' => !empty($planData['rows'])         ? $planData     : null,
-                        'plus' => !empty($plusData['rows'])         ? $plusData     : null,
-                        'disc' => !empty($discountData['sections']) ? $discountData : null,
+                        'lots'               => !empty($lotData['sections']) ? $lotData  : null,
+                        'plan'               => !empty($planData['rows'])    ? $planData : null,
+                        'plus'               => !empty($plusData['rows'])    ? $plusData : null,
+                        'disc'               => null,
+                        'plan_plus_combined' => $planPlusCombined,
                     ];
                 }
 
-                $orsourceData[$source] = [
-                    'source_code' => $source,
-                    'source_name' => $sourceName,
-                    'orsource'    => $orSourceResult,
-                    'accounts'    => $bookEntries,
-                    'gpc'         => $gpc,
+                $orsourceData[$areaid . '_' . $source] = [
+                    'source_code'      => $source,
+                    'source_name'      => $sourceName,
+                    'orsource'         => $orSourceResult,
+                    'accounts'         => $bookEntries,
+                    'gpc'              => $gpc,
+                    'area_disc'        => !empty($discountData['sections']) ? $discountData : null,
+                    'area_label'       => 'AREA: ' . trim($areaRecord->areaname) . ' [BOOK: ' . $branchDetails['branch_name'] . ']',
+                    'show_source_code' => false,
                 ];
             }
         }
+
+        $jvno   = date('Y-m', strtotime($start_period));
+        $jvInfo = $this->buildJvEntries($jvno, $totals);
+        ksort($jvInfo);
 
         $header = [
             'branch_details'    => $branchDetails['branch_name'],
             'branch_address' => $branchDetails['branch_address'],
             'start_period'   => date('F d, Y', strtotime($start_period)),
             'end_period'     => date('F d, Y', strtotime($end_period)),
-            'print_name'     => 'CASH RECEIPT JOURNAL - EXPANSION',
+            'print_name'     => 'CASH RECEIPTS JOURNAL - EXPANSION',
             'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
             'draft'          => '',
-            'title'          => 'CASH RECEIPT JOURNAL - EXPANSION',
+            'title'          => 'CASH RECEIPTS JOURNAL - EXPANSION',
             'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($start_period)),
+            'jvno'           => $jvno,
         ];
 
-        $viewData = ['header' => $header, 'body' => $orsourceData, 'breakdown' => [], 'jv_info' => []];
+        $viewData = ['header' => $header, 'body' => $orsourceData, 'breakdown' => [], 'jv_info' => $jvInfo];
+
+        // return response()->json($viewData);
 
         $pdfBytes = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
+            'Finance.PrintingForms.CRJ.crj-print-expand',
             $viewData
         )->setPaper('folio', 'landscape')->output();
 
@@ -230,6 +307,58 @@ class CRJPrintingExpandCtrl extends Controller
     }
 
     // Private helpers
+
+    private function buildJvEntries(string $jvno, array $totals): array
+    {
+        $jvno1    = $jvno . '-01';
+        $jvno2    = $jvno . '-03';
+        $jvInfo   = [$jvno1 => [], $jvno2 => []];
+        $gprlot   = $totals['gprlot'];
+        $gprcrypt = $totals['gprcrypt'];
+        $gprplan  = $totals['gprplan'];
+        $output   = $totals['output'];
+        $evatCrypt = $totals['evat_crypt'];
+        $disc     = $totals['discount'];
+        $vatDisc  = $totals['vat_disc'];
+        $discCrypt   = $totals['totaldisc_crypt'];
+        $vatDiscCrypt = $totals['total_vat_disc1'];
+        $vatPlan  = $totals['vat_plan'];
+
+        // JV #1 — Realization of GPR (lot, crypt, plan)
+        if ($gprlot > 0 || $gprcrypt > 0 || $gprplan > 0) {
+            if ($gprlot   > 0) $jvInfo[$jvno1][] = $this->helpers->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT',   $gprlot,   0);
+            if ($gprcrypt > 0) $jvInfo[$jvno1][] = $this->helpers->jvLine('200 400-04', 'UNREALIZED GROSS PROFIT CRYPT',  $gprcrypt, 0);
+            if ($gprplan  > 0) $jvInfo[$jvno1][] = $this->helpers->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN',   $gprplan,  0);
+            if ($gprlot   > 0) $jvInfo[$jvno1][] = $this->helpers->jvLine('400 100-09', 'REALIZED GROSS PROFIT - LOT',    0, $gprlot);
+            if ($gprcrypt > 0) $jvInfo[$jvno1][] = $this->helpers->jvLine('400 100-10', 'REALIZED GROSS PROFIT - CRYPT',  0, $gprcrypt);
+            if ($gprplan  > 0) $jvInfo[$jvno1][] = $this->helpers->jvLine('400 100-11', 'REALIZED GROSS PROFIT - PLAN',   0, $gprplan);
+            $total = $gprlot + $gprcrypt + $gprplan;
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('', 'TOTAL', $total, $total);
+        }
+
+        // JV #3 — Adjustment on rebates, discounts and EVAT
+        $ugpLot   = $disc + $vatDisc + $output - $vatPlan;
+        $ugpCrypt = $discCrypt + $vatDiscCrypt + $evatCrypt - $vatPlan;
+        $ugpPlan  = $vatPlan;
+
+        if ($output > 0 || $evatCrypt > 0 || $disc > 0 || $discCrypt > 0) {
+            if ($ugpLot   > 0) $jvInfo[$jvno2][] = $this->helpers->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT',   $ugpLot,   0);
+            if ($ugpCrypt > 0) $jvInfo[$jvno2][] = $this->helpers->jvLine('200 400-04', 'UNREALIZED GROSS PROFIT CRYPT',  $ugpCrypt, 0);
+            if ($ugpPlan  > 0) $jvInfo[$jvno2][] = $this->helpers->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN',   $ugpPlan,  0);
+        }
+        if ($disc > 0 || $vatDiscCrypt > 0) {
+            $jvInfo[$jvno2][] = $this->helpers->jvLine('502 210',    'REBATES AND DISCOUNTS', 0, $disc + $vatDisc + $vatDiscCrypt);
+        }
+        if ($output > 0 || $evatCrypt > 0) {
+            $jvInfo[$jvno2][] = $this->helpers->jvLine('200 500-01', 'EVAT - OUTPUT TAX',     0, $output + $evatCrypt);
+        }
+        if ($output > 0 || $evatCrypt > 0 || $disc > 0) {
+            $total = $disc + $vatDisc + $output + $evatCrypt;
+            $jvInfo[$jvno2][] = $this->helpers->jvLine('', 'TOTAL', $total, $total);
+        }
+
+        return $jvInfo;
+    }
 
     private function hasExpansionRecords(
         string $brcode,
@@ -290,10 +419,8 @@ class CRJPrintingExpandCtrl extends Controller
         return $map;
     }
 
-    /**
-     * Build a single CRJ entry row. Does not mutate the COA map;
-     * accumulation is deferred to buildBookEntries per OR source.
-     */
+    // Build a single CRJ entry row. Does not mutate the COA map;
+    // accumulation is deferred to buildBookEntries per OR source.
     private function buildCrjEntry(object $row, string $brcode, string $areaid): array
     {
         $headuid  = $row->uid;
@@ -360,7 +487,7 @@ class CRJPrintingExpandCtrl extends Controller
             'ordate'    => $ordate,
             'ornum'     => $ornumber,
             'contnum'   => $contnumber,
-            'payee'     => str_replace('`', "'", ucwords(strtolower($row->payee))),
+            'payee'     => StringHelperCtrl::toProperCase(str_replace('`', "'", $row->payee)),
             'amount'    => round($amount, 2),
             'paytype'   => $coltype,
             'principal' => $principal,
@@ -482,11 +609,9 @@ class CRJPrintingExpandCtrl extends Controller
         ];
     }
 
-    /**
-     * Build the book-entry (COA) section for a single OR source.
-     * Uses a keyed map for O(1) accumulation, replacing the original O(nÂ²) scan.
-     * The coaTemplate is copied fresh per source so state never leaks between sources.
-     */
+    // Build the book-entry (COA) section for a single OR source.
+    // Uses a keyed map for O(1) accumulation, replacing the original O(nÂ²) scan.
+    // The coaTemplate is copied fresh per source so state never leaks between sources.
     private function buildBookEntries(array $crjEntries, string $source, array $coaTemplate): array
     {
         $coaMap = $coaTemplate;
@@ -591,26 +716,5 @@ class CRJPrintingExpandCtrl extends Controller
                 'credit' => $this->helpers->formatOrDash($sumtotalcr),
             ],
         ];
-    }
-
-    private function checkAreaGprLocalThenHO(string $brcode): mixed
-    {
-        $areaGpr = areaGPR::select('brcode', 'areaid', 'areaname')
-            ->groupBy('brcode', 'areaid', 'areaname')
-            ->where('brcode', '<>', $brcode)
-            ->where('bookcode', $brcode)
-            ->get();
-
-        if ($areaGpr->isEmpty()) {
-            $areaGpr = DB::connection('tfin')
-                ->table('fin_tbl_areagpr')
-                ->select('brcode', 'areaid', 'areaname')
-                ->groupBy('brcode', 'areaid', 'areaname')
-                ->where('brcode', '<>', $brcode)
-                ->where('bookcode', $brcode)
-                ->get();
-        }
-
-        return $areaGpr;
     }
 }
