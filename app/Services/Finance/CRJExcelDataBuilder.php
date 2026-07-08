@@ -2,7 +2,7 @@
 
 namespace App\Services\Finance;
 
-use App\Http\Controllers\Finance\CRJ\CashReceiptsJournalHelpers;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalHelpers;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;

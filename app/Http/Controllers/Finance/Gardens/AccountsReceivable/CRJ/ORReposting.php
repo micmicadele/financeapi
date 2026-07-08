@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\CRJ;
+namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ;
 
 use App\Http\Controllers\Controller;
 use App\Models\Accounting\ArPenalty;
@@ -250,8 +250,12 @@ class ORReposting extends Controller
      */
     public function recalibrate(Request $request)
     {
-        $user   = Auth::user();
-        $BrCode = $user->BrCode;
+        $user = Auth::user();
+        // The OR's own branch (not the caller's session branch) — the frontend always sends this,
+        // since a user can recalibrate ORs for any branch they're authorized to work in. Falls
+        // back to the authenticated user's branch only if the request omits it.
+        $requestBrCode = trim((string) $request->input('brcode', ''));
+        $BrCode = $requestBrCode !== '' ? $requestBrCode : trim((string) ($user?->BrCode ?? ''));
 
         $orNumber = trim($request->input('ornumber', $request->input('OrNumber', '')));
         $orSource = trim($request->input('orsource', $request->input('OrSource', '')));

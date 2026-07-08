@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\CRJ;
+namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ;
 
 use App\Http\Controllers\Controller;
 use App\Services\Finance\CRJCacheService;
