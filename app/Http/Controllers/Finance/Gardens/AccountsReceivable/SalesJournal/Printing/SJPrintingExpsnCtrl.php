@@ -40,6 +40,7 @@ class SJPrintingExpsnCtrl extends Controller
         $arrtrivplan = array();
         $trivtypes = array();
         $sjentry = array();
+        $account_array = array();
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
@@ -87,10 +88,9 @@ class SJPrintingExpsnCtrl extends Controller
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrtrivplan, $trivtypes, 'complete');
 
         //-- SJ Entry
-        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry);
+        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $account_array);
         //-- JV Entry
-        $this->JVEntry($branch_code, 2, $arrsj, $arrnolots, $arrjvent, $arrtrivplan, $arrentry);
-
+        $this->JVEntry($branch_code, 2, $arrsj, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $account_array);
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
@@ -98,12 +98,12 @@ class SJPrintingExpsnCtrl extends Controller
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal-exp',
-            ['header' => $header, 'body' => $final_array]
+            ['header' => $header, 'body' => $final_array, 'account' => $account_array]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_EPI_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
-    public function JVEntry($branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry)
+    public function JVEntry($branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$account_array)
     {
         //-- JV Entries
         $arr_jv = [
@@ -244,6 +244,8 @@ class SJPrintingExpsnCtrl extends Controller
                 $sjentry->account_name = $acctname;
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
+
+                $account_array['CLOSING ENTRY'][] = $sjentry;
             }
         }
     }
@@ -348,8 +350,16 @@ class SJPrintingExpsnCtrl extends Controller
             }
         }
     }
-    public function SJEntry($details, $branch_code, $sale_type, &$arrsj, &$arrentry, &$trivtypes, &$sjentry, )
-    {
+    public function SJEntry(
+        $details,
+        $branch_code,
+        $sale_type,
+        &$arrsj,
+        &$arrentry,
+        &$trivtypes,
+        &$sjentry,
+        &$account_array
+    ) {
         $juanslife = $this->juansLife($branch_code, $details);
         $juanscount = $this->juansCounts($branch_code, $details);
         $juanincome = round(90 * $juanscount, 2);
@@ -470,6 +480,8 @@ class SJPrintingExpsnCtrl extends Controller
                 $sjentry->account_name = $acctname;
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
+
+                $account_array['SALES JOURNAL ENTRY'][] = $sjentry;
             }
         }
     }
