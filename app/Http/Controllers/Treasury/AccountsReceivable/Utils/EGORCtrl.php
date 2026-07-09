@@ -553,7 +553,7 @@ class EGORCtrl extends Controller
         ];
 
         foreach ($otherAccts as $acct) {
-            $accounts->push((object)$acct);
+            $accounts->push((object) $acct);
         }
 
         return response()->json($accounts);
