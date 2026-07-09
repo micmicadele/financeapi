@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CRJCachingCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CRJExcelCtrl;
+use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\ORReposting;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting1Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting2Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
@@ -27,10 +29,13 @@ Route::group(
                     Route::delete('clear', [CRJCachingCtrl::class, 'clearCache']);
                 });
 
-                Route::post('/extract', [CashReceiptsJournalCtrl::class, 'getAllData']);
-                Route::post('/post',    [CashReceiptsJournalCtrl::class, 'postCRJ']);
-                Route::post('/posted',  [CashReceiptsJournalCtrl::class, 'postedCRJ']);
-                Route::post('/unpost',  [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
+                Route::post('/extract',     [CashReceiptsJournalCtrl::class, 'getAllData']);
+                Route::post('/post',        [CashReceiptsJournalCtrl::class, 'postCRJ']);
+                Route::post('/posted',      [CashReceiptsJournalCtrl::class, 'postedCRJ']);
+                Route::post('/unpost',      [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
+                Route::post('/or-detail',   [CashReceiptsJournalCtrl::class, 'getOrDetail']);
+                Route::post('/recalibrate', [ORReposting::class, 'recalibrate']);
+                Route::post('/excel',       [CRJExcelCtrl::class, 'download']);
 
                 Route::group(
                     ['prefix' => 'print'],
