@@ -78,7 +78,6 @@ class COAListCtrl extends Controller
             $data = DB::connection('tfinance')
                 ->table($request['mydb'] . '.dbo.lbCoA')
                 ->select('acctname', 'acctcode')
-                ->where('acctname', $request['acctname'])
                 ->where('acctcode', $request['acctcode'])
                 ->first();
 
@@ -105,7 +104,6 @@ class COAListCtrl extends Controller
         $data = DB::connection('tfinance')
             ->table($request['mydb'] . '.dbo.lbCoA')
             ->select('acctname', 'acctcode')
-            ->where('acctname', '=', $request['acctname'])
             ->where('acctcode', '=', $request['acctcode'])
             ->first();
 

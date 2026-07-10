@@ -14,12 +14,44 @@ class GPRDevCostCtrl extends Controller
     //
     public function fetchAreaGPR(Request $request)
     {
+        $validate = Validator::make($request->all(), [
+            'brcode' => 'required',
+        ], [
+            'brcode.required' => 'Branch is required',
+
+        ]);
+
+        if ($validate->fails()) {
+            return response()->json(['message' => $validate->errors()->first()], 422);
+        }
+
         $data = areaGPR::select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
             ->where('brcode', $request->input('brcode'))
             ->orderBy('areaname')
             ->get();
 
         return response($data);
+    }
+
+    public function fetchAreas(Request $request)
+    {
+        $validate = Validator::make($request->all(), [
+            'brcode' => 'required',
+        ], [
+            'brcode.required' => 'Branch is required',
+        ]);
+
+        if ($validate->fails()) {
+            return response()->json(['message' => $validate->errors()->first()], 422);
+        }
+
+        $data = DB::connection($request->input('brcode'))
+            ->table('lbBranchlotarea')
+            ->leftJoin('tExpand', 'lbBranchlotarea.AreaId', '=', 'tExpand.AreaId')
+            ->selectRaw("lbBranchlotarea.areaid, areaname, CASE WHEN tExpand.BrCode<>tExpand.BookCode THEN 1 ELSE 0 END AS expansion")
+            ->get();
+
+        return response()->json($data);
     }
 
     public function fetchAreaGPRDetails(Request $request)
