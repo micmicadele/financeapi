@@ -28,6 +28,7 @@ class CRJPrinting11_09182018 extends Controller
     }
 
     // Entry point – POST (params from request body, not URL)
+    // UI = BOOK ENTRIES. NOTE: THIS IS ORIGINAL LOTS
     public function CRJPrinting11_09182018(Request $request): Response
     {
         set_time_limit(0);
@@ -90,7 +91,7 @@ class CRJPrinting11_09182018 extends Controller
             return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
         }
 
-        $coaTemplate = $this->helpers->buildChartOfAccountsMap($brcode, $date1, $date2, ['100 200-01', '400 200-01', '200 500-01']);
+        $coaTemplate = $this->helpers->buildChartOfAccountsMap($brcode, $date1, $date2, ['100 200-01', '400 200-01', '200 500-01'], 1);
 
         $crjRows = CRJHead::select(
             'uid',

@@ -1063,7 +1063,8 @@ class CashReceiptsJournalHelpers extends Controller
         string $brcode,
         string $date1,
         string $date2,
-        array  $excludeCodes = []
+        array  $excludeCodes = [],
+        int    $type = 0
     ): array {
         $query = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
@@ -1086,15 +1087,26 @@ class CashReceiptsJournalHelpers extends Controller
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }
 
-        foreach (
-            [
+        $includingCoa = [];
+        if ($type == 1) {
+            $includingCoa = [
                 '100 200-01' => 'CONTRACTS RECEIVABLE LOT',
+                '400 200-01' => 'INTEREST INCOME - LOT',
+                '200 500-01' => 'EVAT - OUTPUT TAX',
+            ];
+        } else {
+            $includingCoa = [
+                '100 200-01' => 'CONTRACTS RECEIVABLE LOT', //
+                '400 200-01' => 'INTEREST INCOME - LOT', //
+                '200 500-01' => 'EVAT - OUTPUT TAX', //
                 '100 200-04' => 'CONTRACTS RECEIVABLE CRYPT',
                 '100 200-07' => 'CONTRACTS RECEIVABLE EPI CRYPT',
-                '400 200-01' => 'INTEREST INCOME - LOT',
                 '400 200-02' => 'INTEREST INCOME - CRYPT',
-                '200 500-01' => 'EVAT - OUTPUT TAX',
-            ] as $code => $name
+            ];
+        }
+
+        foreach (
+            $includingCoa as $code => $name
         ) {
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }
