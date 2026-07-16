@@ -28,7 +28,8 @@ class CRJPrinting11_09182018 extends Controller
     }
 
     // Entry point – POST (params from request body, not URL)
-    // UI = BOOK ENTRIES. NOTE: THIS IS ORIGINAL LOTS
+
+    // BOOK ENTRIES TO UI, ORIGINAL LOTS IN PRINTING
     public function CRJPrinting11_09182018(Request $request): Response
     {
         set_time_limit(0);
@@ -106,7 +107,7 @@ class CRJPrinting11_09182018 extends Controller
             ->whereNotIn('uid', function ($query) use ($brcode) {
                 $query->select('fin_tbl_crjhead_1.uid')
                     ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjhead_1.brcode', $brcode)
                     ->where(function ($q) use ($brcode) {
                         $q->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -284,7 +285,7 @@ class CRJPrinting11_09182018 extends Controller
         return CRJHead::whereNotIn('uid', function ($query) use ($brcode) {
             $query->select('fin_tbl_crjhead_1.uid')
                 ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
-                ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
+                ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
                 ->where('fin_tbl_crjhead_1.brcode', $brcode)
                 ->where(function ($q) use ($brcode) {
                     $q->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -828,17 +829,20 @@ class CRJPrinting11_09182018 extends Controller
         float  &$totaloutput,
         int    &$contyear
     ): array {
+        // RTRIM/CAST/ñ-normalization + contractyear>0 + orsource pushed into SQL: matches
+        // naga-james truth L477 exactly (prevents duplicate area/year blocks from
+        // un-normalized areaname casing/whitespace, and drops contractyear=0/NULL rows).
         $lotRows = CRJLotDetail::select(
-            'fin_tbl_crjlot_detail.areaid',
-            'fin_tbl_crjlot_detail.orsource',
-            'fin_tbl_crjlot_detail.areaname',
-            'fin_tbl_crjlot_detail.contractyear'
+            DB::raw("RTRIM(fin_tbl_crjlot_detail.orsource) as orsource"),
+            DB::raw("RTRIM(fin_tbl_crjlot_detail.areaid) as areaid"),
+            DB::raw("REPLACE(REPLACE(RTRIM(fin_tbl_crjlot_detail.areaname), 'ñ', 'N'), 'Ñ', 'N') as areaname"),
+            DB::raw("CAST(fin_tbl_crjlot_detail.contractyear as INT) as contractyear")
         )
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjlot_detail.headuid', function ($q) use ($brcode) {
                 $q->select('headuid')
                     ->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -847,29 +851,34 @@ class CRJPrinting11_09182018 extends Controller
             })
             ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
             ->where('fin_tbl_crjhead.brcode', $brcode)
-            ->orderBy('fin_tbl_crjlot_detail.orsource')
-            ->orderBy('fin_tbl_crjlot_detail.areaname')
-            ->orderBy('fin_tbl_crjlot_detail.contractyear')
+            ->where('fin_tbl_crjlot_detail.orsource', $source)
+            ->whereRaw('CAST(fin_tbl_crjlot_detail.contractyear as INT) > 0')
+            ->orderBy('orsource')
+            ->orderBy('areaname')
+            ->orderBy('contractyear')
             ->distinct()
             ->get();
 
         $sections       = [];
         $currentSection = null;
         $prevAreaid     = '';
+        $tempContyear   = null;
         $header         = 0;
 
         $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = $col82 = 0.0;
         $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = $gcolx1 = $gcol82 = 0.0;
 
         foreach ($lotRows as $row) {
-            if (trim($row->orsource) !== $source) {
-                continue;
-            }
-
             $contyear   = (int) $row->contractyear;
             $rowAreaid  = strtolower(trim($row->areaid));
             $areaname   = trim($row->areaname);
             $disLtype   = $lotTypeMap[$rowAreaid] ?? 'lot';
+
+            // Duplicate (areaid, contractyear) guard — matches naga-james tempcontyear dedup
+            if ($contyear === $tempContyear && $prevAreaid === $rowAreaid) {
+                continue;
+            }
+            $tempContyear = $contyear;
 
             if ($header > 0 && $prevAreaid !== $rowAreaid) {
                 $currentSection['subtotal'] = [
@@ -1367,7 +1376,7 @@ class CRJPrinting11_09182018 extends Controller
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjlot_detail.headuid', function ($q) use ($brcode) {
                 $q->select('headuid')->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -1540,7 +1549,7 @@ class CRJPrinting11_09182018 extends Controller
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjsundries.headuid', function ($q) use ($brcode) {
                 $q->select('headuid')->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -1580,7 +1589,7 @@ class CRJPrinting11_09182018 extends Controller
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjsundries.headuid', function ($q) use ($brcode) {
                 $q->select('fin_tbl_crjlot_detail.headuid')->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
