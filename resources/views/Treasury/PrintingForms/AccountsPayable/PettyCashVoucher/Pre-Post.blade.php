@@ -99,15 +99,6 @@
             @include('Treasury.PrintingForms.AccountsPayable.PettyCashVoucher.components.pcv-header')
         </thead>
 
-        {{--
-            Each PCV is wrapped in its own single-cell row containing a NESTED table.
-            Dompdf's page-break-inside:avoid is not honored on <tbody>/<tr> row-groups
-            (it only checks the ancestor <table>/block chain - see
-            FrameDecorator/Page.php::_page_break_allowed, "Rule B (table row)").
-            Nesting is the documented workaround: rows inside a nested table can never
-            be a break candidate (_in_table > 1), so Dompdf is forced to break between
-            OUTER rows instead - keeping each PCV's main row + account lines atomic.
-        --}}
         <tbody>
             @foreach ($body as $data)
                 <tr>

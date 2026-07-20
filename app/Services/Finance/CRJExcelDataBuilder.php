@@ -6,9 +6,10 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJour
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;
-use App\Models\Finance\CRJLotDetails;
+use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\SJHead;
+use App\Models\Finance\tExpand;
 use Illuminate\Support\Facades\DB;
 
 class CRJExcelDataBuilder
@@ -324,7 +325,7 @@ class CRJExcelDataBuilder
             ->whereNotIn('uid', function ($q) use ($brcode) {
                 $q->select('fin_tbl_crjhead_1.uid')
                     ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjhead_1.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -688,7 +689,7 @@ class CRJExcelDataBuilder
             return 'epi';
         }
 
-        $lotDetail = CRJLotDetails::select('areaid')->where('headuid', $headuid)->first();
+        $lotDetail = CRJLotDetail::select('areaid')->where('headuid', $headuid)->first();
         if (!$lotDetail) return '';
 
         $areaid = strtolower(trim($lotDetail->areaid));
@@ -708,7 +709,7 @@ class CRJExcelDataBuilder
         $epi = SJHead::where('contno', $contnumber)->where('brcode', $brcode)->where('epi', 1)->first();
         if ($epi) return 'epi';
 
-        $lotDetail = CRJLotDetails::select('areaid')->where('headuid', $headuid)->first();
+        $lotDetail = CRJLotDetail::select('areaid')->where('headuid', $headuid)->first();
         if (!$lotDetail) return '';
 
         $areaid = strtolower(trim($lotDetail->areaid));
@@ -727,12 +728,20 @@ class CRJExcelDataBuilder
         $isEpi = SJHead::where('brcode', $brcode)->where('contno', $contnumber)->where('epi', 1)->exists();
         if ($isEpi) return ['epi', null];
 
+        // tExpand: SJ-independent EPI crypt classification (parity with resolveContractType /
+        // CRJPrintingExpandCtrl) — columbarium contracts not in SJHead resolve to epi here.
+        $isExpandEpi = tExpand::where('BrCode', $brcode)->where('BookCode', $brcode)
+            ->where('AreaId', strtolower(trim($areaid)))->where('reporttag', 'EPI')->exists();
+        if ($isExpandEpi) return ['epi', null];
+
         $db1     = $brcode !== '018' ? 'IARS_' . $brcode : 'IARS';
         $rsltype = DB::table("{$db1}.dbo.tLots")
             ->select('LotType')->whereIn('LotType', ['entombment', 'crypt'])
             ->where('AreaId', $areaid)->distinct()->first();
 
-        return [$rsltype ? trim($rsltype->LotType) : 'lot', $rsltype];
+        // Normalise to lowercase: tLots stores LotType uppercase ("CRYPT"); downstream
+        // buildBookEntriesExpand compares against lowercase crypt-family tokens.
+        return [$rsltype ? strtolower(trim($rsltype->LotType)) : 'lot', $rsltype];
     }
 
     // OR-source row builder (shared local version for Ctrl11/09182018/Expand)
@@ -862,13 +871,14 @@ class CRJExcelDataBuilder
             }
         }
 
+        // Per accountant: crypt-family (crypt + epi/columbarium + entombment) → 100 200-07 /
+        // 400 200-02; only plain lot stays in 100 200-01 / 400 200-01. 100 200-04 retired.
         foreach (
             [
-                '100 200-01' => $sumPrin + $sumEntomb,
-                '100 200-04' => $sumCrypt,
-                '100 200-07' => $sumEpiCrypt,
-                '400 200-01' => $sumInte + $sumIEntomb,
-                '400 200-02' => $sumICrypt + $sumIEpiCrypt,
+                '100 200-01' => $sumPrin,
+                '100 200-07' => $sumCrypt + $sumEpiCrypt + $sumEntomb,
+                '400 200-01' => $sumInte,
+                '400 200-02' => $sumICrypt + $sumIEpiCrypt + $sumIEntomb,
                 '200 500-01' => $sumVat,
             ] as $code => $value
         ) {
@@ -959,23 +969,24 @@ class CRJExcelDataBuilder
 
         foreach ($crjEntries as $entry) {
             if (trim($entry['orsrc']) !== $source) continue;
-            $lottype = $entry['lottype'];
+            // crypt-family (epi / crypt / entombment) → 100 200-07 / 400 200-02; lot → 100 200-01 / 400 200-01
+            $isCrypt = in_array($entry['lottype'], ['epi', 'crypt', 'entombment'], true);
 
             foreach ($entry['principal'] as $v) {
                 $val = (float) $v;
-                if ($lottype === 'epi') $sumCrypt += $val;
+                if ($isCrypt) $sumCrypt += $val;
                 else $sumPrin += $val;
                 $sumCr += $val;
             }
             foreach ($entry['interest'] as $v) {
                 $val = (float) $v;
-                if ($lottype === 'epi') $sumICrypt += $val;
+                if ($isCrypt) $sumICrypt += $val;
                 else $sumInte += $val;
                 $sumCr += $val;
             }
             foreach ($entry['intvat'] as $v) {
                 $val = (float) $v;
-                if ($lottype === 'epi') $sumICrypt -= $val;
+                if ($isCrypt) $sumICrypt -= $val;
                 else $sumInte -= $val;
                 $sumVat += $val;
             }
@@ -1062,7 +1073,7 @@ class CRJExcelDataBuilder
         int &$contyear,
         ?string $filterAreaid = null
     ): array {
-        $query = CRJLotDetails::select(
+        $query = CRJLotDetail::select(
             'fin_tbl_crjlot_detail.areaid',
             'fin_tbl_crjlot_detail.orsource',
             'fin_tbl_crjlot_detail.areaname',
@@ -1071,7 +1082,7 @@ class CRJExcelDataBuilder
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjlot_detail.headuid', function ($q) use ($brcode) {
                 $q->select('headuid')->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)->orWhere('fin_tbl_areagpr.expansion', 1);
@@ -1472,7 +1483,7 @@ class CRJExcelDataBuilder
         float &$total_vat_disc,
         float &$totaldisc_crypt
     ): array {
-        $discRows = CRJLotDetails::select(
+        $discRows = CRJLotDetail::select(
             'fin_tbl_crjlot_detail.orsource',
             'fin_tbl_crjlot_detail.areaid',
             'fin_tbl_crjlot_detail.areaname',
@@ -1481,7 +1492,7 @@ class CRJExcelDataBuilder
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('headuid', function ($q) use ($brcode) {
                 $q->select('headuid')->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)->orWhere('fin_tbl_areagpr.expansion', 1);
@@ -1602,7 +1613,7 @@ class CRJExcelDataBuilder
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjsundries.headuid', function ($q) use ($brcode) {
                 $q->select('headuid')->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)->orWhere('fin_tbl_areagpr.expansion', 1);
@@ -1632,7 +1643,7 @@ class CRJExcelDataBuilder
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjsundries.headuid', function ($q) use ($brcode) {
                 $q->select('fin_tbl_crjlot_detail.headuid')->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)->orWhere('fin_tbl_areagpr.expansion', 1);
@@ -1803,7 +1814,7 @@ class CRJExcelDataBuilder
         return $result;
     }
 
-    private function buildChartOfAccountsMapExpand(array $otherBranchCodes, string $date1, string $date2): array
+    private function buildChartOfAccountsMapExpand(array $otherBranchCodes, string $date1, string $date2, int $type = 0): array
     {
         $rows = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
@@ -1819,15 +1830,26 @@ class CRJExcelDataBuilder
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }
 
-        foreach (
-            [
+        $includingCoa = [];
+        if ($type == 1) {
+            $includingCoa = [
                 '100 200-01' => 'CONTRACTS RECEIVABLE LOT',
+                '400 200-01' => 'INTEREST INCOME - LOT',
+                '200 500-01' => 'EVAT - OUTPUT TAX',
+            ];
+        } else {
+            $includingCoa = [
+                '100 200-01' => 'CONTRACTS RECEIVABLE LOT', //
+                '400 200-01' => 'INTEREST INCOME - LOT', //
+                '200 500-01' => 'EVAT - OUTPUT TAX', //
                 '100 200-04' => 'CONTRACTS RECEIVABLE CRYPT',
                 '100 200-07' => 'CONTRACTS RECEIVABLE EPI CRYPT',
-                '400 200-01' => 'INTEREST INCOME - LOT',
                 '400 200-02' => 'INTEREST INCOME - CRYPT',
-                '200 500-01' => 'EVAT - OUTPUT TAX',
-            ] as $code => $name
+            ];
+        }
+
+        foreach (
+            $includingCoa as $code => $name
         ) {
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }

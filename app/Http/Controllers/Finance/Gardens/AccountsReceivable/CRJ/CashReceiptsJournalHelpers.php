@@ -493,7 +493,7 @@ class CashReceiptsJournalHelpers extends Controller
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereIn('fin_tbl_crjlot_detail.areaid', function ($query) use ($brcode, $areagprCondition) {
                 $query->select('areaid')
-                    ->from('fin_tbl_areagpr')
+                    ->from('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr')
                     ->where('brcode', $brcode);
                 $areagprCondition($query);
             })
@@ -885,7 +885,9 @@ class CashReceiptsJournalHelpers extends Controller
     }
 
     // Builds the book-entry (COA) block for one source pass.
-    // 2-way principal split: lot (cntype='') vs epi (cntype='epi').
+    // 2-way principal split: lot (cntype='') → 100 200-01/400 200-01 vs crypt-family
+    // (cntype='epi', covering epi/crypt/entombment) → 100 200-07/400 200-02. resolveContractType
+    // collapses every crypt-family type to 'epi' so this stays a 2-way split.
     // Resets coaMap balances before accumulating — caller must pass a fresh copy per source.
     // Used by CRJPrinting1 and CRJPrinting2 (CRJPrinting11 has a 4-way split and stays local).
     public function buildBookEntries(array $crjEntries, string $source, array &$coaMap): array
@@ -1048,6 +1050,19 @@ class CashReceiptsJournalHelpers extends Controller
             if ($lot) {
                 return 'epi';
             }
+
+            // crypt / entombment lots (non-EPI-flagged) are also crypt-family: their receivable
+            // posts to 100 200-07 (EPI CRYPT) and interest to 400 200-02, not the LOT codes.
+            // Returned as 'epi' because buildBookEntries collapses all crypt-family to those codes.
+            $cryptLot = DB::table("{$db1}.dbo.tLots")
+                ->where('AreaId', $areaid)
+                ->whereRaw("LOWER(RTRIM(LotType)) IN ('crypt', 'entombment')")
+                ->select('LotType')
+                ->first();
+
+            if ($cryptLot) {
+                return 'epi';
+            }
         }
 
         return '';
@@ -1063,13 +1078,14 @@ class CashReceiptsJournalHelpers extends Controller
         string $brcode,
         string $date1,
         string $date2,
-        array  $excludeCodes = []
+        array  $excludeCodes = [],
+        int    $type = 0
     ): array {
         $query = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->leftJoin('TFINANCE.dbo.lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
             ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
-            ->where('fin_tbl_crjsundries.brcode', $brcode)
+            ->where('fin_tbl_crjhead.brcode', $brcode)
             ->orderBy('fin_tbl_crjsundries.acctcode')
             ->distinct();
 
@@ -1080,21 +1096,35 @@ class CashReceiptsJournalHelpers extends Controller
         $map = [];
         foreach ($query->get() as $row) {
             $code = $row->acctcode;
+            // StringHelperCtrl::toHtml() is the htmlconv() port (already includes '/' -> '|'),
+            // matching naga-james: htmlconv(trim($acctname)) then str_replace('/','|') — see
+            // CashReceiptsJournalCtrl::501 for the same pattern applied to payee names.
             $name = is_null($row->acctname)
                 ? ''
-                : trim(str_replace(['Ñ', '/', "'"], ['N', '|', '`'], $row->acctname));
+                : StringHelperCtrl::toHtml(trim($row->acctname));
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }
 
-        foreach (
-            [
+        $includingCoa = [];
+        if ($type == 1) {
+            $includingCoa = [
                 '100 200-01' => 'CONTRACTS RECEIVABLE LOT',
+                '400 200-01' => 'INTEREST INCOME - LOT',
+                '200 500-01' => 'EVAT - OUTPUT TAX',
+            ];
+        } else {
+            $includingCoa = [
+                '100 200-01' => 'CONTRACTS RECEIVABLE LOT', //
+                '400 200-01' => 'INTEREST INCOME - LOT', //
+                '200 500-01' => 'EVAT - OUTPUT TAX', //
                 '100 200-04' => 'CONTRACTS RECEIVABLE CRYPT',
                 '100 200-07' => 'CONTRACTS RECEIVABLE EPI CRYPT',
-                '400 200-01' => 'INTEREST INCOME - LOT',
                 '400 200-02' => 'INTEREST INCOME - CRYPT',
-                '200 500-01' => 'EVAT - OUTPUT TAX',
-            ] as $code => $name
+            ];
+        }
+
+        foreach (
+            $includingCoa as $code => $name
         ) {
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }
