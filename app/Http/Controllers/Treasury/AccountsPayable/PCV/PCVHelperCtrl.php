@@ -152,10 +152,6 @@ class PCVHelperCtrl extends Controller
         return response()->json($this->getRRFSignatories($brcode, $empid));
     }
 
-    // Normalize a signatories payload from the pre-post dialog into the nested
-    // preparedBy/checkedBy/notedBy shape. When an empid is supplied the canonical name and
-    // position are resolved from the employee record so stored/printed names match the format
-    // produced everywhere else in the system.
     public function resolveRrfSignatories(array $reqSig): array
     {
         $roles = ['preparedBy', 'checkedBy', 'notedBy'];
