@@ -37,6 +37,7 @@ class CRJPrinting11Ctrl extends Controller
             'start_period' => 'required|date',
             'end_period'   => 'required|date',
             'user_id'      => 'required',
+            'force'        => 'nullable|boolean',
         ]);
 
         $companyCode = trim($validated['company_code']);
@@ -47,6 +48,9 @@ class CRJPrinting11Ctrl extends Controller
         $jvno        = date('Y-m', strtotime($date1));
         $repyear     = (int) date('Y', strtotime($date2));
         $rem         = $userId . ' [' . date('mdYHi') . ']';
+        // force=true (RECALCULATE) bypasses the cache read so the report is recomputed from the
+        // freshly-extracted tables and the cache entry is overwritten below.
+        $force       = $request->boolean('force');
 
         if ($brcode !== '002' && $brcode !== '004' && $brcode !== '011') {
             return response()->json(['message' => 'Branch code not allowed.'], 400);
@@ -57,13 +61,13 @@ class CRJPrinting11Ctrl extends Controller
         }
 
         // Layer 3 — serve cached PDF directly (no DB calls)
-        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11', $date1, $date2);
+        $cachedPdfPath = $force ? null : $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11', $date1, $date2);
         if ($cachedPdfPath !== null) {
             return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
         }
 
         // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
-        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint11', $date1, $date2);
+        $cachedView = $force ? null : $this->cache->getViewData($brcode, $companyCode, 'crjprint11', $date1, $date2);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.CRJ.crj-print11',

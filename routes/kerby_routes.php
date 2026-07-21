@@ -30,6 +30,7 @@ Route::group(
                 });
 
                 Route::post('/extract',     [CashReceiptsJournalCtrl::class, 'getAllData']);
+                Route::post('/recalculate', [CashReceiptsJournalCtrl::class, 'recalculate']);
                 Route::post('/post',        [CashReceiptsJournalCtrl::class, 'postCRJ']);
                 Route::post('/posted',      [CashReceiptsJournalCtrl::class, 'postedCRJ']);
                 Route::post('/unpost',      [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
