@@ -5,7 +5,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJo
 use App\Http\Controllers\Finance\Gardens\BudgetCompliance\ReconciliationListing\ReconciliationListingCtrl;
 use App\Http\Controllers\Finance\Gardens\BudgetCompliance\ScheduleSalesDiscountSC\ScheduleSalesDiscountScController;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\Cashflow\MainExtractionCtrl;
-use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPositionCtr;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPositionCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\GeneralLedger;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\StatementOfIncome;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\TrialBalance\TrialBalanceCtrl;
@@ -111,9 +111,9 @@ Route::group(['prefix' => 'fs'], function () {
 
     // Statement of Financial Position
     Route::group(['prefix' => 'financial_position'], function () {
-        Route::get('/extract/{brcode}/{cutoff}', [FinancialPositionCtr::class, "extractFinancialPosition"]);
-        Route::get('/asset/{brcode}/{cutoff}', [FinancialPositionCtr::class, "printFinancialPositionAsset"]);
-        Route::post('/modify', [FinancialPositionCtr::class, "modifyRecord"]);
+        Route::get('/extract/{brcode}/{cutoff}', [FinancialPositionCtrl::class, "extractFinancialPosition"]);
+        Route::get('/asset/{brcode}/{cutoff}', [FinancialPositionCtrl::class, "printFinancialPositionAsset"]);
+        Route::post('/modify', [FinancialPositionCtrl::class, "modifyRecord"]);
     });
 
     //GL
