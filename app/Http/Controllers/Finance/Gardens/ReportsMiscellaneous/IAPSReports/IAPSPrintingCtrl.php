@@ -88,9 +88,10 @@ class IAPSPrintingCtrl extends Controller
      ->get();
     if (count($getPCVBody) > 0) {
      foreach ($getPCVBody as $pcvBody) {
-      $AcctCode = $pcvBody->acctcode;
-      $lnDebit  = $pcvBody->debit;
-      $lnCredit = $pcvBody->credit;
+      $AcctCode   = $pcvBody->acctcode;
+      $subStrAcct = substr($AcctCode, 0, 4);
+      $lnDebit    = $pcvBody->debit;
+      $lnCredit   = $pcvBody->credit;
       if ($AcctCode == $vpcode || $AcctCode == '100 100-01-01') {
        $final_data['VP'] += $lnCredit;
       } else {
@@ -128,23 +129,23 @@ class IAPSPrintingCtrl extends Controller
         if ($i >= 1 && $i <= 5) {
          for ($x = 0; $x <= 9; $x++) {
           $ac = $tmpac . $x . " ";
-          if ($i == 1 && substr($AcctCode, 0, 4) == $ac) {
+          if ($i == 1 && $subStrAcct == $ac) {
            $final_data['drcost'] += $lnDebit - $lnCredit;
            break 2;
           }
-          if ($i == 2 && substr($AcctCode, 0, 4) == $ac) {
+          if ($i == 2 && $subStrAcct == $ac) {
            $final_data['mkt'] += $lnDebit - $lnCredit;
            break 2;
           }
-          if ($i == 3 && substr($AcctCode, 0, 4) == $ac) {
+          if ($i == 3 && $subStrAcct == $ac) {
            $final_data['gen'] += $lnDebit - $lnCredit;
            break 2;
           }
-          if ($i == 4 && substr($AcctCode, 0, 4) == $ac) {
+          if ($i == 4 && $subStrAcct == $ac) {
            $final_data['park'] += $lnDebit - $lnCredit;
            break 2;
           }
-          if ($i == 5 && substr($AcctCode, 0, 4) == $ac) {
+          if ($i == 5 && $subStrAcct == $ac) {
            $final_data['head'] += $lnDebit - $lnCredit;
            break 2;
           }
@@ -152,15 +153,15 @@ class IAPSPrintingCtrl extends Controller
         } elseif ($i >= 6 && $i <= 8) {
          for ($x = 0; $x <= 9; $x++) {
           $ac = $tmpac . $x . " ";
-          if ($i == 6 && substr($AcctCode, 0, 4) == $ac) {
+          if ($i == 6 && $subStrAcct == $ac) {
            $final_data['confi'] += $lnDebit - $lnCredit;
            break 2;
           }
-          if ($i == 7 && substr($AcctCode, 0, 4) == $ac) {
+          if ($i == 7 && $subStrAcct == $ac) {
            $final_data['central'] += $lnCredit - $lnDebit;
            break 2;
           }
-          if ($i == 8 && substr($AcctCode, 0, 4) == $ac) {
+          if ($i == 8 && $subStrAcct == $ac) {
            $final_data['prov'] += $lnDebit - $lnCredit;
            break 2;
           }
@@ -345,6 +346,8 @@ class IAPSPrintingCtrl extends Controller
    $final_data['central'] = 0;
    $final_data['prov']    = 0;
    foreach ($getBody as $dataBody) {
+    $subStr4 = substr($dataBody->acctcode, 0, 4);
+    $subStr5 = substr($dataBody->acctcode, 0, 5);
     if ($dataBody->acctcode == '200 100' || $dataBody->acctcode == '02111' || $dataBody->acctcode == '100 100-02-54') {
      $final_data['rf'] += $dataBody->credit;
     } else {
@@ -381,23 +384,23 @@ class IAPSPrintingCtrl extends Controller
       if ($i >= 1 && $i <= 5) {
        for ($x = 0; $x <= 9; $x++) {
         $ac = $tmpac . $x . " ";
-        if ($i == 1 && substr($dataBody->acctcode, 0, 4) == $ac) {
+        if ($i == 1 && $subStr4 == $ac) {
          $final_data['drcost'] += $dataBody->debit - $dataBody->credit;
          break 2;
         }
-        if ($i == 2 && substr($dataBody->acctcode, 0, 4) == $ac) {
+        if ($i == 2 && $subStr4 == $ac) {
          $final_data['mkt'] += $dataBody->debit - $dataBody->credit;
          break 2;
         }
-        if ($i == 3 && substr($dataBody->acctcode, 0, 4) == $ac) {
+        if ($i == 3 && $subStr4 == $ac) {
          $final_data['gen'] += $dataBody->debit - $dataBody->credit;
          break 2;
         }
-        if ($i == 4 && substr($dataBody->acctcode, 0, 4) == $ac) {
+        if ($i == 4 && $subStr4 == $ac) {
          $final_data['park'] += $dataBody->debit - $dataBody->credit;
          break 2;
         }
-        if ($i == 5 && substr($dataBody->acctcode, 0, 4) == $ac) {
+        if ($i == 5 && $subStr4 == $ac) {
          $final_data['head'] += $dataBody->debit - $dataBody->credit;
          break 2;
         }
@@ -405,15 +408,15 @@ class IAPSPrintingCtrl extends Controller
       } elseif ($i >= 1 && $i <= 5) {
        for ($x = 0; $x <= 9; $x++) {
         $ac = $tmpac . $x . " ";
-        if ($i == 6 && substr($dataBody->acctcode, 0, 5) == $ac) {
+        if ($i == 6 && $subStr5 == $ac) {
          $final_data['confi'] += $dataBody->debit - $dataBody->credit;
          break 2;
         }
-        if ($i == 7 && substr($dataBody->acctcode, 0, 5) == $ac) {
+        if ($i == 7 && $subStr5 == $ac) {
          $final_data['central'] += $dataBody->credit - $dataBody->debit;
          break 2;
         }
-        if ($i == 8 && substr($dataBody->acctcode, 0, 5) == $ac) {
+        if ($i == 8 && $subStr5 == $ac) {
          $final_data['prov'] += $dataBody->debit - $dataBody->credit;
          break 2;
         }
@@ -625,28 +628,35 @@ class IAPSPrintingCtrl extends Controller
 
   if ($branch->company == "VENTURES" || $branch->company == "MORTUARY") {
    for ($i = 0; $i < count($acctCodes1); $i++) {
-    $var = $acctCodes1[$i];
-    if (substr($var, 0, 2) == "50" || substr($var, 0, 2) == "60" || substr($var, 0, 2) == "70") {
+    $var         = $acctCodes1[$i];
+    $subStrAcct1 = substr($var, 0, 2);
+    if ($subStrAcct1 == "50" || $subStrAcct1 == "60" || $subStrAcct1 == "70") {
      $acctCodes1[$i] = "";
     }
    }
    for ($i = 0; $i < count($acctCodes2); $i++) {
-    $var = $acctCodes2[$i];
-    if (substr($var, 0, 2) == "50" || substr($var, 0, 2) == "60" || substr($var, 0, 2) == "70") {
+    $var         = $acctCodes2[$i];
+    $subStrAcct2 = substr($var, 0, 2);
+    if ($subStrAcct2 == "50" || $subStrAcct2 == "60" || $subStrAcct2 == "70") {
     } else {
      $acctCodes2[$i] = "";
     }
    }
   } else {
    for ($i = 0; $i < count($acctCodes1); $i++) {
-    $var = $acctCodes1[$i];
-    if (substr($var, 0, 2) == "50" || substr($var, 0, 2) == "60" || substr($var, 0, 2) == "70" || substr($var, 0, 2) == "80" || substr($var, 0, 2) == "90" || substr($var, 0, 4) == "1000" || substr($var, 0, 4) == "1100" || substr($var, 0, 4) == "1200") {
+    $var           = $acctCodes1[$i];
+    $subStrAcct1   = substr($var, 0, 2);
+    $subStrAcct1_4 = substr($var, 0, 4);
+    if ($subStrAcct1 == "50" || $subStrAcct1 == "60" || $subStrAcct1 == "70" || $subStrAcct1 == "80" || $subStrAcct1 == "90" || $subStrAcct1_4 == "1000" || $subStrAcct1_4 == "1100" || $subStrAcct1_4 == "1200") {
      $acctCodes1[$i] = "";
     }
    }
    for ($i = 0; $i < count($acctCodes2); $i++) {
-    $var = $acctCodes2[$i];
-    if (substr($var, 0, 2) == "50" || substr($var, 0, 2) == "60" || substr($var, 0, 2) == "70" || substr($var, 0, 2) == "80" || substr($var, 0, 2) == "90" || substr($var, 0, 4) == "1000" || substr($var, 0, 4) == "1100" || substr($var, 0, 4) == "1200") {
+    $var           = $acctCodes2[$i];
+    $subStrAcct2   = substr($var, 0, 2);
+    $subStrAcct2_4 = substr($var, 0, 4);
+
+    if ($subStrAcct2 == "50" || $subStrAcct2 == "60" || $subStrAcct2 == "70" || $subStrAcct2 == "80" || $subStrAcct2 == "90" || $subStrAcct2_4 == "1000" || $subStrAcct2_4 == "1100" || $subStrAcct2_4 == "1200") {
     } else {
      $acctCodes2[$i] = "";
     }
@@ -1257,6 +1267,9 @@ class IAPSPrintingCtrl extends Controller
     }
 
     foreach ($dvBody as $dvData) {
+     $subStrAcct4 = substr($dvData->acctcode, 0, 4);
+     $subStrAcct5 = substr($dvData->acctcode, 0, 5);
+
      if ($dvData->acctcode == $vp_code) {
       $final_data['vp'] += $dvData->credit;
      } else {
@@ -1293,23 +1306,23 @@ class IAPSPrintingCtrl extends Controller
        if ($i >= 1 && $i <= 5) {
         for ($x = 0; $x <= 9; $x++) {
          $ac = $tmpac . $x . " ";
-         if ($i == 1 && substr($dvData->acctcode, 0, 4) == $ac) {
+         if ($i == 1 && $subStrAcct4 == $ac) {
           $final_data['drcost'] += $dvData->debit - $dvData->credit;
           break 2;
          }
-         if ($i == 2 && substr($dvData->acctcode, 0, 4) == $ac) {
+         if ($i == 2 && $subStrAcct4 == $ac) {
           $final_data['mkt'] += $dvData->debit - $dvData->credit;
           break 2;
          }
-         if ($i == 3 && substr($dvData->acctcode, 0, 4) == $ac) {
+         if ($i == 3 && $subStrAcct4 == $ac) {
           $final_data['gen'] += $dvData->debit - $dvData->credit;
           break 2;
          }
-         if ($i == 4 && substr($dvData->acctcode, 0, 4) == $ac) {
+         if ($i == 4 && $subStrAcct4 == $ac) {
           $final_data['park'] += $dvData->debit - $dvData->credit;
           break 2;
          }
-         if ($i == 5 && substr($dvData->acctcode, 0, 4) == $ac) {
+         if ($i == 5 && $subStrAcct4 == $ac) {
           $final_data['head'] += $dvData->debit - $dvData->credit;
           break 2;
          }
@@ -1317,15 +1330,15 @@ class IAPSPrintingCtrl extends Controller
        } elseif ($i >= 6 && $i <= 8) {
         for ($x = 0; $x <= 9; $x++) {
          $ac = $tmpac . $x . " ";
-         if ($i == 6 && substr($dvData->acctcode, 0, 5) == $ac) {
+         if ($i == 6 && $subStrAcct5 == $ac) {
           $final_data['confi'] += $dvData->debit - $dvData->credit;
           break 2;
          }
-         if ($i == 7 && substr($dvData->acctcode, 0, 5) == $ac) {
+         if ($i == 7 && $subStrAcct5 == $ac) {
           $final_data['central'] += $dvData->credit - $dvData->debit;
           break 2;
          }
-         if ($i == 8 && substr($dvData->acctcode, 0, 5) == $ac) {
+         if ($i == 8 && $subStrAcct5 == $ac) {
           $final_data['prov'] += $dvData->debit - $dvData->credit;
           break 2;
          }
@@ -1535,14 +1548,19 @@ class IAPSPrintingCtrl extends Controller
   $acctCode2 = collect($allAcctCode)->flatten(1)->pluck('acctcode')->values()->toArray();
 
   for ($i = 0; $i < count($acctCode2); $i++) {
-   $var = $acctCode2[$i];
-   if (substr($var, 0, 2) == "50" || substr($var, 0, 2) == "60" || substr($var, 0, 2) == "70" || substr($var, 0, 2) == "80" || substr($var, 0, 2) == "90" || substr($var, 0, 4) == "1000" || substr($var, 0, 4) == "1100" || substr($var, 0, 4) == "1200") {
+   $var           = $acctCode2[$i];
+   $subStrAcct2   = substr($var, 0, 2);
+   $subStrAcct2_4 = substr($var, 0, 4);
+
+   if ($subStrAcct2 == "50" || $subStrAcct2 == "60" || $subStrAcct2 == "70" || $subStrAcct2 == "80" || $subStrAcct2 == "90" || $subStrAcct2_4 == "1000" || $subStrAcct2_4 == "1100" || $subStrAcct2_4 == "1200") {
     $acctCode2[$i] = "";
    }
   }
   for ($i = 0; $i < count($acctCode1); $i++) {
-   $var = $acctCode1[$i];
-   if (substr($var, 0, 2) == "50" || substr($var, 0, 2) == "60" || substr($var, 0, 2) == "70" || substr($var, 0, 2) == "80" || substr($var, 0, 2) == "90" || substr($var, 0, 4) == "1000" || substr($var, 0, 4) == "1100" || substr($var, 0, 4) == "1200") {
+   $var           = $acctCode1[$i];
+   $subStrAcct1   = substr($var, 0, 2);
+   $subStrAcct1_4 = substr($var, 0, 4);
+   if ($subStrAcct1 == "50" || $subStrAcct1 == "60" || $subStrAcct1 == "70" || $subStrAcct1 == "80" || $subStrAcct1 == "90" || $subStrAcct1_4 == "1000" || $subStrAcct1_4 == "1100" || $subStrAcct1_4 == "1200") {
    } else {
     $acctCode1[$i] = "";
    }
@@ -2609,7 +2627,7 @@ class IAPSPrintingCtrl extends Controller
 
   $data         = [];
   $getcheckData = CheckBook::selectRaw("DISTINCT bankname,acctnum")
-   ->whereRaw("brcode IN (" . $brcode . ")")
+   ->whereRaw("brcode IN ( ? )" . [$brcode])
    ->orderby('bankname')
    ->get();
 
@@ -2758,7 +2776,7 @@ class IAPSPrintingCtrl extends Controller
   }
 
   $getBankNames = CheckBook::selectRaw("DISTINCT bankname, acctnum")
-   ->whereRaw("brcode IN (" . $brcode . ")")
+   ->whereRaw("brcode IN ( ? )" . [$brcode])
    ->orderby('bankname')
    ->get();
 
@@ -2821,7 +2839,7 @@ class IAPSPrintingCtrl extends Controller
   }
 
   $getBankNames = CheckBook::selectRaw("DISTINCT bankname, acctnum")
-   ->whereRaw("brcode IN (" . $brcode . ")")
+   ->whereRaw("brcode IN ( ? )" . [$brcode])
    ->orderby('bankname')
    ->get();
 
@@ -2886,7 +2904,7 @@ class IAPSPrintingCtrl extends Controller
   }
 
   $getBankNames = CheckBook::selectRaw("DISTINCT bankname, acctnum")
-   ->whereRaw("brcode IN (" . $brcode . ")")
+   ->whereRaw("brcode IN ( ? )" . [$brcode])
    ->orderby('bankname')
    ->get();
 
@@ -2895,7 +2913,7 @@ class IAPSPrintingCtrl extends Controller
   }
 
   foreach ($getBankNames as $bank) {
-   $getdvCheckData = DVCheckData::whereRaw("brcode IN (" . $brcode . ")")
+   $getdvCheckData = DVCheckData::whereRaw("brcode IN ( ? )" . [$brcode])
     ->where('bank', $bank->bankname)
     ->whereBetween('cancelledon', [$request->dateFrom, $request->dateTo])
     ->where('checkstatus', 4)
@@ -2948,7 +2966,7 @@ class IAPSPrintingCtrl extends Controller
   $dif2 = $d1->diffInDays($d2);
 
   $getSched = DVCheckData::select('brcode', 'dvnumber', 'checknumber', 'bank', 'releasedby', 'checkstatus')
-   ->whereNOTNULL('releasedon')
+   ->whereNOTNULL('releasedby')
    ->whereNULL('releasedon')
    ->where(function ($query) {
     $query->orwhere('releasedon', '')
@@ -3109,7 +3127,7 @@ class IAPSPrintingCtrl extends Controller
   }
 
   $getBankNames = CheckBook::selectRaw("DISTINCT bankname, acctnum")
-   ->whereRaw("brcode IN (" . $brcode . ")")
+   ->whereRaw("brcode IN ( ? )" . [$brcode])
    ->orderby('bankname')
    ->get();
 
@@ -3119,7 +3137,7 @@ class IAPSPrintingCtrl extends Controller
   $pastMonth = Carbon::parse($request->dateFrom)->subMonth(6)->format('Y-m-d');
 
   foreach ($getBankNames as $bank) {
-   $getdvCheckData = DVCheckData::whereIN('brcode', [$brcode])
+   $getdvCheckData = DVCheckData::whereRaw("brcode IN ( ? )" . [$brcode])
     ->where('bank', $bank->bankname)
     ->where('checkdate', '<', $pastMonth)
     ->where(function ($query) use ($request) {
