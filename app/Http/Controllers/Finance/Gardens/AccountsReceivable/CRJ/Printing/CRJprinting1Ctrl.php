@@ -7,7 +7,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJour
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
-use App\Services\Finance\CRJCacheService;
+use App\Services\Finance\AccountsReceivable\CRJ\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

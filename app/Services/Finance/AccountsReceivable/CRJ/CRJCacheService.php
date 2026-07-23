@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Finance;
+namespace App\Services\Finance\AccountsReceivable\CRJ;
 
 use App\Models\Expand;
 use App\Models\Finance\areaGPR;

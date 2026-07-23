@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ;
 
 use App\Http\Controllers\Controller;
-use App\Services\Finance\CRJCacheService;
+use App\Services\Finance\AccountsReceivable\CRJ\CRJCacheService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
