@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ;
 
 use App\Http\Controllers\Controller;
-use App\Services\Finance\CRJExcelDataBuilder;
-use App\Services\Finance\CRJExcelSheetBuilder;
+use App\Services\Finance\AccountsReceivable\CRJ\CRJExcelDataBuilder;
+use App\Services\Finance\AccountsReceivable\CRJ\CRJExcelSheetBuilder;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
