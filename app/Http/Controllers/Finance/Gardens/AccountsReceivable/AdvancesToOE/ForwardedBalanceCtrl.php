@@ -29,8 +29,6 @@ class ForwardedBalanceCtrl extends Controller
 
     public function getAdvancesLedgerNameList()
     {
-
-
         $data = AdvancesLedgerNameList::select('disname', DB::raw("CONCAT(empid, '|', tin) as id"))
 
             ->orderBy('disname')
@@ -49,10 +47,8 @@ class ForwardedBalanceCtrl extends Controller
         return ($data);
     }
 
-
     public function checkIfAdvancesExist(object $data)
     {
-
         $data = AdvancesLedgerHead::where('brcode', '=', $data->brcode)
             ->where('empid', '=', $data->empid)
             ->where('tin', '=', $data->TIN)
@@ -69,7 +65,6 @@ class ForwardedBalanceCtrl extends Controller
 
     public function addNameToList(Request $request)
     {
-
         $libraries = new LibrariesCtrl();
 
         $branch_details = $libraries->getBranchDetails($request->BrCode);
@@ -148,7 +143,7 @@ class ForwardedBalanceCtrl extends Controller
             'empid',
             'tin' => $PADDED_TIN,
             'acctcode' => $request->acctcode,
-            'acctname' => $account_details->acctname,
+            'acctname' => $account_details?->acctname,
             'refdate',
             'refno',
             'particulars',

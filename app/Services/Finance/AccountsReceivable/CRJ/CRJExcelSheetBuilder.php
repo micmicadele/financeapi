@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Finance;
+namespace App\Services\Finance\AccountsReceivable\CRJ;
 
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
