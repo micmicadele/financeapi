@@ -14,12 +14,55 @@ class GPRDevCostCtrl extends Controller
     //
     public function fetchAreaGPR(Request $request)
     {
-        $data = areaGPR::select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
-            ->where('brcode', $request->input('brcode'))
+        $validate = Validator::make(
+            $request->all(),
+            [
+                'branch_code' => 'required',
+            ],
+            [
+                'branch_code.required' => 'Branch is required',
+            ]
+        );
+
+        if ($validate->fails()) {
+            return response()->json(['message' => $validate->errors()->first()], 422);
+        }
+
+        $data = DB::connection($request->branch_code)->table('fin_tbl_areagpr')
+            ->select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
+            ->where('brcode', $request->input('branch_code'))
             ->orderBy('areaname')
             ->get();
 
+        if (count($data) == 0) {
+            $data = areaGPR::select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
+                ->where('brcode', $request->input('branch_code'))
+                ->orderBy('areaname')
+                ->get();
+        }
+
         return response($data);
+    }
+
+    public function fetchAreas(Request $request)
+    {
+        $validate = Validator::make($request->all(), [
+            'branch_code' => 'required',
+        ], [
+            'branch_code.required' => 'Branch is required',
+        ]);
+
+        if ($validate->fails()) {
+            return response()->json(['message' => $validate->errors()->first()], 422);
+        }
+
+        $data = DB::connection($request->input('branch_code'))
+            ->table('lbBranchlotarea')
+            ->leftJoin('tExpand', 'lbBranchlotarea.AreaId', '=', 'tExpand.AreaId')
+            ->selectRaw("lbBranchlotarea.areaid, areaname, CASE WHEN tExpand.BrCode<>tExpand.BookCode THEN 1 ELSE 0 END AS expansion")
+            ->get();
+
+        return response()->json($data);
     }
 
     public function fetchAreaGPRDetails(Request $request)

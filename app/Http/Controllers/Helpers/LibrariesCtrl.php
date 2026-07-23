@@ -18,6 +18,18 @@ use Illuminate\Support\Facades\DB;
 
 class LibrariesCtrl extends Controller
 {
+
+    public function getOptions()
+    {
+        $data = LBBranch::select('company', 'mydb')
+            ->where('company', '!=', 'CONSTRUCTION')
+            ->distinct('company')
+            ->orderBy('company', 'asc')
+            ->get();
+
+        return response()->json($data);
+    }
+
     public function filterTaxPayers($search)
     {
         $atc_codes = [];

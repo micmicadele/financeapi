@@ -38,6 +38,7 @@ Route::group(
                         Route::get('/other-coa/brcode-{BrCode}', [PCVHelperCtrl::class, 'getOtherDBCOA']);
                         Route::get('/branches/empid-{empid}', [PCVHelperCtrl::class, 'getIAPSBranches']);
                         Route::get('/previous-signatory/brcode-{BrCode}', [PCVHelperCtrl::class, 'getPreviousSignatory']);
+                        Route::get('/rrf-signatory/brcode-{brcode}/emp-{empid}', [PCVHelperCtrl::class, 'getRrfSignatory']);
                         Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVHelperCtrl::class, 'filterTaxPayers']);
                         Route::get('/atc/tin-{tin}', [PCVHelperCtrl::class, 'getATC']);
                         Route::get('/rate/taxcode-{type}/tin-{search}', [PCVHelperCtrl::class, 'getRate']);

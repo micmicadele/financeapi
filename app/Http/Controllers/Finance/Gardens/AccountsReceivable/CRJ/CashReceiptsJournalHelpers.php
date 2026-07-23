@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\StringHelperCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
@@ -10,6 +11,7 @@ use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\SJHead;
+use App\Models\Finance\tExpand;
 use App\Models\Libraries\PIS\LBBranch;
 use Illuminate\Support\Facades\DB;
 
@@ -84,8 +86,8 @@ class CashReceiptsJournalHelpers extends Controller
 
         // Area-level running totals
         $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0.0;
-        // Grand running totals (gcol11 added — was previously missing, causing blank cash sales column)
-        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcolx1 = 0.0;
+        // Grand running totals
+        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = $gcolx1 = 0.0;
 
         foreach ($gpc_lot as $row) {
             $orsrc = trim($row['orsource']);
@@ -162,8 +164,9 @@ class CashReceiptsJournalHelpers extends Controller
             $gcol61 += $fp;
             $gcol71 += $inst;
             $gcol81 += $instPcf + $instVat;
-            $gcol91 += $dp + $fp + $inst;
-            $gcolx1 += $disc;
+            $gcol91  += $dp + $fp + $inst;
+            $gcol101 += $instProfit;
+            $gcolx1  += $disc;
 
             $totalgprlot += $cashProfit + $instProfit;
             $totaloutput += $cashVat + $instVat;
@@ -218,9 +221,10 @@ class CashReceiptsJournalHelpers extends Controller
                     'gcol51' => $this->formatOrDash($gcol51),
                     'gcol61' => $this->formatOrDash($gcol61),
                     'gcol71' => $this->formatOrDash($gcol71),
-                    'gcol91' => $this->formatOrDash($gcol91),
-                    'gcolx1' => $this->formatOrDash($gcolx1),
-                    'gcol81' => $this->formatOrDash($gcol81),
+                    'gcol91'  => $this->formatOrDash($gcol91),
+                    'gcol101' => $this->formatOrDash($gcol101),
+                    'gcolx1'  => $this->formatOrDash($gcolx1),
+                    'gcol81'  => $this->formatOrDash($gcol81),
                 ],
             ];
         }
@@ -356,7 +360,8 @@ class CashReceiptsJournalHelpers extends Controller
         string $start_period,
         string $end_period,
         array  &$plus_data,
-        array  $plan_data
+        array  $plan_data,
+        float  &$vatPlan
     ): void {
         $rows        = [];
         $currentYear = (int) date('Y');
@@ -394,6 +399,8 @@ class CashReceiptsJournalHelpers extends Controller
 
             $instVat    = $installmentTotal - round($installmentTotal / self::VAT_DIVISOR, 2);
             $instProfit = round(($installmentTotal - $instVat) * $gprPlus, 2);
+
+            $vatPlan += $cashVat + $instVat;
 
             $col11 += $cashNet;
             $col21 += $cashVat;
@@ -462,17 +469,21 @@ class CashReceiptsJournalHelpers extends Controller
     }
 
     public function getDiscount(
-        string $brcode,
-        string $areaid,
-        string $start_period,
-        string $end_period,
-        int    $repyear,
-        int    $contyear,
-        float  &$total_vat_disc,
-        float  &$totaldiscount,
-        string $dis_source,
-        array  &$discount_data
+        string  $brcode,
+        string  $areaid,
+        string  $start_period,
+        string  $end_period,
+        int     $repyear,
+        int     $contyear,
+        float   &$total_vat_disc,
+        float   &$totaldiscount,
+        ?string $dis_source,
+        \Closure $areagprCondition,
+        array   &$discount_data
     ): void {
+        // The areagpr scope differs per report (Original: bookcode<>brcode; print2: expansion=1;
+        // Expansion: bookcode=<owner branch>). Each caller supplies its own condition so this
+        // shared helper matches the legacy discount SQL for that specific report.
         $dbRows = CRJLotDetail::select(
             'fin_tbl_crjlot_detail.orsource',
             'fin_tbl_crjlot_detail.areaid',
@@ -480,57 +491,46 @@ class CashReceiptsJournalHelpers extends Controller
             'fin_tbl_crjlot_detail.contractyear'
         )
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->whereIn('fin_tbl_crjlot_detail.areaid', function ($query) use ($brcode) {
+            ->whereIn('fin_tbl_crjlot_detail.areaid', function ($query) use ($brcode, $areagprCondition) {
                 $query->select('areaid')
-                    ->from('fin_tbl_areagpr')
-                    ->where('brcode', $brcode)
-                    ->where('expansion', 1);
+                    ->from('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr')
+                    ->where('brcode', $brcode);
+                $areagprCondition($query);
             })
             ->whereBetween('fin_tbl_crjhead.ordate', [$start_period, $end_period])
             ->where('fin_tbl_crjhead.brcode', $brcode)
             ->where('fin_tbl_crjhead.areaid', $areaid)
-            ->orderBy('fin_tbl_crjlot_detail.orsource')
             ->orderBy('fin_tbl_crjlot_detail.areaname')
+            ->orderBy('fin_tbl_crjlot_detail.orsource')
             ->orderBy('fin_tbl_crjlot_detail.contractyear')
             ->distinct()
             ->get();
 
-        $sections       = [];
-        $currentSection = null;
-        $prevAreaId     = '';
-        $hasDiscount    = false;
-
-        $col11 = $col21 = $col31 = $col41 = $col51 = 0.0;
+        // Section map keyed by expansion areaid — handles multiple orsources correctly
+        $sectionMap = [];
         $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = 0.0;
+        $hasDiscount = false;
 
         foreach ($dbRows as $row) {
             $orsrc = trim($row['orsource']);
-            if ($orsrc !== $dis_source) {
+            if ($dis_source !== null && $orsrc !== $dis_source) {
                 continue;
             }
 
-            $rowAreaId = trim($row['areaid']);
-            $areaname  = trim($row['areaname']);
-            $contyear  = (int) $row['contractyear'];
+            $rowAreaId   = trim($row['areaid']);
+            $areaname    = trim($row['areaname']);
+            $contyear    = (int) $row['contractyear'];
 
-            // Flush completed section on area boundary (only if it has rows)
-            if ($prevAreaId !== '' && $prevAreaId !== $rowAreaId) {
-                if ($currentSection !== null && !empty($currentSection['rows'])) {
-                    $currentSection['subtotal'] = [
-                        'col11' => $this->formatOrDash($col11),
-                        'col21' => $this->formatOrDash($col21),
-                        'col31' => $this->formatOrDash($col31),
-                        'col41' => $this->formatOrDash($col41),
-                        'col51' => $this->formatOrDash($col51),
-                    ];
-                    $sections[] = $currentSection;
-                }
-                $col11 = $col21 = $col31 = $col41 = $col51 = 0.0;
-            }
-
-            if ($prevAreaId !== $rowAreaId) {
-                $prevAreaId     = $rowAreaId;
-                $currentSection = ['label' => $areaname, 'rows' => [], 'subtotal' => []];
+            if (!isset($sectionMap[$rowAreaId])) {
+                $sectionMap[$rowAreaId] = [
+                    'label'  => $rowAreaId . ' - ' . $areaname,
+                    'rows'   => [],
+                    '_col11' => 0.0,
+                    '_col21' => 0.0,
+                    '_col31' => 0.0,
+                    '_col41' => 0.0,
+                    '_col51' => 0.0,
+                ];
             }
 
             [$gpr] = $this->getGprDevcostByAreaId($brcode, $rowAreaId, $contyear, $repyear);
@@ -552,19 +552,19 @@ class CashReceiptsJournalHelpers extends Controller
             $total_vat_disc += $discVat;
             $totaldiscount  += $discGpr;
 
-            $col11 += $discountAmount;
-            $col21 += $discPcf + $discVat;
-            $col31 += $discNet;
-            $col41 += $discGpr;
-            $col51 += $discNetDisc;
+            $sectionMap[$rowAreaId]['_col11'] += $discountAmount;
+            $sectionMap[$rowAreaId]['_col21'] += $discPcf + $discVat;
+            $sectionMap[$rowAreaId]['_col31'] += $discNet;
+            $sectionMap[$rowAreaId]['_col41'] += $discGpr;
+            $sectionMap[$rowAreaId]['_col51'] += $discNetDisc;
 
             $gcol11 += $discountAmount;
-            $gcol21 += $discPcf + $discVat;
+            $gcol21 += ($discPcf + $discVat);
             $gcol31 += $discNet;
             $gcol41 += $discGpr;
             $gcol51 += $discNetDisc;
 
-            $currentSection['rows'][] = [
+            $sectionMap[$rowAreaId]['rows'][] = [
                 'contyear' => $contyear,
                 'col1'     => $this->formatOrDash($discountAmount),
                 'col2'     => $this->formatOrDash($discPcf + $discVat),
@@ -575,30 +575,37 @@ class CashReceiptsJournalHelpers extends Controller
             ];
         }
 
-        // Flush last section
-        if ($currentSection !== null && !empty($currentSection['rows'])) {
-            $currentSection['subtotal'] = [
-                'col11' => $this->formatOrDash($col11),
-                'col21' => $this->formatOrDash($col21),
-                'col31' => $this->formatOrDash($col31),
-                'col41' => $this->formatOrDash($col41),
-                'col51' => $this->formatOrDash($col51),
-            ];
-            $sections[] = $currentSection;
+        if (!$hasDiscount) {
+            return;
         }
 
-        if ($hasDiscount) {
-            $discount_data = [
-                'sections'    => $sections,
-                'grand_total' => [
-                    'gcol11' => $this->formatOrDash($gcol11),
-                    'gcol21' => $this->formatOrDash($gcol21),
-                    'gcol31' => $this->formatOrDash($gcol31),
-                    'gcol41' => $this->formatOrDash($gcol41),
-                    'gcol51' => $this->formatOrDash($gcol51),
-                ],
-            ];
+        $sections = [];
+        foreach ($sectionMap as $sec) {
+            if (!empty($sec['rows'])) {
+                $sections[] = [
+                    'label'    => $sec['label'],
+                    'rows'     => $sec['rows'],
+                    'subtotal' => [
+                        'col11' => $this->formatOrDash($sec['_col11']),
+                        'col21' => $this->formatOrDash($sec['_col21']),
+                        'col31' => $this->formatOrDash($sec['_col31']),
+                        'col41' => $this->formatOrDash($sec['_col41']),
+                        'col51' => $this->formatOrDash($sec['_col51']),
+                    ],
+                ];
+            }
         }
+
+        $discount_data = [
+            'sections'    => $sections,
+            'grand_total' => [
+                'gcol11' => $this->formatOrDash($gcol11),
+                'gcol21' => $this->formatOrDash($gcol21),
+                'gcol31' => $this->formatOrDash($gcol31),
+                'gcol41' => $this->formatOrDash($gcol41),
+                'gcol51' => $this->formatOrDash($gcol51),
+            ],
+        ];
     }
 
     public function getBranch(string $brcode): array
@@ -656,7 +663,28 @@ class CashReceiptsJournalHelpers extends Controller
         string $paytype
     ): float {
         $total = CRJLotDetail::selectRaw('SUM(principal) as total')
-            ->whereIn('headuid', $this->buildCrjHeadSubquery($brcode, $orsrc, $start_period, $end_period, $areaid))
+            ->whereIn('headuid', $this->buildCrjHeadSubquery($brcode, $orsrc, $start_period, $end_period))
+            ->where('contractyear', $contyear)
+            ->where('paytype', $paytype)
+            ->where('orsource', $orsrc)
+            ->where('brcode', $brcode)
+            ->where('areaid', $areaid)
+            ->value('total');
+
+        return empty($total) ? 0.0 : round((float) $total, 2);
+    }
+
+    public function getCRJLotDetailInterest(
+        string $brcode,
+        string $orsrc,
+        string $areaid,
+        int    $contyear,
+        string $start_period,
+        string $end_period,
+        string $paytype
+    ): float {
+        $total = CRJLotDetail::selectRaw('SUM(interest) as total')
+            ->whereIn('headuid', $this->buildCrjHeadSubquery($brcode, $orsrc, $start_period, $end_period))
             ->where('contractyear', $contyear)
             ->where('paytype', $paytype)
             ->where('orsource', $orsrc)
@@ -676,18 +704,37 @@ class CashReceiptsJournalHelpers extends Controller
      */
     public function getGprDevcostByAreaId(string $brcode, string $areaid, int $contyear, int $repyear): array
     {
-        $lookupYear = ($repyear >= 2017 && $contyear === $repyear) ? $contyear - 1 : $contyear;
+        // Legacy parity: defaults are 0.5 / 3000 when no areagpr row exists.
+        $gpr     = 0.5;
+        $devcost = 3000.0;
 
         $row = areaGPR::select('gpr', 'devcost')
             ->where('brcode', $brcode)
             ->where('areaid', $areaid)
-            ->where('nyear', $lookupYear)
+            ->where('nyear', $contyear)
             ->first();
 
-        return [
-            round((float) ($row->gpr     ?? 0), 4),
-            round((float) ($row->devcost ?? 0), 2),
-        ];
+        if ($row) {
+            $gpr     = round((float) $row->gpr, 4);
+            $devcost = round((float) $row->devcost, 2);
+        }
+
+        // For 2017+ reporting, the current contract year is overridden by the
+        // prior year's rate — but only when that prior-year row actually exists.
+        if ($repyear >= 2017 && $contyear === $repyear) {
+            $prev = areaGPR::select('gpr', 'devcost')
+                ->where('brcode', $brcode)
+                ->where('areaid', $areaid)
+                ->where('nyear', $contyear - 1)
+                ->first();
+
+            if ($prev) {
+                $gpr     = round((float) $prev->gpr, 4);
+                $devcost = round((float) $prev->devcost, 2);
+            }
+        }
+
+        return [$gpr, $devcost];
     }
 
     /**
@@ -698,18 +745,37 @@ class CashReceiptsJournalHelpers extends Controller
      */
     public function getGprDevcostByAreaName(string $brcode, string $areaname, int $yr, int $contyear, int $repyear): array
     {
-        $lookupYear = ($repyear >= 2017 && $contyear === $repyear) ? $yr - 1 : $yr;
+        // Legacy parity: defaults are 0.5 / 3000 when no areagpr row exists.
+        $gpr     = 0.5;
+        $devcost = 3000.0;
 
         $row = areaGPR::select('gpr', 'devcost')
             ->where('brcode', $brcode)
             ->whereRaw('UPPER(areaname) = ?', [strtoupper($areaname)])
-            ->where('nyear', $lookupYear)
+            ->where('nyear', $yr)
             ->first();
 
-        return [
-            round((float) ($row->gpr     ?? 0), 4),
-            round((float) ($row->devcost ?? 0), 2),
-        ];
+        if ($row) {
+            $gpr     = round((float) $row->gpr, 4);
+            $devcost = round((float) $row->devcost, 2);
+        }
+
+        // For 2017+ reporting, override with the prior year's rate when contyear
+        // equals repyear — but only when that prior-year row actually exists.
+        if ($repyear >= 2017 && $contyear === $repyear) {
+            $prev = areaGPR::select('gpr', 'devcost')
+                ->where('brcode', $brcode)
+                ->whereRaw('UPPER(areaname) = ?', [strtoupper($areaname)])
+                ->where('nyear', $yr - 1)
+                ->first();
+
+            if ($prev) {
+                $gpr     = round((float) $prev->gpr, 4);
+                $devcost = round((float) $prev->devcost, 2);
+            }
+        }
+
+        return [$gpr, $devcost];
     }
 
     // Format a numeric value with number_format or return '-' when zero.
@@ -819,7 +885,9 @@ class CashReceiptsJournalHelpers extends Controller
     }
 
     // Builds the book-entry (COA) block for one source pass.
-    // 2-way principal split: lot (cntype='') vs epi (cntype='epi').
+    // 2-way principal split: lot (cntype='') → 100 200-01/400 200-01 vs crypt-family
+    // (cntype='epi', covering epi/crypt/entombment) → 100 200-07/400 200-02. resolveContractType
+    // collapses every crypt-family type to 'epi' so this stays a 2-way split.
     // Resets coaMap balances before accumulating — caller must pass a fresh copy per source.
     // Used by CRJPrinting1 and CRJPrinting2 (CRJPrinting11 has a 4-way split and stays local).
     public function buildBookEntries(array $crjEntries, string $source, array &$coaMap): array
@@ -936,7 +1004,7 @@ class CashReceiptsJournalHelpers extends Controller
 
     // Resolves whether a contract number maps to an EPI lot/crypt.
     // Guard on brcode !== '018' prevents hitting a non-existent IARS_018 cross-DB connection.
-    public function resolveContractType(string $contnumber, string $brcode): string
+    public function resolveContractType(string $contnumber, string $brcode, int $headuid): string
     {
         $epi = SJHead::select('epi')
             ->where('contno', $contnumber)
@@ -945,6 +1013,28 @@ class CashReceiptsJournalHelpers extends Controller
             ->first();
 
         if ($epi) {
+            return 'epi';
+        }
+
+        // 2. Get areaid from CRJLotDetail
+        $lotDetail = CRJLotDetail::select('areaid')
+            ->where('headuid', $headuid)
+            ->first();
+
+        if (!$lotDetail) {
+            return '';
+        }
+
+        $areaid = strtolower(trim($lotDetail->areaid));
+
+        // 3. tExpand check: SJ-independent EPI crypt classification
+        $expandMap = tExpand::where('BrCode', $brcode)
+            ->where('BookCode', $brcode)
+            ->where('AreaId', $areaid)
+            ->where('reporttag', 'EPI')
+            ->first();
+
+        if ($expandMap) {
             return 'epi';
         }
 
@@ -958,6 +1048,19 @@ class CashReceiptsJournalHelpers extends Controller
                 ->first();
 
             if ($lot) {
+                return 'epi';
+            }
+
+            // crypt / entombment lots (non-EPI-flagged) are also crypt-family: their receivable
+            // posts to 100 200-07 (EPI CRYPT) and interest to 400 200-02, not the LOT codes.
+            // Returned as 'epi' because buildBookEntries collapses all crypt-family to those codes.
+            $cryptLot = DB::table("{$db1}.dbo.tLots")
+                ->where('AreaId', $areaid)
+                ->whereRaw("LOWER(RTRIM(LotType)) IN ('crypt', 'entombment')")
+                ->select('LotType')
+                ->first();
+
+            if ($cryptLot) {
                 return 'epi';
             }
         }
@@ -975,13 +1078,14 @@ class CashReceiptsJournalHelpers extends Controller
         string $brcode,
         string $date1,
         string $date2,
-        array  $excludeCodes = []
+        array  $excludeCodes = [],
+        int    $type = 0
     ): array {
         $query = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->leftJoin('TFINANCE.dbo.lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
             ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
-            ->where('fin_tbl_crjsundries.brcode', $brcode)
+            ->where('fin_tbl_crjhead.brcode', $brcode)
             ->orderBy('fin_tbl_crjsundries.acctcode')
             ->distinct();
 
@@ -992,21 +1096,35 @@ class CashReceiptsJournalHelpers extends Controller
         $map = [];
         foreach ($query->get() as $row) {
             $code = $row->acctcode;
+            // StringHelperCtrl::toHtml() is the htmlconv() port (already includes '/' -> '|'),
+            // matching naga-james: htmlconv(trim($acctname)) then str_replace('/','|') — see
+            // CashReceiptsJournalCtrl::501 for the same pattern applied to payee names.
             $name = is_null($row->acctname)
                 ? ''
-                : trim(str_replace(['Ñ', '/', "'"], ['N', '|', '`'], $row->acctname));
+                : StringHelperCtrl::toHtml(trim($row->acctname));
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }
 
-        foreach (
-            [
+        $includingCoa = [];
+        if ($type == 1) {
+            $includingCoa = [
                 '100 200-01' => 'CONTRACTS RECEIVABLE LOT',
+                '400 200-01' => 'INTEREST INCOME - LOT',
+                '200 500-01' => 'EVAT - OUTPUT TAX',
+            ];
+        } else {
+            $includingCoa = [
+                '100 200-01' => 'CONTRACTS RECEIVABLE LOT', //
+                '400 200-01' => 'INTEREST INCOME - LOT', //
+                '200 500-01' => 'EVAT - OUTPUT TAX', //
                 '100 200-04' => 'CONTRACTS RECEIVABLE CRYPT',
                 '100 200-07' => 'CONTRACTS RECEIVABLE EPI CRYPT',
-                '400 200-01' => 'INTEREST INCOME - LOT',
                 '400 200-02' => 'INTEREST INCOME - CRYPT',
-                '200 500-01' => 'EVAT - OUTPUT TAX',
-            ] as $code => $name
+            ];
+        }
+
+        foreach (
+            $includingCoa as $code => $name
         ) {
             $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
         }
@@ -1024,7 +1142,7 @@ class CashReceiptsJournalHelpers extends Controller
         $orsource = $row->orsource;
         $ornumber = $row->ornumber;
         $orstatus = $row->orstatus;
-        $payee    = str_replace('`', "'", ucwords(strtolower($row->payee)));
+        $payee    = StringHelperCtrl::toProperCase(str_replace('`', "'", $row->payee));
 
         $crjHead = CRJHead::where('brcode', $brcode)
             ->where('orsource', $orsource)
@@ -1036,7 +1154,7 @@ class CashReceiptsJournalHelpers extends Controller
         $contnumber = trim($crjHead->contractnumber ?? '');
         $ordate     = substr($crjHead->ordate ?? '', 0, 10);
         $amount     = round((float) ($crjHead->amount ?? 0), 2);
-        $cntype     = $this->resolveContractType($contnumber, $brcode);
+        $cntype     = $this->resolveContractType($contnumber, $brcode, $headuid);
 
         $coltype   = [];
         $principal = [];
@@ -1108,26 +1226,24 @@ class CashReceiptsJournalHelpers extends Controller
     // Private helpers
 
     // Returns a Closure for whereIn(headuid) subqueries against fin_tbl_crjhead.
+    // Legacy parity: the head subquery filters only brcode/orsource/ordate — NOT areaid.
+    // The areaid constraint is applied on the fin_tbl_crjlot_detail outer query instead.
     private function buildCrjHeadSubquery(
         string $brcode,
         string $orsrc,
         string $start_period,
-        string $end_period,
-        string $areaid
+        string $end_period
     ): \Closure {
-        return function ($query) use ($brcode, $orsrc, $start_period, $end_period, $areaid) {
+        return function ($query) use ($brcode, $orsrc, $start_period, $end_period) {
             $query->select('uid')
                 ->from('fin_tbl_crjhead')
                 ->where('brcode', $brcode)
                 ->where('orsource', $orsrc)
-                ->whereBetween('ordate', [$start_period, $end_period])
-                ->where('areaid', $areaid);
+                ->whereBetween('ordate', [$start_period, $end_period]);
         };
     }
 
-    /**
-     * Build the details array consumed by getSundries.
-     */
+    // Build the details array consumed by getSundries.
     private function buildSundriesDetails(
         string $brcode,
         string $areaid,
@@ -1146,9 +1262,7 @@ class CashReceiptsJournalHelpers extends Controller
         ];
     }
 
-    /**
-     * Count the effective number of cash lots for a given area/period/contyear.
-     */
+    // Count the effective number of cash lots for a given area/period/contyear.
     public function computeCashLotCount(
         string $brcode,
         string $orsrc,
@@ -1158,7 +1272,7 @@ class CashReceiptsJournalHelpers extends Controller
         string $end_period
     ): int {
         $rows = CRJLotDetail::select('lotid', 'lotprice', 'principal')
-            ->whereIn('headuid', $this->buildCrjHeadSubquery($brcode, $orsrc, $start_period, $end_period, $areaid))
+            ->whereIn('headuid', $this->buildCrjHeadSubquery($brcode, $orsrc, $start_period, $end_period))
             ->where('contractyear', $contyear)
             ->where('orsource', $orsrc)
             ->where('brcode', $brcode)
@@ -1206,7 +1320,7 @@ class CashReceiptsJournalHelpers extends Controller
         string $end_period
     ): array {
         $row = CRJLotDetail::selectRaw('SUM(addlot) as total1, SUM(dedlot) as total2, SUM(newpcf) as total3')
-            ->whereIn('headuid', $this->buildCrjHeadSubquery($brcode, $orsrc, $start_period, $end_period, $areaid))
+            ->whereIn('headuid', $this->buildCrjHeadSubquery($brcode, $orsrc, $start_period, $end_period))
             ->where('contractyear', $contyear)
             ->where('orsource', $orsrc)
             ->where('brcode', $brcode)
@@ -1221,9 +1335,7 @@ class CashReceiptsJournalHelpers extends Controller
         ];
     }
 
-    /**
-     * Sum rebate (acct 502 210) discount amount for a given area/contyear.
-     */
+    // Sum rebate (acct 502 210) discount amount for a given area/contyear.
     public function computeRebateDiscount(
         string $brcode,
         string $orsrc,
@@ -1254,9 +1366,7 @@ class CashReceiptsJournalHelpers extends Controller
         return $result ? round((float) $result, 2) : 0.0;
     }
 
-    /**
-     * Build the lot area subtotal array — all values pre-formatted for display.
-     */
+    // Build the lot area subtotal array — all values pre-formatted for display.
     private function buildLotAreaSummary(
         float $col11,
         float $col21,
@@ -1285,9 +1395,7 @@ class CashReceiptsJournalHelpers extends Controller
         ];
     }
 
-    /**
-     * Return 0 when value is zero, otherwise round to the given precision.
-     */
+    // Return 0 when value is zero, otherwise round to the given precision.
     private function roundOrZero(float $value, int $decimals = 2): float
     {
         return $value != 0 ? round($value, $decimals) : 0.0;
@@ -1295,6 +1403,6 @@ class CashReceiptsJournalHelpers extends Controller
 
     public function parseAmount(mixed $value): float
     {
-        return round(floatval(str_replace(',', '', (string) $value)), 2);
+        return round(floatval(str_replace(',', '', (string) trim($value))), 2);
     }
 }

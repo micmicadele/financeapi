@@ -2,10 +2,11 @@
 
 namespace App\Services\Finance;
 
+use App\Models\Expand;
 use App\Models\Finance\areaGPR;
+use App\Models\Finance\LBCoa;
 use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
-use App\Models\Libraries\Finance\LBCoa;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 
 class CRJCacheService
 {
-    private const COOLDOWN_SECONDS  = 43200; // 12 hours
+    private const COOLDOWN_SECONDS  = 3600; // 1 hour
     private const TTL_LONG          = 86400; // 24 hours  – mostly static lookup tables
     private const TTL_MEDIUM        = 43200; // 12 hours  – period-scoped data
     private const PDF_DISK          = 'local';
@@ -59,6 +60,8 @@ class CRJCacheService
 
     /**
      * Loads the IARS lot-type map (areaid → 'crypt'|'entombment') for crjprint11.
+     * Keyed by areaid. tExpand pre-check in resolveLotType() handles EPI crypt.
+     * Case-insensitive WHERE so 'CRYPT'/'Crypt' in CS_AS collations are matched.
      * This is a cross-network query to SQL Server — worth caching.
      */
     public function getLotTypeMap(string $brcode): array
@@ -69,13 +72,13 @@ class CRJCacheService
             function () use ($brcode) {
                 $rows = DB::connection($brcode)->table('dbo.tLots')
                     ->selectRaw('RTRIM(AreaId) as AreaId, RTRIM(LotType) as LotType')
-                    ->whereIn('LotType', ['entombment', 'crypt'])
+                    ->whereRaw("LOWER(RTRIM(LotType)) IN ('entombment', 'crypt')")
                     ->distinct()
                     ->get();
 
                 $map = [];
                 foreach ($rows as $row) {
-                    $map[strtolower(trim($row->AreaId))] = strtolower(trim($row->LotType));
+                    $map[strtolower(trim($row->AreaId))] = $row->LotType;
                 }
                 return $map;
             }
@@ -100,6 +103,31 @@ class CRJCacheService
                 ->where('brcode', $brcode)
                 ->where('epi', 1)
                 ->exists()
+        );
+    }
+
+    /**
+     * Pre-loads tExpand rows (BookCode=$brcode) for a branch into a map (areaid → 'epi'|'crypt').
+     * Used by resolveLotType() to classify EPI vs crypt lots when SJHead has no EPI flag.
+     * tExpand is tiny (≤10 rows per branch) so a full preload is safe.
+     */
+    public function getExpandMap(string $brcode): array
+    {
+        return Cache::remember(
+            'crj_expandmap_' . $brcode,
+            self::TTL_MEDIUM,
+            function () use ($brcode) {
+                $rows = Expand::where('BrCode', $brcode)
+                    ->where('BookCode', $brcode)
+                    ->get();
+
+                $map = [];
+                foreach ($rows as $row) {
+                    $areaId        = strtolower(trim($row->AreaId));
+                    $map[$areaId]  = trim($row->reporttag) == 'EPI' ? 'epi' : 'crypt';
+                }
+                return $map;
+            }
         );
     }
 
@@ -215,6 +243,7 @@ class CRJCacheService
         Cache::forget($this->cooldownKey($brcode, $start_period));
         Cache::forget('crj_areagpr_' . $brcode);
         Cache::forget('crj_lottypemap_' . $brcode);
+        Cache::forget('crj_expandmap_' . $brcode);
 
         foreach ($printTypes as $pt) {
             foreach ($companyCodes as $cc) {
