@@ -24,7 +24,7 @@ class SJPrintingEpiMotherCtrl extends Controller
 {
     //
     // --SJ PRINT 4
-    public function SJPrint($date_from, $date_to, $brcode, $userid)
+    public function SJPrint($date_from, $date_to, $brcode, $userid, $format)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
@@ -44,7 +44,7 @@ class SJPrintingEpiMotherCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array) 
+        $header = (array)
             [
                 'title' => 'SALES JOURNAL - EPI',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -93,6 +93,9 @@ class SJPrintingEpiMotherCtrl extends Controller
 
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
+        }
+        if ($format === 'excel') {
+            return $final_array;
         }
         // return $final_array;
         // Print

@@ -23,7 +23,7 @@ use PHPUnit\Framework\MockObject\Stub\ReturnReference;
 class SJPrintingChildCtrl extends Controller
 {
 
-    public function SJPrint($date_from, $date_to, $brcode, $userid)
+    public function SJPrint($date_from, $date_to, $brcode, $userid, $format)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
@@ -45,7 +45,7 @@ class SJPrintingChildCtrl extends Controller
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
 
-        $header = (array) 
+        $header = (array)
             [
                 'title' => 'SALES JOURNAL',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -85,6 +85,21 @@ class SJPrintingChildCtrl extends Controller
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
         $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete', );
 
+        if ($final_array) {
+            foreach ($final_array['LOT']['COMPLETE'] as &$branch) {
+                foreach ($branch as &$courtLots) {
+                    usort($courtLots, function ($a, $b) {
+                        $dateCompare = strtotime($a->contract_date) <=> strtotime($b->contract_date);
+
+                        if ($dateCompare !== 0) {
+                            return $dateCompare;
+                        }
+
+                        return strcmp($a->contract_number, $b->contract_number);
+                    });
+                }
+            }
+        }
         //-- COMPLETE
         //-- Trivantages
         $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete');
@@ -99,7 +114,9 @@ class SJPrintingChildCtrl extends Controller
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-
+        if ($format === 'excel') {
+            return $final_array;
+        }
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal3',

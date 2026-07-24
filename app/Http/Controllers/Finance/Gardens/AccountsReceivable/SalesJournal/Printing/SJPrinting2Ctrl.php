@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 class SJPrinting2Ctrl extends Controller
 {
     //
-    public function SJPrint($date_from, $date_to, $brcode, $userid)
+    public function SJPrint($date_from, $date_to, $brcode, $userid, $format)
     {
         set_time_limit(0);
 
@@ -41,7 +41,7 @@ class SJPrinting2Ctrl extends Controller
         $details->jv_number = date("Y-m", strtotime($date_to)) . "-02";
         $account_array = [];
         //report header
-        $header = (array) 
+        $header = (array)
             [
                 'title' => 'SALES JOURNAL - EXPANSION',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -77,6 +77,21 @@ class SJPrinting2Ctrl extends Controller
         $this->fetchLotsByType($details->date1, $details->date2, $details->year, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete');
         $this->fetchLotsByType($details->date1, $details->date2, $details->year, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete');
 
+        if (!empty($final_array['LOT'])) {
+            foreach ($final_array['LOT']['COMPLETE'] as &$branch) {
+                foreach ($branch as &$courtLots) {
+                    usort($courtLots, function ($a, $b) {
+                        $dateCompare = strtotime($a->contract_date) <=> strtotime($b->contract_date);
+
+                        if ($dateCompare !== 0) {
+                            return $dateCompare;
+                        }
+
+                        return strcmp($a->contract_number, $b->contract_number);
+                    });
+                }
+            }
+        }
         //complete list triv
         $this->fetchTrivantageByType($details->date1, $details->date2, $details->year, $branch_code, 2, $final_array, 'complete');
         $this->fetchTrivantageByType($details->date1, $details->date2, $details->year, $branch_code, 1, $final_array, 'complete');
@@ -91,10 +106,12 @@ class SJPrinting2Ctrl extends Controller
         //-- JV Entry
         $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $account_array);
 
-        if (count($account_array) == 0) {
+        if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-
+        if ($format === 'excel') {
+            return $final_array;
+        }
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal2',
