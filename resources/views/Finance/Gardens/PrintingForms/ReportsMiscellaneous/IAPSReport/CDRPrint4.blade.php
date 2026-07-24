@@ -54,7 +54,7 @@
     <page>
         <!-- Define header and footer blocks before your content -->
 
-        <table style="font-size:11px; position:relative;  height:7mm;top:4mm; color:#222;" cellpadding="0 1"
+        <table style="font-size:11px; position:relative;  height:7mm;top:10mm; color:#222;" cellpadding="0 1"
             cellspacing="0 1">
 
             @foreach ($body as $bank => $data)
