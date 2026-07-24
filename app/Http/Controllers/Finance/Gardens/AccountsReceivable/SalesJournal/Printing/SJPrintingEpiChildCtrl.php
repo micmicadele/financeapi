@@ -7,6 +7,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Helpers
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\areaGPR;
+use App\Models\Finance\ORSource;
 use App\Models\Finance\SalesJournalEntry;
 use App\Models\Finance\SalesJournalHead;
 use App\Models\Finance\SalesJournalJv;
@@ -23,8 +24,9 @@ use PHPUnit\Framework\MockObject\Stub\ReturnStub;
 class SJPrintingEpiChildCtrl extends Controller
 {
 
-    public function SJPrint($date_from, $date_to, $brcode, $userid)
+    public function SJPrint($date_from, $date_to, $brcode, $userid, $format)
     {
+
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
         $libraries = new LibrariesCtrl();
@@ -42,7 +44,7 @@ class SJPrintingEpiChildCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array) 
+        $header = (array)
             [
                 'title' => 'SALES JOURNAL - EPI',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -54,11 +56,11 @@ class SJPrintingEpiChildCtrl extends Controller
         if ($details->date1 == $details->beg_month && $details->date2 == $details->end_month) {
             $header['period_covered'] = 'For the month of ' . $details->month;
         }
-        $no_data = $helper->checkSJHeadEpi($details, $branch_code);
+        // $no_data = $helper->checkSJHeadEpi($details, $branch_code);
 
-        if ($no_data) {
-            return $no_data;
-        }
+        // if ($no_data) {
+        //     return $no_data;
+        // }
 
         //-- Lots
         //-- Installment
@@ -88,6 +90,9 @@ class SJPrintingEpiChildCtrl extends Controller
         $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $account_array);
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
+        }
+        if ($format === 'excel') {
+            return $final_array;
         }
         // return $final_array;
         // Print
@@ -529,15 +534,26 @@ class SJPrintingEpiChildCtrl extends Controller
                 if ($array_key != 'COMPLETE') {
                     $devcost = 0;
                 }
-                $rsbrname = areaGPR::leftJoin('fin_tbl_orsource', 'fin_tbl_areagpr.bookcode', '=', 'fin_tbl_orsource.sourcecode')
-                    ->where('bookcode', '=', $branch_code)
+                $areaGpr = areaGPR::where('brcode', $branch_code)
                     ->where('areaid', $area_id)
-                    ->select('sourcename', 'sourcecode')
+                    ->select('bookcode', 'areaid')
                     ->first();
 
-                $brname = $rsbrname->sourcename;
-                $bookcode = $rsbrname->sourcecode;
+                $rsbrname = null;
+                $brname = '';
+                $bookcode = '';
                 $rsbrname = '';
+
+                if ($areaGpr) {
+                    $rsbrname = ORSource::where('sourcecode', $areaGpr->bookcode)
+                        ->select('sourcename', 'sourcecode')
+                        ->first();
+                    if ($rsbrname) {
+                        $brname = trim($rsbrname->sourcename);
+                        $bookcode = trim($rsbrname->sourcecode);
+                    }
+                }
+
                 $rslot = $this->checkRsLot($branch_code, $details, $area_id, $sale_type, $array_key);
 
                 if (!empty($rslot)) {

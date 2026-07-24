@@ -23,7 +23,7 @@ use PHPUnit\Framework\MockObject\Stub\ReturnReference;
 class SJPrintingMotherCtrl extends Controller
 {
     // --SJ PRINT 3
-    public function SJPrint($date_from, $date_to, $brcode, $userid)
+    public function SJPrint($date_from, $date_to, $brcode, $userid, $format)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
@@ -43,7 +43,7 @@ class SJPrintingMotherCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array) 
+        $header = (array)
             [
                 'title' => 'Sales Journal - ORIGINAL LOTS',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -84,6 +84,24 @@ class SJPrintingMotherCtrl extends Controller
         $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete');
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
 
+        if (count($final_array) != 0) {
+            $final_array['LOT']['COMPLETE'] =
+                $this->mergeByContractNumber($final_array);
+
+            foreach ($final_array['LOT']['COMPLETE'] as &$branch) {
+                foreach ($branch as &$courtLots) {
+                    usort($courtLots, function ($a, $b) {
+                        $dateCompare = strtotime($a->contract_date) <=> strtotime($b->contract_date);
+
+                        if ($dateCompare !== 0) {
+                            return $dateCompare;
+                        }
+
+                        return strcmp($a->contract_number, $b->contract_number);
+                    });
+                }
+            }
+        }
         //complete list triv
         $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete', $arrtrivplan, $arrentry);
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete', $arrtrivplan, $arrentry);
@@ -98,7 +116,9 @@ class SJPrintingMotherCtrl extends Controller
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-
+        if ($format === 'excel') {
+            return $final_array;
+        }
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal3',
@@ -537,7 +557,7 @@ class SJPrintingMotherCtrl extends Controller
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
 
-        $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots');
+        return $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots');
 
         if (!empty($lots_installment)) {
 
@@ -1040,5 +1060,44 @@ class SJPrintingMotherCtrl extends Controller
             return $lot;
         }
 
+    }
+    public function mergeByContractNumber(array $final_array)
+    {
+        $merged = [];
+
+        $sourcesToMerge = ['INSTALLMENT', 'CASH'];
+
+        foreach ($sourcesToMerge as $source) {
+
+            foreach ($final_array['LOT'][$source] ?? [] as $branch => $areas) {
+
+                foreach ($areas as $area => $rows) {
+
+                    foreach ($rows as $row) {
+
+                        $key = trim($row->contract_number);
+
+                        if (!isset($merged[$branch][$area][$key])) {
+
+                            $merged[$branch][$area][$key] = clone $row;
+
+                        } else {
+
+                            $existing = $merged[$branch][$area][$key];
+
+                            $existing->no_of_lots += (float) ($row->no_of_lots ?? 0);
+                            $existing->lot_price += (float) ($row->lot_price ?? 0);
+                            $existing->doc_fee += (float) ($row->doc_fee ?? 0);
+                            $existing->pcf += (float) ($row->pcf ?? 0);
+                            $existing->sales += (float) ($row->sales ?? 0);
+
+                            $merged[$branch][$area][$key] = $existing;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $merged;
     }
 }
