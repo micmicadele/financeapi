@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 class SJPrintingCtrl extends Controller
 {
-    public function SJPrint($date_from, $date_to, $brcode, $userid)
+    public function SJPrint($date_from, $date_to, $brcode, $userid, $format)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
@@ -29,7 +29,7 @@ class SJPrintingCtrl extends Controller
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array) 
+        $header = (array)
             [
                 'title' => 'SALES JOURNAL ',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -64,12 +64,36 @@ class SJPrintingCtrl extends Controller
         $this->fetchLotsByType($details, $branch_code, 2, $final_array, 'complete');
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, 'complete');
 
+        if (count($final_array) != 0) {
+            $final_array['LOT']['COMPLETE'] =
+                $this->mergeByContractNumber($final_array);
+
+            foreach ($final_array['LOT']['COMPLETE'] as &$branch) {
+                foreach ($branch as &$courtLots) {
+                    usort($courtLots, function ($a, $b) {
+                        $dateCompare = strtotime($a->contract_date) <=> strtotime($b->contract_date);
+
+                        if ($dateCompare !== 0) {
+                            return $dateCompare;
+                        }
+
+                        return strcmp($a->contract_number, $b->contract_number);
+                    });
+                }
+            }
+        }
+
         //complete list triv
         $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, 'complete');
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, 'complete');
 
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
+        }
+
+        ///Excel
+        if ($format === 'excel') {
+            return $final_array;
         }
         // return $final_array;
         // Print
@@ -341,5 +365,44 @@ class SJPrintingCtrl extends Controller
                 }
             }
         }
+    }
+    public function mergeByContractNumber(array $final_array)
+    {
+        $merged = [];
+
+        $sourcesToMerge = ['INSTALLMENT', 'CASH'];
+
+        foreach ($sourcesToMerge as $source) {
+
+            foreach ($final_array['LOT'][$source] ?? [] as $branch => $areas) {
+
+                foreach ($areas as $area => $rows) {
+
+                    foreach ($rows as $row) {
+
+                        $key = trim($row->contract_number);
+
+                        if (!isset($merged[$branch][$area][$key])) {
+
+                            $merged[$branch][$area][$key] = clone $row;
+
+                        } else {
+
+                            $existing = $merged[$branch][$area][$key];
+
+                            $existing->no_of_lots += (float) ($row->no_of_lots ?? 0);
+                            $existing->lot_price += (float) ($row->lot_price ?? 0);
+                            $existing->doc_fee += (float) ($row->doc_fee ?? 0);
+                            $existing->pcf += (float) ($row->pcf ?? 0);
+                            $existing->sales += (float) ($row->sales ?? 0);
+
+                            $merged[$branch][$area][$key] = $existing;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $merged;
     }
 }

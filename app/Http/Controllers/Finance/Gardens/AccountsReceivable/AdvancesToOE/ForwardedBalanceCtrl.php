@@ -9,128 +9,85 @@ use App\Models\Finance\AdvancesLedgerBody;
 use App\Models\Finance\AdvancesLedgerHead;
 use App\Models\Libraries\Finance\AdvancesLedgerNameList;
 use App\Models\Libraries\Finance\TaxPayers;
+use App\Services\Finance\AccountsReceivable\AdvancesToOE\ForwardedBalanceService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class ForwardedBalanceCtrl extends Controller
 {
-    public function checkIfTINexists($TIN)
-    {
-        $Advances_Ledger = AdvancesLedgerNameList::find($TIN);
-
-        $Tax_Payer = TaxPayers::find($TIN);
-
-        if (!empty($Advances_Ledger) || !empty($Tax_Payer)) {
-            return true;
-        }
-    }
+    public function __construct(
+        private readonly ForwardedBalanceService $forwardedBalanceUtil,
+        private readonly LibrariesCtrl $librariesUtil,
+    ) {}
 
     public function getAdvancesLedgerNameList()
     {
-
-
         $data = AdvancesLedgerNameList::select('disname', DB::raw("CONCAT(empid, '|', tin) as id"))
-
             ->orderBy('disname')
             ->get();
 
         return response()->json($data);
     }
 
-    public function getLedgerName($tin, $empid)
-    {
-        $data = AdvancesLedgerNameList::select('disname', 'empid', 'tin')
-            ->where('empid', '=', $empid)
-            ->where('tin', '=', $tin)
-            ->first();
-
-        return ($data);
-    }
-
-
-    public function checkIfAdvancesExist(object $data)
-    {
-
-        $data = AdvancesLedgerHead::where('brcode', '=', $data->brcode)
-            ->where('empid', '=', $data->empid)
-            ->where('tin', '=', $data->TIN)
-            ->where('acctcode', '=', $data->acctcode)
-            ->where('refno', '=', $data->refno)
-            ->where('particulars', 'LIKE', '%' . $data->particulars . '%')
-            ->whereDate('refdate', '<=', $data->cutoff)
-            ->first();
-
-        if (!empty($data)) {
-            return true;
-        }
-    }
-
     public function addNameToList(Request $request)
     {
-
-        $libraries = new LibrariesCtrl();
-
-        $branch_details = $libraries->getBranchDetails($request->BrCode);
+        $branch_details = $this->librariesUtil->getBranchDetails($request->BrCode);
 
         $TIN = $request->TIN;
         $PADDED_TIN = str_pad($TIN, 13, "0", STR_PAD_RIGHT);
+
+        $is_existing = $this->forwardedBalanceUtil->checkIfTINexists($PADDED_TIN);
+
+        if ($is_existing == true) {
+            return response()
+                ->json(['message' => "TIN number already exists!"], 400);
+        }
+
         $formatted_name = array_filter([$request?->fname, $request?->mname, $request?->suffix]);
         $formatted_name_with_tin = array_filter([$request?->fname, $request?->mname, $request?->lname, $request?->suffix]);
 
         $name = (object) [
-            'first' => $request->fname,
-            'middle' => $request->mname,
-            'last' => $request->lname,
-            'suffix' => $request->suffix,
+            'first' => $request->fname ?? '',
+            'middle' => $request->mname ?? '',
+            'last' => $request->lname ?? '',
+            'suffix' => $request->suffix ?? '',
             'full' => $request?->lname . ", " . implode(' ', $formatted_name),
             'full_tin' => implode(' ', $formatted_name_with_tin) . " [" . $PADDED_TIN . "]",
         ];
 
-        $data_for_advances_ledger_list = (array) [
-            'empid' => $request->EmpID,
-            'tin' => $PADDED_TIN,
-            'disname',
-            $name->full,
-            'division' => trim($branch_details->BrLoc),
-        ];
-
-        $data_for_tax_payer_list = (array) [
-            "TIN" => $PADDED_TIN,
-            "TIN1" => $TIN,
-            "TIN2" => '0000',
-            "LastName" => $name->last,
-            "FirstName" => $name->first,
-            "MiddleName" => $name->middle,
-            "Suffix" => $name->suffix,
-            "RegName" => $name->full_tin,
-            "Address1" => $request->address,
-            "Individual" => 1,
-        ];
-
+        DB::connection('tfinance')->beginTransaction();
         try {
+            TaxPayers::create((array) [
+                "TIN" => $PADDED_TIN,
+                "TIN1" => $TIN,
+                "TIN2" => '0000',
+                "LastName" => $name->last,
+                "FirstName" => $name->first,
+                "MiddleName" => $name->middle,
+                "Suffix" => $name->suffix,
+                "RegName" => $name->full_tin,
+                "Address1" => $request->address,
+                "Individual" => 1,
+            ]);
+            AdvancesLedgerNameList::create((array) [
+                'empid' => $request->EmpID,
+                'tin' => $PADDED_TIN,
+                'disname',
+                $name->full,
+                'division' => trim($branch_details->BrLoc),
+            ]);
 
-            $is_existing = $this->checkIfTINexists($PADDED_TIN);
-
-            if ($is_existing == true) {
-                return response()
-                    ->json(['message' => "TIN number already exists!"], 400);
-            }
-
-            TaxPayers::create($data_for_tax_payer_list);
-            AdvancesLedgerNameList::create($data_for_advances_ledger_list);
-
-            DB::commit();
+            DB::connection('tfinance')->commit();
             return response()
                 ->json(['message' => "You have successfully added new details!"]);
         } catch (QueryException $e) {
-            // Something went wrong with the query
-            DB::rollback();
+            DB::connection('tfinance')->rollback();
             return response()->json([
-                'success' => false,
                 'message' => 'Error: ' . $e->getMessage()
-            ]);
+            ], 500);
         }
     }
 
@@ -138,7 +95,7 @@ class ForwardedBalanceCtrl extends Controller
     {
         $libraries = new LibrariesCtrl();
 
-        $account_details = $libraries->getAccountDetails($request->acctcode);
+        $account_details = $libraries->getAccountDetails($request->acctcode)->getData();
 
         $TIN = $request->TIN;
         $PADDED_TIN = str_pad($TIN, 13, "0", STR_PAD_RIGHT);
@@ -148,7 +105,7 @@ class ForwardedBalanceCtrl extends Controller
             'empid',
             'tin' => $PADDED_TIN,
             'acctcode' => $request->acctcode,
-            'acctname' => $account_details->acctname,
+            'acctname' => $account_details?->acctname,
             'refdate',
             'refno',
             'particulars',
@@ -158,8 +115,8 @@ class ForwardedBalanceCtrl extends Controller
 
         $ledger_body = (array) [
             'refdates' => '',
-            'refnos',
-            'refdoc',
+            'refnos' => '',
+            'refdoc' => '',
             'remarks' => 'BEGINNING BALANCE',
             'begbal' => 0,
             'debit' => 0,
@@ -168,6 +125,7 @@ class ForwardedBalanceCtrl extends Controller
             'cutoffdate' => 0,
         ];
 
+        DB::connection('tfinance')->beginTransaction();
         try {
             $advances_ledger_head = AdvancesLedgerHead::create($ledger_head);
 
@@ -177,12 +135,12 @@ class ForwardedBalanceCtrl extends Controller
                 AdvancesLedgerBody::create($ledger_body);
             }
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
             return response()
                 ->json(['message' => "Saving of Advances has been successful!"]);
         } catch (QueryException $e) {
             // Something went wrong with the query
-            DB::rollback();
+            DB::connection('tfinance')->rollback();
             return response()->json([
                 'success' => false,
                 'message' => 'Error: ' . $e->getMessage()
@@ -197,17 +155,18 @@ class ForwardedBalanceCtrl extends Controller
             'posted_remarks' => $request->EmpID . ' | ' . date('Y-m-d h:i:s'),
         ];
 
+        DB::connection('tfinance')->beginTransaction();
         try {
 
             AdvancesLedgerHead::where('uid', '=', $uid)
                 ->update($data);
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
             return response()
                 ->json(['message' => "Posting has been successful!"]);
         } catch (QueryException $e) {
             // Something went wrong with the query
-            DB::rollback();
+            DB::connection('tfinance')->rollback();
             return response()->json([
                 'success' => false,
                 'message' => 'Error: ' . $e->getMessage()
@@ -224,6 +183,7 @@ class ForwardedBalanceCtrl extends Controller
             'posted_remarks' => $request->EmpID . ' | ' . date('Y-m-d h:i:s'),
         ];
 
+        DB::connection('tfinance')->beginTransaction();
         try {
             //update head
             AdvancesLedgerHead::where('uid', '=', $uid)
@@ -234,12 +194,12 @@ class ForwardedBalanceCtrl extends Controller
                 ->whereDate('cutoffdate', '=', $cutoff_date)
                 ->delete();
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
             return response()
                 ->json(['message' => "Delete has been successful!"]);
         } catch (QueryException $e) {
             // Something went wrong with the query
-            DB::rollback();
+            DB::connection('tfinance')->rollback();
             return response()->json([
                 'success' => false,
                 'message' => 'Error: ' . $e->getMessage()
@@ -249,16 +209,17 @@ class ForwardedBalanceCtrl extends Controller
 
     public function updateAdvances(Request $request, $uid)
     {
+        DB::connection('tfinance')->beginTransaction();
         try {
             AdvancesLedgerHead::where('uid', '=', $uid)
                 ->update([$request->all()]);
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
             return response()
                 ->json(['message' => "Advances has been successfully updated!"]);
         } catch (QueryException $e) {
             // Something went wrong with the query
-            DB::rollback();
+            DB::connection('tfinance')->rollback();
             return response()->json([
                 'success' => false,
                 'message' => 'Error: ' . $e->getMessage()
@@ -268,17 +229,18 @@ class ForwardedBalanceCtrl extends Controller
 
     public function deleteTransaction(string $uid)
     {
+        DB::connection('tfinance')->beginTransaction();
         try {
             //delete
             AdvancesLedgerBody::where('uid', '=', $uid)
                 ->delete();
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
             return response()
                 ->json(['message' => "Delete has been successful!"]);
         } catch (QueryException $e) {
             // Something went wrong with the query
-            DB::rollback();
+            DB::connection('tfinance')->rollback();
             return response()->json([
                 'success' => false,
                 'message' => 'Error: ' . $e->getMessage()
@@ -357,26 +319,8 @@ class ForwardedBalanceCtrl extends Controller
         return $advances;
     }
 
-    public function getAdvancesBalance(object $data)
-    {
-        $balances = AdvancesLedgerHead::select('refdate', 'refno', 'particulars', 'debit', 'credit', 'endbal')
-            ->leftJoin('tAdvLedgerBody', 'tAdvLedgerBody.myuid', '=', 'tAdvLedgerHead.uid')
-            ->where('brcode', '=', $data->branch_code)
-            ->where('tAdvLedgerHead.uid', '=', $data->uid)
-            ->where('tAdvLedgerHead.empid', '=', $data->employee_id)
-            ->where('tAdvLedgerHead.tin', '=', $data->tin_number)
-            ->where('acctcode', '=', $data->acctcode)
-            ->whereDate('refdate', '<=', $data->cutoff)
-            ->whereDate('cutoffdate', '=', $data->cutoff)
-            ->where('posted', '=', 0)
-            ->orderBy('tAdvLedgerHead.uid')
-            ->orderBy('tAdvLedgerBody.uid')
-            ->first();
 
-        return $balances;
-    }
-
-    public function getEmployeeBalance(object $data)
+    private function getEmployeeBalance(object $data)
     {
         $final_array = array();
 
@@ -402,7 +346,7 @@ class ForwardedBalanceCtrl extends Controller
                 'branch_code' => $data->branch_code,
             ];
 
-            $advances_balance = $this->getAdvancesBalance($params);
+            $advances_balance = $this->forwardedBalanceUtil->getAdvancesBalance($params);
 
             //assign data
             if (!empty($advances_balance)) {
@@ -420,27 +364,45 @@ class ForwardedBalanceCtrl extends Controller
         return $final_array;
     }
 
-    public function printPerEmployeeForwarded($combined, $brcode, $acctcode, $cutoff)
+    public function printPerEmployeeForwarded(Request $request)
     {
-        $libraries = new LibrariesCtrl();
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'brcode' => 'required',
+                'acctcode' => 'required',
+                'cutoff' => 'required',
+                'UserID' => 'required',
+            ],
+            [
+                'brcode.required' => 'Please select a branch.',
+                'cutoff.required' => 'Please indicate cutoff date',
+                'acctcode.required' => 'Please select type of advances.',
+                'UserID.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
 
-        $branch_details = $libraries->getBranchDetails(trim($brcode));
-        $account_details = $libraries->getAccountDetails(trim($acctcode));
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 422);
+        }
 
-        $combined_emp_tin = explode('|', $combined);
+        $branch_details = $this->librariesUtil->getBranchDetails(trim($request->brcode));
+        $account_details = $this->librariesUtil->getAccountDetails(trim($request->acctcode))->getData();
+
+        $combined_emp_tin = explode('|', $request?->combined);
         $employee_id = $combined_emp_tin[0];
-        $tin_number = $combined_emp_tin[1];
+        $tin_number = isset($combined_emp_tin[1]) ? $combined_emp_tin[1] : '';
 
-        $employee_details = $this->getLedgerName($tin_number, $employee_id);
+        $employee_details = $this->forwardedBalanceUtil->getLedgerName($tin_number, $employee_id);
 
-        $period = date('Y-m-d', strtotime($cutoff));
+        $period = date('Y-m-d', strtotime($request->cutoff));
 
         $head = (object) [
-            'branch_code' => trim($brcode),
+            'branch_code' => trim($branch_details->BrCode),
             'branch_location' => $branch_details->BusName,
             'branch_address' => $branch_details->BrAddress,
             'employee_name' => $employee_details->disname,
-            'acctcode' => trim($acctcode),
+            'acctcode' => trim($account_details?->acctcode),
             'account_name' => trim($account_details?->acctname),
             'tin_number' => $tin_number,
             'employee_id' => $employee_id,

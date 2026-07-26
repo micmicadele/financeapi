@@ -84,9 +84,9 @@ class PCVHelperCtrl extends Controller
     public function getRRFSignatories($BrCode, $empid)
     {
         $signatories = [
-            'preparedBy' => ['name' => '', 'position' => ''],
-            'checkedBy' => ['name' => '', 'position' => ''],
-            'notedBy' => ['name' => '', 'position' => ''],
+            'preparedBy' => ['name' => '', 'position' => '', 'empid' => ''],
+            'checkedBy' => ['name' => '', 'position' => '', 'empid' => ''],
+            'notedBy' => ['name' => '', 'position' => '', 'empid' => ''],
         ];
 
         $getUserDetails = Employee::select('lbBranch.BrCode')
@@ -123,6 +123,7 @@ class PCVHelperCtrl extends Controller
             $preparedEmp = $this->getEmployeeName($preparedName);
             $signatories['preparedBy']['name'] = $preparedEmp->empname ?? $preparedName;
             $signatories['preparedBy']['position'] = $preparedPos ? $preparedPos : ($preparedEmp->positn ?? '');
+            $signatories['preparedBy']['empid'] = $preparedEmp->empid ?? '';
 
             // Checked By
             $checkedName = trim($checkedArr[0] ?? '');
@@ -130,6 +131,7 @@ class PCVHelperCtrl extends Controller
             $checkedEmp = $this->getEmployeeName($checkedName);
             $signatories['checkedBy']['name'] = $checkedEmp->empname ?? $checkedName;
             $signatories['checkedBy']['position'] = $checkedPos ?  $checkedPos : ($checkedEmp->positn ?? '');
+            $signatories['checkedBy']['empid'] = $checkedEmp->empid ?? '';
 
             // Noted By
             $notedName = trim($notedArr[0] ?? '');
@@ -137,9 +139,43 @@ class PCVHelperCtrl extends Controller
             $notedEmp = $this->getEmployeeName($notedName);
             $signatories['notedBy']['name'] = $notedEmp->empname ?? $notedName;
             $signatories['notedBy']['position'] = $notedPos ? $notedPos : ($notedEmp->positn ?? '');
+            $signatories['notedBy']['empid'] = $notedEmp->empid ?? '';
         }
 
         return $signatories;
+    }
+
+    // Prefill for the pre-post signatories dialog (Prepared / Checked / Noted by).
+    // Returns the current default so the dialog opens pre-filled and editable.
+    public function getRrfSignatory($brcode, $empid)
+    {
+        return response()->json($this->getRRFSignatories($brcode, $empid));
+    }
+
+    // Normalize a signatories payload from the pre-post dialog into the nested
+    // preparedBy/checkedBy/notedBy shape. When an empid is supplied the canonical name and
+    // position are resolved from the employee record so stored/printed names match the format
+    // produced everywhere else in the system.
+    public function resolveRrfSignatories(array $reqSig): array
+    {
+        $roles = ['preparedBy', 'checkedBy', 'notedBy'];
+        $out = [];
+
+        foreach ($roles as $role) {
+            $empid = trim($reqSig[$role]['empid'] ?? '');
+            $name  = trim($reqSig[$role]['name'] ?? '');
+            $pos   = trim($reqSig[$role]['position'] ?? '');
+
+            if ($empid !== '') {
+                $emp = $this->getEmployeeName($empid);
+                $name = $emp->empname ?? $name;
+                $pos  = $pos !== '' ? $pos : ($emp->positn ?? '');
+            }
+
+            $out[$role] = ['name' => $name, 'position' => $pos, 'empid' => $empid];
+        }
+
+        return $out;
     }
 
     public function getPCVNumber($BrCode)

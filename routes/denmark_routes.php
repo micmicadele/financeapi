@@ -38,6 +38,7 @@ Route::group(
                         Route::get('/other-coa/brcode-{BrCode}', [PCVHelperCtrl::class, 'getOtherDBCOA']);
                         Route::get('/branches/empid-{empid}', [PCVHelperCtrl::class, 'getIAPSBranches']);
                         Route::get('/previous-signatory/brcode-{BrCode}', [PCVHelperCtrl::class, 'getPreviousSignatory']);
+                        Route::get('/rrf-signatory/brcode-{brcode}/emp-{empid}', [PCVHelperCtrl::class, 'getRrfSignatory']);
                         Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVHelperCtrl::class, 'filterTaxPayers']);
                         Route::get('/atc/tin-{tin}', [PCVHelperCtrl::class, 'getATC']);
                         Route::get('/rate/taxcode-{type}/tin-{search}', [PCVHelperCtrl::class, 'getRate']);
@@ -159,7 +160,7 @@ Route::group(
                         Route::get('/working-paper/{brcode}/{acctcode}/{year}/{month}', [WorkingPaperCtrl::class, 'printWorkingPaper']);
                         Route::get('/outstanding-balance/{brcode}/{acctcode}/{year}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingBalance']);
                         Route::get('/outstanding-balance-detailed/{empid}/{tin}/{brcode}/{acctcode}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingDetailed']);
-                        Route::get('/forwarded-balance-per-employee/{combined}/{brcode}/{acctcode}/{cutoff}', [ForwardedBalanceCtrl::class, 'printPerEmployeeForwarded']);
+                        Route::post('/forwarded-balance-per-employee', [ForwardedBalanceCtrl::class, 'printPerEmployeeForwarded']);
                     }
                 );
             }

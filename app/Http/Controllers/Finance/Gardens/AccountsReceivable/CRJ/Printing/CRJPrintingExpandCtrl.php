@@ -10,7 +10,8 @@ use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJSundries;
 use App\Models\Finance\SJHead;
-use App\Services\Finance\CRJCacheService;
+use App\Models\Finance\tExpand;
+use App\Services\Finance\AccountsReceivable\CRJ\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -371,7 +372,7 @@ class CRJPrintingExpandCtrl extends Controller
                 $query->select('headuid')
                     ->distinct()
                     ->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->whereIn('fin_tbl_crjlot_detail.brcode', $otherBranchCodes)
                     ->where(function ($q) use ($brcode) {
                         $q->where('fin_tbl_areagpr.bookcode', $brcode)
@@ -513,6 +514,19 @@ class CRJPrintingExpandCtrl extends Controller
             return ['epi', null];
         }
 
+        // tExpand: SJ-independent EPI crypt classification (parity with resolveContractType).
+        // Columbarium/EPI-crypt contracts not flagged in SJHead are detected here so their
+        // receivable posts to 100 200-07 (EPI CRYPT) instead of falling through to 100 200-01 (LOT).
+        $isExpandEpi = tExpand::where('BrCode', $brcode)
+            ->where('BookCode', $brcode)
+            ->where('AreaId', strtolower(trim($areaid)))
+            ->where('reporttag', 'EPI')
+            ->exists();
+
+        if ($isExpandEpi) {
+            return ['epi', null];
+        }
+
         $db1     = $brcode !== '018' ? 'IARS_' . $brcode : 'IARS';
         $rsltype = DB::table("{$db1}.dbo.tLots")
             ->select('LotType')
@@ -521,7 +535,9 @@ class CRJPrintingExpandCtrl extends Controller
             ->distinct()
             ->first();
 
-        return [$rsltype ? trim($rsltype->LotType) : 'lot', $rsltype];
+        // Normalise to lowercase: tLots stores LotType uppercase ("CRYPT"), but every
+        // downstream check ($isCryptArea, buildBookEntries) compares against lowercase tokens.
+        return [$rsltype ? strtolower(trim($rsltype->LotType)) : 'lot', $rsltype];
     }
 
     private function buildOrSourceData(array $crjEntries, string $source): array
@@ -629,11 +645,13 @@ class CRJPrintingExpandCtrl extends Controller
                 continue;
             }
 
-            $lottype = $entry['lottype'];
+            // crypt-family (epi / crypt / entombment) → EPI CRYPT receivable (100 200-07) &
+            // interest income CRYPT (400 200-02); plain lot → 100 200-01 / 400 200-01.
+            $isCrypt = in_array($entry['lottype'], ['epi', 'crypt', 'entombment'], true);
 
             foreach ($entry['principal'] as $v) {
                 $val = $this->helpers->parseFormattedAmount($v);
-                if ($lottype === 'epi') {
+                if ($isCrypt) {
                     $sumtotalcrypt += $val;
                 } else {
                     $sumtotalprin += $val;
@@ -642,7 +660,7 @@ class CRJPrintingExpandCtrl extends Controller
             }
             foreach ($entry['interest'] as $v) {
                 $val = $this->helpers->parseFormattedAmount($v);
-                if ($lottype === 'epi') {
+                if ($isCrypt) {
                     $sumtotalintecrypt += $val;
                 } else {
                     $sumtotalinte += $val;
@@ -651,7 +669,7 @@ class CRJPrintingExpandCtrl extends Controller
             }
             foreach ($entry['intvat'] as $v) {
                 $val = $this->helpers->parseFormattedAmount($v);
-                if ($lottype === 'epi') {
+                if ($isCrypt) {
                     $sumtotalintecrypt -= $val;
                 } else {
                     $sumtotalinte -= $val;

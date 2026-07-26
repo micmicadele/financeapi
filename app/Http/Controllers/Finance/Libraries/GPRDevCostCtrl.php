@@ -28,20 +28,33 @@ class GPRDevCostCtrl extends Controller
             return response()->json(['message' => $validate->errors()->first()], 422);
         }
 
-        $data = DB::connection($request->branch_code)->table('fin_tbl_areagpr')
-            ->select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
-            ->where('brcode', $request->input('branch_code'))
-            ->orderBy('areaname')
-            ->get();
+        try {
+            DB::connection($request->branch_code)->getPdo();
 
-        if (count($data) == 0) {
-            $data = areaGPR::select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
+            $data = DB::connection($request->branch_code)->table('fin_tbl_areagpr')
+                ->select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
                 ->where('brcode', $request->input('branch_code'))
                 ->orderBy('areaname')
                 ->get();
+
+            if (count($data) == 0) {
+                $data = $this->fetchHOGPR($request->input('branch_code'));
+            }
+        } catch (\Exception $e) {
+            $data = $this->fetchHOGPR($request->input('branch_code'));
         }
 
         return response($data);
+    }
+
+    private function fetchHOGPR($branch_code)
+    {
+        $data = areaGPR::select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
+            ->where('brcode', $branch_code)
+            ->orderBy('areaname')
+            ->get();
+
+        return $data;
     }
 
     public function fetchAreas(Request $request)
@@ -56,13 +69,19 @@ class GPRDevCostCtrl extends Controller
             return response()->json(['message' => $validate->errors()->first()], 422);
         }
 
-        $data = DB::connection($request->input('branch_code'))
-            ->table('lbBranchlotarea')
-            ->leftJoin('tExpand', 'lbBranchlotarea.AreaId', '=', 'tExpand.AreaId')
-            ->selectRaw("lbBranchlotarea.areaid, areaname, CASE WHEN tExpand.BrCode<>tExpand.BookCode THEN 1 ELSE 0 END AS expansion")
-            ->get();
+        try {
+            DB::connection($request->branch_code)->getPdo();
 
-        return response()->json($data);
+            $data = DB::connection($request->input('branch_code'))
+                ->table('lbBranchlotarea')
+                ->leftJoin('tExpand', 'lbBranchlotarea.AreaId', '=', 'tExpand.AreaId')
+                ->selectRaw("RTRIM(lbBranchlotarea.areaid) as areaid, RTRIM(areaname) as areaname, CASE WHEN tExpand.BrCode<>tExpand.BookCode THEN 1 ELSE 0 END AS expansion")
+                ->get();
+
+            return response()->json($data);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Could not establish a connection with the selected branch, please try again later.'], 500);
+        }
     }
 
     public function fetchAreaGPRDetails(Request $request)
@@ -84,6 +103,7 @@ class GPRDevCostCtrl extends Controller
 
         DB::connection('tfinance')->beginTransaction();
         try {
+
             if (empty($record)) {
                 return response()->json(['message' => 'Record not found'], 404);
             }
