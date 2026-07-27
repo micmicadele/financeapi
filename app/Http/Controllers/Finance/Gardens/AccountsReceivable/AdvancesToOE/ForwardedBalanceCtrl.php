@@ -364,20 +364,14 @@ class ForwardedBalanceCtrl extends Controller
         return $final_array;
     }
 
-    public function printPerEmployeeForwarded(Request $request)
+    public function printForwardedBalance(Request $request)
     {
         $validation = Validator::make(
             $request->all(),
             [
-                'brcode' => 'required',
-                'acctcode' => 'required',
-                'cutoff' => 'required',
                 'UserID' => 'required',
             ],
             [
-                'brcode.required' => 'Please select a branch.',
-                'cutoff.required' => 'Please indicate cutoff date',
-                'acctcode.required' => 'Please select type of advances.',
                 'UserID.required' => 'You are not authenticated, please re-login.',
             ]
         );
