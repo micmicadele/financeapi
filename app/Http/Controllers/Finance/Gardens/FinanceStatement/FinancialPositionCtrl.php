@@ -17,7 +17,6 @@ use Illuminate\Support\Facades\DB;
 
 class FinancialPositionCtrl extends Controller
 {
-    // Chart-of-accounts groups (left segment of the acctcode "LLL RRR").
     private const GROUP_ASSET = 100;
     private const GROUP_LIABILITY = 200;
     private const RCODE_CONTRACT_RECEIVABLE = 200;
@@ -33,8 +32,6 @@ class FinancialPositionCtrl extends Controller
     private const JV_ADJUST_BRANCHES = ['018', '019'];
     private const MOTHER_BRANCHES = ['011', '004'];
 
-    // API-11: acctcodes referenced by literal string in multiple places below,
-    // promoted to named constants for consistency with the rest of the file.
     private const ACCTCODE_VP_SCHEDULE = '200 100';
     private const ACCTCODE_ALLOWANCE_LIABILITY = '200 900';
     private const ACCTCODE_CONTRA_LIABILITY = '200 1000';
@@ -88,7 +85,6 @@ class FinancialPositionCtrl extends Controller
 
     public function modifyRecord(Request $request)
     {
-        // API-7: validate at the boundary instead of trusting raw request input.
         $request->validate([
             "brcode" => "required|string",
             "dvno" => "required",
@@ -125,8 +121,6 @@ class FinancialPositionCtrl extends Controller
             })->where("tDvBody.acctcode", self::ACCTCODE_VP_SCHEDULE)
                 ->first();
 
-            // API-3: the join can legitimately return no matching tDvBody row
-            // (e.g. this DV has no ACCTCODE_VP_SCHEDULE line) — guard before ->toArray().
             if (!$body) {
                 return response()->json(["message" => "No matching DV body found for VP schedule!", "status" => 400]);
             }
@@ -141,15 +135,7 @@ class FinancialPositionCtrl extends Controller
                 ->delete();
         }
 
-        // API-2: previously falling off the end here (falsy $query, e.g. a
-        // delete affecting 0 rows, or $choice outside 1/2) returned an empty
-        // 200 body. Now every path returns an explicit response.
         if ($query) {
-            // API-1: "." binds tighter than "?:", so the old
-            // `"DV#" . $dvno . $choice == 1 ? ... : ...` always evaluated the
-            // string concatenation before comparing to 1 (always false) —
-            // every successful add reported "Successfully Deleted". Fixed by
-            // parenthesizing the ternary.
             $suffix = $choice == 1 ? " Successfully Added" : " Successfully Deleted";
             return response()->json(["message" => "DV#" . $dvno . $suffix, "status" => 201]);
         }
@@ -165,14 +151,6 @@ class FinancialPositionCtrl extends Controller
         $currentyear = Carbon::parse($cutoff)->format("Y");
 
         if (!$soi->checkIfPosted($brcode, $cutoffdate)) {
-            // API-5 (documented, not changed — see also printFinancialPositionAsset
-            // below): this is a GET endpoint that deletes FinGlBackoverdraft rows as
-            // a side effect. GET requests are expected to be safe/idempotent — a
-            // prefetch, retry, or crawler hitting this URL will trigger a write, and
-            // the delete isn't wrapped in a transaction, so a failure partway through
-            // this method can leave inconsistent overdraft state. Left as-is per
-            // product decision; a future revisit could move overdraft recompute into
-            // a dedicated POST action the UI calls before fetching/printing.
             $backoverdraft = FinGlBackoverdraft::where("brcode", $brcode)->whereDate("cutoffdate", $cutoffdate);
             if ($backoverdraft->first()) {
                 $backoverdraft->delete();
@@ -187,11 +165,6 @@ class FinancialPositionCtrl extends Controller
                 ->orWhereRaw("left(acctcode, 4)='300 '");
         })->whereNot("acctcode", "LIKE", "%-%")->orderBy("acctcode")->get();
 
-        // API-10 (noted, not changed): this loop issues 2+ ->first() queries per
-        // COA row (plus more for JV-adjust branches), i.e. N+1-style querying
-        // instead of one batched/aggregated query. Left as-is — batching would
-        // require reshaping the per-row sign-convention branching below and
-        // carries regression risk without live-DB verification.
         $tempcode = "";
         foreach ($coa as $item) {
             $acctcode = $item->acctcode;
@@ -262,10 +235,6 @@ class FinancialPositionCtrl extends Controller
                 $mtotal1 -= $this->balanceOf($jv_total1);
             }
 
-            // API-9: unlike printFinancialPositionAsset(), this method never
-            // computes a distinct "total2" (current vs. comparative delta) — it
-            // was declared and returned as an always-0 placeholder. Simplified
-            // to a literal to remove the dead variable; response shape unchanged.
             if ($mtotal != 0 || $mtotal1 != 0) {
                 $disarray[] = array("acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => 0, "sched" => $this->scheduleForAcctcode($acctcode));
             }
@@ -282,7 +251,6 @@ class FinancialPositionCtrl extends Controller
 
     private function assetBalanceQuery(string $brcode, string $cutoff, int $cut, string $acctcode)
     {
-        // API-6: bind parameters instead of interpolating into the raw SQL string.
         return tFin_Gl::selectRaw($this->getOptions(0))
             ->where("brcode", $brcode)
             ->where("cutoffdate", $cutoff)
@@ -300,15 +268,6 @@ class FinancialPositionCtrl extends Controller
 
         $coa = LBCoa::select(DB::raw("CAST(SUBSTRING(acctcode, 4, 5) AS INT) AS code"), "acctname", "acctcode")->whereRaw("left(acctcode, 4)='100 '")->whereNot("acctcode", "LIKE", "%-%")->whereRaw("SUBSTRING(acctcode, 1, 7)!='100 000'")->orderBy("code")->get();
 
-        // API-4: this delete used to run inside the per-account foreach below,
-        // wiping out every FinGlBackoverdraft row for this branch/cutoff on
-        // *each* iteration. Since computeBankOverDraft() only (re)creates a row
-        // for the current account, only the last account processed with a
-        // negative balance would survive — any earlier overdraft rows in the
-        // same run were silently deleted. Moved out here so it runs once
-        // before recomputation starts, preserving every account's overdraft row.
-        // API-5 (documented, not changed): this is still a write inside a GET
-        // handler — see the note in extractFinancialPosition() above.
         FinGlBackoverdraft::where("brcode", $brcode)->whereDate("cutoffdate", $cutoffdate)->delete();
 
         foreach ($coa as $item) {
@@ -464,9 +423,6 @@ class FinancialPositionCtrl extends Controller
     {
         $chck = Fin_Contrec::selectRaw("sum(v_current) as vcurrent, sum(non_current) as non_current, sum(cn_lot+cn_plan+cn_plan_plus+cn_gold+cn_epi) as comparemtotal")->where("brcode", $brcode)->whereDate("cutoffdate",  $cutoffdate)->first();
 
-        // API-8: a bare SUM aggregate normally still returns one row (with NULL
-        // columns) even when no rows match, but guard defensively in case the
-        // query returns no row at all (e.g. driver/edge-case behavior).
         $current = $chck && $chck->vcurrent ? floatval($chck->vcurrent) : 0;
         $non_current = $chck && $chck->non_current ? floatval($chck->non_current) : 0;
         $comparemtotal = $chck && $chck->comparemtotal ? floatval($chck->comparemtotal) : 0;
