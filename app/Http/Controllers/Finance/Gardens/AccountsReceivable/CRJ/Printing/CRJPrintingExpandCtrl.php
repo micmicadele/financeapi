@@ -37,6 +37,7 @@ class CRJPrintingExpandCtrl extends Controller
             'brcode'       => 'required|string',
             'start_period' => 'required|date_format:Y-m-d',
             'end_period'   => 'required|date_format:Y-m-d|after_or_equal:start_period',
+            'force'        => 'nullable|boolean',
         ]);
 
         $user_brcode    = $user->BrCode ?? "";
@@ -45,6 +46,9 @@ class CRJPrintingExpandCtrl extends Controller
         $start_period   = $validated['start_period'];
         $end_period     = $validated['end_period'];
         $repyear        = (int) date('Y', strtotime($end_period));
+        // force=true (RECALCULATE) bypasses the cache read so the report is recomputed from the
+        // freshly-extracted tables and the cache entry is overwritten below.
+        $force          = $request->boolean('force');
 
         if ($brcode !== '002' && $brcode !== '004' && $brcode !== '011') {
             return response()->json(['message' => 'Branch code not eligible for CRJ expansion.'], 400);
@@ -73,13 +77,13 @@ class CRJPrintingExpandCtrl extends Controller
         }
 
         // Layer 3 — serve cached PDF directly (no DB calls)
-        $cachedPdfPath = $this->cache->getPdfPath($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
+        $cachedPdfPath = $force ? null : $this->cache->getPdfPath($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
         if ($cachedPdfPath !== null) {
             return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
         }
 
         // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
-        $cachedView = $this->cache->getViewData($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
+        $cachedView = $force ? null : $this->cache->getViewData($brcode, $company_code, 'crjprint1_expand', $start_period, $end_period);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.CRJ.crj-print-expand',

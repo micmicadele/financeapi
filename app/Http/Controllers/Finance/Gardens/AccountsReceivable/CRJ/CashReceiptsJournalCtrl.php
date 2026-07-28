@@ -17,6 +17,7 @@ use App\Models\Finance\JVDvAr;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
+use App\Services\Finance\CRJCacheService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -238,6 +239,30 @@ class CashReceiptsJournalCtrl extends Controller
                 'message' => 'Error: ' . $e->getMessage()
             ], 400);
         }
+    }
+
+    /**
+     * RECALCULATE — force a full rebuild of the period.
+     *
+     * Re-runs the extraction (rebuilds the fin_tbl_crj* tables, inheriting getAllData's guards:
+     * previous-month-unposted / already-posted → 400, head office → 400) and, on success, resets
+     * the branch-level cache: the 12-hour warm cooldown and the Layer-1 lookup caches
+     * (areaGPR / lot-type / expand maps). The per-print PDF + view-data caches are NOT cleared here
+     * because those keys depend on the caller's company_code and exact date range; instead the UI
+     * re-prints with force=true, which makes each crjprint* controller bypass its cache read and
+     * overwrite its own entry with a freshly-computed report.
+     */
+    public function recalculate(Request $request, CRJCacheService $cache)
+    {
+        $response = $this->getAllData($request);
+
+        if ($response->getStatusCode() === 200) {
+            $brcode = trim((string) $request->brcode);
+            $period = sprintf('%04d-%02d', (int) $request->year, (int) $request->month); // YYYY-MM
+            $cache->clearBranchCache($brcode, $period, $period);
+        }
+
+        return $response;
     }
 
     public function getAllData(Request $request)
