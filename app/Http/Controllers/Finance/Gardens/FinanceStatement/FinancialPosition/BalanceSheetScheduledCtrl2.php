@@ -151,7 +151,6 @@ class BalanceSheetScheduledCtrl2 extends Controller
         return $pdf->stream('forwarded-balance_' . date('Y-m-d') . ".pdf");
     }
 
-
     public function getBranchDetails($brcode)
     {
         $branch_details = LBBranch::where('brcode', $brcode)->first();
@@ -328,7 +327,7 @@ class BalanceSheetScheduledCtrl2 extends Controller
             $acctname = trim($val['acctname']);
             $mtotal = $mtotal1 = $mtotal2 = 0;
 
-            $this->computeGeneralLedger($brcode, $acctcode, $date_details['end_period'], $date_details['comparativedate'], $mtotal, $mtotal1);
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['nextcutoffdate'], $date_details['comparativedate'], $mtotal, $mtotal1);
 
             if ($brcode == '018' || $brcode == '019') {
                 $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1);
@@ -339,12 +338,12 @@ class BalanceSheetScheduledCtrl2 extends Controller
             if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
                 if ($subcode == '100 100-01' || $acctcode == '100 100' || $acctcode == '100 100-02-54') {
                     array_push($disarray1, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
-                }
-            } else {
-                if (strpos($acctname, 'CA') !== false) {
-                    array_push($disarray3, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
                 } else {
-                    array_push($disarray2, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+                    if (strpos($acctname, 'CA') !== false) {
+                        array_push($disarray3, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+                    } else {
+                        array_push($disarray2, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+                    }
                 }
             }
         }
@@ -366,7 +365,7 @@ class BalanceSheetScheduledCtrl2 extends Controller
             $mtotal2 = floatval($mtotal + $mtotal1);
 
             if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["areaid" => $areaid, "areaname" => $areaname, "contyr" => $yr, "subacctname" => "acctname", "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
+                array_push($disarray, ["areaid" => $areaid, "areaname" => $areaname, "contyr" => $yr, "subacctname" => $areaname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
             }
         }
     }
@@ -576,28 +575,6 @@ class BalanceSheetScheduledCtrl2 extends Controller
         }
     }
 
-    // 100 400 SAME
-    public function materialsAndSuppliesInventory($coaarray, $brcode, $start_period, $end_period, $comparativedate, $jvnumcurrent, $jvnumprevious)
-    {
-        foreach ($coaarray as $row) {
-            $acctcode = trim($row['acctcode']);
-            $acctname = trim($row['acctname']);
-            $mtotal = $mtotal1 = $mtotal2 = 0;
-
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
-
-            if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1);
-            }
-
-            $mtotal2 = floatval($mtotal - $mtotal1);
-
-            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
-            }
-        }
-    }
-
     // 100 500
     public function otherCurrentAsset($brcode, $date_details, $coaarray, &$disarray)
     {
@@ -606,9 +583,11 @@ class BalanceSheetScheduledCtrl2 extends Controller
             $acctname = trim($row1['acctname']);
             $mtotal = $mtotal1 = $mtotal2 = 0;
 
+            // NOTE: legacy (balsheet_scheduled2--.php:1221-1227) does not exclude 100 500-13 on
+            // either query here -- unlike balsheet_scheduled--.php, which excludes it only on
+            // the current-period total. Matching this file's own truth exactly (no exclusion).
             $next_cutoff = tFin_Gl::where('brcode', $brcode)
                 ->where('acctcode', $acctcode)
-                ->where('acctcode', '!=', '100 500-13')
                 ->whereDate('cutoffdate', $date_details['nextcutoffdate'])
                 ->selectRaw('SUM(debit - credit) as total_bal')
                 ->first();
@@ -616,78 +595,10 @@ class BalanceSheetScheduledCtrl2 extends Controller
 
             $comparative = tFin_Gl::where('brcode', $brcode)
                 ->where('acctcode', $acctcode)
-                ->where('acctcode', '!=', '100 500-13')
                 ->whereDate('cutoffdate', $date_details['comparativedate'])
                 ->selectRaw('SUM(debit - credit) as total_bal')
                 ->first();
             $mtotal1 = empty($comparative) ? 0 : floatval($comparative->total_bal);
-
-            if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1);
-            }
-
-            $mtotal2 = floatval($mtotal - $mtotal1);
-
-            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
-            }
-        }
-    }
-
-    // 100 600 SAME
-    public function landAndDevelopmentCost($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
-    {
-
-        foreach ($coaarray as $row1) {
-            $acctcode = trim($row1['acctcode']);
-            $acctname = trim($row1['acctname']);
-            $mtotal = $mtotal1 = $mtotal2 = 0;
-
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
-
-            if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1);
-            }
-
-            $mtotal2 = floatval($mtotal - $mtotal1);
-
-            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
-            }
-        }
-    }
-
-    // 100 700 SAME
-    public function investment($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
-    {
-        foreach ($coaarray as $row1) {
-            $acctcode = trim($row1['acctcode']);
-            $acctname = trim($row1['acctname']);
-            $mtotal = $mtotal1 = $mtotal2 = 0;
-
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
-
-            if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1);
-            }
-
-            $mtotal2 = floatval($mtotal - $mtotal1);
-
-            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
-            }
-        }
-    }
-
-    // 100 800
-    public function propertyEquipment($brcode, $date_details, $coaarray, &$disarray)
-    {
-        foreach ($coaarray as $row1) {
-            $acctcode = trim($row1['acctcode']);
-            $acctname = trim($row1['acctname']);
-            $mtotal = $mtotal1 = $mtotal2 = 0;
-
-            $this->computeGeneralLedger($brcode, $acctcode, $date_details['end_period'], $date_details['comparativedate'], $mtotal, $mtotal1);
 
             if ($brcode == '018' || $brcode == '019') {
                 $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1);
@@ -709,7 +620,7 @@ class BalanceSheetScheduledCtrl2 extends Controller
             $acctname = trim($row1['acctname']);
             $mtotal = $mtotal1 = $mtotal2 = 0;
 
-            $this->computeGeneralLedger($brcode, $acctcode, $date_details['end_period'], $date_details['comparativedate'], $mtotal, $mtotal1);
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['nextcutoffdate'], $date_details['comparativedate'], $mtotal, $mtotal1);
 
             if ($brcode == '019' || $brcode == '011') {
                 $current_jv = tJvDvBody::select(DB::raw('SUM(debit - credit) as total_bal'))
@@ -729,50 +640,6 @@ class BalanceSheetScheduledCtrl2 extends Controller
                     ->first();
                 $jvtotal2 = empty($prev_jv) ? 0 : floatval($prev_jv->total_bal);
                 $mtotal1 -= $jvtotal2;
-            }
-
-            $mtotal2 = floatval($mtotal - $mtotal1);
-
-            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
-            }
-        }
-    }
-
-    // 100 1000 SAME
-    public function advancesToAffiliateCompanies($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
-    {
-        foreach ($coaarray as $row1) {
-            $acctcode = trim($row1['acctcode']);
-            $acctname = trim($row1['acctname']);
-            $mtotal = $mtotal1 = $mtotal2 = 0;
-
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
-
-            if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1);
-            }
-
-            $mtotal2 = floatval($mtotal - $mtotal1);
-
-            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
-            }
-        }
-    }
-
-    // 100 1100 SAME
-    public function otherNonCurrentAsset($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
-    {
-        foreach ($coaarray as $row1) {
-            $acctcode = trim($row1['acctcode']);
-            $acctname = trim($row1['acctname']);
-            $mtotal = $mtotal1 = $mtotal2 = 0;
-
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
-
-            if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1);
             }
 
             $mtotal2 = floatval($mtotal - $mtotal1);
@@ -941,50 +808,6 @@ class BalanceSheetScheduledCtrl2 extends Controller
         }
     }
 
-    // 200 500 SAME
-    public function taxesPayable($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
-    {
-        foreach ($coaarray as $row1) {
-            $acctcode = trim($row1['acctcode']);
-            $acctname = trim($row1['acctname']);
-            $mtotal = $mtotal1 = $mtotal2 = 0;
-
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
-
-            if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1);
-            }
-
-            $mtotal2 = floatval($mtotal - $mtotal1);
-
-            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
-            }
-        }
-    }
-
-    // 200 600 SAME
-    public function otherCurrentLiabilities($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
-    {
-        foreach ($coaarray as $row1) {
-            $acctcode = trim($row1['acctcode']);
-            $acctname = trim($row1['acctname']);
-            $mtotal = $mtotal1 = $mtotal2 = 0;
-
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
-
-            if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1);
-            }
-
-            $mtotal2 = floatval($mtotal - $mtotal1);
-
-            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
-            }
-        }
-    }
-
     // 200 1000 -- DIFF FROM SCHEDCTRL
     public function advancesToHOAndBranches1($brcode, $date_details, $coaarray, &$disarray)
     {
@@ -993,32 +816,10 @@ class BalanceSheetScheduledCtrl2 extends Controller
             $acctname = trim($row1['acctname']);
             $mtotal = $mtotal1 = $mtotal2 = 0;
 
-            $this->computeGeneralLedger($brcode, $acctcode, $date_details['end_period'], $date_details['comparativedate'], $mtotal, $mtotal1);
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['nextcutoffdate'], $date_details['comparativedate'], $mtotal, $mtotal1);
 
             if ($brcode == '018' || $brcode == '019') {
                 $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1);
-            }
-
-            $mtotal2 = floatval($mtotal - $mtotal1);
-
-            if ($mtotal != 0 || $mtotal1 != 0 || $mtotal2 != 0) {
-                array_push($disarray, ["acctcode" => $acctcode, "acctname" => $acctname, "subacctname" => $acctname, "total" => $mtotal, "total1" => $mtotal1, "total2" => $mtotal2]);
-            }
-        }
-    }
-
-    // 200 1100 SAME
-    public function advancesToAffiliateCompanies1($coaarray, $brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $jvnumcurrent, $jvnumprevious)
-    {
-        foreach ($coaarray as $row1) {
-            $acctcode = trim($row1['acctcode']);
-            $acctname = trim($row1['acctname']);
-            $mtotal = $mtotal1 = $mtotal2 = 0;
-
-            $this->computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, $mtotal, $mtotal1);
-
-            if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, $mtotal, $mtotal1);
             }
 
             $mtotal2 = floatval($mtotal - $mtotal1);
@@ -1037,7 +838,7 @@ class BalanceSheetScheduledCtrl2 extends Controller
             $acctname = trim($row['acctname']);
             $mtotal = $mtotal1 = $mtotal2 = 0;
 
-            $this->computeGeneralLedger($brcode, $acctcode, $date_details['end_period'], $date_details['comparativedate'], $mtotal, $mtotal1);
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['nextcutoffdate'], $date_details['comparativedate'], $mtotal, $mtotal1);
 
             if ($brcode == '018' || $brcode == '019') {
                 $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1);
