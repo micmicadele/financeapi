@@ -1205,20 +1205,16 @@ class JVController extends Controller
             return response()->json(['message' => 'JV not found for transfer summary.'], 404);
         }
 
-        $summaryDateValue = trim((string) ($head->jvdate ?? ''));
+        $bookDateValue = trim((string) ($head->bookdate ?? ''));
 
-        if ($summaryDateValue === '') {
-            $summaryDateValue = trim((string) ($head->bookdate ?? ''));
+        if ($bookDateValue === '') {
+            $bookDateValue = substr($jvnumber, 0, 7) . '-01';
         }
 
-        if ($summaryDateValue === '') {
-            $summaryDateValue = substr($jvnumber, 0, 7) . '-01';
-        }
+        $bookDateForCutoff = Carbon::parse($bookDateValue);
+        $branch011CutoffDate = Carbon::create($bookDateForCutoff->year, 7, 31)->endOfDay();
 
-        $summaryDate = Carbon::parse($summaryDateValue);
-        $branch011Cutoff = Carbon::create($summaryDate->year, 7, 31)->endOfDay();
-
-        if ($brcode === '011' && $summaryDate->greaterThan($branch011Cutoff)) {
+        if ($brcode === '011' && $bookDateForCutoff->greaterThan($branch011CutoffDate)) {
             return response()->json(['message' => 'JV transfer summary for branch 011 is only available for July 31 or earlier.'], 404);
         }
 
