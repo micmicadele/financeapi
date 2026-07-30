@@ -26,11 +26,24 @@
             bottom: -60px;
             left: 0px;
             right: 0px;
-            height: 60px;
+            height: 20px;
         }
 
         .page-number:before {
             content: "Page: " counter(page);
+        }
+
+        tr.section-total {
+            page-break-inside: avoid;
+            page-break-after: avoid;
+        }
+
+        tr.section-header {
+            page-break-after: avoid;
+        }
+
+        .no-break {
+            page-break-inside: avoid;
         }
     </style>
 </head>
@@ -45,14 +58,14 @@
             ]
         )
 
-        <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:22mm; color:#222;">
+        <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222;">
 
             @php
                 $stotal = $stotal1 = $stotal2 = 0;
                 $print_total = $print_total1 = $print_total2 = 0;
             @endphp
 
-            <tr>
+            <tr class="section-header">
                 <td colspan=5><b>CURRENT LIABILITIES</b></td>
             </tr>
 
@@ -87,9 +100,9 @@
                     <tr>
                         <td width='25'>&nbsp;</td>
                         <td width='210'>{{ $acctname }}</td>
-                        <td width='130' align='right'>{{ $total == 0 ? '-' : number_format($total, 2) }}</td>
-                        <td width='130' align='right'>{{ $total1 == 0 ? '-' : number_format($total1, 2) }} </td>
-                        <td width='130' align='right'>{{ $total2 == 0 ? '-' : number_format($total2, 2) }}</td>
+                        <td width='80' align='right'>{{ $total == 0 ? '-' : number_format($total, 2) }}</td>
+                        <td width='80' align='right'>{{ $total1 == 0 ? '-' : number_format($total1, 2) }} </td>
+                        <td width='80' align='right'>{{ $total2 == 0 ? '-' : number_format($total2, 2) }}</td>
                     </tr>
                 @endforeach
 
@@ -97,12 +110,18 @@
                     <td colspan=5 height=4></td>
                 </tr>
 
-                <tr>
+                <tr class="section-total">
                     <td width='25'>&nbsp;</td>
                     <td width='210'><b>TOTAL</b></td>
-                    <td width='130' align='right'><b>{{ $ttotal == 0 ? '-' : number_format($ttotal, 2) }}</b></td>
-                    <td width='130' align='right'><b>{{ $ttotal1 == 0 ? '-' : number_format($ttotal1, 2) }}</b></td>
-                    <td width='130' align='right'><b>{{ $ttotal2 == 0 ? '-' : number_format($ttotal2, 2) }}</b></td>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
+                        <b>{{ $ttotal == 0 ? '-' : number_format($ttotal, 2) }}</b>
+                    </td>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
+                        <b>{{ $ttotal1 == 0 ? '-' : number_format($ttotal1, 2) }}</b>
+                    </td>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
+                        <b>{{ $ttotal2 == 0 ? '-' : number_format($ttotal2, 2) }}</b>
+                    </td>
                 </tr>
 
                 <tr>
@@ -114,7 +133,7 @@
                 </tr>
             @endif
 
-            <tr>
+            <tr class="section-header">
                 <td colspan=5><b>NON CURRENT LIABILITIES</b></td>
             </tr>
 
@@ -147,9 +166,9 @@
                     <tr>
                         <td width='25'>&nbsp;</td>
                         <td width='210'>{{ $acctname }}</td>
-                        <td width='130' align='right'>{{ $total == 0 ? '-' : number_format($total, 2) }}</td>
-                        <td width='130' align='right'>{{ $total1 == 0 ? '-' : number_format($total1, 2) }} </td>
-                        <td width='130' align='right'>{{ $total2 == 0 ? '-' : number_format($total2, 2) }}</td>
+                        <td width='80' align='right'>{{ $total == 0 ? '-' : number_format($total, 2) }}</td>
+                        <td width='80' align='right'>{{ $total1 == 0 ? '-' : number_format($total1, 2) }} </td>
+                        <td width='80' align='right'>{{ $total2 == 0 ? '-' : number_format($total2, 2) }}</td>
                     </tr>
                 @endforeach
 
@@ -157,16 +176,16 @@
                     <td colspan=5 height=4></td>
                 </tr>
 
-                <tr>
+                <tr class="section-total">
                     <td width='25'>&nbsp;</td>
                     <td width='210'><b>TOTAL</b></td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
                         <b>{{ $ttotal == 0 ? '-' : number_format($ttotal, 2) }}</b>
                     </td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
                         <b>{{ $ttotal1 == 0 ? '-' : number_format($ttotal1, 2) }}</b>
                     </td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
                         <b>{{ $ttotal2 == 0 ? '-' : number_format($ttotal2, 2) }}</b>
                     </td>
                 </tr>
@@ -180,7 +199,7 @@
                 </tr>
             @endif
 
-            <tr>
+            <tr class="section-header">
                 <td colspan=5><b>SHAREHOLDERS EQUITY</b></td>
             </tr>
 
@@ -213,9 +232,9 @@
                     <tr>
                         <td width='25'>&nbsp;</td>
                         <td width='210'>{{ $acctname }}</td>
-                        <td width='130' align='right'>{{ $total == 0 ? '-' : number_format($total, 2) }}</td>
-                        <td width='130' align='right'>{{ $total1 == 0 ? '-' : number_format($total1, 2) }} </td>
-                        <td width='130' align='right'>{{ $total2 == 0 ? '-' : number_format($total2, 2) }}</td>
+                        <td width='80' align='right'>{{ $total == 0 ? '-' : number_format($total, 2) }}</td>
+                        <td width='80' align='right'>{{ $total1 == 0 ? '-' : number_format($total1, 2) }} </td>
+                        <td width='80' align='right'>{{ $total2 == 0 ? '-' : number_format($total2, 2) }}</td>
                     </tr>
                 @endforeach
 
@@ -256,13 +275,13 @@
                     <tr>
                         <td width='25'>&nbsp;</td>
                         <td width='210'>{{ $acctname }}</td>
-                        <td width='130' align='right'>
+                        <td width='80' align='right'>
                             {{ $ctotal == 0 ? '-' : number_format($ctotal, 2) }}
                         </td>
-                        <td width='130' align='right'>
+                        <td width='80' align='right'>
                             {{ $ctotal1 == 0 ? '-' : number_format($ctotal1, 2) }}
                         </td>
-                        <td width='130' align='right'>
+                        <td width='80' align='right'>
                             {{ $ctotal2 == 0 ? '-' : number_format($ctotal2, 2) }}
                         </td>
                     </tr>
@@ -294,9 +313,9 @@
                     <tr>
                         <td width='25'>&nbsp;</td>
                         <td width='210'>{{ $acctname }}</td>
-                        <td width='130' align='right'>{{ $ctotal == 0 ? '-' : number_format($ctotal, 2) }}</td>
-                        <td width='130' align='right'>{{ $ctotal1 == 0 ? '-' : number_format($ctotal1, 2) }} </td>
-                        <td width='130' align='right'>{{ $ctotal2 == 0 ? '-' : number_format($ctotal2, 2) }}</td>
+                        <td width='80' align='right'>{{ $ctotal == 0 ? '-' : number_format($ctotal, 2) }}</td>
+                        <td width='80' align='right'>{{ $ctotal1 == 0 ? '-' : number_format($ctotal1, 2) }} </td>
+                        <td width='80' align='right'>{{ $ctotal2 == 0 ? '-' : number_format($ctotal2, 2) }}</td>
                     </tr>
                 @endforeach
 
@@ -313,13 +332,13 @@
                 <tr>
                     <td width='25'>&nbsp;</td>
                     <td width='210'>CUMULATIVE EARNINGS - ENDING</td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
                         <b>{{ $cendtotal == 0 ? '-' : number_format($cendtotal, 2) }}</b>
                     </td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
                         <b>{{ $cendtotal1 == 0 ? '-' : number_format($cendtotal1, 2) }}</b>
                     </td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
                         <b>{{ $cendtotal2 == 0 ? '-' : number_format($cendtotal2, 2) }}</b>
                     </td>
                 </tr>
@@ -331,13 +350,13 @@
                 <tr>
                     <td width='25'>&nbsp;</td>
                     <td width='210'><b>TOTAL</b></td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
                         <b>{{ $stotal == 0 ? '-' : number_format($stotal, 2) }}</b>
                     </td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
                         <b>{{ $stotal1 == 0 ? '-' : number_format($stotal1, 2) }}</b>
                     </td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 1px solid #333;'>
                         <b>{{ $stotal2 == 0 ? '-' : number_format($stotal2, 2) }}</b>
                     </td>
                 </tr>
@@ -346,25 +365,17 @@
                     <td colspan=5 height=4></td>
                 </tr>
 
-                <tr>
+                <tr class="section-total">
                     <td width='210' colspan=2><b>TOTAL LIABILITIES AND SHAREHOLDERS EQUITY</b></td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 4px double #333;'>
                         <b>{{ $print_total == 0 ? '-' : number_format($print_total, 2) }}</b>
                     </td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 4px double #333;'>
                         <b>{{ $print_total1 == 0 ? '-' : number_format($print_total1, 2) }}</b>
                     </td>
-                    <td width='130' align='right'>
+                    <td width='80' align='right' style='border-top: 4px double #333;'>
                         <b>{{ $print_total2 == 0 ? '-' : number_format($print_total2, 2) }}</b>
                     </td>
-                </tr>
-
-                <tr>
-                    <td width='25'>&nbsp;</td>
-                    <td width='210'>&nbsp;</td>
-                    <td align='center' style='border-top: 4px double #333;'></td>
-                    <td align='center' style='border-top: 4px double #333;'></td>
-                    <td align='center' style='border-top: 4px double #333;'></td>
                 </tr>
 
             @endif

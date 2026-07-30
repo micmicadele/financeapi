@@ -39,8 +39,18 @@ class BalanceSheetScheduledCtrl1 extends Controller
         $date_print1 = strtoupper(date('F Y', strtotime($end_period)));
         $date_print2 = strtoupper(date('F Y', strtotime($comparativeenddate)));
 
-        $jvnumcurrent = "'" . $currentyear . "-12-201', '" . $currentyear . "-12-202', '" . $currentyear . "-12-203', '" . $currentyear . "-12-204'";
-        $jvnumprevious = "'" . $previousyear . "-12-201', '" . $previousyear . "-12-202', '" . $previousyear . "-12-203', '" . $previousyear . "-12-204'";
+        $jvnumcurrent = [
+            $currentyear . '-12-201',
+            $currentyear . '-12-202',
+            $currentyear . '-12-203',
+            $currentyear . '-12-204',
+        ];
+        $jvnumprevious = [
+            $previousyear . '-12-201',
+            $previousyear . '-12-202',
+            $previousyear . '-12-203',
+            $previousyear . '-12-204',
+        ];
 
         $is_posted = null;
         $query = array();
@@ -127,9 +137,14 @@ class BalanceSheetScheduledCtrl1 extends Controller
             case "200 1000":
                 $this->advancesToHOAndBranches1($brcode, $date_details, $coaarray, $disarray);
                 break;
+            case "200 300":
+            case "200 500":
+            case "200 600":
+            case "200 1100":
+                $this->similarProcess($brcode, $date_details, $coaarray, $disarray, true);
+                break;
             default:
                 // 100 400 || 100 600 || 100 700 || 100 800 || 100 1000 || 100 1100
-                // 200 300 || 200 500 || 200 600 || 200 1100
                 $this->similarProcess($brcode, $date_details, $coaarray, $disarray);
                 break;
         }
@@ -287,15 +302,17 @@ class BalanceSheetScheduledCtrl1 extends Controller
         }
     }
 
-    public function computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1)
+    public function computeGeneralLedger($brcode, $acctcode, $end_period, $comparativedate, &$mtotal, &$mtotal1, $isLiability = false)
     {
-        $general_ledger_cutoff = TFINGeneralLedger::select(DB::raw('SUM(debit - credit) as balance'))
+        $sum = $isLiability ? 'SUM(credit - debit) as balance' : 'SUM(debit - credit) as balance';
+
+        $general_ledger_cutoff = TFINGeneralLedger::select(DB::raw($sum))
             ->whereDate('cutoffdate', $end_period)
             ->where('acctcode', $acctcode)
             ->where('brcode', $brcode)
             ->first();
 
-        $general_ledger_comparative = TFINGeneralLedger::select(DB::raw('SUM(debit - credit) as balance'))
+        $general_ledger_comparative = TFINGeneralLedger::select(DB::raw($sum))
             ->whereDate('cutoffdate', $comparativedate)
             ->where('acctcode', $acctcode)
             ->where('brcode', $brcode)
@@ -305,16 +322,18 @@ class BalanceSheetScheduledCtrl1 extends Controller
         $mtotal1 = empty($general_ledger_comparative) ? 0 : floatval($general_ledger_comparative->balance);
     }
 
-    public function computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, &$mtotal, &$mtotal1)
+    public function computeJvBody($brcode, $acctcode, $jvnumcurrent, $jvnumprevious, &$mtotal, &$mtotal1, $isLiability = false)
     {
-        $current_jv = tJvDvBody::select(DB::raw('SUM(debit - credit) as balance'))
-            ->whereIn('jvnumber', [$jvnumcurrent])
+        $sum = $isLiability ? 'SUM(credit - debit) as balance' : 'SUM(debit - credit) as balance';
+
+        $current_jv = tJvDvBody::select(DB::raw($sum))
+            ->whereIn('jvnumber', $jvnumcurrent)
             ->where('acctcode', $acctcode)
             ->where('brcode', $brcode)
             ->first();
 
-        $previous_jv = tJvDvBody::select(DB::raw('SUM(debit - credit) as balance'))
-            ->whereIn('jvnumber', [$jvnumprevious])
+        $previous_jv = tJvDvBody::select(DB::raw($sum))
+            ->whereIn('jvnumber', $jvnumprevious)
             ->where('acctcode', $acctcode)
             ->where('brcode', $brcode)
             ->first();
@@ -1027,17 +1046,17 @@ class BalanceSheetScheduledCtrl1 extends Controller
             $acctname = trim($row1['acctname']);
             $mtotal = $mtotal1 = $mtotal2 = 0;
 
-            $this->computeGeneralLedger($brcode, $acctcode, $date_details['nextcutoffdate'], $date_details['comparativedate'], $mtotal, $mtotal1);
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['nextcutoffdate'], $date_details['comparativedate'], $mtotal, $mtotal1, true);
 
             if ($brcode == '019') {
 
                 $jvdv_details = tJvDvBody::select(DB::raw('SUM(credit - debit) as total_comm'))
-                    ->where('jvnumber', $date_details['jvnumprevious'])
+                    ->whereIn('jvnumber', $date_details['jvnumprevious'])
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
                     ->first();
                 $balance = empty($jvdv_details) ? 0 : floatval($jvdv_details->total_comm);
-                $mtotal1 += $balance;
+                $mtotal1 -= $balance;
             }
 
             $mtotal2 = floatval($mtotal - $mtotal1);
@@ -1049,17 +1068,17 @@ class BalanceSheetScheduledCtrl1 extends Controller
     }
 
     // PARE-PAREHAS
-    public function similarProcess($brcode, $date_details, $coaarray, &$disarray)
+    public function similarProcess($brcode, $date_details, $coaarray, &$disarray, $isLiability = false)
     {
         foreach ($coaarray as $row) {
             $acctcode = trim($row['acctcode']);
             $acctname = trim($row['acctname']);
             $mtotal = $mtotal1 = $mtotal2 = 0;
 
-            $this->computeGeneralLedger($brcode, $acctcode, $date_details['nextcutoffdate'], $date_details['comparativedate'], $mtotal, $mtotal1);
+            $this->computeGeneralLedger($brcode, $acctcode, $date_details['nextcutoffdate'], $date_details['comparativedate'], $mtotal, $mtotal1, $isLiability);
 
             if ($brcode == '018' || $brcode == '019') {
-                $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1);
+                $this->computeJvBody($brcode, $acctcode, $date_details['jvnumcurrent'], $date_details['jvnumprevious'], $mtotal, $mtotal1, $isLiability);
             }
 
             $mtotal2 = floatval($mtotal - $mtotal1);
