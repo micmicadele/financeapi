@@ -41,6 +41,7 @@ class CRJPrinting11_09182018 extends Controller
             'start_period' => 'required|date',
             'end_period'   => 'required|date',
             'user_id'      => 'required',
+            'force'        => 'nullable|boolean',
         ]);
 
         $companyCode = trim($validated['company_code']);
@@ -51,6 +52,9 @@ class CRJPrinting11_09182018 extends Controller
         $jvno        = date('Y-m', strtotime($date1));
         $repyear     = (int) date('Y', strtotime($date2));
         $rem         = $userId . ' [' . date('mdYHi') . ']';
+        // force=true (RECALCULATE) bypasses the cache read so the report is recomputed (and JV
+        // entries re-generated) from the freshly-extracted tables; the cache is overwritten below.
+        $force       = $request->boolean('force');
 
         $db1        = ($brcode === '018') ? 'IARS' : 'IARS_' . $brcode;
         $lotTypeMap = $this->loadLotTypeMap($db1);
@@ -77,13 +81,13 @@ class CRJPrinting11_09182018 extends Controller
         }
 
         // Layer 3 — serve cached PDF directly (no DB calls, no JV writes)
-        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2);
+        $cachedPdfPath = $force ? null : $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2);
         if ($cachedPdfPath !== null) {
             return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
         }
 
         // Layer 2 — serve pre-computed view data (skips all DB queries and JV writes)
-        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2);
+        $cachedView = $force ? null : $this->cache->getViewData($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
                 'Finance.PrintingForms.CRJ.crj-print11-naga',
