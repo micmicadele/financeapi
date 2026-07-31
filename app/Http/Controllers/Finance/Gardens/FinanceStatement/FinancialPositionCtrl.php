@@ -289,8 +289,10 @@ class FinancialPositionCtrl extends Controller
                     $total_query2 = tFin_Gl::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $nextcutoff)->where("acctcode", self::ACCTCODE_LOT_INVENTORY_ADJUSTMENT)->first();
                     $total_query3 = tFin_Gl::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $comparativedate)->where("acctcode", self::ACCTCODE_LOT_INVENTORY_ADJUSTMENT)->first();
 
-                    $mtotal -= $this->balanceOf($total_query2);
-                    $mtotal1 -= $this->balanceOf($total_query3);
+                    $lotinventories = $this->balanceOf($total_query2);
+                    $lotinventories1 = $this->balanceOf($total_query3);
+                    $mtotal -= $lotinventories;
+                    $mtotal1 -= $lotinventories1;
                 }
             } else if ($rcode == self::RCODE_CONTRACT_RECEIVABLE) {
                 $total_query = $total_query->first();
@@ -390,6 +392,8 @@ class FinancialPositionCtrl extends Controller
 
         $covered_period = strtoupper(date('F Y', strtotime($cutoffdate)) . ' - ' . date('F Y', strtotime($endcutoff)));
 
+        $comparativeenddate = Carbon::parse($comparative)->addMonth()->subDay();
+
         $header =  [
             "branch_location" => $branch->BusName,
             "title" => "STATEMENT OF FINANCIAL POSITION",
@@ -399,6 +403,10 @@ class FinancialPositionCtrl extends Controller
             "draft" => '',
             'print_name' => 'FINANCIAL POSITION',
             'covered_period' => $covered_period,
+            'as_of_date' => date('F j, Y', strtotime($endcutoff)),
+            'comparative_as_of' => $comparativeenddate->format('F j, Y'),
+            'start_period' => strtoupper(date('F Y', strtotime($endcutoff))),
+            'end_period' => strtoupper($comparativeenddate->format('F Y')),
         ];
 
         return Pdf::loadView('Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.AssetFinancialPosition', ["disarray1" => $disarray1, "disarray2" => $disarray2, "header" => $header])->setPaper('letter', 'landscape')->stream("bsasset.pdf");

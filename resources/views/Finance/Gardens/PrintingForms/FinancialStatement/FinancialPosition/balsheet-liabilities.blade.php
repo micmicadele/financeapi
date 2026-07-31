@@ -58,7 +58,7 @@
             ]
         )
 
-        <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222;">
+        <table style="font-size:10px; position:relative; width:100%; height:7mm; top:20mm; color:#222;">
 
             @php
                 $stotal = $stotal1 = $stotal2 = 0;
