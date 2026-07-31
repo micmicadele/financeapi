@@ -11,6 +11,7 @@ class DVBody extends Model
 
     protected $table = 'tDVBody';
     protected $connection = 'tfinance';
+    protected $primaryKey = 'uniqueid';
 
     protected $fillable = [
         "brcode",
