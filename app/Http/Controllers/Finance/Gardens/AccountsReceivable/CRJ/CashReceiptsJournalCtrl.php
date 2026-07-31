@@ -17,7 +17,7 @@ use App\Models\Finance\JVDvAr;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
-use App\Services\Finance\CRJCacheService;
+use App\Services\Finance\AccountsReceivable\CRJ\CRJCacheService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -1311,7 +1311,7 @@ class CashReceiptsJournalCtrl extends Controller
         int        $contractYear,
         Collection $contractLots
     ): void {
-        $alreadyExists = DB::connection('sqlsrv')
+        $alreadyExists = DB::connection('tfinance')
             ->table('fin_tbl_crjlot_detail')
             ->where('brcode', $brcode)
             ->where('orsource', $normalizedSrc)

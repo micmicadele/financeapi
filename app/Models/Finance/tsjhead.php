@@ -8,9 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class tSjHead extends Model
 {
     use HasFactory;
-
     protected $table = 'tsjhead';
-    protected $connection = 'sqlsrv';
-
+    protected $connection = 'tfinance';
     public $timestamps = false;
 }
