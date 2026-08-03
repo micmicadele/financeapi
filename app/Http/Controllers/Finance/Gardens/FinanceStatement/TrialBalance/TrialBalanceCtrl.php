@@ -1429,8 +1429,6 @@ class TrialBalanceCtrl extends Controller
         // -- CRB
         $crb = $this->getCRBData($request);
 
-        return $this->mergeAllArray($coaarr, $crj, $crb, $sj, $vrb, $jv);
-
         $totaldebit = 0;
         $totalcredit = 0;
         if ($year <= 2017) { //-- <=2017
