@@ -10,6 +10,5 @@ class tSlHead extends Model
     use HasFactory;
     protected $table = 'tSlHead';
     protected $connection = 'tfinance';
-
     public $timestamps = false;
 }

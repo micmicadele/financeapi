@@ -9,6 +9,5 @@ class tSjBody extends Model
 {
     protected $table = 'tsjbody';
     protected $connection = 'tfinance';
-
     public $timestamps = false;
 }
