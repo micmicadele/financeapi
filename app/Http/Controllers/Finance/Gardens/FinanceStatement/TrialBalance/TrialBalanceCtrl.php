@@ -1410,7 +1410,7 @@ class TrialBalanceCtrl extends Controller
         //     }
         // }
 
-        $this->removePrepostedRecord($brcode, $date1, $year);
+        // $this->removePrepostedRecord($brcode, $date1, $year);
 
         //-- Chart of Accounts
         $coaarr = $this->getCOA($request);
