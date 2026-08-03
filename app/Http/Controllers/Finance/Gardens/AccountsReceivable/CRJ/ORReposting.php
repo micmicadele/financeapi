@@ -310,7 +310,7 @@ class ORReposting extends Controller
             ->where('OrSource', $orSource)
             ->exists();
 
-        $db = DB::connection('sqlsrv');
+        $db = DB::connection('tfinance');
         $db->beginTransaction();
 
         try {

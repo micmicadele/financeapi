@@ -6,6 +6,7 @@ use App\Models\Finance\AdvancesLedgerBody;
 use App\Models\Finance\AdvancesLedgerHead;
 use App\Models\Finance\AdvancesLedgerNameList;
 use App\Models\Finance\DVHead;
+use App\Models\Finance\JvDvHead;
 use App\Models\Libraries\Finance\TaxPayers;
 
 class ForwardedBalanceService
@@ -140,7 +141,6 @@ class ForwardedBalanceService
 
     public function verifyAdvances(object $data)
     {
-
         $head = AdvancesLedgerHead::selectRaw("tAdvLedgerHead.uid, SUBSTRING(refno, 4, 11) AS refno, endbal")
             ->leftJoin('tAdvLedgerBody', 'tAdvLedgerBody.myuid', 'tAdvLedgerHead.uid')
             ->whereDate('tAdvLedgerHead.refdate', '<=', $data?->cutoffdate)
@@ -154,11 +154,11 @@ class ForwardedBalanceService
             ->get();
 
         $jv_data = [];
-
+        $counter = 0;
         foreach ($head as $row) {
 
             //check dv for jv#
-            $dv = DVHead::select('dvnumber')
+            $dv = DVHead::select('jvnumber')
                 ->where('brcode', $data?->brcode)
                 ->where('dvnumber', $row?->refno)
                 ->where('jvnumber', '!=', '')
@@ -168,7 +168,55 @@ class ForwardedBalanceService
                 continue;
             }
 
-            $jv = '';
+            $jv = AdvancesLedgerHead::selectRaw("tAdvLedgerHead.uid, SUBSTRING(refno, 4, 11) AS refno, endbal")
+                ->leftJoin('tAdvLedgerBody', 'tAdvLedgerBody.myuid', 'tAdvLedgerHead.uid')
+                ->where('tAdvLedgerHead.brcode', $data?->brcode)
+                ->where('tAdvLedgerHead.acctcode', $data?->acctcode)
+                ->where('tAdvLedgerHead.refnos', 'JV#' . $dv?->jvnumber)
+                ->count();
+
+            if ($jv > 0) {
+                $counter++;
+                continue;
+            }
+
+            //checkjvdvhead
+            $jvdv = JvDvHead::selectRaw("bookdate, jvdate, particulars, acctcode, acctname, sum(debit) AS debit, sum(credit) AS credit")
+                ->leftJoin('tJvDvBody', function ($join) {
+                    $join->on('tJvDvHead.brcode', '=', 'tJvDvBody.brcode')
+                        ->on('tJvDvHead.jvnumber', '=', 'tJvDvBody.jvnumber');
+                })
+                ->whereDate('tJvDvHead.refdate', '<=', $data?->cutoffdate)
+                ->whereDate('tJvDvHead.bookdate', '<=', $data?->cutoffdate)
+                ->where('tJvDvHead.refno', 'like', '%DV#%')
+                ->where('tJvDvHead.brcode', $data?->brcode)
+                ->where('tJvDvBody.acctcode', $data?->acctcode)
+                ->where('tJvDvHead.jvnumber', $dv?->jvnumber)
+                ->where('tJvDvHead.cancelled', 0)
+                ->groupBy("bookdate, jvdate, particulars, acctcode, acctname")
+                ->get();
+
+            //insert
+            AdvancesLedgerBody::create([
+                'myuid' => $head?->uid,
+                'refdates' => '',
+                'refnos' => $dv?->jvnumber,
+                'refdoc' => 'JV',
+                'remarks' => $jvdv?->particulars,
+                'begbal' => 0,
+                'debit' => '',
+                'credit' => '',
+                'endbal' => $head?->endbal,
+                'cutoffdate' => '',
+            ]);
+        }
+
+        if ($counter >= 1 && $counter <= 10) {
+            return ['message' => 'Some Records Were Already Verified!', 'data' => $jv_data];
+        }
+
+        if ($counter >= 11) {
+            return ['message' => 'Records Already Verified!', 'data' => $jv_data];
         }
     }
 }
