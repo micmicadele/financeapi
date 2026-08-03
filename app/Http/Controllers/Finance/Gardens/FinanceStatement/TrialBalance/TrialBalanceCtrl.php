@@ -1015,13 +1015,13 @@ class TrialBalanceCtrl extends Controller
         $coaarr = array();
         $brcode = $request->brcode;
         ["date_from" => $date1, "curr_month" => $month, "prev_year" => $prev_year] = app(DateHelperCtrl::class)->getDates($request->datefrom, $request->dateto);
-        $coa = LBCoa::selectRaw("DISTINCT trim(lbcoa.acctcode) as acctcode, lbcoa.acctname as acctname, CAST(LEFT(lbcoa.acctcode, 4) as int) as acct, SUM(COALESCE(tfin_gl.debit, 0))  coa_debit, SUM(COALESCE(tfin_gl.credit, 0)) As coa_credit")
+        $coa = LBCoa::selectRaw("DISTINCT rtrim(lbcoa.acctcode) as acctcode, lbcoa.acctname as acctname, CAST(LEFT(lbcoa.acctcode, 4) as int) as acct, SUM(COALESCE(tfin_gl.debit, 0))  coa_debit, SUM(COALESCE(tfin_gl.credit, 0)) As coa_credit")
             ->leftJoin("tfin_gl", function ($query) use ($brcode, $date1) {
                 $query->on("tfin_gl.acctcode", "=", "lbcoa.acctcode")
                     ->where("tfin_gl.brcode", $brcode)
                     ->where("tfin_gl.cutoffdate", $date1);
             })
-            ->orderByRaw("trim(lbcoa.acctcode)")
+            ->orderByRaw("rtrim(lbcoa.acctcode)")
             ->groupBy("lbcoa.acctcode", "lbcoa.acctname", DB::raw("CAST(LEFT(lbcoa.acctcode, 4) as int)"))
             ->havingRaw('SUM(COALESCE(tfin_gl.debit, 0)) <> 0 OR SUM(COALESCE(tfin_gl.credit, 0)) <> 0')
             ->get()
@@ -1819,24 +1819,6 @@ class TrialBalanceCtrl extends Controller
 
         cache()->put("tb_data", ['data' => json_encode($data)], now()->addMinutes(30));
         return response()->json($data);
-
-        // WE CAN USE SESSION BUT HOW??
-        // $data = ['header' => $header, 'body' => $array_details];
-
-        // Session::put('trial_balance_data', $data);
-
-        // if (Session::has('trial_balance_data')) {
-        //     $sessionId = Session::getId();
-        //     $storedData = Session::get('trial_balance_data');
-
-        //     return response()->json([
-        //         'message' => 'Data stored in session',
-        //         'session_id' => $sessionId,
-        //         'stored_data' => $storedData
-        //     ]);
-        // } else {
-        //     return response()->json(['message' => 'Failed to store data in session'], 500);
-        // }
     }
 
     public function EgmpcTrialBalance2(Request $request)
