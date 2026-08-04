@@ -9,6 +9,8 @@ class tCrjHead extends Model
 {
     use HasFactory;
     protected $table = 'tcrjhead';
+
     protected $connection = 'tfinance';
+
     public $timestamps = false;
 }

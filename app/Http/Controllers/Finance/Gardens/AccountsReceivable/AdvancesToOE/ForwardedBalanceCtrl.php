@@ -174,8 +174,30 @@ class ForwardedBalanceCtrl extends Controller
         }
     }
 
-    public function deleteBalance(Request $request, string $uid)
+    public function deleteBalance(Request $request)
     {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'uid' => 'required',
+                'cutoff' => 'required',
+            ],
+            [
+                'uid.required' => 'Invalid reference id passed, unable to proceed.',
+                'cutoff.required' => 'Cutoff date must be defined, unable to proceed.'
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 422);
+        }
+
+        $head = AdvancesLedgerBody::find($request->uid);
+
+        if (empty($head)) {
+            return response()->json(['message' => 'No data found from this reference number, please try again. '], 422);
+        }
+
         $cutoff_date = date('Y-m-d', strtotime($request->cutoff));
 
         $data = (array) [
@@ -186,17 +208,17 @@ class ForwardedBalanceCtrl extends Controller
         DB::connection('tfinance')->beginTransaction();
         try {
             //update head
-            AdvancesLedgerHead::where('uid', '=', $uid)
-                ->update([$data]);
+            $head->update([$data]);
 
             //delete body
-            AdvancesLedgerBody::where('uid', '=', $uid)
+            AdvancesLedgerBody::where('uid', '=', $request->uid)
                 ->whereDate('cutoffdate', '=', $cutoff_date)
                 ->delete();
 
             DB::connection('tfinance')->commit();
+
             return response()
-                ->json(['message' => "Delete has been successful!"]);
+                ->json(['message' => "Removal of balance has been successful!"]);
         } catch (QueryException $e) {
             // Something went wrong with the query
             DB::connection('tfinance')->rollback();
@@ -227,13 +249,32 @@ class ForwardedBalanceCtrl extends Controller
         }
     }
 
-    public function deleteTransaction(string $uid)
+    public function deleteTransaction(Request $request)
     {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'uid' => 'required'
+            ],
+            [
+                'uid.required' => 'Invalid reference id passed, unable to proceed.'
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 422);
+        }
+
+        $data = AdvancesLedgerBody::find($request->uid);
+
+        if (empty($data)) {
+            return response()->json(['message' => 'No data found from this reference number, please try again. '], 422);
+        }
+
         DB::connection('tfinance')->beginTransaction();
         try {
             //delete
-            AdvancesLedgerBody::where('uid', '=', $uid)
-                ->delete();
+            $data->delete();
 
             DB::connection('tfinance')->commit();
             return response()
@@ -364,20 +405,14 @@ class ForwardedBalanceCtrl extends Controller
         return $final_array;
     }
 
-    public function printPerEmployeeForwarded(Request $request)
+    public function printForwardedBalance(Request $request)
     {
         $validation = Validator::make(
             $request->all(),
             [
-                'brcode' => 'required',
-                'acctcode' => 'required',
-                'cutoff' => 'required',
                 'UserID' => 'required',
             ],
             [
-                'brcode.required' => 'Please select a branch.',
-                'cutoff.required' => 'Please indicate cutoff date',
-                'acctcode.required' => 'Please select type of advances.',
                 'UserID.required' => 'You are not authenticated, please re-login.',
             ]
         );
