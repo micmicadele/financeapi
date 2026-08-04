@@ -197,7 +197,7 @@ class BalanceSheetScheduledCtrl2 extends BalanceSheetScheduledBase
                     ->first();
                 $ugpadjcnt = empty($rsugpadj) ? 0 : $rsugpadj->ugpyr;
 
-                $jvugpadj = "'" . $date_details['currentyear'] . "-12-197" . "'";
+                $jvugpadj = [$date_details['currentyear'] . '-12-197'];
 
                 $rsjvugp = tJvDvBody::where('brcode', $brcode)
                     ->where('acctcode', '200 400-01')
@@ -254,7 +254,7 @@ class BalanceSheetScheduledCtrl2 extends BalanceSheetScheduledBase
                         "areaid" => $areaid,
                         "areaname" => $areaname,
                         "contyr" => $yr,
-                        "subacctname" => `acctname`,
+                        "subacctname" => $areaname,
                         "total" => $mtotal,
                         "total1" => $mtotal1,
                         "total2" => $mtotal2

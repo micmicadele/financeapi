@@ -859,14 +859,14 @@ abstract class BalanceSheetScheduledBase extends Controller
                     ->first();
                 $chk_amt = empty($checkamount) ? 0 : floatval($checkamount->chk_amt);
 
-                $cancel_amt = DVCheckData::select(DB::raw('SUM(cancel_amt) as chk_amt'))
+                $cancel_amt = DVCheckData::select(DB::raw('SUM(checkamount) as cancel_amt'))
                     ->where('brcode', $brcode)
                     ->where('dvnumber', $dvnumber)
                     ->where('checkstatus', '=', 4)
                     ->first();
-                $cancel_amt = empty($cancel_amt) ? 0 : floatval($cancel_amt->chk_amt);
+                $cancel_amt = empty($cancel_amt) ? 0 : floatval($cancel_amt->cancel_amt);
 
-                $post_amt = DVCheckData::select(DB::raw('SUM(cancel_amt) as chk_amt'))
+                $post_amt = DVCheckData::select(DB::raw('SUM(checkamount) as post_amt'))
                     ->where('brcode', $brcode)
                     ->where('dvnumber', $dvnumber)
                     ->where('checkdate', '>', $date_details['end_period'])
@@ -876,11 +876,11 @@ abstract class BalanceSheetScheduledBase extends Controller
 
                 $chk_amt -= $post_amt;
 
-                $later_cancel_amt = DVCheckData::select(DB::raw('SUM(cancel_amt) as chk_amt'))
+                $later_cancel_amt = DVCheckData::select(DB::raw('SUM(checkamount) as later_cancel_amt'))
                     ->where('brcode', $brcode)
                     ->where('dvnumber', $dvnumber)
-                    ->where('checkdate', '>', $date_details['end_period'])
-                    ->where('checkstatus', '<=', 2)
+                    ->where('checkstatus', 4)
+                    ->whereDate(DB::raw('CAST(cancelledon as date)'), '>', $date_details['end_period'])
                     ->first();
                 $cancel_amt -= empty($later_cancel_amt) ? 0 : floatval($later_cancel_amt->later_cancel_amt);
 
@@ -1092,7 +1092,7 @@ abstract class BalanceSheetScheduledBase extends Controller
                     "areaid" => $areaid,
                     "areaname" => $areaname,
                     "contyr" => $yr,
-                    "subacctname" => `acctname`,
+                    "subacctname" => $areaname,
                     "total" => $mtotal,
                     "total1" => $mtotal1,
                     "total2" => $mtotal2
