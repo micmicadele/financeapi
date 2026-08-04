@@ -228,6 +228,7 @@ class UsersController extends Controller
                 //check if branch already exists
                 $check = HoAcct::where('empid', '=', $request->Employee)
                     ->where('brcode', '=', $branch)
+                    ->where('program', '=', $request->program)
                     ->first();
 
                 if ($check) {

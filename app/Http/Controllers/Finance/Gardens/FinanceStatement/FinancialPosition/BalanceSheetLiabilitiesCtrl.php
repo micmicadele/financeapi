@@ -224,18 +224,6 @@ class BalanceSheetLiabilitiesCtrl extends Controller
     }
 
     // CONTREC COMPUTATION
-    // NOTE: legacy (balsheet_liabities_print--.php) has two structurally distinct blocks for
-    // this computation -- a "current year" pass keyed off $currentyear/$jvugpadj (~line 310)
-    // and a separate "previous year" pass keyed off $previousyear/$jvugpadj1 (~line 390), each
-    // with its own SQL. This method merges both into one shared implementation, but every call
-    // site (both the "current" and "previous" passes) always passes the current-year $jvugpadj
-    // and $comparative (a date) as $use_year -- never the previously-computed $jvugpadj1, and
-    // never a bare year for $use_year. Concretely: the $use_year == $yr comparison at the
-    // per-area adjustment below (comparing a date string like '2023-12-01' to a contyr like
-    // '2023') can never be true, so that adjustment silently never applies, and the
-    // previous-year JV adjustment ($jvugpadj1) is never wired in at all. Fixing this needs
-    // either a second call variant or an extra parameter pair per pass, not a one-line change --
-    // left undecided pending a call on how to extend this method.
     public function computeUGPTotal($brcode, $date_details,  $jvugpadj, $use_year, &$tcurrent, &$mtotal2)
     {
         $fetch_contrec = Contrec::select(
@@ -285,7 +273,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     ->where('brcode', $brcode)
                     ->where('areaid', $areaid)
                     ->where('contyr', $yr)
-                    ->where('cutoffdate', $date_details['comparative'])
+                    ->where('cutoffdate', $date_details['cutoffdate'])
                     ->first();
 
                 $mtotal2 = empty($ugp_contrec) ? 0 : floatval($ugp_contrec->ugp);
@@ -301,7 +289,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     $gpr = empty($rsgpr) ? '0' : floatval($rsgpr->gpr);
                 }
 
-                if ($use_year == $yr && $ugp_adj_count > 0 && $total_adjustment != 0) {
+                if ($date_details['currentyear'] == $yr && $ugp_adj_count > 0 && $total_adjustment != 0) {
                     $mtotal2 += $addugp;
                 }
 
@@ -709,11 +697,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         $date_display1 = strtoupper(date('F Y', strtotime($end_period)));
         $date_display2 = strtoupper(date('F Y', strtotime($comparativeenddate)));
 
-        $jvnumcurrent = "'" . $currentyear . "-12-204'";
-        $jvnumprevious = "'" . $previousyear . "-12-204'";
-
         $draft = "";
-        $disbody = "";
         $coaarray1 =
             $coaarray2 =
             $coaarray3 =
@@ -743,16 +727,12 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             $this->BankOverDraft($brcode, $date_details, $disarray1);
 
             $tnoncurrent = 0;
-            $tempcode = "";
-            $advgtotal = 0;
 
             foreach ($coaarray1 as $row1) {
+                $mtotal = $mtotal1 = $mtotal2 = 0;
 
                 $acctcode = trim($row1["acctcode"]);
                 $acctname = trim($row1["acctname"]);
-                $left = strlen($acctcode);
-                $subleft = intval($left + 3);
-                $dis_advances = '';
 
                 // CONDITION OF ACCOUNT CODES FOR UGP AND MTOTAL
                 $this->computation(null, $acctcode, $brcode, $date_details, $compareugp, $compareugp1, $mtotal, $mtotal1, $mtotal2);
@@ -812,7 +792,11 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
                                 if (round(floatval($compareugp1)) == round(floatval($mtotal1))) {
 
-                                    $this->computeUGPTotal($brcode, $date_details,  $jvugpadj, $comparative, $tcurrent, $mtotal2);
+                                    $comparative_date_details = array_merge($date_details, [
+                                        'cutoffdate' => $date_details['comparative'],
+                                        'currentyear' => $date_details['previousyear'],
+                                    ]);
+                                    $this->computeUGPTotal($brcode, $comparative_date_details, $jvugpadj1, $date_details['previousyear'], $tcurrent1, $mtotal2);
 
                                     // CURRENT
                                     $mtotal1 = $tcurrent1;
@@ -858,174 +842,6 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
             $this->computeLiabilitiesFromGL($brcode, $acctcode, $date_details, $coaarray2, $disarray3);
             $this->computeStockHoldersEquityFromGL($brcode, $acctcode, $date_details, $coaarray3, $disarray4, $disarray5);
-
-            // NOTE: this loop re-runs the same coaarray3 computation that
-            // computeStockHoldersEquityFromGL() just performed above, and pushes a second
-            // "NET INCOME / LOSS" row into the same $disarray5 -- so every branch's default
-            // (non-before/after/consolidated) statement double-counts that line. Neither
-            // generateBalanceSheetLiabilitiesAfterClosing() nor ...Consolidated() has this
-            // duplicate; only this method does. Left undecided pending a call on whether to
-            // remove this inline copy or the extracted method call.
-            foreach ($coaarray3 as $row3) {
-                $acctcode = trim($row3["acctcode"]);
-                $acctname = trim($row3["acctname"]);
-
-                $query = TFINGeneralLedger::where('brcode', $brcode)
-                    ->where('acctcode', $acctcode)
-                    ->where('cutoffdate', $end_period)
-                    ->selectRaw('SUM(credit - debit) as total_bal')
-                    ->first();
-
-                $ytotal = empty($query) ? 0 : floatval($query->total_bal);
-
-                $query = TFINGeneralLedger::where('brcode', $brcode)
-                    ->where('acctcode', $acctcode)
-                    ->where('cutoffdate', $comparativedate)
-                    ->selectRaw('SUM(credit - debit) as total_bal')
-                    ->first();
-
-                $xtotal1 = empty($query) ? 0 : floatval($query->total_bal);
-
-                if ($currentyear > 2017) {
-                    $query = tFin_Cummulative_Sharing::where('brcode', $brcode)
-                        ->whereYear('cutoffdate', $currentyear)
-                        ->where('cutoffdate', '<=', $start_period)
-                        ->selectRaw('SUM(actual_fromIS) as total_bal')
-                        ->first();
-
-                    $xcetotal = empty($query) ? 0 : floatval($query->total_bal);
-
-                    $query = tFin_Cummulative_Sharing::where('brcode', $brcode)
-                        ->whereYear('cutoffdate', $previousyear)
-                        ->selectRaw('SUM(actual_fromIS) as total_bal')
-                        ->first();
-
-                    $xcetotal1 = empty($query) ? 0 : floatval($query->total_bal);
-
-                    if ($xcetotal1 != 0) {
-                        // if($brcode == '011') { $xtotal1 -= $xcetotal1; }
-                        if ($brcode == "011" && $brcode == "018" && $brcode == "019") {
-                            $xtotal1 += $xcetotal1;
-                        }
-                    }
-
-                    $xcetotal2 = floatval($xcetotal - $xcetotal1);
-
-                    array_push($disarray5, [
-                        'acctcode' => $acctcode,
-                        'acctname' => "NET INCOME / LOSS",
-                        'subacctname' => "NET INCOME / LOSS",
-                        'total' => $xcetotal,
-                        'total1' => $xcetotal1,
-                        'total2' => $xcetotal2
-                    ]);
-                }
-
-                if ($currentmonth == "01" && ($brcode == "002" || $brcode == "018" || $brcode == "019")) {
-                    // ORIGINAL VALUE FOR DEFINED brcode = $ytotal;
-                    $xtotal = $xtotal1;
-                } else {
-                    if ($brcode == "002" || $brcode == "018" || $brcode == "019") {
-                        $xtotal = $xtotal1;
-                    } else {
-                        $xtotal = floatval($xtotal1 + $xcetotal1);
-                    }
-                }
-
-                $xtotal2 = floatval($xtotal - $xtotal1);
-
-                // ORIGINAL CODE
-                // AS PER SIR ELY MOTHER BRANCHES SHOULD RETAIN THE DEDUCTIVBLES FROM PREVIOUS YEAR
-                // if ($currentmonth == '01' && ($brcode == "011" || $brcode == "004")) {
-
-                if (($brcode == "011" || $brcode == "004")) {
-
-                    $jvlocal = $previousyear . '-12-204';
-
-                    $query =  tJvDvBody::where('brcode', $brcode)
-                        ->where('acctcode', '300 700')
-                        ->where('jvnumber', $jvlocal)
-                        ->selectRaw('SUM(credit - debit) as total_comm')
-                        ->first();
-
-                    $deductfromtotal = empty($query) ? 0 : floatval($query->total_comm);
-
-                    $xtotal += $deductfromtotal;
-                    $xtotal1 += $deductfromtotal;
-                    $xtotal2 = floatval($xtotal - $xtotal1);
-                }
-
-                $acctname = $acctname . ' - BEGINNING';
-
-                array_push($disarray4, [
-                    "acctcode" => $acctcode,
-                    "acctname" => $acctname,
-                    "subacctname" => $acctname,
-                    "total" => $xtotal,
-                    "total1" => $xtotal1,
-                    "total2" => $xtotal2
-                ]);
-
-                $lcbookyear = date("Y", strtotime($start_period));
-                $lnbookyear = intval(date("Y", strtotime($start_period)));
-                $lcbeforemonth = date("Y-m", strtotime($start_period));
-
-                $query = tJvDvBody::where('brcode', $brcode)
-                    ->where(DB::raw('LEFT(jvnumber, 4)'), $lcbookyear)
-                    ->where('acctcode', '300 700')
-                    ->where(DB::raw('LEFT(jvnumber, 7)'), '<=', $lcbeforemonth)
-                    ->selectRaw('SUM(credit - debit) as cumu')
-                    ->first();
-
-                $prio = empty($query) ? 0 : floatval($query->cumu);
-
-                $query1 = DVBody::leftJoin('tdvhead', function ($join) {
-                    $join->on('tdvhead.dvnumber', '=', 'tdvbody.dvnumber')
-                        ->on('tdvhead.brcode', '=', 'tdvbody.brcode');
-                })
-                    ->where('tdvhead.brcode', $brcode)
-                    ->whereYear('tdvhead.dvdate', $lnbookyear)
-                    ->where('tdvbody.acctcode', '300 700')
-                    ->where('tdvhead.dvdate', '<=', $end_period)
-                    ->selectRaw('SUM(tdvbody.credit - tdvbody.debit) as cumu2')
-                    ->first();
-
-                $prio2 = empty($rs4) ? 0 : floatval($rs4->cumu2);
-                $prioall = floatval($prio + $prio2);
-
-                if ($prioall <> 0) {
-                    $acctname = 'PRIOR PERIOD ADJUSTMENTS';
-                    $jvtotal = $prioall;
-                    $jvtotal1 = 0;
-                    $jvtotal2 = $prioall;
-
-                    array_push($disarray4, [
-                        "acctcode" => $acctcode,
-                        "acctname" => $acctname,
-                        "subacctname" => $acctname,
-                        "total" => $jvtotal,
-                        "total1" => $jvtotal1,
-                        "total2" => $jvtotal2
-                    ]);
-                }
-
-                // ORIGINAL CODE GEOFF COMMENTED
-                // if ($xtotal != $ytotal) {
-                //     $acctname = 'PRIOR PERIOD ADJUSTMENTS';
-                //     $jvtotal = floatval($ytotal - $xtotal);
-                //     $jvtotal1 = 0;
-                //     $jvtotal2 = floatval($jvtotal - $jvtotal1);
-
-                //     array_push($disarray4, [
-                //         "acctcode" => $acctcode,
-                //         "acctname" => $acctname,
-                //         "subacctname" => $acctname,
-                //         "total" => $jvtotal,
-                //         "total1" => $jvtotal1,
-                //         "total2" => $jvtotal2
-                //     ]);
-                // }
-            }
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 400);
         }
@@ -1039,7 +855,9 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'end_period' => $date_display2,
             'covered_period' => $date_display1 . ' - ' . $date_display2,
             'branch_details' => $branch_details['BrLoc'],
-            'period_covered' => date('F', strtotime($start_period)),
+            'period_covered' => date('F Y', strtotime($start_period)),
+            'as_of_date' => date('F d, Y', strtotime($end_period)),
+            'comparative_as_of' => date('F d, Y', strtotime($comparativeenddate)),
             'draft' => $draft
         ];
 
@@ -1245,7 +1063,11 @@ class BalanceSheetLiabilitiesCtrl extends Controller
 
                                 if (!empty($rscrm)) {
                                     // RESERVED FOR ADJUSTMENT OF UGP JV#PREVIOUS_YR-12-197
-                                    $this->computeUGPTotal($brcode, $date_details,  $jvugpadj, $comparative, $tcurrent, $mtotal2);
+                                    $comparative_date_details = array_merge($date_details, [
+                                        'cutoffdate' => $date_details['comparative'],
+                                        'currentyear' => $date_details['previousyear'],
+                                    ]);
+                                    $this->computeUGPTotal($brcode, $comparative_date_details, $jvugpadj1, $date_details['previousyear'], $tcurrent1, $mtotal2);
 
                                     // CURRENT
                                     $mtotal1 = $tcurrent1;
@@ -1421,7 +1243,9 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'end_period' => $date_display2,
             'covered_period' => $date_display1 . ' - ' . $date_display2,
             'branch_details' => $branch_details['BrLoc'],
-            'period_covered' => date('F', strtotime($start_period)),
+            'period_covered' => date('F Y', strtotime($start_period)),
+            'as_of_date' => date('F d, Y', strtotime($end_period)),
+            'comparative_as_of' => date('F d, Y', strtotime($comparativeenddate)),
             'draft' => $draft
         ];
 
@@ -1529,7 +1353,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                             ->whereIn('jvnumber', [$jvugpadj])
                             ->first();
 
-                        $compareugp += empty($rsaddjvugp->EOF) ? 0 : floatval($rsaddjvugp->total_ajd);
+                        $compareugp += empty($rsaddjvugp) ? 0 : floatval($rsaddjvugp->total_ajd);
                     }
 
                     if (floatval($compareugp) == floatval($mtotal)) {
@@ -1666,6 +1490,8 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'covered_period' => $date_display1 . ' - ' . $date_display2,
             'branch_details' => $branch_details['BrLoc'],
             'period_covered' => date('F', strtotime($start_period)),
+            'as_of_date' => date('F d, Y', strtotime($end_period)),
+            'comparative_as_of' => date('F d, Y', strtotime($comparativeenddate)),
             'draft' => $draft
         ];
 
@@ -1773,7 +1599,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                             ->whereIn('jvnumber', [$jvugpadj])
                             ->first();
 
-                        $compareugp += empty($rsaddjvugp->EOF) ? 0 : floatval($rsaddjvugp->total_ajd);
+                        $compareugp += empty($rsaddjvugp) ? 0 : floatval($rsaddjvugp->total_ajd);
                     }
 
                     if (floatval($compareugp) == floatval($mtotal)) {
@@ -1910,6 +1736,8 @@ class BalanceSheetLiabilitiesCtrl extends Controller
             'covered_period' => $date_display1 . ' - ' . $date_display2,
             'branch_details' => $branch_details['BrLoc'],
             'period_covered' => date('F', strtotime($start_period)),
+            'as_of_date' => date('F d, Y', strtotime($enddate)),
+            'comparative_as_of' => date('F d, Y', strtotime($comparativeenddate)),
             'draft' => $draft
         ];
 
