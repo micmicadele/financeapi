@@ -7,26 +7,26 @@ use Illuminate\Database\Eloquent\Model;
 
 class tFin_GlTrans extends Model
 {
-        use HasFactory;
+    use HasFactory;
 
-        protected $connection = 'tfinance';
-        protected $table      = 'tfin_gltrans';
-        protected $fillable   = [
-                "brcode",
-                "acctcode",
-                "refno",
-                "refdate",
-                "particulars",
-                "debit",
-                "credit",
-                "balance",
-                "cutoffdate",
-                "remarks",
-                "posted",
-                "bbdr",
-                "bbcr",
-                "ebdr",
-                "ebcr",
-        ];
-        public $timestamps = false;
+    protected $connection = 'tfinance';
+    protected $table = 'tfin_gltrans';
+    protected $fillable = [
+        "brcode",
+        "acctcode",
+        "refno",
+        "refdate",
+        "particulars",
+        "debit",
+        "credit",
+        "balance",
+        "cutoffdate",
+        "remarks",
+        "posted",
+        "bbdr",
+        "bbcr",
+        "ebdr",
+        "ebcr"
+    ];
+    public $timestamps = false;
 }

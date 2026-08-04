@@ -165,7 +165,7 @@
         @endforeach
         <tr>
             <td></td>
-            <td colspan="10">
+            <td colspan="11">
                 <hr />
             </td>
         </tr>
