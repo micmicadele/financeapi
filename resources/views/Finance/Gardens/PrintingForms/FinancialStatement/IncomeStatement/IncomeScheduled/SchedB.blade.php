@@ -71,9 +71,9 @@
 
                 if ($tempname != $xacctname) {
                     if ($count > 0) {
-                        echo '<tr><td></td><td colspan="10"><hr /></td></tr>';
+                        echo '<tr><td></td><td colspan="11"><hr /></td></tr>';
                         echo '<tr>';
-                        echo '<td class="text-right font-bold">TOTAL</td>';
+                        echo '<td class="text-right font-bold" colspan="2">TOTAL</td>';
                         echo '<td class="text-right">' . number_format($subbg_amount1, 2) . '</td>';
                         echo '<td class="text-right">' . number_format($subgl_amount1, 2) . '</td>';
                         echo '<td class="text-right">' . number_format($subvariance1, 2) . '</td>';
@@ -117,7 +117,7 @@
                 }
             @endphp
             <tr>
-                <td class="pl-sm" width="20%">{{ $acctname }}</td>
+                <td class="pl-sm" colspan="2">{{ $acctname }}</td>
                 <td width="8%" class="text-right">{{ number_format($bg_amount, 2) }}</td>
                 <td width="8%" class="text-right">{{ number_format($gl_amount, 2) }}</td>
                 <td width="8%" class="text-right">{{ number_format($variance, 2) }}</td>
@@ -181,7 +181,7 @@
             $tpercentage1a += $subpercentage1a;
         @endphp
         <tr>
-            <td class="text-right font-bold">TOTAL</td>
+            <td class="text-right font-bold" colspan="2">TOTAL</td>
             <td class="text-right">{{ number_format($subbg_amount1, 2) }}</td>
             <td class="text-right">{{ number_format($subgl_amount1, 2) }}</td>
             <td class="text-right">{{ number_format($subvariance1, 2) }}</td>
@@ -197,7 +197,7 @@
             <td colspan="11">&nbsp;</td>
         </tr>
         <tr>
-            <td class="font-bold">TOTAL DIRECT COST</td>
+            <td class="font-bold" colspan="2">TOTAL DIRECT COST</td>
             <td class="text-right border-bottom-double">{{ number_format($tbg_amount1, 2) }}</td>
             <td class="text-right border-bottom-double">{{ number_format($tgl_amount1, 2) }}</td>
             <td class="text-right border-bottom-double">{{ number_format($tvariance1, 2) }}</td>
