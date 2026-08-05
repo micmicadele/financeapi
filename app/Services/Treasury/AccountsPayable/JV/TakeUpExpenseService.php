@@ -82,6 +82,7 @@ class TakeUpExpenseService
             ->where('jvno', $jvno)
             ->where('brcode', $brcode)
             ->where('source', self::LIPA_BRANCH)
+            ->where('cancelled', 0)
             ->where($this->expenseAccountPredicate('acctcode'))
             ->groupBy('acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))

@@ -198,6 +198,7 @@ class TakeUpSharingService
             ->whereRaw('MONTH(tJvDvHead.bookdate) = ?', [self::BRANCH_COMPLETENESS_PERIOD_MONTH])
             ->whereRaw('YEAR(tJvDvHead.bookdate) = ?', [self::BRANCH_COMPLETENESS_PERIOD_YEAR])
             ->where('tJvDvHead.cancelled', 0)
+            ->where('tJvDvBody.cancelled', 0)
             ->where($this->expenseAccountPredicate('tJvDvBody.acctcode'))
             ->distinct();
 
@@ -228,6 +229,7 @@ class TakeUpSharingService
             ->whereRaw('LEFT(jvno, 7) = ?', [$myjvno])
             ->where('brcode', $brcode)
             ->where('source', '<>', self::HO_BRANCH)
+            ->where('cancelled', 0)
             ->where($this->sharingAccountPredicate('acctcode'))
             ->groupBy('source', 'acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))
@@ -248,6 +250,7 @@ class TakeUpSharingService
             ->where('jvno', $jvno)
             ->where('brcode', $brcode)
             ->where('source', self::HO_BRANCH)
+            ->where('cancelled', 0)
             ->where($this->sharingAccountPredicate('acctcode'))
             ->groupBy('acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))

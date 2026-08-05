@@ -6,6 +6,7 @@ use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSMi
 use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSPrintingCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\CheckPrepController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVController;
+use App\Http\Controllers\Treasury\AccountsPayable\JV\JvApprovalRequestController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\AdvancesLiquidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\RFVController;
@@ -241,10 +242,15 @@ Route::group(
     Route::post('/check-jv-exists', [JVController::class, 'checkJvExists']);
 
     Route::post('/check-cutoff', [JVController::class, 'checkCutoffPostedAPI']);
-    Route::post('/delete', [JVController::class, 'deleteJV']);
+    // Delete JV is disabled. Use Cancel for voiding JV transactions.
+    // Route::post('/delete', [JVController::class, 'deleteJV']);
     Route::post('/cancel', [JVController::class, 'cancelJV']);
     Route::post('/unpost', [JVController::class, 'unpostJV']);
     Route::post('/postjv', [JVController::class, 'postJV']);
+    Route::get('/approval-requests', [JvApprovalRequestController::class, 'index']);
+    Route::post('/approval-requests', [JvApprovalRequestController::class, 'store']);
+    Route::post('/approval-requests/{id}/approve', [JvApprovalRequestController::class, 'approve']);
+    Route::post('/approval-requests/{id}/disapprove', [JvApprovalRequestController::class, 'disapprove']);
     // Route::post('/contract/{brcode}', [JVHelperCtrl::class, 'getContract']);
 
     Route::get('/default-signatories/{brcode}', [JVHelperCtrl::class, 'getDefaultSignatories']);
@@ -363,3 +369,5 @@ Route::group(
   //    );
  }
 );
+
+
