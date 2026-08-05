@@ -82,20 +82,23 @@
 
                 @for ($i = 1; $i < 11; $i++)
                     @php
+
+                        $transactions = $body[$i] ?? [];
+
                         $subdebit = 0;
                         $subcredit = 0;
                         $y = 0;
 
-                        /// Count Transactions length
-                        $filteredTransactions = array_filter($body[$i], function ($transaction) {
+                        $filteredTransactions = array_filter($transactions, function ($transaction) {
                             $debit = $transaction['debit'] ?? 0;
                             $credit = $transaction['credit'] ?? 0;
                             return $debit != 0 || $credit != 0;
                         });
+
                         $transactionCount = count($filteredTransactions);
                     @endphp
 
-                    @foreach ($body[$i] as $transaction)
+                    @foreach ($transactions as $transaction)
                         @php
                             $debit = $transaction['debit'] ?? 0;
                             $credit = $transaction['credit'] ?? 0;
