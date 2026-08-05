@@ -98,6 +98,11 @@ class JVController extends Controller
                 'branch.BrLoc as branchLocation'
             );
 
+        $query->where(function ($query) {
+            $query->whereNull('jvhead.cancelled')
+                ->orWhere('jvhead.cancelled', '<>', 1);
+        });
+
         if (isset($request->brcode) && trim($request->brcode) != '') {
             $query->where('jvhead.brcode', '=', $request->brcode);
         } elseif (!empty($branchCodes)) {
@@ -150,6 +155,10 @@ class JVController extends Controller
             )
             ->where('jvhead.jvnumber', $jvNumber)
             ->where('jvhead.brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('jvhead.cancelled')
+                    ->orWhere('jvhead.cancelled', '<>', 1);
+            })
             ->first();
 
         if (!$jvData) {
@@ -177,6 +186,10 @@ class JVController extends Controller
 
         $exists = JvDvHead::where('brcode', $brcode)
             ->where('jvnumber', $request->jvnumber)
+            ->where(function ($query) {
+                $query->whereNull('cancelled')
+                    ->orWhere('cancelled', '<>', 1);
+            })
             ->exists();
 
         if ($exists) {
@@ -255,6 +268,10 @@ class JVController extends Controller
 
         $existingJV = JvDvHead::where('jvnumber', $jvnumber)
             ->where('brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('cancelled')
+                    ->orWhere('cancelled', '<>', 1);
+            })
             ->first();
 
         if ($existingJV) {
@@ -749,6 +766,10 @@ class JVController extends Controller
         )
             ->where('jvnumber', $jvnumber)
             ->where('brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('cancelled')
+                    ->orWhere('cancelled', '<>', 1);
+            })
             ->groupBy('acctcode', 'acctname')
             ->orderBy('uniqueid')
             ->get()
@@ -853,6 +874,10 @@ class JVController extends Controller
             )
             ->where('ar.jvnumber', $jvnumber)
             ->where('ar.brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('ar.cancelled')
+                    ->orWhere('ar.cancelled', '<>', 1);
+            })
             ->orderBy('ar.uid')
             ->get();
 
@@ -943,6 +968,10 @@ class JVController extends Controller
             )
             ->where('detail.jvnumber', $jvnumber)
             ->where('detail.brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('detail.cancelled')
+                    ->orWhere('detail.cancelled', '<>', 1);
+            })
             ->orderBy('detail.uid')
             ->get();
 
@@ -958,7 +987,11 @@ class JVController extends Controller
             $bodyQuery = DB::connection('tfinance')
                 ->table('tJvDvBody')
                 ->where('jvnumber', $jvnumber)
-                ->where('brcode', $brcode);
+                ->where('brcode', $brcode)
+                ->where(function ($query) {
+                    $query->whereNull('cancelled')
+                        ->orWhere('cancelled', '<>', 1);
+                });
 
             if ($totalDebit == 0) {
                 $bodyQuery->where('debit', $totalCredit);
@@ -1073,6 +1106,7 @@ class JVController extends Controller
             )
             ->where('sharing.source', $brcode)
             ->where('sharing.jvno', $jvnumber)
+            ->where('sharing.cancelled', 0)
             ->orderBy('sharing.brcode')
             ->orderBy('sharing.acctcode')
             ->get();
@@ -1100,6 +1134,7 @@ class JVController extends Controller
             ->select('acctcode', DB::raw('SUM(debit - credit) as amount'))
             ->where('source', $brcode)
             ->where('jvno', $jvnumber)
+            ->where('cancelled', 0)
             ->groupBy('acctcode')
             ->pluck('amount', 'acctcode');
 
@@ -1359,6 +1394,10 @@ class JVController extends Controller
             )
             ->where('jvhead.brcode', $brcode)
             ->where('jvhead.jvnumber', $jvnumber)
+            ->where(function ($query) {
+                $query->whereNull('jvhead.cancelled')
+                    ->orWhere('jvhead.cancelled', '<>', 1);
+            })
             ->select(
                 'jvhead.*',
                 'branch.BrLoc as branchLocation'
@@ -1381,6 +1420,10 @@ class JVController extends Controller
 
         $jvbody = JvDvBody::where('brcode', $brcode)
             ->where('jvnumber', $jvnumber)
+            ->where(function ($query) {
+                $query->whereNull('cancelled')
+                    ->orWhere('cancelled', '<>', 1);
+            })
             ->get();
 
         $entryAccounts = $jvbody->map(function ($body) {
@@ -1421,6 +1464,10 @@ class JVController extends Controller
 
             $jvhead = JvDvHead::where('brcode', $brcode)
                 ->where('jvnumber', $jvnumber)
+                ->where(function ($query) {
+                    $query->whereNull('cancelled')
+                        ->orWhere('cancelled', '<>', 1);
+                })
                 ->first();
 
             if (!$jvhead) {
@@ -1606,6 +1653,9 @@ class JVController extends Controller
         );
     }
 
+    /*
+     * Delete JV endpoint is disabled. Use Cancel for voiding JV transactions.
+
     public function deleteJV(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -1639,6 +1689,8 @@ class JVController extends Controller
     }
 
 
+    public function getDVPreview
+     */
     public function getDVPreview(Request $request)
     {
         $validator = Validator::make($request->all(), [

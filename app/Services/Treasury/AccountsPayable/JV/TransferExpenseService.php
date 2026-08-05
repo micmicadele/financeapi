@@ -207,6 +207,7 @@ class TransferExpenseService
             ->where('brcode', self::HO_BRANCH)
             ->whereRaw('LEFT(jvno, 7) = ?', [$this->periodJvPrefix($startDate)])
             ->where('source', '<>', self::HO_BRANCH)
+            ->where('cancelled', 0)
             ->whereNotIn('acctcode', $excludedAccounts)
             ->where($this->accountPrefixPredicate('acctcode', $prefixes, true))
             ->groupBy('acctcode', 'acctname')
@@ -220,16 +221,25 @@ class TransferExpenseService
             return collect();
         }
 
+        $table = (new JvDvBody())->getTable();
+
         return JvDvBody::query()
+            ->leftJoin('tJvDvHead', function ($join) use ($table) {
+                $join->on('tJvDvHead.brcode', '=', "{$table}.brcode")
+                    ->on('tJvDvHead.jvnumber', '=', "{$table}.jvnumber");
+            })
             ->selectRaw("'TAKEUP' as source")
-            ->select('acctcode', 'acctname')
-            ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
-            ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
-            ->where('brcode', $brcode)
-            ->where('jvnumber', $this->periodJvPrefix($startDate) . '-05')
-            ->whereNotIn('acctcode', self::TAKEUP_CLEARING_ACCOUNTS)
-            ->where($this->accountPrefixPredicate('acctcode', ['901', '902', '903', '904', '905', '906', '907', '1000', '1100'], true))
-            ->groupBy('acctcode', 'acctname')
+            ->selectRaw("{$table}.acctcode")
+            ->selectRaw("{$table}.acctname")
+            ->selectRaw("SUM(COALESCE({$table}.debit, 0)) as debit")
+            ->selectRaw("SUM(COALESCE({$table}.credit, 0)) as credit")
+            ->where('tJvDvHead.cancelled', 0)
+            ->where("{$table}.cancelled", 0)
+            ->where("{$table}.brcode", $brcode)
+            ->where("{$table}.jvnumber", $this->periodJvPrefix($startDate) . '-05')
+            ->whereNotIn("{$table}.acctcode", self::TAKEUP_CLEARING_ACCOUNTS)
+            ->where($this->accountPrefixPredicate("{$table}.acctcode", ['901', '902', '903', '904', '905', '906', '907', '1000', '1100'], true))
+            ->groupBy("{$table}.acctcode", "{$table}.acctname")
             ->get()
             ->map(fn($row) => $this->normalizeExpenseRow($row, 'TAKEUP', true));
     }
@@ -388,6 +398,7 @@ class TransferExpenseService
             ->selectRaw("SUM(COALESCE({$table}.debit, 0)) as debit")
             ->selectRaw("SUM(COALESCE({$table}.credit, 0)) as credit")
             ->where('tJvDvHead.cancelled', 0)
+            ->where("{$table}.cancelled", 0)
             ->where('tJvDvHead.brcode', $brcode)
             ->where($this->monthYearPredicate('tJvDvHead.bookdate', $startDate))
             ->whereNotIn('tJvDvHead.jvnumber', $this->takeupJvNumbers($brcode, $startDate))
@@ -530,6 +541,7 @@ class TransferExpenseService
         return JvDvHead::query()
             ->where('brcode', $brcode)
             ->where($this->monthYearPredicate('bookdate', $startDate))
+            ->where('cancelled', 0)
             ->where('transtype', 'takeup')
             ->pluck('jvnumber');
     }
@@ -564,6 +576,7 @@ class TransferExpenseService
             ->select('tJvDvHead.brcode')
             ->where('tJvDvHead.brcode', '<>', self::HO_BRANCH)
             ->where('tJvDvHead.cancelled', 0)
+            ->where('tJvDvBody.cancelled', 0)
             ->where($this->monthYearPredicate('tJvDvHead.bookdate', $startDate))
             ->where($this->expenseAccountPredicate('tJvDvBody.acctcode'))
             ->distinct()
