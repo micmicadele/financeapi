@@ -16,18 +16,18 @@
         </tr>
     </table>
 
-    <table border="1" style="font-size: 11px; color: #222; width: 100%; border-collapse: collapse; margin-top: 4px;">
+    <table border=1 style='font-size:11px; color:#222; width:100%; margin-top: 4px;'>
         <tr>
-            <th width="55%" height="20" style="text-align: center; background-color: #C0C0C0;">
+            <th width='240' height='20' style='text-align:center; background-color: #C0C0C0;'>
                 ASSETS
             </th>
-            <th width="15%" height="20" style="text-align: center; background-color: #C0C0C0;">
+            <th width='80' height='20' style='text-align:center; background-color: #C0C0C0;'>
                 {{ $header['start_period'] }}
             </th>
-            <th width="15%" height="20" style="text-align: center; background-color: #C0C0C0;">
+            <th width='80' height='20' style='text-align:center; background-color: #C0C0C0;'>
                 {{ $header['end_period'] }}
             </th>
-            <th width="15%" height="20" style="text-align: center; background-color: #C0C0C0;">
+            <th width='80' height='20' style='text-align:center; background-color: #C0C0C0;'>
                 INCREASE <br /> (DECREASE)
             </th>
         </tr>

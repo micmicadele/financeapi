@@ -431,8 +431,8 @@ class FinancialPositionCtrl extends Controller
         $comparativeenddate = Carbon::parse($comparative)->addMonth()->subDay();
 
         $header =  [
-            "branch_location" => $branch->BusName,
-            "title" => "STATEMENT OF FINANCIAL POSITION",
+            "branch_location" => $branch->BrLoc,
+            "title" => "ASSET",
             "cutoffdate" => $cutoffdate,
             "endcutoff" => $endcutoff,
             "previousyear" => $previousyear,
