@@ -472,7 +472,7 @@ class BalanceSheetScheduledCtrl1 extends BalanceSheetScheduledBase
                 ->first();
             $ugp_adj_count = empty($contrec_ugpyr) ? 0 : $contrec_ugpyr->ugpyr;
 
-            $jv_ugp_adj = "'" . $date_details['currentyear'] . "-12-197" . "'";
+            $jv_ugp_adj = [$date_details['currentyear'] . '-12-197'];
 
             $jv_adjustment = tJvDvBody::select(DB::raw('sum(credit - debit) as adjustment'))
                 ->where('acctcode', '200 400-01')
@@ -526,7 +526,7 @@ class BalanceSheetScheduledCtrl1 extends BalanceSheetScheduledBase
                     "areaid" => $areaid,
                     "areaname" => $areaname,
                     "contyr" => $yr,
-                    "subacctname" => `acctname`,
+                    "subacctname" => $areaname,
                     "total" => $mtotal,
                     "total1" => $mtotal1,
                     "total2" => $mtotal2
