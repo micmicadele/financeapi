@@ -95,10 +95,13 @@ class JVController extends Controller
                 'jvhead.particulars',
                 'jvhead.posted',
                 'jvhead.cancelled',
-                'jvhead.temporaryjv',
                 'branch.BrLoc as branchLocation'
             );
 
+        $query->where(function ($query) {
+            $query->whereNull('jvhead.cancelled')
+                ->orWhere('jvhead.cancelled', '<>', 1);
+        });
 
         if (isset($request->brcode) && trim($request->brcode) != '') {
             $query->where('jvhead.brcode', '=', $request->brcode);
@@ -133,20 +136,6 @@ class JVController extends Controller
             return response()->json([]);
         }
 
-        $allJvData = $allJvData->map(function ($jv) {
-            if (intval($jv->cancelled) === 1) {
-                $jv->status = 'Cancelled';
-            } elseif (intval($jv->posted) === 1) {
-                $jv->status = 'Posted';
-            } elseif (intval($jv->temporaryjv) === 0) {
-                $jv->status = 'Posted by HO';
-            } else {
-                $jv->status = 'Pending';
-            }
-
-            return $jv;
-        });
-
         return response()->json($allJvData, 200);
     }
 
@@ -162,7 +151,6 @@ class JVController extends Controller
                 'jvhead.particulars',
                 'jvhead.posted',
                 'jvhead.cancelled',
-                'jvhead.temporaryjv',
                 'branch.BrLoc as branchLocation'
             )
             ->where('jvhead.jvnumber', $jvNumber)
@@ -1872,8 +1860,8 @@ class JVController extends Controller
             'entryArDetails.*.debit' => 'nullable|numeric',
             'entryArDetails.*.credit' => 'nullable|numeric',
 
-            'entryArDetails.*.contractnumber' => 'nullable|string',
-            'entryArDetails.*.contractyear' => 'nullable|string',
+            'entryArDetails.*.contractnumber' => 'required|string',
+            'entryArDetails.*.contractyear' => 'required|string',
 
             'entryArDetails.*.plantype' => 'nullable|string',
             'entryArDetails.*.areaid' => 'nullable|string',
@@ -1885,6 +1873,8 @@ class JVController extends Controller
             'entryArDetails.*.acctcode.required' => 'Account Code is required.',
             'entryArDetails.*.acctname.required' => 'Account Name is required.',
 
+            'entryArDetails.*.contractnumber.required' => 'Contract Number is required.',
+            'entryArDetails.*.contractyear.required' => 'Contract Year is required.',
         ]);
 
         if ($validator->fails()) {
