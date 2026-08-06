@@ -115,6 +115,7 @@ class BalanceSheetScheduledCtrl2 extends BalanceSheetScheduledBase
                     ->whereIn('jvnumber', $date_details['jvnumcurrent'])
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
+                    ->where('cancelled', 0)
                     ->first();
                 $jvtotal1 = empty($current_jv) ? 0 : floatval($current_jv->total_bal);
                 $mtotal -= $jvtotal1;
@@ -125,6 +126,7 @@ class BalanceSheetScheduledCtrl2 extends BalanceSheetScheduledBase
                     ->whereIn('jvnumber', $date_details['jvnumprevious'])
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
+                    ->where('cancelled', 0)
                     ->first();
                 $jvtotal2 = empty($prev_jv) ? 0 : floatval($prev_jv->total_bal);
                 $mtotal1 -= $jvtotal2;
@@ -202,6 +204,7 @@ class BalanceSheetScheduledCtrl2 extends BalanceSheetScheduledBase
                 $rsjvugp = tJvDvBody::where('brcode', $brcode)
                     ->where('acctcode', '200 400-01')
                     ->whereIn('jvnumber', $jvugpadj)
+                    ->where('cancelled', 0)
                     ->selectRaw('SUM(credit - debit) as total_ajd')
                     ->first();
                 $total_ajd = empty($rsjvugp) ? 0 : floatval($rsjvugp->total_ajd);
@@ -279,6 +282,7 @@ class BalanceSheetScheduledCtrl2 extends BalanceSheetScheduledBase
                     ->whereIn('jvnumber', $date_details['jvnumcurrent'])
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
+                    ->where('cancelled', 0)
                     ->first();
                 $mtotal += empty($current_jv) ? 0 : floatval($current_jv->total_bal);
             }
@@ -288,6 +292,7 @@ class BalanceSheetScheduledCtrl2 extends BalanceSheetScheduledBase
                     ->whereIn('jvnumber', $date_details['jvnumprevious'])
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
+                    ->where('cancelled', 0)
                     ->first();
                 $mtotal1 -= empty($prev_jv) ? 0 : floatval($prev_jv->total_bal);
             }

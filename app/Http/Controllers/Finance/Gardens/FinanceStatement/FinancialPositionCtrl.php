@@ -385,7 +385,12 @@ class FinancialPositionCtrl extends Controller
             if ($rcode == self::RCODE_ALLOWANCE) {
                 if (in_array($brcode, self::MOTHER_BRANCHES)) {
                     $jvlocal = $previousyear . '-12-204';
-                    $deduction = tJvDvBody::selectRaw($this->getOptions(1))->where("acctcode", $acctcode)->where("brcode", $brcode)->where("jvnumber", $jvlocal)->first();
+                    $deduction = tJvDvBody::selectRaw($this->getOptions(1))
+                        ->where("acctcode", $acctcode)
+                        ->where("brcode", $brcode)
+                        ->where("jvnumber", $jvlocal)
+                        ->where("cancelled", 0)
+                        ->first();
 
                     $mtotal1 -= $this->balanceOf($deduction);
                 }
