@@ -76,7 +76,7 @@
 
         <table style="font-size:10px; position:relative; width:328mm; height:7mm; left:0mm; top:10mm;">
             <tr>
-                <th width='280' height='6' rowspan='3' style='text-center' bgcolor='#C0C0C0'>
+                <th width='268' height='6' rowspan='3' style='text-center' bgcolor='#C0C0C0'>
                     PARTICULARS</th>
                 <th height='6' colspan='4' style='text-center' bgcolor='#C0C0C0'>THIS MONTH</th>
                 <th height='6' colspan='4' style='text-center' bgcolor='#C0C0C0'>YEAR TO DATE</th>
@@ -136,7 +136,7 @@
                 <tr>
                     <td width=10>&nbsp;</td>
                     <td width=258 align='left'>{{ $acctname }}</td>
-                    <td width=94 align='right'>{{ number_format($bg_amount, 2) }}</td>
+                    <td width=100 align='right'>{{ number_format($bg_amount, 2) }}</td>
                     <td width=94 align='right'>{{ number_format($gl_amount, 2) }}</td>
                     <td width=94 align='right'>{{ number_format($variance, 2) }}</td>
                     <td width=94 align='right'>{{ number_format($percentage, 2) }}</td>
@@ -205,7 +205,7 @@
                     <td colspan=12>{{ str_repeat('.', 415) }}</td>
                 </tr>
                 <tr>
-                    <td colspan=12 align='left'><b>LESS: DIRECT COSTS</b></td>
+                    <td colspan=12 align='left' width='95'><b>LESS: DIRECT COSTS</b></td>
                 </tr>
                 @foreach ($disarrayB as $row2)
                     @php
@@ -234,7 +234,7 @@
                     <tr>
                         <td width=10>&nbsp;</td>
                         <td width=258 align='left'>{{ $acctname }}</td>
-                        <td width=94 align='right'>{{ number_format($bg_amount, 2) }}</td>
+                        <td width=95 align='right'>{{ number_format($bg_amount, 2) }}</td>
                         <td width=94 align='right'>{{ number_format($gl_amount, 2) }}</td>
                         <td width=94 align='right'>{{ number_format($variance, 2) }}</td>
                         <td width=94 align='right'>{{ number_format($percentage, 2) }}</td>
@@ -369,7 +369,7 @@
                 <td colspan=12> {{ str_repeat('.', 415) }}</td>
             </tr>
             <tr>
-                <td colspan=12 align='left'><b>LESS: OPERATING EXPENSES</b></td>
+                <td colspan=12 width='95' align='left'><b>LESS: OPERATING EXPENSES</b></td>
             </tr>
 
 
@@ -501,7 +501,7 @@
 
                 @if (count($disarrayD) > 0)
                     <tr>
-                        <td colspan=12 align='left'><b>LESS: OTHER EXPENSES</b></td>
+                        <td colspan=12 width='95' align='left'><b>LESS: OTHER EXPENSES</b></td>
                     </tr>
 
                     @foreach ($disarrayD as $row4)
@@ -644,7 +644,7 @@
 
             <table style='font-size:11px;'>
                 <tr>
-                    <td width=275 align='left'><b>LESS: PROVISION FOR INCOME TAX</b></td>
+                    <td width=275 align='left' width='95'><b>LESS: PROVISION FOR INCOME TAX</b></td>
                     @foreach ($disarrayE as $row4)
                         @php
                             $subbg_amount5 = $row4['bg_amount'];

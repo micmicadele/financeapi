@@ -47,8 +47,9 @@
         border-top: solid 1px black;
     }
 
-    .border-top-dashed {
-        border-top: dashed 1px black;
+    .border-separate {
+        border-collapse: separate;
+        border-spacing: 0;
     }
 
     .empty-header {
@@ -60,7 +61,7 @@
     }
 
     .footer-h {
-        min-height: 10em;
+        min-height: 3em;
     }
 
     .ma-sm {
@@ -161,7 +162,7 @@
     }
 
     .text-md {
-        font-size: 14px;
+        font-size: 12px;
     }
 
     .text-sm {
@@ -206,5 +207,13 @@
 
     .page_break {
         page-break-before: always;
+    }
+        table {
+        box-sizing: border-box;
+    }
+
+    th,
+    td {
+        box-sizing: border-box;
     }
 </style>
