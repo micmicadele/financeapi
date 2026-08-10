@@ -56,11 +56,16 @@ class JVHelperCtrl extends Controller
         DB::connection('tfinance')->beginTransaction();
         try {
 
-            $jv = $this->activeJvHeadQuery($brcode, $jvnumber)
+            $jv = JvDvHead::where('brcode', $brcode)
+                ->where('jvnumber', $jvnumber)
                 ->first();
 
             if (!$jv) {
                 throw new \Exception('JV not found.');
+            }
+
+            if (intval($jv->temporaryjv) !== 1 || intval($jv->posted) !== 0 || intval($jv->cancelled) !== 0) {
+                throw new \Exception('Only pending temporary JV records can be posted.');
             }
 
             $checkNo = trim($jv->checkno ?? '');
