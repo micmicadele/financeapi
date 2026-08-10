@@ -456,6 +456,11 @@ class CheckPrepController extends Controller
 
         $dates = $dateformat->getDateFormats($now)->getData();
 
+        if ($request->CheckDate) {
+            $checkDate = Carbon::createFromFormat('Y-m-d', $request->CheckDate);
+            $dates = $dateformat->getDateFormats($checkDate)->getData();
+        }
+
         $payee = $request->PayTo;
         $amount = $request->Amount;
         if ($rfv) {
