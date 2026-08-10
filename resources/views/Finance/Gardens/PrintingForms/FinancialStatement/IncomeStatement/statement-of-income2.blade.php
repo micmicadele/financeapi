@@ -501,6 +501,9 @@
 
                 @if (count($disarrayD) > 0)
                     <tr>
+                <td colspan=12 align='left'><b>INCOME AFTER OPERATING EXPENSE</b></td>
+            </tr>
+                    <tr>
                         <td colspan=12 align='left'><b>LESS: OTHER EXPENSES</b></td>
                     </tr>
 

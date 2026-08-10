@@ -25,6 +25,16 @@ class JVHelperCtrl extends Controller
 {
 
     use GeneratesEncodedEdited;
+
+    private function activeJvHeadQuery($brcode, $jvnumber)
+    {
+        return JvDvHead::where('brcode', $brcode)
+            ->where('jvnumber', $jvnumber)
+            ->where(function ($query) {
+                $query->whereNull('cancelled')
+                    ->orWhere('cancelled', '<>', 1);
+            });
+    }
     public function fetchJvAccount($jvNumber, $brcode)
     {
         $entryAccounts = JvDvBody::where('jvnumber', $jvNumber)
@@ -54,6 +64,10 @@ class JVHelperCtrl extends Controller
                 throw new \Exception('JV not found.');
             }
 
+            if (intval($jv->temporaryjv) !== 1 || intval($jv->posted) !== 0 || intval($jv->cancelled) !== 0) {
+                throw new \Exception('Only pending temporary JV records can be posted.');
+            }
+
             $checkNo = trim($jv->checkno ?? '');
             $bank = trim($jv->bank ?? '');
             $cancelDv = trim($jv->canceldv ?? '');
@@ -73,8 +87,7 @@ class JVHelperCtrl extends Controller
 
             if (!empty($cancelDv)) {
             }
-            $updated = JvDvHead::where('brcode', $brcode)
-                ->where('jvnumber', $jvnumber)
+            $updated = $this->activeJvHeadQuery($brcode, $jvnumber)
                 ->update([
                     'cancelled' => 0,
                     'posted' => 1,
@@ -116,8 +129,7 @@ class JVHelperCtrl extends Controller
                 throw new \Exception($check['message']);
             }
 
-            $jv = JvDvHead::where('brcode', $brcode)
-                ->where('jvnumber', $jvnumber)
+            $jv = $this->activeJvHeadQuery($brcode, $jvnumber)
                 ->first();
 
             if (!$jv) {
@@ -138,8 +150,7 @@ class JVHelperCtrl extends Controller
                     ]);
             }
 
-            JvDvHead::where('brcode', $brcode)
-                ->where('jvnumber', $jvnumber)
+            $this->activeJvHeadQuery($brcode, $jvnumber)
                 ->update([
                     'cancelled'   => 0,
                     'posted'      => 0,
@@ -184,21 +195,42 @@ class JVHelperCtrl extends Controller
                 throw new \Exception($check['message']);
             }
 
-            $jv = JvDvHead::where('brcode', $brcode)
-                ->where('jvnumber', $jvnumber)
+            $jv = $this->activeJvHeadQuery($brcode, $jvnumber)
                 ->first();
 
             if (!$jv) {
                 throw new \Exception('JV not found.');
             }
 
-            JvDvHead::where('brcode', $brcode)
-                ->where('jvnumber', $jvnumber)
+            $cancelledAt = now();
+
+            $this->activeJvHeadQuery($brcode, $jvnumber)
                 ->update([
                     'cancelled' => 1,
                     'posted' => 0,
-                    'canceldate' => now(),
+                    'canceldate' => $cancelledAt,
                     'remarks' => $remarks,
+                ]);
+
+            foreach (['tJvDvBody', 'tJvDvDetail', 'tJvDvBodyDetail', 'tJvDvAr'] as $table) {
+                DB::connection('tfinance')
+                    ->table($table)
+                    ->where('brcode', $brcode)
+                    ->where('jvnumber', $jvnumber)
+                    ->update([
+                        'cancelled' => 1,
+                        'canceldate' => $cancelledAt,
+                        'remarks' => $remarks,
+                    ]);
+            }
+
+            DB::connection('tfinance')
+                ->table('tJvDvSharing')
+                ->where('source', $brcode)
+                ->where('jvno', $jvnumber)
+                ->update([
+                    'cancelled' => 1,
+                    'canceldate' => $cancelledAt,
                 ]);
 
             $this->saveHistoryAction(
@@ -225,6 +257,9 @@ class JVHelperCtrl extends Controller
         }
     }
 
+    /*
+     * Delete JV is disabled. Use Cancel for voiding JV transactions.
+
     public function processDeletion($brcode, $jvnumber, $empid)
     {
         DB::connection('tfinance')->beginTransaction();
@@ -235,8 +270,7 @@ class JVHelperCtrl extends Controller
                 throw new \Exception($check['message']);
             }
 
-            $jv = JvDvHead::where('brcode', $brcode)
-                ->where('jvnumber', $jvnumber)
+            $jv = $this->activeJvHeadQuery($brcode, $jvnumber)
                 ->first();
 
             if (!$jv) {
@@ -290,6 +324,8 @@ class JVHelperCtrl extends Controller
         }
     }
 
+    public function saveJvBodyDetail
+     */
     public function saveJvBodyDetail($entryData, $account, $brcode)
     {
         $detailData = array_merge($entryData, [
@@ -463,3 +499,8 @@ class JVHelperCtrl extends Controller
         ]);
     }
 }
+
+
+
+
+

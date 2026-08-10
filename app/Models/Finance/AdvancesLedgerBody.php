@@ -11,7 +11,6 @@ class AdvancesLedgerBody extends Model
     protected $table = 'tAdvLedgerBody';
     protected $connection = 'tfinance';
     protected $primaryKey = 'uid';
-
     protected $fillable = [
         "myuid",
         "refdates",
@@ -24,6 +23,5 @@ class AdvancesLedgerBody extends Model
         "endbal",
         "cutoffdate"
     ];
-
     public $timestamps = false;
 }

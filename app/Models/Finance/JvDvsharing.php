@@ -19,6 +19,8 @@ class JvDvsharing extends Model
         'debit',
         'credit',
         'uid',
+        'cancelled',
+        'canceldate',
     ];
 
     public static function transferSummaryBranches(string $sourceBrcode, string $bookdate)
@@ -34,6 +36,7 @@ class JvDvsharing extends Model
             ->where('sharing.source', '<>', $sourceBrcode)
             ->where('sharing.jvno', '>=', $periodStart)
             ->where('sharing.jvno', '<', $nextPeriodStart)
+            ->where('sharing.cancelled', 0)
             ->groupBy('sharing.source', 'branch.BrLoc')
             ->orderBy('branch.BrLoc')
             ->get()
@@ -53,6 +56,7 @@ class JvDvsharing extends Model
             ->where('sharing.source', '<>', $sourceBrcode)
             ->where('sharing.jvno', '>=', $periodStart)
             ->where('sharing.jvno', '<', $nextPeriodStart)
+            ->where('sharing.cancelled', 0)
             ->groupBy('sharing.acctcode')
             ->orderByRaw('TRY_CAST(LEFT(sharing.acctcode, 4) AS int)')
             ->orderBy('sharing.acctcode')
@@ -72,6 +76,7 @@ class JvDvsharing extends Model
             ->where('source', '<>', $sourceBrcode)
             ->where('jvno', '>=', $periodStart)
             ->where('jvno', '<', $nextPeriodStart)
+            ->where('cancelled', 0)
             ->groupBy('source', 'acctcode')
             ->get()
             ->keyBy(function ($row) {

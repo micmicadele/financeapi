@@ -90,6 +90,7 @@ class ReverseJvService
         $existing = JvDvHead::query()
             ->where('brcode', $brcode)
             ->whereIn('jvnumber', $jvNumbers)
+            ->where('cancelled', 0)
             ->pluck('jvnumber')
             ->map(fn ($jvno) => trim((string) $jvno));
 
@@ -111,6 +112,7 @@ class ReverseJvService
         return JvDvBodyDetail::query()
             ->where('brcode', $brcode)
             ->whereIn('jvnumber', $jvNumbers)
+            ->where('cancelled', 0)
             ->exists();
     }
 
@@ -126,6 +128,7 @@ class ReverseJvService
             ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
             ->where('brcode', $brcode)
             ->whereIn('jvnumber', $jvNumbers)
+            ->where('cancelled', 0)
             ->groupBy('acctcode', 'acctname')
             ->get()
             ->map(fn ($row) => [

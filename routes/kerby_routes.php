@@ -3,7 +3,6 @@
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CRJCachingCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CRJExcelCtrl;
-use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\ORReposting;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting1Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting2Ctrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrinting11Ctrl;
@@ -35,20 +34,11 @@ Route::group(
                 Route::post('/posted',      [CashReceiptsJournalCtrl::class, 'postedCRJ']);
                 Route::post('/unpost',      [CashReceiptsJournalCtrl::class, 'unpostCRJ']);
                 Route::post('/or-detail',   [CashReceiptsJournalCtrl::class, 'getOrDetail']);
-                Route::post('/recalibrate', [ORReposting::class, 'recalibrate']);
                 Route::post('/excel',       [CRJExcelCtrl::class, 'download']);
 
                 Route::group(
                     ['prefix' => 'print'],
                     function () {
-                        // IF BRANCH ARE (002) BINAN, (004) BATANGAS, (011) BAESA
-                        // Route::get('crjprint11/{company_code}/{brcode}/{start_period}/{end_period}/{user_id}', [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
-                        // Route::get('crjprint1_expand/{company_code}/{brcode}/{start_period}/{end_period}/{user_id}', [CRJPrintingExpandCtrl::class, 'CRJPrintingExpand']);
-                        // ELSE
-                        // Route::get('/crjprint1/{company_code}/{brcode}/{start_period}/{end_period}', [CRJprinting1Ctrl::class, 'CRJPrinting1']); //crjprint1
-                        // Route::get('/crjprint2/{company_code}/{brcode}/{start_period}/{end_period}', [CRJPrinting2Ctrl::class, 'CRJPrinting2']); //crjprint
-                        // Route::get('crjprint11_09182018/{company_code}/{brcode}/{start_period}/{end_period}/{user_id}', [CRJPrinting11_09182018::class, 'CRJPrinting11_09182018']);
-
                         // IF BRANCH ARE (002) BINAN, (004) BATANGAS, (011) BAESA
                         Route::post('/crjprint11',          [CRJPrinting11Ctrl::class, 'CRJPrinting11']);
                         Route::post('/crjprint1_expand',    [CRJPrintingExpandCtrl::class, 'CRJPrintingExpand']);
