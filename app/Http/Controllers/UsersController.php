@@ -115,12 +115,19 @@ class UsersController extends Controller
 
     public function getBranches(string $EmpID, $program = null)
     {
-        $branch_access = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
+        $query = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
             ->leftJoin('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'tHoAcct.brcode')
-            ->where('tHoAcct.empid', '=', $EmpID)
-            ->where('tHoAcct.program', '=', $program)
+            ->where('tHoAcct.empid', '=', $EmpID);
+
+        $branch_access = (clone $query)->where('tHoAcct.program', '=', $program)
             ->orderBy('LBBranch.BrLoc')
             ->get();
+
+        if (count($branch_access) == 0) {
+            $branch_access = (clone $query)->whereNull('tHoAcct.program')
+                ->orderBy('LBBranch.BrLoc')
+                ->get();
+        }
 
         return response()->json($branch_access);
     }
