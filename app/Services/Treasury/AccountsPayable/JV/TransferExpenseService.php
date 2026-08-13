@@ -282,6 +282,7 @@ class TransferExpenseService
     {
         return $this->distributeSharing($expenses)
             ->map(fn(array $row, int $index) => $this->responseRow($row, $index))
+            ->filter(fn(array $row) => $this->hasEntryAmount($row))
             ->values();
     }
 
@@ -352,13 +353,23 @@ class TransferExpenseService
     public function applyTransferEntries(Collection $entries): array
     {
         return $entries
+            ->filter(fn(array $entry) => $this->hasEntryAmount($entry))
             ->map(fn(array $entry) => [
                 'acctcode' => $entry['acctcode'],
                 'acctname' => $entry['acctname'],
                 'debit' => $entry['amounts']['debit'],
                 'credit' => $entry['amounts']['credit'],
             ])
+            ->values()
             ->all();
+    }
+
+    private function hasEntryAmount(array $row): bool
+    {
+        $amounts = $row['amounts'] ?? $row;
+
+        return (float) ($amounts['debit'] ?? 0) != 0.0
+            || (float) ($amounts['credit'] ?? 0) != 0.0;
     }
 
     public function formatResponse(string $brcode, string $bookdate, Collection $entries, array $summary, array $warnings = []): array
