@@ -28,8 +28,13 @@ class ReverseJvService
         '400 400-31' => ['code' => '400 400-31', 'name' => 'MISCELLANEOUS INCOME - MANAGEMENT FEE'],
     ];
 
-    public function extract(string $mybrcode, string $brcode, ?string $myjvnum, string $jvnos): array
+    public function extract(array $payload): array
     {
+        $mybrcode = trim((string) $payload['mybrcode']);
+        $brcode = trim((string) $payload['brcode']);
+        $myjvnum = trim((string) ($payload['myjvnum'] ?? '')) ?: null;
+        $jvnos = trim((string) $payload['jvnos']);
+
         $jvNumbers = $this->parseJvNumbers($jvnos);
 
         if ($jvNumbers->isEmpty()) {
@@ -130,7 +135,7 @@ class ReverseJvService
         return ['valid' => true, 'message' => '', 'errors' => []];
     }
 
-    public function getGroupedEntries(string $brcode, Collection $jvNumbers): array
+    private function getGroupedEntries(string $brcode, Collection $jvNumbers): array
     {
         $entries = collect();
         $detailsMode = false;
