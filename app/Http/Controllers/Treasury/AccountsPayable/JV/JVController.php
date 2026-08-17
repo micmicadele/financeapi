@@ -487,12 +487,7 @@ class JVController extends Controller
         $validated = $validator->validated();
 
         try {
-            $payload = $this->reverseJvService->extract(
-                trim($validated['mybrcode']),
-                trim($validated['brcode']),
-                isset($validated['myjvnum']) ? trim((string) $validated['myjvnum']) : null,
-                trim($validated['jvnos'])
-            );
+            $payload = $this->reverseJvService->extract($validated);
 
             return response()->json($payload, $payload['success'] ? 200 : 404);
         } catch (Throwable $exception) {
