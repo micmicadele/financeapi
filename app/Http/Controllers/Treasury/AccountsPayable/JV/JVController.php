@@ -1982,7 +1982,7 @@ class JVController extends Controller
             'entryArDetails.*.debit' => 'nullable|numeric',
             'entryArDetails.*.credit' => 'nullable|numeric',
 
-            'entryArDetails.*.contractnumber' => 'required|string',
+            'entryArDetails.*.contractnumber' => 'nullable|string',
             'entryArDetails.*.contractyear' => 'required|string',
 
             'entryArDetails.*.plantype' => 'nullable|string',
@@ -1995,7 +1995,6 @@ class JVController extends Controller
             'entryArDetails.*.acctcode.required' => 'Account Code is required.',
             'entryArDetails.*.acctname.required' => 'Account Name is required.',
 
-            'entryArDetails.*.contractnumber.required' => 'Contract Number is required.',
             'entryArDetails.*.contractyear.required' => 'Contract Year is required.',
         ]);
 
@@ -2033,7 +2032,7 @@ class JVController extends Controller
                     'debit'          => $this->normalizeAmount($detail['debit'] ?? 0),
                     'credit'         => $this->normalizeAmount($detail['credit'] ?? 0),
 
-                    'contractnumber' => $detail['contractnumber'],
+                    'contractnumber' => $detail['contractnumber'] ?? '',
                     'contractyear'   => $detail['contractyear'],
 
                     'plantype'       => $detail['plantype'] ?? null,
