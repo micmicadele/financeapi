@@ -291,6 +291,7 @@ class JVController extends Controller
         }
 
         $encoded = $this->generateEncodedEdited($request->empid);
+        $temporaryJv = $request->input('temporaryjv', 1);
 
         DB::connection('tfinance')->beginTransaction();
 
@@ -327,7 +328,7 @@ class JVController extends Controller
                 'transtype' => $request->transtype,
                 'canceldv' => $request->canceldv,
                 'prevjv' => $request->prevjv,
-                'temporaryjv' => $request->temporaryjv,
+                'temporaryjv' => $temporaryJv,
 
                 'referenceDoc' => $request->referenceDoc,
                 'referenceNo' => $request->referenceNo,
@@ -370,6 +371,23 @@ class JVController extends Controller
 
                     'remarks' => $account['remarks'] ?? null,
                 ]);
+            }
+
+            $this->saveJvSharingRows(
+                $brcode,
+                $jvnumber,
+                $request->input('shareArray', []),
+                $request->empid
+            );
+
+            if (intval($temporaryJv) === 0) {
+                $this->tagCancelledDvCheck(
+                    $brcode,
+                    $jvnumber,
+                    $request->bank,
+                    $request->checkno,
+                    $request->dvnumber
+                );
             }
 
             JvDvBodyDetail::where('brcode', $brcode)
@@ -1098,7 +1116,7 @@ class JVController extends Controller
             ->where('BrCode', $brcode)
             ->first();
 
-        $sharingRowsFlat = JvDvsharing::from('tJvDvSharing as sharing')
+        $sharingRowsQuery = JvDvsharing::from('tJvDvSharing as sharing')
             ->leftJoin('PIS.dbo.lbBranch as branch', 'sharing.brcode', '=', 'branch.BrCode')
             ->select(
                 'sharing.brcode',
@@ -1109,8 +1127,9 @@ class JVController extends Controller
                 'sharing.credit'
             )
             ->where('sharing.source', $brcode)
-            ->where('sharing.jvno', $jvnumber)
-            ->where('sharing.cancelled', 0)
+            ->where('sharing.jvno', $jvnumber);
+
+        $sharingRowsFlat = JvDvsharing::applyCancelledFilter($sharingRowsQuery, 'sharing.cancelled')
             ->orderBy('sharing.brcode')
             ->orderBy('sharing.acctcode')
             ->get();
@@ -1134,11 +1153,12 @@ class JVController extends Controller
             })
             ->values();
 
-        $accountTotals = JvDvsharing::from('tJvDvSharing')
+        $accountTotalsQuery = JvDvsharing::from('tJvDvSharing')
             ->select('acctcode', DB::raw('SUM(debit - credit) as amount'))
             ->where('source', $brcode)
-            ->where('jvno', $jvnumber)
-            ->where('cancelled', 0)
+            ->where('jvno', $jvnumber);
+
+        $accountTotals = JvDvsharing::applyCancelledFilter($accountTotalsQuery)
             ->groupBy('acctcode')
             ->pluck('amount', 'acctcode');
 
@@ -1602,6 +1622,7 @@ class JVController extends Controller
                         'approvedby'  => $request->approvedby,
                         'checkedby'   => $request->checkedby,
                         'supplier' => $request->supplier,
+                        'transtype' => $request->transtype,
                         'edited' => $edited,
                     ]);
 
@@ -1644,6 +1665,15 @@ class JVController extends Controller
                             'remarks'   => $entry['remarks'] ?? null,
                         ]);
                     }
+                }
+
+                if ($request->has('shareArray')) {
+                    $this->saveJvSharingRows(
+                        $brcode,
+                        $jvnumber,
+                        $request->input('shareArray', []),
+                        $request->empid
+                    );
                 }
             });
 
@@ -2098,6 +2128,73 @@ class JVController extends Controller
 
             return $entry;
         }, $entries);
+    }
+
+    private function saveJvSharingRows(string $sourceBrcode, string $jvnumber, array $shareRows, ?string $empid = null): void
+    {
+        DB::connection('tfinance')
+            ->table('tJvDvSharing')
+            ->where('source', $sourceBrcode)
+            ->where('jvno', $jvnumber)
+            ->delete();
+
+        if (empty($shareRows)) {
+            return;
+        }
+
+        $hasCancelledColumn = JvDvsharing::hasCancelledColumn();
+
+        foreach ($shareRows as $share) {
+            $row = [
+                'source' => trim((string) ($share['source'] ?? $sourceBrcode)),
+                'brcode' => trim((string) ($share['brcode'] ?? '')),
+                'jvno' => trim((string) ($share['jvno'] ?? $share['jvnumber'] ?? $jvnumber)),
+                'acctcode' => trim((string) ($share['acctcode'] ?? $share['accountCode'] ?? '')),
+                'acctname' => trim((string) ($share['acctname'] ?? $share['accountName'] ?? '')),
+                'debit' => $this->normalizeAmount($share['debit'] ?? 0),
+                'credit' => $this->normalizeAmount($share['credit'] ?? 0),
+            ];
+
+            if ($row['source'] === '' || $row['brcode'] === '' || $row['jvno'] === '' || $row['acctcode'] === '') {
+                continue;
+            }
+
+            if ($hasCancelledColumn) {
+                $row['cancelled'] = 0;
+                $row['canceldate'] = null;
+            }
+
+            JvDvsharing::create($row);
+        }
+    }
+
+    private function tagCancelledDvCheck(string $brcode, string $jvnumber, ?string $bank, ?string $checkNo, ?string $dvnumber = null): int
+    {
+        $query = DVCheckData::where('brcode', $brcode);
+        $checkNo = trim((string) $checkNo);
+        $bank = trim((string) $bank);
+
+        if ($checkNo !== '') {
+            $query->where('checknumber', $checkNo);
+
+            if ($bank !== '') {
+                $query->where('bank', $bank);
+            }
+        } else {
+            $dvnumber = trim((string) $dvnumber);
+
+            if ($dvnumber === '') {
+                return 0;
+            }
+
+            $query->where('dvnumber', str_pad($dvnumber, 8, '0', STR_PAD_LEFT));
+        }
+
+        return $query->update([
+            'cancelledfrom' => 'jv',
+            'cancelledby' => $jvnumber,
+            'cancelledon' => now(),
+        ]);
     }
 
     private function validateJvDetailFetch(Request $request)

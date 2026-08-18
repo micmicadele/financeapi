@@ -73,15 +73,18 @@ class JVHelperCtrl extends Controller
             $cancelDv = trim($jv->canceldv ?? '');
 
             if (!empty($checkNo)) {
+                $query = DVCheckData::where('brcode', $brcode)
+                    ->where('checknumber', $checkNo);
 
-                DVCheckData::where('brcode', $brcode)
-                    ->where('bank', $bank)
-                    ->where('checknumber', $checkNo)
-                    ->update([
-                        'cancelledfrom' => 'jv',
-                        'cancelledby' => $jvnumber,
-                        'cancelledon' => now(),
-                    ]);
+                if (!empty($bank)) {
+                    $query->where('bank', $bank);
+                }
+
+                $query->update([
+                    'cancelledfrom' => 'jv',
+                    'cancelledby' => $jvnumber,
+                    'cancelledon' => now(),
+                ]);
             }
 
 
@@ -224,14 +227,16 @@ class JVHelperCtrl extends Controller
                     ]);
             }
 
-            DB::connection('tfinance')
-                ->table('tJvDvSharing')
-                ->where('source', $brcode)
-                ->where('jvno', $jvnumber)
-                ->update([
-                    'cancelled' => 1,
-                    'canceldate' => $cancelledAt,
-                ]);
+            if (JvDvSharing::hasCancelledColumn()) {
+                DB::connection('tfinance')
+                    ->table('tJvDvSharing')
+                    ->where('source', $brcode)
+                    ->where('jvno', $jvnumber)
+                    ->update([
+                        'cancelled' => 1,
+                        'canceldate' => $cancelledAt,
+                    ]);
+            }
 
             $this->saveHistoryAction(
                 $brcode,
