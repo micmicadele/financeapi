@@ -81,6 +81,8 @@ class JVHelperCtrl extends Controller
                 }
 
                 $query->update([
+                    'prevchkstat' => DB::raw('checkstatus'),
+                    'checkstatus' => 4,
                     'cancelledfrom' => 'jv',
                     'cancelledby' => $jvnumber,
                     'cancelledon' => now(),
