@@ -1,3 +1,5 @@
+
+
 <tr>
     <td colspan="12">
         <table class="w-full border-bottom" style="font-size: 14px">
@@ -18,7 +20,7 @@
     <th class="border" width="20%" colspan="2" rowspan="3">PARTICULARS</th>
     <th class="border" colspan="4">THIS MONTH</th>
     <th class="border" colspan="4">YEAR TO DATE</th>
-    <th class="border" colspan="2">{{ $header->previousyear }} ACTUAL</th>
+    <th class="border" colspan="2" style="border-right: 1px solid black;">{{ $header->previousyear }} ACTUAL</th>
 </tr>
 <tr>
     <th class="border" rowspan="2" width="8%">BUDGET</th>
@@ -28,7 +30,7 @@
     <th class="border" rowspan="2" width="8%">ACTUAL</th>
     <th class="border" colspan="2">VARIANCE</th>
     <th class="border" rowspan="2" width="8%">THIS MONTH</th>
-    <th class="border" rowspan="2" width="8%">AS OF {{ $header->currentmonth }}</th>
+    <th class="border" rowspan="2" width="8%" width="8%" style="border-right: 1px solid black;">AS OF {{ $header->currentmonth }}</th>
 </tr>
 <tr>
     <th class="border" width="8%">AMOUNT</th>

@@ -74,7 +74,7 @@
             @endif
 
             <tr>
-                <td class="pl-sm" width="20%">{{ $acctname }}</td>
+                <td class="pl-sm" colspan="2" width="20%">{{ $acctname }}</td>
                 <td width="8%" class="text-right">{{ number_format($bg_amount, 2) }}</td>
                 <td width="8%" class="text-right">{{ number_format($gl_amount, 2) }}</td>
                 <td width="8%" class="text-right">{{ number_format($variance, 2) }}</td>
@@ -95,7 +95,7 @@
             }
         @endphp
         <tr>
-            <td colspan="11">
+            <td colspan="12">
                 <hr />
             </td>
         </tr>
@@ -117,19 +117,22 @@
             }
         @endphp
         <tr>
-            <td class="font-bold">TOTAL PARK OPERATING EXPENSE</td>
-            <td class="text-right border-bottom-double">{{ number_format($subbg_amount1, 2) }}</td>
-            <td class="text-right border-bottom-double">{{ number_format($subgl_amount1, 2) }}</td>
-            <td class="text-right border-bottom-double">{{ number_format($subvariance1, 2) }}</td>
-            <td class="text-right border-bottom-double">{{ number_format($subpercentage1, 2) }}</td>
-            <td class="text-right border-bottom-double">{{ number_format($subbg_amount1a, 2) }}</td>
-            <td class="text-right border-bottom-double">{{ number_format($subgl_amount1a, 2) }}</td>
-            <td class="text-right border-bottom-double">{{ number_format($subvariance1a, 2) }}</td>
-            <td class="text-right border-bottom-double">{{ number_format($subpercentage1a, 2) }}</td>
-            <td class="text-right border-bottom-double">{{ number_format($subgl_amount1b, 2) }}</td>
-            <td class="text-right border-bottom-double">{{ number_format($subgl_amount1c, 2) }}</td>
+            <td colspan="11" style="padding:0;">
+                <table style="width:109%; border-collapse:collapse; page-break-inside: avoid;">
+                {{-- <tr><td colspan="11"><hr /></td></tr> --}}
+                {{-- <tr><td colspan="11" style="padding-top:1px;"><hr style="margin:0;border:0;border-top:1px solid #000;"></td></tr> --}}
+            <td class="font-bold" style="padding-top:2px; width:20%;">TOTAL PARK OPERATING EXPENSE</td>
+            <td class="text-right border-bottom-double" style="width:8%;">{{ number_format($subbg_amount1, 2) }}</td>
+            <td class="text-right border-bottom-double" style="width:8%;">{{ number_format($subgl_amount1, 2) }}</td>
+            <td class="text-right border-bottom-double" style="width:8%;">{{ number_format($subvariance1, 2) }}</td>
+            <td class="text-right border-bottom-double" style="width:8%;">{{ number_format($subpercentage1, 2) }}</td>
+            <td class="text-right border-bottom-double" style="width:8%;">{{ number_format($subbg_amount1a, 2) }}</td>
+            <td class="text-right border-bottom-double" style="width:8%;">{{ number_format($subgl_amount1a, 2) }}</td>
+            <td class="text-right border-bottom-double" style="width:8%;">{{ number_format($subvariance1a, 2) }}</td>
+            <td class="text-right border-bottom-double" style="width:8%;">{{ number_format($subpercentage1a, 2) }}</td>
+            <td class="text-right border-bottom-double" style="width:8%;">{{ number_format($subgl_amount1b, 2) }}</td>
+            <td class="text-right border-bottom-double" style="width:8%;">{{ number_format($subgl_amount1c, 2) }}</td>
         </tr>
     </table>
 </body>
-
 </html>

@@ -113,13 +113,21 @@ class UsersController extends Controller
         return response()->json(['message' => 'No menu access found'], 400);
     }
 
-    public function getBranches(string $EmpID)
+    public function getBranches(string $EmpID, $program = null)
     {
-        $branch_access = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
+        $query = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
             ->leftJoin('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'tHoAcct.brcode')
-            ->where('tHoAcct.empid', '=', $EmpID)
+            ->where('tHoAcct.empid', '=', $EmpID);
+
+        $branch_access = (clone $query)->where('tHoAcct.program', '=', $program)
             ->orderBy('LBBranch.BrLoc')
             ->get();
+
+        if (count($branch_access) == 0) {
+            $branch_access = (clone $query)->whereNull('tHoAcct.program')
+                ->orderBy('LBBranch.BrLoc')
+                ->get();
+        }
 
         return response()->json($branch_access);
     }
@@ -228,6 +236,7 @@ class UsersController extends Controller
                 //check if branch already exists
                 $check = HoAcct::where('empid', '=', $request->Employee)
                     ->where('brcode', '=', $branch)
+                    ->where('program', '=', $request->program)
                     ->first();
 
                 if ($check) {

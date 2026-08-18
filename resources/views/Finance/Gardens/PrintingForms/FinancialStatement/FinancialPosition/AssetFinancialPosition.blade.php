@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>Statement Of Income</title>
+    <title>Statement Of Financial Position</title>
     @include('Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.components.soi-css')
 
     <style>
@@ -80,13 +80,13 @@
             </tr>
             <tr>
                 <td class="font-bold pl-sm">TOTAL</td>
-                <td class="text-right">
+                <td class="text-right font-bold">
                     {{ $ctotal == 0 ? '-' : number_format($ctotal, 2) }}
                 </td>
-                <td class="text-right">
+                <td class="text-right font-bold">
                     {{ $ctotal1 == 0 ? '-' : number_format($ctotal1, 2) }}
                 </td>
-                <td class="text-right">
+                <td class="text-right font-bold">
                     {{ $ctotal2 == 0 ? '-' : number_format($ctotal2, 2) }}
                 </td>
             </tr>
@@ -138,13 +138,13 @@
             </tr>
             <tr>
                 <td class="font-bold pl-sm">TOTAL</td>
-                <td class="text-right">
+                <td class="text-right font-bold">
                     {{ $nctotal == 0 ? '-' : number_format($nctotal, 2) }}
                 </td>
-                <td class="text-right">
+                <td class="text-right font-bold">
                     {{ $nctotal1 == 0 ? '-' : number_format($nctotal1, 2) }}
                 </td>
-                <td class="text-right">
+                <td class="text-right font-bold">
                     {{ $nctotal2 == 0 ? '-' : number_format($nctotal2, 2) }}
                 </td>
             </tr>
@@ -154,13 +154,13 @@
         </tr>
         <tr>
             <td class="font-bold">TOTAL ASSETS </td>
-            <td class="text-right border-bottom-double">
+            <td class="text-right font-bold border-bottom-double">
                 {{ $ttotal == 0 ? '-' : number_format($ttotal, 2) }}
             </td>
-            <td class="text-right border-bottom-double">
+            <td class="text-right font-bold border-bottom-double">
                 {{ $ttotal1 == 0 ? '-' : number_format($ttotal1, 2) }}
             </td>
-            <td class="text-right border-bottom-double">
+            <td class="text-right font-bold border-bottom-double">
                 {{ $ttotal2 == 0 ? '-' : number_format($ttotal2, 2) }}
             </td>
         </tr>
