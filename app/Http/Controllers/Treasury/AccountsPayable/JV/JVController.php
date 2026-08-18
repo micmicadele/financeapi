@@ -1371,6 +1371,8 @@ class JVController extends Controller
             'taxpayer' => $account['taxpayer'] ?? null,
             'details' => $account['details'] ?? null,
             'atc_code' => $account['atc_code'] ?? null,
+            'cancelled' => 0,
+            'canceldate' => null,
         ]);
 
         return JvDvBodyDetail::create($detailData);
@@ -1384,6 +1386,86 @@ class JVController extends Controller
             ->get();
 
         return response()->json($entryAccounts);
+    }
+
+    public function fetchJvBodyDetails($brcode, $jvnumber)
+    {
+        $details = $this->getJvBodyDetails($brcode, $jvnumber);
+
+        return response()->json([
+            'success' => true,
+            'payees' => [],
+            'account' => $details,
+            'entryAccountDetails' => $details,
+            'jvbodyDetails' => $details,
+            'bodyDetail' => $details,
+            'details' => $details,
+        ]);
+    }
+
+    public function fetchCompleteJvDetails(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+        ], [
+            'brcode.required' => 'Branch Code is required.',
+            'jvnumber.required' => 'JV Number is required.',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $details = $this->getJvBodyDetails($request->brcode, $request->jvnumber);
+
+        return response()->json([
+            'payees' => [],
+            'account' => $details,
+            'bodyDetail' => $details,
+            'entryAccountDetails' => $details,
+            'jvbodyDetails' => $details,
+            'details' => $details,
+        ], 200);
+    }
+
+    public function fetchJvArDetails($brcode, $jvnumber)
+    {
+        $details = $this->getJvArDetails($brcode, $jvnumber);
+
+        return response()->json([
+            'success' => true,
+            'entryArDetails' => $details,
+            'jvdvarDetails' => $details,
+            'contractDetails' => $details,
+            'ugpDetails' => $details,
+            'arDetails' => $details,
+        ]);
+    }
+
+    public function fetchCompleteJvArDetails(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+        ], [
+            'brcode.required' => 'Branch Code is required.',
+            'jvnumber.required' => 'JV Number is required.',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $details = $this->getJvArDetails($request->brcode, $request->jvnumber);
+
+        return response()->json([
+            'entryArDetails' => $details,
+            'jvdvarDetails' => $details,
+            'contractDetails' => $details,
+            'ugpDetails' => $details,
+            'arDetails' => $details,
+        ], 200);
     }
 
     public function fetchJvData($brcode, $jvnumber)
@@ -1442,6 +1524,9 @@ class JVController extends Controller
             ];
         });
 
+        $jvbodyDetails = $this->getJvBodyDetails($brcode, $jvnumber);
+        $jvArDetails = $this->getJvArDetails($brcode, $jvnumber);
+
         $jvhead->jvdate = $jvhead->jvdate
             ? Carbon::parse($jvhead->jvdate)->format('m/d/Y')
             : null;
@@ -1450,15 +1535,20 @@ class JVController extends Controller
             ? Carbon::parse($jvhead->bookdate)->format('m/d/Y')
             : null;
 
-        // if the bodydetails need to fetch
-        // $jvbodyDetails = JvDvBodyDetail::where('brcode', $brcode)
-        //     ->where('jvnumber', $jvnumber)
-        //     ->get();
-
         return response()->json([
             'success' => true,
             'head' => $jvhead,
             'entryAccounts' => $entryAccounts,
+            'account' => $jvbodyDetails,
+            'entryAccountDetails' => $jvbodyDetails,
+            'jvbodyDetails' => $jvbodyDetails,
+            'bodyDetail' => $jvbodyDetails,
+            'details' => $jvbodyDetails,
+            'entryArDetails' => $jvArDetails,
+            'jvdvarDetails' => $jvArDetails,
+            'contractDetails' => $jvArDetails,
+            'ugpDetails' => $jvArDetails,
+            'arDetails' => $jvArDetails,
         ]);
     }
 
@@ -1846,6 +1936,8 @@ class JVController extends Controller
                     'details'   => $detail['details'] ?? null,
                     'remarks'   => $detail['remarks'] ?? null,
                     'atc_code'  => $detail['atc_code'] ?? null,
+                    'cancelled' => 0,
+                    'canceldate' => null,
                 ]);
             }
 
@@ -1947,6 +2039,8 @@ class JVController extends Controller
                     'plantype'       => $detail['plantype'] ?? null,
                     'areaid'         => $detail['areaid'] ?? null,
                     'remarks'        => $detail['remarks'] ?? null,
+                    'cancelled'      => 0,
+                    'canceldate'     => null,
                 ]);
             }
 
@@ -2020,5 +2114,78 @@ class JVController extends Controller
         $normalized = str_replace(',', '', (string) $value);
 
         return is_numeric($normalized) ? (float) $normalized : $value;
+    }
+
+    private function getJvBodyDetails($brcode, $jvnumber)
+    {
+        $brcode = $this->resolveBranchCode($brcode);
+
+        return JvDvBodyDetail::where('brcode', $brcode)
+            ->where('jvnumber', $jvnumber)
+            ->where(function ($query) {
+                $query->whereNull('cancelled')
+                    ->orWhere('cancelled', '<>', 1);
+            })
+            ->orderBy('uid')
+            ->get()
+            ->map(function ($detail) {
+                return [
+                    'brcode' => $detail->brcode,
+                    'jvnumber' => $detail->jvnumber,
+                    'acctcode' => $detail->acctcode,
+                    'acctname' => $detail->acctname,
+                    'taxpayer' => $detail->taxpayer,
+                    'supplier' => $detail->taxpayer,
+                    'tin' => $detail->tin,
+                    'gross' => number_format($this->normalizeAmount($detail->gross ?? 0), 2, '.', ''),
+                    'debit' => number_format($this->normalizeAmount($detail->debit ?? 0), 2, '.', ''),
+                    'credit' => number_format($this->normalizeAmount($detail->credit ?? 0), 2, '.', ''),
+                    'details' => $detail->details,
+                    'purchase_type' => $detail->details,
+                    'remarks' => $detail->remarks,
+                    'atc_code' => $detail->atc_code,
+                    'cancelled' => $detail->cancelled ?? 0,
+                    'canceldate' => $detail->canceldate,
+                ];
+            });
+    }
+
+    private function getJvArDetails($brcode, $jvnumber)
+    {
+        $brcode = $this->resolveBranchCode($brcode);
+
+        return JVDvAr::where('brcode', $brcode)
+            ->where('jvnumber', $jvnumber)
+            ->where(function ($query) {
+                $query->whereNull('cancelled')
+                    ->orWhere('cancelled', '<>', 1);
+            })
+            ->get()
+            ->map(function ($detail) {
+                return [
+                    'brcode' => $detail->brcode,
+                    'jvnumber' => $detail->jvnumber,
+                    'acctcode' => $detail->acctcode,
+                    'acctname' => $detail->acctname,
+                    'debit' => number_format($this->normalizeAmount($detail->debit ?? 0), 2, '.', ''),
+                    'credit' => number_format($this->normalizeAmount($detail->credit ?? 0), 2, '.', ''),
+                    'contractnumber' => $detail->contractnumber,
+                    'contractyear' => $detail->contractyear,
+                    'plantype' => $detail->plantype,
+                    'areaid' => $detail->areaid,
+                    'remarks' => $detail->remarks,
+                    'cancelled' => $detail->cancelled ?? 0,
+                    'canceldate' => $detail->canceldate,
+                ];
+            });
+    }
+
+    private function resolveBranchCode($brcode)
+    {
+        $branch = LBBranch::where('BrLoc', $brcode)
+            ->select('BrCode')
+            ->first();
+
+        return $branch->BrCode ?? $brcode;
     }
 }

@@ -335,6 +335,8 @@ class JVHelperCtrl extends Controller
             'taxpayer' => $account['taxpayer'] ?? null,
             'details' => $account['details'] ?? null,
             'atc_code' => $account['atc_code'] ?? null,
+            'cancelled' => 0,
+            'canceldate' => null,
         ]);
 
         return JvDvBodyDetail::create($detailData);
