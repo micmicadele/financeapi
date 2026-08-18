@@ -234,12 +234,12 @@ Route::group(
     Route::post('/reports/jvar-print', [JVController::class, 'printJvAr']);
     Route::post('/save', [JVController::class, 'saveJvData']);
     Route::post('/fetch/{brcode}/{jvnumber}', [JVController::class, 'fetchJvData']);
-    Route::post('/fetch-detail/{brcode}/{jvnumber}', [JVController::class, 'fetchJvBodyDetails']);
-    Route::post('/fetch/details/{brcode}/{jvnumber}', [JVController::class, 'fetchJvBodyDetails']);
+    Route::post('/fetch-detail', [JVController::class, 'fetchJvBodyDetails']);
+    Route::post('/fetch/details', [JVController::class, 'fetchJvBodyDetails']);
     Route::post('/fetch-complete-jv-details', [JVController::class, 'fetchCompleteJvDetails']);
     Route::post('/fetch-complete-details', [JVController::class, 'fetchCompleteJvDetails']);
-    Route::post('/fetch-ar-detail/{brcode}/{jvnumber}', [JVController::class, 'fetchJvArDetails']);
-    Route::post('/fetch/contract-ugp/{brcode}/{jvnumber}', [JVController::class, 'fetchJvArDetails']);
+    Route::post('/fetch-ar-detail', [JVController::class, 'fetchJvArDetails']);
+    Route::post('/fetch/contract-ugp', [JVController::class, 'fetchJvArDetails']);
     Route::post('/fetch-complete-jv-ar-details', [JVController::class, 'fetchCompleteJvArDetails']);
     Route::post('/fetch-contract-ugp-details', [JVController::class, 'fetchCompleteJvArDetails']);
     Route::put('/update/{brcode}/{jvnumber}', [JVController::class, 'updateJvData']);

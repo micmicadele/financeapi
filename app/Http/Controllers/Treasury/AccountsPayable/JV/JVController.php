@@ -1388,9 +1388,15 @@ class JVController extends Controller
         return response()->json($entryAccounts);
     }
 
-    public function fetchJvBodyDetails($brcode, $jvnumber)
+    public function fetchJvBodyDetails(Request $request)
     {
-        $details = $this->getJvBodyDetails($brcode, $jvnumber);
+        $validation = $this->validateJvDetailFetch($request);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $details = $this->getJvBodyDetails($request->brcode, $request->jvnumber);
 
         return response()->json([
             'success' => true,
@@ -1405,13 +1411,7 @@ class JVController extends Controller
 
     public function fetchCompleteJvDetails(Request $request)
     {
-        $validation = Validator::make($request->all(), [
-            'brcode' => 'required|string',
-            'jvnumber' => 'required|string',
-        ], [
-            'brcode.required' => 'Branch Code is required.',
-            'jvnumber.required' => 'JV Number is required.',
-        ]);
+        $validation = $this->validateJvDetailFetch($request);
 
         if ($validation->fails()) {
             return response()->json(['errors' => $validation->errors()], 422);
@@ -1429,9 +1429,15 @@ class JVController extends Controller
         ], 200);
     }
 
-    public function fetchJvArDetails($brcode, $jvnumber)
+    public function fetchJvArDetails(Request $request)
     {
-        $details = $this->getJvArDetails($brcode, $jvnumber);
+        $validation = $this->validateJvDetailFetch($request);
+
+        if ($validation->fails()) {
+            return response()->json(['errors' => $validation->errors()], 422);
+        }
+
+        $details = $this->getJvArDetails($request->brcode, $request->jvnumber);
 
         return response()->json([
             'success' => true,
@@ -1445,13 +1451,7 @@ class JVController extends Controller
 
     public function fetchCompleteJvArDetails(Request $request)
     {
-        $validation = Validator::make($request->all(), [
-            'brcode' => 'required|string',
-            'jvnumber' => 'required|string',
-        ], [
-            'brcode.required' => 'Branch Code is required.',
-            'jvnumber.required' => 'JV Number is required.',
-        ]);
+        $validation = $this->validateJvDetailFetch($request);
 
         if ($validation->fails()) {
             return response()->json(['errors' => $validation->errors()], 422);
@@ -2099,6 +2099,17 @@ class JVController extends Controller
 
             return $entry;
         }, $entries);
+    }
+
+    private function validateJvDetailFetch(Request $request)
+    {
+        return Validator::make($request->all(), [
+            'brcode' => 'required|string',
+            'jvnumber' => 'required|string',
+        ], [
+            'brcode.required' => 'Branch Code is required.',
+            'jvnumber.required' => 'JV Number is required.',
+        ]);
     }
 
     private function normalizeAmount($value)
