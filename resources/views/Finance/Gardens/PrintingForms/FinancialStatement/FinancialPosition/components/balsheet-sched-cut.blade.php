@@ -15,7 +15,7 @@
 
 <div style=" position:relative; width:100%; left:0mm; top:3mm; height:7mm; ">
 
-    <table border=1 style='width:100%; font-size:12px; color:#222;'>
+    <table style='border: 1px solid black; width:100%; font-size:12px; color:#222;'>
         @if ($disacctcode == '100 200' || $disacctcode == '200 400')
             <th width='450' height='20' style='text-align: center'>AREA</th>
             <th width='130' height='20' style='text-align: center'>CONTRACT YEAR</th>
@@ -71,4 +71,5 @@
     </table>
 </div>
 
-<table border=1 style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:7mm; color:#222;">
+<table
+    style="border: 1px solid black; font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:7mm; color:#222;">

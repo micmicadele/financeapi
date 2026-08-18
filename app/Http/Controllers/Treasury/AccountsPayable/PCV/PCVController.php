@@ -1569,6 +1569,7 @@ class PCVController extends Controller
                 'credit' => $ccredit,
             ]);
 
+            $type = '';
             if ($company != 'CREMATORY') {
                 if ($mybrcode == "001") $type = 'DV No. ' . $newrfv;
                 else  $type = 'RFV No. ' . $newrfv;

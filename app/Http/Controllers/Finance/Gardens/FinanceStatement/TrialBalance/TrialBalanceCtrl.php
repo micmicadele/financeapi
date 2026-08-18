@@ -992,7 +992,7 @@ class TrialBalanceCtrl extends Controller
         $footer['draft'] = 'Run Date: ';
         $footer['print_name'] = "Trial Balance";
         $footer['covered_period'] = 'Covered Period: ' . $date1 . ' - ' . $date2;
-        return Pdf::loadView('Finance.Gardens.PrintingForms.FinancialStatement.TrialBalance.main-tb', ["data" => json_decode($form['data']), "header" => $header, "footer" => $footer])->setPaper("legal", "landscape")->stream("trialbalance.pdf");
+        return Pdf::loadView('Finance.Gardens.PrintingForms.FinancialStatement.TrialBalance.main-tb', ["data" => json_decode($form['data']), "header" => $header, "footer" => $footer])->setPaper("a4", "landscape")->stream("trialbalance.pdf");
     }
 
     private function getExcludedJV(Object $request)

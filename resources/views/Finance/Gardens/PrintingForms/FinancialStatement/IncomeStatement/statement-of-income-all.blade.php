@@ -37,7 +37,7 @@
         $subbg_amount5 = $subgl_amount5 = $subbg_amount5a = $subgl_amount5a = $subgl_amount5b = $subgl_amount5c = $subvariance5 = $subvariance5a = 0;
     @endphp
 
-    <table class="w-full border-collapse border-spacing-none" style='font-size:11px;'>
+    <table class="w-full border-separate" style='font-size:11px;'>
         @foreach ($disarrayA as $itemA)
             @if ($rowcount == 0)
                 @include('Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.components.soi-all-header')
@@ -379,6 +379,17 @@
             }
         @endphp
 
+        <tr>
+        <td colspan="12">&nbsp;</td>
+            </tr>
+    @php
+        $rowcount++;
+        if ($rowcount >= 40) {
+            echo '<tr><td colspan="11"><div class="page_break"></div></td></tr>';
+            $rowcount = 0;
+        }
+    @endphp
+
         @php
             $netfrmop_expense1 = floatval($grossincome1 - $subbg_amount3);
             $netfrmop_expense2 = floatval($grossincome2 - $subgl_amount3);
@@ -399,6 +410,70 @@
                 $rowcount = 0;
             }
         @endphp
+    <tr>
+    <td colspan="2" class="font-bold border-top-dashed">INCOME AFTER OPERATING EXPENSE</td>
+    <td class="text-right border-top-dashed">{{ number_format($netfrmop_expense1, 2) }}</td>
+    <td class="text-right border-top-dashed">{{ number_format($netfrmop_expense2, 2) }}</td>
+    <td class="text-right border-top-dashed">{{ number_format($netfrmop_expense3, 2) }}</td>
+    <td class="text-right border-top-dashed">{{ number_format($netfrmop_expense4, 2) }}</td>
+    <td class="text-right border-top-dashed">{{ number_format($netfrmop_expense1a, 2) }}</td>
+    <td class="text-right border-top-dashed">{{ number_format($netfrmop_expense2a, 2) }}</td>
+    <td class="text-right border-top-dashed">{{ number_format($netfrmop_expense3a, 2) }}</td>
+    <td class="text-right border-top-dashed">{{ number_format($netfrmop_expense4a, 2) }}</td>
+    <td class="text-right border-top-dashed">{{ number_format($netfrmop_expense1b, 2) }}</td>
+    <td class="text-right border-top-dashed">{{ number_format($netfrmop_expense1c, 2) }}</td>
+    </tr>
+
+    @php
+    $subbg_amount5m = $subgl_amount5m = $subbg_amount5ma = $subgl_amount5ma = $subgl_amount5mb = $subgl_amount5mc = 0;
+@endphp
+
+@if (count($disarrayManagementFee) > 0)
+    {{-- <tr>
+        <td colspan="12">&nbsp;</td>
+    </tr> --}}
+    <tr>
+        <td colspan="12" class="font-bold">LESS:</td>
+    </tr>
+
+    @foreach ($disarrayManagementFee as $itemM)
+        @php
+            $acctname = $itemM['acctname'];
+            $bg_amount = $itemM['bg_amount'];
+            $gl_amount = $itemM['gl_amount'];
+            $variance = $itemM['variance'];
+            $percentage = $itemM['percentage'];
+            $bg_amount2 = $itemM['bg_amount2'];
+            $gl_amount2 = $itemM['gl_amount2'];
+            $variance2 = $itemM['variance2'];
+            $percentage2 = $itemM['percentage2'];
+            $gl_amount3 = $itemM['gl_amount3'];
+            $gl_amount4 = $itemM['gl_amount4'];
+
+            $subbg_amount5m += $bg_amount;
+            $subgl_amount5m += $gl_amount;
+            $subbg_amount5ma += $bg_amount2;
+            $subgl_amount5ma += $gl_amount2;
+            $subgl_amount5mb += $gl_amount3;
+            $subgl_amount5mc += $gl_amount4;
+        @endphp
+
+        <tr>
+            <td width="10"></td>
+            <td width="160" class="pl-sm">{{ $acctname }}</td>
+            <td class="text-right">{{ number_format($bg_amount, 2) }}</td>
+            <td class="text-right">{{ number_format($gl_amount, 2) }}</td>
+            <td class="text-right">{{ number_format($variance, 2) }}</td>
+            <td class="text-right">{{ number_format($percentage, 2) }}</td>
+            <td class="text-right">{{ number_format($bg_amount2, 2) }}</td>
+            <td class="text-right">{{ number_format($gl_amount2, 2) }}</td>
+            <td class="text-right">{{ number_format($variance2, 2) }}</td>
+            <td class="text-right">{{ number_format($percentage2, 2) }}</td>
+            <td class="text-right">{{ number_format($gl_amount3, 2) }}</td>
+            <td class="text-right">{{ number_format($gl_amount4, 2) }}</td>
+        </tr>
+    @endforeach
+@endif
 
         @if (count($disarrayD) > 0)
             <tr>
@@ -512,18 +587,18 @@
         @endif
 
         @php
-            $netbeftax1 = floatval($netfrmop_expense1 - $subbg_amount4);
-            $netbeftax2 = floatval($netfrmop_expense2 - $subgl_amount4);
+            $netbeftax1 = floatval($netfrmop_expense1 - $subbg_amount5m - $subbg_amount4);
+            $netbeftax2 = floatval($netfrmop_expense2 - $subgl_amount5m - $subgl_amount4);
             $netbeftax3 = floatval($netbeftax2 - $netbeftax1);
             $netbeftax4 = $netbeftax3 == 0 ? 0 : floatval(($netbeftax3 / $netbeftax1) * 100);
 
-            $netbeftax1a = floatval($netfrmop_expense1a - $subbg_amount4a);
-            $netbeftax2a = floatval($netfrmop_expense2a - $subgl_amount4a);
+            $netbeftax1a = floatval($netfrmop_expense1a - $subbg_amount5ma - $subbg_amount4a);
+            $netbeftax2a = floatval($netfrmop_expense2a - $subgl_amount5ma - $subgl_amount4a);
             $netbeftax3a = floatval($netbeftax2a - $netbeftax1a);
             $netbeftax4a = $netbeftax3a == 0 ? 0 : floatval(($netbeftax3a / $netbeftax1a) * 100);
 
-            $netbeftax1b = floatval($netfrmop_expense1b - $subgl_amount4b);
-            $netbeftax1c = floatval($netfrmop_expense1c - $subgl_amount4c);
+            $netbeftax1b = floatval($netfrmop_expense1b - $subgl_amount5mb - $subgl_amount4b);
+            $netbeftax1c = floatval($netfrmop_expense1c - $subgl_amount5mc - $subgl_amount4c);
             $count++;
             $rowcount++;
             if ($rowcount >= 40) {

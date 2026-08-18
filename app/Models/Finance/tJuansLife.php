@@ -10,6 +10,5 @@ class tJuansLife extends Model
     use HasFactory;
     protected $table = 'tJuansLife';
     protected $connection = 'tfinance';
-
     public $timestamps = false;
 }

@@ -163,7 +163,9 @@ class FinancialPositionCtrl extends Controller
             $query->whereRaw("left(acctcode, 4)='100 '")
                 ->orWhereRaw("left(acctcode, 4)='200 '")
                 ->orWhereRaw("left(acctcode, 4)='300 '");
-        })->whereNot("acctcode", "LIKE", "%-%")->orderBy("acctcode")->get();
+        })->whereNot("acctcode", "LIKE", "%-%")
+            ->whereRaw("acctcode NOT LIKE '% % %'")
+            ->orderBy("acctcode")->get();
 
         $tempcode = "";
         foreach ($coa as $item) {
@@ -180,37 +182,65 @@ class FinancialPositionCtrl extends Controller
                 continue;
             }
 
+            $acctlen = strlen($acctcode);
             $total_query = tFin_Gl::where("brcode", $brcode)->whereDate("cutoffdate", $nextcutoff);
             $total_query1 = tFin_Gl::where("brcode", $brcode)->whereDate("cutoffdate", $comparativedate);
             if ($lcode == self::GROUP_ASSET && $rcode <= self::RCODE_MAX_NONCURRENT) {
-                $total_query = $total_query->selectRaw($this->getOptions(0))->where("acctcode", $acctcode)->first();
-                $total_query1 = $total_query1->selectRaw($this->getOptions(0))->where("acctcode", $acctcode)->first();
+                $total_query = $total_query->selectRaw($this->getOptions(0))
+                    ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
+                    ->whereRaw("SUBSTRING(acctcode, 1, 8) != '100 1000'")
+                    ->first();
+                $total_query1 = $total_query1->selectRaw($this->getOptions(0))
+                    ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
+                    ->whereRaw("SUBSTRING(acctcode, 1, 8) != '100 1000'")
+                    ->first();
             } else if ($lcode == self::GROUP_ASSET && $rcode == self::RCODE_ALLOWANCE) {
-                $total_query = $total_query->selectRaw($this->getOptions(0))->where("acctcode", $acctcode)->where("debit", ">", 0)->first();
-                $total_query1 = $total_query1->selectRaw($this->getOptions(0))->where("acctcode", $acctcode)->where("debit", ">", 0)->first();
+                $total_query = $total_query->selectRaw($this->getOptions(0))
+                    ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
+                    ->where("debit", ">", 0)->first();
+                $total_query1 = $total_query1->selectRaw($this->getOptions(0))
+                    ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
+                    ->where("debit", ">", 0)->first();
             } else if ($lcode == self::GROUP_LIABILITY && $rcode <= self::RCODE_MAX_NONCURRENT) {
-                $total_query = $total_query->selectRaw($this->getOptions(1))->where("acctcode", $acctcode)->first();
-                $total_query1 = $total_query1->selectRaw($this->getOptions(1))->where("acctcode", $acctcode)->first();
+                $total_query = $total_query->selectRaw($this->getOptions(1))
+                    ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
+                    ->whereRaw("SUBSTRING(acctcode, 1, 8) != '200 1000'")
+                    ->first();
+                $total_query1 = $total_query1->selectRaw($this->getOptions(1))
+                    ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
+                    ->whereRaw("SUBSTRING(acctcode, 1, 8) != '200 1000'")
+                    ->first();
             } else if ($lcode == self::GROUP_LIABILITY && $rcode >= self::RCODE_ALLOWANCE) {
-                $total_query = $total_query->selectRaw($this->getOptions(1))->where(function ($query) {
-                    $query->where("acctcode", self::ACCTCODE_ALLOWANCE_LIABILITY)->orWhere("acctcode", self::ACCTCODE_CONTRA_LIABILITY);
+                $total_query = $total_query->selectRaw($this->getOptions(2))->where(function ($query) {
+                    $query->whereRaw("SUBSTRING(acctcode, 1, 8) = '200 1000'")
+                        ->orWhereRaw("SUBSTRING(acctcode, 1, 7) = '200 900'")
+                        ->orWhereRaw("SUBSTRING(acctcode, 1, 7) = '100 900'");
                 })->first();
                 $total_query1 = $total_query1->selectRaw($this->getOptions(1))->where(function ($query) {
-                    $query->where("acctcode", self::ACCTCODE_ALLOWANCE_LIABILITY)->orWhere("acctcode", self::ACCTCODE_CONTRA_LIABILITY);
+                    $query->whereRaw("SUBSTRING(acctcode, 1, 8) = '200 1000'")
+                        ->orWhereRaw("SUBSTRING(acctcode, 1, 7) = '200 900'");
                 })->first();
 
                 if ($currentyear <= self::LEGACY_ALLOWANCE_YEAR) {
-                    $add_query = tFin_Gl::where("brcode", $brcode)->whereDate("cutoffdate", $comparativedate)->where("acctcode", self::ACCTCODE_ALLOWANCE_LIABILITY);
+                    $add_query1 = tFin_Gl::where("brcode", $brcode)->whereDate("cutoffdate", $comparativedate)
+                        ->whereRaw("SUBSTRING(acctcode, 1, 7) = '100 900'")
+                        ->selectRaw($this->getOptions(3))->where("debit", ">", 0)->first();
 
-                    $add_query1 = $add_query->first();
-                    $add_query2 = $add_query->where("debit", "<", 0)->first();
+                    $add_query2 = tFin_Gl::where("brcode", $brcode)->whereDate("cutoffdate", $comparativedate)
+                        ->whereRaw("SUBSTRING(acctcode, 1, 7) = '100 900'")
+                        ->selectRaw($this->getOptions(3))->first();
 
                     $mtotal1 += $this->balanceOf($add_query1);
-                    $mtotal1 += $this->balanceOf($add_query2);
+                    $xmtotal1 = $this->balanceOf($add_query2);
+                    $mtotal1 += floatval(str_replace('-', '', strval($xmtotal1)));
                 }
             } else {
-                $total_query = $total_query->selectRaw($this->getOptions(0))->where("acctcode", $acctcode)->first();
-                $total_query1 = $total_query1->selectRaw($this->getOptions(0))->where("acctcode", $acctcode)->first();
+                $total_query = $total_query->selectRaw($this->getOptions(0))
+                    ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
+                    ->first();
+                $total_query1 = $total_query1->selectRaw($this->getOptions(0))
+                    ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
+                    ->first();
             }
 
             $mtotal += $this->balanceOf($total_query);
@@ -224,12 +254,18 @@ class FinancialPositionCtrl extends Controller
                 $jv_total = tJvDvBody::selectRaw("sum(debit-credit) as total_bal")->leftJoin("tJvDvHead", function ($query) {
                     $query->on("tJvDvBody.brcode", "=", "tJvDvHead.brcode")
                         ->on("tJvDvBody.jvnumber", "=", "tJvDvHead.jvnumber");
-                })->where("tJvDvBody.brcode", $brcode)->where("cancelled", 0)->where("temporaryjv", 0)->whereIn("tJvDvBody.jvnumber", [$jvnumcurrent])->first();
+                })->where("tJvDvBody.brcode", $brcode)
+                    ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
+                    ->where("cancelled", 0)->where("temporaryjv", 0)
+                    ->whereIn("tJvDvBody.jvnumber", [$jvnumcurrent])->first();
 
                 $jv_total1 = tJvDvBody::selectRaw("sum(debit-credit) as total_bal")->leftJoin("tJvDvHead", function ($query) {
                     $query->on("tJvDvBody.brcode", "=", "tJvDvHead.brcode")
                         ->on("tJvDvBody.jvnumber", "=", "tJvDvHead.jvnumber");
-                })->where("tJvDvBody.brcode", $brcode)->where("cancelled", 0)->where("temporaryjv", 0)->whereIn("tJvDvBody.jvnumber", [$jvnumprevious])->first();
+                })->where("tJvDvBody.brcode", $brcode)
+                    ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
+                    ->where("cancelled", 0)->where("temporaryjv", 0)
+                    ->whereIn("tJvDvBody.jvnumber", [$jvnumprevious])->first();
 
                 $mtotal -= $this->balanceOf($jv_total);
                 $mtotal1 -= $this->balanceOf($jv_total1);
@@ -289,8 +325,10 @@ class FinancialPositionCtrl extends Controller
                     $total_query2 = tFin_Gl::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $nextcutoff)->where("acctcode", self::ACCTCODE_LOT_INVENTORY_ADJUSTMENT)->first();
                     $total_query3 = tFin_Gl::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $comparativedate)->where("acctcode", self::ACCTCODE_LOT_INVENTORY_ADJUSTMENT)->first();
 
-                    $mtotal -= $this->balanceOf($total_query2);
-                    $mtotal1 -= $this->balanceOf($total_query3);
+                    $lotinventories = $this->balanceOf($total_query2);
+                    $lotinventories1 = $this->balanceOf($total_query3);
+                    $mtotal -= $lotinventories;
+                    $mtotal1 -= $lotinventories1;
                 }
             } else if ($rcode == self::RCODE_CONTRACT_RECEIVABLE) {
                 $total_query = $total_query->first();
@@ -390,15 +428,21 @@ class FinancialPositionCtrl extends Controller
 
         $covered_period = strtoupper(date('F Y', strtotime($cutoffdate)) . ' - ' . date('F Y', strtotime($endcutoff)));
 
+        $comparativeenddate = Carbon::parse($comparative)->addMonth()->subDay();
+
         $header =  [
-            "branch_location" => $branch->BusName,
-            "title" => "STATEMENT OF FINANCIAL POSITION",
+            "branch_location" => $branch->BrLoc,
+            "title" => "ASSET",
             "cutoffdate" => $cutoffdate,
             "endcutoff" => $endcutoff,
             "previousyear" => $previousyear,
             "draft" => '',
             'print_name' => 'FINANCIAL POSITION',
             'covered_period' => $covered_period,
+            'as_of_date' => date('F j, Y', strtotime($endcutoff)),
+            'comparative_as_of' => $comparativeenddate->format('F j, Y'),
+            'start_period' => strtoupper(date('F Y', strtotime($endcutoff))),
+            'end_period' => strtoupper($comparativeenddate->format('F Y')),
         ];
 
         return Pdf::loadView('Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.AssetFinancialPosition', ["disarray1" => $disarray1, "disarray2" => $disarray2, "header" => $header])->setPaper('letter', 'landscape')->stream("bsasset.pdf");
