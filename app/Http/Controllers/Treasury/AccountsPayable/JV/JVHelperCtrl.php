@@ -73,14 +73,10 @@ class JVHelperCtrl extends Controller
             $cancelDv = trim($jv->canceldv ?? '');
 
             if (!empty($checkNo)) {
-                $query = DVCheckData::where('brcode', $brcode)
-                    ->where('checknumber', $checkNo);
-
-                if (!empty($bank)) {
-                    $query->where('bank', $bank);
-                }
-
-                $query->update([
+                DVCheckData::where('brcode', $brcode)
+                    ->where('bank', $bank)
+                    ->where('checknumber', $checkNo)
+                    ->update([
                     'prevchkstat' => DB::raw('checkstatus'),
                     'checkstatus' => 4,
                     'cancelledfrom' => 'jv',
