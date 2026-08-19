@@ -16,46 +16,66 @@ class ReverseJvService
     private const SHARING_SERIES = ['04', '05'];
 
     private const SHARING_ACCOUNTS = [
-        '901' => ['code' => '901 100', 'name' => 'CREMATORY BRANCH 901'],
-        '902' => ['code' => '902 100', 'name' => 'CREMATORY BRANCH 902'],
-        '903' => ['code' => '903 100', 'name' => 'CREMATORY BRANCH 903'],
-        '904' => ['code' => '904 100', 'name' => 'CREMATORY BRANCH 904'],
-        '905' => ['code' => '905 100', 'name' => 'CREMATORY BRANCH 905'],
-        '906' => ['code' => '906 100', 'name' => 'CREMATORY BRANCH 906'],
-        '907' => ['code' => '907 100', 'name' => 'CREMATORY BRANCH 907'],
+        '901' => ['code' => '901 100', 'name' => 'FINANCE DEPARTMENT'],
+        '902' => ['code' => '902 100', 'name' => 'MARKETING DEPARTMENT'],
+        '903' => ['code' => '903 100', 'name' => 'ADMINISTRATION DEPARTMENT'],
+        '904' => ['code' => '904 100', 'name' => 'HUMAN RESOURCE/PERSONNEL DEPARTMENT'],
+        '905' => ['code' => '905 100', 'name' => 'MANAGEMENT INFORMATION SYSTEM DEPARTMENT'],
+        '906' => ['code' => '906 100', 'name' => 'OFFICE OF THE PRESIDENT'],
+        '1000' => ['code' => '1000 000', 'name' => 'EXECUTIVE EXPENSES'],
+        '1100' => ['code' => '1100 000', 'name' => 'CENTRAL DEPARTMENT EXPENSES'],
+        '700 540' => ['code' => '700 540', 'name' => 'MANAGEMENT FEE'],
+        '400 400-31' => ['code' => '400 400-31', 'name' => 'MISCELLANEOUS INCOME - MANAGEMENT FEE'],
     ];
 
-    public function extract(string $targetBranchCode, string $sourceBranchCode, ?string $targetJvNumber, string $jvNumbersText): array
+    public function extract(array $payload): array
     {
-        $jvNumbers = $this->parseJvNumbers($jvNumbersText);
+        $mybrcode = trim((string) $payload['mybrcode']);
+        $brcode = trim((string) $payload['brcode']);
+        $myjvnum = trim((string) ($payload['myjvnum'] ?? '')) ?: null;
+        $jvnos = trim((string) $payload['jvnos']);
+
+        $jvNumbers = $this->parseJvNumbers($jvnos);
 
         if ($jvNumbers->isEmpty()) {
-            return $this->errorResponse('Please provide at least one JV number.', $targetBranchCode, false, false);
+            return $this->errorResponse('Please provide at least one JV number.', $brcode, false, false);
         }
 
-        $validation = $this->validateJvEntries($sourceBranchCode, $jvNumbers);
+        $validation = $this->validateJvEntries($brcode, $jvNumbers);
 
         if (! $validation['valid']) {
-            return $this->errorResponse($validation['message'], $targetBranchCode, false, false, $validation['errors']);
+            return $this->errorResponse($validation['message'], $brcode, false, false, $validation['errors']);
         }
 
-        $sharingMode = $this->detectSharing($jvNumbers);
-        $detailsMode = $this->hasDetailEntries($sourceBranchCode, $jvNumbers);
-        $groupedEntries = $this->getGroupedEntries($sourceBranchCode, $jvNumbers, $detailsMode);
-        $reversedEntries = $this->reverseEntries($groupedEntries, $sharingMode);
+        $sharingMode = $this->detectSharing($brcode, $jvNumbers);
+        $grouped = $this->getGroupedEntries($brcode, $jvNumbers);
+        $detailsMode = $grouped['details_mode'];
+        $details = $this->reverseEntries($grouped['entries'], $sharingMode);
+        $entries = $sharingMode
+            ? $this->buildSharingFaceEntries($details)
+            : $details;
 
-        if ($reversedEntries->isEmpty()) {
-            return $this->errorResponse('No reversible JV entries found.', $targetBranchCode, $detailsMode, $sharingMode);
+        if ($entries->isEmpty()) {
+            return $this->errorResponse('No reversible JV entries found.', $brcode, $detailsMode, $sharingMode);
+        }
+
+        if ($myjvnum) {
+            $this->saveReverseDetails(
+                $mybrcode,
+                $myjvnum,
+                $detailsMode ? $details : collect(),
+            );
         }
 
         return $this->formatResponse(
-            $targetBranchCode,
-            $sourceBranchCode,
-            $targetJvNumber,
+            $mybrcode,
+            $brcode,
+            $myjvnum,
             $jvNumbers,
             $detailsMode,
             $sharingMode,
-            $reversedEntries,
+            $entries,
+            $detailsMode ? $details : collect(),
         );
     }
 
@@ -68,9 +88,9 @@ class ReverseJvService
             ->values();
     }
 
-    public function detectSharing(Collection $jvNumbers): bool
+    public function detectSharing(string $brcode, Collection $jvNumbers): bool
     {
-        return $jvNumbers->contains(function (string $jvno) {
+        $isSharingSeries = $jvNumbers->contains(function (string $jvno) {
             $segments = explode('-', $jvno);
             $series = collect($segments)->last();
 
@@ -78,6 +98,16 @@ class ReverseJvService
                 || str_contains($jvno, '-04')
                 || str_contains($jvno, '-05');
         });
+
+        if ($isSharingSeries) {
+            return true;
+        }
+
+        return JvDvHead::query()
+            ->where('brcode', $brcode)
+            ->whereIn('jvnumber', $jvNumbers)
+            ->where('transtype', 'reversalsharing')
+            ->exists();
     }
 
     public function getBranchLocation(string $brcode): string
@@ -94,49 +124,75 @@ class ReverseJvService
             ->pluck('jvnumber')
             ->map(fn ($jvno) => trim((string) $jvno));
 
-        $missing = $jvNumbers->diff($existing)->values();
-
-        if ($missing->isNotEmpty()) {
+        if ($existing->isEmpty()) {
             return [
                 'valid' => false,
-                'message' => 'Some JV numbers were not found.',
-                'errors' => ['jvnos' => $missing->all()],
+                'message' => 'No Record Found',
+                'errors' => ['jvnos' => $jvNumbers->all()],
             ];
         }
 
         return ['valid' => true, 'message' => '', 'errors' => []];
     }
 
-    public function hasDetailEntries(string $brcode, Collection $jvNumbers): bool
+    private function getGroupedEntries(string $brcode, Collection $jvNumbers): array
     {
-        return JvDvBodyDetail::query()
-            ->where('brcode', $brcode)
-            ->whereIn('jvnumber', $jvNumbers)
-            ->where('cancelled', 0)
-            ->exists();
+        $entries = collect();
+        $detailsMode = false;
+
+        foreach ($jvNumbers as $jvNumber) {
+            $detailRows = JvDvBodyDetail::query()
+                ->select('acctcode', 'acctname', 'debit', 'credit')
+                ->where('brcode', $brcode)
+                ->where('jvnumber', $jvNumber)
+                ->where('cancelled', 0)
+                ->get();
+
+            if ($detailRows->isNotEmpty()) {
+                $detailsMode = true;
+                $entries = $entries->merge($detailRows);
+                continue;
+            }
+
+            $bodyRows = JvDvBody::query()
+                ->select('acctcode', 'acctname', 'debit', 'credit')
+                ->where('brcode', $brcode)
+                ->where('jvnumber', $jvNumber)
+                ->where('cancelled', 0)
+                ->get();
+
+            $entries = $entries->merge($bodyRows);
+        }
+
+        return [
+            'details_mode' => $detailsMode,
+            'entries' => $this->groupEntriesByAccountCode($entries),
+        ];
     }
 
-    public function getGroupedEntries(string $brcode, Collection $jvNumbers, bool $detailsMode): Collection
+    public function groupEntriesByAccountCode(Collection $entries): Collection
     {
-        $model = $detailsMode ? JvDvBodyDetail::query() : JvDvBody::query();
+        return $entries
+            ->reduce(function (Collection $carry, $row) {
+                $acctcode = trim((string) $row->acctcode);
 
-        // This single grouped query keeps the same accounting values while
-        // avoiding query-in-loop work.
-        return $model
-            ->select('acctcode', 'acctname')
-            ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
-            ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
-            ->where('brcode', $brcode)
-            ->whereIn('jvnumber', $jvNumbers)
-            ->where('cancelled', 0)
-            ->groupBy('acctcode', 'acctname')
-            ->get()
-            ->map(fn ($row) => [
-                'acctcode' => trim((string) $row->acctcode),
-                'acctname' => trim((string) $row->acctname),
-                'debit' => round((float) $row->debit, 2),
-                'credit' => round((float) $row->credit, 2),
-            ])
+                if ($acctcode === '') {
+                    return $carry;
+                }
+
+                $existing = $carry->get($acctcode, [
+                    'acctcode' => $acctcode,
+                    'acctname' => trim((string) $row->acctname),
+                    'debit' => 0,
+                    'credit' => 0,
+                ]);
+
+                $existing['debit'] = round((float) $existing['debit'] + (float) $row->debit, 2);
+                $existing['credit'] = round((float) $existing['credit'] + (float) $row->credit, 2);
+
+                return $carry->put($acctcode, $existing);
+            }, collect())
+            ->values()
             ->filter(fn (array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
             ->values();
     }
@@ -161,6 +217,59 @@ class ReverseJvService
             ->values();
     }
 
+    public function buildSharingFaceEntries(Collection $entries): Collection
+    {
+        $totals = [];
+
+        foreach ($entries as $entry) {
+            $sharingAccount = $this->sharingAccountFor($entry['acctcode']);
+
+            if (! $sharingAccount) {
+                continue;
+            }
+
+            $code = $sharingAccount['code'];
+
+            if (! isset($totals[$code])) {
+                $totals[$code] = [
+                    'acctcode' => $code,
+                    'acctname' => $sharingAccount['name'],
+                    'debit' => 0,
+                    'credit' => 0,
+                    'sharing' => true,
+                    'sharing_account' => $sharingAccount,
+                ];
+            }
+
+            $totals[$code]['debit'] += (float) $entry['debit'];
+            $totals[$code]['credit'] += (float) $entry['credit'];
+        }
+
+        return collect($totals)
+            ->flatMap(function (array $entry) {
+                $rows = [];
+                $debit = round((float) $entry['debit'], 2);
+                $credit = round((float) $entry['credit'], 2);
+
+                if ($debit > 0) {
+                    $rows[] = array_merge($entry, [
+                        'debit' => $debit,
+                        'credit' => 0,
+                    ]);
+                }
+
+                if ($credit > 0) {
+                    $rows[] = array_merge($entry, [
+                        'debit' => 0,
+                        'credit' => $credit,
+                    ]);
+                }
+
+                return $rows;
+            })
+            ->values();
+    }
+
     public function buildDetailEntries(string $targetBrcode, string $targetJvNumber, Collection $entries): array
     {
         return $entries
@@ -169,9 +278,14 @@ class ReverseJvService
                 'jvnumber' => $targetJvNumber,
                 'acctcode' => $entry['acctcode'],
                 'acctname' => $entry['acctname'],
+                'taxpayer' => '',
+                'tin' => '',
+                'gross' => 0,
                 'debit' => $entry['debit'],
                 'credit' => $entry['credit'],
-                'remarks' => 'Reverse JV',
+                'details' => '',
+                'remarks' => '',
+                'atc_code' => '',
             ])
             ->all();
     }
@@ -201,24 +315,30 @@ class ReverseJvService
     }
 
     public function formatResponse(
-        string $targetBranchCode,
-        string $sourceBranchCode,
-        ?string $targetJvNumber,
+        string $mybrcode,
+        string $brcode,
+        ?string $myjvnum,
         Collection $jvNumbers,
         bool $detailsMode,
         bool $sharingMode,
-        Collection $entries
+        Collection $entries,
+        Collection $detailEntries
     ): array {
         $totals = $this->computeTotals($entries);
+        $rows = $entries->map(fn (array $entry, int $index) => $this->responseRow($entry, $index, $detailsMode))->all();
+        $details = $detailEntries->map(fn (array $entry, int $index) => $this->responseRow($entry, $index, true))->all();
+        $particulars = 'To reverse entry made in JV#'.$jvNumbers->implode(',').' ('.$this->getBranchLocation($brcode).')';
 
         return [
             'success' => true,
             'message' => 'JV reversal extracted successfully.',
             'meta' => [
-                'branch_location' => $this->getBranchLocation($targetBranchCode),
-                'source_brcode' => $sourceBranchCode,
-                'target_brcode' => $targetBranchCode,
-                'target_jvnumber' => $targetJvNumber,
+                'branch_code' => $brcode,
+                'branch_location' => $this->getBranchLocation($brcode),
+                'source_brcode' => $brcode,
+                'target_brcode' => $mybrcode,
+                'jvno' => $myjvnum,
+                'target_jvnumber' => $myjvnum,
                 'jv_numbers' => $jvNumbers->all(),
                 'details_mode' => $detailsMode,
                 'sharing_mode' => $sharingMode,
@@ -226,7 +346,11 @@ class ReverseJvService
                 'generated_at' => Carbon::now()->format('Y-m-d H:i:s'),
             ],
             'summary' => $totals,
-            'data' => $entries->map(fn (array $entry, int $index) => $this->responseRow($entry, $index, $detailsMode))->all(),
+            'data' => $rows,
+            'entries' => $rows,
+            'details' => $details,
+            'particulars' => $particulars,
+            'transferTakeup' => $sharingMode ? 'reversalsharing' : '',
             'warnings' => [],
             'errors' => [],
         ];
@@ -257,6 +381,18 @@ class ReverseJvService
 
     private function sharingAccountFor(string $acctcode): ?array
     {
+        $acctcode = trim($acctcode);
+
+        if (isset(self::SHARING_ACCOUNTS[$acctcode])) {
+            return self::SHARING_ACCOUNTS[$acctcode];
+        }
+
+        $prefix = substr($acctcode, 0, 4);
+
+        if (isset(self::SHARING_ACCOUNTS[$prefix])) {
+            return self::SHARING_ACCOUNTS[$prefix];
+        }
+
         $prefix = substr($acctcode, 0, 3);
 
         return self::SHARING_ACCOUNTS[$prefix] ?? null;

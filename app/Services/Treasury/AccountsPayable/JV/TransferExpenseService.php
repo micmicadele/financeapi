@@ -199,15 +199,16 @@ class TransferExpenseService
 
     private function hoSharingRows(string $startDate, array $prefixes, array $excludedAccounts): Collection
     {
-        return JvDvsharing::query()
+        $query = JvDvsharing::query()
             ->selectRaw("'SHARING' as source")
             ->select('acctcode', 'acctname')
             ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
             ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
             ->where('brcode', self::HO_BRANCH)
             ->whereRaw('LEFT(jvno, 7) = ?', [$this->periodJvPrefix($startDate)])
-            ->where('source', '<>', self::HO_BRANCH)
-            ->where('cancelled', 0)
+            ->where('source', '<>', self::HO_BRANCH);
+
+        return JvDvsharing::applyCancelledFilter($query)
             ->whereNotIn('acctcode', $excludedAccounts)
             ->where($this->accountPrefixPredicate('acctcode', $prefixes, true))
             ->groupBy('acctcode', 'acctname')
