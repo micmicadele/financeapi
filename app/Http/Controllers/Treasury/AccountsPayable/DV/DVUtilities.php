@@ -689,9 +689,9 @@ class DVUtilities extends Controller
             ->whereIn('rrfnum', $references)
             ->first();
 
-        if (empty($exists)) {
-            return response()->json(['message' => 'No data found, please try again.'], 404);
-        }
+        // if (empty($exists)) {
+        //     return response()->json(['message' => 'No data found, please try again.'], 404);
+        // }
 
         $previouslyExtrcted = [];
 

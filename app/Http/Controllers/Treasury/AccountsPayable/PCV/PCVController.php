@@ -531,7 +531,25 @@ class PCVController extends Controller
         $pcvnums = is_array($request->pcvnumbers) ? $request->pcvnumbers :
             explode(',', $request->pcvnumbers);
 
-        $signatories = $this->pcvHelper->getRRFSignatories($request->brcode, $request->EmpId);
+        $reqSig = $request->input('signatories');
+
+        if (!empty($reqSig)) {
+            $resolved = $this->pcvHelper->resolveRrfSignatories($reqSig);
+            $preparedName = $resolved['preparedBy']['name'];
+            $checkedName  = $resolved['checkedBy']['name'];
+            $notedName    = $resolved['notedBy']['name'];
+
+            if ($preparedName === '' || $checkedName === '' || $notedName === '') {
+                return response()->json([
+                    'message' => 'Prepared by, Checked by and Noted by are all required.'
+                ], 422);
+            }
+        } else {
+            $signatories = $this->pcvHelper->getRRFSignatories($request->brcode, $request->EmpId);
+            $preparedName = $signatories['preparedBy']['name'];
+            $checkedName  = $signatories['checkedBy']['name'];
+            $notedName    = $signatories['notedBy']['name'];
+        }
 
         DB::connection('tfinance')->beginTransaction();
 
@@ -556,9 +574,9 @@ class PCVController extends Controller
             PCVRRF::create([
                 'brcode'     => $request->brcode,
                 'rrfnumber'  => $rrfnumber,
-                'preparedby' => $signatories['preparedBy']['name'],
-                'checkedby'  => $signatories['checkedBy']['name'],
-                'notedby'    => $signatories['notedBy']['name'],
+                'preparedby' => $preparedName,
+                'checkedby'  => $checkedName,
+                'notedby'    => $notedName,
             ]);
 
             DB::connection('tfinance')->commit();
@@ -595,7 +613,10 @@ class PCVController extends Controller
             $pcvnums = is_array($pcvnumbers) ? $pcvnumbers : explode(',', $pcvnumbers);
             $pcvfile = "rrfno_{$temp_rrfnumber}_{$brcode}.pdf";
 
-            $signatories = $this->pcvHelper->getRRFSignatories($brcode, $empid);
+            $reqSig = $request->input('signatories');
+            $signatories = !empty($reqSig)
+                ? $this->pcvHelper->resolveRrfSignatories($reqSig)
+                : $this->pcvHelper->getRRFSignatories($brcode, $empid);
             $branch_details = $this->pcvHelper->getBranchDetails(trim($brcode));
             $mydb = $branch_details ? strtoupper(trim($branch_details->mydb)) : "";
             $company = $branch_details->Company ?? "";
@@ -1548,6 +1569,7 @@ class PCVController extends Controller
                 'credit' => $ccredit,
             ]);
 
+            $type = '';
             if ($company != 'CREMATORY') {
                 if ($mybrcode == "001") $type = 'DV No. ' . $newrfv;
                 else  $type = 'RFV No. ' . $newrfv;

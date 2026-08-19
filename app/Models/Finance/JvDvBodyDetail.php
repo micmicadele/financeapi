@@ -31,6 +31,8 @@ class JvDvBodyDetail extends Model
         'remarks',
         'uid',
         'atc_code',
+        'cancelled',
+        'canceldate',
     ];
 
     public function headForBranch()

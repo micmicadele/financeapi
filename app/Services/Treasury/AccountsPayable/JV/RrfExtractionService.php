@@ -7,6 +7,7 @@ use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\JvBody;
+use App\Models\Treasury\JvHead;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class RrfExtractionService
             ->select('rfvnum', 'brcode', 'rrfnum', 'jvnum')
             ->where('brcode', $brcode)
             ->where('rrfnum', $rrfno)
+            ->where('cancelled', 0)
             ->get();
 
         if ($rfvHeads->isEmpty()) {
@@ -140,14 +142,23 @@ class RrfExtractionService
 
         // Some RRF records come from JV entries,
         // so group them first per account.
+        $bodyTable = (new JvBody())->getTable();
+        $headTable = (new JvHead())->getTable();
+
         return JvBody::query()
-            ->select('acctcode', 'acctname')
-            ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
-            ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
-            ->where('brcode', $brcode)
-            ->whereIn('jvnum', $jvNumbers)
-            ->where('acctcode', '<>', '02111')
-            ->groupBy('acctcode', 'acctname')
+            ->leftJoin($headTable, function ($join) use ($bodyTable, $headTable) {
+                $join->on("{$headTable}.brcode", '=', "{$bodyTable}.brcode")
+                    ->on("{$headTable}.jvnum", '=', "{$bodyTable}.jvnum");
+            })
+            ->selectRaw("{$bodyTable}.acctcode")
+            ->selectRaw("{$bodyTable}.acctname")
+            ->selectRaw("SUM(COALESCE({$bodyTable}.debit, 0)) as debit")
+            ->selectRaw("SUM(COALESCE({$bodyTable}.credit, 0)) as credit")
+            ->where("{$headTable}.cancelled", 0)
+            ->where("{$bodyTable}.brcode", $brcode)
+            ->whereIn("{$bodyTable}.jvnum", $jvNumbers)
+            ->where("{$bodyTable}.acctcode", '<>', '02111')
+            ->groupBy("{$bodyTable}.acctcode", "{$bodyTable}.acctname")
             ->get()
             ->map(fn ($row) => [
                 'acctcode' => trim((string) $row->acctcode),

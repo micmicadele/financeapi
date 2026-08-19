@@ -9,40 +9,25 @@ use App\Http\Controllers\Treasury\AccountsReceivable\Utils\CREMORCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\Utils\EGORCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\Utils\PAWORCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\Utils\VENTURESORCtrl;
+use App\Models\Libraries\PIS\LBBranch;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class COAListCtrl extends Controller
 {
-    //
-    protected $libraries;
-    protected $egOR;
-    protected $pawOR;
-    protected $cremOR;
-    protected $chapelsOR;
-    protected $venturesOR;
-
-    public function __construct()
-    {
-        $this->libraries = new LibrariesCtrl();
-        $this->egOR = new EGORCtrl();
-        $this->pawOR = new PAWORCtrl();
-        $this->cremOR = new CREMORCtrl();
-        $this->chapelsOR = new CHAPELSORCtrl();
-        $this->venturesOR = new VENTURESORCtrl();
-    }
-
     public function getBranchAccounts(Request $request)
     {
         $validation = Validator::make(
             $request->all(),
             [
-                'brcode' => 'required',
-                'empid' => 'required',
+                'mydb' => 'required',
+                'UserID' => 'required',
             ],
             [
-                'brcode.required' => 'Branch Code is required.',
-                'empid.required' => 'You are not authenticated, please re-login.',
+                'mydb.required' => 'Please select a company.',
+                'UserID.required' => 'You are not authenticated, please re-login.',
             ]
         );
 
@@ -50,22 +35,82 @@ class COAListCtrl extends Controller
             return response()->json(['message' => $validation->errors()->first()], 422);
         }
 
-        //check company
-        $branchDetails = $this->libraries->getBranchDetails($request->brcode);
+        $data = DB::connection('tfinance')
+            ->table($request->mydb . '.dbo.lbCoA')
+            ->select('acctname', 'acctcode')
+            ->where('status', 1)
+            ->orderBy('acctcode')
+            ->orderBy('acctname')
+            ->get();
 
-        switch ($branchDetails->Company) {
-            case 'EGMPC':
-                return $this->egOR->getBranchAccounts($request);
-            case 'GARDEN PAWS':
-                return $this->pawOR->getBranchAccounts($request);
-            case 'CREMATORY':
-                return $this->cremOR->getBranchAccounts($request);
-            case 'MORTUARY':
-                return $this->chapelsOR->getBranchAccounts($request);
-            case 'VENTURES':
-                return $this->venturesOR->getBranchAccounts($request);
-            default:
-                return response()->json(['message' => 'Company not recognized. Please try again and if issue persists contact MIS.'], 400);
+        return response()->json($data);
+    }
+
+    public function saveNewAccount(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'mydb' => 'required',
+                'acctname' => 'required',
+                'acctcode' => 'required',
+                'UserID' => 'required',
+            ],
+            [
+                'mydb.required' => 'Please select a company.',
+                'acctname.required' => 'Please indicate account name.',
+                'acctcode.required' => 'Please indicate account code.',
+                'UserID.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 422);
         }
+
+        $is_duplicate = $this->checkIfDuplicate($request);
+
+        if ($is_duplicate) {
+            return response()->json(['message' => 'Duplicate entry found, please double check and try again!'], 422);
+        }
+
+        try {
+            $data = DB::connection('tfinance')
+                ->table($request['mydb'] . '.dbo.lbCoA')
+                ->select('acctname', 'acctcode')
+                ->where('acctcode', $request['acctcode'])
+                ->first();
+
+            if (empty($data)) {
+                DB::connection('tfinance')
+                    ->table($request['mydb'] . '.dbo.lbCoA')
+                    ->insert([
+                        'acctname' => $request['acctname'],
+                        'acctcode' => $request['acctcode'],
+                    ]);
+            }
+
+            return response()->json(['message' => 'New account has been saved.']);
+        } catch (QueryException $e) {
+            return response()->json(['message' => $e->getMessage()], 500);
+        }
+    }
+
+
+    private function checkIfDuplicate($request)
+    {
+        $status = false;
+
+        $data = DB::connection('tfinance')
+            ->table($request['mydb'] . '.dbo.lbCoA')
+            ->select('acctname', 'acctcode')
+            ->where('acctcode', '=', $request['acctcode'])
+            ->first();
+
+        if (!empty($data)) {
+            $status = true;
+        }
+
+        return $status;
     }
 }

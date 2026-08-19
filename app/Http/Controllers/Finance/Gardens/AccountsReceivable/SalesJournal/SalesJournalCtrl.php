@@ -44,11 +44,13 @@ class SalesJournalCtrl extends Controller
 {
     public function print(Request $request)
     {
+
         set_time_limit(0);
         $date_from = $request->date_from;
         $date_to = $request->date_to;
         $branch_code = $request->branch_code;
         $userid = $request->userid;
+        $format = $request->input('format');
         // Choose the controller class based on type
         $ctrl = match ($request->type) {
             'sjprint' => new SJPrintingCtrl(),
@@ -68,7 +70,7 @@ class SalesJournalCtrl extends Controller
         }
 
 
-        return $ctrl->SJPrint($date_from, $date_to, $branch_code, $userid);
+        return $ctrl->SJPrint($date_from, $date_to, $branch_code, $userid, $format);
     }
     //--gathering of data
     public function getAllData(Request $request)
@@ -844,7 +846,7 @@ class SalesJournalCtrl extends Controller
             return $with_data;
         }
 
-        $signatories = (object) 
+        $signatories = (object)
             [
                 'sign1' => '',
                 'sign2' => '',

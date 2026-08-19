@@ -7,7 +7,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJour
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
-use App\Services\Finance\CRJCacheService;
+use App\Services\Finance\AccountsReceivable\CRJ\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +33,7 @@ class CRJPrinting2Ctrl extends Controller
             'brcode'       => 'required|string',
             'start_period' => 'required|date',
             'end_period'   => 'required|date',
+            'force'        => 'nullable|boolean',
         ]);
 
         $companyCode = trim($validated['company_code']);
@@ -42,6 +43,9 @@ class CRJPrinting2Ctrl extends Controller
         $jvno        = date('Y-m', strtotime($date1));
         $repyear     = (int) date('Y', strtotime($date2));
         $period      = date('Y-m', strtotime($date1));
+        // force=true (RECALCULATE) bypasses the cache read so the report is recomputed from the
+        // freshly-extracted tables and the cache entry is overwritten below.
+        $force       = $request->boolean('force');
 
         $totals = [
             'gprlot'   => 0.0,
@@ -53,20 +57,20 @@ class CRJPrinting2Ctrl extends Controller
         ];
 
         if (!$this->hasNonExpansionRecords($brcode, $date1, $date2)) {
-            return response()->json(['message' => 'Cash Receipt Journal is not found.'], 404);
+            return response()->json(['message' => 'Cash Receipts Journal is not found.'], 404);
         }
 
         // Layer 3 — serve cached PDF directly (no DB calls)
-        $cachedPdfPath = $this->cache->getPdfPath($brcode, $companyCode, 'crjprint2', $date1, $date2);
+        $cachedPdfPath = $force ? null : $this->cache->getPdfPath($brcode, $companyCode, 'crjprint2', $date1, $date2);
         if ($cachedPdfPath !== null) {
             return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
         }
 
         // Layer 2 — serve pre-computed view data (skips all DB queries, re-renders PDF)
-        $cachedView = $this->cache->getViewData($brcode, $companyCode, 'crjprint2', $date1, $date2);
+        $cachedView = $force ? null : $this->cache->getViewData($brcode, $companyCode, 'crjprint2', $date1, $date2);
         if ($cachedView !== null) {
             $pdf = Pdf::loadView(
-                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
+                'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print2',
                 $cachedView
             )->setPaper('folio', 'landscape');
             return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
@@ -101,6 +105,7 @@ class CRJPrinting2Ctrl extends Controller
                 ->where('brcode', $brcode)
                 ->where('areaid', $areaid)
                 ->orderBy('orsource')
+                ->orderBy('ordate')
                 ->orderBy('ornumber')
                 ->get();
 
@@ -124,13 +129,13 @@ class CRJPrinting2Ctrl extends Controller
                 $orSourceResult = $this->helpers->buildOrSourceData($crjEntries, $source);
                 $bookEntries    = $this->helpers->buildBookEntries($crjEntries, $source, $coaMap);
 
-                $gpc = [];
+                $gpc          = [];
+                $discountData = [];
 
                 if ($companyCode !== 'xxx') {
-                    $lotData      = [];
-                    $planData     = [];
-                    $plusData     = [];
-                    $discountData = [];
+                    $lotData  = [];
+                    $planData = [];
+                    $plusData = [];
 
                     $this->helpers->grossProfitComputationLot(
                         $brcode,
@@ -143,6 +148,10 @@ class CRJPrinting2Ctrl extends Controller
                         $totals['gprlot'],
                         $totals['output']
                     );
+                    foreach ($lotData['sections'] ?? [] as &$sec) {
+                        $sec['label'] = $source . ' - ' . $sec['label'];
+                    }
+                    unset($sec);
                     $this->helpers->grossProfitComputationPlan(
                         $brcode,
                         $repyear,
@@ -165,35 +174,59 @@ class CRJPrinting2Ctrl extends Controller
                         $date1,
                         $date2,
                         $plusData,
-                        $planData
-                    );
-                    $this->helpers->getDiscount(
-                        $brcode,
-                        $areaid,
-                        $date1,
-                        $date2,
-                        $repyear,
-                        $contyear,
-                        $totals['vat_disc'],
-                        $totals['discount'],
-                        $source,
-                        $discountData
+                        $planData,
+                        $totals['vat_plan']
                     );
 
+                    // Combined PLAN+PLUS grand total — matches legacy crjprint2 lines 1230-1248
+                    $planPlusCombined = null;
+                    if (!empty($planData['rows']) || !empty($plusData['rows'])) {
+                        $planGt = $planData['grand_total'] ?? [];
+                        $plusGt = $plusData['grand_total'] ?? [];
+                        $combined = [];
+                        foreach (['gcol11', 'gcol21', 'gcol31', 'gcol41', 'gcol51', 'gcol61', 'gcol71', 'gcol81', 'gcol91', 'gcol101'] as $k) {
+                            $v1  = (float) str_replace(',', '', $planGt[$k] ?? '0');
+                            $v2  = (float) str_replace(',', '', $plusGt[$k] ?? '0');
+                            $sum = $v1 + $v2;
+                            $combined[$k] = $sum !== 0.0 ? number_format($sum, 2) : '-';
+                        }
+                        $planPlusCombined = $combined;
+                    }
+
                     $gpc = [
-                        'lots' => !empty($lotData['sections'])      ? $lotData      : null,
-                        'plan' => !empty($planData['rows'])          ? $planData     : null,
-                        'plus' => !empty($plusData['rows'])          ? $plusData     : null,
-                        'disc' => !empty($discountData['sections'])  ? $discountData : null,
+                        'lots'               => !empty($lotData['sections']) ? $lotData  : null,
+                        'plan'               => !empty($planData['rows'])    ? $planData : null,
+                        'plus'               => !empty($plusData['rows'])    ? $plusData : null,
+                        'disc'               => null,
+                        'plan_plus_combined' => $planPlusCombined,
                     ];
                 }
 
-                $orsourceData[$source] = [
-                    'source_code' => $source,
-                    'source_name' => $sourceName,
-                    'orsource'    => $orSourceResult,
-                    'accounts'    => $bookEntries,
-                    'gpc'         => $gpc,
+                // Discounts run unconditionally — not gated by companyCode (matches legacy crjprint2)
+                $this->helpers->getDiscount(
+                    $brcode,
+                    $areaid,
+                    $date1,
+                    $date2,
+                    $repyear,
+                    $contyear,
+                    $totals['vat_disc'],
+                    $totals['discount'],
+                    $source,
+                    // Expansion-flag areas at this branch (legacy crjprint2.php)
+                    fn($q) => $q->where('expansion', 1),
+                    $discountData
+                );
+
+                $orsourceData[$areaid . '_' . $source] = [
+                    'source_code'      => $source,
+                    'source_name'      => $sourceName,
+                    'orsource'         => $orSourceResult,
+                    'accounts'         => $bookEntries,
+                    'gpc'              => $gpc,
+                    'area_disc'        => !empty($discountData['sections']) ? $discountData : null,
+                    'area_label'       => 'AREA: ' . trim($areaRecord->areaname) . ' [EXPANSION]',
+                    'show_source_code' => false,
                 ];
             }
         }
@@ -208,8 +241,8 @@ class CRJPrinting2Ctrl extends Controller
 
         $header = [
             'draft'          => '',
-            'title'          => 'CASH RECEIPT JOURNAL',
-            'print_name'     => 'CASH RECEIPT JOURNAL',
+            'title'          => 'CASH RECEIPTS JOURNAL',
+            'print_name'     => 'CASH RECEIPTS JOURNAL',
             'branch_details' => $branchDetails['branch_name'],
             'period_covered' => 'COVERED PERIOD ' . date('F Y', strtotime($date1)),
             'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($date1)),
@@ -218,9 +251,9 @@ class CRJPrinting2Ctrl extends Controller
         ];
 
         $viewData = ['header' => $header, 'body' => $orsourceData, 'jv_info' => $jvInfo, 'breakdown' => []];
-
+        // return response()->json($viewData);
         $pdfBytes = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print2',
             $viewData
         )->setPaper('folio', 'landscape')->output();
 
@@ -239,7 +272,7 @@ class CRJPrinting2Ctrl extends Controller
         return CRJHead::whereNotIn('uid', function ($query) use ($brcode) {
             $query->select('fin_tbl_crjhead_1.uid')
                 ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
-                ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
+                ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
                 ->where(function ($q) use ($brcode) {
                     $q->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -270,7 +303,6 @@ class CRJPrinting2Ctrl extends Controller
         CRJjvEntry::where('brcode', $brcode)
             ->where('date1', $date1)
             ->where('date2', $date2)
-            ->where('bookcode', $brcode)
             ->where('expansion', 1)
             ->delete();
 
@@ -376,7 +408,7 @@ class CRJPrinting2Ctrl extends Controller
             ->get();
 
         if ($areaGpr->isEmpty()) {
-            $areaGpr = DB::connection('tfinance')
+            $areaGpr = DB::connection('tfin')
                 ->table('fin_tbl_areagpr')
                 ->select('areaid', 'areaname', 'bookcode')
                 ->where('brcode', $brcode)

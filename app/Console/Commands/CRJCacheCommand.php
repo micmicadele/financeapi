@@ -10,7 +10,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrin
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing\CRJPrintingExpandCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Libraries\PIS\LBBranch;
-use App\Services\Finance\CRJCacheService;
+use App\Services\Finance\AccountsReceivable\CRJ\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Console\Command;
 use Illuminate\Http\JsonResponse;

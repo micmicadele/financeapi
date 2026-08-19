@@ -73,7 +73,7 @@ class TakeUpExpenseService
 
     private function expenseRows(string $brcode, string $jvno): Collection
     {
-        return JvDvsharing::query()
+        $query = JvDvsharing::query()
             ->selectRaw('? as branchCode', [self::LIPA_BRANCH])
             ->selectRaw('acctcode')
             ->selectRaw('MAX(acctname) as acctname')
@@ -81,7 +81,9 @@ class TakeUpExpenseService
             ->selectRaw('ROUND(SUM(COALESCE(credit, 0)), 2) as credit')
             ->where('jvno', $jvno)
             ->where('brcode', $brcode)
-            ->where('source', self::LIPA_BRANCH)
+            ->where('source', self::LIPA_BRANCH);
+
+        return JvDvsharing::applyCancelledFilter($query)
             ->where($this->expenseAccountPredicate('acctcode'))
             ->groupBy('acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))

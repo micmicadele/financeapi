@@ -198,6 +198,7 @@ class TakeUpSharingService
             ->whereRaw('MONTH(tJvDvHead.bookdate) = ?', [self::BRANCH_COMPLETENESS_PERIOD_MONTH])
             ->whereRaw('YEAR(tJvDvHead.bookdate) = ?', [self::BRANCH_COMPLETENESS_PERIOD_YEAR])
             ->where('tJvDvHead.cancelled', 0)
+            ->where('tJvDvBody.cancelled', 0)
             ->where($this->expenseAccountPredicate('tJvDvBody.acctcode'))
             ->distinct();
 
@@ -219,7 +220,7 @@ class TakeUpSharingService
 
         // Group 901-906, 1000, and 1100 accounts in one query
         // instead of repeating loops.
-        return JvDvsharing::query()
+        $query = JvDvsharing::query()
             ->selectRaw('source as branchCode')
             ->selectRaw('acctcode')
             ->selectRaw('MAX(acctname) as acctname')
@@ -227,7 +228,9 @@ class TakeUpSharingService
             ->selectRaw('ROUND(SUM(COALESCE(credit, 0)), 2) as credit')
             ->whereRaw('LEFT(jvno, 7) = ?', [$myjvno])
             ->where('brcode', $brcode)
-            ->where('source', '<>', self::HO_BRANCH)
+            ->where('source', '<>', self::HO_BRANCH);
+
+        return JvDvsharing::applyCancelledFilter($query)
             ->where($this->sharingAccountPredicate('acctcode'))
             ->groupBy('source', 'acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))
@@ -239,7 +242,7 @@ class TakeUpSharingService
     private function branchSharingRows(string $brcode, string $jvno): Collection
     {
         // Group by account code first so duplicate rows are combined.
-        return JvDvsharing::query()
+        $query = JvDvsharing::query()
             ->selectRaw('? as branchCode', [self::HO_BRANCH])
             ->selectRaw('acctcode')
             ->selectRaw('MAX(acctname) as acctname')
@@ -247,7 +250,9 @@ class TakeUpSharingService
             ->selectRaw('ROUND(SUM(COALESCE(credit, 0)), 2) as credit')
             ->where('jvno', $jvno)
             ->where('brcode', $brcode)
-            ->where('source', self::HO_BRANCH)
+            ->where('source', self::HO_BRANCH);
+
+        return JvDvsharing::applyCancelledFilter($query)
             ->where($this->sharingAccountPredicate('acctcode'))
             ->groupBy('acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))

@@ -23,7 +23,7 @@ class DBConfigCtrl extends Controller
 
             try {
                 // Switch to the fallback connection
-                $model->setConnection('sqlsrv');
+                $model->setConnection('tfinance');
                 DB::connection($model->getConnectionName())->getPdo();
                 return true;
             } catch (\Exception $e) {

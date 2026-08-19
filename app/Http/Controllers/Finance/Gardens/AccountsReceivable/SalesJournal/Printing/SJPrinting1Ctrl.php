@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 class SJPrinting1Ctrl extends Controller
 {
-    public function SJPrint($date_from, $date_to, $brcode, $userid)
+    public function SJPrint($date_from, $date_to, $brcode, $userid, $format)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
@@ -34,12 +34,12 @@ class SJPrinting1Ctrl extends Controller
         $arrtrivplan = [];
         $trivtypes = [];
         $sjentry = [];
-
+        $account_array = [];
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
 
         //report header
-        $header = (array) 
+        $header = (array)
             [
                 'title' => 'SALES JOURNAL - DIFFERENT BOOK CODE',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -74,27 +74,44 @@ class SJPrinting1Ctrl extends Controller
         $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete');
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete');
 
+        if ($final_array) {
+            foreach ($final_array['LOT']['COMPLETE'] as &$branch) {
+                foreach ($branch as &$courtLots) {
+                    usort($courtLots, function ($a, $b) {
+                        $dateCompare = strtotime($a->contract_date) <=> strtotime($b->contract_date);
+
+                        if ($dateCompare !== 0) {
+                            return $dateCompare;
+                        }
+
+                        return strcmp($a->contract_number, $b->contract_number);
+                    });
+                }
+            }
+        }
         //complete list triv
         $this->fetchTrivantageByType($details, $branch_code, 2, $final_array, $arrentry, $arrentry, 'complete');
 
         $this->fetchTrivantageByType($details, $branch_code, 1, $final_array, $arrentry, $arrentry, 'complete');
 
         //-- SJ Entry
-        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $final_array);
+        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrentry, $trivtypes, $sjentry, $account_array);
 
 
         //-- JV Entry
-        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
+        $this->JVEntry($details, $branch_code, 2, $arr_jv, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $account_array);
         //    return $arrentry;
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-
+        if ($format === 'excel') {
+            return $final_array;
+        }
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal1',
-            ['header' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'portrait');
+            ['header' => $header, 'body' => $final_array, 'account' => $account_array]
+        )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_1_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
@@ -316,7 +333,13 @@ class SJPrinting1Ctrl extends Controller
                 $rs_lot = SalesJournalHead::where('brcode', $branch_code)
                     ->whereBetween('contdate', [$details->date1, $details->date2])
                     ->where('epi', 0)
-                    ->whereIn('uid', $sjlot)
+                    ->whereExists(function ($query) use ($area_id, $sale_type) {
+                        $query->select(DB::raw(1))
+                            ->from('fin_tbl_sjlot as lot')
+                            ->whereColumn('lot.headuid', 'fin_tbl_sjhead.uid')
+                            ->where('lot.areaid', $area_id)
+                            ->where('lot.saletype', $sale_type);
+                    })
                     ->orderBy('contno')
                     ->get();
 
@@ -524,7 +547,7 @@ class SJPrinting1Ctrl extends Controller
             $arrentry[] = ["contrec" => $inst_total_contrec, "docfee" => 0, "pcf" => 0, "sales" => $inst_total_sales, "type" => "installment", "payfor" => "plan", "triv" => "$trivtypes"];
         }
     }
-    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry, &$trivtypes, &$sjentry, &$final_array)
+    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrentry, &$trivtypes, &$sjentry, &$account_array)
     {
         $juanslife = $this->juansLife($branch_code, $details);
         $juanscount = $this->juansCounts($branch_code, $details);
@@ -676,12 +699,12 @@ class SJPrinting1Ctrl extends Controller
                 $sjentry->account_name = $acctname;
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
-
-                $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
+                $account_array['SALES JOURNAL ENTRY'][] = $sjentry;
+                // $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
             }
         }
     }
-    public function JVEntry($details, $branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$final_array)
+    public function JVEntry($details, $branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$account_array)
     {
         //-- JV Entries
         $arr_jv = [
@@ -841,7 +864,8 @@ class SJPrinting1Ctrl extends Controller
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
 
-                $final_array['ACCOUNT']['']['']['CLOSING ENTRY'][] = $sjentry;
+                $account_array['CLOSING ENTRY'][] = $sjentry;
+                // $final_array['ACCOUNT']['']['']['CLOSING ENTRY'][] = $sjentry;
             }
         }
     }

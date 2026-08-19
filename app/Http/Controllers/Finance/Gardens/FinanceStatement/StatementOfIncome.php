@@ -136,20 +136,20 @@ class StatementOfIncome extends Controller
         }
 
         return [
-            "bg_amount" => round($bg_amount, 2),
-            "bg_amount2" => round($bg_amount2, 2),
-            "gl_amount" => round($gl_amount, 2),
-            "variance" => round($variance, 2),
-            "percentage" => round($percentage, 2),
-            "gl_amount2" => round($gl_amount2, 2),
-            "gl_amount3" => round($gl_amount3, 2),
-            "gl_amount4" => round($gl_amount4, 2),
-            "variance2" => round($variance2, 2),
-            "percentage2" => round($percentage2, 2),
+            "bg_amount"     => round($bg_amount,    2),
+            "bg_amount2"    => round($bg_amount2,   2),
+            "gl_amount"     => round($gl_amount,    2),
+            "variance"      => round($variance,     2),
+            "percentage"    => round($percentage,   2),
+            "gl_amount2"    => round($gl_amount2,   2),
+            "gl_amount3"    => round($gl_amount3,   2),
+            "gl_amount4"    => round($gl_amount4,   2),
+            "variance2"     => round($variance2,    2),
+            "percentage2"   => round($percentage2,  2),
         ];
     }
 
-    public function getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $substr, $select, $gl_select)
+    public function getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $substr, $select, $gl_select): array
     {
         $budgetQuery = tFin_Budget::selectRaw("SUM(amount) as amount")
             ->whereNotIn('acctcode', $this->excludedAcctCodes)
@@ -185,21 +185,29 @@ class StatementOfIncome extends Controller
         }
 
         return [
-            "bg_amount" => round($bg_amount, 2),
-            "bg_amount2" => round($bg_amount2, 2),
-            "gl_amount" => round($gl_amount, 2),
-            "variance" => round($variance, 2),
-            "percentage" => round($percentage, 2),
-            "gl_amount2" => round($gl_amount2, 2),
-            "gl_amount3" => round($gl_amount3, 2),
-            "gl_amount4" => round($gl_amount4, 2),
-            "variance2" => round($variance2, 2),
-            "percentage2" => round($percentage2, 2),
+            "bg_amount"     => round($bg_amount,    2),
+            "bg_amount2"    => round($bg_amount2,   2),
+            "gl_amount"     => round($gl_amount,    2),
+            "variance"      => round($variance,     2),
+            "percentage"    => round($percentage,   2),
+            "gl_amount2"    => round($gl_amount2,   2),
+            "gl_amount3"    => round($gl_amount3,   2),
+            "gl_amount4"    => round($gl_amount4,   2),
+            "variance2"     => round($variance2,    2),
+            "percentage2"   => round($percentage2,  2),
         ];
     }
 
-    public function getDisarraySchedA($arr, $brcode, $cutoffdate, $currentYear, $previousactual2, $previousyear, $previousactual, $previousactual4)
-    {
+    public function getDisarraySchedA(
+        array $arr,
+        string $brcode,
+        string $cutoffdate,
+        string $currentYear,
+        string $previousactual2,
+        string $previousyear,
+        string $previousactual,
+        string $previousactual4
+    ): array {
         // return [$previousactual2, $previousyear, $previousactual, $previousactual4];
         $xcurrentyear = substr($currentYear, 0, 4);
         $xcurrentmonth = substr($currentYear, 5, 2);
@@ -224,6 +232,7 @@ class StatementOfIncome extends Controller
         }
 
         $list = [];
+
         foreach ($arr as $row) {
             $budgetQuery = tFin_Budget::selectRaw("SUM(amount) as amount")->where("acctcode", $row["acctcode"])->where("brcode", $brcode);
             $budget = (clone $budgetQuery)->whereDate("cutoffdate", $cutoffdate)->first();

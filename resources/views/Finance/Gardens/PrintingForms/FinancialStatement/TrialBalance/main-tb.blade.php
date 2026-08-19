@@ -10,7 +10,7 @@
 
     <style>
         @page {
-            margin: 0 8mm 8mm;
+            margin: 3mm 8mm;
             font-family: Helvetica;
         }
 
@@ -22,10 +22,10 @@
 
         footer {
             position: fixed;
-            bottom: -15mm;
+            bottom: -3mm;
             left: 0px;
             right: 0px;
-            height: 50px;
+            height: 20px;
         }
     </style>
 </head>
@@ -40,7 +40,7 @@
         $sub_coa_debit = $sub_coa_credit = $sub_crj_debit = $sub_crj_credit = $sub_crb_debit = $sub_crb_credit = $sub_sj_debit = $sub_sj_credit = $sub_vrb_debit = $sub_vrb_credit = $sub_jv_debit = $sub_jv_credit = $sub_end_debit = $sub_end_credit = 0;
     @endphp
 
-    <table class="w-full border-spacing-none text-xs">
+    <table class="w-full border-spacing-none" style="font-size: 8px;">
         @foreach ($data as $index => $obj)
             @if ($rowcounter === 0)
                 @include(
@@ -69,7 +69,7 @@
 
                 $acct_name_length = strlen($obj->acctname);
 
-                if ($acct_name_length > 39) {
+                if ($acct_name_length > 37) {
                     $rowcounter += 3;
                 } else {
                     $rowcounter += 2;
@@ -156,48 +156,69 @@
             @endphp
 
             <tr>
-                <td width="16%" style="font-size: 9px;">
+                <td width="16%" style="font-size: 7px;">
                     {{ $acctcode }}
                     <br />
                     {{ $acctname }}
                 </td>
-                <td width="6%" class="text-right">{{ $coa_debit == 0 ? '-' : number_format($coa_debit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $coa_credit == 0 ? '-' : number_format($coa_credit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $crj_debit == 0 ? '-' : number_format($crj_debit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $crj_credit == 0 ? '-' : number_format($crj_credit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $crb_debit == 0 ? '-' : number_format($crb_debit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $crb_credit == 0 ? '-' : number_format($crb_credit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $sj_debit == 0 ? '-' : number_format($sj_debit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $sj_credit == 0 ? '-' : number_format($sj_credit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $vrb_debit == 0 ? '-' : number_format($vrb_debit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $vrb_credit == 0 ? '-' : number_format($vrb_credit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $jv_debit == 0 ? '-' : number_format($jv_debit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $jv_credit == 0 ? '-' : number_format($jv_credit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $end_debit == 0 ? '-' : number_format($end_debit, 2) }}</td>
-                <td width="6%" class="text-right">{{ $end_credit == 0 ? '-' : number_format($end_credit, 2) }}</td>
+                <td width="6%" class="text-right pa-xxs">{{ $coa_debit == 0 ? '-' : number_format($coa_debit, 2) }}
+                </td>
+                <td width="6%" class="text-right pa-xxs">
+                    {{ $coa_credit == 0 ? '-' : number_format($coa_credit, 2) }}</td>
+                <td width="6%" class="text-right pa-xxs">{{ $crj_debit == 0 ? '-' : number_format($crj_debit, 2) }}
+                </td>
+                <td width="6%" class="text-right pa-xxs">
+                    {{ $crj_credit == 0 ? '-' : number_format($crj_credit, 2) }}</td>
+                <td width="6%" class="text-right pa-xxs">{{ $crb_debit == 0 ? '-' : number_format($crb_debit, 2) }}
+                </td>
+                <td width="6%" class="text-right pa-xxs">
+                    {{ $crb_credit == 0 ? '-' : number_format($crb_credit, 2) }}</td>
+                <td width="6%" class="text-right pa-xxs">{{ $sj_debit == 0 ? '-' : number_format($sj_debit, 2) }}
+                </td>
+                <td width="6%" class="text-right pa-xxs">{{ $sj_credit == 0 ? '-' : number_format($sj_credit, 2) }}
+                </td>
+                <td width="6%" class="text-right pa-xxs">{{ $vrb_debit == 0 ? '-' : number_format($vrb_debit, 2) }}
+                </td>
+                <td width="6%" class="text-right pa-xxs">
+                    {{ $vrb_credit == 0 ? '-' : number_format($vrb_credit, 2) }}</td>
+                <td width="6%" class="text-right pa-xxs">{{ $jv_debit == 0 ? '-' : number_format($jv_debit, 2) }}
+                </td>
+                <td width="6%" class="text-right pa-xxs">{{ $jv_credit == 0 ? '-' : number_format($jv_credit, 2) }}
+                </td>
+                <td width="6%" class="text-right pa-xxs">{{ $end_debit == 0 ? '-' : number_format($end_debit, 2) }}
+                </td>
+                <td width="6%" class="text-right pa-xxs">
+                    {{ $end_credit == 0 ? '-' : number_format($end_credit, 2) }}</td>
             </tr>
 
-            @if ($rowcounter >= 50)
+            @if ($rowcounter >= 70)
                 <tr class="font-bold">
-                    <td class="pt-xs">SUB-TOTAL</td>
-                    <td class="text-right">{{ $sub_coa_debit == 0 ? '-' : number_format($sub_coa_debit, 2) }}</td>
-                    <td class="text-right">{{ $sub_coa_credit == 0 ? '-' : number_format($sub_coa_credit, 2) }}
+                    <td class="pa-xxs">SUB-TOTAL</td>
+                    <td class="text-right pa-xxs">{{ $sub_coa_debit == 0 ? '-' : number_format($sub_coa_debit, 2) }}
                     </td>
-                    <td class="text-right">{{ $sub_crj_debit == 0 ? '-' : number_format($sub_crj_debit, 2) }}</td>
-                    <td class="text-right">{{ $sub_crj_credit == 0 ? '-' : number_format($sub_crj_credit, 2) }}
+                    <td class="text-right pa-xxs">{{ $sub_coa_credit == 0 ? '-' : number_format($sub_coa_credit, 2) }}
                     </td>
-                    <td class="text-right">{{ $sub_crb_debit == 0 ? '-' : number_format($sub_crb_debit, 2) }}</td>
-                    <td class="text-right">{{ $sub_crb_credit == 0 ? '-' : number_format($sub_crb_credit, 2) }}
+                    <td class="text-right pa-xxs">{{ $sub_crj_debit == 0 ? '-' : number_format($sub_crj_debit, 2) }}
                     </td>
-                    <td class="text-right">{{ $sub_sj_debit == 0 ? '-' : number_format($sub_sj_debit, 2) }}</td>
-                    <td class="text-right">{{ $sub_sj_credit == 0 ? '-' : number_format($sub_sj_credit, 2) }}</td>
-                    <td class="text-right">{{ $sub_vrb_debit == 0 ? '-' : number_format($sub_vrb_debit, 2) }}</td>
-                    <td class="text-right">{{ $sub_vrb_credit == 0 ? '-' : number_format($sub_vrb_credit, 2) }}
+                    <td class="text-right pa-xxs">{{ $sub_crj_credit == 0 ? '-' : number_format($sub_crj_credit, 2) }}
                     </td>
-                    <td class="text-right">{{ $sub_jv_debit == 0 ? '-' : number_format($sub_jv_debit, 2) }}</td>
-                    <td class="text-right">{{ $sub_jv_credit == 0 ? '-' : number_format($sub_jv_credit, 2) }}</td>
-                    <td class="text-right">{{ $sub_end_debit == 0 ? '-' : number_format($sub_end_debit, 2) }}</td>
-                    <td class="text-right">{{ $sub_end_credit == 0 ? '-' : number_format($sub_end_credit, 2) }}
+                    <td class="text-right pa-xxs">{{ $sub_crb_debit == 0 ? '-' : number_format($sub_crb_debit, 2) }}
+                    </td>
+                    <td class="text-right pa-xxs">{{ $sub_crb_credit == 0 ? '-' : number_format($sub_crb_credit, 2) }}
+                    </td>
+                    <td class="text-right pa-xxs">{{ $sub_sj_debit == 0 ? '-' : number_format($sub_sj_debit, 2) }}</td>
+                    <td class="text-right pa-xxs">{{ $sub_sj_credit == 0 ? '-' : number_format($sub_sj_credit, 2) }}
+                    </td>
+                    <td class="text-right pa-xxs">{{ $sub_vrb_debit == 0 ? '-' : number_format($sub_vrb_debit, 2) }}
+                    </td>
+                    <td class="text-right pa-xxs">{{ $sub_vrb_credit == 0 ? '-' : number_format($sub_vrb_credit, 2) }}
+                    </td>
+                    <td class="text-right pa-xxs">{{ $sub_jv_debit == 0 ? '-' : number_format($sub_jv_debit, 2) }}</td>
+                    <td class="text-right pa-xxs">{{ $sub_jv_credit == 0 ? '-' : number_format($sub_jv_credit, 2) }}
+                    </td>
+                    <td class="text-right pa-xxs">{{ $sub_end_debit == 0 ? '-' : number_format($sub_end_debit, 2) }}
+                    </td>
+                    <td class="text-right pa-xxs">{{ $sub_end_credit == 0 ? '-' : number_format($sub_end_credit, 2) }}
                     </td>
                 </tr>
                 <tr>
@@ -215,21 +236,21 @@
         @endforeach
 
         <tr class="font-bold">
-            <td>TOTAL</td>
-            <td class="text-right">{{ $tcoa_debit == 0 ? '-' : number_format($tcoa_debit, 2) }}</td>
-            <td class="text-right">{{ $tcoa_credit == 0 ? '-' : number_format($tcoa_credit, 2) }}</td>
-            <td class="text-right">{{ $tcrj_debit == 0 ? '-' : number_format($tcrj_debit, 2) }}</td>
-            <td class="text-right">{{ $tcrj_credit == 0 ? '-' : number_format($tcrj_credit, 2) }}</td>
-            <td class="text-right">{{ $tcrb_debit == 0 ? '-' : number_format($tcrb_debit, 2) }}</td>
-            <td class="text-right">{{ $tcrb_credit == 0 ? '-' : number_format($tcrb_credit, 2) }}</td>
-            <td class="text-right">{{ $tsj_debit == 0 ? '-' : number_format($tsj_debit, 2) }}</td>
-            <td class="text-right">{{ $tsj_credit == 0 ? '-' : number_format($tsj_credit, 2) }}</td>
-            <td class="text-right">{{ $tvrb_debit == 0 ? '-' : number_format($tvrb_debit, 2) }}</td>
-            <td class="text-right">{{ $tvrb_credit == 0 ? '-' : number_format($tvrb_credit, 2) }}</td>
-            <td class="text-right">{{ $tjv_debit == 0 ? '-' : number_format($tjv_debit, 2) }}</td>
-            <td class="text-right">{{ $tjv_credit == 0 ? '-' : number_format($tjv_credit, 2) }}</td>
-            <td class="text-right">{{ $tend_debit == 0 ? '-' : number_format($tend_debit, 2) }}</td>
-            <td class="text-right">{{ $tend_credit == 0 ? '-' : number_format($tend_credit, 2) }}</td>
+            <td class="pa-xxs">TOTAL</td>
+            <td class="text-right pa-xs">{{ $tcoa_debit == 0 ? '-' : number_format($tcoa_debit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tcoa_credit == 0 ? '-' : number_format($tcoa_credit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tcrj_debit == 0 ? '-' : number_format($tcrj_debit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tcrj_credit == 0 ? '-' : number_format($tcrj_credit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tcrb_debit == 0 ? '-' : number_format($tcrb_debit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tcrb_credit == 0 ? '-' : number_format($tcrb_credit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tsj_debit == 0 ? '-' : number_format($tsj_debit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tsj_credit == 0 ? '-' : number_format($tsj_credit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tvrb_debit == 0 ? '-' : number_format($tvrb_debit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tvrb_credit == 0 ? '-' : number_format($tvrb_credit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tjv_debit == 0 ? '-' : number_format($tjv_debit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tjv_credit == 0 ? '-' : number_format($tjv_credit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tend_debit == 0 ? '-' : number_format($tend_debit, 2) }}</td>
+            <td class="text-right pa-xs">{{ $tend_credit == 0 ? '-' : number_format($tend_credit, 2) }}</td>
         </tr>
     </table>
 </body>

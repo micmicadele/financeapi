@@ -13,28 +13,31 @@
 </tr>
 
 <tr>
-    <th class="border" width="16%" rowspan="2">ACCOUNT TITLE</th>
-    <th class="border" colspan="2">BEGINNING BALANCE</th>
-    <th class="border" colspan="2">CRJ</th>
-    <th class="border" colspan="2">CRB</th>
-    <th class="border" colspan="2">SJ</th>
-    <th class="border" colspan="2">VRB</th>
-    <th class="border" colspan="2">JV</th>
-    <th class="border" colspan="2">ENDING BALANCE</th>
+    <td colspan="15" height="3px">&nbsp;</td>
 </tr>
 <tr>
-    <th class="border" width="6%">DEBIT</th>
-    <th class="border" width="6%">CREDIT</th>
-    <th class="border" width="6%">DEBIT</th>
-    <th class="border" width="6%">CREDIT</th>
-    <th class="border" width="6%">DEBIT</th>
-    <th class="border" width="6%">CREDIT</th>
-    <th class="border" width="6%">DEBIT</th>
-    <th class="border" width="6%">CREDIT</th>
-    <th class="border" width="6%">DEBIT</th>
-    <th class="border" width="6%">CREDIT</th>
-    <th class="border" width="6%">DEBIT</th>
-    <th class="border" width="6%">CREDIT</th>
-    <th class="border" width="6%">DEBIT</th>
-    <th class="border" width="6%">CREDIT</th>
+    <th class="border pa-xxs" width="16%" rowspan="2">ACCOUNT TITLE</th>
+    <th class="border pa-xxs" colspan="2">BEGINNING BALANCE</th>
+    <th class="border pa-xxs" colspan="2">CRJ</th>
+    <th class="border pa-xxs" colspan="2">CRB</th>
+    <th class="border pa-xxs" colspan="2">SJ</th>
+    <th class="border pa-xxs" colspan="2">VRB</th>
+    <th class="border pa-xxs" colspan="2">JV</th>
+    <th class="border pa-xxs" colspan="2">ENDING BALANCE</th>
+</tr>
+<tr>
+    <th class="border pa-xxs" width="6%">DEBIT</th>
+    <th class="border pa-xxs" width="6%">CREDIT</th>
+    <th class="border pa-xxs" width="6%">DEBIT</th>
+    <th class="border pa-xxs" width="6%">CREDIT</th>
+    <th class="border pa-xxs" width="6%">DEBIT</th>
+    <th class="border pa-xxs" width="6%">CREDIT</th>
+    <th class="border pa-xxs" width="6%">DEBIT</th>
+    <th class="border pa-xxs" width="6%">CREDIT</th>
+    <th class="border pa-xxs" width="6%">DEBIT</th>
+    <th class="border pa-xxs" width="6%">CREDIT</th>
+    <th class="border pa-xxs" width="6%">DEBIT</th>
+    <th class="border pa-xxs" width="6%">CREDIT</th>
+    <th class="border pa-xxs" width="6%">DEBIT</th>
+    <th class="border pa-xxs" width="6%">CREDIT</th>
 </tr>

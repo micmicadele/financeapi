@@ -89,6 +89,10 @@
         margin-top: 1rem;
     }
 
+    .pa-xxs {
+        padding: 2px;
+    }
+
     .pa-xs {
         padding: 3px;
     }
