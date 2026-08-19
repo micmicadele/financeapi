@@ -1502,10 +1502,10 @@ class RFVController extends Controller
                 $total_credit += $val->credit;
                 $total_debit += $val->debit;
             }
-
-            $account = CentralCOA::select('acctname')
-                ->where('acctcode', '=', $key)
-                ->where('eg_group', '=', $header->company == 'EGMPC' ? 'GARDENS' : $header->company)
+            $account = RFVBody::select('acctname')
+                ->where('acctcode', $key)
+                ->where('brcode', $branch_code)
+                ->where('rfvnum', $rfv_head->rfvnum)
                 ->first();
 
             if (empty($account)) {
@@ -1524,10 +1524,9 @@ class RFVController extends Controller
                 }
             }
             if (empty($account)) {
-                $account = RFVBody::select('acctname')
-                    ->where('acctcode', $key)
-                    ->where('brcode', $branch_code)
-                    ->where('rfvnum', $rfv_head->rfvnum)
+                $account = CentralCOA::select('acctname')
+                    ->where('acctcode', '=', $key)
+                    ->where('eg_group', '=', $header->company == 'EGMPC' ? 'GARDENS' : $header->company)
                     ->first();
             }
             $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
