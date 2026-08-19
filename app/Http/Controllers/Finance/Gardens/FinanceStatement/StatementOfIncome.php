@@ -9,6 +9,7 @@ use App\Models\Finance\tFin_Budget;
 use App\Models\Finance\tFin_Cummulative_Sharing;
 use App\Models\Finance\tFin_Gl;
 use App\Models\Finance\tFin_GlTrans;
+use App\Models\Finance\fin_gltrans;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\LBCoa;
