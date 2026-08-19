@@ -97,9 +97,9 @@ Route::group(['prefix' => 'fs'], function () {
 
     Route::group(['prefix' => 'income_statement'], function () {
         Route::get('/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getStatementOfIncomeData']);
-        Route::get('/print', [StatementOfIncome::class, "printStatementOfIncome"]);
-        Route::get('/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
-        Route::get('/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
+        Route::post('/print', [StatementOfIncome::class, "printStatementOfIncome"]);
+        Route::post('/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
+        Route::post('/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
     });
 
     //UGP Analysis
