@@ -107,7 +107,6 @@ class JvApprovalRequestController extends Controller
             'branch' => $request->input('branch') ?: optional($jv->branch)->BrLoc,
             'jvnumber' => $jvnumber,
             'requested_by' => (string) $request->input('requested_by'),
-            'requested_by_name' => null,
             'reason' => $request->input('reason'),
             'requested_action' => $requestedAction,
             'status' => JvApprovalRequest::STATUS_PENDING,
