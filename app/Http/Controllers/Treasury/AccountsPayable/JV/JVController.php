@@ -395,6 +395,9 @@ class JVController extends Controller
                 $brcode,
                 $jvnumber
             );
+            // JV 04/05 transfer details may need the body control row to keep
+            // detail print totals aligned with the main JV body.
+            $this->appendMissingJvBodyDetailControlRows($brcode, $jvnumber);
 
             JVDvAr::where('brcode', $brcode)
                 ->where('jvnumber', $jvnumber)
@@ -1059,7 +1062,10 @@ class JVController extends Controller
         $totalDebit = round(floatval($rows->sum('debit')), 2);
         $totalCredit = round(floatval($rows->sum('credit')), 2);
 
-        if ($totalDebit == 0 || $totalCredit == 0) {
+        if ($totalDebit !== $totalCredit) {
+            $difference = round(abs($totalDebit - $totalCredit), 2);
+            $missingSide = $totalDebit < $totalCredit ? 'debit' : 'credit';
+
             $bodyQuery = DB::connection('tfinance')
                 ->table('tJvDvBody')
                 ->where('jvnumber', $jvnumber)
@@ -1069,27 +1075,11 @@ class JVController extends Controller
                         ->orWhere('cancelled', '<>', 1);
                 });
 
-            if ($totalDebit == 0) {
-                $bodyQuery->where('debit', $totalCredit);
-            } else {
-                $bodyQuery->where('credit', $totalDebit);
-            }
+            $bodyQuery->whereRaw("ROUND(COALESCE({$missingSide}, 0), 2) = ?", [$difference]);
 
             $balancingRow = $bodyQuery->first();
 
             if (!empty($balancingRow)) {
-                JvDvBodyDetail::create([
-                    'brcode' => $brcode,
-                    'jvnumber' => $jvnumber,
-                    'acctcode' => $balancingRow->acctcode,
-                    'acctname' => $balancingRow->acctname,
-                    'taxpayer' => '',
-                    'tin' => '',
-                    'gross' => 0,
-                    'debit' => round(floatval($balancingRow->debit ?? 0), 2),
-                    'credit' => round(floatval($balancingRow->credit ?? 0), 2),
-                ]);
-
                 $rows->push((object) [
                     'acctcode' => $balancingRow->acctcode,
                     'acctname' => $balancingRow->acctname,
@@ -1746,6 +1736,20 @@ class JVController extends Controller
                         $request->empid
                     );
                 }
+
+                if ($request->has('entryAccountDetails')) {
+                    JvDvBodyDetail::where('brcode', $brcode)
+                        ->where('jvnumber', $jvnumber)
+                        ->delete();
+
+                    $this->saveJvBodyDetails(
+                        $brcode,
+                        $jvnumber,
+                        $request->input('entryAccountDetails', [])
+                    );
+                    // Keep update behavior consistent with new JV save.
+                    $this->appendMissingJvBodyDetailControlRows($brcode, $jvnumber);
+                }
             });
 
             return $this->fetchJvData($brcode, $jvnumber);
@@ -2022,25 +2026,13 @@ class JVController extends Controller
                 ->where('jvnumber', $request->jvnumber)
                 ->delete();
 
-            foreach ($request->entryAccountDetails as $detail) {
-
-                JvDvDetail::create([
-                    'brcode'    => $brcode,
-                    'jvnumber'  => $request->jvnumber,
-                    'acctcode'  => $detail['acctcode'],
-                    'acctname'  => $detail['acctname'],
-                    'taxpayer'  => $detail['taxpayer'] ?? '',
-                    'tin'       => $detail['tin'] ?? '',
-                    'gross'     => $this->normalizeAmount($detail['gross'] ?? 0),
-                    'debit'     => $this->normalizeAmount($detail['debit'] ?? 0),
-                    'credit'    => $this->normalizeAmount($detail['credit'] ?? 0),
-                    'details'   => $detail['details'] ?? null,
-                    'remarks'   => $detail['remarks'] ?? null,
-                    'atc_code'  => $detail['atc_code'] ?? null,
-                    'cancelled' => 0,
-                    'canceldate' => null,
-                ]);
-            }
+            $this->saveJvBodyDetails(
+                $brcode,
+                $request->jvnumber,
+                $request->entryAccountDetails
+            );
+            // Standalone detail saves should match the same print totals.
+            $this->appendMissingJvBodyDetailControlRows($brcode, $request->jvnumber);
 
             DB::connection('tfinance')->commit();
 
@@ -2236,6 +2228,113 @@ class JVController extends Controller
             }
 
             JvDvsharing::create($row);
+        }
+    }
+
+    private function saveJvBodyDetails(string $brcode, string $jvnumber, array $details): void
+    {
+        foreach ($details as $detail) {
+            $acctcode = trim((string) ($detail['acctcode'] ?? $detail['accountCode'] ?? ''));
+            $acctname = trim((string) ($detail['acctname'] ?? $detail['accountName'] ?? ''));
+
+            if ($acctcode === '' || $acctname === '') {
+                continue;
+            }
+
+            JvDvBodyDetail::create([
+                'brcode' => $brcode,
+                'jvnumber' => $jvnumber,
+                'acctcode' => $acctcode,
+                'acctname' => $acctname,
+                'taxpayer' => $detail['taxpayer'] ?? $detail['taxPayer'] ?? '',
+                'tin' => $detail['tin'] ?? '',
+                'gross' => $this->normalizeAmount($detail['gross'] ?? 0),
+                'debit' => $this->normalizeAmount($detail['debit'] ?? 0),
+                'credit' => $this->normalizeAmount($detail['credit'] ?? 0),
+                'details' => $detail['details'] ?? $detail['purchaseType'] ?? null,
+                'remarks' => $detail['remarks'] ?? null,
+                'atc_code' => $detail['atc_code'] ?? $detail['atcCode'] ?? null,
+                'cancelled' => 0,
+                'canceldate' => null,
+            ]);
+        }
+    }
+
+    private function appendMissingJvBodyDetailControlRows(string $brcode, string $jvnumber): void
+    {
+        $suffix = substr(trim($jvnumber), 8, 2);
+
+        // Legacy only applies this control-row check to transfer/takeup JV numbers.
+        if (!in_array($suffix, ['04', '05'], true)) {
+            return;
+        }
+
+        $bodyRows = JvDvBody::query()
+            ->where('brcode', $brcode)
+            ->where('jvnumber', $jvnumber)
+            ->where(function ($query) {
+                $query->whereNull('cancelled')
+                    ->orWhere('cancelled', '<>', 1);
+            })
+            ->whereRaw("LEFT(acctcode, 3) <> '900'")
+            ->whereRaw("LEFT(acctcode, 6) <> '1100 0'")
+            ->orderBy('uniqueid')
+            ->get();
+
+        foreach ($bodyRows as $bodyRow) {
+            $prefix = rtrim(substr(trim((string) $bodyRow->acctcode), 0, 4));
+
+            if ($prefix === '') {
+                continue;
+            }
+
+            $bodyNet = round((float) $bodyRows
+                ->filter(fn($row) => rtrim(substr(trim((string) $row->acctcode), 0, 4)) === $prefix)
+                ->sum(fn($row) => (float) ($row->debit ?? 0) - (float) ($row->credit ?? 0)), 2);
+
+            $detailQuery = JvDvBodyDetail::query()
+                ->where('brcode', $brcode)
+                ->where('jvnumber', $jvnumber)
+                ->where(function ($query) {
+                    $query->whereNull('cancelled')
+                        ->orWhere('cancelled', '<>', 1);
+                })
+                ->whereRaw("LEFT(acctcode, 3) <> '900'")
+                ->whereRaw("LEFT(acctcode, 6) <> '1100 0'")
+                ->whereRaw('RTRIM(LEFT(acctcode, 4)) = ?', [$prefix]);
+
+            $detailNet = round((float) (clone $detailQuery)
+                ->selectRaw('SUM(COALESCE(debit, 0) - COALESCE(credit, 0)) as net')
+                ->value('net'), 2);
+
+            // Do not duplicate a prefix that already has detail rows.
+            if ($bodyNet === $detailNet || (clone $detailQuery)->exists()) {
+                continue;
+            }
+
+            $debit = round((float) ($bodyRow->debit ?? 0), 2);
+            $credit = round((float) ($bodyRow->credit ?? 0), 2);
+
+            if (!(($debit > 0 && $credit == 0.0) || ($debit == 0.0 && $credit > 0))) {
+                continue;
+            }
+
+            JvDvBodyDetail::create([
+                'brcode' => $brcode,
+                'jvnumber' => $jvnumber,
+                'acctcode' => $bodyRow->acctcode,
+                'acctname' => $bodyRow->acctname,
+                'taxpayer' => '',
+                'tin' => '',
+                'gross' => 0,
+                'debit' => $debit,
+                'credit' => $credit,
+                'details' => null,
+                'remarks' => null,
+                'atc_code' => null,
+                'cancelled' => 0,
+                'canceldate' => null,
+            ]);
         }
     }
 
