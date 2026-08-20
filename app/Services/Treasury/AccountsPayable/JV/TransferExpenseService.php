@@ -375,20 +375,23 @@ class TransferExpenseService
 
     public function formatResponse(string $brcode, string $bookdate, Collection $entries, array $summary, array $warnings = []): array
     {
+        $rows = $entries->all();
+        $particulars = $this->buildParticulars($brcode, $bookdate);
+
         return [
             'success' => true,
             'message' => 'Transfer expense extracted successfully.',
             'meta' => [
                 'branch_code' => $brcode,
                 'bookdate' => $bookdate,
-                'particulars' => $this->buildParticulars($brcode, $bookdate),
+                'particulars' => $particulars,
                 'sharing_mode' => $entries->contains(fn(array $row) => $row['tags']['sharing']),
                 'department_totals' => $this->computeDepartmentTotals($entries),
                 'record_count' => $entries->count(),
                 'generated_at' => Carbon::now()->format('Y-m-d H:i:s'),
             ],
             'summary' => $summary,
-            'data' => $entries->all(),
+            'data' => $rows,
             'warnings' => $warnings,
             'errors' => [],
         ];
@@ -490,8 +493,11 @@ class TransferExpenseService
 
         return [
             'id' => 'transfer-' . $row['acctcode'] . '-' . $index,
+            'branchCode' => '',
             'acctcode' => $row['acctcode'],
             'acctname' => $row['acctname'],
+            'debit' => $debit,
+            'credit' => $credit,
             'amounts' => [
                 'debit' => $debit,
                 'credit' => $credit,
