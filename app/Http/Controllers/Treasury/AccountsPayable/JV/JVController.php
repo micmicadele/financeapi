@@ -216,6 +216,15 @@ class JVController extends Controller
             ]);
         }
 
+        if ($request->has('entryAccountDetails')) {
+            $request->merge([
+                'entryAccountDetails' => $this->normalizeEntryAmounts(
+                    $request->input('entryAccountDetails', []),
+                    ['gross', 'debit', 'credit']
+                ),
+            ]);
+        }
+
         $validator = Validator::make($request->all(), [
 
             'brcode' => 'required|string',
@@ -394,6 +403,12 @@ class JVController extends Controller
                 ->where('jvnumber', $jvnumber)
                 ->delete();
 
+            $this->saveJvBodyDetails(
+                $brcode,
+                $jvnumber,
+                $request->input('entryAccountDetails', [])
+            );
+
             JVDvAr::where('brcode', $brcode)
                 ->where('jvnumber', $jvnumber)
                 ->delete();
@@ -454,9 +469,8 @@ class JVController extends Controller
                 trim($validated['rrfno']),
                 trim($validated['dvno'])
             );
-            $payload = $this->rejectUnbalancedExtraction($payload);
 
-            return response()->json($payload, $payload['success'] ? 200 : ($this->hasBalanceError($payload) ? 422 : 404));
+            return response()->json($payload, $payload['success'] ? 200 : 404);
         } catch (Throwable $exception) {
             report($exception);
 
@@ -516,7 +530,6 @@ class JVController extends Controller
 
         try {
             $payload = $this->reverseJvService->extract($validated);
-            $payload = $this->rejectUnbalancedExtraction($payload);
 
             return response()->json($payload, $payload['success'] ? 200 : 404);
         } catch (Throwable $exception) {
@@ -578,7 +591,6 @@ class JVController extends Controller
                 trim($validated['brcode']),
                 trim($validated['bookdate'])
             );
-            $payload = $this->rejectUnbalancedExtraction($payload);
 
             return response()->json($payload, $payload['success'] ? 200 : 422);
         } catch (Throwable $exception) {
@@ -648,7 +660,6 @@ class JVController extends Controller
                 trim($validated['jvno']),
                 isset($validated['current_jv_no']) ? trim((string) $validated['current_jv_no']) : null
             );
-            $payload = $this->rejectUnbalancedExtraction($payload);
 
             return response()->json($payload, $payload['success'] ? 200 : 422);
         } catch (Throwable $exception) {
@@ -722,7 +733,6 @@ class JVController extends Controller
                 trim($validated['jvno']),
                 isset($validated['current_jv_no']) ? trim((string) $validated['current_jv_no']) : null
             );
-            $payload = $this->rejectUnbalancedExtraction($payload);
 
             return response()->json($payload, $payload['success'] ? 200 : 422);
         } catch (Throwable $exception) {
@@ -751,41 +761,6 @@ class JVController extends Controller
                 'errors' => ['Server exception while extracting Take Up Expense.'],
             ], 500);
         }
-    }
-
-    private function rejectUnbalancedExtraction(array $payload): array
-    {
-        if (!($payload['success'] ?? false)) {
-            return $payload;
-        }
-
-        $summary = $payload['summary'] ?? [];
-        $totalDebit = $this->normalizeAmount($summary['total_debit'] ?? $summary['debit'] ?? 0);
-        $totalCredit = $this->normalizeAmount($summary['total_credit'] ?? $summary['credit'] ?? 0);
-
-        if (round($totalDebit, 2) === round($totalCredit, 2)) {
-            $payload['summary']['is_balanced'] = true;
-
-            return $payload;
-        }
-
-        $message = 'Total debit must be equal to total credit.';
-
-        $payload['success'] = false;
-        $payload['message'] = $message;
-        $payload['summary']['is_balanced'] = false;
-        $payload['warnings'] = array_values(array_unique([
-            ...($payload['warnings'] ?? []),
-            $message,
-        ]));
-        $payload['errors']['balance'] = [$message];
-
-        return $payload;
-    }
-
-    private function hasBalanceError(array $payload): bool
-    {
-        return !empty($payload['errors']['balance'] ?? []);
     }
 
     public function printJV(Request $request)
@@ -1624,6 +1599,15 @@ class JVController extends Controller
                 ]);
             }
 
+            if ($request->has('entryAccountDetails')) {
+                $request->merge([
+                    'entryAccountDetails' => $this->normalizeEntryAmounts(
+                        $request->input('entryAccountDetails', []),
+                        ['gross', 'debit', 'credit']
+                    ),
+                ]);
+            }
+
             $jvhead = JvDvHead::where('brcode', $brcode)
                 ->where('jvnumber', $jvnumber)
                 ->where(function ($query) {
@@ -1713,6 +1697,18 @@ class JVController extends Controller
                         $jvnumber,
                         $request->input('shareArray', []),
                         $request->empid
+                    );
+                }
+
+                if ($request->has('entryAccountDetails')) {
+                    JvDvBodyDetail::where('brcode', $brcode)
+                        ->where('jvnumber', $jvnumber)
+                        ->delete();
+
+                    $this->saveJvBodyDetails(
+                        $brcode,
+                        $jvnumber,
+                        $request->input('entryAccountDetails', [])
                     );
                 }
             });
@@ -1991,25 +1987,11 @@ class JVController extends Controller
                 ->where('jvnumber', $request->jvnumber)
                 ->delete();
 
-            foreach ($request->entryAccountDetails as $detail) {
-
-                JvDvBodyDetail::create([
-                    'brcode'    => $brcode,
-                    'jvnumber'  => $request->jvnumber,
-                    'acctcode'  => $detail['acctcode'],
-                    'acctname'  => $detail['acctname'],
-                    'taxpayer'  => $detail['taxpayer'] ?? '',
-                    'tin'       => $detail['tin'] ?? '',
-                    'gross'     => $this->normalizeAmount($detail['gross'] ?? 0),
-                    'debit'     => $this->normalizeAmount($detail['debit'] ?? 0),
-                    'credit'    => $this->normalizeAmount($detail['credit'] ?? 0),
-                    'details'   => $detail['details'] ?? null,
-                    'remarks'   => $detail['remarks'] ?? null,
-                    'atc_code'  => $detail['atc_code'] ?? null,
-                    'cancelled' => 0,
-                    'canceldate' => null,
-                ]);
-            }
+            $this->saveJvBodyDetails(
+                $brcode,
+                $request->jvnumber,
+                $request->entryAccountDetails
+            );
 
             DB::connection('tfinance')->commit();
 
@@ -2205,6 +2187,35 @@ class JVController extends Controller
             }
 
             JvDvsharing::create($row);
+        }
+    }
+
+    private function saveJvBodyDetails(string $brcode, string $jvnumber, array $details): void
+    {
+        foreach ($details as $detail) {
+            $acctcode = trim((string) ($detail['acctcode'] ?? $detail['accountCode'] ?? ''));
+            $acctname = trim((string) ($detail['acctname'] ?? $detail['accountName'] ?? ''));
+
+            if ($acctcode === '' || $acctname === '') {
+                continue;
+            }
+
+            JvDvBodyDetail::create([
+                'brcode' => $brcode,
+                'jvnumber' => $jvnumber,
+                'acctcode' => $acctcode,
+                'acctname' => $acctname,
+                'taxpayer' => $detail['taxpayer'] ?? $detail['taxPayer'] ?? '',
+                'tin' => $detail['tin'] ?? '',
+                'gross' => $this->normalizeAmount($detail['gross'] ?? 0),
+                'debit' => $this->normalizeAmount($detail['debit'] ?? 0),
+                'credit' => $this->normalizeAmount($detail['credit'] ?? 0),
+                'details' => $detail['details'] ?? $detail['purchaseType'] ?? null,
+                'remarks' => $detail['remarks'] ?? null,
+                'atc_code' => $detail['atc_code'] ?? $detail['atcCode'] ?? null,
+                'cancelled' => 0,
+                'canceldate' => null,
+            ]);
         }
     }
 
