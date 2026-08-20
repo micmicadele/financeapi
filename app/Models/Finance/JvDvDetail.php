@@ -29,6 +29,8 @@ class JvDvDetail extends Model
         'remarks',
         'uid',
         'atc_code',
+        'cancelled',
+        'canceldate',
     ];
 
     public $timestamps = false;
