@@ -26,7 +26,6 @@ class JvApprovalRequest extends Model
         'branch',
         'jvnumber',
         'requested_by',
-        'requested_by_name',
         'reason',
         'requested_action',
         'status',
