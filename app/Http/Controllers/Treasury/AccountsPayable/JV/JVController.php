@@ -875,7 +875,7 @@ class JVController extends Controller
             'branchLocation' => $branchLocation,
             'branchAddress' => $head->branchAddress,
             'company' => $head->company,
-            'draftLabel' => intval($head->posted) === 0 ? 'D R A F T' : '',
+            'draftLabel' => intval($head->posted) === 0 && intval($head->temporaryjv) !== 1 ? 'D R A F T' : '',
             'cancelledLabel' => intval($head->cancelled) === 1 ? 'C A N C E L L E D' : '',
             'dateprinted' => date('M d, Y h:i A'),
         ];
