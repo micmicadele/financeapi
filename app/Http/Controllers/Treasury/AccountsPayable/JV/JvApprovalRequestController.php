@@ -9,6 +9,8 @@ use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\Approvers;
 use App\Models\Treasury\JvApprovalRequest;
 use App\Models\Treasury\Modules;
+use App\Models\Treasury\Notification;
+use App\Models\Treasury\NotificationUser;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,7 @@ class JvApprovalRequestController extends Controller
     private const MODULE_NAMES = [
         'JV Unpost/Delete Requests',
     ];
+    private const NOTIFICATION_TYPE = 2;
 
     public function __construct(private JVHelperCtrl $jvHelper) {}
 
@@ -107,7 +110,6 @@ class JvApprovalRequestController extends Controller
             'branch' => $request->input('branch') ?: optional($jv->branch)->BrLoc,
             'jvnumber' => $jvnumber,
             'requested_by' => (string) $request->input('requested_by'),
-            'requested_by_name' => null,
             'reason' => $request->input('reason'),
             'requested_action' => $requestedAction,
             'status' => JvApprovalRequest::STATUS_PENDING,
@@ -120,6 +122,8 @@ class JvApprovalRequestController extends Controller
             (string) $request->input('requested_by'),
             $request->input('reason')
         );
+
+        $this->createApprovalNotification($approvalRequest);
 
         return response()->json([
             'success' => true,
@@ -187,6 +191,8 @@ class JvApprovalRequestController extends Controller
                 $approvalRequest->reason
             );
 
+            $this->closeApprovalNotification($approvalRequest, $approvedBy);
+
             return response()->json([
                 'success' => true,
                 'message' => "JV {$approvalRequest->requested_action} request approved successfully.",
@@ -250,6 +256,8 @@ class JvApprovalRequestController extends Controller
             $request->input('reason')
         );
 
+        $this->closeApprovalNotification($approvalRequest, $disapprovedBy);
+
         return response()->json([
             'success' => true,
             'message' => 'JV request disapproved successfully.',
@@ -289,6 +297,67 @@ class JvApprovalRequestController extends Controller
         return Approvers::where('module_id', $moduleId)
             ->where('user_id', $empid)
             ->exists();
+    }
+
+    private function createApprovalNotification(JvApprovalRequest $approvalRequest): void
+    {
+        $module = Modules::whereIn('module_name', self::MODULE_NAMES)->first();
+
+        if (!$module) {
+            return;
+        }
+
+        $approvers = Approvers::where('module_id', $module->id)
+            ->orderBy('ordinal')
+            ->get();
+
+        if ($approvers->isEmpty()) {
+            return;
+        }
+
+        $notification = Notification::updateOrCreate(
+            [
+                'notification_type' => self::NOTIFICATION_TYPE,
+                'transaction_id' => (string) $approvalRequest->id,
+            ],
+            [
+                'status' => 0,
+                'date' => Carbon::now()->toDateString(),
+            ]
+        );
+
+        NotificationUser::where('notification_id', $notification->id)->delete();
+
+        foreach ($approvers as $index => $approver) {
+            NotificationUser::create([
+                'notification_id' => $notification->id,
+                'user_id' => $approver->user_id,
+                'ordinal' => $index + 1,
+                'created_by' => $approvalRequest->requested_by,
+                'is_read' => 0,
+            ]);
+        }
+    }
+
+    private function closeApprovalNotification(JvApprovalRequest $approvalRequest, string $empid): void
+    {
+        $notification = Notification::where('notification_type', self::NOTIFICATION_TYPE)
+            ->where('transaction_id', (string) $approvalRequest->id)
+            ->first();
+
+        if (!$notification) {
+            return;
+        }
+
+        $notification->update(['status' => 1]);
+
+        NotificationUser::where('notification_id', $notification->id)
+            ->where('user_id', $empid)
+            ->update([
+                'is_read' => 1,
+                'approved' => $empid,
+                'approved_at' => Carbon::now(),
+            ]);
     }
 
     private function resolveBranchCode(string $branch): string
