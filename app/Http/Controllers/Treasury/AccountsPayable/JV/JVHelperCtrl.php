@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
 use App\Models\Finance\JvDvHead;
-use App\Models\Finance\JvDvSharing;
+use App\Models\Finance\JvDvsharing;
 use App\Models\Finance\JvDvDetail;
 use App\Models\Finance\JvDvAr;
 use App\Models\Finance\JvDefaultSign;
@@ -225,7 +225,7 @@ class JVHelperCtrl extends Controller
                     ]);
             }
 
-            if (JvDvSharing::hasCancelledColumn()) {
+            if (JvDvsharing::hasCancelledColumn()) {
                 DB::connection('tfinance')
                     ->table('tJvDvSharing')
                     ->where('source', $brcode)
@@ -307,7 +307,7 @@ class JVHelperCtrl extends Controller
                 ->where('jvnumber', $jvnumber)
                 ->delete();
 
-            JvDvSharing::where('source', $brcode)
+            JvDvsharing::where('source', $brcode)
                 ->where('jvno', $jvnumber)
                 ->delete();
 

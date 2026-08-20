@@ -815,6 +815,10 @@ class JVController extends Controller
             )
             ->where('jvhead.jvnumber', $jvnumber)
             ->where('jvhead.brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('jvhead.cancelled')
+                    ->orWhere('jvhead.cancelled', '<>', 1);
+            })
             ->first();
 
         if (empty($head)) {
@@ -877,7 +881,7 @@ class JVController extends Controller
             'branchLocation' => $branchLocation,
             'branchAddress' => $head->branchAddress,
             'company' => $head->company,
-            'draftLabel' => intval($head->posted) === 0 ? 'D R A F T' : '',
+            'draftLabel' => intval($head->posted) === 0 && intval($head->temporaryjv) === 1 ? 'D R A F T' : '',
             'cancelledLabel' => intval($head->cancelled) === 1 ? 'C A N C E L L E D' : '',
             'dateprinted' => date('M d, Y h:i A'),
         ];
@@ -938,6 +942,10 @@ class JVController extends Controller
             )
             ->where('ar.jvnumber', $jvnumber)
             ->where('ar.brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('jvhead.cancelled')
+                    ->orWhere('jvhead.cancelled', '<>', 1);
+            })
             ->where(function ($query) {
                 $query->whereNull('ar.cancelled')
                     ->orWhere('ar.cancelled', '<>', 1);
@@ -1032,6 +1040,10 @@ class JVController extends Controller
             )
             ->where('detail.jvnumber', $jvnumber)
             ->where('detail.brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('jvhead.cancelled')
+                    ->orWhere('jvhead.cancelled', '<>', 1);
+            })
             ->where(function ($query) {
                 $query->whereNull('detail.cancelled')
                     ->orWhere('detail.cancelled', '<>', 1);
@@ -1157,6 +1169,19 @@ class JVController extends Controller
             ->select('BrLoc as branchLocation', 'BusName as branchName', 'BrAddress as branchAddress')
             ->where('BrCode', $brcode)
             ->first();
+
+        $headExists = JvDvHead::query()
+            ->where('jvnumber', $jvnumber)
+            ->where('brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('cancelled')
+                    ->orWhere('cancelled', '<>', 1);
+            })
+            ->exists();
+
+        if (!$headExists) {
+            return response()->json(['message' => 'JV not found for transfer print.'], 404);
+        }
 
         $sharingRowsQuery = JvDvsharing::from('tJvDvSharing as sharing')
             ->leftJoin('PIS.dbo.lbBranch as branch', 'sharing.brcode', '=', 'branch.BrCode')
@@ -1300,6 +1325,10 @@ class JVController extends Controller
         $head = JvDvHead::query()
             ->where('jvnumber', $jvnumber)
             ->where('brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('cancelled')
+                    ->orWhere('cancelled', '<>', 1);
+            })
             ->first();
 
         if (empty($head)) {
