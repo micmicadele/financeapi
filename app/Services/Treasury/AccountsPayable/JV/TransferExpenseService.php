@@ -407,61 +407,50 @@ class TransferExpenseService
             'data' => $rows,
             'entries' => $rows,
             'details' => $details->all(),
+            'entryAccountDetails' => $details->all(),
             'transferTakeup' => 'transferexpense',
             'warnings' => $warnings,
             'errors' => [],
         ];
     }
 
+    /**
+     * Build JV detail rows from extracted expenses without collapsing to control accounts.
+     */
     private function buildDetails(Collection $expenseRows): Collection
     {
-        $creditRows = $expenseRows
+        return $expenseRows
             ->groupBy('acctcode')
             ->map(function (Collection $group) {
                 $first = $group->first();
-                $net = round($group->sum('debit') - $group->sum('credit'), 2);
+                $debit = round($group->sum('debit'), 2);
+                $credit = round($group->sum('credit'), 2);
 
                 return [
                     'acctcode' => $first['acctcode'],
                     'acctname' => $first['acctname'],
-                    'amount' => $net,
+                    'taxpayer' => '',
+                    'tin' => '',
+                    'particulars' => '',
+                    'gross' => '',
+                    'debit' => $debit,
+                    'credit' => $credit,
                 ];
             })
-            ->filter(fn(array $row) => $row['amount'] > 0)
+            ->filter(fn(array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
             ->sortBy('acctcode')
-            ->values();
-
-        $totalCredit = round($creditRows->sum('amount'), 2);
-
-        if ($totalCredit == 0.0) {
-            return collect();
-        }
-
-        return collect([
-            [
-                'id' => 'transfer-expense-detail-1',
-                'acctcode' => '400 400-31',
-                'acctname' => 'MISCELLANEOUS INCOME - MANAGEMENT FEE',
-                'taxpayer' => '',
-                'tin' => '',
-                'particulars' => '',
-                'gross' => '',
-                'debit' => $totalCredit,
-                'credit' => 0,
-            ],
-        ])->merge(
-            $creditRows->map(fn(array $row, int $index) => [
-                'id' => 'transfer-expense-detail-' . ($index + 2),
+            ->values()
+            ->map(fn(array $row, int $index) => [
+                'id' => 'transfer-expense-detail-' . ($index + 1),
                 'acctcode' => $row['acctcode'],
                 'acctname' => $row['acctname'],
                 'taxpayer' => '',
                 'tin' => '',
                 'particulars' => '',
                 'gross' => '',
-                'debit' => 0,
-                'credit' => $row['amount'],
-            ])
-        )->values();
+                'debit' => $row['debit'],
+                'credit' => $row['credit'],
+            ]);
     }
 
     private function jvBodyRows(string $brcode, string $startDate, array $prefixes, string $source): Collection
