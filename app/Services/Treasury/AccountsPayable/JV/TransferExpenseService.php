@@ -65,9 +65,8 @@ class TransferExpenseService
             );
         }
 
-        $aggregated = $this->aggregateExpenses(
-            $this->getExpenseEntries($brcode, $startDate, $endDate)
-        );
+        $expenseRows = $this->getExpenseEntries($brcode, $startDate, $endDate);
+        $aggregated = $this->aggregateExpenses($expenseRows);
 
         if ($aggregated->isEmpty()) {
             return $this->errorResponse(
@@ -85,7 +84,14 @@ class TransferExpenseService
             $warnings[] = 'Transfer expense preview is not balanced.';
         }
 
-        return $this->formatResponse($brcode, $bookdate, $entries, $summary, $warnings);
+        return $this->formatResponse(
+            $brcode,
+            $bookdate,
+            $entries,
+            $summary,
+            $this->buildDetails($expenseRows),
+            $warnings
+        );
     }
 
     public function validateTransferExists(string $brcode, string $startDate, string $endDate): bool
@@ -373,7 +379,14 @@ class TransferExpenseService
             || (float) ($amounts['credit'] ?? 0) != 0.0;
     }
 
-    public function formatResponse(string $brcode, string $bookdate, Collection $entries, array $summary, array $warnings = []): array
+    public function formatResponse(
+        string $brcode,
+        string $bookdate,
+        Collection $entries,
+        array $summary,
+        Collection $details,
+        array $warnings = []
+    ): array
     {
         $rows = $entries->all();
         $particulars = $this->buildParticulars($brcode, $bookdate);
@@ -392,9 +405,52 @@ class TransferExpenseService
             ],
             'summary' => $summary,
             'data' => $rows,
+            'entries' => $rows,
+            'details' => $details->all(),
+            'entryAccountDetails' => $details->all(),
+            'transferTakeup' => 'transferexpense',
             'warnings' => $warnings,
             'errors' => [],
         ];
+    }
+
+    /**
+     * Build JV detail rows from extracted expenses without collapsing to control accounts.
+     */
+    private function buildDetails(Collection $expenseRows): Collection
+    {
+        return $expenseRows
+            ->groupBy('acctcode')
+            ->map(function (Collection $group) {
+                $first = $group->first();
+                $debit = round($group->sum('debit'), 2);
+                $credit = round($group->sum('credit'), 2);
+
+                return [
+                    'acctcode' => $first['acctcode'],
+                    'acctname' => $first['acctname'],
+                    'taxpayer' => '',
+                    'tin' => '',
+                    'particulars' => '',
+                    'gross' => '',
+                    'debit' => $debit,
+                    'credit' => $credit,
+                ];
+            })
+            ->filter(fn(array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
+            ->sortBy('acctcode')
+            ->values()
+            ->map(fn(array $row, int $index) => [
+                'id' => 'transfer-expense-detail-' . ($index + 1),
+                'acctcode' => $row['acctcode'],
+                'acctname' => $row['acctname'],
+                'taxpayer' => '',
+                'tin' => '',
+                'particulars' => '',
+                'gross' => '',
+                'debit' => $row['debit'],
+                'credit' => $row['credit'],
+            ]);
     }
 
     private function jvBodyRows(string $brcode, string $startDate, array $prefixes, string $source): Collection
@@ -659,6 +715,9 @@ class TransferExpenseService
                 'total_credit' => 0,
             ],
             'data' => [],
+            'entries' => [],
+            'details' => [],
+            'transferTakeup' => 'transferexpense',
             'warnings' => [],
             'errors' => $errors,
         ];
