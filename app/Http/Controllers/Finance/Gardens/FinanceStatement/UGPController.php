@@ -23,17 +23,17 @@ class UGPController extends Controller
   $lastyear       = Carbon::parse($date->start_period)->subYear(1)->format('Y');
   $comparative    = Carbon::create($lastyear, 12, 1)->format('Y-m-d');
   $disarray       = [];
+  $finalArray     = [];
+  $subTotals      = [];
+  $extractme      = 'No';
 
-  $extractme = 'No';
-
-  $BrCode     = $brcode;
   $getbusName = LBBranch::select(DB::raw('RTRIM(BusName) AS BusName'))
-   ->where('brcode', '=', $BrCode)
+   ->where('brcode', '=', $brcode)
    ->first();
   $BusName = $getbusName->BusName;
 
   $getTCHK = CRM::selectRaw("SUM(EndBal+TrivEndBal+EpiEndBal) as TCHK, Posted")
-   ->where('BookCode', '=', $BrCode)
+   ->where('BookCode', '=', $brcode)
    ->where(DB::raw('CAST(DateFrom as DATE)'), '=', $date->start_period)
    ->where('Posted', '=', 1)
    ->groupby('Posted')
@@ -56,7 +56,7 @@ class UGPController extends Controller
    }
 
    $getUid = Fin_Contrec::select('uid')
-    ->where('brcode', '=', $BrCode)
+    ->where('brcode', '=', $brcode)
     ->where(DB::raw('CAST(cutoffdate as DATE)'), '=', $date->start_period)
     ->first();
    $UID = ! $getUid || is_null($getUid->uid) ? 0 : $getUid->uid;
@@ -67,9 +67,44 @@ class UGPController extends Controller
 
    if ($extractme == 'Yes') {
 
-    $this->extractYes($BrCode, $date, $comparative, $disarray, $nextyear);
+    // $sample = $this->extractYes($BrCode, $date, $comparative, $disarray, $nextyear);
+    $disarray = $this->extractYes($brcode, $date, $comparative, $disarray, $nextyear);
 
+    // return $sample;
    }
+
+   $getFinCont = Fin_Contrec::selectRaw("areaid,areaname,contyr,SUM(cn_lot) as tlot,SUM(cn_lot*0.10) as pcflot,SUM(cn_plan) as tplan,SUM(cn_plan*0.10) as pcfplan,SUM(cn_plan_plus) as tplan_plus,SUM(cn_plan_plus*0.10) as pcfplan_plus,SUM(cn_gold) as tplan_gold,SUM(cn_gold*0.10) as pcfplan_gold,SUM(cn_epi) as tepi,SUM(cn_epi*0.10) as pcfepi,SUM(ugp_lot) as ugplot,SUM(ugp_plan) as ugpplan,SUM(ugp_plan_plus) as ugpplanplus,SUM(ugp_epi) as ugpepi,SUM(ugp_current) as ugpc,SUM(ugp_non_current) as ugpnc,(gpr*100) as avggpr")
+    ->where('brcode', $brcode)
+    ->where(DB::raw("CAST(cutoffdate as DATE)"), $date->start_period)
+    ->groupby('areaid')
+    ->groupby('areaname')
+    ->groupby('contyr')
+    ->groupby('gpr')
+    ->orderby('contyr')
+    ->get();
+   if (count($getFinCont) == 0) {
+    return response()->json(['message' => 'Current Record Empty!'], 404);
+   }
+//    Grand totals
+   $gtotal = 0;
+   $gtupg  = 0;
+
+// SubTotals for LOT
+   $ttlot        = 0;
+   $tpcflot      = 0;
+   $tnetofpcflot = 0;
+   $tugp_lot     = 0;
+//
+   foreach ($getFinCont as $finContData) {
+    $xnetofpcflot = floatval($finContData->tlot - $finContData->pcflot);
+    $xlotgpr      = $xplangpr      = $xplan_plus_gpr      = $xplan_gold_gpr      = floatval($finContData->avggpr);
+
+    if ($finContData->tlot != 0 && $extractme == 'Yes') {
+     $this->xtLotFunction($finContData, $brcode, $xlotgpr, $xnetofpcflot, $subTotals, $ttlot, $tpcflot, $tnetofpcflot, $tugp_lot, $gtotal, $gtupg, $finalArray);
+    }
+   }
+   DB::commit();
+   return $getFinCont;
 
    return $disarray;
   } catch (QueryException $e) {
@@ -82,13 +117,59 @@ class UGPController extends Controller
   }
  }
 
+ public function xtLotFunction($finContData, $brcode, $xlotgpr, $xnetofpcflot, $subTotals, $ttlot, $tpcflot, $tnetofpcflot, $tugp_lot, $gtotal, $gtupg, $finalArray)
+ {
+  $getAvgGpr = Fin_Tbl_Areagpr::selectRaw("(gpr*100) as avggpr")
+   ->where('bookcode', $brcode)
+   ->where('areaid', $finContData->areaid)
+   ->where('nyear', $finContData->contyr)
+   ->orderby('nyear')
+   ->first();
+
+  $ctYr     = $finContData->contyr;
+  $areaName = $finContData->areaname;
+  $gpr      = ! $getAvgGpr || is_null($getAvgGpr->avggpr) ? '-' : $getAvgGpr->avggpr;
+  $ugp      = round(floatval($xnetofpcflot * $gpr) / 100, 2);
+  if ($gpr > 0 && $ugp == 0) {
+   if ($gpr > 1) {
+    $ugp = (($xnetofpcflot * $gpr) / 100);
+   } else {
+    $ugp = (($xnetofpcflot * $gpr));
+   }
+  }
+  $ttlot        += $finContData->tlot;
+  $tpcflot      += $finContData->pcflot;
+  $tnetofpcflot += $finContData->netofpcflot;
+  $tugp_lot     += $ugp;
+
+  $gtotal += $ttlot;
+  $gtupg  += $ugp;
+
+  if ($finContData->tlot == 0) {
+   $finContData->tlot = '-';
+  } else {
+   $finContData->tlot = '-';
+  }
+
+ }
+
  public function extractYes($brcode, $date, $comparative, $disarray, $nextyear)
  {
   $getAreas = Fin_Tbl_Areagpr::selectRaw("(AreaId) as AI, (AreaName) as An,(nyear) as Yr")
    ->where('bookcode', $brcode)
-   ->whereIn('AreaId', [DB::raw("SELECT AreaId from tcrm where BookCode ='" . $brcode . "' and CAST(DateFrom as Date) >='" . $comparative . "' and CAST(DateTo as DATE) <='" . $date->end_period . "'")])
+   ->whereIn('AreaId', function ($query) use ($brcode, $date, $comparative) {
+    $query->select('AreaId')
+     ->from('tcrm')
+     ->where('bookcode', $brcode)
+     ->where(DB::raw("CAST(DateFrom as DATE)"), '>=', $comparative)
+     ->where(DB::raw("CAST(DateTo as DATE)"), '<=', $date->end_period);
+   })
+   ->groupby('nyear')
+   ->groupby('AreaId')
+   ->groupby('AreaName')
+   ->orderby('AreaName')
+   ->orderby('nyear')
    ->get();
-
   foreach ($getAreas as $areaData) {
    $mtotal = $mtotal1 = $mtotal2 = $total_plan = $total_plan_plus = $total_plan_gold = $total_epi = 0;
 
@@ -142,23 +223,31 @@ class UGPController extends Controller
       ->where('TrivType', 'TRIVANTAGE')
       ->orWhere('TrivType', 'TRIVANTAGE PLUS')
       ->orWhere('TrivType', 'TRIVANTAGE GOLD')
-      ->selectRaw("DISTINCT(ContractNumber)")
+      ->selectRaw("DISTINCT(RTRIM(ContractNumber)) as ContractNumber, RTRIM(TrivType) as TrivType")
       ->get();
 
      $collectTriv = collect($subquery)
       ->where('TrivType', 'TRIVANTAGE')
+      ->select('ContractNumber')
+      ->flatten()
       ->values();
+
      $collectTrivPlus = collect($subquery)
       ->where('TrivType', 'TRIVANTAGE PLUS')
+      ->select('ContractNumber')
+      ->flatten()
       ->values();
      $collectTrivGold = collect($subquery)
       ->where('TrivType', 'TRIVANTAGE GOLD')
+      ->select('ContractNumber')
+      ->flatten()
       ->values();
+
      $getTriv = CRM::select('TrivEndBal')
       ->where('BookCode', $brcode)
       ->where('DateFrom', $date->start_period)
       ->where('ContNumber', $tcmData->ContNumber)
-      ->whereIN('ContNumber', [$collectTriv])
+      ->whereIN('ContNumber', $collectTriv)
       ->orderby('uniqueid')
       ->first();
      $total_plan += ! $getTriv || is_null($getTriv->TrivEndBal) ? 0 : $getTriv->TrivEndBal;
@@ -167,7 +256,7 @@ class UGPController extends Controller
       ->where('BookCode', $brcode)
       ->where('DateFrom', $date->start_period)
       ->where('ContNumber', $tcmData->ContNumber)
-      ->whereIN('ContNumber', [$collectTrivPlus])
+      ->whereIN('ContNumber', $collectTrivPlus)
       ->orderby('uniqueid')
       ->first();
 
@@ -177,7 +266,7 @@ class UGPController extends Controller
       ->where('BookCode', $brcode)
       ->where('DateFrom', $date->start_period)
       ->where('ContNumber', $tcmData->ContNumber)
-      ->whereIN('ContNumber', [$collectTrivGold])
+      ->whereIN('ContNumber', $collectTrivGold)
       ->orderby('uniqueid')
       ->first();
 
@@ -221,7 +310,7 @@ class UGPController extends Controller
      "ContYr"        => $areaData->Yr,
      "Total"         => $mtotal,
      "Total1"        => $mtotal1,
-     "Total2"        => $mtotal2,
+     "TotalLot"      => $mtotal2,
      "TotalPlan"     => $total_plan,
      "TotalPlanPlus" => $total_plan_plus,
      "TotalPlanGold" => $total_plan_gold,
@@ -235,21 +324,28 @@ class UGPController extends Controller
     $checkData = Fin_Contrec::select("areaid")
      ->where('brcode', $brcode)
      ->where('cutoffdate', $date->start_period)
-     ->where('areaid', $arrData->AreaId)
-     ->where('contyr', $arrData->ContYr)
+     ->where('areaid', $arrData['AreaId'])
+     ->where('contyr', $arrData['ContYr'])
      ->first();
 
     if (! $checkData) {
      Fin_Contrec::create([
-      "brcode"   => $brcode,
-      "areaid"   => $arrData->AreaId,
-      "areaname" => $arrData->AreaName,
-      "contyr"   => $arrData->ContYr,
-      "v_current",
+      "brcode"       => $brcode,
+      "areaid"       => $arrData['AreaId'],
+      "areaname"     => $arrData['AreaName'],
+      "contyr"       => $arrData['ContYr'],
+      "v_current"    => $arrData['Total'],
+      "non_current"  => $arrData['Total1'],
+      "cn_lot"       => $arrData['TotalLot'],
+      "cn_plan"      => $arrData['TotalPlan'],
+      "cn_plan_plus" => $arrData['TotalPlanPlus'],
+      "cn_gold"      => $arrData['TotalPlanGold'],
+      "cn_epi"       => $arrData['TotalEpi'],
+      "cutoffdate"   => $date->start_period,
      ]);
     }
    }
   }
-
+  return $disarray;
  }
 }
