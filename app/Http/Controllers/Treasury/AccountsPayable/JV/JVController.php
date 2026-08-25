@@ -2050,7 +2050,7 @@ class JVController extends Controller
             'entryArDetails.*.credit' => 'nullable|numeric',
 
             'entryArDetails.*.contractnumber' => 'nullable|string',
-            'entryArDetails.*.contractyear' => 'required|string',
+            'entryArDetails.*.contractyear' => 'nullable|string',
 
             'entryArDetails.*.plantype' => 'nullable|string',
             'entryArDetails.*.areaid' => 'nullable|string',
@@ -2061,8 +2061,6 @@ class JVController extends Controller
 
             'entryArDetails.*.acctcode.required' => 'Account Code is required.',
             'entryArDetails.*.acctname.required' => 'Account Name is required.',
-
-            'entryArDetails.*.contractyear.required' => 'Contract Year is required.',
         ]);
 
         if ($validator->fails()) {

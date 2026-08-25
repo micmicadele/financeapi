@@ -20,6 +20,7 @@ use App\Traits\JV\GeneratesEncodedEdited;
 use App\Models\Treasury\DVCheckData;
 use Illuminate\Support\Facades\DB;
 use App\Models\Treasury\CheckBook;
+use App\Models\Finance\areaGPR;
 
 class JVHelperCtrl extends Controller
 {
@@ -501,6 +502,19 @@ class JVHelperCtrl extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Default signatories saved successfully.'
+        ]);
+    }
+
+    public function getAreaName($brcode)
+    {
+        $areaNames = areaGPR::where('brcode', $brcode)
+            ->select('areaname')
+            ->distinct()
+            ->pluck('areaname');
+
+        return response()->json([
+            'brcode' => $brcode,
+            'areanames' => $areaNames,
         ]);
     }
 }

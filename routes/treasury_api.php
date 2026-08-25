@@ -259,6 +259,7 @@ Route::group(
 
                 Route::get('/default-signatories/{brcode}', [JVHelperCtrl::class, 'getDefaultSignatories']);
                 Route::post('/default-signatories', [JVHelperCtrl::class, 'saveDefaultSignatories']);
+                Route::get('/area/{brcode}', [JVHelperCtrl::class, 'getAreaName']);
             }
         );
     }
