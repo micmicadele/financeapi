@@ -289,6 +289,7 @@ class JVController extends Controller
         $jvnumber = $request->jvnumber;
 
         $entryAccounts = $request->entryAccounts;
+        $generatedDetailSubmit = $this->isGeneratedDetailSubmit($request);
         $transferExpenseSubmit = $this->isTransferExpenseSubmit($request);
         $this->validateEntryAccounts($entryAccounts);
 
@@ -393,18 +394,19 @@ class JVController extends Controller
                     $jvnumber,
                     $request->bank,
                     $request->checkno,
-                    $request->dvnumber
+                    $request->input('canceldv') ?: $request->dvnumber,
+                    $encoded
                 );
             }
 
             if (
-                $transferExpenseSubmit
+                $generatedDetailSubmit
                 && empty($request->input('entryAccountDetails', []))
             ) {
-                throw new \Exception('Transfer Expense details were not available for saving.');
+                throw new \Exception('Generated JV details were not available for saving.');
             }
 
-            if ($transferExpenseSubmit) {
+            if ($generatedDetailSubmit) {
                 $this->saveJvBodyDetails(
                     $brcode,
                     $jvnumber,
@@ -1686,6 +1688,31 @@ class JVController extends Controller
                         'edited' => $edited,
                     ]);
 
+                $effectiveTemporaryJv = $request->has('temporaryjv')
+                    ? $request->input('temporaryjv')
+                    : $jvhead->temporaryjv;
+
+                $cancelDvNumber = $request->input('canceldv')
+                    ?: $request->input('dvnumber')
+                    ?: $jvhead->canceldv
+                    ?: $jvhead->dvnumber;
+
+                $checkNo = $request->input('checkno') ?? $jvhead->checkno;
+
+                if (
+                    intval($effectiveTemporaryJv) === 0
+                    && $this->hasCancelledDvCheckTarget($checkNo, $cancelDvNumber)
+                ) {
+                    $this->tagCancelledDvCheck(
+                        $brcode,
+                        $jvnumber,
+                        $request->input('bank') ?? $jvhead->bank,
+                        $checkNo,
+                        $cancelDvNumber,
+                        $edited
+                    );
+                }
+
                 if ($request->has('entryAccounts')) {
                     JvDvBody::where('brcode', $brcode)
                         ->where('jvnumber', $jvnumber)
@@ -2213,6 +2240,36 @@ class JVController extends Controller
         }
     }
 
+    private function isGeneratedDetailSubmit(Request $request): bool
+    {
+        $mode = strtolower(trim((string) (
+            $request->input('transferTakeup')
+            ?? $request->input('transfertakeup')
+            ?? $request->input('transfer_takeup')
+            ?? ''
+        )));
+
+        if (in_array($mode, ['transferexpense', 'takeup', 'takeupexpense'], true)) {
+            return true;
+        }
+
+        if (strtolower(trim((string) $request->input('transtype'))) === 'transfer'
+            && substr(trim((string) $request->input('jvnumber')), 8, 2) === '04') {
+            return true;
+        }
+
+        return collect($this->requestEntryAccountDetails($request))
+            ->contains(function ($detail) {
+                $id = strtolower(trim((string) ($detail['id'] ?? '')));
+                $transferType = strtolower(trim((string) ($detail['transfer_type'] ?? $detail['transferType'] ?? '')));
+
+                return str_starts_with($id, 'transfer-expense-detail-')
+                    || str_starts_with($id, 'takeup-sharing-detail-')
+                    || str_starts_with($id, 'takeup-expense-detail-')
+                    || in_array($transferType, ['transferexpense', 'takeup', 'takeupexpense'], true);
+            });
+    }
+
     /**
      * Detect Transfer Expense submits even when the frontend omits transferTakeup.
      */
@@ -2458,8 +2515,30 @@ class JVController extends Controller
                 ->selectRaw('SUM(COALESCE(debit, 0) - COALESCE(credit, 0)) as net')
                 ->value('net'), 2);
 
-            // Do not duplicate a prefix that already has detail rows.
-            if ($bodyNet === $detailNet || (clone $detailQuery)->exists()) {
+            if ($bodyNet === $detailNet) {
+                continue;
+            }
+
+            // Advance controls share the same prefix across several branches,
+            // so one existing 200 row does not mean the prefix is complete.
+            if ($prefix === '200') {
+                $detailExists = JvDvBodyDetail::query()
+                    ->where('brcode', $brcode)
+                    ->where('jvnumber', $jvnumber)
+                    ->where(function ($query) {
+                        $query->whereNull('cancelled')
+                            ->orWhere('cancelled', '<>', 1);
+                    })
+                    ->where('acctcode', $bodyRow->acctcode)
+                    ->where('debit', round((float) ($bodyRow->debit ?? 0), 2))
+                    ->where('credit', round((float) ($bodyRow->credit ?? 0), 2))
+                    ->exists();
+
+                if ($detailExists) {
+                    continue;
+                }
+            } elseif ((clone $detailQuery)->exists()) {
+                // Do not duplicate department prefixes that already have detail rows.
                 continue;
             }
 
@@ -2489,33 +2568,50 @@ class JVController extends Controller
         }
     }
 
-    private function tagCancelledDvCheck(string $brcode, string $jvnumber, ?string $bank, ?string $checkNo, ?string $dvnumber = null): int
+    private function tagCancelledDvCheck(string $brcode, string $jvnumber, ?string $bank, ?string $checkNo, ?string $dvnumber = null, ?string $cancelledBy = null): int
     {
         $query = DVCheckData::where('brcode', $brcode);
         $checkNo = trim((string) $checkNo);
         $bank = trim((string) $bank);
+        $dvnumber = trim((string) $dvnumber);
 
         if ($checkNo !== '') {
-            $query->where('checknumber', $checkNo);
+            $checkQuery = (clone $query)->where('checknumber', $checkNo);
 
             if ($bank !== '') {
-                $query->where('bank', $bank);
-            }
-        } else {
-            $dvnumber = trim((string) $dvnumber);
-
-            if ($dvnumber === '') {
-                return 0;
+                $checkQuery->where('bank', $bank);
             }
 
-            $query->where('dvnumber', str_pad($dvnumber, 8, '0', STR_PAD_LEFT));
+            $updated = $this->markCancelledDvCheck($checkQuery, $cancelledBy);
+
+            if ($updated > 0 || $dvnumber === '') {
+                return $updated;
+            }
         }
 
+        if ($dvnumber === '') {
+            return 0;
+        }
+
+        return $this->markCancelledDvCheck(
+            $query->where('dvnumber', str_pad($dvnumber, 8, '0', STR_PAD_LEFT)),
+            $cancelledBy
+        );
+    }
+
+    private function hasCancelledDvCheckTarget(?string $checkNo, ?string $dvnumber): bool
+    {
+        return trim((string) $checkNo) !== ''
+            || trim((string) $dvnumber) !== '';
+    }
+
+    private function markCancelledDvCheck($query, ?string $cancelledBy): int
+    {
         return $query->update([
-            'prevchkstat' => DB::raw('checkstatus'),
+            'prevchkstat' => DB::raw('CASE WHEN checkstatus = 4 THEN prevchkstat ELSE checkstatus END'),
             'checkstatus' => 4,
             'cancelledfrom' => 'jv',
-            'cancelledby' => $jvnumber,
+            'cancelledby' => $cancelledBy,
             'cancelledon' => now(),
         ]);
     }

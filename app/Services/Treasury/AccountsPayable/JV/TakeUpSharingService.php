@@ -328,6 +328,7 @@ class TakeUpSharingService
     private function advanceCreditDefinitions(): Collection
     {
         return collect([
+            ['branch' => '011', 'code' => '200 1000-01', 'name' => 'ADVANCES FROM EGMPC BAESA'],
             ['branch' => '003', 'code' => '200 1000-03', 'name' => 'ADVANCES FROM LIPA CITY EGMPC'],
             ['branch' => '004', 'code' => '200 1000-04', 'name' => 'ADVANCES FROM BATANGAS'],
             ['branch' => '005', 'code' => '200 1000-05', 'name' => 'ADVANCES FROM EGMPC DAGUPAN'],
@@ -368,7 +369,7 @@ class TakeUpSharingService
         return $sharingRows
             ->map(fn(array $row) => [
                 'source' => $brcode,
-                'brcode' => $brcode,
+                'brcode' => $row['branchCode'],
                 'jvnumber' => $jvno,
                 'acctcode' => $row['acctcode'],
                 'acctname' => $row['acctname'],
