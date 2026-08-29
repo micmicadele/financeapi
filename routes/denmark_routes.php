@@ -12,6 +12,7 @@ use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVUtilities;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
 use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
+use App\Http\Controllers\Treasury\AccountsPayable\SIDRMonitoring\SIDRMonitoringController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\OREditingCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORHelperCtrl;
@@ -129,6 +130,25 @@ Route::group(
             ['prefix' => '/revolving-fund-voucher'],
             function () {
                 Route::get('/rrf-print/{rfv_number}/{branch_code}', [RFVCtrl::class, 'printRFV']);
+            }
+        );
+
+        // sidr monitoring
+        Route::group(
+            ['prefix' => '/sidr-monitoring'],
+            function () {
+                Route::group(
+                    ['prefix' => '/transactions'],
+                    function () {
+                        Route::post('/fetch', [SIDRMonitoringController::class, 'fetch']);
+                        Route::post('/entry', [SIDRMonitoringController::class, 'show']);
+                        Route::post('/save', [SIDRMonitoringController::class, 'save']);
+                        Route::post('/delete', [SIDRMonitoringController::class, 'delete']);
+                        Route::get('/taxpayers', [SIDRMonitoringController::class, 'taxpayers']);
+                        Route::post('/po-numbers', [SIDRMonitoringController::class, 'poNumbers']);
+                        Route::post('/jo-numbers', [SIDRMonitoringController::class, 'joNumbers']);
+                    }
+                );
             }
         );
 
