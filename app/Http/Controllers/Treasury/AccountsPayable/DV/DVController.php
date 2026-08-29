@@ -266,7 +266,7 @@ class DVController extends Controller
                 DVBody::create((array) $detail + ['dvnumber' => $dvnumber, 'brcode' => $request->brcode]);
             }
 
-            // Tag SI/DR invoice entries after the DV header/body rows are saved.
+            // Mark selected SIDR rows after the DV is saved.
             $this->tagSidrEntriesForDv($request, $dvnumber);
 
             //check dv detail
@@ -411,6 +411,7 @@ class DVController extends Controller
             ->delete();
     }
 
+    // Put the DV number on selected SIDR rows and save history.
     private function tagSidrEntriesForDv(Request $request, string $dvnumber): void
     {
         $sidrEntries = $this->validSidrEntries($request->input('sidrEntries', []), $request->brcode);
@@ -439,6 +440,7 @@ class DVController extends Controller
             return;
         }
 
+        // Older screens may send only reference numbers, so handle that too.
         $referenceNumbers = collect(explode(',', (string) $request->referenceNo))
             ->map(fn($refNumber) => trim($refNumber))
             ->filter()
@@ -459,6 +461,7 @@ class DVController extends Controller
             ->update(['dvnumber' => $dvnumber]);
     }
 
+    // Clean up selected SIDR rows from the UI.
     private function validSidrEntries($entries, string $defaultBrcode): array
     {
         if (!is_array($entries)) {
@@ -490,6 +493,7 @@ class DVController extends Controller
             ->all();
     }
 
+    // Save that this SIDR row was made into a DV.
     private function saveSidrHistoryAction(array $entry, string $defaultAction, ?string $empid, ?string $dvnumber = null): void
     {
         $invoice = InvoiceEntry::where('brcode', '=', $entry['brcode'])
@@ -512,6 +516,7 @@ class DVController extends Controller
         ]);
     }
 
+    // Store who did it, plus the exact date and time.
     private function generateEncodedEdited(string $empid): string
     {
         return trim($empid) . '-' . now()->format('YmdHis');

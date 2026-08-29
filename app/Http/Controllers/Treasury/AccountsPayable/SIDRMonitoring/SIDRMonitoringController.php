@@ -24,6 +24,7 @@ class SIDRMonitoringController extends Controller
         $this->dateHelper = new DateHelperCtrl();
     }
 
+    // Get the SIDR rows the user is allowed to see.
     public function fetch(Request $request)
     {
         $validation = Validator::make(
@@ -53,6 +54,7 @@ class SIDRMonitoringController extends Controller
         return response()->json($data, 200);
     }
 
+    // Get one SIDR row for the edit form.
     public function show(Request $request)
     {
         $validation = Validator::make(
@@ -90,6 +92,7 @@ class SIDRMonitoringController extends Controller
         return response()->json($entry, 200);
     }
 
+    // Add or update a SIDR row, then save what happened in history.
     public function save(Request $request)
     {
         if ($request->has('amount')) {
@@ -166,6 +169,7 @@ class SIDRMonitoringController extends Controller
                     'entrydate' => Carbon::now()->format('Y-m-d'),
                 ]));
 
+                // Save history after the new transaction number is created.
                 $this->saveHistoryAction($request, 'add', $brcode, $nextTransnum, $payload);
 
                 return $nextTransnum;
@@ -185,6 +189,7 @@ class SIDRMonitoringController extends Controller
                 abort(response()->json(['message' => 'SIDR entry was not found or can no longer be edited.'], 404));
             }
 
+            // Save history using the same transaction number that was edited.
             $this->saveHistoryAction($request, 'edit', $brcode, $transnum, $payload);
 
             return $transnum;
@@ -201,6 +206,7 @@ class SIDRMonitoringController extends Controller
         ], 200);
     }
 
+    // Hide a SIDR row, then save the delete action in history.
     public function delete(Request $request)
     {
         $validation = Validator::make(
@@ -244,6 +250,7 @@ class SIDRMonitoringController extends Controller
                 ->update(['status' => 1]);
 
             if ($updated) {
+                // Keep the old details before the row is hidden.
                 $this->saveHistoryAction($request, 'delete', $brcode, $transnum, (array) $entry->getAttributes());
             }
 
@@ -257,6 +264,7 @@ class SIDRMonitoringController extends Controller
         return response()->json(['message' => 'SIDR entry deleted successfully.'], 200);
     }
 
+    // Get supplier choices for the SIDR form.
     public function taxpayers(Request $request)
     {
         $search = trim((string) $request->query('search', ''));
@@ -279,6 +287,7 @@ class SIDRMonitoringController extends Controller
         return response()->json($taxpayers, 200);
     }
 
+    // Get P.O choices for the selected branch and type.
     public function poNumbers(Request $request)
     {
         $validation = Validator::make($request->all(), [
@@ -312,6 +321,7 @@ class SIDRMonitoringController extends Controller
         return response()->json($poNumbers, 200);
     }
 
+    // Get J.O choices for the selected branch.
     public function joNumbers(Request $request)
     {
         $validation = Validator::make($request->all(), [
@@ -333,6 +343,7 @@ class SIDRMonitoringController extends Controller
         return response()->json($joNumbers, 200);
     }
 
+    // Common SIDR list used by the dashboard and edit form.
     private function invoiceQuery()
     {
         return InvoiceEntry::select(
@@ -356,6 +367,7 @@ class SIDRMonitoringController extends Controller
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tinvoiceentry.brcode');
     }
 
+    // Hide deleted rows and rows already made into a DV.
     private function applyVisibleRowsFilter($query): void
     {
         $query->where('tinvoiceentry.status', '=', 0)
@@ -365,6 +377,7 @@ class SIDRMonitoringController extends Controller
             });
     }
 
+    // Show only branches the user can access.
     private function applyBranchFilter($query, Request $request): void
     {
         if (!empty($request->brcode)) {
@@ -385,6 +398,7 @@ class SIDRMonitoringController extends Controller
         }
     }
 
+    // Filter by SI/DR date when dates are selected.
     private function applyDateFilter($query, Request $request): void
     {
         if (!empty($request->fromDate) && !empty($request->toDate)) {
@@ -403,6 +417,7 @@ class SIDRMonitoringController extends Controller
         }
     }
 
+    // Check if the user can access this branch.
     private function hasBranchAccess($empid, string $brcode): bool
     {
         $branchAccess = $this->auth->getBranches($empid)->getData();
@@ -416,6 +431,7 @@ class SIDRMonitoringController extends Controller
         return false;
     }
 
+    // Remove commas from amounts before saving.
     private function normalizeAmount($value): float
     {
         if ($value === null || $value === '') {
@@ -427,6 +443,7 @@ class SIDRMonitoringController extends Controller
         return is_numeric($normalized) ? (float) $normalized : 0.0;
     }
 
+    // Save a clear history row for the SIDR action.
     private function saveHistoryAction(Request $request, string $defaultAction, string $brcode, string $transnum, array $entry = []): void
     {
         $history = is_array($request->input('history')) ? $request->input('history') : [];
@@ -445,6 +462,7 @@ class SIDRMonitoringController extends Controller
         ]);
     }
 
+    // Store who did it, plus the exact date and time.
     private function generateEncodedEdited(string $empid): string
     {
         return trim($empid) . '-' . now()->format('YmdHis');

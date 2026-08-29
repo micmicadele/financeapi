@@ -440,7 +440,7 @@ class JVController extends Controller
                 ->where('jvnumber', $jvnumber)
                 ->delete();
 
-            // Tag SI/DR invoice entries only after the JV save work succeeds.
+            // Mark selected SIDR rows after the JV is saved.
             $this->tagSidrEntriesForJv($request, $brcode, $jvnumber);
 
             DB::connection('tfinance')->commit();
@@ -2646,6 +2646,7 @@ class JVController extends Controller
         return is_numeric($normalized) ? (float) $normalized : $value;
     }
 
+    // Put the JV number on selected SIDR rows and save history.
     private function tagSidrEntriesForJv(Request $request, string $brcode, string $jvnumber): void
     {
         $sidrEntries = $this->validSidrEntries($request->input('sidrEntries', []), $brcode);
@@ -2676,6 +2677,7 @@ class JVController extends Controller
             return;
         }
 
+        // Older screens may send only reference numbers, so handle that too.
         $referenceNumbers = collect(explode(',', (string) $request->referenceNo))
             ->map(fn($referenceNumber) => trim($referenceNumber))
             ->filter()
@@ -2698,6 +2700,7 @@ class JVController extends Controller
             ->update(['jvnumber' => $jvnumber]);
     }
 
+    // Clean up selected SIDR rows from the UI.
     private function validSidrEntries($entries, string $defaultBrcode): array
     {
         if (!is_array($entries)) {
@@ -2729,6 +2732,7 @@ class JVController extends Controller
             ->all();
     }
 
+    // Save that this SIDR row was made into a JV.
     private function saveSidrHistoryAction(array $entry, string $defaultAction, ?string $empid, ?string $jvnumber = null): void
     {
         $invoice = DB::connection('tfinance')
