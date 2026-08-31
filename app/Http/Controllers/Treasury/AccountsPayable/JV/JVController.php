@@ -13,6 +13,7 @@ use App\Models\Finance\JVDvAr;
 use App\Models\Finance\JvDvsharing;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\DVBody;
+use App\Models\Finance\HistoryAction;
 use App\Models\Treasury\DVCheckData;
 use App\Services\Treasury\AccountsPayable\JV\ReverseJvService;
 use App\Services\Treasury\AccountsPayable\JV\RrfExtractionService;
@@ -438,6 +439,9 @@ class JVController extends Controller
             JVDvAr::where('brcode', $brcode)
                 ->where('jvnumber', $jvnumber)
                 ->delete();
+
+            // Mark selected SIDR rows after the JV is saved.
+            $this->tagSidrEntriesForJv($request, $brcode, $jvnumber);
 
             DB::connection('tfinance')->commit();
 
@@ -2640,6 +2644,117 @@ class JVController extends Controller
         $normalized = str_replace(',', '', (string) $value);
 
         return is_numeric($normalized) ? (float) $normalized : $value;
+    }
+
+    // Put the JV number on selected SIDR rows and save history.
+    private function tagSidrEntriesForJv(Request $request, string $brcode, string $jvnumber): void
+    {
+        $sidrEntries = $this->validSidrEntries($request->input('sidrEntries', []), $brcode);
+
+        if (!empty($sidrEntries)) {
+            foreach ($sidrEntries as $entry) {
+                $updated = DB::connection('tfinance')
+                    ->table('tinvoiceentry')
+                    ->where('brcode', $entry['brcode'])
+                    ->where('transnum', $entry['transnum'])
+                    ->where('status', 0)
+                    ->where(function ($query) {
+                        $query->whereNull('jvnumber')
+                            ->orWhere('jvnumber', '');
+                    })
+                    ->update(['jvnumber' => $jvnumber]);
+
+                if ($updated) {
+                    $this->saveSidrHistoryAction(
+                        $entry,
+                        'make-jv',
+                        $request->empid,
+                        $jvnumber
+                    );
+                }
+            }
+
+            return;
+        }
+
+        // Older screens may send only reference numbers, so handle that too.
+        $referenceNumbers = collect(explode(',', (string) $request->referenceNo))
+            ->map(fn($referenceNumber) => trim($referenceNumber))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($referenceNumbers->isEmpty()) {
+            return;
+        }
+
+        DB::connection('tfinance')
+            ->table('tinvoiceentry')
+            ->where('brcode', $brcode)
+            ->where('status', 0)
+            ->whereIn('referencenum', $referenceNumbers->all())
+            ->where(function ($query) {
+                $query->whereNull('jvnumber')
+                    ->orWhere('jvnumber', '');
+            })
+            ->update(['jvnumber' => $jvnumber]);
+    }
+
+    // Clean up selected SIDR rows from the UI.
+    private function validSidrEntries($entries, string $defaultBrcode): array
+    {
+        if (!is_array($entries)) {
+            return [];
+        }
+
+        return collect($entries)
+            ->map(function ($entry) use ($defaultBrcode) {
+                if (!is_array($entry)) {
+                    return null;
+                }
+
+                $brcode = trim((string) ($entry['brcode'] ?? $defaultBrcode));
+                $transnum = trim((string) ($entry['transnum'] ?? ''));
+
+                if ($brcode === '' || $transnum === '') {
+                    return null;
+                }
+
+                return [
+                    'brcode' => $brcode,
+                    'transnum' => $transnum,
+                    'history' => is_array($entry['history'] ?? null) ? $entry['history'] : [],
+                ];
+            })
+            ->filter()
+            ->unique(fn($entry) => $entry['brcode'] . '|' . $entry['transnum'])
+            ->values()
+            ->all();
+    }
+
+    // Save that this SIDR row was made into a JV.
+    private function saveSidrHistoryAction(array $entry, string $defaultAction, ?string $empid, ?string $jvnumber = null): void
+    {
+        $invoice = DB::connection('tfinance')
+            ->table('tinvoiceentry')
+            ->where('brcode', $entry['brcode'])
+            ->where('transnum', $entry['transnum'])
+            ->first();
+
+        $history = is_array($entry['history'] ?? null) ? $entry['history'] : [];
+        $actionType = trim((string) ($history['action'] ?? $defaultAction));
+        $historyEmpid = trim((string) ($history['empid'] ?? $empid ?? ''));
+
+        HistoryAction::create([
+            'brcode' => $entry['brcode'],
+            'program_name' => $history['module'] ?? 'SIDR Monitoring',
+            'transaction_number' => $entry['transnum'],
+            'transaction_date' => now(),
+            'action_type' => $actionType,
+            'particulars' => $invoice?->particulars,
+            'empid' => $this->generateEncodedEdited($historyEmpid),
+            'reason' => $history['reason'] ?? ($jvnumber ? "JV# {$jvnumber}" : null),
+        ]);
     }
 
     private function getJvBodyDetails($brcode, $jvnumber)
