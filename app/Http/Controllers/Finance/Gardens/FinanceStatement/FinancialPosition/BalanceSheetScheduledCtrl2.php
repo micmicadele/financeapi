@@ -5,9 +5,8 @@ namespace App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPositio
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\Contrec;
 use App\Models\Finance\FinVpSched;
-use App\Models\Finance\tFin_Gl;
-use App\Models\Finance\tJvDvBody;
 use App\Models\Libraries\Finance\TFINGeneralLedger;
+use App\Models\Finance\tJvDvBody;
 use Illuminate\Support\Facades\DB;
 
 class BalanceSheetScheduledCtrl2 extends BalanceSheetScheduledBase
@@ -22,7 +21,7 @@ class BalanceSheetScheduledCtrl2 extends BalanceSheetScheduledBase
 
     protected function getGlModel(): string
     {
-        return tFin_Gl::class;
+        return TFINGeneralLedger::class;
     }
 
     protected function shouldDeleteOnUnposted(): bool
