@@ -4,11 +4,6 @@
     $tsavings = $tsavings1 = $tsavings2 = 0;
     $tcurrent = $tcurrent1 = $tcurrent2 = 0;
 
-    $disarray1_count = count($disarray1);
-    $disarray2_count = count($disarray2);
-    $disarray3_count = count($disarray3);
-
-    $body_count = $disarray1_count + $disarray2_count + $disarray3_count;
 @endphp
 
 {{-- REVOLVING AND OPERATING FUND --}}
@@ -20,11 +15,8 @@
         <td colspan="4" height="4"></td>
     </tr>
 
-    @php $row_count = 0; @endphp
-
     @foreach ($disarray1 as $row)
         @php
-            $row_count++;
             $acctcode = trim($row['acctcode']);
             $acctname = trim($row['acctname']);
             $total = floatval($row['total']);
@@ -70,17 +62,6 @@
             <td width='80' align='right'>{{ $total2 }} </td>
         </tr>
 
-        @if ($row_count > 33 && $body_count != 32)
-            @include(
-                'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
-                [
-                    'header' => $header,
-                    'disacctcode' => $disacctcode,
-                ]
-            )
-
-            @php $row_count = 0; @endphp
-        @endif
     @endforeach
 
     @php
@@ -141,7 +122,6 @@
 
     @foreach ($disarray2 as $row)
         @php
-            $row_count++;
             $acctcode = trim($row['acctcode']);
             $acctname = trim($row['acctname']);
             $total = floatval($row['total']);
@@ -186,17 +166,6 @@
             <td width='80' align='right'> {{ $total2 }}</td>
         </tr>
 
-        @if ($row_count > 33 && $body_count != 32)
-            @include(
-                'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
-                [
-                    'header' => $header,
-                    'disacctcode' => $disacctcode,
-                ]
-            )
-
-            @php $row_count = 0; @endphp
-        @endif
     @endforeach
 
     @php
@@ -299,7 +268,6 @@
 
     @foreach ($disarray3 as $item)
         @php
-            $row_count++;
             $acctcode = trim($item['acctcode']);
             $acctname = trim($item['acctname']);
             $total = floatval($item['total']);
@@ -344,17 +312,6 @@
             <td width='80' align='right'> {{ $total2 }}</td>
         </tr>
 
-        @if ($row_count > 33 && $body_count != 32)
-            @include(
-                'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
-                [
-                    'header' => $header,
-                    'disacctcode' => $disacctcode,
-                ]
-            )
-
-            @php $row_count = 0; @endphp
-        @endif
     @endforeach
 
     @php

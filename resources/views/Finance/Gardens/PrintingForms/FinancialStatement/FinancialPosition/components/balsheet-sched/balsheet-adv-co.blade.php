@@ -1,4 +1,4 @@
-<table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+<table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222;">
     @php
         $tempareaid = '';
         $ttotal = $ttotal1 = $ttotal2 = 0;
@@ -68,9 +68,9 @@
         <td colspan="4" height="4"></td>
     </tr>
     <tr>
-        <td width='180'><b>TOTAL</b></td>
-        <td width='145' align='right'><b>{{ $ttotal }}</b></td>
-        <td width='100' align='right'><b>{{ $ttotal1 }}</b></td>
-        <td width='100' align='right'><b>{{ $ttotal2 }}</b></td>
+        <td width='180' align="right"><b>TOTAL</b></td>
+        <td width='145' align='right' style="border-top: 1px solid black;"><b>{{ $ttotal }}</b></td>
+        <td width='100' align='right' style="border-top: 1px solid black;"><b>{{ $ttotal1 }}</b></td>
+        <td width='100' align='right' style="border-top: 1px solid black;"><b>{{ $ttotal2 }}</b></td>
     </tr>
 </table>
