@@ -13,6 +13,7 @@ use App\Models\Finance\JVDvAr;
 use App\Models\Finance\JvDvsharing;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\DVBody;
+use App\Models\Finance\HistoryAction;
 use App\Models\Treasury\DVCheckData;
 use App\Services\Treasury\AccountsPayable\JV\ReverseJvService;
 use App\Services\Treasury\AccountsPayable\JV\RrfExtractionService;
@@ -289,6 +290,7 @@ class JVController extends Controller
         $jvnumber = $request->jvnumber;
 
         $entryAccounts = $request->entryAccounts;
+        $generatedDetailSubmit = $this->isGeneratedDetailSubmit($request);
         $transferExpenseSubmit = $this->isTransferExpenseSubmit($request);
         $this->validateEntryAccounts($entryAccounts);
 
@@ -393,18 +395,19 @@ class JVController extends Controller
                     $jvnumber,
                     $request->bank,
                     $request->checkno,
-                    $request->dvnumber
+                    $request->input('canceldv') ?: $request->dvnumber,
+                    $encoded
                 );
             }
 
             if (
-                $transferExpenseSubmit
+                $generatedDetailSubmit
                 && empty($request->input('entryAccountDetails', []))
             ) {
-                throw new \Exception('Transfer Expense details were not available for saving.');
+                throw new \Exception('Generated JV details were not available for saving.');
             }
 
-            if ($transferExpenseSubmit) {
+            if ($generatedDetailSubmit) {
                 $this->saveJvBodyDetails(
                     $brcode,
                     $jvnumber,
@@ -436,6 +439,9 @@ class JVController extends Controller
             JVDvAr::where('brcode', $brcode)
                 ->where('jvnumber', $jvnumber)
                 ->delete();
+
+            // Mark selected SIDR rows after the JV is saved.
+            $this->tagSidrEntriesForJv($request, $brcode, $jvnumber);
 
             DB::connection('tfinance')->commit();
 
@@ -1686,6 +1692,31 @@ class JVController extends Controller
                         'edited' => $edited,
                     ]);
 
+                $effectiveTemporaryJv = $request->has('temporaryjv')
+                    ? $request->input('temporaryjv')
+                    : $jvhead->temporaryjv;
+
+                $cancelDvNumber = $request->input('canceldv')
+                    ?: $request->input('dvnumber')
+                    ?: $jvhead->canceldv
+                    ?: $jvhead->dvnumber;
+
+                $checkNo = $request->input('checkno') ?? $jvhead->checkno;
+
+                if (
+                    intval($effectiveTemporaryJv) === 0
+                    && $this->hasCancelledDvCheckTarget($checkNo, $cancelDvNumber)
+                ) {
+                    $this->tagCancelledDvCheck(
+                        $brcode,
+                        $jvnumber,
+                        $request->input('bank') ?? $jvhead->bank,
+                        $checkNo,
+                        $cancelDvNumber,
+                        $edited
+                    );
+                }
+
                 if ($request->has('entryAccounts')) {
                     JvDvBody::where('brcode', $brcode)
                         ->where('jvnumber', $jvnumber)
@@ -2213,6 +2244,36 @@ class JVController extends Controller
         }
     }
 
+    private function isGeneratedDetailSubmit(Request $request): bool
+    {
+        $mode = strtolower(trim((string) (
+            $request->input('transferTakeup')
+            ?? $request->input('transfertakeup')
+            ?? $request->input('transfer_takeup')
+            ?? ''
+        )));
+
+        if (in_array($mode, ['transferexpense', 'takeup', 'takeupexpense'], true)) {
+            return true;
+        }
+
+        if (strtolower(trim((string) $request->input('transtype'))) === 'transfer'
+            && substr(trim((string) $request->input('jvnumber')), 8, 2) === '04') {
+            return true;
+        }
+
+        return collect($this->requestEntryAccountDetails($request))
+            ->contains(function ($detail) {
+                $id = strtolower(trim((string) ($detail['id'] ?? '')));
+                $transferType = strtolower(trim((string) ($detail['transfer_type'] ?? $detail['transferType'] ?? '')));
+
+                return str_starts_with($id, 'transfer-expense-detail-')
+                    || str_starts_with($id, 'takeup-sharing-detail-')
+                    || str_starts_with($id, 'takeup-expense-detail-')
+                    || in_array($transferType, ['transferexpense', 'takeup', 'takeupexpense'], true);
+            });
+    }
+
     /**
      * Detect Transfer Expense submits even when the frontend omits transferTakeup.
      */
@@ -2458,8 +2519,30 @@ class JVController extends Controller
                 ->selectRaw('SUM(COALESCE(debit, 0) - COALESCE(credit, 0)) as net')
                 ->value('net'), 2);
 
-            // Do not duplicate a prefix that already has detail rows.
-            if ($bodyNet === $detailNet || (clone $detailQuery)->exists()) {
+            if ($bodyNet === $detailNet) {
+                continue;
+            }
+
+            // Advance controls share the same prefix across several branches,
+            // so one existing 200 row does not mean the prefix is complete.
+            if ($prefix === '200') {
+                $detailExists = JvDvBodyDetail::query()
+                    ->where('brcode', $brcode)
+                    ->where('jvnumber', $jvnumber)
+                    ->where(function ($query) {
+                        $query->whereNull('cancelled')
+                            ->orWhere('cancelled', '<>', 1);
+                    })
+                    ->where('acctcode', $bodyRow->acctcode)
+                    ->where('debit', round((float) ($bodyRow->debit ?? 0), 2))
+                    ->where('credit', round((float) ($bodyRow->credit ?? 0), 2))
+                    ->exists();
+
+                if ($detailExists) {
+                    continue;
+                }
+            } elseif ((clone $detailQuery)->exists()) {
+                // Do not duplicate department prefixes that already have detail rows.
                 continue;
             }
 
@@ -2489,33 +2572,50 @@ class JVController extends Controller
         }
     }
 
-    private function tagCancelledDvCheck(string $brcode, string $jvnumber, ?string $bank, ?string $checkNo, ?string $dvnumber = null): int
+    private function tagCancelledDvCheck(string $brcode, string $jvnumber, ?string $bank, ?string $checkNo, ?string $dvnumber = null, ?string $cancelledBy = null): int
     {
         $query = DVCheckData::where('brcode', $brcode);
         $checkNo = trim((string) $checkNo);
         $bank = trim((string) $bank);
+        $dvnumber = trim((string) $dvnumber);
 
         if ($checkNo !== '') {
-            $query->where('checknumber', $checkNo);
+            $checkQuery = (clone $query)->where('checknumber', $checkNo);
 
             if ($bank !== '') {
-                $query->where('bank', $bank);
-            }
-        } else {
-            $dvnumber = trim((string) $dvnumber);
-
-            if ($dvnumber === '') {
-                return 0;
+                $checkQuery->where('bank', $bank);
             }
 
-            $query->where('dvnumber', str_pad($dvnumber, 8, '0', STR_PAD_LEFT));
+            $updated = $this->markCancelledDvCheck($checkQuery, $cancelledBy);
+
+            if ($updated > 0 || $dvnumber === '') {
+                return $updated;
+            }
         }
 
+        if ($dvnumber === '') {
+            return 0;
+        }
+
+        return $this->markCancelledDvCheck(
+            $query->where('dvnumber', str_pad($dvnumber, 8, '0', STR_PAD_LEFT)),
+            $cancelledBy
+        );
+    }
+
+    private function hasCancelledDvCheckTarget(?string $checkNo, ?string $dvnumber): bool
+    {
+        return trim((string) $checkNo) !== ''
+            || trim((string) $dvnumber) !== '';
+    }
+
+    private function markCancelledDvCheck($query, ?string $cancelledBy): int
+    {
         return $query->update([
-            'prevchkstat' => DB::raw('checkstatus'),
+            'prevchkstat' => DB::raw('CASE WHEN checkstatus = 4 THEN prevchkstat ELSE checkstatus END'),
             'checkstatus' => 4,
             'cancelledfrom' => 'jv',
-            'cancelledby' => $jvnumber,
+            'cancelledby' => $cancelledBy,
             'cancelledon' => now(),
         ]);
     }
@@ -2544,6 +2644,117 @@ class JVController extends Controller
         $normalized = str_replace(',', '', (string) $value);
 
         return is_numeric($normalized) ? (float) $normalized : $value;
+    }
+
+    // Put the JV number on selected SIDR rows and save history.
+    private function tagSidrEntriesForJv(Request $request, string $brcode, string $jvnumber): void
+    {
+        $sidrEntries = $this->validSidrEntries($request->input('sidrEntries', []), $brcode);
+
+        if (!empty($sidrEntries)) {
+            foreach ($sidrEntries as $entry) {
+                $updated = DB::connection('tfinance')
+                    ->table('tinvoiceentry')
+                    ->where('brcode', $entry['brcode'])
+                    ->where('transnum', $entry['transnum'])
+                    ->where('status', 0)
+                    ->where(function ($query) {
+                        $query->whereNull('jvnumber')
+                            ->orWhere('jvnumber', '');
+                    })
+                    ->update(['jvnumber' => $jvnumber]);
+
+                if ($updated) {
+                    $this->saveSidrHistoryAction(
+                        $entry,
+                        'make-jv',
+                        $request->empid,
+                        $jvnumber
+                    );
+                }
+            }
+
+            return;
+        }
+
+        // Older screens may send only reference numbers, so handle that too.
+        $referenceNumbers = collect(explode(',', (string) $request->referenceNo))
+            ->map(fn($referenceNumber) => trim($referenceNumber))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($referenceNumbers->isEmpty()) {
+            return;
+        }
+
+        DB::connection('tfinance')
+            ->table('tinvoiceentry')
+            ->where('brcode', $brcode)
+            ->where('status', 0)
+            ->whereIn('referencenum', $referenceNumbers->all())
+            ->where(function ($query) {
+                $query->whereNull('jvnumber')
+                    ->orWhere('jvnumber', '');
+            })
+            ->update(['jvnumber' => $jvnumber]);
+    }
+
+    // Clean up selected SIDR rows from the UI.
+    private function validSidrEntries($entries, string $defaultBrcode): array
+    {
+        if (!is_array($entries)) {
+            return [];
+        }
+
+        return collect($entries)
+            ->map(function ($entry) use ($defaultBrcode) {
+                if (!is_array($entry)) {
+                    return null;
+                }
+
+                $brcode = trim((string) ($entry['brcode'] ?? $defaultBrcode));
+                $transnum = trim((string) ($entry['transnum'] ?? ''));
+
+                if ($brcode === '' || $transnum === '') {
+                    return null;
+                }
+
+                return [
+                    'brcode' => $brcode,
+                    'transnum' => $transnum,
+                    'history' => is_array($entry['history'] ?? null) ? $entry['history'] : [],
+                ];
+            })
+            ->filter()
+            ->unique(fn($entry) => $entry['brcode'] . '|' . $entry['transnum'])
+            ->values()
+            ->all();
+    }
+
+    // Save that this SIDR row was made into a JV.
+    private function saveSidrHistoryAction(array $entry, string $defaultAction, ?string $empid, ?string $jvnumber = null): void
+    {
+        $invoice = DB::connection('tfinance')
+            ->table('tinvoiceentry')
+            ->where('brcode', $entry['brcode'])
+            ->where('transnum', $entry['transnum'])
+            ->first();
+
+        $history = is_array($entry['history'] ?? null) ? $entry['history'] : [];
+        $actionType = trim((string) ($history['action'] ?? $defaultAction));
+        $historyEmpid = trim((string) ($history['empid'] ?? $empid ?? ''));
+
+        HistoryAction::create([
+            'brcode' => $entry['brcode'],
+            'program_name' => $history['module'] ?? 'SIDR Monitoring',
+            'transaction_number' => $entry['transnum'],
+            'transaction_date' => now(),
+            'action_type' => $actionType,
+            'particulars' => $invoice?->particulars,
+            'empid' => $this->generateEncodedEdited($historyEmpid),
+            'reason' => $history['reason'] ?? ($jvnumber ? "JV# {$jvnumber}" : null),
+        ]);
     }
 
     private function getJvBodyDetails($brcode, $jvnumber)
