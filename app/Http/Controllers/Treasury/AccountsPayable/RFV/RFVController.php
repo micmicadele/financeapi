@@ -48,7 +48,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -1055,10 +1055,9 @@ class RFVController extends Controller
             ], 400);
         }
 
-        CheckBook::create(array_merge($checkBookData, [
-            'BankName' => $bankName,
-            'BrCode' => $brcode,
-        ]));
+        CheckBook::where('BankName', $bankName)
+            ->where('BrCode', $brcode)
+            ->update($checkBookData);
 
         return response()->json([
             'status' => 'success',
