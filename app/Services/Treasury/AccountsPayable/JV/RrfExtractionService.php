@@ -23,11 +23,12 @@ class RrfExtractionService
         $branch = LBBranch::find($brcode);
         $company = trim((string) ($branch?->Company ?? ''));
         [$revolvingFundCode, $variousPayableCode] = $this->accountCodesForCompany($company);
+        $rrfNumbers = $this->parseRrfNumbers($rrfno);
 
         $rfvHeads = RFVHead::query()
             ->select('rfvnum', 'brcode', 'rrfnum', 'jvnum')
             ->where('brcode', $brcode)
-            ->where('rrfnum', $rrfno)
+            ->whereIn('rrfnum', $rrfNumbers)
             ->where('cancelled', 0)
             ->get();
 
@@ -60,7 +61,7 @@ class RrfExtractionService
             ])
             ->values();
 
-        $rows = $this->appendRevolvingFundRows($rows, $revolvingFundCode, $variousPayableCode);
+        $rows = $this->formatPreviewRows($rows, $revolvingFundCode, $variousPayableCode);
 
         if ($rows->isEmpty()) {
             return $this->emptyResponse($brcode, $rrfno, $dvno, 'No extractable accounting entries found.');
@@ -93,6 +94,17 @@ class RrfExtractionService
             'warnings' => $warnings,
             'errors' => [],
         ];
+    }
+
+    private function parseRrfNumbers(string $rrfno): array
+    {
+        $numbers = collect(explode(',', $rrfno))
+            ->map(fn ($number) => trim($number))
+            ->filter(fn ($number) => $number !== '')
+            ->values()
+            ->all();
+
+        return $numbers === [] ? [$rrfno] : $numbers;
     }
 
     private function getGroupedRfvRows(string $brcode, Collection $rfvNumbers, string $revolvingFundCode): Collection
@@ -169,20 +181,58 @@ class RrfExtractionService
             ]);
     }
 
-    private function appendRevolvingFundRows(Collection $rows, string $revolvingFundCode, string $variousPayableCode): Collection
+    private function formatPreviewRows(Collection $rows, string $revolvingFundCode, string $variousPayableCode): Collection
     {
-        return $rows
-            ->map(function (array $row) use ($revolvingFundCode, $variousPayableCode) {
-                $isRevolving = in_array($row['acctcode'], [$revolvingFundCode, $variousPayableCode], true);
+        $formatted = collect();
+        $fundDebit = 0.0;
+        $fundCredit = 0.0;
 
-                return [
-                    ...$row,
-                    'acctname' => $row['acctname'] ?? $this->accountName($row['acctcode']),
-                    'is_revolving_fund' => $isRevolving,
-                ];
-            })
-            ->sortBy(fn (array $row) => $row['is_revolving_fund'] ? 1 : 0)
-            ->values();
+        foreach ($rows as $row) {
+            if (in_array($row['acctcode'], [$revolvingFundCode, $variousPayableCode], true)) {
+                $fundDebit += (float) $row['debit'];
+                $fundCredit += (float) $row['credit'];
+                continue;
+            }
+
+            if ((float) $row['debit'] > 0) {
+                $formatted->push($this->previewRow($row, (float) $row['debit'], 0.0));
+            }
+
+            if ((float) $row['credit'] > 0) {
+                $formatted->push($this->previewRow($row, 0.0, (float) $row['credit']));
+            }
+        }
+
+        if ($fundDebit > 0) {
+            $formatted->push($this->previewRow($this->revolvingFundRow($revolvingFundCode), $fundDebit, 0.0, true));
+        }
+
+        if ($fundCredit > 0) {
+            $formatted->push($this->previewRow($this->revolvingFundRow($revolvingFundCode), 0.0, $fundCredit, true));
+        }
+
+        return $formatted->values();
+    }
+
+    private function previewRow(array $row, float $debit, float $credit, bool $isRevolvingFund = false): array
+    {
+        return [
+            'acctcode' => $row['acctcode'],
+            'acctname' => $isRevolvingFund ? 'REVOLVING FUND' : ($row['acctname'] ?? $this->accountName($row['acctcode'])),
+            'debit' => round($debit, 2),
+            'credit' => round($credit, 2),
+            'source' => $row['source'],
+            'is_revolving_fund' => $isRevolvingFund,
+        ];
+    }
+
+    private function revolvingFundRow(string $revolvingFundCode): array
+    {
+        return [
+            'acctcode' => $revolvingFundCode,
+            'acctname' => 'REVOLVING FUND',
+            'source' => 'RFV',
+        ];
     }
 
     private function responseRow(array $row, int $index): array

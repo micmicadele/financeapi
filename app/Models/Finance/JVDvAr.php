@@ -25,6 +25,8 @@ class JVDvAr extends Model
         'areaid',
         'plantype',
         'remarks',
+        'cancelled',
+        'canceldate',
     ];
 
     public $timestamps = false;

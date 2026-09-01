@@ -18,6 +18,7 @@ use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\DVUtility;
 use App\Models\Libraries\Finance\DVUtilitySignatories;
+use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\LBCashAccounts;
 use App\Models\Treasury\CashAccounts;
@@ -689,9 +690,9 @@ class DVUtilities extends Controller
             ->whereIn('rrfnum', $references)
             ->first();
 
-        if (empty($exists)) {
-            return response()->json(['message' => 'No data found, please try again.'], 404);
-        }
+        // if (empty($exists)) {
+        //     return response()->json(['message' => 'No data found, please try again.'], 404);
+        // }
 
         $previouslyExtrcted = [];
 
@@ -979,10 +980,51 @@ class DVUtilities extends Controller
 
         $finalResult[] = $payableEntry;
 
+        $payees = [];
+
+        //check if rrf exists
+        $rfvNonJV = RFVHead::selectRaw("recipient, rfvamount")
+            ->where('tRfvHead.brcode', $details->brcode)
+            ->where('tRfvHead.cancelled', '=', 0)
+            ->where('tRfvHead.jvnum', '=', 0)
+            ->whereIn('tRfvHead.rrfnum', $references)
+            ->get()
+            ->toArray();
+
+        $rfvWithJV = RFVHead::selectRaw("recipient, rfvamount")
+            ->where('tRfvHead.brcode', $details->brcode)
+            ->where('tRfvHead.cancelled', '=', 0)
+            ->where('tRfvHead.jvnum', '>', 0)
+            ->whereIn('tRfvHead.rrfnum', $references)
+            ->get()
+            ->toArray();
+
+        foreach (array_merge($rfvNonJV, $rfvWithJV) as $entry) {
+            $recipient = trim($entry['recipient']);
+            $amount = (float) $entry['rfvamount'];
+
+            if (!in_array($recipient, $payees)) {
+                //check if in ttaxpayer
+
+                $details = TaxPayers::select('TIN')
+                    ->where('RegName', $recipient)
+                    ->first();
+
+                if (empty($details)) {
+                    continue;
+                }
+
+                $payees[] = [
+                    'payee' => $recipient,
+                    'tin' => $details->TIN ?? 'xxx',
+                    'amount' => $amount,
+                ];
+            }
+        }
+
         return response()->json([
             'entries' => $finalResult,
-            'payee' => '',
-            'tin' => '',
+            'payees' => $payees,
             'particulars' => $particulars,
         ], 200);
     }
@@ -1185,8 +1227,13 @@ class DVUtilities extends Controller
 
         return response()->json([
             'entries' => $finalResult,
-            'payee' => $certHead['supplier'],
-            'tin' => $certHead['tin'],
+            'payees' => [
+                [
+                    'payee' => $certHead['supplier'],
+                    'tin' => $certHead['tin'],
+                    'amount' => $vouchersPayable,
+                ]
+            ],
             'particulars' => $certHead['particulars'],
         ], 200);
     }
@@ -1293,8 +1340,7 @@ class DVUtilities extends Controller
 
         return response()->json([
             'entries' => $finalResult,
-            'payee' => '',
-            'tin' => 'xxx',
+            'payees' => [],
             'particulars' => '',
         ], 200);
     }

@@ -65,9 +65,8 @@ class TransferExpenseService
             );
         }
 
-        $aggregated = $this->aggregateExpenses(
-            $this->getExpenseEntries($brcode, $startDate, $endDate)
-        );
+        $expenseRows = $this->getExpenseEntries($brcode, $startDate, $endDate);
+        $aggregated = $this->aggregateExpenses($expenseRows);
 
         if ($aggregated->isEmpty()) {
             return $this->errorResponse(
@@ -85,7 +84,14 @@ class TransferExpenseService
             $warnings[] = 'Transfer expense preview is not balanced.';
         }
 
-        return $this->formatResponse($brcode, $bookdate, $entries, $summary, $warnings);
+        return $this->formatResponse(
+            $brcode,
+            $bookdate,
+            $entries,
+            $summary,
+            $this->buildDetails($expenseRows),
+            $warnings
+        );
     }
 
     public function validateTransferExists(string $brcode, string $startDate, string $endDate): bool
@@ -199,15 +205,16 @@ class TransferExpenseService
 
     private function hoSharingRows(string $startDate, array $prefixes, array $excludedAccounts): Collection
     {
-        return JvDvsharing::query()
+        $query = JvDvsharing::query()
             ->selectRaw("'SHARING' as source")
             ->select('acctcode', 'acctname')
             ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
             ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
             ->where('brcode', self::HO_BRANCH)
             ->whereRaw('LEFT(jvno, 7) = ?', [$this->periodJvPrefix($startDate)])
-            ->where('source', '<>', self::HO_BRANCH)
-            ->where('cancelled', 0)
+            ->where('source', '<>', self::HO_BRANCH);
+
+        return JvDvsharing::applyCancelledFilter($query)
             ->whereNotIn('acctcode', $excludedAccounts)
             ->where($this->accountPrefixPredicate('acctcode', $prefixes, true))
             ->groupBy('acctcode', 'acctname')
@@ -282,6 +289,7 @@ class TransferExpenseService
     {
         return $this->distributeSharing($expenses)
             ->map(fn(array $row, int $index) => $this->responseRow($row, $index))
+            ->filter(fn(array $row) => $this->hasEntryAmount($row))
             ->values();
     }
 
@@ -352,34 +360,97 @@ class TransferExpenseService
     public function applyTransferEntries(Collection $entries): array
     {
         return $entries
+            ->filter(fn(array $entry) => $this->hasEntryAmount($entry))
             ->map(fn(array $entry) => [
                 'acctcode' => $entry['acctcode'],
                 'acctname' => $entry['acctname'],
                 'debit' => $entry['amounts']['debit'],
                 'credit' => $entry['amounts']['credit'],
             ])
+            ->values()
             ->all();
     }
 
-    public function formatResponse(string $brcode, string $bookdate, Collection $entries, array $summary, array $warnings = []): array
+    private function hasEntryAmount(array $row): bool
     {
+        $amounts = $row['amounts'] ?? $row;
+
+        return (float) ($amounts['debit'] ?? 0) != 0.0
+            || (float) ($amounts['credit'] ?? 0) != 0.0;
+    }
+
+    public function formatResponse(
+        string $brcode,
+        string $bookdate,
+        Collection $entries,
+        array $summary,
+        Collection $details,
+        array $warnings = []
+    ): array
+    {
+        $rows = $entries->all();
+        $particulars = $this->buildParticulars($brcode, $bookdate);
+
         return [
             'success' => true,
             'message' => 'Transfer expense extracted successfully.',
             'meta' => [
                 'branch_code' => $brcode,
                 'bookdate' => $bookdate,
-                'particulars' => $this->buildParticulars($brcode, $bookdate),
+                'particulars' => $particulars,
                 'sharing_mode' => $entries->contains(fn(array $row) => $row['tags']['sharing']),
                 'department_totals' => $this->computeDepartmentTotals($entries),
                 'record_count' => $entries->count(),
                 'generated_at' => Carbon::now()->format('Y-m-d H:i:s'),
             ],
             'summary' => $summary,
-            'data' => $entries->all(),
+            'data' => $rows,
+            'entries' => $rows,
+            'details' => $details->all(),
+            'entryAccountDetails' => $details->all(),
+            'transferTakeup' => 'transferexpense',
             'warnings' => $warnings,
             'errors' => [],
         ];
+    }
+
+    /**
+     * Build JV detail rows from extracted expenses without collapsing to control accounts.
+     */
+    private function buildDetails(Collection $expenseRows): Collection
+    {
+        return $expenseRows
+            ->groupBy('acctcode')
+            ->map(function (Collection $group) {
+                $first = $group->first();
+                $debit = round($group->sum('debit'), 2);
+                $credit = round($group->sum('credit'), 2);
+
+                return [
+                    'acctcode' => $first['acctcode'],
+                    'acctname' => $first['acctname'],
+                    'taxpayer' => '',
+                    'tin' => '',
+                    'particulars' => '',
+                    'gross' => '',
+                    'debit' => $debit,
+                    'credit' => $credit,
+                ];
+            })
+            ->filter(fn(array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
+            ->sortBy('acctcode')
+            ->values()
+            ->map(fn(array $row, int $index) => [
+                'id' => 'transfer-expense-detail-' . ($index + 1),
+                'acctcode' => $row['acctcode'],
+                'acctname' => $row['acctname'],
+                'taxpayer' => '',
+                'tin' => '',
+                'particulars' => '',
+                'gross' => '',
+                'debit' => $row['debit'],
+                'credit' => $row['credit'],
+            ]);
     }
 
     private function jvBodyRows(string $brcode, string $startDate, array $prefixes, string $source): Collection
@@ -478,8 +549,11 @@ class TransferExpenseService
 
         return [
             'id' => 'transfer-' . $row['acctcode'] . '-' . $index,
+            'branchCode' => '',
             'acctcode' => $row['acctcode'],
             'acctname' => $row['acctname'],
+            'debit' => $debit,
+            'credit' => $credit,
             'amounts' => [
                 'debit' => $debit,
                 'credit' => $credit,
@@ -641,6 +715,9 @@ class TransferExpenseService
                 'total_credit' => 0,
             ],
             'data' => [],
+            'entries' => [],
+            'details' => [],
+            'transferTakeup' => 'transferexpense',
             'warnings' => [],
             'errors' => $errors,
         ];

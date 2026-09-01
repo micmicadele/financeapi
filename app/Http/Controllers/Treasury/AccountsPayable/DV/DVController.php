@@ -16,6 +16,7 @@ use App\Models\Finance\DVPayDataBonus;
 use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVDetail;
 use App\Models\Finance\DVHead;
+use App\Models\Finance\HistoryAction;
 use App\Models\Finance\InvoiceEntry;
 use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Treasury\DVCheckData;
@@ -265,13 +266,8 @@ class DVController extends Controller
                 DVBody::create((array) $detail + ['dvnumber' => $dvnumber, 'brcode' => $request->brcode]);
             }
 
-            $allReferenceNumbers = explode(',', $request->referenceNo);
-
-            foreach ($allReferenceNumbers as $refNumber) {
-                //update invoice entry
-                InvoiceEntry::where('referencenum', '=', $refNumber)
-                    ->update(['dvnumber' => $dvnumber]);
-            }
+            // Mark selected SIDR rows after the DV is saved.
+            $this->tagSidrEntriesForDv($request, $dvnumber);
 
             //check dv detail
             $dvDetail = DVDetail::selectRaw("projectid, brcode, dvnumber, acctcode, acctname, taxpayer, tin, gross, debit, credit, amtpaid, checknumber, details, remarks, atc_code")
@@ -413,6 +409,117 @@ class DVController extends Controller
         DVChkVarious::where('dvnumber', '=', $dvnumber)
             ->where('brcode', '=', $brcode)
             ->delete();
+    }
+
+    // Put the DV number on selected SIDR rows and save history.
+    private function tagSidrEntriesForDv(Request $request, string $dvnumber): void
+    {
+        $sidrEntries = $this->validSidrEntries($request->input('sidrEntries', []), $request->brcode);
+
+        if (!empty($sidrEntries)) {
+            foreach ($sidrEntries as $entry) {
+                $updated = InvoiceEntry::where('brcode', '=', $entry['brcode'])
+                    ->where('transnum', '=', $entry['transnum'])
+                    ->where('status', '=', 0)
+                    ->where(function ($query) {
+                        $query->whereNull('dvnumber')
+                            ->orWhere('dvnumber', '=', '');
+                    })
+                    ->update(['dvnumber' => $dvnumber]);
+
+                if ($updated) {
+                    $this->saveSidrHistoryAction(
+                        $entry,
+                        'make-dv',
+                        $request->empid,
+                        $dvnumber
+                    );
+                }
+            }
+
+            return;
+        }
+
+        // Older screens may send only reference numbers, so handle that too.
+        $referenceNumbers = collect(explode(',', (string) $request->referenceNo))
+            ->map(fn($refNumber) => trim($refNumber))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($referenceNumbers->isEmpty()) {
+            return;
+        }
+
+        InvoiceEntry::where('brcode', '=', $request->brcode)
+            ->where('status', '=', 0)
+            ->whereIn('referencenum', $referenceNumbers->all())
+            ->where(function ($query) {
+                $query->whereNull('dvnumber')
+                    ->orWhere('dvnumber', '=', '');
+            })
+            ->update(['dvnumber' => $dvnumber]);
+    }
+
+    // Clean up selected SIDR rows from the UI.
+    private function validSidrEntries($entries, string $defaultBrcode): array
+    {
+        if (!is_array($entries)) {
+            return [];
+        }
+
+        return collect($entries)
+            ->map(function ($entry) use ($defaultBrcode) {
+                if (!is_array($entry)) {
+                    return null;
+                }
+
+                $brcode = trim((string) ($entry['brcode'] ?? $defaultBrcode));
+                $transnum = trim((string) ($entry['transnum'] ?? ''));
+
+                if ($brcode === '' || $transnum === '') {
+                    return null;
+                }
+
+                return [
+                    'brcode' => $brcode,
+                    'transnum' => $transnum,
+                    'history' => is_array($entry['history'] ?? null) ? $entry['history'] : [],
+                ];
+            })
+            ->filter()
+            ->unique(fn($entry) => $entry['brcode'] . '|' . $entry['transnum'])
+            ->values()
+            ->all();
+    }
+
+    // Save that this SIDR row was made into a DV.
+    private function saveSidrHistoryAction(array $entry, string $defaultAction, ?string $empid, ?string $dvnumber = null): void
+    {
+        $invoice = InvoiceEntry::where('brcode', '=', $entry['brcode'])
+            ->where('transnum', '=', $entry['transnum'])
+            ->first();
+
+        $history = is_array($entry['history'] ?? null) ? $entry['history'] : [];
+        $actionType = trim((string) ($history['action'] ?? $defaultAction));
+        $historyEmpid = trim((string) ($history['empid'] ?? $empid ?? ''));
+
+        HistoryAction::create([
+            'brcode' => $entry['brcode'],
+            'program_name' => $history['module'] ?? 'SIDR Monitoring',
+            'transaction_number' => $entry['transnum'],
+            'transaction_date' => now(),
+            'action_type' => $actionType,
+            'particulars' => $invoice?->particulars,
+            'empid' => $this->generateEncodedEdited($historyEmpid),
+            'reason' => $history['reason'] ?? ($dvnumber ? "DV# {$dvnumber}" : null),
+        ]);
+    }
+
+    // Store who did it, plus the exact date and time.
+    private function generateEncodedEdited(string $empid): string
+    {
+        return trim($empid) . '-' . now()->format('YmdHis');
     }
 
     // Certification

@@ -1,32 +1,25 @@
 <?php
 
-namespace App\Models\Finance;
+namespace App\Models\FS;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class tFin_GlTrans extends Model
+class tfin_gl extends Model
 {
     use HasFactory;
 
     protected $connection = 'tfinance';
-    protected $table = 'tfin_gltrans';
-    protected $fillable = [
+    protected $table      = 'tfin_gl';
+    protected $fillable   = [
+        "uid",
         "brcode",
         "acctcode",
-        "refno",
-        "refdate",
         "particulars",
         "debit",
         "credit",
-        "balance",
         "cutoffdate",
         "remarks",
-        "posted",
-        "bbdr",
-        "bbcr",
-        "ebdr",
-        "ebcr"
     ];
     public $timestamps = false;
 }

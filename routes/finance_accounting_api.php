@@ -10,6 +10,10 @@ use App\Http\Controllers\Finance\Gardens\FinanceStatement\GeneralLedger;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\StatementOfIncome;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\TrialBalance\TrialBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\UGPController;
+use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSExtractionCtrl;
+use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSMiscExtractionCtrl;
+use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSMiscPrintingCtrl;
+use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSPrintingCtrl;
 use App\Http\Controllers\Finance\PrintCtrl;
 use Illuminate\Support\Facades\Route;
 
@@ -97,9 +101,9 @@ Route::group(['prefix' => 'fs'], function () {
 
     Route::group(['prefix' => 'income_statement'], function () {
         Route::get('/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getStatementOfIncomeData']);
-        Route::get('/print', [StatementOfIncome::class, "printStatementOfIncome"]);
-        Route::get('/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
-        Route::get('/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
+        Route::post('/print', [StatementOfIncome::class, "printStatementOfIncome"]);
+        Route::post('/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
+        Route::post('/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
     });
 
     //UGP Analysis

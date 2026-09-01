@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
 use App\Models\Finance\JvDvHead;
-use App\Models\Finance\JvDvSharing;
+use App\Models\Finance\JvDvsharing;
 use App\Models\Finance\JvDvDetail;
 use App\Models\Finance\JvDvAr;
 use App\Models\Finance\JvDefaultSign;
@@ -20,6 +20,7 @@ use App\Traits\JV\GeneratesEncodedEdited;
 use App\Models\Treasury\DVCheckData;
 use Illuminate\Support\Facades\DB;
 use App\Models\Treasury\CheckBook;
+use App\Models\Finance\areaGPR;
 
 class JVHelperCtrl extends Controller
 {
@@ -56,11 +57,16 @@ class JVHelperCtrl extends Controller
         DB::connection('tfinance')->beginTransaction();
         try {
 
-            $jv = $this->activeJvHeadQuery($brcode, $jvnumber)
+            $jv = JvDvHead::where('brcode', $brcode)
+                ->where('jvnumber', $jvnumber)
                 ->first();
 
             if (!$jv) {
                 throw new \Exception('JV not found.');
+            }
+
+            if (intval($jv->temporaryjv) !== 1 || intval($jv->posted) !== 0 || intval($jv->cancelled) !== 0) {
+                throw new \Exception('Only pending temporary JV records can be posted.');
             }
 
             $checkNo = trim($jv->checkno ?? '');
@@ -68,15 +74,16 @@ class JVHelperCtrl extends Controller
             $cancelDv = trim($jv->canceldv ?? '');
 
             if (!empty($checkNo)) {
-
                 DVCheckData::where('brcode', $brcode)
                     ->where('bank', $bank)
                     ->where('checknumber', $checkNo)
                     ->update([
-                        'cancelledfrom' => 'jv',
-                        'cancelledby' => $jvnumber,
-                        'cancelledon' => now(),
-                    ]);
+                    'prevchkstat' => DB::raw('checkstatus'),
+                    'checkstatus' => 4,
+                    'cancelledfrom' => 'jv',
+                    'cancelledby' => $jvnumber,
+                    'cancelledon' => now(),
+                ]);
             }
 
 
@@ -219,14 +226,16 @@ class JVHelperCtrl extends Controller
                     ]);
             }
 
-            DB::connection('tfinance')
-                ->table('tJvDvSharing')
-                ->where('source', $brcode)
-                ->where('jvno', $jvnumber)
-                ->update([
-                    'cancelled' => 1,
-                    'canceldate' => $cancelledAt,
-                ]);
+            if (JvDvsharing::hasCancelledColumn()) {
+                DB::connection('tfinance')
+                    ->table('tJvDvSharing')
+                    ->where('source', $brcode)
+                    ->where('jvno', $jvnumber)
+                    ->update([
+                        'cancelled' => 1,
+                        'canceldate' => $cancelledAt,
+                    ]);
+            }
 
             $this->saveHistoryAction(
                 $brcode,
@@ -299,7 +308,7 @@ class JVHelperCtrl extends Controller
                 ->where('jvnumber', $jvnumber)
                 ->delete();
 
-            JvDvSharing::where('source', $brcode)
+            JvDvsharing::where('source', $brcode)
                 ->where('jvno', $jvnumber)
                 ->delete();
 
@@ -330,6 +339,8 @@ class JVHelperCtrl extends Controller
             'taxpayer' => $account['taxpayer'] ?? null,
             'details' => $account['details'] ?? null,
             'atc_code' => $account['atc_code'] ?? null,
+            'cancelled' => 0,
+            'canceldate' => null,
         ]);
 
         return JvDvBodyDetail::create($detailData);
@@ -491,6 +502,19 @@ class JVHelperCtrl extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Default signatories saved successfully.'
+        ]);
+    }
+
+    public function getAreaName($brcode)
+    {
+        $areaNames = areaGPR::where('brcode', $brcode)
+            ->select('areaname')
+            ->distinct()
+            ->pluck('areaname');
+
+        return response()->json([
+            'brcode' => $brcode,
+            'areanames' => $areaNames,
         ]);
     }
 }
