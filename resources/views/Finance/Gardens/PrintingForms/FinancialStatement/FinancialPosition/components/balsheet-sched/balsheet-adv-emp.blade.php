@@ -7,7 +7,7 @@
         $row_count = 0;
     @endphp
 
-    <table border=1 style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+    <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
 
         @foreach ($disarray as $row)
             @php
