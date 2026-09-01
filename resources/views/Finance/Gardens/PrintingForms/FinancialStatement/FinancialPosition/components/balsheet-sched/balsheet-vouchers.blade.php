@@ -1,4 +1,4 @@
-<table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:20mm; color:#222;">
+<table style="font-size:12px; width:100%; color:#222;">
     @php
         $ttotal = $ttotal1 = $ttotal2 = 0;
         $xprint_total = $xprint_total1 = $xprint_total2 = 0;

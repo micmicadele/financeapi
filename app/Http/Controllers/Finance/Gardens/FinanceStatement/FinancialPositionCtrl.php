@@ -145,6 +145,8 @@ class FinancialPositionCtrl extends Controller
 
     public function extractFinancialPosition(string $brcode, string $cutoff): mixed
     {
+        set_time_limit(0);
+
         $soi = new StatementOfIncome;
         ["nextcutoff" => $nextcutoff, "cutoffdate" => $cutoffdate, "currentYear" => $comparativedate, "previousyear" => $previousyear] = $soi->getCutoffDates($cutoff);
         $disarray = [];

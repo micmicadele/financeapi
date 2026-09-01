@@ -16,7 +16,7 @@
         </tr>
     </table>
 
-    <table border=1 style='font-size:11px; color:#222; width:100%; margin-top: 4px;'>
+    <table style='border: 1px solid black; font-size:11px; color:#222; width:100%; margin-top: 4px;'>
         <tr>
             <th width='240' height='20' style='text-align:center; background-color: #C0C0C0;'>
                 ASSETS

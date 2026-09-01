@@ -7,7 +7,7 @@
 @endphp
 
 {{-- REVOLVING AND OPERATING FUND --}}
-<table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+<table style="font-size:12px; width:100%; color:#222;">
     <tr>
         <td colspan=4>&nbsp;<b>REVOLVING AND OPERATING FUND</b></td>
     </tr>

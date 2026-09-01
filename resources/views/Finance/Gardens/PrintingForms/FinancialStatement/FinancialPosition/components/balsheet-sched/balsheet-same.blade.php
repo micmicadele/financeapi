@@ -1,4 +1,4 @@
-    <table style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:15mm; color:#222;">
+    <table style="font-size:12px; width:100%; color:#222;">
         @php
             $tempareaid = '';
             $ttotal = $ttotal1 = $ttotal2 = 0;
