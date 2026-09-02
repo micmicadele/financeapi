@@ -97,6 +97,7 @@ class JVController extends Controller
                 'jvhead.particulars',
                 'jvhead.posted',
                 'jvhead.cancelled',
+                'jvhead.temporaryjv',
                 'branch.BrLoc as branchLocation'
             );
 
@@ -153,6 +154,7 @@ class JVController extends Controller
                 'jvhead.particulars',
                 'jvhead.posted',
                 'jvhead.cancelled',
+                'jvhead.temporaryjv',
                 'branch.BrLoc as branchLocation'
             )
             ->where('jvhead.jvnumber', $jvNumber)
