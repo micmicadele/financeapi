@@ -159,6 +159,7 @@ class BalanceSheetScheduledCtrl1 extends BalanceSheetScheduledBase
                     ->whereIn('jvnumber', $date_details['jvnumprevious'])
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
+                    ->where('cancelled', 0)
                     ->first();
                 $balance = empty($previous_jv) ? 0 : floatval($previous_jv->total_bal);
                 $mtotal1 -= $balance;
@@ -240,6 +241,7 @@ class BalanceSheetScheduledCtrl1 extends BalanceSheetScheduledBase
                         ->where('bookdate', '>', $date_details['end_period'])
                         ->where('jvnumber', $jvnumber)
                         ->where('brcode', $brcode)
+                        ->where('cancelled', 0)
                         ->first();
 
                     if ($query) {
@@ -478,6 +480,7 @@ class BalanceSheetScheduledCtrl1 extends BalanceSheetScheduledBase
                 ->where('acctcode', '200 400-01')
                 ->whereIn('jvnumber', $jv_ugp_adj)
                 ->where('brcode', $brcode)
+                ->where('cancelled', 0)
                 ->first();
             $adjustment = empty($jv_adjustment) ? 0 : floatval($jv_adjustment->adjustment);
             $addugp = $ugp_adj_count > 0 ? $adjustment / $ugp_adj_count : 0;
@@ -550,6 +553,7 @@ class BalanceSheetScheduledCtrl1 extends BalanceSheetScheduledBase
                     ->whereIn('jvnumber', $date_details['jvnumprevious'])
                     ->where('acctcode', $acctcode)
                     ->where('brcode', $brcode)
+                    ->where('cancelled', 0)
                     ->first();
                 $balance = empty($jvdv_details) ? 0 : floatval($jvdv_details->total_comm);
                 $mtotal1 -= $balance;

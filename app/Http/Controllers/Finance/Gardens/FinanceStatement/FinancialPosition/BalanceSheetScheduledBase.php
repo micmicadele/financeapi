@@ -327,12 +327,14 @@ abstract class BalanceSheetScheduledBase extends Controller
             ->where('brcode', $brcode)
             ->where('acctcode', $acctcode)
             ->whereIn('jvnumber', $jvnumcurrent)
+            ->where('cancelled', 0)
             ->first();
 
         $prev_jv = tJvDvBody::select(DB::raw($sum))
             ->where('brcode', $brcode)
             ->where('acctcode', $acctcode)
             ->whereIn('jvnumber', $jvnumprevious)
+            ->where('cancelled', 0)
             ->first();
 
         $jvtotal1 = empty($current_jv) ? 0 : floatval($current_jv->total_bal);
@@ -703,6 +705,7 @@ abstract class BalanceSheetScheduledBase extends Controller
                 $jvdv_sum = tJvDvBody::where('brcode', $brcode)
                     ->where('acctcode', $acctcode)
                     ->where('jvnumber', $jvlocal)
+                    ->where('cancelled', 0)
                     ->selectRaw('SUM(credit - debit) as total_comm')
                     ->first();
 
@@ -802,6 +805,7 @@ abstract class BalanceSheetScheduledBase extends Controller
                         ->where('brcode', $brcode)
                         ->where('bookdate', '>', $date_details['end_period'])
                         ->where('jvnumber', $jvnumber)
+                        ->where('cancelled', 0)
                         ->limit(1)
                         ->first();
 
@@ -1116,6 +1120,7 @@ abstract class BalanceSheetScheduledBase extends Controller
                 $jvdv_details = tJvDvBody::where('brcode', $brcode)
                     ->where('acctcode', $acctcode)
                     ->where('jvnumber', $jvlocal)
+                    ->where('cancelled', 0)
                     ->selectRaw('SUM(credit - debit) as total_comm')
                     ->first();
                 $deductfromtotal = empty($jvdv_details) ? 0 : floatval($jvdv_details->total_comm);

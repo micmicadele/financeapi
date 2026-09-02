@@ -8,11 +8,11 @@ use App\Models\Finance\Contrec;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\FinGlBackoverdraft;
 use App\Models\Finance\tFin_Cummulative_Sharing;
-use App\Models\Finance\tFin_GlTrans;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINGeneralLedger;
+use App\Models\Libraries\Finance\TFINGLTrans;
 use App\Models\Libraries\PIS\LBBranch;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
@@ -84,6 +84,8 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->first();
 
             $xtotal1 = empty($query) ? 0 : floatval($query->total_bal);
+
+            $xcetotal1 = 0;
 
             if ($date_details['currentyear'] > 2017) {
                 $query = tFin_Cummulative_Sharing::where('brcode', $brcode)
@@ -157,6 +159,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 $query =  tJvDvBody::where('brcode', $brcode)
                     ->where('acctcode', '300 700')
                     ->where('jvnumber', $jvlocal)
+                    ->where('cancelled', 0)
                     ->selectRaw('SUM(credit - debit) as total_comm')
                     ->first();
 
@@ -186,6 +189,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->where(DB::raw('LEFT(jvnumber, 4)'), $lcbookyear)
                 ->where('acctcode', '300 700')
                 ->where(DB::raw('LEFT(jvnumber, 7)'), '<=', $lcbeforemonth)
+                ->where('cancelled', 0)
                 ->selectRaw('SUM(credit - debit) as cumu')
                 ->first();
 
@@ -254,6 +258,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                 ->where('acctcode', '200 400-01')
                 ->whereIn('jvnumber', [$jvugpadj])
                 ->where('brcode', $brcode)
+                ->where('cancelled', 0)
                 ->first();
             $total_adjustment = empty($reserve_ugp_adj) ? 0 : floatval($reserve_ugp_adj->total_adjustment);
 
@@ -313,6 +318,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     ->where('brcode', $brcode)
                     ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                     ->whereIn('jvnumber', [$jvnumcurrent])
+                    ->where('cancelled', 0)
                     ->first();
                 $jvtotal1 = empty($current_jvdv) ? 0 : floatval($current_jvdv->total_balance);
 
@@ -321,6 +327,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                         ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                         ->whereIn('jvnumber', [$jvnumcurrent])
                         ->where('brcode', $brcode)
+                        ->where('cancelled', 0)
                         ->first();
                     $jvtotal1 = empty($current_jvbody) ? 0 : floatval($current_jvbody->total_balance);
                 }
@@ -333,6 +340,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                     ->whereIn('jvnumber', [$jvnumprevious])
                     ->where('brcode', $brcode)
+                    ->where('cancelled', 0)
                     ->first();
 
                 $jvtotal2 = empty($previous_jvdv) ? 0 : floatval($previous_jvdv->total_balance);
@@ -342,6 +350,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                         ->where('brcode', $brcode)
                         ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                         ->whereIn('jvnumber', [$jvnumprevious])
+                        ->where('cancelled', 0)
                         ->first();
 
                     $jvtotal2 = empty($previous_jvbody) ? 0 : floatval($previous_jvbody->total_balance);
@@ -357,6 +366,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     ->where('brcode', $brcode)
                     ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                     ->whereIn('jvnumber', [$jvnumcurrent])
+                    ->where('cancelled', 0)
                     ->first();
 
                 $jvtotal1 = empty($current_jvdv) ? 0 : floatval($current_jvdv->total_balance);
@@ -366,6 +376,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                         ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                         ->whereIn('jvnumber', [$jvnumcurrent])
                         ->where('brcode', $brcode)
+                        ->where('cancelled', 0)
                         ->first();
 
                     $jvtotal1 = empty($current_jvbody) ? 0 : floatval($current_jvbody->total_balance);
@@ -379,6 +390,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                     ->whereIn('jvnumber', [$jvnumprevious])
                     ->where('brcode', $brcode)
+                    ->where('cancelled', 0)
                     ->first();
 
                 $jvtotal2 = empty($previous_jvdv) ? 0 : floatval($previous_jvdv->total_balance);
@@ -388,6 +400,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                         ->where('brcode', $brcode)
                         ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                         ->whereIn('jvnumber', [$jvnumprevious])
+                        ->where('cancelled', 0)
                         ->first();
 
                     $jvtotal2 = empty($previous_jvbody) ? 0 : floatval($previous_jvbody->total_balance);
@@ -410,21 +423,27 @@ class BalanceSheetLiabilitiesCtrl extends Controller
     // ACCOUNT CODE 200
     public function getLiabilitiesCoa(&$coaarray1)
     {
-        for ($i = 100; $i < 3000; $i++) {
-            $xacctcode = '200 ' . $i;
-            $coa = LBCoa::select('acctname')
-                ->where('acctcode', $xacctcode)
-                ->first();
+        $rows = LBCoa::select('acctcode', 'acctname')
+            ->where('acctcode', 'like', '200 %')
+            ->distinct()
+            ->get();
 
-            if (!empty($coa)) {
-                $xacctname = trim($coa->acctname);
-
-                array_push($coaarray1, [
-                    'acctcode' => $xacctcode,
-                    'acctname' => $xacctname
-                ]);
+        $keyed = [];
+        foreach ($rows as $coa) {
+            $suffix = substr(trim($coa->acctcode), 4);
+            if (ctype_digit($suffix)) {
+                $i = (int)$suffix;
+                if ($i >= 100 && $i < 3000) {
+                    $keyed[$i] = [
+                        'acctcode' => trim($coa->acctcode),
+                        'acctname' => trim($coa->acctname),
+                    ];
+                }
             }
         }
+
+        ksort($keyed);
+        $coaarray1 = array_values($keyed);
 
         if (count($coaarray1) <= 0) {
             return response()->json(['message' => 'No record found.', 'data' => null], 400);
@@ -434,26 +453,31 @@ class BalanceSheetLiabilitiesCtrl extends Controller
     // ACCOUNT CODE 300
     public function getShareholdersEquityCoa(&$coaarray2, &$coaarray3)
     {
-        for ($i = 100; $i <= 3000; $i++) {
-            $xacctcode = "300 " . $i;
-            $coa_query1 = lbCoA::select('acctname')
-                ->where('acctcode', $xacctcode)
-                ->first();
+        $rows = lbCoA::select('acctcode', 'acctname')
+            ->where('acctcode', 'like', '300 %')
+            ->distinct()
+            ->get();
 
-            if (!empty($coa_query1)) {
-                $xacctname = (trim($coa_query1->acctname));
-
-                if ($xacctcode == "300 700") {
-                    array_push($coaarray3, [
-                        'acctcode' => $xacctcode,
-                        'acctname' => $xacctname
-                    ]);
-                } else {
-                    array_push($coaarray2, [
-                        'acctcode' => $xacctcode,
-                        'acctname' => $xacctname
-                    ]);
+        $keyed = [];
+        foreach ($rows as $coa) {
+            $suffix = substr(trim($coa->acctcode), 4);
+            if (ctype_digit($suffix)) {
+                $i = (int)$suffix;
+                if ($i >= 100 && $i <= 3000) {
+                    $keyed[$i] = [
+                        'acctcode' => trim($coa->acctcode),
+                        'acctname' => trim($coa->acctname),
+                    ];
                 }
+            }
+        }
+
+        ksort($keyed);
+        foreach ($keyed as $entry) {
+            if ($entry['acctcode'] === '300 700') {
+                array_push($coaarray3, $entry);
+            } else {
+                array_push($coaarray2, $entry);
             }
         }
     }
@@ -497,7 +521,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
         // NOTE: legacy (balsheet_liabities_print--.php:52) uses `SELECT top(1) posted ...`
         // with no ORDER BY -- an undefined-order pick when a period has multiple GL trans rows.
         // Matching that exactly (no orderBy) rather than picking a specific row deterministically.
-        $general_ledger = tFin_GlTrans::select('posted')
+        $general_ledger = TFINGLTrans::select('posted')
             ->whereDate('cutoffdate', $start_period)
             ->where('brcode', $brcode)
             ->first();
@@ -632,6 +656,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 8)'), '200 1000')
                     ->where('jvnumber', $jvnumber)
                     ->where('brcode', $brcode)
+                    ->where('cancelled', 0)
                     ->first();
 
                 $deduct_from_total = empty($jv_details) ? 0 : floatval($jv_details->total_balance);
@@ -758,6 +783,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                                 ->where('brcode', $brcode)
                                 ->where('acctcode', '200 400-01')
                                 ->whereIn('jvnumber', [$jvugpadj])
+                                ->where('cancelled', 0)
                                 ->first();
 
                             $compareugp += empty($add_jv_ugp) ? 0 : floatval($add_jv_ugp->total_ajd);
@@ -785,6 +811,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                                         ->where('brcode', $brcode)
                                         ->where('acctcode', '200 400-01')
                                         ->whereIn('jvnumber', [$jvugpadj1])
+                                        ->where('cancelled', 0)
                                         ->first();
 
                                     $compareugp1 += empty($rsaddjvugp) ? 0 : floatval($rsaddjvugp->total_ajd);
@@ -946,6 +973,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     ->where('brcode', $brcode)
                     ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                     ->whereIn('jvnumber', [$jvnumcurrent])
+                    ->where('cancelled', 0)
                     ->first();
 
                 $jvtotal1 = empty($JvDvBodyDetail) ? 0 : floatval($JvDvBodyDetail->total_balance);
@@ -955,6 +983,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                         ->where('brcode', $brcode)
                         ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                         ->whereIn('jvnumber', [$jvnumcurrent])
+                        ->where('cancelled', 0)
                         ->first();
 
                     $jvtotal1 = empty($JvBody) ? 0 : floatval($JvBody->total_balance);
@@ -968,6 +997,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     ->where('brcode', $brcode)
                     ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                     ->whereIn('jvnumber', [$jvnumprevious])
+                    ->where('cancelled', 0)
                     ->first();
 
                 $jvtotal2 = empty($JvDvBodyDetail2) ? 0 : floatval($JvDvBodyDetail2->total_balance);
@@ -977,6 +1007,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                         ->where('brcode', $brcode)
                         ->whereRaw('SUBSTRING(acctcode, 1, 8) = ?', [$acctcode])
                         ->whereIn('jvnumber', [$jvnumprevious])
+                        ->where('cancelled', 0)
                         ->first();
 
                     $jvtotal2 = empty($JvBody) ? 0 : floatval($JvBody->total_balance);
@@ -1013,7 +1044,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                             ->where('brcode', $brcode)
                             ->where('acctcode', '200 400-01')
                             ->whereIn('jvnumber', [$jvugpadj])
-                            ->where('brcode', $brcode)
+                            ->where('cancelled', 0)
                             ->first();
 
                         $compareugp += empty($JvDvBody) ? 0 : floatval($JvDvBody->total_ajd);
@@ -1040,6 +1071,7 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                                     ->where('brcode', $brcode)
                                     ->where('acctcode', '200 400-01')
                                     ->whereIn('jvnumber', [$jvugpadj1])
+                                    ->where('cancelled', 0)
                                     ->first();
 
                                 $compareugp1 += empty($rsaddjvugp) ? 0 : floatval($rsaddjvugp->total_ajd);
@@ -1347,10 +1379,11 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     $jvugpadj1 = "'" . $previousyear . "-12-197" . "'";
 
                     if (floatval($compareugp) != floatval($mtotal)) {
-                        $rsaddjvugp =  tJvDvBody::select(DB::raw('SUM(credit - debit) as total_ajd'))
+                        $rsaddjvugp = tJvDvBody::select(DB::raw('SUM(credit - debit) as total_ajd'))
                             ->where('brcode', $brcode)
                             ->where('acctcode', '200 400-01')
                             ->whereIn('jvnumber', [$jvugpadj])
+                            ->where('cancelled', 0)
                             ->first();
 
                         $compareugp += empty($rsaddjvugp) ? 0 : floatval($rsaddjvugp->total_ajd);
@@ -1398,12 +1431,14 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                                     ->whereIn('jvnumber', [$jvugpadj1])
                                     ->where('acctcode', '200 400-01')
                                     ->where('brcode', $brcode)
+                                    ->where('cancelled', 0)
                                     ->first();
 
                                 $total_ajd1 = empty($rsjvugp) ? 0 : floatval($rsjvugp->total_ajd);
-                                $addugp1 = $total_ajd1 / $ugpadjcnt1;
+                                $addugp1 = $ugpadjcnt1 > 0 ? $total_ajd1 / $ugpadjcnt1 : 0;
 
                                 foreach ($rscrm as $row) {
+                                    $gpr1 = 0;
                                     $areaid = trim($row['ai']);
                                     $areaname = trim($row['an']);
                                     $yr = trim($row['yr']);
@@ -1593,10 +1628,11 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                     $jvugpadj1 = "'" . $previousyear . "-12-197" . "'";
 
                     if (floatval($compareugp) != floatval($mtotal)) {
-                        $rsaddjvugp =  tJvDvBody::select(DB::raw('SUM(credit - debit) as total_ajd'))
+                        $rsaddjvugp = tJvDvBody::select(DB::raw('SUM(credit - debit) as total_ajd'))
                             ->where('brcode', $brcode)
                             ->where('acctcode', '200 400-01')
                             ->whereIn('jvnumber', [$jvugpadj])
+                            ->where('cancelled', 0)
                             ->first();
 
                         $compareugp += empty($rsaddjvugp) ? 0 : floatval($rsaddjvugp->total_ajd);
@@ -1644,12 +1680,14 @@ class BalanceSheetLiabilitiesCtrl extends Controller
                                     ->whereIn('jvnumber', [$jvugpadj1])
                                     ->where('acctcode', '200 400-01')
                                     ->where('brcode', $brcode)
+                                    ->where('cancelled', 0)
                                     ->first();
 
                                 $total_ajd1 = empty($rsjvugp) ? 0 : floatval($rsjvugp->total_ajd);
-                                $addugp1 = $total_ajd1 / $ugpadjcnt1;
+                                $addugp1 = $ugpadjcnt1 > 0 ? $total_ajd1 / $ugpadjcnt1 : 0;
 
                                 foreach ($rscrm as $row) {
+                                    $gpr1 = 0;
                                     $areaid = trim($row['ai']);
                                     $areaname = trim($row['an']);
                                     $yr = trim($row['yr']);

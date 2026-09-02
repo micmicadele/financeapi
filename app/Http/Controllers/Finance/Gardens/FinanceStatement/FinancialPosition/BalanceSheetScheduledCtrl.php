@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPosition;
 
-use App\Models\Finance\tFin_Gl;
+use App\Models\Libraries\Finance\TFINGeneralLedger;
 
 class BalanceSheetScheduledCtrl extends BalanceSheetScheduledBase
 {
@@ -16,7 +16,7 @@ class BalanceSheetScheduledCtrl extends BalanceSheetScheduledBase
 
     protected function getGlModel(): string
     {
-        return tFin_Gl::class;
+        return TFINGeneralLedger::class;
     }
 
     protected function shouldDeleteOnUnposted(): bool

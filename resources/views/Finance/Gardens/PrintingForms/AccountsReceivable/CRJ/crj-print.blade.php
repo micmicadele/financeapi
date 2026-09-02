@@ -51,6 +51,10 @@
             page-break-inside: avoid;
         }
 
+        td {
+            line-height: 1;
+        }
+
         .page-number:before {
             content: "";
         }

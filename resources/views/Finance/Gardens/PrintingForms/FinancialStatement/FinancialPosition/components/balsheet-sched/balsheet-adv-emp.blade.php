@@ -3,11 +3,9 @@
         $tempempname = '';
         $ttotal = $ttotal1 = $ttotal2 = 0;
         $xprint_total = $xprint_total1 = $xprint_total2 = 0;
-        $body_count = count($disarray);
-        $row_count = 0;
     @endphp
 
-    <table border=1 style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+    <table style="font-size:12px; width:100%; color:#222;">
 
         @foreach ($disarray as $row)
             @php
@@ -52,17 +50,6 @@
                 $xprint_total1 += $row['total1'];
                 $xprint_total2 += $row['total2'];
 
-                $char_length = strlen($particulars);
-
-                if ($char_length > 120) {
-                    $row_count += 4;
-                } elseif ($char_length > 80) {
-                    $row_count += 3;
-                } elseif ($char_length > 40) {
-                    $row_count += 2;
-                } else {
-                    $row_count++;
-                }
             @endphp
 
             <tr>
@@ -72,17 +59,6 @@
                 <td width='90' align='right'>{{ $total1 }} </td>
                 <td width='90' align='right'> {{ $total2 }} </td>
             </tr>
-
-            @if ($row_count > 33 && $body_count != 32)
-                @include(
-                    'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
-                    [
-                        'header' => $header,
-                        'disacctcode' => $disacctcode,
-                    ]
-                )
-                @php $row_count = 0; @endphp
-            @endif
         @endforeach
 
         <tr>
@@ -90,10 +66,16 @@
         </tr>
 
         <tr>
-            <td colspan=2><b>TOTAL</b></td>
-            <td width='90' align='right'><b>{{ $ttotal != 0 ? number_format($ttotal, 2) : '-' }}</b></td>
-            <td width='90' align='right'><b>{{ $ttotal1 != 0 ? number_format($ttotal, 2) : '-' }}</b></td>
-            <td width='90' align='right'><b>{{ $ttotal2 != 0 ? number_format($ttotal, 2) : '-' }}</b></td>
+            <td colspan=2 align="right"><b>TOTAL</b></td>
+            <td width='90' align='right' style="border-top: 1px solid black;">
+                <b>{{ $ttotal != 0 ? number_format($ttotal, 2) : '-' }}</b>
+            </td>
+            <td width='90' align='right' style="border-top: 1px solid black;">
+                <b>{{ $ttotal1 != 0 ? number_format($ttotal1, 2) : '-' }}</b>
+            </td>
+            <td width='90' align='right' style="border-top: 1px solid black;">
+                <b>{{ $ttotal2 != 0 ? number_format($ttotal2, 2) : '-' }}</b>
+            </td>
         </tr>
     </table>
 @endif

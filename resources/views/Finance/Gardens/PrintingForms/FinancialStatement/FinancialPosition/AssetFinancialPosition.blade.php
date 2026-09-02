@@ -27,6 +27,10 @@
             right: 0px;
             height: 50px;
         }
+
+        td {
+            line-height: 1;
+        }
     </style>
 </head>
 

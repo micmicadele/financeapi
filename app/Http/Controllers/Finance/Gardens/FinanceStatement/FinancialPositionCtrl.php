@@ -7,7 +7,7 @@ use App\Models\Finance\DVHead;
 use App\Models\Finance\Fin_Contrec;
 use App\Models\Finance\FinGlBackoverdraft;
 use App\Models\Finance\FinVpSched;
-use App\Models\Finance\tFin_Gl;
+use App\Models\Libraries\Finance\TFINGeneralLedger;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Libraries\Finance\LBCoa;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -145,6 +145,8 @@ class FinancialPositionCtrl extends Controller
 
     public function extractFinancialPosition(string $brcode, string $cutoff): mixed
     {
+        set_time_limit(0);
+
         $soi = new StatementOfIncome;
         ["nextcutoff" => $nextcutoff, "cutoffdate" => $cutoffdate, "currentYear" => $comparativedate, "previousyear" => $previousyear] = $soi->getCutoffDates($cutoff);
         $disarray = [];
@@ -183,8 +185,8 @@ class FinancialPositionCtrl extends Controller
             }
 
             $acctlen = strlen($acctcode);
-            $total_query = tFin_Gl::where("brcode", $brcode)->whereDate("cutoffdate", $nextcutoff);
-            $total_query1 = tFin_Gl::where("brcode", $brcode)->whereDate("cutoffdate", $comparativedate);
+            $total_query = TFINGeneralLedger::where("brcode", $brcode)->whereDate("cutoffdate", $nextcutoff);
+            $total_query1 = TFINGeneralLedger::where("brcode", $brcode)->whereDate("cutoffdate", $comparativedate);
             if ($lcode == self::GROUP_ASSET && $rcode <= self::RCODE_MAX_NONCURRENT) {
                 $total_query = $total_query->selectRaw($this->getOptions(0))
                     ->whereRaw("SUBSTRING(acctcode, 1, ?) = ?", [$acctlen, $acctcode])
@@ -222,11 +224,11 @@ class FinancialPositionCtrl extends Controller
                 })->first();
 
                 if ($currentyear <= self::LEGACY_ALLOWANCE_YEAR) {
-                    $add_query1 = tFin_Gl::where("brcode", $brcode)->whereDate("cutoffdate", $comparativedate)
+                    $add_query1 = TFINGeneralLedger::where("brcode", $brcode)->whereDate("cutoffdate", $comparativedate)
                         ->whereRaw("SUBSTRING(acctcode, 1, 7) = '100 900'")
                         ->selectRaw($this->getOptions(3))->where("debit", ">", 0)->first();
 
-                    $add_query2 = tFin_Gl::where("brcode", $brcode)->whereDate("cutoffdate", $comparativedate)
+                    $add_query2 = TFINGeneralLedger::where("brcode", $brcode)->whereDate("cutoffdate", $comparativedate)
                         ->whereRaw("SUBSTRING(acctcode, 1, 7) = '100 900'")
                         ->selectRaw($this->getOptions(3))->first();
 
@@ -287,7 +289,7 @@ class FinancialPositionCtrl extends Controller
 
     private function assetBalanceQuery(string $brcode, string $cutoff, int $cut, string $acctcode)
     {
-        return tFin_Gl::selectRaw($this->getOptions(0))
+        return TFINGeneralLedger::selectRaw($this->getOptions(0))
             ->where("brcode", $brcode)
             ->where("cutoffdate", $cutoff)
             ->whereRaw("SUBSTRING(acctcode,1,?) = ?", [$cut, $acctcode]);
@@ -322,8 +324,8 @@ class FinancialPositionCtrl extends Controller
                 $total_query1 = $total_query1->whereRaw("SUBSTRING(acctcode, 1, 8) != ?", [self::ACCTCODE_CONTRA_ASSET])->first();
 
                 if ($rcode == self::RCODE_LOT_INVENTORY) {
-                    $total_query2 = tFin_Gl::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $nextcutoff)->where("acctcode", self::ACCTCODE_LOT_INVENTORY_ADJUSTMENT)->first();
-                    $total_query3 = tFin_Gl::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $comparativedate)->where("acctcode", self::ACCTCODE_LOT_INVENTORY_ADJUSTMENT)->first();
+                    $total_query2 = TFINGeneralLedger::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $nextcutoff)->where("acctcode", self::ACCTCODE_LOT_INVENTORY_ADJUSTMENT)->first();
+                    $total_query3 = TFINGeneralLedger::selectRaw($this->getOptions(0))->where("brcode", $brcode)->where("cutoffdate", $comparativedate)->where("acctcode", self::ACCTCODE_LOT_INVENTORY_ADJUSTMENT)->first();
 
                     $lotinventories = $this->balanceOf($total_query2);
                     $lotinventories1 = $this->balanceOf($total_query3);
@@ -385,7 +387,12 @@ class FinancialPositionCtrl extends Controller
             if ($rcode == self::RCODE_ALLOWANCE) {
                 if (in_array($brcode, self::MOTHER_BRANCHES)) {
                     $jvlocal = $previousyear . '-12-204';
-                    $deduction = tJvDvBody::selectRaw($this->getOptions(1))->where("acctcode", $acctcode)->where("brcode", $brcode)->where("jvnumber", $jvlocal)->first();
+                    $deduction = tJvDvBody::selectRaw($this->getOptions(1))
+                        ->where("acctcode", $acctcode)
+                        ->where("brcode", $brcode)
+                        ->where("jvnumber", $jvlocal)
+                        ->where("cancelled", 0)
+                        ->first();
 
                     $mtotal1 -= $this->balanceOf($deduction);
                 }

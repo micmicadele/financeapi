@@ -127,6 +127,7 @@ class CashReceiptsJournalCtrl extends Controller
 
         $rschk = tJvDvHead::where('brcode', $brcode)
             ->whereIn('jvnumber', [$jvno1, $jvno2])
+            ->where('cancelled', 0)
             ->get();
 
         if ($rschk->isNotEmpty()) {
@@ -153,6 +154,7 @@ class CashReceiptsJournalCtrl extends Controller
 
             $rssign = tJvDvHead::select('preparedby', 'checkedby', 'approvedby')
                 ->where('brcode', $brcode)
+                ->where('cancelled', 0)
                 ->orderByDesc('jvdate')
                 ->first();
 

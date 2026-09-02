@@ -10,15 +10,19 @@
     <style>
         /** Define the margins of your page **/
         @page {
-            margin: 70px 25px;
+            margin: 130px 25px 70px 25px;
+        }
+
+        body {
+            line-height: 1;
         }
 
         header {
             position: fixed;
-            top: -60px;
+            top: -120px;
             left: 0px;
             right: 0px;
-            height: 50px;
+            height: 110px;
         }
 
         footer {

@@ -45,6 +45,10 @@
         .no-break {
             page-break-inside: avoid;
         }
+
+        td {
+            line-height: 1;
+        }
     </style>
 </head>
 
