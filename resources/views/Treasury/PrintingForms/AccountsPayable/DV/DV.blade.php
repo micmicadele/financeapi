@@ -98,10 +98,14 @@
                             <span style='font-size:20px; font-weight:bolder;'>
                                 <b>{{ strtoupper(strtolower($header->branchName)) }}</b>
                             </span>
-                            <p style='font-size:14px;'>{{ strtoupper(strtolower($header->branchLocation)) }}</p>
-                            <span style='font-size:14px;'>
-                                <b>{{ strtoupper(strtolower($header->branchAddress)) }}</b>
-                            </span>
+                            <p><span
+                                    style='font-size:14px;'>{{ strtoupper(strtolower($header->branchLocation)) }}</span>
+                                <br />
+                                <span style='font-size:10px;'>
+                                    <b>{{ strtoupper(strtolower($header->branchAddress)) }}</b>
+                                </span>
+                            </p>
+
                         </div>
                     </td>
                 </tr>
