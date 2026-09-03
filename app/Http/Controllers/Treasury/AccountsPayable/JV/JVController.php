@@ -1553,6 +1553,14 @@ class JVController extends Controller
 
     public function fetchJvData($brcode, $jvnumber)
     {
+        $editable = $this->validateJvEditable($brcode, $jvnumber);
+
+        if (!$editable['success']) {
+            return response()->json([
+                'success' => false,
+                'message' => $editable['message'],
+            ], $editable['status']);
+        }
 
         $jvhead = JvDvHead::from('tJvDvHead as jvhead')
             ->leftJoin(
@@ -1638,6 +1646,15 @@ class JVController extends Controller
     public function updateJvData(Request $request, $brcode, $jvnumber)
     {
         try {
+            $editable = $this->validateJvEditable($brcode, $jvnumber);
+
+            if (!$editable['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $editable['message'],
+                ], $editable['status']);
+            }
+
             if ($request->has('entryAccounts')) {
                 $request->merge([
                     'entryAccounts' => $this->normalizeEntryAmounts(
@@ -1647,20 +1664,7 @@ class JVController extends Controller
                 ]);
             }
 
-            $jvhead = JvDvHead::where('brcode', $brcode)
-                ->where('jvnumber', $jvnumber)
-                ->where(function ($query) {
-                    $query->whereNull('cancelled')
-                        ->orWhere('cancelled', '<>', 1);
-                })
-                ->first();
-
-            if (!$jvhead) {
-                return response()->json([
-                    'success' => false,
-                    'message' => "JV# {$jvnumber} not found.",
-                ], 404);
-            }
+            $jvhead = $editable['head'];
 
             if ($request->has('entryAccounts')) {
                 $this->validateEntryAccounts($request->entryAccounts);
@@ -1770,6 +1774,68 @@ class JVController extends Controller
                 'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    private function validateJvEditable(string $brcode, string $jvnumber): array
+    {
+        $cutoff = $this->jvHelper->checkCutoffPosted($brcode, $jvnumber);
+
+        if (!$cutoff['success']) {
+            return [
+                'success' => false,
+                'message' => 'Already posted!',
+                'status' => 400,
+            ];
+        }
+
+        $jvhead = JvDvHead::where('brcode', $brcode)
+            ->where('jvnumber', $jvnumber)
+            ->first();
+
+        if (!$jvhead) {
+            return [
+                'success' => false,
+                'message' => "JV# {$jvnumber} not found.",
+                'status' => 404,
+            ];
+        }
+
+        if (trim((string) ($jvhead->transtype ?? '')) !== '') {
+            return [
+                'success' => false,
+                'message' => 'This JV is not editable.',
+                'status' => 400,
+            ];
+        }
+
+        if ((int) ($jvhead->cancelled ?? 0) === 1) {
+            return [
+                'success' => false,
+                'message' => 'This JV is cancelled.',
+                'status' => 400,
+            ];
+        }
+
+        if ((int) ($jvhead->posted ?? 0) === 1) {
+            return [
+                'success' => false,
+                'message' => 'This JV is already posted.',
+                'status' => 400,
+            ];
+        }
+
+        if ((float) ($jvhead->rrfnumber ?? 0) > 0) {
+            return [
+                'success' => false,
+                'message' => 'Reason: extracted from RRF.',
+                'status' => 400,
+            ];
+        }
+
+        return [
+            'success' => true,
+            'head' => $jvhead,
+        ];
     }
 
 
