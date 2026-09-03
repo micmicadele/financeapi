@@ -112,7 +112,7 @@ Route::group(['prefix' => 'fs'], function () {
     // Statement of Financial Position
     Route::group(['prefix' => 'financial_position'], function () {
         Route::get('/extract/{brcode}/{cutoff}', [FinancialPositionCtrl::class, "extractFinancialPosition"]);
-        Route::get('/asset/{brcode}/{cutoff}', [FinancialPositionCtrl::class, "printFinancialPositionAsset"]);
+        Route::post('/asset/{brcode}/{cutoff}', [FinancialPositionCtrl::class, "printFinancialPositionAsset"]);
         Route::post('/modify', [FinancialPositionCtrl::class, "modifyRecord"]);
     });
 
