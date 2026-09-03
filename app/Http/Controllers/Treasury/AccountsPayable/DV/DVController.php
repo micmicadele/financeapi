@@ -786,7 +786,7 @@ class DVController extends Controller
 
         $request['dvnumber'] = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
 
-        $dv = DVHead::select('tDVHead.*', 'lbBranch.company', 'lbBranch.BusName as BrLoc', 'lbBranch.BrAddress')
+        $dv = DVHead::select('tDVHead.*', 'lbBranch.company', 'lbBranch.BusName as BrLoc', 'lbBranch.BrAddress', 'lbBranch.BrName')
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode')
             ->where('tDVHead.dvnumber', '=', $request->dvnumber)
             ->where('tDVHead.brcode', '=', $request->brcode)
@@ -817,7 +817,7 @@ class DVController extends Controller
             'duedate' =>  date('Y', strtotime($dv->duedate)) <= 1970 ? '' : date('d-M Y', strtotime($dv->duedate)),
             'terms' => trim($dv->terms),
             'company' => trim($dv->company),
-            'branchName' => trim($dv->BusName),
+            'branchName' => trim($dv->BrLoc),
             'branchLocation' => trim($dv->BrName),
             'branchAddress' => trim($dv->BrAddress),
             'dvtransmital' => "TRANSMIT TO: " . (isset(explode("-", $dv->dvtransmital)[1]) ? trim(explode("-", $dv->dvtransmital)[1]) : trim($dv->dvtransmital)),
