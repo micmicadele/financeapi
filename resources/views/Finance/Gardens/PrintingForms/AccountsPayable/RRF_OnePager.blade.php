@@ -218,70 +218,69 @@
                             @endforeach
                         </table>
 
-                        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:5mm;">
-                            <table style="font-size:12px; text-align:center;">
-                                <tr>
-                                    <td colspan="4">
-                                        <table style="font-size: 14px; width: 100%;">
-                                            <td>
-                                                <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT
-                                                    OF REVOLVING FUND VOUCHER (SUMMARY)</div>
-                                            </td>
-                                        </table>
+                        <table style="font-size:12px; text-align:center;">
+                            <tr>
+                                <td colspan="4">
+                                    <table style="font-size: 14px; width: 100%;">
+                                        <td>
+                                            <div style="font-weight: bold; text-transform: uppercase;">REPLENISHMENT
+                                                OF REVOLVING FUND VOUCHER (SUMMARY)</div>
+                                        </td>
+                                    </table>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th width="50mm">CODE</th>
+                                <th width="160mm">ACCOUNT NAME</th>
+                                <th width="25mm">DEBIT</th>
+                                <th width="25mm">CREDIT</th>
+                            </tr>
+                            @php
+                                $total_debit = 0;
+                                $total_credit = 0;
+                            @endphp
+                            @foreach ($final as $summary)
+                                <tr style="font-size: 12px; line-height: 1.2;">
+                                    <td width="48mm" align="left" style="padding-left:2mm;">
+                                        {{ $summary['acctcode'] }}</td>
+                                    <td width="158mm" align="left" style="padding-left:2mm;">
+                                        {{ $summary['acctname'] }}</td>
+                                    <td width="23mm" align="right" style="padding-right:2mm;">
+                                        {{ floatval($summary['debit']) > 0 ? number_format($summary['debit'], 2) : '' }}
+                                    </td>
+                                    <td width="23mm" align="right" style="padding-right:2mm;">
+                                        {{ floatval($summary['credit']) > 0 ? number_format($summary['credit'], 2) : '' }}
                                     </td>
                                 </tr>
-                                <tr>
-                                    <th width="50mm">CODE</th>
-                                    <th width="160mm">ACCOUNT NAME</th>
-                                    <th width="25mm">DEBIT</th>
-                                    <th width="25mm">CREDIT</th>
-                                </tr>
                                 @php
-                                    $total_debit = 0;
-                                    $total_credit = 0;
+                                    $total_debit += floatval($summary['debit']);
+                                    $total_credit += floatval($summary['credit']);
                                 @endphp
-                                @foreach ($final as $summary)
-                                    <tr style="font-size: 12px; line-height: 1.2;">
-                                        <td width="48mm" align="left" style="padding-left:2mm;">
-                                            {{ $summary['acctcode'] }}</td>
-                                        <td width="158mm" align="left" style="padding-left:2mm;">
-                                            {{ $summary['acctname'] }}</td>
-                                        <td width="23mm" align="right" style="padding-right:2mm;">
-                                            {{ floatval($summary['debit']) > 0 ? number_format($summary['debit'], 2) : '' }}
-                                        </td>
-                                        <td width="23mm" align="right" style="padding-right:2mm;">
-                                            {{ floatval($summary['credit']) > 0 ? number_format($summary['credit'], 2) : '' }}
-                                        </td>
-                                    </tr>
-                                    @php
-                                        $total_debit += floatval($summary['debit']);
-                                        $total_credit += floatval($summary['credit']);
-                                    @endphp
-                                @endforeach
+                            @endforeach
 
-                                @php
-                                    $total_credit += floatval($total_vp);
-                                @endphp
-                                <tr>
-                                    <td width="48mm" align="left" style="padding-left:2mm;">200 100</td>
-                                    <td width="158mm" align="left" style="padding-left:2mm;">VOUCHERS PAYABLE</td>
-                                    <td width="23mm" align="right" style="padding-right:2mm;"> &nbsp;</td>
-                                    <td width="23mm" align="right" style="padding-right:2mm;">
-                                        {{ floatval($total_vp) > 0 ? number_format($total_vp, 2) : '' }}
-                                    </td>
-                                </tr>
-                                <tr style="border-top:1px solid black;">
-                                    <td width="48mm" align="left" style="padding-left:2mm;">&nbsp;</td>
-                                    <td width="158mm" align="left" style="padding-left:2mm;">TOTAL</td>
-                                    <td width="23mm" align="right" style="padding-right:2mm;">
-                                        {{ floatval($total_debit) > 0 ? number_format($total_debit, 2) : '' }}
-                                    </td>
-                                    <td width="23mm" align="right" style="padding-right:2mm;">
-                                        {{ floatval($total_credit) > 0 ? number_format($total_credit, 2) : '' }}
-                                    </td>
-                                </tr>
-                            </table>
-                        </div>
+                            @php
+                                $total_credit += floatval($total_vp);
+                            @endphp
+                            <tr>
+                                <td width="48mm" align="left" style="padding-left:2mm;">200 100</td>
+                                <td width="158mm" align="left" style="padding-left:2mm;">VOUCHERS PAYABLE</td>
+                                <td width="23mm" align="right" style="padding-right:2mm;"> &nbsp;</td>
+                                <td width="23mm" align="right" style="padding-right:2mm;">
+                                    {{ floatval($total_vp) > 0 ? number_format($total_vp, 2) : '' }}
+                                </td>
+                            </tr>
+                            <tr style="border-top:1px solid black;">
+                                <td width="48mm" align="left" style="padding-left:2mm;">&nbsp;</td>
+                                <td width="158mm" align="left" style="padding-left:2mm;">TOTAL</td>
+                                <td width="23mm" align="right" style="padding-right:2mm;">
+                                    {{ floatval($total_debit) > 0 ? number_format($total_debit, 2) : '' }}
+                                </td>
+                                <td width="23mm" align="right" style="padding-right:2mm;">
+                                    {{ floatval($total_credit) > 0 ? number_format($total_credit, 2) : '' }}
+                                </td>
+                            </tr>
+                        </table>
+
                     </div>
 
                     {{-- Signatories --}}
@@ -307,6 +306,8 @@
                             </td>
                         </tr>
                     </table>
+                </div>
+            </div>
     </page>
 </body>
 
