@@ -100,39 +100,39 @@
 
         <div style="display: flex; flex-wrap: wrap; row-gap: 10px; column-gap: 10px;">
             @foreach ($body as $row)
-                    @php
-                        $current_key = $row['acctcode'];
-                        $divisible = $row['divisible'];
-                        $filtered_body = array_filter($body, function ($item) use ($row) {
-                            return isset($item['cnter']) && $item['cnter'] === $row['cnter'];
-                        });
-                    @endphp
+                @php
+                    $current_key = $row['acctcode'];
+                    $divisible = $row['divisible'];
+                    $filtered_body = array_filter($body, function ($item) use ($row) {
+                        return isset($item['cnter']) && $item['cnter'] === $row['cnter'];
+                    });
+                @endphp
 
-                    @if ($row['acctcode'] != $prevgl && ($divisible == 0 || $divisible == 1.5))
-                            @if ($rowCounter % $rowsPerColumn == 0 && $rowCounter != 0)
-                                </div>
-                                <div style="display: flex; flex-wrap: wrap; row-gap: 10px; column-gap: 10px;">
-                            @endif
-
-                            <div class="totals-row" style="flex: 1 0 calc(6.66% - 10px); box-sizing: border-box; margin-bottom: 10px;">
-
-                                <form action="{{ url('/api/fs/downloadGLTrans') }}" method="POST" target="sample">
-                                    @csrf
-                                    <input type="hidden" name="data" value="{{ json_encode(array_values($filtered_body)) }}">
-                                    <button type="submit"
-                                        style="align-items: center; width: 25mm; border-color: black; color: black; padding: 6px 12px; border-radius: 4px; font-size: 14px; cursor: pointer; text-transform: uppercase;">
-                                        PAGE {{ $row['cnter'] }}
-                                    </button>
-                                </form>
-                            </div>
-
-                            @php
-                                $rowCounter++;
-                                $prevgl = $current_key;
-                            @endphp
-                    @endif
-            @endforeach
+                @if ($row['acctcode'] != $prevgl && ($divisible == 0 || $divisible == 1.5))
+                    @if ($rowCounter % $rowsPerColumn == 0 && $rowCounter != 0)
         </div>
+        <div style="display: flex; flex-wrap: wrap; row-gap: 10px; column-gap: 10px;">
+    @endif
+
+    <div class="totals-row" style="flex: 1 0 calc(6.66% - 10px); box-sizing: border-box; margin-bottom: 10px;">
+
+        <form action="{{ url('/api/fs/downloadGLTrans') }}" method="POST" target="sample">
+            @csrf
+            <input type="hidden" name="data" value="{{ json_encode(array_values($filtered_body)) }}">
+            <button type="submit"
+                style="align-items: center; width: 25mm; border-color: black; color: black; padding: 6px 12px; border-radius: 4px; font-size: 14px; cursor: pointer; text-transform: uppercase;">
+                PAGE {{ $row['cnter'] }}
+            </button>
+        </form>
+    </div>
+
+    @php
+        $rowCounter++;
+        $prevgl = $current_key;
+    @endphp
+    @endif
+    @endforeach
+    </div>
     @endif
 
     <div class="header-info">
@@ -140,11 +140,9 @@
         <h4>{{ $header['cut_off_date'] }}</h4>
     </div>
 
-    @foreach($body as $row)
-        <!-- Check if the account has changed -->
-        @if($currentAccount !== $row['acctname'])
-            @if($currentAccount !== null)
-                <!-- Add totals for the previous account -->
+    @foreach ($body as $row)
+        @if ($currentAccount !== $row['acctname'])
+            @if ($currentAccount !== null)
                 <tr class="totals-row">
                     <td colspan="3" class="text-right">TOTAL</td>
                     <td>{{ number_format($totalDebit, 2) }}</td>
@@ -156,7 +154,6 @@
                 <div class="page-break"></div>
             @endif
 
-            <!-- Start a new table for the new account -->
             @php
                 $currentAccount = $row['acctname'];
                 $totalDebit = 0;
@@ -180,47 +177,46 @@
                 <tbody>
         @endif
 
-                @php
-                    $totalDebit += $row['debit'];
-                    $totalCredit += $row['credit'];
-                @endphp
+        @php
+            $totalDebit += $row['debit'];
+            $totalCredit += $row['credit'];
+        @endphp
 
-                <tr>
-                    <td class="text-center">{{ $row['refdate'] }}</td>
-                    <td style="text-align:left">
-                        @if ($row['refno'] !== 'FORWARDED BALANCE')
-                            <form action="{{ url('/api/fs/openGLTransRef') }}" method="POST"
-                                target="General Ledger Transaction">
-                                @csrf
-                                <input type="hidden" name="brcode" value="{{ $row['brcode'] }}">
-                                <input type="hidden" name="acctcode" value="{{ $row['acctcode'] }}">
-                                <input type="hidden" name="refno" value="{{ $row['refno'] }}">
-                                <input type="hidden" name="acctname" value="{{ $row['acctname'] }}">
-                                <input type="hidden" name="dateFrom" value="{{ $row['dateFrom'] }}">
-                                <input type="hidden" name="dateTo" value="{{ $row['dateTo'] }}">
-                                <button type="submit" style="border: none; background: none; color: #000000; cursor: pointer;">
-                                    {{ $row['refno'] }}
-                                </button>
-                            </form>
-                        @else
+        <tr>
+            <td class="text-center">{{ $row['refdate'] }}</td>
+            <td style="text-align:left">
+                @if ($row['refno'] !== 'FORWARDED BALANCE')
+                    <form action="{{ url('/api/fs/openGLTransRef') }}" method="POST"
+                        target="General Ledger Transaction">
+                        @csrf
+                        <input type="hidden" name="brcode" value="{{ $row['brcode'] }}">
+                        <input type="hidden" name="acctcode" value="{{ $row['acctcode'] }}">
+                        <input type="hidden" name="refno" value="{{ $row['refno'] }}">
+                        <input type="hidden" name="acctname" value="{{ $row['acctname'] }}">
+                        <input type="hidden" name="dateFrom" value="{{ $row['dateFrom'] }}">
+                        <input type="hidden" name="dateTo" value="{{ $row['dateTo'] }}">
+                        <button type="submit" style="border: none; background: none; color: #000000; cursor: pointer;">
                             {{ $row['refno'] }}
-                        @endif
-                    </td>
-                    <td style="text-align:left">{{ $row['particulars'] }}</td>
-                    <td>{{ number_format($row['debit'], 2) }}</td>
-                    <td>{{ number_format($row['credit'], 2) }}</td>
-                    <td>{{ number_format($row['balance'], 2) }}</td>
-                </tr>
+                        </button>
+                    </form>
+                @else
+                    {{ $row['refno'] }}
+                @endif
+            </td>
+            <td style="text-align:left">{{ $row['particulars'] }}</td>
+            <td>{{ number_format($row['debit'], 2) }}</td>
+            <td>{{ number_format($row['credit'], 2) }}</td>
+            <td>{{ number_format($row['balance'], 2) }}</td>
+        </tr>
     @endforeach
 
-            <!-- Add final totals -->
-            <tr class="totals-row">
-                <td colspan="3" class="text-right">TOTAL</td>
-                <td>{{ number_format($totalDebit, 2) }}</td>
-                <td>{{ number_format($totalCredit, 2) }}</td>
-                <td>&nbsp;</td>
-            </tr>
-        </tbody>
+    <tr class="totals-row">
+        <td colspan="3" class="text-right">TOTAL</td>
+        <td>{{ number_format($totalDebit, 2) }}</td>
+        <td>{{ number_format($totalCredit, 2) }}</td>
+        <td>&nbsp;</td>
+    </tr>
+    </tbody>
     </table>
     @include('Finance.components.page-footer', ['footer_remarks' => ''])
 </body>

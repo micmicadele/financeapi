@@ -57,108 +57,106 @@
             @endphp
 
             @if (count($body) > 0)
-                    @foreach ($body as $row2)
+                @foreach ($body as $row2)
+                    @php
+                        $refno = $row2['refno'];
+                        $refdate = $row2['refdate'];
+                        $acctcode = $row2['acctcode'];
+                        $acctname = $row2['acctname'];
+                        $particulars = $row2['particulars'];
+                        $begbalance = floatval($row2['begbalance']);
+                        $debit = floatval($row2['debit']);
+                        $credit = floatval($row2['credit']);
+
+                        if ($begbalance == 0 && $debit == 0) {
+                            $balance = $credit;
+                        }
+                        if ($tempcode != $acctcode) {
+                            $xbegbalance = $begbalance;
+                        }
+                        if (substr($acctcode, 0, 3) >= '200' && substr($acctcode, 0, 3) <= '400') {
+                            $balance = floatval($xbegbalance + $credit - $debit);
+                        } else {
+                            $balance = floatval($debit + $xbegbalance - $credit);
+                        }
+                        $xbegbalance = $balance;
+
+                    @endphp
+
+                    @if ($tempcode != $acctcode)
+                        <tr>
+                            <td colspan=7><b>{{ $acctcode }} - {{ $acctname }}</b></td>
+                        </tr>
+                    @endif
+
+                    @php
+                        if ($balance == 0) {
+                            $balance = '-';
+                        }
+                        if ($debit == 0) {
+                            $debit = '-';
+                        }
+                        if ($credit == 0) {
+                            $credit = '-';
+                        }
+                    @endphp
+
+                    @if ($particulars == 'ENDING BALANCE')
+                        @if ($acctcode == '200 100' && $crbdebit > 0)
                             @php
-                                $refno = $row2['refno'];
-                                $refdate = $row2['refdate'];
-                                $acctcode = $row2['acctcode'];
-                                $acctname = $row2['acctname'];
-                                $particulars = $row2['particulars'];
-                                $begbalance = floatval($row2['begbalance']);
-                                $debit = floatval($row2['debit']);
-                                $credit = floatval($row2['credit']);
-
-                                if ($begbalance == 0 && $debit == 0) {
-                                    $balance = $credit;
-                                }
-                                if ($tempcode != $acctcode) {
-                                    $xbegbalance = $begbalance;
-                                }
-                                if (substr($acctcode, 0, 3) >= '200' && substr($acctcode, 0, 3) <= '400') {
-                                    $balance = floatval($xbegbalance + $credit - $debit);
-                                } else {
-                                    $balance = floatval($debit + $xbegbalance - $credit);
-                                }
-                                $xbegbalance = $balance;
-
-                                // insert upon printing, check legacy
-
+                                $balance = floatval($balance - $crbdebit);
                             @endphp
-
-                            @if ($tempcode != $acctcode)
-                                <tr>
-                                    <td colspan=7><b>{{ $acctcode }} - {{ $acctname }}</b></td>
-                                </tr>
-                            @endif
-
-                            @php
-                                if ($balance == 0) {
-                                    $balance = '-';
-                                }
-                                if ($debit == 0) {
-                                    $debit = '-';
-                                }
-                                if ($credit == 0) {
-                                    $credit = '-';
-                                }
-                            @endphp
-
-                            @if ($particulars == 'ENDING BALANCE')
-                                @if ($acctcode == '200 100' && $crbdebit > 0)
-                                    @php
-                                        $balance = floatval($balance - $crbdebit);
-                                    @endphp
-                                    <tr>
-                                        <td width=98>&nbsp;</td>
-                                        <td width=98 align=left>-</td>
-                                        <td width=99 align=center>-</td>
-                                        <td width=667 align=left>TOTAL AMOUNT FROM CASH REGISTRY BOOK</td>
-                                        <td width=99 align=right>{{ number_format($crbdebit, 2) }}</td>
-                                        <td width=99 align=right>&nbsp;</td>
-                                        <td width=99 align=right>{{ number_format($balance, 2) }}</td>
-                                    </tr>
-                                @endif
-                                <tr>
-                                    <td colspan=4>&nbsp;</td>
-                                </tr>
-                                <tr>
-                                    <td width=98>&nbsp;</td>
-                                    <td width=98 align=left>&nbsp;</td>
-                                    <td width=99 align=center>&nbsp;</td>
-                                    <td width=667 align=right><b>{{ $acctcode }} - {{ $particulars }}</b></td>
-                                    <td width=99 align=right>&nbsp;</td>
-                                    <td width=99 align=right>&nbsp;</td>
-                                    <td width=99 align=right><b>{{ number_format($balance, 2) }}</b></td>
-                                </tr>
-                                <tr>
-                                    <td colspan=7>&nbsp;</td>
-                                </tr>
-                                <tr>
-                                    <td colspan=7>&nbsp;</td>
-                                </tr>
+                            <tr>
+                                <td width=98>&nbsp;</td>
+                                <td width=98 align=left>-</td>
+                                <td width=99 align=center>-</td>
+                                <td width=667 align=left>TOTAL AMOUNT FROM CASH REGISTRY BOOK</td>
+                                <td width=99 align=right>{{ number_format($crbdebit, 2) }}</td>
+                                <td width=99 align=right>&nbsp;</td>
+                                <td width=99 align=right>{{ number_format($balance, 2) }}</td>
+                            </tr>
+                        @endif
+                        <tr>
+                            <td colspan=4>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td width=98>&nbsp;</td>
+                            <td width=98 align=left>&nbsp;</td>
+                            <td width=99 align=center>&nbsp;</td>
+                            <td width=667 align=right><b>{{ $acctcode }} - {{ $particulars }}</b></td>
+                            <td width=99 align=right>&nbsp;</td>
+                            <td width=99 align=right>&nbsp;</td>
+                            <td width=99 align=right><b>{{ number_format($balance, 2) }}</b></td>
+                        </tr>
+                        <tr>
+                            <td colspan=7>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td colspan=7>&nbsp;</td>
+                        </tr>
+                    @else
+                        <tr>
+                            <td width=98>&nbsp;</td>
+                            <td width=98 align=left>{{ $refno }}</td>
+                            <td width=99 align=center>{{ $refdate }}</td>";
+                            @if ($particulars == 'BEGINNING BALANCE')
+                                <td width=667 align=right>
+                                    <b>{{ $particulars }}</b>
+                                </td>
                             @else
-                                <tr>
-                                    <td width=98>&nbsp;</td>
-                                    <td width=98 align=left>{{ $refno }}</td>
-                                    <td width=99 align=center>{{ $refdate }}</td>";
-                                    @if ($particulars == 'BEGINNING BALANCE')
-                                        <td width=667 align=right>
-                                            <b>{{ $particulars }}</b>
-                                        </td>
-                                    @else
-                                        <td width=667 align=left>{{ $particulars }}</td>
-                                    @endif
-                                    <td width=99 align=right>{{ number_format($debit, 2) }}</td>
-                                    <td width=99 align=right>{{ number_format($credit, 2) }}</td>
-                                    <td width=99 align=right>{{ number_format($balance, 2) }}</td>
-                                </tr>
+                                <td width=667 align=left>{{ $particulars }}</td>
                             @endif
+                            <td width=99 align=right>{{ number_format($debit, 2) }}</td>
+                            <td width=99 align=right>{{ number_format($credit, 2) }}</td>
+                            <td width=99 align=right>{{ number_format($balance, 2) }}</td>
+                        </tr>
+                    @endif
 
-                            @php
-                                $tbalance += $balance;
-                                $tempcode = $acctcode;
-                            @endphp
-                    @endforeach
+                    @php
+                        $tbalance += $balance;
+                        $tempcode = $acctcode;
+                    @endphp
+                @endforeach
             @endif
 
             <tr>

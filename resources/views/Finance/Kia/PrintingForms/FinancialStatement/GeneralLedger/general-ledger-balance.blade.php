@@ -107,83 +107,82 @@
                 </thead>
 
                 @if (count($body) > 0)
+                    @php
+                        $cntr = 1;
+                        $tdebit = 0;
+                        $tcredit = 0;
+                    @endphp
+
+                    @for ($i = 1; $i < 11; $i++)
+                        @php
+                            $subdebit = 0;
+                            $subcredit = 0;
+                            $y = 0;
+
+                            $filteredTransactions = array_filter($body[$i], function ($transaction) {
+                                return ($transaction['debit'] ?? 0) != 0 || ($transaction['credit'] ?? 0) != 0;
+                            });
+
+                            $transactionCount = count($filteredTransactions);
+                        @endphp
+
+                        @foreach ($filteredTransactions as $transaction)
+                            @php
+                                $debit = $transaction['debit'] ?? 0;
+                                $credit = $transaction['credit'] ?? 0;
+                                $x = floatval($debit + $credit);
+                            @endphp
+
+                            @if ($x != 0)
+                                <tbody>
+                                    <tr>
+                                        <td style="text-align:center;">{{ $cntr }}</td>
+                                        <td style="text-align:left;">{{ $transaction['acctcode'] ?? '' }}</td>
+                                        <td style="text-align:left;">{{ $transaction['acctname'] ?? '' }}</td>
+                                        <td style="text-align:right;">{{ number_format($debit, 2) }}</td>
+                                        <td style="text-align:right;">{{ number_format($credit, 2) }}</td>
+                                    </tr>
+                                </tbody>
+
                                 @php
-                                    $cntr = 1;
-                                    $tdebit = 0;
-                                    $tcredit = 0;
+                                    $subdebit += $debit;
+                                    $subcredit += $credit;
+                                    $y += $x;
+                                    $cntr++;
+                                    $row_count++;
                                 @endphp
+                            @endif
 
-                                @for ($i = 1; $i < 11; $i++)
-                                            @php
-                                                $subdebit = 0;
-                                                $subcredit = 0;
-                                                $y = 0;
+                            @if ($row_count >= 48)
+                                @php $row_count = 1; @endphp
+                            @endif
+                        @endforeach
 
-                                                $filteredTransactions = array_filter($body[$i], function ($transaction) {
-                                                    return ($transaction['debit'] ?? 0) != 0 || ($transaction['credit'] ?? 0) != 0;
-                                                });
+                        @if ($y != 0)
+                            {{-- Empty Row --}}
+                            <tr>
+                                <th colspan="5"></th>
+                            </tr>
+                            <tr style="font-size: 11px;">
+                                <td colspan="2"></td>
+                                <th style=" text-align: right;">Sub Total:</th>
+                                <th style=" border-top: solid black 1px; text-align: right;">
+                                    {{ number_format($subdebit, 2) }}
+                                </th>
+                                <th style=" border-top: solid black 1px; text-align: right;">
+                                    {{ number_format($subcredit, 2) }}
+                                </th>
+                            </tr>
+                        @endif
 
-                                                $transactionCount = count($filteredTransactions);
-                                            @endphp
-
-                                            @foreach ($filteredTransactions as $transaction)
-                                                    @php
-                                                        $debit = $transaction['debit'] ?? 0;
-                                                        $credit = $transaction['credit'] ?? 0;
-                                                        $x = floatval($debit + $credit);
-                                                    @endphp
-
-                                                    @if ($x != 0)
-                                                        <tbody>
-                                                            <tr>
-                                                                <td style="text-align:center;">{{ $cntr }}</td>
-                                                                <td style="text-align:left;">{{ $transaction['acctcode'] ?? '' }}</td>
-                                                                <td style="text-align:left;">{{ $transaction['acctname'] ?? '' }}</td>
-                                                                <td style="text-align:right;">{{ number_format($debit, 2) }}</td>
-                                                                <td style="text-align:right;">{{ number_format($credit, 2) }}</td>
-                                                            </tr>
-                                                        </tbody>
-
-                                                        @php
-                                                            $subdebit += $debit;
-                                                            $subcredit += $credit;
-                                                            $y += $x;
-                                                            $cntr++;
-                                                            $row_count++;
-                                                        @endphp
-                                                    @endif
-
-                                                    @if ($row_count >= 48)
-                                                        @php $row_count = 1; @endphp
-                                                    @endif
-                                            @endforeach
-
-                                            @if ($y != 0)
-                                                {{-- Empty Row --}}
-                                                <tr>
-                                                    <th colspan="5"></th>
-                                                </tr>
-                                                <tr style="font-size: 11px;">
-                                                    <td colspan="2"></td>
-                                                    <th style=" text-align: right;">Sub Total:</th>
-                                                    <th style=" border-top: solid black 1px; text-align: right;">
-                                                        {{ number_format($subdebit, 2) }}
-                                                    </th>
-                                                    <th style=" border-top: solid black 1px; text-align: right;">
-                                                        {{ number_format($subcredit, 2) }}
-                                                    </th>
-                                                </tr>
-                                            @endif
-
-                                            @php
-                                                $tdebit += $subdebit;
-                                                $tcredit += $subcredit;
-                                                $is_first_page = false;
-                                            @endphp
-                                @endfor
+                        @php
+                            $tdebit += $subdebit;
+                            $tcredit += $subcredit;
+                            $is_first_page = false;
+                        @endphp
+                    @endfor
                 @endif
                 <tfoot>
-                    {{-- Empty Row --}}
                     <tr>
                         <th colspan="5"></th>
                     </tr>

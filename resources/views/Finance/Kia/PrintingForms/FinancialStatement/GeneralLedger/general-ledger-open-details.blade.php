@@ -90,7 +90,6 @@
         Back to Main
     </button>
     <!-- <form action="/previous-page-url" method="POST" style="display: inline;">
-        @csrf
         <button type="submit" class="back-button"
             style="border: none; background: none; color: #000000; cursor: pointer;">
             Back to Main
@@ -103,11 +102,9 @@
         $totalCredit = 0;
     @endphp
 
-    @foreach($body as $row)
-        <!-- Check if the account has changed -->
-        @if($currentAccount !== $row['acctname'])
-            @if($currentAccount !== null)
-                <!-- Add totals for the previous account -->
+    @foreach ($body as $row)
+        @if ($currentAccount !== $row['acctname'])
+            @if ($currentAccount !== null)
                 <tr class="totals-row">
                     <td colspan="3">TOTAL</td>
                     <td>{{ number_format($totalDebit, 2) }}</td>
@@ -118,7 +115,6 @@
                 <div class="page-break"></div>
             @endif
 
-            <!-- Start a new table for the new account -->
             @php
                 $currentAccount = $row['acctname'];
                 $totalDebit = 0;
@@ -126,7 +122,7 @@
             @endphp
 
             <h4 class="center-text">{{ $row['acctname'] . ' [ ' . $row['acctcode'] . ' ] ' }}</h4>
-            <h4 class="center-text">From {{$refdoc}}</h4>
+            <h4 class="center-text">From {{ $refdoc }}</h4>
             <table>
                 <thead>
                     <tr>
@@ -140,48 +136,46 @@
                 <tbody>
         @endif
 
-                @php
-                    $totalDebit += $row['debit'] ?? 0;
-                    $totalCredit += $row['credit'] ?? 0;
-                @endphp
+        @php
+            $totalDebit += $row['debit'] ?? 0;
+            $totalCredit += $row['credit'] ?? 0;
+        @endphp
 
-                <tr>
-                    <td style="text-align:left">
-                        @if ($refdoc == 'VRB' || $refdoc == 'JV')
-                            <form action="{{ url('/api/fs/openJvDvPrint') }}" method="POST" target="_blank">
-                                @csrf
-                                <input type="hidden" name="refno" value="{{ $row['refno'] ?? '-' }}">
-                                <input type="hidden" name="brcode" value="{{ $brcode ?? '-' }}">
-                                <input type="hidden" name="refdate" value="{{ $row['refdate'] ?? '-' }}">
-                                <input type="hidden" name="particulars" value="{{ $row['particulars'] ?? '-' }}">
-                                <input type="hidden" name="refdoc" value="{{ $refdoc ?? '-' }}">
-                                <input type="hidden" name="rowdata" value="{{ json_encode($row ?? []) }}">
-                                <button type="submit" style="border: none; background: none; color: #000000; cursor: pointer;">
-                                    {{ $row['refno'] ?? '-' }}
-                                </button>
-                            </form>
-                        @else
+        <tr>
+            <td style="text-align:left">
+                @if ($refdoc == 'VRB' || $refdoc == 'JV')
+                    <form action="{{ url('/api/fs/openJvDvPrint') }}" method="POST" target="_blank">
+                        @csrf
+                        <input type="hidden" name="refno" value="{{ $row['refno'] ?? '-' }}">
+                        <input type="hidden" name="brcode" value="{{ $brcode ?? '-' }}">
+                        <input type="hidden" name="refdate" value="{{ $row['refdate'] ?? '-' }}">
+                        <input type="hidden" name="particulars" value="{{ $row['particulars'] ?? '-' }}">
+                        <input type="hidden" name="refdoc" value="{{ $refdoc ?? '-' }}">
+                        <input type="hidden" name="rowdata" value="{{ json_encode($row ?? []) }}">
+                        <button type="submit" style="border: none; background: none; color: #000000; cursor: pointer;">
                             {{ $row['refno'] ?? '-' }}
-                        @endif
-                    </td>
-                    <td style="text-align:left">{{ $row['refdate'] ?? '-' }}</td>
-                    <td style="text-align:left">{{ $row['particulars'] ?? '-' }}</td>
-                    <td>{{ number_format($row['debit'] ?? 0, 2) }}</td>
-                    <td>{{ number_format($row['credit'] ?? 0, 2) }}</td>
-                </tr>
-
+                        </button>
+                    </form>
+                @else
+                    {{ $row['refno'] ?? '-' }}
+                @endif
+            </td>
+            <td style="text-align:left">{{ $row['refdate'] ?? '-' }}</td>
+            <td style="text-align:left">{{ $row['particulars'] ?? '-' }}</td>
+            <td>{{ number_format($row['debit'] ?? 0, 2) }}</td>
+            <td>{{ number_format($row['credit'] ?? 0, 2) }}</td>
+        </tr>
     @endforeach
 
-            <!-- Final totals row -->
-            @if ($body)
-                <tr class="totals-row">
-                    <td colspan="3">TOTAL</td>
-                    <td>{{ number_format($totalDebit ?? 0, 2) }}</td>
-                    <td>{{ number_format($totalCredit ?? 0, 2) }}</td>
-                </tr>
-            @endif
+    @if ($body)
+        <tr class="totals-row">
+            <td colspan="3">TOTAL</td>
+            <td>{{ number_format($totalDebit ?? 0, 2) }}</td>
+            <td>{{ number_format($totalCredit ?? 0, 2) }}</td>
+        </tr>
+    @endif
 
-        </tbody>
+    </tbody>
     </table>
 </body>
 

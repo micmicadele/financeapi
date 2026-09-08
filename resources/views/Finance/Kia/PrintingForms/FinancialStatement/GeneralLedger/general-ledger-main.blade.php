@@ -43,12 +43,9 @@
     <page backtop="50mm" height="8" backbottom="5mm" height="8" backleft="1mm" height="8" backright="1mm"
         height="8">
 
-        @include(
-            'Finance.Kia.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-main',
-            [
-                'header' => $header,
-            ]
-        )
+        @include('Finance.Kia.PrintingForms.FinancialStatement.GeneralLedger.components.gl-header-main', [
+            'header' => $header,
+        ])
 
         @php
             // initialize
@@ -88,9 +85,6 @@
                             $balance = floatval($debit + $xbegbalance - $credit);
                         }
                         $xbegbalance = $balance;
-
-                        // insert upon printing, check legacy
-
                     @endphp
 
 
