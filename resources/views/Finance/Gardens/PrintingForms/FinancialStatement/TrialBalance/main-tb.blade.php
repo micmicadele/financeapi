@@ -191,7 +191,7 @@
                     {{ $end_credit == 0 ? '-' : number_format($end_credit, 2) }}</td>
             </tr>
 
-            @if ($rowcounter >= 70)
+            @if ($rowcounter >= 68)
                 <tr class="font-bold">
                     <td class="pa-xxs">SUB-TOTAL</td>
                     <td class="text-right pa-xxs">{{ $sub_coa_debit == 0 ? '-' : number_format($sub_coa_debit, 2) }}

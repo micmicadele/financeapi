@@ -1501,6 +1501,7 @@ class RFVController extends Controller
                 $total_credit += $val->credit;
                 $total_debit += $val->debit;
             }
+
             $account = RFVBody::select('acctname')
                 ->where('acctcode', $key)
                 ->where('brcode', $branch_code)
@@ -1531,9 +1532,11 @@ class RFVController extends Controller
             $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
         }
 
+        $fileName = count($get_all_rfv) > 4 ? 'RRF' : 'RRF_OnePager';
+
         // return $final_arr;
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsPayable.RRF',
+            'Finance.Gardens.PrintingForms.AccountsPayable.' . $fileName,
             ['header' => $header, 'body' => $get_all_rfv, 'final' => $final_arr, 'signatories' => ($signatory)]
         )->setPaper('letter', 'landscape');
 
