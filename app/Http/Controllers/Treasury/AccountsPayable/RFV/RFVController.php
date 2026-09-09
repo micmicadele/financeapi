@@ -48,7 +48,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -732,7 +732,7 @@ class RFVController extends Controller
                 ->whereRaw("chknumber NOT LIKE '%[^0-9]%'")
                 ->max('chknumber');
 
-            if ($lastUsed && $lastUsed < $chkTo) {
+            if ($checkNum > $chkTo && $lastUsed < $chkTo) {
                 $nextCheck = (int) $lastUsed + 1;
                 $checkNum = str_pad($nextCheck, $length, '0', STR_PAD_LEFT);
             }
