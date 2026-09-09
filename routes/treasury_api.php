@@ -166,6 +166,7 @@ Route::group(["prefix" => "al"], function () {
     Route::get('/coa/{brcode}', [AdvancesLiquidationCtrl::class, "getCOA"]);
     Route::get('/check/{rfv}/{brcode}', [AdvancesLiquidationCtrl::class, "checkIfValid"]);
     Route::get('/initial-data/{rfv}/{brcode}', [AdvancesLiquidationCtrl::class, "getInitialData"]);
+    Route::get('/get-data/{rfv}/{brcode}/{jvnum}', [AdvancesLiquidationCtrl::class, "getAL"]);
 
     Route::post('/cancel', [AdvancesLiquidationCtrl::class, "cancelAL"]);
     Route::post('/save', [AdvancesLiquidationCtrl::class, "saveAL"]);
