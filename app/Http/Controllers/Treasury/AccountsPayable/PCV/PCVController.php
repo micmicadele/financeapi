@@ -1264,12 +1264,14 @@ class PCVController extends Controller
             $company = $branch_details->Company ?? "";
             $mydb = $branch_details->mydb ?? "";
 
-            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $temp_rrfnumber, 0, $mydb, $company);
+            $brcodeNum = (int) trim($brcode);
+            $type = ($brcodeNum >= 600 && $brcodeNum <= 699) ? 1 : 0;
+
+            $acctcodes = $this->pcvHelper->getAcctcodes($brcode, $temp_rrfnumber, $type, $mydb, $company);
 
             if (count($acctcodes) == 0) {
                 return response()->json(['error' => 'No valid account codes found.'], 404);
             }
-
 
             $rrfnumber = $request->rrfnumber;
 

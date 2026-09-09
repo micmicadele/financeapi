@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 require __DIR__ . "/denmark_routes.php";
 require __DIR__ . "/kerby_routes.php";
+require __DIR__ . "/kia_routes.php";
 
 Route::post('print', [PrintCtrl::class, "print"]);
 

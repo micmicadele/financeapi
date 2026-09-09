@@ -10,14 +10,11 @@ use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\SJHead;
 use App\Models\Libraries\Finance\HoAcct;
-use App\Models\Finance\tCrjBody;
 use App\Models\Finance\tCrjHead;
 use App\Models\Finance\Tdvbodydetail;
-use App\Models\Finance\tfin_gltrans;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
-use App\Models\Finance\tSjBody;
 use App\Models\Finance\tSjHead;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINBudget;
@@ -29,11 +26,9 @@ use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
-use Dompdf\FrameDecorator\Table;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\MockObject\Stub\ReturnStub;
 
 class GeneralLedger extends Controller
 {
@@ -64,7 +59,7 @@ class GeneralLedger extends Controller
             }
 
             $glData = [];
-            $rsChart = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'), )
+            $rsChart = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
                 ->orderBy('acctcode')
                 ->distinct()
                 ->get();
@@ -510,7 +505,7 @@ class GeneralLedger extends Controller
         $cutoffdate = date('Y-m-d', strtotime($request->date_from));
         $cutoffdate2 = Carbon::parse($request->date_to)->startOfMonth()->toDateString();
         //-- Chart of Accounts
-        $ledgerData = tFin_GlTrans::where('brcode', $request->brcode)
+        $ledgerData = TFINGLTrans::where('brcode', $request->brcode)
             ->whereBetween('cutoffdate', [$request->date_from, $request->date_to])
             ->when($acctcode, function ($query) use ($acctcode) {
                 $query->where('acctcode', $acctcode);
@@ -965,8 +960,7 @@ class GeneralLedger extends Controller
             'header' => $header,
             'body' => $body,
             'download' => 'true'
-        ])->setPaper('A4', 'portrait');
-        ;
+        ])->setPaper('A4', 'portrait');;
 
         // Return PDF file for download
         return $pdf->stream('general-ledger-transaction.pdf');
