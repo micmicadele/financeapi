@@ -172,10 +172,6 @@ class AdvancesLiquidationCtrl extends Controller
 
         $second_query = (clone $initial_query)->where("acctname", "like", "%Advances%")->count();
 
-        // if ($branch->company == "KIA") $second_query = (clone $initial_query)->where("acctcode", "100 200-03")->count();
-        // else if ($branch->company == "MORTUARY" || $branch->company == "VENTURES") $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "100 200-03", "100 500-01", "100 500-02", "100 500-03"])->count();
-        // else $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "01213"])->count();
-
         if ($second_query == 0) return response()->json(["message" => "Can't create AL..", "status" => 401]);
 
         $jv = JvHead::selectRaw("posted, jvnum, cancelled")->where("rfvnum", $rfvnum)->where("brcode", $brcode)->orderbyDesc("jvdate")->first();
@@ -208,6 +204,35 @@ class AdvancesLiquidationCtrl extends Controller
             "approvedby" => $jv ? $util->trimOrNull($jv->approvedby) : "",
             "approvedpos" => $jv ? $util->trimOrNull($jv->approvedpos) : "",
         ]);
+    }
+
+    public function getAL(string $rfvnum, string $brcode, string $jvnum)
+    {
+        $util = new UtilitiesController;
+        $head = JvHead::selectRaw("RTRIM(recipient) as recipient, RTRIM(particular) as particular, RTRIM(particular) as description, CAST(amount as float) as rfvamount, RTRIM(preparedby) as preparedby, RTRIM(preparedpos) as preparedpos, RTRIM(checkedby) as checkedby, RTRIM(checkedpos) as checkedpos, RTRIM(approvedby) as approvedby, RTRIM(approvedpos) as approvedpos, RTRIM(lbbranch.BrLoc) as branch")
+            ->leftJoin("pis.dbo.lbbranch", "lbbranch.brcode", "=", "tjvhead.brcode")
+            ->where("tjvhead.brcode", $brcode)
+            ->where("jvnum", $jvnum)
+            ->where("rfvnum", $rfvnum)
+            ->first();
+        if (!$head || empty($head) || $head == null) return response()->json(["message" => "No AL found!"], 400);
+
+        $body = JvBody::where("brcode", $brcode)->where("jvnum", $jvnum)->get();
+        if (count($body) <= 0) return response()->json(["message" => "No AL found!"], 400);
+
+        $alform = collect($body)->map(function ($item) use ($util) {
+            $item->acctcode = $util->trimOrNull($item?->acctcode);
+            $item->acctname = $util->trimOrNull($item?->acctname);
+            $item->paidto = $util->trimOrNull($item?->paidto);
+            $item->particulars = $util->trimOrNull($item?->details);
+            $item->gross = $item->gross ?? 0;
+            $item->debit = $item->debit ?? 0;
+            $item->credit = $item->credit ?? 0;
+
+            return $item;
+        });
+
+        return response()->json([...$head->toArray(), "alform" => $alform]);
     }
 
     public function getCOA($brcode)
