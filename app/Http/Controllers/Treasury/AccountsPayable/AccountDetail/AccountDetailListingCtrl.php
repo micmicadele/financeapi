@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\AccountDetail;
 
 use App\Http\Controllers\Controller;
+use App\Models\Finance\CRJHead;
+use App\Models\Finance\CRJSundries;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVBodyDetail;
 use App\Models\Finance\DVHead;
@@ -13,6 +15,7 @@ use App\Models\Finance\JvDvHead;
 use App\Models\Gardens\IAPSReports\RFVHead;
 use App\Models\Treasury\JvHead;
 use App\Models\Treasury\PCVHead;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
 class AccountDetailListingCtrl extends Controller
@@ -58,7 +61,12 @@ class AccountDetailListingCtrl extends Controller
         }
 
         //print
+        $pdf = Pdf::loadView(
+            'Treasury.PrintingForms.Reports.Account-Listing',
+            ['data' => $all_details]
+        )->setPaper('letter', 'landscape');
 
+        return $pdf->stream('account_detail_listing.pdf');
     }
 
     private function fromDV(object $params)
@@ -237,6 +245,7 @@ class AccountDetailListingCtrl extends Controller
     private function fromCRJ(object $params)
     {
         $crj = [];
+        $code_length = strlen($params->account_code);
 
         $lot_codes = [
             '100 200',
@@ -248,19 +257,95 @@ class AccountDetailListingCtrl extends Controller
         ];
 
         if (in_array($params->account_code, $lot_codes)) {
+
+            $code = $params->account_code;
+
+            $crj_data = CRJHead::selectRaw('fin_tbl_crjlot.principal, fin_tbl_crjlot.interest, fin_tbl_crjlot.vat, fin_tbl_crjhead.ornumber, fin_tbl_crjhead.ordate')
+                ->leftJoin('fin_tbl_crjlot', 'fin_tbl_crjhead.uid', 'fin_tbl_crjlot.headuid')
+                ->where('fin_tbl_crjhead.brcode',  $params->branch_code)
+                ->where('fin_tbl_crjhead.orstatus', 'GOOD')
+                ->whereBetween('fin_tbl_crjhead.ordate', [$params->date_from, $params->date_to])
+                ->get();
+
+            foreach ($crj_data as $crj) {
+                $data = (object) [
+                    'dvnumber' => $crj->ornumber,
+                    'dvdate' => date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $crj->ordate))),
+                    'rrfnum' => '',
+                    'refdoc' => 'OR',
+                    'refno' => $crj->ornumber,
+                    'particulars' => 'From CRJ',
+                    'acctcode' => '',
+                    'acctname' => '',
+                    'debit' => 0,
+                    'credit' => 0,
+                ];
+
+                if ($code == '100 200' || $code == '100 200-01') {
+                    $data->acctcode = '100 200-01';
+                    $data->acctname = 'CONTRACTS RECEIVABLE LOT';
+                    $data->debit = 0;
+                    $data->credit = round(floatval($crj->principal), 2);
+                }
+
+                if ($code == '200 500' || $code == '200 500-01') {
+                    $data->acctcode = '200 500-01';
+                    $data->acctname = 'EVAT - OUTPUT TAX';
+                    $data->debit = 0;
+                    $data->credit = round(floatval($crj->vat), 2);
+                }
+
+                if ($code == '400 200' || $code == '400 200-01') {
+                    $data->acctcode = '400 200-01';
+                    $data->acctname = 'INTEREST INCOME - LOT';
+                    $data->debit = 0;
+                    $data->credit = round(floatval($crj->interest), 2);
+                    $crj[] = $data;
+                }
+
+                $crj[] = $data;
+            }
         }
 
         //sundries
-        $crj_sundries =   JvHead::selectRaw('tjvbody.acctcode, tjvbody.acctname, tjvbody.debit, tjvbody.credit')
-            ->leftJoin('tjvbody', function ($join) {
-                $join->on('tjvbody.jvnum', 'tjvhead.jvnum');
-                $join->on('tjvbody.brcode', 'tjvhead.brcode');
+        $crj_sundries =   CRJSundries::selectRaw('fin_tbl_crjsundries.acctcode, lb_central_coa.acctname, fin_tbl_crjsundries.debit, fin_tbl_crjsundries.credit, fin_tbl_crjsundries.vat, fin_tbl_crjhead.ornumber, fin_tbl_crjhead.ordate')
+            ->leftJoin('fin_tbl_crjsundries', 'fin_tbl_crjhead.uid', 'fin_tbl_crjsundries.headuid')
+            ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', 'fin_tbl_crjhead.brcode')
+            ->leftJoin('lb_central_coa', function ($join) {
+                $join->on('lb_central_coa.acctcode', 'fin_tbl_crjhead.acctcode');
+                $join->on('lb_central_coa.eg_group', 'lbBranch.Company');
             })
-            ->where('tjvhead.brcode',  $params->branch_code)
-            ->where('tjvhead.rfvnum', $rfv->rfvnum)
-            ->whereRaw('LEFT(tjvbody.acctcode, ?) = ?', [$code_length, $params->account_code])
+            ->where('fin_tbl_crjhead.brcode',  $params->branch_code)
+            ->where('fin_tbl_crjhead.orstatus', 'GOOD')
+            ->whereBetween('fin_tbl_crjhead.ordate', [$params->date_from, $params->date_to])
+            ->whereRaw('LEFT(fin_tbl_crjsundries.acctcode, ?) = ?', [$code_length, $params->account_code])
             ->get();
 
-        return [];
+        foreach ($crj_sundries as $sundries) {
+            $account_name = trim($sundries->acctname ?? 'NOT DEFINED');
+            $account_code = trim($sundries->acctcode);
+
+            $vat = floatval($sundries->vat);
+
+            if ($vat > 0) {
+                $account_name = 'EVAT - OUTPUT TAX';
+                $account_cde = '200 500-01';
+            }
+
+            $crj[] = (object) [
+                'dvnumber' => $sundries->ornumber,
+                'dvdate' => date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $sundries->ordate))),
+                'rrfnum' => '',
+                'refdoc' => 'OR',
+                'refno' => $sundries->ornumber,
+                'particulars' => 'From CRJ',
+                'acctcode' => $sundries->acctcode,
+                'acctname' => $sundries->acctname,
+                'debit' => round(floatval($sundries->debit), 2),
+                'credit' => round(floatval($sundries->credit), 2),
+            ];
+        }
+
+        return $crj;
     }
 }

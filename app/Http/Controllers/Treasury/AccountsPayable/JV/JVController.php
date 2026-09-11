@@ -947,14 +947,14 @@ class JVController extends Controller
             )
             ->where('ar.jvnumber', $jvnumber)
             ->where('ar.brcode', $brcode)
-            ->where(function ($query) {
-                $query->whereNull('jvhead.cancelled')
-                    ->orWhere('jvhead.cancelled', '<>', 1);
-            })
-            ->where(function ($query) {
-                $query->whereNull('ar.cancelled')
-                    ->orWhere('ar.cancelled', '<>', 1);
-            })
+            // ->where(function ($query) {
+            //     $query->whereNull('jvhead.cancelled')
+            //         ->orWhere('jvhead.cancelled', '<>', 1);
+            // })
+            // ->where(function ($query) {
+            //     $query->whereNull('ar.cancelled')
+            //         ->orWhere('ar.cancelled', '<>', 1);
+            // })
             ->orderBy('ar.uid')
             ->get();
 
@@ -2325,8 +2325,10 @@ class JVController extends Controller
             return true;
         }
 
-        if (strtolower(trim((string) $request->input('transtype'))) === 'transfer'
-            && substr(trim((string) $request->input('jvnumber')), 8, 2) === '04') {
+        if (
+            strtolower(trim((string) $request->input('transtype'))) === 'transfer'
+            && substr(trim((string) $request->input('jvnumber')), 8, 2) === '04'
+        ) {
             return true;
         }
 
@@ -2358,8 +2360,10 @@ class JVController extends Controller
             return true;
         }
 
-        if (strtolower(trim((string) $request->input('transtype'))) === 'transfer'
-            && substr(trim((string) $request->input('jvnumber')), 8, 2) === '04') {
+        if (
+            strtolower(trim((string) $request->input('transtype'))) === 'transfer'
+            && substr(trim((string) $request->input('jvnumber')), 8, 2) === '04'
+        ) {
             return true;
         }
 

@@ -6,7 +6,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\Outstan
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
-use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntryCtrl;
+use App\Http\Controllers\Treasury\AccountsPayable\AccountDetail\AccountDetailListingCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVConsolidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVUtilities;
@@ -269,6 +269,18 @@ Route::group(
                         Route::get('/dcr/{start_period}/{end_period}/{BrCode}', [ORController::class, 'generateDCR']);
                     }
                 );
+            }
+        );
+    }
+);
+
+Route::group(
+    ['prefix' => '/reports'],
+    function () {
+        Route::group(
+            ['prefix' => '/account-detail-listing'],
+            function () {
+                Route::post('/extract-data', [AccountDetailListingCtrl::class, 'extractData']);
             }
         );
     }

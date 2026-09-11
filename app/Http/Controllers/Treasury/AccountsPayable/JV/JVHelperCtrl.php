@@ -78,17 +78,18 @@ class JVHelperCtrl extends Controller
                     ->where('bank', $bank)
                     ->where('checknumber', $checkNo)
                     ->update([
-                    'prevchkstat' => DB::raw('checkstatus'),
-                    'checkstatus' => 4,
-                    'cancelledfrom' => 'jv',
-                    'cancelledby' => $jvnumber,
-                    'cancelledon' => now(),
-                ]);
+                        'prevchkstat' => DB::raw('checkstatus'),
+                        'checkstatus' => 4,
+                        'cancelledfrom' => 'jv',
+                        'cancelledby' => $jvnumber,
+                        'cancelledon' => now(),
+                    ]);
             }
 
 
             if (!empty($cancelDv)) {
             }
+
             $updated = $this->activeJvHeadQuery($brcode, $jvnumber)
                 ->update([
                     'cancelled' => 0,
@@ -518,8 +519,3 @@ class JVHelperCtrl extends Controller
         ]);
     }
 }
-
-
-
-
-
