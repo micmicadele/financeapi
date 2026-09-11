@@ -24,5 +24,6 @@ class DatabaseSeeder extends Seeder
         $this->call(MenuParentSeeder::class);
         $this->call(UserSeeder::class);
         $this->call(BankSeeder::class);
+        $this->call(KiaMenuAccessSeeder::class);
     }
 }

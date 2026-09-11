@@ -13,5 +13,14 @@ class TFINBudget extends Model
 
     protected $connection = 'tfinance';
 
+    public $fillable = [
+        'brcode',
+        'acctcode',
+        'particulars',
+        'amount',
+        'cutoffdate',
+        'remarks',
+    ];
+
     public $timestamps = false;
 }

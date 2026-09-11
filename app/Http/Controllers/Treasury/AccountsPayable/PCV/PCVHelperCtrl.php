@@ -207,7 +207,7 @@ class PCVHelperCtrl extends Controller
         return $emp_details;
     }
 
-    public function filterTaxPayers($filter, $search)
+    public function filterTaxPayers(string $filter, string $search)
     {
         $atc_codes = [];
         $tax_payers = TaxPayers::select('RegName', 'TIN', 'atc_code');
