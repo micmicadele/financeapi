@@ -384,6 +384,10 @@ class JVController extends Controller
                     'remarks' => $account['remarks'] ?? null,
                 ]);
             }
+            $this->saveJvBodyToBodyDetail(
+                $brcode,
+                $jvnumber
+            );
 
             $this->saveJvSharingRows(
                 $brcode,
@@ -435,13 +439,15 @@ class JVController extends Controller
                 );
             }
 
+
             // JV 04/05 transfer details may need the body control row to keep
             // detail print totals aligned with the main JV body.
             $this->appendMissingJvBodyDetailControlRows($brcode, $jvnumber);
 
-            JVDvAr::where('brcode', $brcode)
-                ->where('jvnumber', $jvnumber)
-                ->delete();
+            // Don't remove entries for print of Unrealized gross profit journal voucher
+            // JVDvAr::where('brcode', $brcode)
+            //     ->where('jvnumber', $jvnumber)
+            //     ->delete();
 
             // Mark selected SIDR rows after the JV is saved.
             $this->tagSidrEntriesForJv($request, $brcode, $jvnumber);
@@ -2490,12 +2496,42 @@ class JVController extends Controller
         }
     }
 
-    private function saveJvBodyDetails(string $brcode, string $jvnumber, array $details): void
-    {
+    private function saveJvBodyDetails(
+        string $brcode,
+        string $jvnumber,
+        array $details
+    ): void {
         foreach ($details as $detail) {
-            $payload = $this->buildJvDetailPayload($brcode, $jvnumber, $detail);
+            $payload = $this->buildJvDetailPayload(
+                $brcode,
+                $jvnumber,
+                $detail
+            );
 
             if ($payload === null) {
+                continue;
+            }
+
+            $existing = JvDvBodyDetail::where('brcode', $brcode)
+                ->where('jvnumber', $jvnumber)
+                ->where('acctcode', $payload['acctcode'])
+                ->first();
+
+            if ($existing) {
+                $existing->update([
+                    'acctname'   => $payload['acctname'] ?? $existing->acctname,
+                    'taxpayer'   => $payload['taxpayer'] ?? $existing->taxpayer,
+                    'tin'        => $payload['tin'] ?? $existing->tin,
+                    'gross'      => $payload['gross'] ?? $existing->gross,
+                    'debit'      => $payload['debit'] ?? $existing->debit,
+                    'credit'     => $payload['credit'] ?? $existing->credit,
+                    'details'    => $payload['details'] ?? $existing->details,
+                    'remarks'    => $payload['remarks'] ?? $existing->remarks,
+                    'atc_code'   => $payload['atc_code'] ?? $existing->atc_code,
+                    'cancelled'  => $payload['cancelled'] ?? $existing->cancelled,
+                    'canceldate' => $payload['canceldate'] ?? $existing->canceldate,
+                ]);
+
                 continue;
             }
 
@@ -2911,26 +2947,107 @@ class JVController extends Controller
             ->get();
 
         foreach ($details as $detail) {
-            JvDvBodyDetail::create([
-                'brcode'     => $detail->brcode,
-                'jvnumber'   => $detail->jvnumber,
-                'acctcode'   => $detail->acctcode,
-                'acctname'   => $detail->acctname,
-                'taxpayer'   => $detail->taxpayer,
-                'tin'        => $detail->tin,
-                'gross'      => $detail->gross,
-                'debit'      => $detail->debit,
-                'credit'     => $detail->credit,
-                'details'    => $detail->details,
-                'remarks'    => $detail->remarks,
-                'atc_code'   => $detail->atc_code,
-                'cancelled'  => $detail->cancelled,
-                'canceldate' => $detail->canceldate,
-            ]);
+
+            $bodyDetail = JvDvBodyDetail::where('brcode', $brcode)
+                ->where('jvnumber', $jvnumber)
+                ->where('acctcode', $detail->acctcode)
+                ->first();
+
+            if ($bodyDetail) {
+
+                $bodyDetail->update([
+                    'acctname'   => $detail->acctname,
+                    'taxpayer'   => $detail->taxpayer,
+                    'tin'        => $detail->tin,
+                    'gross'      => $detail->gross,
+                    'debit'      => $detail->debit,
+                    'credit'     => $detail->credit,
+                    'details'    => $detail->details,
+                    'remarks'    => $detail->remarks,
+                    'atc_code'   => $detail->atc_code,
+                    'cancelled'  => $detail->cancelled,
+                    'canceldate' => $detail->canceldate,
+                ]);
+            } else {
+
+                JvDvBodyDetail::create([
+                    'brcode'     => $detail->brcode,
+                    'jvnumber'   => $detail->jvnumber,
+                    'acctcode'   => $detail->acctcode,
+                    'acctname'   => $detail->acctname,
+                    'taxpayer'   => $detail->taxpayer,
+                    'tin'        => $detail->tin,
+                    'gross'      => $detail->gross,
+                    'debit'      => $detail->debit,
+                    'credit'     => $detail->credit,
+                    'details'    => $detail->details,
+                    'remarks'    => $detail->remarks,
+                    'atc_code'   => $detail->atc_code,
+                    'cancelled'  => $detail->cancelled,
+                    'canceldate' => $detail->canceldate,
+                ]);
+            }
         }
 
         JvDvDetail::where('brcode', $brcode)
             ->where('jvnumber', $jvnumber)
             ->delete();
+    }
+
+    private function saveJvBodyToBodyDetail($brcode, $jvnumber)
+    {
+        $bodyRows = JvDvBody::where('brcode', $brcode)
+            ->where('jvnumber', $jvnumber)
+            ->get();
+
+        foreach ($bodyRows as $body) {
+            $existingDetail = JvDvBodyDetail::where('brcode', $brcode)
+                ->where('jvnumber', $jvnumber)
+                ->where('acctcode', $body->acctcode)
+                ->where('acctname', $body->acctname)
+                ->where('debit', $body->debit)
+                ->where('credit', $body->credit)
+                ->where(function ($query) use ($body) {
+                    if (is_null($body->remarks)) {
+                        $query->whereNull('remarks');
+                    } else {
+                        $query->where('remarks', $body->remarks);
+                    }
+                })
+                ->whereNull('taxpayer')
+                ->whereNull('tin')
+                ->whereNull('details')
+                ->whereNull('atc_code')
+                ->first();
+
+            if ($existingDetail) {
+                continue;
+            }
+
+            JvDvBodyDetail::create([
+                'brcode' => $body->brcode,
+                'jvnumber' => $body->jvnumber,
+
+                'acctcode' => $body->acctcode,
+                'acctname' => $body->acctname,
+
+                'taxpayer' => null,
+                'tin' => null,
+
+                // JvDvBody does not have a gross field
+                'gross' => 0,
+
+                'debit' => $body->debit,
+                'credit' => $body->credit,
+
+                'details' => null,
+                'remarks' => $body->remarks,
+
+                'atc_code' => null,
+
+                'cancelled' => 0,
+                'canceldate' => null,
+            ]);
+        }
     }
 }
