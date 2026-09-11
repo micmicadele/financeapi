@@ -223,3 +223,15 @@ Route::group(
         );
     }
 );
+
+Route::group(
+    ['prefix' => '/reports'],
+    function () {
+        Route::group(
+            ['prefix' => '/account-detail-listing'],
+            function () {
+                Route::post('/extract-data', [AccountDetailListingCtrl::class, 'extractData']);
+            }
+        );
+    }
+);
