@@ -35,7 +35,7 @@
 
         .divider {
             border-top: 2px dashed black;
-            margin: 8px 0;
+            margin: 5px 0;
         }
 
         .page-number:before {
@@ -94,7 +94,7 @@ $logo = 'eg.png';
 
 $remarks = $rfv_head['remarks'] ?? ($rfv_head->remarks ?? '');
 
-$rowsPerPage = 10;
+$rowsPerPage = 12;
 
 // reduce 1 row per 100 characters
 $reduction = floor(strlen($remarks) / 100);
@@ -223,11 +223,11 @@ if (trim($header->company) == 'VENTURES') {
 
 
                         <tr style="font-size: 12px;">
-                            <th colspan="2" style="text-align:right; border: 1px solid black; padding: 2px;">TOTAL:
+                            <th colspan="2" style="text-align:right; border: 1px solid black; padding: 1px;">TOTAL:
                             </th>
-                            <th style="text-align:right; border: 1px solid black; padding: 2px;">
+                            <th style="text-align:right; border: 1px solid black; padding: 1px;">
                                 {{ number_format($displayDebit, 2) }}</th>
-                            <th style="text-align:right; border: 1px solid black; padding: 2px;">
+                            <th style="text-align:right; border: 1px solid black; padding: 1px;">
                                 {{ number_format($displayCredit, 2) }}</th>
                         </tr>
                     </tbody>
@@ -248,7 +248,7 @@ if (trim($header->company) == 'VENTURES') {
 
                 {{-- Signatories --}}
                 <table class="signature-block">
-                    <tr style="font-size: 10px;">
+                    <tr style="font-size: 9px;">
                         <td><strong>Prepared By</strong></td>
                         <td><strong>Audited By</strong></td>
                         <td><strong>Checked By</strong></td>
@@ -258,23 +258,33 @@ if (trim($header->company) == 'VENTURES') {
                     <tr>
                         <td colspan="1">&nbsp;</td>
                     </tr>
-                    <tr style="font-size: 10px; text-align: center;">
-                        <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->preparedby }}
-                            <br />
-                            {{ $signatories->preparedbyposition }}
-                        </td>
-                        <td style="width: 20%; border-top: 1px solid black;">{{ $signatories->auditedby }}
-                            <br />
-                            {{ $signatories->auditedbyposition }}
-                        </td>
-                        <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->checkedby }}<br /> {{ $signatories->checkedbyposition }}</td>
-                        <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->approvedby }}<br />
-                            {{ $signatories->approvedbyposition }}</td>
-                        <td style="width: 20%; border-top: 1px solid black;"></td>
-                    </tr>
+                    <tr style="font-size: 9px; text-align: center;">
+                    <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                        {{ $signatories->preparedby }}
+                        <br />
+                        {{ $signatories->preparedbyposition }}
+                    </td>
+
+                    <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                        {{ $signatories->auditedby }}
+                        <br />
+                        {{ $signatories->auditedbyposition }}
+                    </td>
+
+                    <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                        {{ $signatories->checkedby }}
+                        <br />
+                        {{ $signatories->checkedbyposition }}
+                    </td>
+
+                    <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                        {{ $signatories->approvedby }}
+                        <br />
+                        {{ $signatories->approvedbyposition }}
+                    </td>
+
+                    <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;"></td>
+                </tr>
 
                 </table>
 
