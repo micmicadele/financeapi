@@ -22,7 +22,6 @@
             font-family: Arial, sans-serif;
             margin: 5px;
             padding: 0;
-            margin-bottom: 10mm;
         }
 
         footer {
@@ -258,7 +257,7 @@ if (trim($header->company) == 'VENTURES') {
                     <tr>
                         <td colspan="1">&nbsp;</td>
                     </tr>
-                    <tr style="font-size: 9px; text-align: center;">
+                    <tr style="font-size: 8px; text-align: center;">
                     <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
                         {{ $signatories->preparedby }}
                         <br />
