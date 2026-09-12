@@ -10,8 +10,6 @@ use App\Http\Controllers\Treasury\AccountsPayable\AccountDetail\AccountDetailLis
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVConsolidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVUtilities;
-use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
-use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\SIDRMonitoring\SIDRMonitoringController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\OREditingCtrl;
@@ -21,53 +19,6 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => '/accounts-payable'],
     function () {
-        //pcv
-        Route::group(
-            ['prefix' => '/petty-cash-voucher'],
-            function () {
-                Route::get('/', [PCVController::class, 'index']);
-                Route::post('/filter-dashboard', [PCVController::class, 'filterDashboard']);
-
-                // utilities
-                Route::group(
-                    ['prefix' => '/utilities'],
-                    function () {
-                        Route::get('/employees', [PCVHelperCtrl::class, 'getEmployees']);
-                        Route::get('/cash-accounts', [PCVHelperCtrl::class, 'getCashAccounts']);
-                        Route::get('/coa/company-{company}', [PCVHelperCtrl::class, 'getCOAList']);
-                        Route::get('/ho-coa', [PCVHelperCtrl::class, 'getHOCOA']);
-                        Route::get('/other-coa/brcode-{BrCode}', [PCVHelperCtrl::class, 'getOtherDBCOA']);
-                        Route::get('/branches/empid-{empid}', [PCVHelperCtrl::class, 'getIAPSBranches']);
-                        Route::get('/previous-signatory/brcode-{BrCode}', [PCVHelperCtrl::class, 'getPreviousSignatory']);
-                        Route::get('/rrf-signatory/brcode-{brcode}/emp-{empid}', [PCVHelperCtrl::class, 'getRrfSignatory']);
-                        Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVHelperCtrl::class, 'filterTaxPayers']);
-                        Route::get('/atc/tin-{tin}', [PCVHelperCtrl::class, 'getATC']);
-                        Route::get('/rate/taxcode-{type}/tin-{search}', [PCVHelperCtrl::class, 'getRate']);
-                    }
-                );
-
-                // transactions
-                Route::group(
-                    ['prefix' => '/transactions'],
-                    function () {
-                        Route::patch('/update/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'update']);
-                        Route::get('/edit/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'edit']);
-                        Route::get('/pcv-number/brcode-{BrCode}', [PCVController::class, 'create']);
-                        Route::post('/pre-print1', [PCVController::class, 'prePrint1']);
-                        Route::post('/print-pcv', [PCVController::class, 'printPCV']);
-                        Route::post('/pre-post1', [PCVController::class, 'prePost1']);
-                        Route::post('/print-ho', [PCVController::class, 'printHeadOffice']);
-                        Route::post('/print-2', [PCVController::class, 'print2']);
-                        Route::post('/print-3', [PCVController::class, 'print3']);
-                        Route::post('/post-ho', [PCVController::class, 'postHeadOffice']);
-                        Route::post('/post-2', [PCVController::class, 'post2']);
-                        Route::post('/cancel', [PCVController::class, 'cancelPCV']);
-                        Route::post('/save', [PCVController::class, 'savePCV']);
-                    }
-                );
-            }
-        );
-
         // dv
         Route::group(
             ['prefix' => '/disbursement-voucher'],

@@ -1,6 +1,7 @@
 <?php
 
-use App\Http\Controllers\Finance\Kia\FinanceStatement\GeneralLedger as KiaGeneralLedger;
+use App\Http\Controllers\Finance\Kia\FinanceStatement\GeneralLedgerCtrl as KiaGeneralLedger;
+use App\Http\Controllers\Finance\Kia\FinanceStatement\BudgetCtrl as KiaBudget;
 use Illuminate\Support\Facades\Route;
 
 // KIA (Prime Legacy Motors) — General Ledger
@@ -23,4 +24,14 @@ Route::group(['prefix' => 'fs/kia'], function () {
     Route::post('/updateChart',                 [KiaGeneralLedger::class, 'updateChart']);
     Route::post('/addChart',                    [KiaGeneralLedger::class, 'addChart']);
     Route::get('/branch/{brcode}/{empid}',      [KiaGeneralLedger::class, 'getBranch']);
+});
+
+// KIA (Prime Legacy Motors) — Budget
+// Mirrors the GL Balance entry flow above, but reads/writes tfin_budget (single
+// `amount` column) instead of tfin_gl (debit/credit). Budget must be filled in
+// before GeneralLedger::post() will allow a month to be posted.
+Route::group(['prefix' => 'fs/kia/budget'], function () {
+    Route::post('/getChart',                    [KiaBudget::class, 'getChart']);
+    Route::post('/updateChart',                 [KiaBudget::class, 'updateChart']);
+    Route::get('/print/{BrCode}/{fromDate}',    [KiaBudget::class, 'printBudget']);
 });
