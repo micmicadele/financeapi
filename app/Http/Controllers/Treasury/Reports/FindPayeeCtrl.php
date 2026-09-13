@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Validator;
 class FindPayeeCtrl extends Controller
 {
     //
-    public function fetchPayeeData(Request $request)
+    public function extractData(Request $request)
     {
         $validation = Validator::make(
             $request->all(),
