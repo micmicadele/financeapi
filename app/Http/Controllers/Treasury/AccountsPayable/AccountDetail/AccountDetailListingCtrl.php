@@ -17,22 +17,38 @@ use App\Models\Treasury\JvHead;
 use App\Models\Treasury\PCVHead;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class AccountDetailListingCtrl extends Controller
 {
     //
     public function extractData(Request $request)
     {
+
+        $validate = Validator($request->all(), [
+            'codes' => 'required',
+            'date' => 'required',
+            'branch_code' => 'required'
+        ], [
+            'codes.required' => 'Please indicate at least 1 account.',
+            'date.required' => 'Please indicate date period.',
+            'branch_code.required' => 'Please indicate branch.',
+        ]);
+
+        if ($validate->fails()) {
+            return response()->json(['message' => $validate->errors()->first()], 422);
+        }
+
         $all_details = [];
 
-        $accounts = $request->accounts;
+        $accounts = $request->codes;
 
         foreach ($accounts as $account) {
 
             $param = (object) [
                 'branch_code' => $request->branch_code,
-                'date_from' => $request->date_from,
-                'date_to' => $request->date_to,
+                'date_from' => $request->date->start_period,
+                'date_to' => $request->date->end_period,
                 'account_code' => $account,
             ];
 
