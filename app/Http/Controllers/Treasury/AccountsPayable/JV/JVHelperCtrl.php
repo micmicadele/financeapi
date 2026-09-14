@@ -238,6 +238,18 @@ class JVHelperCtrl extends Controller
                     ]);
             }
 
+            //cancel check please
+            DVCheckData::where('brcode', $jv->brcode)
+                ->where('dvnumber', $jv->dvnumber)
+                ->where('checknumber', $jv->checkno)
+                ->update([
+                    'checkstatus' => 4,
+                    'prevchkstat' => DB::raw('checkstatus'),
+                    'cancelledby' => $empid,
+                    'cancelledon' => date('Y-m-d'),
+                ]);
+
+
             $this->saveHistoryAction(
                 $brcode,
                 $jvnumber,

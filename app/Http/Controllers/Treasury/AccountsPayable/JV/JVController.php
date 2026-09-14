@@ -367,6 +367,7 @@ class JVController extends Controller
                 'referenceNo' => $request->referenceNo,
                 'supplier' => $request->supplier,
             ];
+
             JvDvHead::create($jvdvhead);
 
             foreach ($entryAccounts as $account) {
@@ -953,14 +954,14 @@ class JVController extends Controller
             )
             ->where('ar.jvnumber', $jvnumber)
             ->where('ar.brcode', $brcode)
-            // ->where(function ($query) {
-            //     $query->whereNull('jvhead.cancelled')
-            //         ->orWhere('jvhead.cancelled', '<>', 1);
-            // })
-            // ->where(function ($query) {
-            //     $query->whereNull('ar.cancelled')
-            //         ->orWhere('ar.cancelled', '<>', 1);
-            // })
+            ->where(function ($query) {
+                $query->whereNull('jvhead.cancelled')
+                    ->orWhere('jvhead.cancelled', '<>', 1);
+            })
+            ->where(function ($query) {
+                $query->whereNull('ar.cancelled')
+                    ->orWhere('ar.cancelled', '<>', 1);
+            })
             ->orderBy('ar.uid')
             ->get();
 
@@ -1052,6 +1053,7 @@ class JVController extends Controller
             ->where('detail.jvnumber', $jvnumber)
             ->where('detail.brcode', $brcode)
             ->where(function ($query) {
+                //nag coalesce ka nalang sana
                 $query->whereNull('jvhead.cancelled')
                     ->orWhere('jvhead.cancelled', '<>', 1);
             })
@@ -1796,6 +1798,7 @@ class JVController extends Controller
 
         $jvhead = JvDvHead::where('brcode', $brcode)
             ->where('jvnumber', $jvnumber)
+            ->where('cancelled', '=', 0)
             ->first();
 
         if (!$jvhead) {
