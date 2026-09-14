@@ -3,12 +3,9 @@
 namespace App\Http\Controllers\Finance\Kia\FinanceStatement;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\DVBody;
-use App\Models\Finance\DvCheck;
 use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVHead;
-use App\Models\Finance\SJHead;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Finance\Tdvbodydetail;
 use App\Models\Finance\tJvDvBody;
@@ -22,6 +19,10 @@ use App\Models\Libraries\Finance\TFINTemp;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
+use App\Services\Finance\Kia\Period;
+use App\Services\Finance\Kia\PeriodGridConfig;
+use App\Services\Finance\Kia\PeriodGridService;
+use App\Services\Finance\Kia\PeriodLockedException;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -30,200 +31,167 @@ use Illuminate\Support\Facades\DB;
 
 class GeneralLedgerCtrl extends Controller
 {
+    // Head-office branch code: getBranch() treats this as "list every KIA branch
+    // the employee has access to" rather than one specific branch.
+    private const HEAD_OFFICE_BRCODE = '001';
+
+    public function __construct(private readonly PeriodGridService $grid) {}
+
     public function getChart(Request $request)
     {
+        $request->validate([
+            "brcode" => "required",
+            "cutoffdate" => "required|date",
+        ]);
+
         try {
-            $today = Carbon::today()->format("m/d/Y");
-            $rem = $request->userId . ' | ' . $today;
-            $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
+            $period = Period::fromInput($request->cutoffdate);
+            $data = $this->grid->extract(PeriodGridConfig::ledger(), $request->brcode, $period, $request->userId);
 
-            $request->validate([
-                "brcode" => "required",
-                "cutoffdate" => "required",
+            return response()->json([
+                'success' => true,
+                'message' => 'Chart data updated successfully',
+                'data' => $data,
             ]);
-
-            $postedRecord = TFINGLTrans::where('brcode', $request->brcode)
-                ->whereDate('cutoffdate', '=', $cutoffdate)
-                ->select('posted')
-                ->first();
-
-            $posted = $postedRecord ? $postedRecord->posted : 0;
-
-            if ($posted > 0) {
-                return response()->json(['success' => false, 'message' => 'Record already posted!']);
-            }
-
-            $glData = [];
-            $coaAccounts = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
-                ->orderBy('acctcode')
-                ->distinct()
-                ->get();
-
-            // Existing GL accounts for this branch/period, fetched once (avoids per-account count()).
-            $existing = TFINGeneralLedger::where('brcode', '=', $request->brcode)
-                ->whereDate('cutoffdate', '=', $cutoffdate)
-                ->pluck('acctcode')
-                ->map(fn($c) => trim($c))
-                ->flip();
-
-            foreach ($coaAccounts as $row) {
-                $acctcode = trim($row->acctcode);
-                if (!$existing->has($acctcode)) {
-                    TFINGeneralLedger::create([
-                        'brcode' => $request->brcode,
-                        'acctcode' => $acctcode,
-                        'particulars' => '',
-                        'cutoffdate' => $cutoffdate,
-                        'remarks' => $rem,
-                    ]);
-                }
-            }
-
-            $glRows = TFINGeneralLedger::select('tfin_gl.uid', 'lbCoa.acctcode', 'lbCoa.acctname', 'particulars', 'debit', 'credit')
-                ->leftJoin('lbCoA', 'tfin_gl.acctcode', 'lbCoA.acctcode')
-                ->whereDate('cutoffdate', $cutoffdate)
-                ->where('tfin_gl.brcode', '=', $request->brcode)
-                ->orderBy('uid')
-                ->get();
-
-            if (count($glRows) > 0) {
-                foreach ($glRows as $row) {
-                    $acctname = str_replace("'", "`", $row->acctname);
-                    $particulars = trim($row->particulars);
-                    $acctname = $this->appendParticulars($acctname, $particulars);
-
-                    array_push($glData, ['uid' => trim($row->uid), 'acctcode' => trim($row->acctcode), 'acctname' => $acctname, 'particulars' => $particulars, 'debit' => number_format((float) $row->debit, 2, '.', ''), 'credit' => number_format((float) $row->credit, 2, '.', '')]);
-                }
-            }
-
-            return response()->json(['message' => 'Chart data updated successfully', 'data' => $glData], 200);
+        } catch (PeriodLockedException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 409);
         } catch (QueryException $e) {
-            return response()->json(['success' => false, 'error' => $e->getMessage()]);
+            return response()->json(['success' => false, 'message' => $e->getMessage()]);
         }
     }
-
 
     public function updateChart(Request $request)
     {
-        $type = $request->type;
-        if ($type !== 'debit' && $type !== 'credit') {
-            return response()->json(['status' => 'error', 'message' => 'Invalid type provided']);
-        }
-
-        $rowDetails = $request->row;
-
-        TFINGeneralLedger::where('brcode', $request->brcode)
-            ->where('acctcode', $rowDetails['acctcode'])
-            ->where('uid', $rowDetails['uid'])
-            ->update([$type => $rowDetails[$type]]);
-
-        return response()->json(['status' => 'success', 'message' => "$type updated"]);
-    }
-    public function addChart(Request $request)
-    {
-        $today = Carbon::today()->format("m-d-Y");
-        $userid = $request->userId;
-        $remarks = $userid . ' | ' . $today;
-        $acctcode = $request->accountCode;
-        $particulars = $request->particulars ?? '';
-        $debit = $request->debit;
-        $credit = $request->credit;
-        $brcode = $request->brcode;
-
-        if (!$acctcode) {
-            return response()->json(['message' => 'Account code is required'], 400);
-        }
+        $row = $request->row;
 
         try {
-            TFINGeneralLedger::create([
-                'brcode' => $brcode,
-                'acctcode' => $acctcode,
-                'particulars' => $particulars,
-                'debit' => $debit,
-                'credit' => $credit,
-                'cutoffdate' => $request->cutoffDate,
-                'remarks' => $remarks,
-            ]);
+            $this->grid->updateValue(
+                PeriodGridConfig::ledger(),
+                $request->brcode,
+                $request->type,
+                $row['acctcode'],
+                $row['uid'],
+                round(floatval($row[$request->type] ?? 0), 2)
+            );
 
-            return response()->json(['message' => 'Added new chart successfully!'], 200);
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'Error: ' . $e->getMessage()], 404);
+            return response()->json(['success' => true, 'message' => "{$request->type} updated"]);
+        } catch (PeriodLockedException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 409);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (QueryException $e) {
+            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
         }
     }
+
+    public function addChart(Request $request)
+    {
+        $request->validate([
+            "brcode" => "required",
+            "cutoffdate" => "required|date",
+            "accountCode" => "required",
+        ]);
+
+        $period = Period::fromInput($request->cutoffdate);
+
+        try {
+            $this->grid->assertOpen($request->brcode, $period);
+
+            TFINGeneralLedger::create([
+                'brcode' => $request->brcode,
+                'acctcode' => $request->accountCode,
+                'particulars' => $request->particulars ?? '',
+                'debit' => round(floatval($request->debit), 2),
+                'credit' => round(floatval($request->credit), 2),
+                'cutoffdate' => $period->start(),
+                'remarks' => $request->userId . ' | ' . Carbon::today()->format('m-d-Y'),
+            ]);
+
+            return response()->json(['success' => true, 'message' => 'Added new chart successfully!']);
+        } catch (PeriodLockedException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 409);
+        } catch (QueryException $e) {
+            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 400);
+        }
+    }
+    /**
+     * Post a branch + cutoff month: rolls next month's staged trial balance
+     * (tfin_gl_temp) into the ledger, purges zero-value rows, and flips
+     * tfin_gltrans.posted so the period is locked from further chart edits.
+     *
+     * Runs as one linear procedure inside a single transaction — earlier
+     * revisions returned after the first applicable step, which meant
+     * `posted` could never actually be set. Each step here is idempotent,
+     * so re-posting an already-posted month is safe (it just does nothing).
+     */
     public function post(Request $request)
     {
         $request->validate([
             "brcode" => "required",
-            "cutoffdate" => "required",
+            "cutoffdate" => "required|date",
         ]);
 
-        $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
-        $previousCutoffDate = Carbon::parse($cutoffdate)->subMonth()->toDateString();
-        $nextcutoffdate = Carbon::parse($cutoffdate)->addMonth()->toDateString();
-        $previousYear = Carbon::parse($previousCutoffDate)->format('Y');
+        $brcode = $request->brcode;
+        $period = Period::fromInput($request->cutoffdate);
+        $previousYear = $period->previous()->year();
 
-        if ($previousYear > 2016) {
-
-            $previousGl = TFINGLTrans::where('brcode', '=', $request->brcode)
-                ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $previousCutoffDate)
-                ->first();
-
-            $posted = $previousGl ? intval($previousGl['posted']) : 0;
-
-            if ($posted <= 0) {
-                $branchGlRows = TFINGLTrans::select('brcode')->where('brcode', '=', $request->brcode)->get();
-
-                if ($branchGlRows->count() > 0) {
-                    return response()->json(['message' => 'Not Posted']);
-                }
-            }
+        // Guard: the prior month must already be posted before this one can be.
+        // Periods before 2017 predate KIA's ledger history and are exempt.
+        if (
+            $previousYear > 2016
+            && !$this->grid->isPosted($brcode, $period->previous())
+            && TFINGLTrans::where('brcode', '=', $brcode)->exists()
+        ) {
+            return response()->json(['success' => false, 'message' => 'Not Posted']);
         }
 
-        // Posted
         $currentGl = TFINGLTrans::select('posted')
-            ->where('brcode', '=', $request->brcode)
-            ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
+            ->where('brcode', '=', $brcode)
+            ->whereDate('cutoffdate', '=', $period->start())
             ->first();
 
         if (!$currentGl) {
             return response()->json(['success' => false, 'message' => 'GL record not found for this period.']);
         }
 
-        // Sum
-        $budgetTotal = TFINBudget::selectRaw('SUM(amount) as amt')
-            ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
-            ->where('brcode', '=', $request->brcode)
+        if (intval($currentGl->posted) > 0) {
+            return response()->json(['success' => false, 'message' => 'Record already posted!']);
+        }
+
+        // Guard: budget must be filled in before a month can post.
+        $budgetTotal = TFINBudget::whereDate('cutoffdate', '=', $period->start())
+            ->where('brcode', '=', $brcode)
             ->sum('amount');
 
-        if (!$budgetTotal) {
-            return response()->json(['message' => 'Budget Entry report empty!']);
+        if (floatval($budgetTotal) <= 0) {
+            return response()->json(['success' => false, 'message' => 'Budget Entry report empty!']);
         }
 
-        if (intval($budgetTotal <= 0)) {
-            return response()->json(['message' => 'Budget Entry report empty!']);
-        }
+        $summary = [
+            'next_month_rows_cleared'       => 0,
+            'rows_rolled'                   => 0,
+            'zero_budget_rows_purged'       => 0,
+            'zero_balance_gl_rows_purged'   => 0,
+            'temp_rows_cleared'             => 0,
+            'posted'                        => false,
+        ];
 
-        // Delete next-month GL if it exists
-        $nextGlExists = TFINGeneralLedger::where('brcode', '=', $request->brcode)
-            ->where('cutoffdate', '=', $nextcutoffdate)
-            ->exists();
+        try {
+            DB::connection('tfinance')->transaction(function () use ($brcode, $period, &$summary) {
+                $cutoffdate = $period->start();
+                $nextcutoffdate = $period->next()->start();
 
-        if ($nextGlExists) {
-            return $this->commitOrFail(function () use ($request, $nextcutoffdate) {
-                TFINGeneralLedger::where('brcode', '=', $request->brcode)
+                // Re-post cleanup: drop any next-month GL rows left from a prior run.
+                $summary['next_month_rows_cleared'] = TFINGeneralLedger::where('brcode', '=', $brcode)
                     ->where('cutoffdate', '=', $nextcutoffdate)
                     ->delete();
-            }, 'Delete Ledger successfully!');
-        }
 
-        // Copy temp entries to GL (all rows, not just first)
-        $tempRows = TFINTemp::where('brcode', '=', $request->brcode)
-            ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $nextcutoffdate)
-            ->orderBy('uid')
-            ->get();
+                // Roll next month's staged trial balance into the ledger as its opening entries.
+                $tempRows = TFINTemp::where('brcode', '=', $brcode)
+                    ->whereDate('cutoffdate', '=', $nextcutoffdate)
+                    ->orderBy('uid')
+                    ->get();
 
-        if (!$tempRows->isEmpty()) {
-            return $this->commitOrFail(function () use ($tempRows) {
                 foreach ($tempRows as $row) {
                     TFINGeneralLedger::create([
                         'brcode'      => trim($row->brcode),
@@ -231,189 +199,118 @@ class GeneralLedgerCtrl extends Controller
                         'particulars' => trim($row->particulars),
                         'debit'       => floatval($row->debit),
                         'credit'      => floatval($row->credit),
-                        'cutoffdate'  => date("Y-m-d", strtotime($row->cutoffdate)),
+                        // Every $row here was fetched via whereDate('cutoffdate', $nextcutoffdate),
+                        // so it's already known — no need to re-parse the row's raw datetime string
+                        // (the sqlsrv driver returns e.g. 'Sep  1 2026 12:00:00:AM', which
+                        // strtotime() fails on, silently producing 1970-01-01).
+                        'cutoffdate'  => $nextcutoffdate,
                         'remarks'     => trim($row->remarks),
                     ]);
                 }
-            }, 'Ledger successfully added!');
-        } else {
-            return response()->json(['message' => 'Trial Balance report empty!']);
-        }
+                $summary['rows_rolled'] = $tempRows->count();
 
-        // NOTE: unreachable — the copy-temp block above always returns. Kept in
-        // sync (DRY'd, not deleted) pending a decision on post()'s control flow.
-
-        // Delete zero-amount budget entries
-        if (TFINBudget::where('brcode', '=', $request->brcode)
-            ->where('amount', '=', 0)
-            ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
-            ->exists()
-        ) {
-            return $this->commitOrFail(function () use ($request, $cutoffdate) {
-                TFINBudget::where('brcode', '=', $request->brcode)
+                // Purge zero-amount budget entries for the month being posted.
+                $summary['zero_budget_rows_purged'] = TFINBudget::where('brcode', '=', $brcode)
                     ->where('amount', '=', 0)
-                    ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
+                    ->where('cutoffdate', '=', $cutoffdate)
                     ->delete();
-            }, 'Budget Deleted Successfully');
-        }
 
-        // Delete zero-balance GL entries
-        if (TFINGeneralLedger::where('brcode', '=', $request->brcode)
-            ->where('debit', '=', 0)
-            ->where('credit', '=', 0)
-            ->where('cutoffdate', '=', $cutoffdate)
-            ->exists()
-        ) {
-            return $this->commitOrFail(function () use ($request, $cutoffdate) {
-                TFINGeneralLedger::where('brcode', '=', $request->brcode)
+                // Purge zero-balance GL entries for the month being posted.
+                $summary['zero_balance_gl_rows_purged'] = TFINGeneralLedger::where('brcode', '=', $brcode)
                     ->where('debit', '=', 0)
                     ->where('credit', '=', 0)
                     ->where('cutoffdate', '=', $cutoffdate)
                     ->delete();
-            }, 'General Ledger Deleted successfully!');
-        }
 
-        // Mark period as posted
-        if (TFINGLTrans::where('brcode', '=', $request->brcode)
-            ->where('posted', '=', 0)
-            ->where('cutoffdate', '=', $cutoffdate)
-            ->exists()
-        ) {
-            return $this->commitOrFail(function () use ($request, $cutoffdate) {
-                TFINGLTrans::where('brcode', '=', $request->brcode)
+                // Lock the month.
+                $summary['posted'] = TFINGLTrans::where('brcode', '=', $brcode)
                     ->where('posted', '=', 0)
                     ->where('cutoffdate', '=', $cutoffdate)
-                    ->update(['posted' => 1]);
-            }, 'Updated Successfully');
-        }
+                    ->update(['posted' => 1]) > 0;
 
-        // Delete temp entries for this period
-        if (TFINTemp::where('brcode', '=', $request->brcode)
-            ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
-            ->exists()
-        ) {
-            return $this->commitOrFail(function () use ($request, $cutoffdate) {
-                TFINTemp::where('brcode', '=', $request->brcode)
-                    ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
+                // The staged trial balance for this month has now been rolled forward; clear it.
+                $summary['temp_rows_cleared'] = TFINTemp::where('brcode', '=', $brcode)
+                    ->whereDate('cutoffdate', '=', $cutoffdate)
                     ->delete();
-            }, 'Temp Deleted!');
-        }
-
-        return response()->json(['message' => 'Nothing to process.']);
-    }
-
-    public function update(Request $request)
-    {
-        $balance = round(floatval($request->balance), 2);
-        $column = $request->debit ? 'debit' : ($request->credit ? 'credit' : null);
-
-        if ($column === null) {
-            return;
-        }
-
-        try {
-
-            TFINGeneralLedger::where('uid', '=', $request->uid)
-                ->where('brcode', '=', $request->brcode)
-                ->update([
-                    $column => $balance,
-                    'remarks' => $request->remarks,
-                ]);
-
-            return response()->json(['message' => ucfirst($column) . ' updated successfully']);
+            });
         } catch (QueryException $e) {
-            return response()->json(['success' => false, 'message' => 'error' . $e->getMessage()]);
+            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
         }
+
+        return response()->json([
+            'success' => true,
+            'message' => $summary['posted'] ? 'Month posted successfully!' : 'Nothing to post for this period.',
+            'summary' => $summary,
+        ]);
     }
 
-    public function addEntry(Request $request)
+    /**
+     * Reverses post(): reopens the period and blanks the `remarks` on the rows it
+     * rolled forward into next month (`remarks` doubles as viewAnnual()'s
+     * soft-delete flag, so this is what drops them back out of the annual report).
+     *
+     * Zero-value rows post() purged are not restored — re-run EXTRACT to reseed
+     * them at zero.
+     */
+    public function unpost(Request $request)
     {
         $request->validate([
             "brcode" => "required",
-            "cutoffdate" => "required",
+            "cutoffdate" => "required|date",
         ]);
 
-        $acctcode = $request->acctcode;
-        $particulars = $request->particulars;
-        $debit = round(floatval($request->debit), 2);
-        $credit = round(floatval($request->credit), 2);
-        $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
-
-        try {
-            TFINGeneralLedger::create([
-                'brcode' => $request->brcode,
-                'acctcode' => $acctcode,
-                'particulars' => $particulars,
-                'debit' => $debit,
-                'credit' => $credit,
-                'cutoffdate' => $cutoffdate,
-                'remarks' => $request->remarks,
-            ]);
-        } catch (QueryException $e) {
-            return response()->json(['success' => false, 'message' => 'error' . $e->getMessage()]);
-        }
-    }
-
-    public function load(Request $request)
-    {
-        $request->validate([
-            "brcode" => "required",
-            "cutoffdate" => "required",
-        ]);
-
-        $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
         $brcode = $request->brcode;
+        $period = Period::fromInput($request->cutoffdate);
 
-        $entries = TFINGeneralLedger::select('uid', 'tfin_gl.acctcode', 'acctname', 'particulars', 'debit', 'credit')
-            ->join('lbCoA', 'tfin_gl.acctcode', '=', 'lbCoA.acctcode')
-            ->where(DB::raw('CAST(cutoffdate AS date)'), $cutoffdate)
-            ->where('tfin_gl.brcode', $brcode)
-            ->orderBy('uid')
-            ->get();
-
-        $data = [];
-
-        if ($entries->isNotEmpty()) {
-            foreach ($entries as $entry) {
-                $uid = trim($entry->uid);
-                $acctcode = trim($entry->acctcode);
-                $acctname = trim($entry->acctname);
-                $particulars = trim($entry->particulars);
-                $acctname = $this->appendParticulars($acctname, $particulars);
-
-                $debit = number_format($entry->debit, 2, '.', '');
-                $credit = number_format($entry->credit, 2, '.', '');
-
-                $data[] = [
-                    'uid' => $uid,
-                    'brcode' => $brcode,
-                    'acctcode' => $acctcode,
-                    'acctname' => $acctname,
-                    'debit' => $debit,
-                    'credit' => $credit,
-                ];
-            }
+        if (!$this->grid->isPosted($brcode, $period)) {
+            return response()->json(['success' => false, 'message' => 'Period is not posted.']);
         }
 
-        return response()->json($data);
+        try {
+            DB::connection('tfinance')->transaction(function () use ($brcode, $period) {
+                TFINGLTrans::where('brcode', '=', $brcode)
+                    ->whereDate('cutoffdate', '=', $period->start())
+                    ->update(['posted' => 0]);
+
+                TFINGeneralLedger::where('brcode', '=', $brcode)
+                    ->where('cutoffdate', '=', $period->next()->start())
+                    ->update(['remarks' => '']);
+            });
+        } catch (QueryException $e) {
+            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Period unposted. Zero-value rows purged by posting are not restored — re-run EXTRACT to reseed them.',
+        ]);
     }
 
     public function printGLTrans(Request $request)
     {
-        $acctcode = $request->account_code;
+        $filterAcctcode = $request->account_code;
         $final_array = [];
-        $libraries = $this->libraries();
         $cutoffdate = date('Y-m-d', strtotime($request->date_from));
         $cutoffdate2 = Carbon::parse($request->date_to)->startOfMonth()->toDateString();
 
         // Chart of Accounts
-        $ledgerData = TFINGLTrans::where('brcode', $request->brcode)
+        // CONVERT to varchar (style 23 = ISO 'yyyy-mm-dd') server-side — this app's
+        // dblib/FreeTDS driver re-stringifies a native date/datetime value as
+        // 'Sep  1 2026 12:00:00:AM' regardless of the column's SQL type, so a bare
+        // CAST(refdate AS date) isn't enough. Converting to text server-side means
+        // there's nothing temporal left for the driver to reformat.
+        $ledgerData = TFINGLTrans::select('*', DB::raw('CONVERT(varchar, refdate, 23) as refdate_cast'))
+            ->where('brcode', $request->brcode)
             ->whereBetween('cutoffdate', [$request->date_from, $request->date_to])
-            ->when($acctcode, function ($query) use ($acctcode) {
-                $query->where('acctcode', $acctcode);
+            ->when($filterAcctcode, function ($query) use ($filterAcctcode) {
+                $query->where('acctcode', $filterAcctcode);
             })
-            ->orderBy($acctcode ? 'uid' : 'acctcode')
+            ->orderBy($filterAcctcode ? 'uid' : 'acctcode')
             ->get();
+
+        // Account names for every row, fetched once (avoids one query per ledger line).
+        $acctNames = LBCoa::select(DB::raw('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'))
+            ->pluck('acctname', 'acctcode');
 
         $prevAcctcode = "";
         $balance = 0;
@@ -423,8 +320,10 @@ class GeneralLedgerCtrl extends Controller
 
         foreach ($ledgerData as $row) {
             $acctcode = trim($row['acctcode']);
-            $acctname = LBCoa::where('acctcode', $acctcode)->value('acctname') ?? '';
-            $refdate = substr($row['refdate'], 0, 10);
+            $acctname = $acctNames[$acctcode] ?? '';
+            // Not substr($row['refdate'], 0, 10) — the sqlsrv driver returns datetime
+            // columns as 'Sep  1 2026 12:00:00:AM', which that would mangle to 'Sep  1 202'.
+            $refdate = $row['refdate_cast'];
             $debit = $row['debit'];
             $credit = $row['credit'];
             $begDebit = $row['bbdr'];
@@ -493,7 +392,7 @@ class GeneralLedgerCtrl extends Controller
 
 
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' - ' . $cutoffdate2;
-        $header['branch_details'] = $libraries->getBranchDetails($request->brcode);
+        $header['branch_details'] = $this->grid->branchDetails($request->brcode);
 
         return view('Finance.Kia.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-transaction-html', [
             'header' => $header,
@@ -511,39 +410,10 @@ class GeneralLedgerCtrl extends Controller
         $final_array = [];
         $dateFrom = date('m/d/Y', strtotime($request->dateFrom));
         $dateTo = date('m/d/Y', strtotime($request->dateTo));
-        $nyear = date('Y', strtotime($dateFrom));
 
-        // CRJ
-        if ($refno == "CRJ") {
-            $message = $nyear <= 2017 ? "*** No data ***" : "*** Come back when coding is done. ***";
-            $final_array[] = $this->refRow($acctcode, $acctname, "", "", $message, 0, 0);
-        }
-
-        // SJ
-        if ($refno == 'SJ') {
-            if ($nyear <= 2017) {
-                $final_array[] = $this->refRow($acctcode, $acctname, "", "", "*** No data ***", 0, 0);
-            } else {
-                if ($acctcode == "100 500-10" || $acctcode == "200 600-32" || $acctcode == "400 400-30") {
-                    $sjhead = SJHead::where('brcode', $brcode)
-                        ->where('juanslife', '>', 0)
-                        ->whereBetween('contdate', [$dateFrom, $dateTo])
-                        ->get();
-
-                    foreach ($sjhead as $row) {
-                        $jl12 = round(floatval($row["juanslife"]) * 12, 2);
-                        if ($acctcode == "100 500-10") {
-                            [$debit, $credit] = [$jl12, 0];
-                        } elseif ($acctcode == "200 600-32") {
-                            [$debit, $credit] = [0, $jl12 - 90];
-                        } else {
-                            [$debit, $credit] = [0, 90];
-                        }
-
-                        $final_array[] = $this->refRow($acctcode, $acctname, $row["contno"], $row["contdate"], trim($row["buyer"]), $debit, $credit);
-                    }
-                }
-            }
+        // CRJ / SJ — no KIA reference data source exists for these document types.
+        if ($refno == "CRJ" || $refno == "SJ") {
+            $final_array[] = $this->refRow($acctcode, $acctname, "", "", "*** No data ***", 0, 0);
         }
 
         // CRB
@@ -679,8 +549,6 @@ class GeneralLedgerCtrl extends Controller
 
     public function downloadGLTrans(Request $request)
     {
-        $libraries = $this->libraries();
-
         $body = json_decode($request->input('data'), true);
         if (empty($body)) {
             return response()->json(['message' => 'No data found...']);
@@ -689,7 +557,7 @@ class GeneralLedgerCtrl extends Controller
         $cutoffdate = date('Y-m-d', strtotime($body[0]['dateFrom']));
         $cutoffdate2 = date('Y-m-d', strtotime($body[0]['dateTo']));
         $header['cut_off_date'] = 'Period: ' . $cutoffdate . ' to ' . $cutoffdate2;
-        $header['branch_details'] = $libraries->getBranchDetails($body[0]['brcode']);
+        $header['branch_details'] = $this->grid->branchDetails($body[0]['brcode']);
         $header['title'] = 'GENERAL LEDGER TRANSACTION';
 
         // Return PDF file for download
@@ -704,7 +572,6 @@ class GeneralLedgerCtrl extends Controller
     {
         // Data Row
         $rowData = json_decode($request->input('rowdata'), true);
-        $libraries = $this->libraries();
         $brcode = $request->brcode;
         $refno = $request->refno;
         $refdoc = $request->refdoc;
@@ -716,54 +583,6 @@ class GeneralLedgerCtrl extends Controller
 
         if ($refdoc == 'VRB') {
             $pdfFile = $brcode . "_dv_" . $refdoc . ".pdf";
-            $monthYear = date("mY");
-
-            if ($monthYear == '102018') {
-                $dvhead = DVHead::where('brcode', $brcode)
-                    ->where('dvdate', '>', '9/1/2018')
-                    ->where('posted', 0)
-                    ->get();
-
-                if ($dvhead) {
-                    foreach ($dvhead as $head) {
-                        $dvnumber = $head['dvnumber'];
-                        $dvbody = DVBody::where('brcode', $brcode)
-                            ->where('dvnumber', $dvnumber)
-                            ->get();
-
-                        if ($dvbody) {
-                            foreach ($dvbody as $body) {
-                                $uid = $body['dvnumber'];
-                                [$dr1, $cr1] = $this->flipNegative($body['debit'], $body['credit']);
-                                if ($dr1 > 0 || $cr1 > 0) {
-                                    DVBody::where('brcode', $brcode)
-                                        ->where('dvnumber', $dvnumber)
-                                        ->where('uniqueid', $uid)
-                                        ->update(['debit' => $dr1, 'credit' => $cr1]);
-                                }
-                            }
-                        }
-
-                        $dvbodyDetails = Tdvbodydetail::where('brcode', $brcode)
-                            ->where('dvnumber', $dvnumber)
-                            ->get();
-
-                        if ($dvbodyDetails) {
-
-                            foreach ($dvbodyDetails as $row) {
-                                $uid = $row["uid"];
-                                [$dr1, $cr1] = $this->flipNegative($row['debit'], $row['credit']);
-                                if ($dr1 > 0 || $cr1 > 0) {
-                                    Tdvbodydetail::where('brcode', $brcode)
-                                        ->where('dvnumber', $dvnumber)
-                                        ->where('uid', $uid)
-                                        ->update(['debit' => $dr1, 'credit' => $cr1]);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
 
             // For this DV
             // Must not be posted
@@ -783,6 +602,7 @@ class GeneralLedgerCtrl extends Controller
                 $dvbody = DVBody::where('brcode', $brcode)
                     ->where('dvnumber', $dvnumber)
                     ->get();
+
                 if ($dvbody) {
                     foreach ($dvbody as $row) {
                         $uid = $row['uniqueid'];
@@ -921,11 +741,9 @@ class GeneralLedgerCtrl extends Controller
                 ]);
             }
 
-            if ($brcode == '200') {
-                $company = "BATANGAS VENTURE";
-            } else {
-                $company = "ETERNAL GARDENS";
-            }
+            // Company fallback when $branchLoc doesn't split into "COMPANY - LOCATION"
+            // below: source it from the branch's own record instead of assuming Gardens.
+            $company = trim($branch['Company'] ?? '');
 
             if (substr($branchLoc, 0, 18) == "ETERNAL PARK GROUP") {
                 $company = 'ETERNAL GARDENS';
@@ -950,7 +768,7 @@ class GeneralLedgerCtrl extends Controller
                 ->get();
 
             $header['title'] = 'DISBURSEMENT VOUCHER';
-            $header['branch_details'] = $libraries->getBranchDetails($brcode);
+            $header['branch_details'] = $this->grid->branchDetails($brcode);
 
             $header['cut_off_date'] = 'Cut-off Date: ' . date('Y-m-d', strtotime($request->refdate));
 
@@ -970,73 +788,14 @@ class GeneralLedgerCtrl extends Controller
 
             $jvnumber = $refno;
             $pdfFile = $brcode . "_dv_" . $refdoc . ".pdf";
-            $monthYear = date("mY");
-
-            // To transfer negative dr/cr
-            if ($monthYear == '102018') {
-
-                $jvdvhead = tJvDvHead::where('brcode', $brcode)
-                    ->where('bookdate', '>=', '9/1/2018')
-                    ->where('posted=0')
-                    ->get();
-
-                if ($jvdvhead) {
-
-                    foreach ($jvdvhead as $row) {
-
-                        $jvnumber = $row['jvnumber'];
-
-                        $jvdvbody = tJvDvBody::where('brcode', $brcode)
-                            ->where('jvnumber', $jvnumber)
-                            ->get();
-
-                        foreach ($jvdvbody as $row) {
-                            $uid = $row['uniqueid'];
-
-                            [$dr1, $cr1] = $this->flipNegative($row['debit'], $row['credit']);
-
-                            if ($dr1 > 0 || $cr1 > 0) {
-                                tJvDvBody::where('brcode', $brcode)
-                                    ->where('jvnumber', $jvnumber)
-                                    ->where('uniqueid', $uid)
-                                    ->update(['debit' => $dr1, 'credit' => $cr1]);
-                            }
-                        }
-
-                        $jvdvBodyDetails = tJvDvBodyDetail::where('brcode', $brcode)
-                            ->where('jvnumber', $jvnumber)
-                            ->get();
-
-                        foreach ($jvdvBodyDetails as $row) {
-                            $uid = $row['uid'];
-                            [$dr1, $cr1] = $this->flipNegative($row['debit'], $row['credit']);
-
-                            if ($dr1 > 0 || $cr1 > 0) {
-                                tJvDvBodyDetail::where('brcode', $brcode)
-                                    ->where('jvnumber', $jvnumber)
-                                    ->where('uid', $uid)
-                                    ->update([
-                                        'debit' => $dr1,
-                                        'credit' => $cr1,
-                                    ]);
-                            }
-                        }
-                    }
-                }
-            }
 
             // For this JV
             $jvdvhead = tJvDvHead::where('jvnumber', $jvnumber)
                 ->where('brcode', $brcode)
                 ->first();
 
-
             if (empty($dvDetails)) {
-                // return
-                response()->json([
-                    'success' => false,
-                    'message' => 'No data exist!',
-                ]);
+                return response()->json(['success' => false, 'message' => 'No data exist!']);
             }
 
             $bookdate = date('d-m-Y', strtotime($jvdvhead['bookdate']));
@@ -1079,10 +838,7 @@ class GeneralLedgerCtrl extends Controller
                 ->get();
 
             if (empty($jvdvbody)) {
-                response()->json([
-                    'success' => false,
-                    'message' => 'No data exist!',
-                ]);
+                return response()->json(['success' => false, 'message' => 'No data exist!']);
             }
 
             $rowData = [
@@ -1110,7 +866,7 @@ class GeneralLedgerCtrl extends Controller
                 $header['brloc'] = $branchLoc;
             }
 
-            $header['branch_details'] = $libraries->getBranchDetails($brcode);
+            $header['branch_details'] = $this->grid->branchDetails($brcode);
             $header['address'] = $address;
             $header['cut_off_date'] = 'Cut-off Date: ' . $jvdate;
             $header['title'] = 'JOURNAL VOUCHER';
@@ -1129,72 +885,53 @@ class GeneralLedgerCtrl extends Controller
 
     public function printBal($brcode, $fromDate)
     {
-        set_time_limit(0);
-        $libraries = $this->libraries();
-        $cutoffdate = date('Y-m-d', strtotime($fromDate));
-        $periodStart = Carbon::parse($fromDate)->startOfMonth()->toDateString();
-        $grouped = [];
+        $period = Period::fromInput($fromDate);
+        $config = PeriodGridConfig::ledger();
 
-        // Fetch general ledger entries
-        $entries = TFINGeneralLedger::select('tfin_gl.acctcode', 'tfin_gl.particulars', 'tfin_gl.debit', 'tfin_gl.credit', 'lbCoA.acctname')
-            ->join('lbCoA', 'tfin_gl.acctcode', '=', 'lbCoA.acctcode')
-            ->where('tfin_gl.brcode', $brcode)
-            ->where('tfin_gl.cutoffdate', $periodStart)
-            ->orderBy('tfin_gl.uid')
-            ->get();
-
-        foreach ($entries as $entry) {
-            $acctcode = trim($entry['acctcode']);
-            $subcode = floatval(substr($acctcode, 0, 4));
-            $acctname = trim($entry['acctname']);
-            $particulars = trim($entry['particulars']);
-            $acctname = $this->appendParticulars($acctname, $particulars);
-
-            $debit = floatval($entry['debit']);
-            $credit = floatval($entry['credit']);
-
-            $bucket = $this->subcodeBucket($subcode);
-            if ($bucket !== null) {
-                $grouped[$bucket][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
-            }
-        }
-
-        $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
-        $header['branch_details'] = $libraries->getBranchDetails($brcode);
-        $header['title'] = 'GENERAL LEDGER ENTRY FORM';
-
-        $header['print_name'] = 'GENERAL LEDGER ENTRY FORM';
-        $header['covered_period'] = 'Cut-off Date: ' . $cutoffdate;
-        $header['draft'] = false;
+        $header = [
+            'cut_off_date' => 'Cut-off Date: ' . $period->start(),
+            'branch_details' => $this->grid->branchDetails($brcode),
+            'title' => $config->title,
+        ];
 
         return $this->streamPdf(
-            'Finance.Kia.PrintingForms.FinancialStatement.GeneralLedger.general-ledger-balance',
-            ['header' => $header, 'body' => $grouped],
-            'general-ledger_' . $cutoffdate . ".pdf"
+            $config->view,
+            ['header' => $header, 'body' => $this->grid->bucketedRows($config, $brcode, $period)],
+            $config->filePrefix . '_' . $period->start() . '.pdf'
         );
     }
 
     public function viewAnnual(Request $request)
     {
-        set_time_limit(0);
+        $request->validate([
+            "brcode" => "required",
+            "yearFrom" => "required|integer",
+        ]);
 
-        $libraries = $this->libraries();
         $brcode = $request->brcode;
         $year = $request->yearFrom;
         $dateFrom = date('Y-m-d', strtotime($year . '-01-01'));
         $dateTo = date('Y-m-d', strtotime($year . '-12-31'));
         $grouped = [];
-        $unposted = '';
 
-        for ($i = 1; $i < 13; $i++) {
-            $monthDate = date('Y-m-d', strtotime(date("Y", strtotime($dateFrom)) . "-" . $i . "-1"));
-            $postedCheck = TFINGLTrans::select('posted')
-                ->where('brcode', $brcode)
-                ->whereDate('cutoffdate', $monthDate)
-                ->where('posted', 1)
-                ->first();
-            if (!$postedCheck) {
-                $unposted .= ' > ' . date("F", strtotime($monthDate)) . ' ';
+        // Months this branch has posted, in one query rather than one per month.
+        // The whereBetween CAST is a server-side comparison, so it's unaffected by
+        // driver string formatting. The pluck below reads the value back into PHP,
+        // so it must CONVERT to varchar (style 23 = ISO 'yyyy-mm-dd') — this app's
+        // dblib/FreeTDS driver re-stringifies a native date/datetime value as
+        // 'Sep  1 2026 12:00:00:AM' regardless of SQL type, which Carbon::parse()
+        // cannot read; a bare CAST(... AS date) doesn't avoid that reformatting.
+        $postedMonths = TFINGLTrans::where('brcode', $brcode)
+            ->where('posted', 1)
+            ->whereBetween(DB::raw('CAST(cutoffdate AS date)'), [$dateFrom, $dateTo])
+            ->pluck(DB::raw('CONVERT(varchar, cutoffdate, 23) as cutoffdate_cast'))
+            ->map(fn($d) => (int) Carbon::parse($d)->format('n'))
+            ->flip();
+
+        $unposted = '';
+        for ($month = 1; $month <= 12; $month++) {
+            if (!$postedMonths->has($month)) {
+                $unposted .= ' > ' . Carbon::create((int) $year, $month, 1)->format('F') . ' ';
             }
         }
 
@@ -1210,9 +947,13 @@ class GeneralLedgerCtrl extends Controller
                     ->orWhere('credit', '!=', 0);
             })
             ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$dateFrom, $dateTo])
+            // `remarks` is blanked by unpost() to soft-delete a rolled-forward row from
+            // this report; NULL means "never touched by that", not "excluded", so it
+            // must be treated the same as a non-empty value (NULL <> '' is UNKNOWN in
+            // SQL Server and would otherwise drop these rows silently).
             ->where(function ($query) {
-                $query->where('tfin_gl.remarks', '<>', '')
-                    ->orWhere('tfin_gl.remarks', '=', 'POSTED');
+                $query->whereNull('tfin_gl.remarks')
+                    ->orWhere('tfin_gl.remarks', '<>', '');
             })
             ->groupBy('tfin_gl.acctcode', 'lbCoA.acctname')
             ->get();
@@ -1225,7 +966,7 @@ class GeneralLedgerCtrl extends Controller
                 $debit = floatval($row->dr);
                 $credit = floatval($row->cr);
 
-                $bucket = $this->subcodeBucket($subcode);
+                $bucket = $this->grid->subcodeBucket($subcode);
                 if ($bucket !== null) {
                     $grouped[$bucket][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'debit' => $debit, 'credit' => $credit];
                 }
@@ -1235,10 +976,9 @@ class GeneralLedgerCtrl extends Controller
         $header['dateFrom'] = 'Date From: ' . $dateFrom;
         $header['dateTo'] = 'Date To: ' . $dateTo;
         $header['unposted'] = $unposted;
-        $header['branch_details'] = $libraries->getBranchDetails($brcode);
+        $header['branch_details'] = $this->grid->branchDetails($brcode);
         $header['title'] = 'ANNUAL GENERAL LEDGER';
         $header['cut_off_date'] = 'Cut-off Date: ' . $dateFrom . ' to ' . $dateTo;
-        $header['draft'] = '';
 
         return $this->streamPdf(
             'Finance.Kia.PrintingForms.FinancialStatement.GeneralLedger.annual-general-ledger',
@@ -1248,11 +988,14 @@ class GeneralLedgerCtrl extends Controller
     }
     public function getBranch($brcode, $empid)
     {
-        // Branch KIA only
-        if ($brcode == "001") {
-            $branch = HoAcct::select(DB::RAW('RTRIM(brcode) as brcode'), 'brname as brloc')
-                ->where('empid', $empid)
-                ->orderBy('brname', 'asc')
+        if ($brcode == self::HEAD_OFFICE_BRCODE) {
+            // KIA only — without this join/filter, a head-office user would see every
+            // company's branches here, not just KIA's.
+            $branch = HoAcct::select(DB::RAW('RTRIM(tHoAcct.brcode) as brcode'), 'tHoAcct.brname as brloc')
+                ->join('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'tHoAcct.brcode')
+                ->where('tHoAcct.empid', $empid)
+                ->where('PIS.dbo.LBBranch.Company', 'KIA')
+                ->orderBy('tHoAcct.brname', 'asc')
                 ->get();
         } else {
             $branch = LBBranch::select(DB::RAW('RTRIM(brcode) as brcode'), 'brloc')
@@ -1264,16 +1007,6 @@ class GeneralLedgerCtrl extends Controller
         return $branch->isNotEmpty()
             ? response()->json($branch)
             : response()->json(['message' => 'No Record Found!'], 400);
-    }
-
-    // Maps account-code prefix (first 4 chars as float) to a display bucket 1–10.
-    // Buckets align to account classes: 100s=1, 200s=2, …, 900s=9, 1000+=10.
-    // Lazily-resolved, cached LibrariesCtrl helper.
-    private ?LibrariesCtrl $libraries = null;
-
-    private function libraries(): LibrariesCtrl
-    {
-        return $this->libraries ??= new LibrariesCtrl();
     }
 
     // Standard GL-reference row shape used throughout openGLTransRef.
@@ -1308,48 +1041,12 @@ class GeneralLedgerCtrl extends Controller
         return $out;
     }
 
-    // Runs one write inside a transaction, returning the legacy success/error JSON shape.
-    private function commitOrFail(callable $work, string $successMessage)
-    {
-        DB::beginTransaction();
-        try {
-            $work();
-            DB::commit();
-            return response()->json(['message' => $successMessage]);
-        } catch (QueryException $e) {
-            DB::rollBack();
-            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
-        }
-    }
-
-    // Appends " - particulars" to an account name when particulars are present.
-    private function appendParticulars(string $acctname, $particulars): string
-    {
-        $p = trim((string) $particulars);
-        return $p !== '' ? "$acctname - $p" : $acctname;
-    }
-
-    // Streams an A4 portrait PDF from a Blade view.
-    private function streamPdf(string $view, array $payload, string $filename)
-    {
-        return Pdf::loadView($view, $payload)->setPaper('A4', 'portrait')->stream($filename);
-    }
-
     // Signed delta per account's normal balance side (used in printGLTrans running balances).
     // Accounts 100-199 or >=500 are debit-normal ($a - $b); all others are credit-normal ($b - $a).
     private function normalBalance(string $acctcode, float $a, float $b): float
     {
         $prefix = (int) explode(' ', $acctcode)[0];
         return ($prefix >= 100 && $prefix <= 199 || $prefix >= 500) ? $a - $b : $b - $a;
-    }
-
-    private function subcodeBucket(float $subcode): ?int
-    {
-        if ($subcode < 100) {
-            return null;
-        }
-
-        return min(10, intdiv((int) $subcode, 100));
     }
 
     // Moves negative debit to credit side and vice versa (legacy normalization).
@@ -1360,5 +1057,11 @@ class GeneralLedgerCtrl extends Controller
             $credit < 0 ? abs($credit) : 0.0,
             $debit < 0 ? abs($debit) : 0.0,
         ];
+    }
+
+    // Streams an A4 portrait PDF from a Blade view.
+    private function streamPdf(string $view, array $payload, string $filename)
+    {
+        return Pdf::loadView($view, $payload)->setPaper('A4', 'portrait')->stream($filename);
     }
 }

@@ -4,7 +4,7 @@ namespace App\Services\Finance\AccountsReceivable\CRJ;
 
 use App\Models\Expand;
 use App\Models\Finance\areaGPR;
-use App\Models\Finance\LBCoa;
+use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
 use Carbon\Carbon;

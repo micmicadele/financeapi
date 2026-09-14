@@ -84,7 +84,7 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_remarks' => ''])
+    {{-- @include('Finance.components.page-footer', ['footer_remarks' => '']) --}}
     <button type="button" class="back-button" onclick="window.history.back()"
         style="border: none; background: none; color: #000000; cursor: pointer;">
         Back to Main
@@ -144,7 +144,7 @@
         <tr>
             <td style="text-align:left">
                 @if ($refdoc == 'VRB' || $refdoc == 'JV')
-                    <form action="{{ url('/api/fs/openJvDvPrint') }}" method="POST" target="_blank">
+                    <form action="{{ url('/api/fs/kia/openJvDvPrint') }}" method="POST" target="_blank">
                         @csrf
                         <input type="hidden" name="refno" value="{{ $row['refno'] ?? '-' }}">
                         <input type="hidden" name="brcode" value="{{ $brcode ?? '-' }}">
