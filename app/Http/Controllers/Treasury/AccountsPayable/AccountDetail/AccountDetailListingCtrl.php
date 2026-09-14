@@ -12,11 +12,13 @@ use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\JvDvBody;
 use App\Models\Finance\JvDvBodyDetail;
 use App\Models\Finance\JvDvHead;
-use App\Models\Gardens\IAPSReports\RFVHead;
+use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Treasury\JvHead;
 use App\Models\Treasury\PCVHead;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class AccountDetailListingCtrl extends Controller
@@ -24,14 +26,13 @@ class AccountDetailListingCtrl extends Controller
     //
     public function extractData(Request $request)
     {
-
-        $validate = Validator($request->all(), [
+        $validate = Validator::make($request->all(), [
             'codes' => 'required',
-            'date' => 'required',
+            'date.*' => 'required',
             'branch_code' => 'required'
         ], [
             'codes.required' => 'Please indicate at least 1 account.',
-            'date.required' => 'Please indicate date period.',
+            'date.*.required' => 'Please indicate date period.',
             'branch_code.required' => 'Please indicate branch.',
         ]);
 
@@ -43,46 +44,50 @@ class AccountDetailListingCtrl extends Controller
 
         $accounts = $request->codes;
 
-        foreach ($accounts as $account) {
+        try {
+            foreach ($accounts as $account) {
 
-            $param = (object) [
-                'branch_code' => $request->branch_code,
-                'date_from' => $request->date->start_period,
-                'date_to' => $request->date->end_period,
-                'account_code' => $account,
-            ];
+                $param = (object) [
+                    'branch_code' => $request->branch_code,
+                    'date_from' => $request->date['start_period'],
+                    'date_to' => $request->date['end_period'],
+                    'account_code' => $account,
+                ];
 
-            $jv = $this->fromDV($param);
-            $dv = $this->fromJV($param);
-            $crj = $this->fromCRJ($param);
+                $jv = $this->fromDV($param);
+                $dv = $this->fromJV($param);
+                $crj = $this->fromCRJ($param);
 
-            $data = array_merge($jv, $dv, $crj);
+                $data = array_merge($jv, $dv, $crj);
 
-            if (count($data) == 0) {
-                continue;
+                if (count($data) == 0) {
+                    continue;
+                }
+
+                $all_details[] = [
+                    'code' => $account,
+                    'data' => $data
+                ];
             }
 
-            $all_details[] = [
-                'code' => $account,
-                'data' => $data
-            ];
+            if (count($all_details) == 0) {
+                return response()->json(['message' => 'No data found!'], 400);
+            }
+
+            if ($request->type == 'extract') {
+                return response()->json($all_details);
+            }
+
+            //print
+            $pdf = Pdf::loadView(
+                'Treasury.PrintingForms.AccountsReceivable.ADL.ADL',
+                ['data' => $all_details]
+            )->setPaper('letter', 'landscape');
+
+            return $pdf->stream('account_detail_listing.pdf');
+        } catch (QueryException $e) {
+            return response()->json(['message' => $e->getMessage()], 500);
         }
-
-        if (count($all_details) == 0) {
-            return response()->json(['message' => 'No data found!'], 400);
-        }
-
-        if ($request->type == 'extract') {
-            return response()->json($all_details);
-        }
-
-        //print
-        $pdf = Pdf::loadView(
-            'Treasury.PrintingForms.Reports.Account-Listing',
-            ['data' => $all_details]
-        )->setPaper('letter', 'landscape');
-
-        return $pdf->stream('account_detail_listing.pdf');
     }
 
     private function fromDV(object $params)
@@ -260,7 +265,7 @@ class AccountDetailListingCtrl extends Controller
 
     private function fromCRJ(object $params)
     {
-        $crj = [];
+        $arr = [];
         $code_length = strlen($params->account_code);
 
         $lot_codes = [
@@ -316,20 +321,31 @@ class AccountDetailListingCtrl extends Controller
                     $data->acctname = 'INTEREST INCOME - LOT';
                     $data->debit = 0;
                     $data->credit = round(floatval($crj->interest), 2);
-                    $crj[] = $data;
                 }
 
-                $crj[] = $data;
+                $arr[] = $data;
             }
         }
 
         //sundries
-        $crj_sundries =   CRJSundries::selectRaw('fin_tbl_crjsundries.acctcode, lb_central_coa.acctname, fin_tbl_crjsundries.debit, fin_tbl_crjsundries.credit, fin_tbl_crjsundries.vat, fin_tbl_crjhead.ornumber, fin_tbl_crjhead.ordate')
-            ->leftJoin('fin_tbl_crjsundries', 'fin_tbl_crjhead.uid', 'fin_tbl_crjsundries.headuid')
-            ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', 'fin_tbl_crjhead.brcode')
+        $crj_sundries = CRJSundries::selectRaw('fin_tbl_crjsundries.acctcode, lb_central_coa.acctname, fin_tbl_crjsundries.debit, fin_tbl_crjsundries.credit, fin_tbl_crjsundries.vat, fin_tbl_crjhead.ornumber, fin_tbl_crjhead.ordate')
+            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
+            ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'fin_tbl_crjhead.brcode')
             ->leftJoin('lb_central_coa', function ($join) {
-                $join->on('lb_central_coa.acctcode', 'fin_tbl_crjhead.acctcode');
-                $join->on('lb_central_coa.eg_group', 'lbBranch.Company');
+                $join->on(
+                    'lb_central_coa.acctcode',
+                    '=',
+                    'fin_tbl_crjsundries.acctcode'
+                );
+
+                $join->on(
+                    'lb_central_coa.eg_group',
+                    '=',
+                    DB::raw("CASE
+            WHEN lbBranch.Company = 'EGMPC' THEN 'GARDENS'
+            ELSE lbBranch.Company
+        END")
+                );
             })
             ->where('fin_tbl_crjhead.brcode',  $params->branch_code)
             ->where('fin_tbl_crjhead.orstatus', 'GOOD')
@@ -345,23 +361,23 @@ class AccountDetailListingCtrl extends Controller
 
             if ($vat > 0) {
                 $account_name = 'EVAT - OUTPUT TAX';
-                $account_cde = '200 500-01';
+                $account_code = '200 500-01';
             }
 
-            $crj[] = (object) [
+            $arr[] = (object) [
                 'dvnumber' => $sundries->ornumber,
                 'dvdate' => date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $sundries->ordate))),
                 'rrfnum' => '',
                 'refdoc' => 'OR',
                 'refno' => $sundries->ornumber,
                 'particulars' => 'From CRJ',
-                'acctcode' => $sundries->acctcode,
-                'acctname' => $sundries->acctname,
+                'acctcode' => $account_name,
+                'acctname' => $account_code,
                 'debit' => round(floatval($sundries->debit), 2),
                 'credit' => round(floatval($sundries->credit), 2),
             ];
         }
 
-        return $crj;
+        return $arr;
     }
 }
