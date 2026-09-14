@@ -499,6 +499,7 @@ class LibrariesCtrl extends Controller
                     $query->whereRaw($additional_queries[$branch->company]);
                 }
             })
+            ->distinct()
             ->orderBy('acctname', 'asc')
             ->get();
 
