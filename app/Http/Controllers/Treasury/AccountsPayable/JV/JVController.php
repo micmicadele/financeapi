@@ -3087,29 +3087,6 @@ class JVController extends Controller
             ->get();
 
         foreach ($bodyRows as $body) {
-            $existingDetail = JvDvBodyDetail::where('brcode', $brcode)
-                ->where('jvnumber', $jvnumber)
-                ->where('acctcode', $body->acctcode)
-                ->where('acctname', $body->acctname)
-                ->where('debit', $body->debit)
-                ->where('credit', $body->credit)
-                ->where(function ($query) use ($body) {
-                    if (is_null($body->remarks)) {
-                        $query->whereNull('remarks');
-                    } else {
-                        $query->where('remarks', $body->remarks);
-                    }
-                })
-                ->whereNull('taxpayer')
-                ->whereNull('tin')
-                ->whereNull('details')
-                ->whereNull('atc_code')
-                ->first();
-
-            if ($existingDetail) {
-                continue;
-            }
-
             JvDvBodyDetail::create([
                 'brcode' => $body->brcode,
                 'jvnumber' => $body->jvnumber,
