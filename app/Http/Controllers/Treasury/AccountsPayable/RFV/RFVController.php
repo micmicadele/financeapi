@@ -35,6 +35,21 @@ class RFVController extends Controller
     private $dvHelper;
     private $rfvHelper;
 
+    protected $require_project_codes = [
+        "100 400-03",
+        "200 600-22",
+        "200 600-26",
+        "400 400-01",
+        "400 600",
+        "400 600-01",
+        "400 600-02",
+        "400 600-05",
+        "504 100",
+        "504 240",
+        "504 250",
+        "504 260",
+    ];
+
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
@@ -124,15 +139,14 @@ class RFVController extends Controller
         $Accounts = $request->Accounts;
 
         if (!$Accounts) {
-            return response()->json(['message' => 'No account code entry found! Data will not be save.']);
+            return response()->json(['message' => 'No account code entry found! Data will not be save.'], 422);
         }
-
 
         foreach ($Accounts as $acc) {
 
             if (in_array($acc['acctcode'], $this->require_project_codes)) {
                 if (!$request->project_code) {
-                    return response()->json(['message' => 'Construction entry found! Please indicate project code.']);
+                    return response()->json(['message' => 'Construction entry found! Please indicate project code.'], 422);
                 }
             }
         }
@@ -177,9 +191,8 @@ class RFVController extends Controller
                 'totalDebit' => $totaldebit,
                 'totalCredit' => $totalcredit,
                 'vatable' => $vatable,
+                'project_code' => $request->project_code,
             ];
-
-
 
             RFVHead::create($rfvHead);
 
@@ -271,6 +284,7 @@ class RFVController extends Controller
         rrfnotedby,
         rrfnotedpos,
         bankname,
+        project_code,
         CAST(vatable AS INT) as vatable
     ")
             ->where('rfvnum', $rfvnum)
@@ -582,6 +596,15 @@ class RFVController extends Controller
                 return response()->json(['message' => 'RFV not found!'], 404);
             }
 
+            foreach ($request->Accounts as $acc) {
+
+                if (in_array($acc['acctcode'], $this->require_project_codes)) {
+                    if (!$request->project_code) {
+                        return response()->json(['message' => 'Construction entry found! Please indicate project code.'], 422);
+                    }
+                }
+            }
+
             $chknumber = $this->checkChkNumber(
                 $request->brcode,
                 $request->bankname,
@@ -614,6 +637,7 @@ class RFVController extends Controller
                 'bankname' => $request->bankname,
                 'vatable' => $request->vatable,
                 'editedby' => $editBy,
+                'project_code' => $request->project_code,
             ];
 
             RFVHead::where('rfvnum', $request->rfvnum)
