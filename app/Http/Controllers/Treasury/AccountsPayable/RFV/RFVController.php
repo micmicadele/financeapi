@@ -143,11 +143,13 @@ class RFVController extends Controller
         }
 
         foreach ($Accounts as $acc) {
-
-            if (in_array($acc['acctcode'], $this->require_project_codes)) {
-                if (!$request->project_code) {
-                    return response()->json(['message' => 'Construction entry found! Please indicate project code.'], 422);
-                }
+            if (
+                in_array($acc['acctcode'], $this->require_project_codes)  &&
+                !$request->project_code
+            ) {
+                return response()->json([
+                    'message' => 'Construction entry found! Please indicate project code.'
+                ], 422);
             }
         }
 
@@ -597,11 +599,13 @@ class RFVController extends Controller
             }
 
             foreach ($request->Accounts as $acc) {
-
-                if (in_array($acc['acctcode'], $this->require_project_codes)) {
-                    if (!$request->project_code) {
-                        return response()->json(['message' => 'Construction entry found! Please indicate project code.'], 422);
-                    }
+                if (
+                    in_array($acc['acctcode'], $this->require_project_codes)  &&
+                    !$request->project_code
+                ) {
+                    return response()->json([
+                        'message' => 'Construction entry found! Please indicate project code.'
+                    ], 422);
                 }
             }
 
