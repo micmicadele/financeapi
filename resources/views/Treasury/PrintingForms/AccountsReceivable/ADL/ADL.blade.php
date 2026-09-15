@@ -28,7 +28,7 @@
         <table border="1" cellspacing='0' cellpadding='0' style='border:1px solid #7e7e7e;' width="100%">
             <thead>
                 <tr>
-                    <th colspan="10">
+                    <th colspan="6">
                         <div style='position:absolute; left:2mm; font-size:14px;'>
                             <strong>ETERNAL GARDENS GROUP</strong>
                         </div> <br />

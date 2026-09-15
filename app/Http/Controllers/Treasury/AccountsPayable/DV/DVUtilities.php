@@ -865,7 +865,7 @@ class DVUtilities extends Controller
         }
     }
 
-    private function fetchRRF($details)
+    private function fetchRRF(object $details)
     {
         $referenceNumbers = explode(',', $details->refnumber);
         $particulars = "REPLENISHMENT OF REVOLVING FUND #" . implode(", ", $referenceNumbers);
@@ -1029,7 +1029,7 @@ class DVUtilities extends Controller
         ], 200);
     }
 
-    private function fetchCert($details)
+    private function fetchCert(object $details)
     {
         $referenceNumbers = explode(',', $details->refnumber);
 
@@ -1043,8 +1043,8 @@ class DVUtilities extends Controller
             ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
             ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp']);
 
-        if ($details->brcode == '011') {
-            $certQuery->whereIn('brcode', ['011', '400', '001']);
+        if ($details->brcode == '003') {
+            $certQuery->whereIn('brcode', ['003', '400', '001']);
         } else if ($details->brcode == '700') {
             $certQuery->whereIn('brcode', ['705']);
         } else {
@@ -1058,8 +1058,8 @@ class DVUtilities extends Controller
             ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
             ->where('PoNumber', '!=', '');
 
-        if ($details->brcode == '011') {
-            $poRefQuery->whereIn('brcode', ['011', '400', '001']);
+        if ($details->brcode == '003') {
+            $poRefQuery->whereIn('brcode', ['003', '400', '001']);
         } else if ($details->brcode == '700') {
             $poRefQuery->whereIn('brcode', ['705']);
         } else {
@@ -1082,8 +1082,8 @@ class DVUtilities extends Controller
         $poQuery = PurchaseHead::select('Terms')
             ->whereIn('PONumber', $POReferences);
 
-        if ($details->brcode == '011') {
-            $poQuery->whereIn('brcode', ['011', '400', '001']);
+        if ($details->brcode == '003') {
+            $poQuery->whereIn('brcode', ['003', '400', '001']);
         } else if ($details->brcode == '700') {
             $poQuery->whereIn('brcode', ['705']);
         } else {
@@ -1238,7 +1238,7 @@ class DVUtilities extends Controller
         ], 200);
     }
 
-    private function fetchRPCF($details)
+    private function fetchRPCF(object $details)
     {
         $referenceNumbers = explode(',', $details->refnumber);
 
