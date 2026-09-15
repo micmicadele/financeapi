@@ -20,7 +20,7 @@
 
         body {
             font-family: Arial, sans-serif;
-            margin: 5px;
+            margin: 2px;
             padding: 0;
         }
 
@@ -74,14 +74,25 @@
 
         .signature-block {
             border-collapse: separate;
-            border-spacing: 5px;
-            line-height: 1;
-            padding: 1;
-            margin: 0.5;
+            border-spacing: 3px;
+            line-height: 0.9;
+            padding: 0;
+            margin: 0;
+            page-break-inside: avoid;
         }
 
         .signature-block td {
-            padding: 0;
+        padding: 0;
+        }
+
+        .rfv-footer {
+            page-break-inside: avoid;
+        }
+
+        .detail-row td {
+            padding-top: 1px !important;
+            padding-bottom: 1px !important;
+            line-height: 0.9;
         }
     </style>
 
@@ -197,12 +208,12 @@ if (trim($header->company) == 'VENTURES') {
                                 </td>
                             </tr>
                             @php
-                                $pageDebit = collect($pageRows)->sum('debit');
-                                $pageCredit = collect($pageRows)->sum('credit');
+            $pageDebit = collect($pageRows)->sum('debit');
+            $pageCredit = collect($pageRows)->sum('credit');
 
-                                $isLastPage = $loop->last;
-                                $displayDebit = $isLastPage ? $grandDebit : $pageDebit;
-                                $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
+            $isLastPage = $loop->last;
+            $displayDebit = $isLastPage ? $grandDebit : $pageDebit;
+            $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
                             @endphp
                         @endforeach
 
