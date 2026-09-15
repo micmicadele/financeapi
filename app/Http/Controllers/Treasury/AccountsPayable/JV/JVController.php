@@ -839,9 +839,29 @@ class JVController extends Controller
         }
 
         $body = JvDvBody::from('tJvDvBody as entries')
-            ->leftJoin('tfinance.dbo.lb_central_coa as coa', function ($join) use ($head) {
-                $join->on('entries.acctcode', '=', 'coa.acctcode')
-                    ->where('coa.eg_group', '=', $head->company);
+            ->leftJoin('PIS.dbo.lbBranch as branch', function ($join) {
+                $join->on(
+                    'entries.brcode',
+                    '=',
+                    'branch.BrCode'
+                );
+            })
+
+            ->leftJoin('tfinance.dbo.lb_central_coa as coa', function ($join) {
+                $join->on(
+                    'entries.acctcode',
+                    '=',
+                    'coa.acctcode'
+                );
+
+                $join->on(
+                    'coa.eg_group',
+                    '=',
+                    DB::raw("CASE
+                WHEN branch.Company = 'EGMPC' THEN 'GARDENS'
+                ELSE branch.Company
+            END")
+                );
             })
             ->select(
                 'entries.acctcode',
@@ -850,17 +870,21 @@ class JVController extends Controller
                 DB::raw('SUM(entries.credit) as credit'),
                 DB::raw('MIN(entries.uniqueid) as uniqueid')
             )
+
             ->where('entries.jvnumber', $jvnumber)
             ->where('entries.brcode', $brcode)
+
             ->where(function ($query) {
                 $query->whereNull('entries.cancelled')
                     ->orWhere('entries.cancelled', '<>', 1);
             })
+
             ->groupBy(
                 'entries.acctcode',
                 'entries.acctname',
                 'coa.acctname'
             )
+
             ->orderBy('uniqueid')
             ->get()
             ->toArray();
@@ -946,10 +970,27 @@ class JVController extends Controller
                 $join->on('ar.brcode', '=', 'jvhead.brcode')
                     ->on('ar.jvnumber', '=', 'jvhead.jvnumber');
             })
-            ->leftJoin('PIS.dbo.lbBranch as branch', 'ar.brcode', '=', 'branch.BrCode')
+            ->leftJoin(
+                'PIS.dbo.lbBranch as branch',
+                'ar.brcode',
+                '=',
+                'branch.BrCode'
+            )
             ->leftJoin('tfinance.dbo.lb_central_coa as coa', function ($join) {
-                $join->on('ar.acctcode', '=', 'coa.acctcode')
-                    ->on('branch.company', '=', 'coa.eg_group');
+                $join->on(
+                    'ar.acctcode',
+                    '=',
+                    'coa.acctcode'
+                );
+
+                $join->on(
+                    'coa.eg_group',
+                    '=',
+                    DB::raw("CASE
+                WHEN branch.company = 'EGMPC' THEN 'GARDENS'
+                ELSE branch.company
+            END")
+                );
             })
             ->select(
                 'ar.acctcode',
@@ -1050,10 +1091,15 @@ class JVController extends Controller
                 $join->on('detail.brcode', '=', 'jvhead.brcode')
                     ->on('detail.jvnumber', '=', 'jvhead.jvnumber');
             })
-            ->leftJoin('PIS.dbo.lbBranch as branch', 'detail.brcode', '=', 'branch.BrCode')
+            ->leftJoin('PIS.dbo.lbBranch as branch', 'detail.brcode', '=','branch.BrCode')
             ->leftJoin('tfinance.dbo.lb_central_coa as coa', function ($join) {
-                $join->on('detail.acctcode', '=', 'coa.acctcode')
-                    ->on('branch.company', '=', 'coa.eg_group');
+                $join->on('detail.acctcode','=','coa.acctcode');
+                $join->on('coa.eg_group','=',
+                 DB::raw("CASE
+                WHEN branch.company = 'EGMPC' THEN 'GARDENS'
+                ELSE branch.company
+            END")
+                );
             })
             ->select(
                 'detail.acctcode',
@@ -3081,36 +3127,36 @@ class JVController extends Controller
     }
 
     private function saveJvBodyToBodyDetail($brcode, $jvnumber)
-    {
-        $bodyRows = JvDvBody::where('brcode', $brcode)
-            ->where('jvnumber', $jvnumber)
-            ->get();
+{
+    $bodyRows = JvDvBody::where('brcode', $brcode)
+        ->where('jvnumber', $jvnumber)
+        ->get();
 
-        foreach ($bodyRows as $body) {
-            JvDvBodyDetail::create([
-                'brcode' => $body->brcode,
-                'jvnumber' => $body->jvnumber,
+    foreach ($bodyRows as $body) {
+        JvDvBodyDetail::create([
+            'brcode' => $body->brcode,
+            'jvnumber' => $body->jvnumber,
 
-                'acctcode' => $body->acctcode,
-                'acctname' => $body->acctname,
+            'acctcode' => $body->acctcode,
+            'acctname' => $body->acctname,
 
-                'taxpayer' => null,
-                'tin' => null,
+            'taxpayer' => null,
+            'tin' => null,
 
-                // JvDvBody does not have a gross field
-                'gross' => 0,
+            // JvDvBody does not have a gross field
+            'gross' => 0,
 
-                'debit' => $body->debit,
-                'credit' => $body->credit,
+            'debit' => $body->debit,
+            'credit' => $body->credit,
 
-                'details' => null,
-                'remarks' => $body->remarks,
+            'details' => null,
+            'remarks' => $body->remarks,
 
-                'atc_code' => null,
+            'atc_code' => null,
 
-                'cancelled' => 0,
-                'canceldate' => null,
-            ]);
-        }
+            'cancelled' => 0,
+            'canceldate' => null,
+        ]);
     }
+}
 }
