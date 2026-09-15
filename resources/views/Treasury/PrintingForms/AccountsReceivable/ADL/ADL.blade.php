@@ -45,12 +45,12 @@
                     </th>
                 </tr>
                 <tr style="background-color:gray">
-                    <th style="font-size: 12px; font-weight: bold;  text-align: center;" align="center">Ref No</th>
-                    <th style="font-size: 12px; font-weight: bold;  text-align: center;" align="center">Ref Date</th>
-                    <th style="font-size: 12px; font-weight: bold;  text-align: center;" align="center">Doc No</th>
-                    <th style="font-size: 12px; font-weight: bold;  text-align: center;" align="center">Particulars</th>
-                    <th style="font-size: 12px; font-weight: bold;  text-align: center;" align="center">Debit</th>
-                    <th style="font-size: 12px; font-weight: bold;  text-align: center;" align="center">Credit</th>
+                    <th style="font-size: 15px; font-weight: bold;  text-align: center;" align="center">Ref No</th>
+                    <th style="font-size: 15px; font-weight: bold;  text-align: center;" align="center">Ref Date</th>
+                    <th style="font-size: 15px; font-weight: bold;  text-align: center;" align="center">Doc No</th>
+                    <th style="font-size: 15px; font-weight: bold;  text-align: center;" align="center">Particulars</th>
+                    <th style="font-size: 15px; font-weight: bold;  text-align: center;" align="center">Debit</th>
+                    <th style="font-size: 15px; font-weight: bold;  text-align: center;" align="center">Credit</th>
                 </tr>
             </thead>
 

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
 use App\Models\Treasury\DVCheckData;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -35,9 +36,24 @@ class FindPayeeCtrl extends Controller
 
             $data = $this->getData($request);
 
-            return response()->json(['data' => $data, 'message' => 'Data has been extracted!'], 200);
+            if (count($data) == 0) {
+                return response()->json(['message' => 'No data found!'], 404);
+            }
+
+            if ($request->type == 'extract') {
+
+                return response()->json(['data' => $data, 'message' => 'Data has been extracted!'], 200);
+            }
+
+            //print
+            $pdf = Pdf::loadView(
+                'Treasury.PrintingForms.Reports.FindPayeeReport',
+                ['data' => $data]
+            )->setPaper('letter', 'landscape');
+
+            return $pdf->stream('find_payee_report.pdf');
         } catch (QueryException $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
+            return response()->json(['message' => $e->getMessage()], 500);
         }
     }
 
@@ -76,6 +92,7 @@ class FindPayeeCtrl extends Controller
             $parameters = (object) [
                 'branch_code' => $dv->brcode,
                 'dv_number' => $dv->dvnumber,
+                'dv_date' =>  date('m/d/Y', strtotime(str_replace([':AM', ':PM'], '', $dv->dvdate))),
                 'payee' =>  trim($dv->payee) ?? '',
                 'cancelled' => $dv->cancelled ?? 0,
                 'main_payee' => trim($dv->origpayee) ?? '',
@@ -108,7 +125,7 @@ class FindPayeeCtrl extends Controller
         $vouchers_payable = DVBody::selectRaw("SUM(credit) as amount")
             ->where('tDvBody.dvnumber', $params->dv_number)
             ->where('tDvBody.brcode', $params->branch_code)
-            ->whereRaw('tDvBody.acctcode IN (' . $params->my_database . '.dbo.lbCashAccts)')
+            ->whereRaw('tDvBody.acctcode IN (SELECT acctcode from ' . $params->my_database . '.dbo.lbCashAccts)')
             ->first();
 
         $params->vouchers_payable = $vouchers_payable->amount ?? 0;
