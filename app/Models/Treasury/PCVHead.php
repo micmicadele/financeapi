@@ -32,6 +32,7 @@ class PCVHead extends Model
         'cancelled',
         'posted',
         'printed',
+        'project_code',
     ];
     public $timestamps = false;
 }

@@ -48,7 +48,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', )
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -95,6 +95,7 @@ class RFVController extends Controller
             'Accounts.*.acctname' => 'required|string',
         ]);
 
+
         $brcode = $request->brcode;
         $date = $request->rfvdate;
         $chknumber = $request->chknumber;
@@ -124,6 +125,16 @@ class RFVController extends Controller
 
         if (!$Accounts) {
             return response()->json(['message' => 'No account code entry found! Data will not be save.']);
+        }
+
+
+        foreach ($Accounts as $acc) {
+
+            if (in_array($acc['acctcode'], $this->require_project_codes)) {
+                if (!$request->project_code) {
+                    return response()->json(['message' => 'Construction entry found! Please indicate project code.']);
+                }
+            }
         }
 
         $maxRfvNum = RFVHead::where('brcode', $brcode)->max('rfvnum');
@@ -167,6 +178,8 @@ class RFVController extends Controller
                 'totalCredit' => $totalcredit,
                 'vatable' => $vatable,
             ];
+
+
 
             RFVHead::create($rfvHead);
 
