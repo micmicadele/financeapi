@@ -54,7 +54,7 @@ class KiaMenuAccessSeeder extends Seeder
                 'company' => 'PLMI',
             ],
             [
-                'menu_id'      => '000-01,700-01,700-02,700-03,700-04',
+                'menu_id'      => '000-01,500-001,500-002,500-003,500-004,500-101,500-102,500-103,500-104,500-105,500-201',
                 'brcodes'      => '500',
                 'access_level' => null,
                 'modified_by'  => 'seeder',
