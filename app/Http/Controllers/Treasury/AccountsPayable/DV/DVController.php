@@ -716,6 +716,10 @@ class DVController extends Controller
 
         $head['entries'] = $helper->arrayFixer($head['entries']);
 
+        $head['detailed'] = DVBodyDetail::where('brcode', $request->brcode)
+            ->where('dvnumber', $request->dvnumber)
+            ->get();
+
         return response()->json($head, 200);
     }
 

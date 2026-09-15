@@ -1798,6 +1798,7 @@ class JVController extends Controller
 
         $jvhead = JvDvHead::where('brcode', $brcode)
             ->where('jvnumber', $jvnumber)
+            ->where('cancelled', '=', 0)
             ->first();
 
         if (!$jvhead) {
