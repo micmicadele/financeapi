@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Finance\Kia\FinanceStatement;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINBudget;
 use App\Models\Libraries\Finance\TFINGLTrans;
@@ -15,22 +16,17 @@ use Illuminate\Support\Facades\DB;
 
 class BudgetCtrl extends Controller
 {
-    /**
-     * Extract the budget grid for a branch + cutoff month.
-     * Mirrors GeneralLedger::getChart(), but reads/writes tfin_budget (single `amount` column)
-     * instead of tfin_gl (debit/credit).
-     */
     public function getChart(Request $request)
     {
+        $request->validate([
+            "brcode" => "required",
+            "cutoffdate" => "required",
+        ]);
+
         try {
             $today = Carbon::today()->format("m/d/Y");
             $rem = $request->userId . ' | ' . $today;
             $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
-
-            $request->validate([
-                "brcode" => "required",
-                "cutoffdate" => "required",
-            ]);
 
             $postedRecord = TFINGLTrans::where('brcode', $request->brcode)
                 ->whereDate('cutoffdate', '=', $cutoffdate)
@@ -47,7 +43,8 @@ class BudgetCtrl extends Controller
             }
 
             $budgetData = [];
-            $rsChart = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
+            $rsChart = CentralCOA::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
+                ->where('company', 'KIA')
                 ->orderBy('acctcode')
                 ->distinct()
                 ->get();
@@ -103,12 +100,13 @@ class BudgetCtrl extends Controller
         }
     }
 
-    /**
-     * Update a single account's budget amount for one cell blur.
-     * Mirrors GeneralLedger::updateChart(), single `amount` field.
-     */
     public function updateChart(Request $request)
     {
+        $request->validate([
+            'brcode' => 'required',
+            'row' => 'required',
+        ]);
+
         $brcode = $request->brcode;
         $rowDetails = $request->row;
         $value = round(floatval($rowDetails['amount'] ?? 0), 2);
@@ -128,10 +126,6 @@ class BudgetCtrl extends Controller
         return response()->json(['status' => 'success', 'message' => 'amount updated']);
     }
 
-    /**
-     * Print the budget report for a branch + cutoff month.
-     * Mirrors GeneralLedger::printBal().
-     */
     public function printBudget($brcode, $fromDate)
     {
         set_time_limit(0);

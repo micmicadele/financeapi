@@ -32,15 +32,15 @@ class GeneralLedgerCtrl extends Controller
 {
     public function getChart(Request $request)
     {
+        $request->validate([
+            "brcode"        => "required",
+            "cutoffdate"    => "required",
+        ]);
+
         try {
             $today = Carbon::today()->format("m/d/Y");
             $rem = $request->userId . ' | ' . $today;
             $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
-
-            $request->validate([
-                "brcode" => "required",
-                "cutoffdate" => "required",
-            ]);
 
             $postedRecord = TFINGLTrans::where('brcode', $request->brcode)
                 ->whereDate('cutoffdate', '=', $cutoffdate)
@@ -105,6 +105,12 @@ class GeneralLedgerCtrl extends Controller
 
     public function updateChart(Request $request)
     {
+        $request->validate([
+            'brcode'    => 'required',
+            'type'      => 'required',
+            'row'       => 'required'
+        ]);
+
         $type = $request->type;
         if ($type !== 'debit' && $type !== 'credit') {
             return response()->json(['status' => 'error', 'message' => 'Invalid type provided']);
@@ -239,9 +245,6 @@ class GeneralLedgerCtrl extends Controller
         } else {
             return response()->json(['message' => 'Trial Balance report empty!']);
         }
-
-        // NOTE: unreachable — the copy-temp block above always returns. Kept in
-        // sync (DRY'd, not deleted) pending a decision on post()'s control flow.
 
         // Delete zero-amount budget entries
         if (TFINBudget::where('brcode', '=', $request->brcode)
