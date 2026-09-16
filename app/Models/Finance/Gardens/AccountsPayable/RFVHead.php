@@ -54,6 +54,7 @@ class RFVHead extends Model
         'rrfnotedpos',
         'bankname',
         'vatable',
+        'project_code',
     ];
 
     public $timestamps = false;

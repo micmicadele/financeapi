@@ -28,6 +28,22 @@ class PCVController extends Controller
         $this->auth = new UsersController();
     }
 
+    protected $require_project_codes = [
+        "100 400-03",
+        "200 600-22",
+        "200 600-26",
+        "400 400-01",
+        "400 600",
+        "400 600-01",
+        "400 600-02",
+        "400 600-05",
+        "504 100",
+        "504 240",
+        "504 250",
+        "504 260",
+    ];
+
+
     protected $data_store = [
         'pcvdate',
         'pcvamount',
@@ -148,6 +164,17 @@ class PCVController extends Controller
         }
 
         try {
+            foreach ($request->pcvbody as $data) {
+                if (
+                    in_array($data['acct_code'], $this->require_project_codes) &&
+                    !$request->project_code
+                ) {
+                    return response()->json([
+                        'message' => 'Construction entry found! Please indicate project code.'
+                    ], 422);
+                }
+            }
+
             DB::connection('tfinance')->beginTransaction();
 
             // get pcv number
@@ -179,6 +206,7 @@ class PCVController extends Controller
                     'approvedby' => $approvedby,
                     'rfvnum' => $horfv,
                     'rrfnum' =>  $horrf,
+                    'project_code' => $request->project_code,
                 ]
             );
 
@@ -278,6 +306,17 @@ class PCVController extends Controller
                 return response()->json(['message' => 'PCV not found'], 404);
             }
 
+            foreach ($request->pcvbody as $data) {
+                if (
+                    in_array($data['acct_code'], $this->require_project_codes) &&
+                    !$request->project_code
+                ) {
+                    return response()->json([
+                        'message' => 'Construction entry found! Please indicate project code.'
+                    ], 422);
+                }
+            }
+
             $encoded = trim($pcv_head->adduser);
             $hopost = intval($pcv_head->posted);
             $hoprint = intval($pcv_head->printed);
@@ -319,6 +358,7 @@ class PCVController extends Controller
                     'approvedby' => $approvedby,
                     'rfvnum' => $horfv,
                     'rrfnum' =>  $horrf,
+                    'project_code' => $request->project_code,
                 ]
             );
 
