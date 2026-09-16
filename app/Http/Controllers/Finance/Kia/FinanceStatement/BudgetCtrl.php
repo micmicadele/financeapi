@@ -44,7 +44,7 @@ class BudgetCtrl extends Controller
 
             $budgetData = [];
             $rsChart = CentralCOA::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
-                ->where('company', 'KIA')
+                ->where('eg_group', 'KIA')
                 ->orderBy('acctcode')
                 ->distinct()
                 ->get();
