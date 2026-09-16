@@ -183,11 +183,12 @@ class PCVController extends Controller
             $horrf = 0;
             $horfv = 0;
 
+            $preparedby = explode('|', $request->preparedby);
             $checkedby = explode('|', $request->checkedby);
             $auditedby = explode('|', $request->auditedby);
             $approvedby = explode('|', $request->approvedby);
 
-            $preparedby = trim($request->preparedby) . "|" . trim($request->prepared_pos);
+            $preparedby = trim($preparedby[0]) . "|" . trim($request->prepared_pos);
             $checkedby = trim($checkedby[0]) . "|" . trim($request->checked_pos);
             $auditedby = trim($auditedby[0]) . "|" . trim($request->audited_pos);
             $approvedby = trim($approvedby[0]) . "|" . trim($request->approved_pos);
@@ -334,11 +335,12 @@ class PCVController extends Controller
 
 
             // INSERT AGAIN
+            $preparedby = explode('|', $request->preparedby);
             $checkedby = explode('|', $request->checkedby);
             $auditedby = explode('|', $request->auditedby);
             $approvedby = explode('|', $request->approvedby);
 
-            $preparedby = trim($request->preparedby) . "|" . trim($request->prepared_pos);
+            $preparedby = trim($preparedby[0]) . "|" . trim($request->prepared_pos);
             $checkedby = trim($checkedby[0]) . "|" . trim($request->checked_pos);
             $auditedby = trim($auditedby[0]) . "|" . trim($request->audited_pos);
             $approvedby = trim($approvedby[0]) . "|" . trim($request->approved_pos);

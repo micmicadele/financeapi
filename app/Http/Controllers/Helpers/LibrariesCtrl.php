@@ -104,6 +104,51 @@ class LibrariesCtrl extends Controller
         return response()->json($employees);
     }
 
+    // Same PIS source as getEmployees(), without the EmpID<4000 cutoff —
+    // Kia/PLMI staff can fall outside that range. Used by the Kia Menu
+    // Creator's employee picker.
+    public function getKiaEmployees()
+    {
+        $employees = Employee::selectRaw("
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
+                EmpID,
+                Positn
+            ")
+            ->where('eRem', '=', 'Active')
+            ->orderBy('Lname', 'asc')
+            ->get();
+
+        foreach ($employees as $emp) {
+            $emp->wname = str_replace('ï¿½', 'Ñ', $emp->wname);
+        }
+
+        return response()->json($employees);
+    }
+
+    // Single-employee display-name lookup, e.g. to show who is granting access.
+    public function getEmployeeById($empid)
+    {
+        if (!is_numeric($empid)) {
+            return response()->json(['EmpID' => $empid, 'wname' => '', 'Positn' => '']);
+        }
+
+        $employee = Employee::selectRaw("
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
+                EmpID,
+                Positn
+            ")
+            ->where('EmpID', '=', $empid)
+            ->first();
+
+        if (!$employee) {
+            return response()->json(['EmpID' => $empid, 'wname' => '', 'Positn' => '']);
+        }
+
+        $employee->wname = str_replace('ï¿½', 'Ñ', $employee->wname);
+
+        return response()->json($employee);
+    }
+
     public function getAllBranch()
     {
         $util = new UtilitiesController;

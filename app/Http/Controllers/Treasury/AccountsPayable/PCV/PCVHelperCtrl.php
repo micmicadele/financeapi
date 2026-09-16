@@ -52,7 +52,7 @@ class PCVHelperCtrl extends Controller
             $new_data = [
                 'prepared' => [
                     'name' => $prepared[0],
-                    'position' => $prepared[1]
+                    'position' => end($prepared)
                 ],
                 'checked' => [
                     'name' => $checked[0],
@@ -69,7 +69,7 @@ class PCVHelperCtrl extends Controller
             }
 
             $signatories['preparedBy']['name'] = $new_data['prepared']['wname'];
-            $signatories['preparedBy']['position'] = isset($prepared[1]) ? $prepared[1] : '';
+            $signatories['preparedBy']['position'] = end($prepared) ?: '';
 
             $signatories['checkedBy']['name'] = $new_data['checked']['wname'];
             $signatories['checkedBy']['position'] = isset($checked[1]) ? $checked[1] : '';
@@ -207,7 +207,7 @@ class PCVHelperCtrl extends Controller
         return $emp_details;
     }
 
-    public function filterTaxPayers($filter, $search)
+    public function filterTaxPayers(string $filter, string $search)
     {
         $atc_codes = [];
         $tax_payers = TaxPayers::select('RegName', 'TIN', 'atc_code');

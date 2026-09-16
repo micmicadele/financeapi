@@ -310,6 +310,35 @@ class UsersController extends Controller
         return response()->json($array);
     }
 
+    // Who last granted this employee's menu access, and when — additive
+    // lookup so it doesn't change UACShow's existing array response shape.
+    public function getGrantedBy(string $empid, string $program, string $company)
+    {
+        $menu = UserAccess::select('modified_by', 'updated_at')
+            ->where('emp_id', '=', $empid)
+            ->where('program', '=', $program)
+            ->where('company', '=', $company)
+            ->first();
+
+        if (empty($menu) || empty($menu->modified_by)) {
+            return response()->json(['granted_by' => null, 'granted_by_name' => null, 'granted_at' => null]);
+        }
+
+        if (!is_numeric($menu->modified_by)) {
+            return response()->json(['granted_by' => $menu->modified_by, 'granted_by_name' => null, 'granted_at' => $menu->updated_at]);
+        }
+
+        $granter = Employee::selectRaw("CONCAT(RTRIM(Lname), ', ', RTRIM(Fname), ' ', LEFT(Mname,1), '.') as wname")
+            ->where('EmpID', '=', $menu->modified_by)
+            ->first();
+
+        return response()->json([
+            'granted_by' => $menu->modified_by,
+            'granted_by_name' => $granter?->wname ? str_replace('ï¿½', 'Ñ', $granter->wname) : null,
+            'granted_at' => $menu->updated_at,
+        ]);
+    }
+
     public function getUserBranchAccess(Request $request)
     {
         $validation = Validator::make($request->all(), [
