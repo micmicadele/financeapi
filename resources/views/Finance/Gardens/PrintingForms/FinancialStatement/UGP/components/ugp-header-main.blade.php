@@ -13,25 +13,25 @@
 
      <table border=1>
          <tr>
-             <th width='80mm' height='16' width="98mm" style='text-align:center; '>
+             <th width='89mm' height='16' width="98mm" style='text-align:center; '>
                  AREA
              </th>
-             <th width='25mm' height='16' style='text-align:center; '>
+             <th width='35mm' height='16' style='text-align:center; '>
                  YEAR
              </th>
-             <th width='30mm' height='16' width="50mm" style='text-align:center; '>
+             <th width='35mm' height='16' width="50mm" style='text-align:center; '>
                  CRM
              </th>
-             <th width='30mm' height='16' style='text-align:center; '>
+             <th width='35mm' height='16' style='text-align:center; '>
                  PCF
              </th>
-             <th width='30mm' height='16' style='text-align:center; '>
+             <th width='35mm' height='16' style='text-align:center; '>
                  NET OF PCF
              </th>
-             <th width='30mm' height='16' width="40mm" style='text-align:center; '>
+             <th width='35mm' height='16' width="40mm" style='text-align:center; '>
                  GPR
              </th>
-             <th width='40mm' height='16' style='text-align:center; '>
+             <th width='45mm' height='16' style='text-align:center; '>
                  UGP
              </th>
          </tr>

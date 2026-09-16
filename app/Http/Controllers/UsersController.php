@@ -24,6 +24,28 @@ class UsersController extends Controller
         return response()->json(Users::orderBy("first_name")->get());
     }
 
+    public function getAllUsers()
+    {
+        $users = Users::select('EmpId', 'first_name', 'middle_name', 'last_name', 'suffix')
+            ->where('role', 'treasury')
+            ->where('status', 1)
+            ->orderBy('first_name')
+            ->get()
+            ->map(function ($user) {
+                return [
+                    'EmpId' => $user->EmpId,
+                    'name' => trim(implode(' ', array_filter([
+                        $user->first_name,
+                        $user->middle_name,
+                        $user->last_name,
+                        $user->suffix,
+                    ]))),
+                ];
+            });
+
+        return response()->json($users);
+    }
+
     public function getMenu($system)
     {
         return response()->json(
@@ -38,7 +60,7 @@ class UsersController extends Controller
 
     public function getMenuAccess($empid, $system)
     {
-        $menu = MenuChild::select("menu_parent.parent_code as ParentCode", "menu_child.child_code as ChildCode", "menu_child.child_name as ChildName", "menu_parent.parent_name as ParentName")
+        $menu = MenuUser::select("menu_parent.parent_code as ParentCode", "menu_child.child_code as ChildCode", "menu_child.child_name as ChildName", "menu_parent.parent_name as ParentName")
             ->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")
             ->join("menu_user", "menu_user.child_code", "=", "menu_child.child_code")
             ->where("menu_parent.system_name", $system)
@@ -54,39 +76,9 @@ class UsersController extends Controller
 
     public function saveUserMenu(Request $request)
     {
-        try {
-            DB::transaction(function () use ($request) {
-                $library = new LibrariesCtrl;
-                $child = MenuChild::select("child_code")->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")->where("system_name", strtolower($request->System))->get()->toArray();
-                MenuUser::whereIn("child_code", $child)->where("EmpId", $request->EmpID)->delete();
-
-                foreach ($request->menus as $menu) {
-                    MenuUser::create([
-                        'EmpId' => $request->EmpID,
-                        'child_code' => $menu["ChildCode"],
-                    ]);
-                }
-
-                $employee = Employee::where("EmpId", $request->EmpID)->first();
-                $branch = $library->getEmployeeBranch($employee->Wname)->getData();
-
-                Users::updateOrCreate(
-                    ['EmpId' => $request->EmpID],
-                    [
-                        'brcode' => str_pad($branch->BrCode, 3, '0', STR_PAD_LEFT),
-                        'first_name' => $employee->Fname,
-                        'middle_name' => $employee->Mname,
-                        'last_name' => $employee->Lname,
-                        'suffix' => $employee->Suffix,
-                        'role' => 'treasury',
-                        'status' => 1
-                    ]
-                );
-            });
-            return response()->json(["message" => "User menu saved!", "status" => 201]);
-        } catch (Exception $e) {
-            return response()->json(["message" => $e->getMessage(), "status" => 401]);
-        }
+        $request->validate([
+            'emp_id' => 'required',
+        ]);
     }
 
 
@@ -118,16 +110,24 @@ class UsersController extends Controller
             return response()->json($menu);
         }
 
-        return response()->json(['message' => 'User Not Found'], 400);
+        return response()->json(['message' => 'No menu access found'], 400);
     }
 
-    public function getBranches(string $EmpID)
+    public function getBranches(string $EmpID, $program = null)
     {
-        $branch_access = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
+        $query = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
             ->leftJoin('PIS.dbo.LBBranch', 'PIS.dbo.LBBranch.BrCode', '=', 'tHoAcct.brcode')
-            ->where('tHoAcct.empid', '=', $EmpID)
+            ->where('tHoAcct.empid', '=', $EmpID);
+
+        $branch_access = (clone $query)->where('tHoAcct.program', '=', $program)
             ->orderBy('LBBranch.BrLoc')
             ->get();
+
+        if (count($branch_access) == 0) {
+            $branch_access = (clone $query)->whereNull('tHoAcct.program')
+                ->orderBy('LBBranch.BrLoc')
+                ->get();
+        }
 
         return response()->json($branch_access);
     }
@@ -135,12 +135,12 @@ class UsersController extends Controller
     public function getAccountantAccess(string $EmpID, string $company)
     {
         $company_name = (array) [
-            'EG'   => 'EGMPC',
+            'EG'        => 'EGMPC',
             'CREMATORY' => 'CREMATORY',
-            'CHAPELS' => 'MORTUARY',
-            'PLMI' => 'KIA',
-            'VENTURES' => 'VENTURES',
-            'PAW' => 'GARDEN PAWS'
+            'CHAPELS'   => 'MORTUARY',
+            'PLMI'      => 'KIA',
+            'VENTURES'  => 'VENTURES',
+            'PAW'       => 'GARDEN PAWS'
         ];
 
         $query = HoAcct::selectRaw('RTRIM(LBBranch.BrCode) as branch_code, RTRIM(LBBranch.BrLoc) as branch_location')
@@ -159,7 +159,7 @@ class UsersController extends Controller
     public function getBranchAccess(string $company)
     {
         $company_name = (array) [
-            'EG'   => 'EGMPC',
+            'EG' => 'EGMPC',
             'CREMATORY' => 'CREMATORY',
             'CHAPELS' => 'MORTUARY',
             'PLMI' => 'KIA',
@@ -179,17 +179,25 @@ class UsersController extends Controller
         $request->validate([
             'codes' => 'required',
             'Employee' => 'required',
+
         ]);
 
         try {
             DB::connection('tfinance')->beginTransaction();
 
-            UserAccess::updateOrCreate(
-                ['emp_id' => $request->Employee],
+
+            UserAccess::where('emp_id', '=', $request->Employee)
+                ->where('program', '=', $request->program)
+                ->where('company', '=', $request->company)
+                ->delete();
+
+            UserAccess::create(
                 [
+                    'emp_id' => $request->Employee,
+                    'program' => $request->program,
                     'menu_id' => $request->codes,
                     'access_level' => $request?->user_access,
-                    'program' => $request->program,
+
                     'company' => $request->company,
                     'brcodes' => implode(',', $request?->branches),
                     'modified_by' => $request->modified_by,
@@ -220,6 +228,7 @@ class UsersController extends Controller
 
             HoAcct::where('empid', '=', $request->Employee)
                 ->whereNotIn('brcode', $request->branches)
+                ->where('program', '=', $request->program)
                 ->delete();
 
             foreach ($request->branches as $branch) {
@@ -227,6 +236,7 @@ class UsersController extends Controller
                 //check if branch already exists
                 $check = HoAcct::where('empid', '=', $request->Employee)
                     ->where('brcode', '=', $branch)
+                    ->where('program', '=', $request->program)
                     ->first();
 
                 if ($check) {
@@ -238,6 +248,7 @@ class UsersController extends Controller
                     'brcode' => $branch,
                     'brname' => $this->getBranchName($branch),
                     'remarks' => date('Y-m-d H:i:s'),
+                    'program' => $request->program,
                 ]);
             }
 
@@ -292,8 +303,72 @@ class UsersController extends Controller
             foreach ($codes as $key => $value) {
                 array_push($array, ['code' => $value]);
             }
+            // ['code' => '000-02']
+            array_push($array, ['code' => '999-01']);
+        }
 
-            array_push($array, ['code' => '000-01'], ['code' => '999-01']);
+        return response()->json($array);
+    }
+
+    // Who last granted this employee's menu access, and when — additive
+    // lookup so it doesn't change UACShow's existing array response shape.
+    public function getGrantedBy(string $empid, string $program, string $company)
+    {
+        $menu = UserAccess::select('modified_by', 'updated_at')
+            ->where('emp_id', '=', $empid)
+            ->where('program', '=', $program)
+            ->where('company', '=', $company)
+            ->first();
+
+        if (empty($menu) || empty($menu->modified_by)) {
+            return response()->json(['granted_by' => null, 'granted_by_name' => null, 'granted_at' => null]);
+        }
+
+        if (!is_numeric($menu->modified_by)) {
+            return response()->json(['granted_by' => $menu->modified_by, 'granted_by_name' => null, 'granted_at' => $menu->updated_at]);
+        }
+
+        $granter = Employee::selectRaw("CONCAT(RTRIM(Lname), ', ', RTRIM(Fname), ' ', LEFT(Mname,1), '.') as wname")
+            ->where('EmpID', '=', $menu->modified_by)
+            ->first();
+
+        return response()->json([
+            'granted_by' => $menu->modified_by,
+            'granted_by_name' => $granter?->wname ? str_replace('ï¿½', 'Ñ', $granter->wname) : null,
+            'granted_at' => $menu->updated_at,
+        ]);
+    }
+
+    public function getUserBranchAccess(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'empid' => 'required',
+            'program' => 'required',
+        ], [
+            'empid.required' => 'Employee ID is required',
+            'program.required' => 'Program is required',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json([
+                'errors' => $validation->errors()->first(),
+            ], 400);
+        }
+
+        $array = array();
+
+        $menu = UserAccess::select('brcodes', 'access_level')
+            ->where('emp_id', '=', $request->empid)
+            ->where('program', '=', $request->program)
+            ->where('company', '=', $request->company)
+            ->first();
+
+        if (!empty($menu)) {
+            $brcodes = explode(",", $menu->brcodes);
+
+            foreach ($brcodes as $key => $value) {
+                array_push($array, ['brcode' => $value]);
+            }
         }
 
         return response()->json($array);

@@ -25,8 +25,11 @@ class DVBodyDetail extends Model
         "credit",
         "amtpaid",
         "checknumber",
-        "details"
+        "details",
+        "atc_code",
     ];
+
+    protected $casts = ['tin' => 'string'];
 
     public $timestamps = false;
 }

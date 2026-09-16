@@ -10,6 +10,5 @@ class tSlBody extends Model
     use HasFactory;
     protected $table = 'tSlBody';
     protected $connection = 'tfinance';
-
     public $timestamps = false;
 }

@@ -11,6 +11,7 @@ class areaGPR extends Model
 
     protected $connection = 'tfinance';
     protected $table = 'fin_tbl_areagpr';
+    protected $primaryKey = 'uid';
 
     protected $fillable = [
         'brcode',

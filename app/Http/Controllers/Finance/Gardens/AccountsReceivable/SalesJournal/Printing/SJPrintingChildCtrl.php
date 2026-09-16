@@ -23,7 +23,7 @@ use PHPUnit\Framework\MockObject\Stub\ReturnReference;
 class SJPrintingChildCtrl extends Controller
 {
 
-    public function SJPrint($date_from, $date_to, $brcode, $userid)
+    public function SJPrint($date_from, $date_to, $brcode, $userid, $format)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
@@ -40,11 +40,12 @@ class SJPrintingChildCtrl extends Controller
         $arrtrivplan = array();
         $trivtypes = array();
         $arrnolots = array();
+        $account_array = array();
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
 
-        $header = (array) 
+        $header = (array)
             [
                 'title' => 'SALES JOURNAL',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -84,25 +85,42 @@ class SJPrintingChildCtrl extends Controller
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
         $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete', );
 
+        if ($final_array) {
+            foreach ($final_array['LOT']['COMPLETE'] as &$branch) {
+                foreach ($branch as &$courtLots) {
+                    usort($courtLots, function ($a, $b) {
+                        $dateCompare = strtotime($a->contract_date) <=> strtotime($b->contract_date);
+
+                        if ($dateCompare !== 0) {
+                            return $dateCompare;
+                        }
+
+                        return strcmp($a->contract_number, $b->contract_number);
+                    });
+                }
+            }
+        }
         //-- COMPLETE
         //-- Trivantages
         $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete');
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete');
         // return $arrnolots;
 
-        return $this->SJEntry($details, $branch_code, 2, $arrsj, $arrjvent, $trivtypes, $sjentry, $final_array);
+        $this->SJEntry($details, $branch_code, 2, $arrsj, $arrjvent, $trivtypes, $sjentry, $account_array);
         // return $arrjvent;
-        $this->JVEntry($details, $branch_code, 2, $arrsj, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $final_array);
+        $this->JVEntry($details, $branch_code, 2, $arrsj, $arrnolots, $arrjvent, $arrtrivplan, $arrentry, $account_array);
 
         // return $final_array;
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-
+        if ($format === 'excel') {
+            return $final_array;
+        }
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal3',
-            ['header' => $header, 'body' => $final_array]
+            ['header' => $header, 'body' => $final_array, 'account' => $account_array]
         )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_4_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
@@ -146,7 +164,7 @@ class SJPrintingChildCtrl extends Controller
         }
 
     }
-    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrjvent, &$trivtypes, &$sjentry, &$final_array)
+    public function SJEntry($details, $branch_code, $sale_type, $arrsj, $arrjvent, &$trivtypes, &$sjentry, &$account_array)
     {
         $sjentry = "";
         $juanslife = 0;
@@ -381,8 +399,8 @@ class SJPrintingChildCtrl extends Controller
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
 
-                $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
-
+                // $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $sjentry;
+                $account_array['SALES JOURNAL ENTRY'][] = $sjentry;
             }
         }
     }
@@ -390,29 +408,24 @@ class SJPrintingChildCtrl extends Controller
     {
         $areagpr = areaGPR::where('brcode', $branch_code)
             ->where('bookcode', '<>', $branch_code)
-            ->distinct()
-            ->pluck('areaid')
-            ->toArray();
-
+            ->select('areaid');
 
         $areagpr1 = areaGPR::where('brcode', $branch_code)
             ->where('bookcode', $branch_code)
             ->where('expansion', 1)
-            ->pluck('areaid')
-            ->toArray();
+            ->select('areaid');
 
-        $sjlot = SalesJournalLot::whereNotIn('areaid', $areagpr)
-            ->whereNotIn('areaid', $areagpr1)
-            ->pluck('headuid')
-            ->toArray();
-
-        $juanscount = SalesJournalHead::where('brcode', $branch_code)
+        return SalesJournalHead::where('brcode', $branch_code)
             ->where('juanslife', '>', 0)
             ->whereBetween('contdate', [$details->date1, $details->date2])
             ->where('epi', 0)
-            ->whereIn('uid', $sjlot)
+            ->whereIn('uid', function ($query) use ($areagpr, $areagpr1) {
+                $query->select('headuid')
+                    ->from('fin_tbl_sjlot')
+                    ->whereNotIn('areaid', $areagpr)
+                    ->whereNotIn('areaid', $areagpr1);
+            })
             ->count();
-        return $juanscount;
     }
     public function JuansLife($branch_code, $details)
     {
@@ -444,7 +457,7 @@ class SJPrintingChildCtrl extends Controller
     }
 
 
-    public function JVEntry($details, $branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$final_array)
+    public function JVEntry($details, $branch_code, $sale_type, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, &$arrentry, &$account_array)
     {
 
         //-- JV Entries
@@ -609,7 +622,8 @@ class SJPrintingChildCtrl extends Controller
                 $sjentry->cdebit = $cdebit;
                 $sjentry->ccredit = $ccredit;
 
-                $final_array['ACCOUNT']['']['']['CLOSING ENTRY'][] = $sjentry;
+                // $final_array['ACCOUNT']['']['']['CLOSING ENTRY'][] = $sjentry;
+                $account_array['CLOSING ENTRY'][] = $sjentry;
             }
 
         }
@@ -986,12 +1000,22 @@ class SJPrintingChildCtrl extends Controller
                 }
 
 
-                $rslot = SalesJournalHead::where('brcode', $branch_code)
-                    ->whereBetween('contdate', [$details->date1, $details->date2])
-                    ->where('epi', 0)
-                    ->whereIn('uid', $headuid)
-                    ->orderBy('contno')
-                    ->get();
+                $headuid = array_values(array_unique($headuid));
+
+                $rslot = collect();
+
+                foreach (array_chunk($headuid, 2000) as $chunk) {
+                    $rslot = $rslot->merge(
+                        SalesJournalHead::where('brcode', $branch_code)
+                            ->whereBetween('contdate', [$details->date1, $details->date2])
+                            ->where('epi', 0)
+                            ->whereIn('uid', $chunk)
+                            ->orderBy('contno')
+                            ->get()
+                    );
+                }
+
+                $rslot = $rslot->sortBy('contno')->values();
                 foreach ($rslot as $data) {
                     $unique_id = $data->uid;
                     $contract_date = substr($data->contdate, 0, 10);
@@ -1036,7 +1060,7 @@ class SJPrintingChildCtrl extends Controller
                             $appraisal += round(floatval($lot_transaction_type->appraisal), 2);
                             //change remarks
                             $base_array->contract_date = '';
-                            $base_array->contract_number = $previous_contract_number;
+                            // $base_array->contract_number = $previous_contract_number;
                             $base_array->no_of_lots = $previous_lots;
                             $base_array->lot_price = $appraisal;
                             $base_array->remarks = $transaction_type;

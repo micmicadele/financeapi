@@ -8,10 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class TFINGLTrans extends Model
 {
     use HasFactory;
-
     protected $connection = 'tfinance';
-
     protected $table = 'tfin_gltrans';
-
     public $timestamps = false;
 }

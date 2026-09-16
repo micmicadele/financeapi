@@ -39,6 +39,7 @@ class UtilitiesController extends Controller
 
             $ip = $branch->ipadd;
             $dbName = $db != "" ? $db : "IARS_" . $brcode;
+            $dbName = $dbName != "" && $brcode == "018" ? "IARS" : $dbName;
 
             // Create dynamic DB connection
             config([
@@ -52,6 +53,8 @@ class UtilitiesController extends Controller
                     'charset' => 'utf8',
                     'prefix' => '',
                     'prefix_indexes' => true,
+                    'encrypt' => true,
+                    'trust_server_certificate' => true,
                     'options' => [
                         'TrustServerCertificate' => true,
                         'Encrypt' => true,
@@ -81,7 +84,7 @@ class UtilitiesController extends Controller
 
     public function trimOrNull($str)
     {
-        return $str ? trim($str) : '';
+        return $str && !is_null($str) ? trim($str) : '';
     }
 
     public function resultChecker($result)
@@ -112,16 +115,234 @@ class UtilitiesController extends Controller
         return $str;
     }
 
-    public function convertNumberToCurrency($num)
-    {
-        $wholenum = "";
+    // public function convertNumberToCurrency($num)
+    // {
+    //     // $wholenum = null;
 
-        // -- This allows function to convert also decimal point
-        if (str_contains($num, '.')) {
-            $split = explode(".", $num);
-            $wholenum = NumberToWords::transformNumber('en', $split[0]) . ' pesos and ' . NumberToWords::transformNumber('en', $split[1]) . ' centavos';
+    //     // // -- This allows function to convert also decimal point
+    //     // if (str_contains($num, '.')) {
+    //     //     $split = explode(".", $num);
+    //     //     $centavos = $split[1] == 0 ? "." : ' and ' . NumberToWords::transformNumber('en', $split[1]) . ' centavos.';
+    //     //     $wholenum = NumberToWords::transformNumber('en', $split[0]) . ' pesos' . $centavos;
+    //     // }
+
+    //     // return str_replace(['(', ')'], '', $wholenum ?? NumberToWords::transformNumber('en', floatval($num)) . ' pesos');
+    // }
+
+
+    public function padAMT($amt)
+    {
+        $BAD = "INVALID AMOUNT:'$amt'";
+        $amt = rtrim($amt);
+
+        if (strrpos($amt, ' ') or strrpos($amt, ',')) {
+            echo "Invalid amount: '$amt'<br>";
+            exit();
         }
 
-        return $wholenum ?? NumberToWords::transformNumber('en', $num) . ' pesos';
+        $rm_len = strlen($amt);
+        if ($rm_len == 0) {
+            return '0.00';
+        }
+
+        // Check for invalid characters in $amt
+        $dot = 0;
+        for ($i = 0; $i < $rm_len; $i++) {
+            if (!(strrpos($amt, '-') == 0 or $amt[$i] == '.' or $amt[$i] >= 0 and $amt[$i] <= 9)) {
+                return $BAD;
+            }
+            if ($amt[$i] == '.') {
+                $dot++;
+            }
+        }
+
+        if ($dot > 1) {
+            return $BAD;
+        }
+
+        // Pad with zeros as necessary: .1 => 0.10 etc..
+        $copy = $amt;
+        $left = strtok($copy, '.');
+        $right = strtok('.');
+
+        // Handle inputs like ".10" and "10."
+        if (($pos = strrpos($copy, '.')) and !$pos) {
+            if (!$right) {
+                $right = $left;
+            }
+            if (!$left) {
+                $left = $right;
+            }
+        }
+
+        // d( "left + right : $left + $right<br>");
+        $lenr = strlen($right);
+        $lenl = strlen($left);
+
+        if ($lenr > 2) {
+            return $BAD;
+        }
+        if ($lenl == 0) {
+            $left = '0';
+        }
+        if ($lenr == 0) {
+            $right = '00';
+        }
+        if ($lenr == 1) {
+            $right .= '0';
+        }
+        if ($amt[0] == '.') {
+            $amt = '0' . $amt;
+        } else {
+            $amt = $left . '.' . $right;
+        }
+        $pos_dot = strrpos($amt, '.');
+
+        // if $amt = 34201.00:
+        $dotdd = substr($amt, $pos_dot); // .00 and
+        $no_commas = substr($amt, 0, $pos_dot); // 34201
+        $with_commas = '';
+        $pos = strlen($no_commas);
+        $cdigit = 0; // count digit
+
+        if ($pos > 3) {
+            while ($pos > 0) {
+                $pos--;
+                $cdigit++;
+                if ($cdigit == 3 and $pos) {
+                    $cdigit = 0;
+                    $with_commas = ',' . substr($no_commas, $pos, 3) . $with_commas;
+                }
+            }
+            $with_commas = $with_commas . $dotdd;
+            if ($cdigit) {
+                $with_commas = substr($amt, 0, $cdigit) . $with_commas;
+            }
+        } else {
+            $with_commas = $no_commas . $dotdd;
+        }
+        return $with_commas;
+    }
+
+    // Accepts 3-character length string amount and convert it
+    public function words($amount, $order = '', $and = '')
+    {
+        $word = '';
+        $N1 = (array) ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
+        $N2 = (array) ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
+        $Nt = (array) [
+            'TEN',
+            'ELEVEN',
+            'TWELVE',
+            'THIRTEEN',
+            'FOURTEEN',
+            'FIFTEEN',
+            'SIXTEEN',
+            'SEVENTEEN',
+            'EIGHTEEN',
+            'NINETEEN',
+        ];
+
+        if (strlen($amount) != 3) {
+            $amount = str_pad($amount, 3, '0', STR_PAD_LEFT);
+        }
+        $a = $amount[0];
+        $b = $amount[1];
+        $c = $amount[2];
+
+        if ($a != 0) {
+            $word .= $N1[$a] . ' HUNDRED';
+        }
+
+        if ($and and ($b or $c)) {
+            $word .= $word ? ' ' : '';
+            $word .= 'AND';
+        }
+
+        if ($b > 1) {
+            $word .= ($word ? ' ' : '') . $N2[$b];
+            $word .= ($word ? ' ' : '') . $N1[$c];
+        } elseif ($b == 1) {
+            $word .= ($word ? ' ' : '') . $Nt[$c];
+        } elseif ($b == 0) {
+            if ($c != 0) {
+                $word .= ($word ? ' ' : '') . $N1[$c];
+            }
+        }
+        return $word . ($word ? $order : '');
+    }
+
+    public function convertNumberToCurrency($amount)
+    {
+        $part = '';
+        $POWER = ['', 'THOUSAND', 'MILLION', 'BILLION'];
+
+        $amount = str_replace(',', '', $amount);
+        $withcomma = number_format((float) $amount, 2, '.', ',');
+
+        $len = strlen($withcomma);
+        if ($len > 18) {
+            return $withcomma;
+        }
+
+        $c = 0;
+        for ($i = 0; $i < $len; $i++) {
+            if ($withcomma[$i] == ',' || $withcomma[$i] == '.') {
+                $c++;
+            }
+        }
+
+        $comma = strtok($withcomma, '.');
+        $cent = strtok('.');
+        $cent = $cent !== false ? $cent : '00';
+        $triples = strtok($comma, ',');
+
+        while ($triples !== false) {
+            $c--;
+
+            if ($c == 0 && $cent == '00' && $len > 5) {
+                $part .= $this->words($triples, ' ' . $POWER[$c], 'AND');
+            } else {
+                $part .= $this->words($triples, ' ' . $POWER[$c] . ' ');
+            }
+            $triples = strtok(',');
+        }
+
+        $part = rtrim($part);
+        $part = ucwords(strtolower($part));
+
+
+        if ((int) $cent > 0) {
+            return $part . ($part ? ' Pesos and ' : '') . str_pad($cent, 2, '0', STR_PAD_LEFT) . '/100';
+        } else {
+            return $part ? $part . ' Pesos Only' : '';
+        }
+    }
+
+    public function arrayFixer($codes)
+    {
+        if ($codes instanceof \Illuminate\Support\Collection) {
+            $codes = $codes->toArray();
+        }
+
+        // Now it's ALWAYS an array from here on
+        $items = [];
+        $withholding = [];
+        $vouchersPayable = [];
+
+        foreach ($codes as $row) {
+            $type = strtoupper(trim($row['acctname']));
+            $normalized = preg_replace('/\s+/', ' ', $type);
+
+            if (str_contains($normalized, 'VOUCHERS PAYABLE')) {
+                $vouchersPayable[] = $row;
+            } elseif (str_contains($normalized, 'WITHHOLDING TAX PAYABLE')) {
+                $withholding[] = $row;
+            } else {
+                $items[] = $row;
+            }
+        }
+
+        return array_merge($items, $withholding, $vouchersPayable);
     }
 }

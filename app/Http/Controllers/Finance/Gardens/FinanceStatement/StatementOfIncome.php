@@ -7,8 +7,8 @@ use App\Http\Controllers\Treasury\Libraries\BranchController;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\tFin_Budget;
 use App\Models\Finance\tFin_Cummulative_Sharing;
-use App\Models\Finance\tFin_Gl;
-use App\Models\Finance\tFin_GlTrans;
+use App\Models\FS\tfin_gl;
+use App\Models\FS\tfin_gltrans;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Libraries\Finance\LBCoa;
@@ -21,6 +21,26 @@ use Illuminate\Support\Facades\DB;
 
 class StatementOfIncome extends Controller
 {
+
+    private array $excludedAcctCodes = [
+        '700 460',
+        '700 540',
+    ];
+
+    private array $excludedDisarrayDAccounts = [
+        '700 540',
+    ];
+
+    private function getPrintFooter(string $printName, string $endCutoff, string $coveredPeriod = null): array
+    {
+        return [
+            'print_name' => $printName,
+            'draft' => 'Run Date: ' . now()->format('j-F Y h:i a'),
+            'covered_period' => $coveredPeriod
+                ?? 'For the period ended ' . Carbon::parse($endCutoff)->format('F d,Y'),
+        ];
+    }
+
     public function getCode($subcode)
     {
         if ($subcode >= 400 && $subcode < 500) {
@@ -82,55 +102,67 @@ class StatementOfIncome extends Controller
 
     public function getSpecificDisarrayQuery($acctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3)
     {
-        $budget = tFin_Budget::selectRaw("sum(amount) as amount")->where("acctcode", $acctcode)->where("brcode", $brcode)->whereDate("cutoffdate", $cutoffdate)->first();
-        $budget2 = tFin_Budget::selectRaw("sum(amount) as amount")->where("acctcode", $acctcode)->where("brcode", $brcode)->whereDate("cutoffdate", "<=", $cutoffdate)->whereDate("cutoffdate", ">=", $currentYear)->first();
+        $budgetQuery = tFin_Budget::selectRaw("SUM(amount) as amount")->where("acctcode", $acctcode)->where("brcode", $brcode);
+        $budget = (clone $budgetQuery)->whereDate("cutoffdate", $cutoffdate)->first();
+        $budget2 = (clone $budgetQuery)->whereDate("cutoffdate", "<=", $cutoffdate)->whereDate("cutoffdate", ">=", $currentYear)->first();
 
-        $bg_amount = $budget ? floatval($budget->amount) : "0.00";
-        $bg_amount2 = $budget2 ? floatval($budget2->amount) : "0.00";
+        $bg_amount = $budget ? floatval($budget->amount) : 0.00;
+        $bg_amount2 = $budget2 ? floatval($budget2->amount) : 0.00;
 
-        $gl1 = tFin_GlTrans::selectRaw("sum(debit-credit) as total")->where("brcode", $brcode)->where("acctcode", $acctcode)->whereDate("cutoffdate", $cutoffdate)->first();
-        $gl2 = tFin_GlTrans::selectRaw("sum(debit-credit) as total")->where("brcode", $brcode)->where("acctcode", $acctcode)->WhereDate("cutoffdate", ">=", $currentYear)->whereDate("cutoffdate", "<=", $cutoffdate)->first();
-        $gl3 = tFin_GlTrans::selectRaw("sum(debit-credit) as total")->where("brcode", $brcode)->where("acctcode", $acctcode)->whereDate("cutoffdate", "=", $previousactual2)->first();
+        $glQuery = tfin_gltrans::selectRaw("SUM(debit-credit) as total")->where("brcode", $brcode)->where("acctcode", $acctcode);
+        $gl1 = (clone $glQuery)->whereDate("cutoffdate", $cutoffdate)->first();
+        $gl2 = (clone $glQuery)->whereDate("cutoffdate", ">=", $currentYear)->whereDate("cutoffdate", "<=", $cutoffdate)->first();
+        $gl3 = (clone $glQuery)->whereDate("cutoffdate", $previousactual2)->first();
 
-        $gl_amount = $gl1 ? floatval($gl1->total) : "0.00";
-        $gl_amount2 = $gl2 ? floatval($gl2->total) : "0.00";
-        $gl_amount3 = $gl3 ? floatval($gl3->total) : "0.00";
+        $gl_amount = $gl1 ? floatval($gl1->total) : 0.00;
+        $gl_amount2 = $gl2 ? floatval($gl2->total) : 0.00;
+        $gl_amount3 = $gl3 ? floatval($gl3->total) : 0.00;
 
-        $variance = floatval($bg_amount - $gl_amount);
-        $percentage = $variance == 0 || $bg_amount == 0  ? 0 : floatval($variance / $bg_amount) * 100;
+        $variance = $bg_amount - $gl_amount;
+        $percentage = ($variance == 0 || $bg_amount == 0)
+            ? 0
+            : ($variance / $bg_amount) * 100;
 
-        $variance2 = floatval($bg_amount2 - $gl_amount2);
-        $percentage2 = $variance2 == 0 || $bg_amount2 == 0 ? 0 : floatval($variance2 / $bg_amount2) * 100;
+        $variance2 = $bg_amount2 - $gl_amount2;
+        $percentage2 = ($variance2 == 0 || $bg_amount2 == 0)
+            ? 0
+            : ($variance2 / $bg_amount2) * 100;
 
         if ($currentMonth == "JANUARY") {
             $gl_amount4 = $gl_amount3;
         } else {
-            $gl4 = tFin_GlTrans::selectRaw("sum(debit-credit) as total")->where("brcode", $brcode)->where("acctcode", $acctcode)->whereDate("cutoffdate", "<=", $previousactual2)->whereDate("cutoffdate", ">=", $previousactual3)->first();
-            $gl_amount4 = $gl4 ? floatval($gl4->total) : "0.00";
+            $gl4 = (clone $glQuery)->whereDate("cutoffdate", "<=", $previousactual2)->whereDate("cutoffdate", ">=", $previousactual3)->first();
+            $gl_amount4 = $gl4 ? floatval($gl4->total) : 0.00;
         }
 
         return [
-            "bg_amount" => round($bg_amount, 2),
-            "bg_amount2" => round($bg_amount2, 2),
-            "gl_amount" => round($gl_amount, 2),
-            "variance" => round($variance, 2),
-            "percentage" => round($percentage, 2),
-            "gl_amount2" => round($gl_amount2, 2),
-            "gl_amount3" => round($gl_amount3, 2),
-            "gl_amount4" => round($gl_amount4, 2),
-            "variance2" => round($variance2, 2),
-            "percentage2" => round($percentage2, 2),
+            "bg_amount"     => round($bg_amount,    2),
+            "bg_amount2"    => round($bg_amount2,   2),
+            "gl_amount"     => round($gl_amount,    2),
+            "variance"      => round($variance,     2),
+            "percentage"    => round($percentage,   2),
+            "gl_amount2"    => round($gl_amount2,   2),
+            "gl_amount3"    => round($gl_amount3,   2),
+            "gl_amount4"    => round($gl_amount4,   2),
+            "variance2"     => round($variance2,    2),
+            "percentage2"   => round($percentage2,  2),
         ];
     }
 
-    public function getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $substr, $select, $gl_select)
+    public function getDisarrayQuery($xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, $substr, $select, $gl_select): array
     {
-        $budget = tFin_Budget::selectRaw("sum(amount) as amount")->whereNot("acctcode", "700 460")->where("brcode", $brcode)->where(DB::raw("SUBSTRING(acctcode, 1, " . $substr . ")"), $xacctcode)->whereDate("cutoffdate", $cutoffdate)->first();
-        $budget2 = tFin_Budget::selectRaw("sum(amount) as amount")->whereNot("acctcode", "700 460")->where("brcode", $brcode)->where(DB::raw("SUBSTRING(acctcode, 1, " . $substr . ")"), $xacctcode)->whereDate("cutoffdate", "<=", $cutoffdate)->whereDate("cutoffdate", ">=", $currentYear)->first();
+        $budgetQuery = tFin_Budget::selectRaw("SUM(amount) as amount")
+            ->whereNotIn('acctcode', $this->excludedAcctCodes)
+            ->where('brcode', $brcode)
+            ->where(DB::raw("SUBSTRING(acctcode, 1, {$substr})"), $xacctcode);
 
-        $gl1 = tFin_GlTrans::selectRaw($gl_select)->where("brcode", $brcode)->whereNot("acctcode", "700 460")->where(DB::raw("SUBSTRING(acctcode, 1, " . $substr . ")"), $xacctcode)->whereDate("cutoffdate", $cutoffdate)->first();
-        $gl2 = tFin_GlTrans::selectRaw($gl_select)->where("brcode", $brcode)->whereNot("acctcode", "700 460")->where(DB::raw("SUBSTRING(acctcode, 1, " . $substr . ")"), $xacctcode)->WhereDate("cutoffdate", ">=", $currentYear)->whereDate("cutoffdate", "<=", $cutoffdate)->first();
-        $gl3 = tFin_GlTrans::selectRaw($gl_select)->where("brcode", $brcode)->whereNot("acctcode", "700 460")->where(DB::raw("SUBSTRING(acctcode, 1, " . $substr . ")"), $xacctcode)->whereDate("cutoffdate", "=", $previousactual2)->first();
+        $budget = (clone $budgetQuery)->whereDate('cutoffdate', $cutoffdate)->first();
+        $budget2 = (clone $budgetQuery)->whereDate('cutoffdate', '<=', $cutoffdate)->whereDate('cutoffdate', '>=', $currentYear)->first();
+        $glQuery = tfin_gltrans::selectRaw($gl_select)->whereNotIn('acctcode', $this->excludedAcctCodes)->where('brcode', $brcode)->where(DB::raw("SUBSTRING(acctcode, 1, {$substr})"), $xacctcode);
+        $gl1 = (clone $glQuery)->whereDate('cutoffdate', $cutoffdate)->first();
+        $gl2 = (clone $glQuery)->whereDate('cutoffdate', '>=', $currentYear)->whereDate('cutoffdate', '<=', $cutoffdate)->first();
+        $gl3 = (clone $glQuery)->whereDate('cutoffdate', $previousactual2)
+            ->first();
 
         $bg_amount = $budget ? floatval($budget->amount) : "0.00";
         $bg_amount2 = $budget2 ? floatval($budget2->amount) : "0.00";
@@ -144,26 +176,38 @@ class StatementOfIncome extends Controller
         if ($currentMonth == "JANUARY") {
             $gl_amount4 = $gl_amount3;
         } else {
-            $gl4 = tFin_GlTrans::selectRaw($gl_select)->where("brcode", $brcode)->whereNot("acctcode", "700 460")->where(DB::raw("SUBSTRING(acctcode, 1, " . $substr . ")"), $xacctcode)->whereDate("cutoffdate", "<=", $previousactual2)->whereDate("cutoffdate", ">=", $previousactual3)->first();
-            $gl_amount4 = $gl4 ? floatval($gl4->total) : "0.00";
+            $gl4 = (clone $glQuery)
+                ->whereDate('cutoffdate', '<=', $previousactual2)
+                ->whereDate('cutoffdate', '>=', $previousactual3)
+                ->first();
+
+            $gl_amount4 = $gl4 ? floatval($gl4->total) : 0.00;
         }
 
         return [
-            "bg_amount" => round($bg_amount, 2),
-            "bg_amount2" => round($bg_amount2, 2),
-            "gl_amount" => round($gl_amount, 2),
-            "variance" => round($variance, 2),
-            "percentage" => round($percentage, 2),
-            "gl_amount2" => round($gl_amount2, 2),
-            "gl_amount3" => round($gl_amount3, 2),
-            "gl_amount4" => round($gl_amount4, 2),
-            "variance2" => round($variance2, 2),
-            "percentage2" => round($percentage2, 2),
+            "bg_amount"     => round($bg_amount,    2),
+            "bg_amount2"    => round($bg_amount2,   2),
+            "gl_amount"     => round($gl_amount,    2),
+            "variance"      => round($variance,     2),
+            "percentage"    => round($percentage,   2),
+            "gl_amount2"    => round($gl_amount2,   2),
+            "gl_amount3"    => round($gl_amount3,   2),
+            "gl_amount4"    => round($gl_amount4,   2),
+            "variance2"     => round($variance2,    2),
+            "percentage2"   => round($percentage2,  2),
         ];
     }
 
-    public function getDisarraySchedA($arr, $brcode, $cutoffdate, $currentYear, $previousactual2, $previousyear, $previousactual, $previousactual4)
-    {
+    public function getDisarraySchedA(
+        array $arr,
+        string $brcode,
+        string $cutoffdate,
+        string $currentYear,
+        string $previousactual2,
+        string $previousyear,
+        string $previousactual,
+        string $previousactual4
+    ): array {
         // return [$previousactual2, $previousyear, $previousactual, $previousactual4];
         $xcurrentyear = substr($currentYear, 0, 4);
         $xcurrentmonth = substr($currentYear, 5, 2);
@@ -188,52 +232,86 @@ class StatementOfIncome extends Controller
         }
 
         $list = [];
+
         foreach ($arr as $row) {
-            $budget = tFin_Budget::selectRaw("sum(amount) as amount")->where('acctcode', $row["acctcode"])->where("brcode", $brcode)->whereDate("cutoffdate", $cutoffdate)->first();
-            $budget2 = tFin_Budget::selectRaw("sum(amount) as amount")->where('acctcode', $row["acctcode"])->where("brcode", $brcode)->whereDate("cutoffdate", "<=", $cutoffdate)->whereDate("cutoffdate", ">=", $currentYear)->first();
-            $gl1 = tFin_GlTrans::selectRaw("sum(credit-debit) as total")->where('acctcode', $row["acctcode"])->where("brcode", $brcode)->whereDate("cutoffdate", $cutoffdate)->first();
-            $gl2 = tFin_GlTrans::selectRaw("sum(credit-debit) as total")->where('acctcode', $row["acctcode"])->where("brcode", $brcode)->WhereDate("cutoffdate", ">=", $currentYear)->whereDate("cutoffdate", "<=", $cutoffdate)->first();
-            $gl3 = tFin_GlTrans::selectRaw("sum(credit-debit) as total")->where('acctcode', $row["acctcode"])->where("brcode", $brcode)->whereDate("cutoffdate", "=", $previousactual2)->first();
+            $budgetQuery = tFin_Budget::selectRaw("SUM(amount) as amount")->where("acctcode", $row["acctcode"])->where("brcode", $brcode);
+            $budget = (clone $budgetQuery)->whereDate("cutoffdate", $cutoffdate)->first();
+            $budget2 = (clone $budgetQuery)->whereDate("cutoffdate", "<=", $cutoffdate)->whereDate("cutoffdate", ">=", $currentYear)->first();
 
-            $bg_amount = $budget ? floatval($budget->amount) : "0.00";
-            $bg_amount2 = $budget2 ? floatval($budget2->amount) : "0.00";
-            $gl_amount = $gl1 ? floatval($gl1->total) : "0.00";
-            $gl_amount2 = $gl2 ? floatval($gl2->total) : "0.00";
-            $gl_amount3 = $gl3 ? floatval($gl3->total) : "0.00";
+            $glQuery = tfin_gltrans::selectRaw("SUM(credit-debit) as total")->where("acctcode", $row["acctcode"])->where("brcode", $brcode);
+            $gl1 = (clone $glQuery)->whereDate("cutoffdate", $cutoffdate)->first();
+            $gl2 = (clone $glQuery)->whereDate("cutoffdate", ">=", $currentYear)->whereDate("cutoffdate", "<=", $cutoffdate)->first();
+            $gl3 = (clone $glQuery)->whereDate("cutoffdate", $previousactual2)->first();
 
-            $gl_amountquery = tJvDvHead::selectRaw('sum(debit-credit) as total')->leftJoin('tJvDvBodyDetail', function ($left_join) {
-                $left_join->on('tJvDvBodyDetail.brcode', '=', 'tJvDvHead.brcode')
-                    ->on('tJvDvBodyDetail.jvnumber', '=', 'tJvDvHead.jvnumber');
-            })->where('tJvDvHead.brcode', $brcode)
-                ->where("acctcode", $row["acctcode"])
-                ->whereBetween(Db::raw('cast(bookdate as date)'), [$previousactual2, $previousactual]);
+            $bg_amount = $budget ? floatval($budget->amount) : 0.00;
+            $bg_amount2 = $budget2 ? floatval($budget2->amount) : 0.00;
+            $gl_amount = $gl1 ? floatval($gl1->total) : 0.00;
+            $gl_amount2 = $gl2 ? floatval($gl2->total) : 0.00;
+            $gl_amount3 = $gl3 ? floatval($gl3->total) : 0.00;
+
+            $gl_amountquery = tJvDvHead::selectRaw('SUM(debit-credit) as total')
+                ->leftJoin('tJvDvBodyDetail', function ($left_join) {
+                    $left_join->on('tJvDvBodyDetail.brcode', '=', 'tJvDvHead.brcode')
+                        ->on('tJvDvBodyDetail.jvnumber', '=', 'tJvDvHead.jvnumber');
+                })
+                ->where('tJvDvHead.brcode', $brcode)
+                ->where('acctcode', $row["acctcode"])
+                ->whereBetween(DB::raw('CAST(bookdate AS DATE)'), [$previousactual2, $previousactual]);
 
             if ((float) $gl_amountquery->first()->total == 0) {
-                $gl_amountquery = $gl_amountquery->whereIn('tJvDvBodyDetail.jvnumber', [$exclude_previous])
+                $gl_amountquery = $gl_amountquery
+                    ->whereIn('tJvDvBodyDetail.jvnumber', [$exclude_previous])
                     ->first();
             }
 
             if (!empty($gl_amountquery) == null) {
-                $gl_amountdec1 = floatval($gl_amountquery->total) == 0 ? '0.00'
+                $gl_amountdec1 = floatval($gl_amountquery->total) == 0
+                    ? 0.00
                     : floatval($gl_amountquery->total);
             } else {
-                $gl_amountdec1 = '0.00';
+                $gl_amountdec1 = 0.00;
             }
 
-            $gl_amount3 -= floatval($gl_amountdec1);
+            $gl_amount3 -= $gl_amountdec1;
 
-            ['variance' => $variance, 'variance2' => $variance2, "percentage" => $percentage, "percentage2" => $percentage2] =
-                $this->computeVariance($bg_amount, $bg_amount2, $gl_amount, $gl_amount2, 1);
+            [
+                'variance' => $variance,
+                'variance2' => $variance2,
+                'percentage' => $percentage,
+                'percentage2' => $percentage2
+            ] = $this->computeVariance($bg_amount, $bg_amount2, $gl_amount, $gl_amount2, 1);
 
-            $gl4 = tFin_GlTrans::selectRaw("sum(credit-debit) as total")->where("brcode", $brcode)->where("acctcode", $row["acctcode"])->whereDate("cutoffdate", "<=", $previousactual2)->whereDate("cutoffdate", ">=", $previousactual4)->first();
+            $gl4 = (clone $glQuery)
+                ->whereDate("cutoffdate", "<=", $previousactual2)
+                ->whereDate("cutoffdate", ">=", $previousactual4)
+                ->first();
 
-            $gl_amount4 = $gl4 ? floatval($gl4->total) : "0.00";
+            $gl_amount4 = $gl4 ? floatval($gl4->total) : 0.00;
 
-            if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
-                $list[] = array("acctcode" => $row["acctcode"], "acctname" => $row["acctname"], "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4);
+            if (
+                $bg_amount != 0.00 ||
+                $bg_amount2 != 0.00 ||
+                $gl_amount != 0.00 ||
+                $gl_amount2 != 0.00 ||
+                $gl_amount3 != 0.00 ||
+                $gl_amount4 != 0.00
+            ) {
+                $list[] = [
+                    "acctcode" => $row["acctcode"],
+                    "acctname" => $row["acctname"],
+                    "bg_amount" => $bg_amount,
+                    "gl_amount" => $gl_amount,
+                    "variance" => $variance,
+                    "percentage" => $percentage,
+                    "bg_amount2" => $bg_amount2,
+                    "gl_amount2" => $gl_amount2,
+                    "variance2" => $variance2,
+                    "percentage2" => $percentage2,
+                    "gl_amount3" => $gl_amount3,
+                    "gl_amount4" => $gl_amount4,
+                ];
             }
         }
-
         return $list;
     }
 
@@ -374,6 +452,15 @@ class StatementOfIncome extends Controller
             $acctcode = $row["acctcode"];
             $xacctcode = substr($acctcode, 0, $select);
             $acctname = $row["acctname"];
+
+            $acctcode = $row["acctcode"];
+
+            if (in_array($acctcode, $this->excludedDisarrayDAccounts)) {
+                continue;
+            }
+
+            $xacctcode = substr($acctcode, 0, $select);
+
             $sched = $this->getSchedTitle($acctcode);
             if ($tempcode != $xacctcode) {
                 [
@@ -405,12 +492,11 @@ class StatementOfIncome extends Controller
     {
         $gl_select = "sum(debit-credit) as total";
 
-        $tempcode = '';
         $tempsched = '';
         $list = [];
+
         foreach ($arr[$code] as $row) {
             $acctcode = $row["acctcode"];
-            $xacctcode = substr($acctcode, 0, 3);
             $acctname = $row["acctname"];
             $sched = $this->getSchedTitle($acctcode);
 
@@ -424,33 +510,68 @@ class StatementOfIncome extends Controller
             $percentage2 = 0;
 
             if ($acctcode == "700 460") {
-                $budget = tFin_Budget::selectRaw("sum(amount) as amount")->where("acctcode", "700 460")->where("brcode", $brcode)->whereDate("cutoffdate", $cutoffdate)->first();
-                $budget2 = tFin_Budget::selectRaw("sum(amount) as amount")->where("acctcode", "700 460")->where("brcode", $brcode)->whereDate("cutoffdate", "<=", $cutoffdate)->whereDate("cutoffdate", ">=", $currentYear)->first();
 
-                $bg_amount = $budget ? floatval($budget->amount) : "0.00";
-                $bg_amount2 = $budget2 ? floatval($budget2->amount) : "0.00";
+                $budgetQuery = tFin_Budget::selectRaw("SUM(amount) as amount")->where("acctcode", "700 460")->where("brcode", $brcode);
+                $budget = (clone $budgetQuery)->whereDate("cutoffdate", $cutoffdate)->first();
+                $budget2 = (clone $budgetQuery)->whereDate("cutoffdate", "<=", $cutoffdate)->whereDate("cutoffdate", ">=", $currentYear)->first();
 
-                $gl1 = tFin_GlTrans::selectRaw($gl_select)->where("brcode", $brcode)->where("acctcode", "700 460")->whereDate("cutoffdate", $cutoffdate)->first();
-                $gl2 = tFin_GlTrans::selectRaw($gl_select)->where("brcode", $brcode)->where("acctcode", "700 460")->WhereDate("cutoffdate", ">=", $currentYear)->whereDate("cutoffdate", "<=", $previouscutoffdate)->first();
-                $gl3 = tFin_GlTrans::selectRaw($gl_select)->where("brcode", $brcode)->where("acctcode", "700 460")->whereDate("cutoffdate", "=", $previousactual2)->first();
+                $bg_amount = $budget ? floatval($budget->amount) : 0.00;
+                $bg_amount2 = $budget2 ? floatval($budget2->amount) : 0.00;
 
-                $gl_amount = $gl1 ? floatval($gl1->total) : "0.00";
-                $gl_amount2 = $gl2 ? floatval($gl2->total) : "0.00";
-                $gl_amount3 = $gl3 ? floatval($gl3->total) : "0.00";
+                $glQuery = tfin_gltrans::selectRaw($gl_select)->where("brcode", $brcode)->where("acctcode", "700 460");
+                $gl1 = (clone $glQuery)->whereDate("cutoffdate", $cutoffdate)->first();
+                $gl2 = (clone $glQuery)->whereDate("cutoffdate", ">=", $currentYear)->whereDate("cutoffdate", "<=", $previouscutoffdate)->first();
+                $gl3 = (clone $glQuery)->whereDate("cutoffdate", $previousactual2)->first();
+
+                $gl_amount = $gl1 ? floatval($gl1->total) : 0.00;
+                $gl_amount2 = $gl2 ? floatval($gl2->total) : 0.00;
+                $gl_amount3 = $gl3 ? floatval($gl3->total) : 0.00;
 
                 $gl_amount2 += $gl_amount;
 
-                ['variance' => $variance, 'variance2' => $variance2, "percentage" => $percentage, "percentage2" => $percentage2] =
-                    $this->computeVariance($bg_amount, $bg_amount2, $gl_amount, $gl_amount2, 0);
+                [
+                    'variance' => $variance,
+                    'variance2' => $variance2,
+                    'percentage' => $percentage,
+                    'percentage2' => $percentage2
+                ] = $this->computeVariance(
+                    $bg_amount,
+                    $bg_amount2,
+                    $gl_amount,
+                    $gl_amount2,
+                    0
+                );
 
-                $gl4 = tFin_GlTrans::selectRaw($gl_select)->where("acctcode", "700 460")->where("brcode", $brcode)->where(DB::raw("SUBSTRING(acctcode, 1, 3)"), $xacctcode)->whereDate("cutoffdate", "<=", $previousactual2)->whereDate("cutoffdate", ">=", $previousactual3)->first();
-                $gl_amount4 = $gl4 ? floatval($gl4->total) : "0.00";
+                $gl4 = (clone $glQuery)->whereDate("cutoffdate", "<=", $previousactual2)->whereDate("cutoffdate", ">=", $previousactual3)->first();
+                $gl_amount4 = $gl4 ? floatval($gl4->total) : 0.00;
 
-                if ($bg_amount != 0.00 || $bg_amount2 != 0.00 || $gl_amount != 0.0 || $gl_amount2 != 0.0 || $gl_amount3 != 0.00 || $gl_amount4 != 0.00) {
-                    $list[] = array("acctcode" => $acctcode, "acctname" => $acctname, "bg_amount" => $bg_amount, "gl_amount" => $gl_amount, "variance" => $variance, "percentage" => $percentage, "bg_amount2" => $bg_amount2, "gl_amount2" => $gl_amount2, "variance2" => $variance2, "percentage2" => $percentage2, "gl_amount3" => $gl_amount3, "gl_amount4" => $gl_amount4, "sched" => $tempsched != $sched ? $sched : '');
+                if (
+                    $bg_amount != 0.00 ||
+                    $bg_amount2 != 0.00 ||
+                    $gl_amount != 0.00 ||
+                    $gl_amount2 != 0.00 ||
+                    $gl_amount3 != 0.00 ||
+                    $gl_amount4 != 0.00
+                ) {
+                    $list[] = [
+                        "acctcode" => $acctcode,
+                        "acctname" => $acctname,
+                        "bg_amount" => $bg_amount,
+                        "gl_amount" => $gl_amount,
+                        "variance" => $variance,
+                        "percentage" => $percentage,
+                        "bg_amount2" => $bg_amount2,
+                        "gl_amount2" => $gl_amount2,
+                        "variance2" => $variance2,
+                        "percentage2" => $percentage2,
+                        "gl_amount3" => $gl_amount3,
+                        "gl_amount4" => $gl_amount4,
+                        "sched" => $tempsched != $sched ? $sched : '',
+                    ];
 
                     $tempsched = $sched;
                 }
+
                 break;
             }
         }
@@ -485,10 +606,53 @@ class StatementOfIncome extends Controller
         return $list;
     }
 
+    public function getDisarrayManagementFee($brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3)
+    {
+        $acctcode = '700 540';
+        $list = [];
+
+        $coa = LBCoa::selectRaw("acctcode, RTRIM(acctname) as acctname")->where('acctcode', $acctcode)->first();
+
+        if (!$coa) {
+            return $list;
+        }
+
+        [
+            "bg_amount" => $bg_amount,
+            "bg_amount2" => $bg_amount2,
+            "gl_amount" => $gl_amount,
+            "variance" => $variance,
+            "percentage" => $percentage,
+            "gl_amount2" => $gl_amount2,
+            "gl_amount3" => $gl_amount3,
+            "gl_amount4" => $gl_amount4,
+            "variance2" => $variance2,
+            "percentage2" => $percentage2,
+        ] = $this->getSpecificDisarrayQuery($acctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+
+        $list[] = array(
+            "acctcode" => $acctcode,
+            "acctname" => trim($coa->acctname),
+            "bg_amount" => $bg_amount,
+            "gl_amount" => $gl_amount,
+            "variance" => $variance,
+            "percentage" => $percentage,
+            "bg_amount2" => $bg_amount2,
+            "gl_amount2" => $gl_amount2,
+            "variance2" => $variance2,
+            "percentage2" => $percentage2,
+            "gl_amount3" => $gl_amount3,
+            "gl_amount4" => $gl_amount4,
+        );
+
+        return $list;
+    }
+
     public function getCutoffDates($cutoff)
     {
         $nextcutoff = Carbon::parse($cutoff)->addMonth()->format('Y-m-d');
-        $endcutoff = Carbon::parse($cutoff)->addMonth()->subDay()->format('Y-m-d');
+        // $endcutoff = Carbon::parse($cutoff)->addMonth()->subDay()->format('Y-m-d');
+        $endcutoff = $cutoff;
         $previouscutoffdate = Carbon::parse($cutoff)->subMonth()->format('Y-m-01');
         $cutoffdate = Carbon::parse($cutoff)->format('Y-m-01');
         $currentMonth = Carbon::parse($cutoff)->format('F');
@@ -505,6 +669,7 @@ class StatementOfIncome extends Controller
     public function printStatementOfIncomeSchedule($brcode, $cutoff, $acctcode)
     {
         $array = $disarray = $coaarray = [];
+        $managementFee = [];
         $xacctcode = intval(substr($acctcode, 0, 4));
         $title = "";
         $schedule = "";
@@ -545,7 +710,7 @@ class StatementOfIncome extends Controller
             $schedule = "Schedule F";
         } else if ($xacctcode == 1000) {
             $condition = "left(acctcode,4)='1000'";
-            $title = "CONFIDENTIAL EXPENSES";
+            $title = "EXECUTIVE EXPENSES";
             $schedule = "Schedule G";
         } else if ($xacctcode == 1100) {
             $condition = "left(acctcode,4)='1100'";
@@ -621,13 +786,24 @@ class StatementOfIncome extends Controller
             $array = $this->getDisarraySchedA($disarray[400], $brcode, $cutoffdate, $currentYear, $previousactual2, $previousyear, $previousactual, $previousactual3);
         } else if ($xacctcode >= 500 && $xacctcode <= 1100 && $acctcode != '700 460') {
             $array = $this->getDisarrayD($disarray, $xacctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 7);
+
+            if ($xacctcode == 700) {
+                $managementFee = $this->getDisarrayManagementFee($brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+            }
         } else if ($acctcode == '700 460') {
             $array = $this->getDisarrayI($disarray, 700, $acctcode, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
-            $loadview = "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedI";
+            $loadview =  "Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.IncomeScheduled.SchedI";
         }
-        $footer = ['print_name' => $schedule, 'draft' => 'Run Date: ' . date('j-F Y h:i a'), 'covered_period' => 'For the period ended ' . Carbon::parse($endcutoff)->format("F d,Y")];
+        $footer = $this->getPrintFooter($schedule, $endcutoff);
 
-        return Pdf::loadView($loadview, ["header" => $header, "array" => $array, "footer" => $footer])->setPaper('legal', 'landscape')->stream("income-statement-scheduled.pdf");
+        $pdf = Pdf::loadView($loadview, [
+            "header" => $header,
+            "array" => $array,
+            "managementFee" => $managementFee,
+            "footer" => $footer,
+        ]);
+
+        return $pdf->setPaper('legal', 'landscape')->stream('schedule.pdf');
     }
 
     public function printStatementOfIncomeIntermentA($brcode, $cutoff, $acctcode)
@@ -750,11 +926,13 @@ class StatementOfIncome extends Controller
             $tempcode = $xacctcode;
         }
 
-        $header = (object) ["branch_location" => $branch->BusName, "busname" => $branch->BusName, "cases" => $cases, "cases1" => $cases1, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff, "title" => "STATEMENT OF INCOME SCHEDULE - INTERMENT INCOME"];
+        $header = (object) ["brloc" => $branch->BusName, "busname" => $branch->BusName, "cases" => $cases, "cases1" => $cases1, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff, "title" => "STATEMENT OF INCOME SCHEDULE - INTERMENT INCOME"];
 
-        $footer["draft"] = "Run Date: ";
-        $footer["print_name"] = "Statment of Income Schedule A - Interment Income";
-        $footer["covered_period"] = "";
+        $footer = $this->getPrintFooter(
+            "Statement of Income Schedule A - Interment Income",
+            $endcutoff,
+            ""
+        );
 
         return Pdf::loadView("Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income-scheda", ["header" => $header, "schedA" => $schedA, "schedB" => $schedB, "footer" => $footer])->setPaper('letter', 'portrait')->stream("interment_income_scheduled-A.pdf");
     }
@@ -803,7 +981,9 @@ class StatementOfIncome extends Controller
             $arrayD = $this->getDisarrayD($disarray, 1000, $brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3, 5);
             $disarrayD = [...$disarrayD, ...$arrayD];
 
-            return response()->json(["message" => "Data found", "list" => ["disarrayA" => $disarrayA, "disarrayB" => $disarrayB, "disarrayC" => $disarrayC, "disarrayD" => $disarrayD, "disarrayE" => $disarrayE], "status" => 201]);
+            $disarrayManagementFee = $this->getDisarrayManagementFee($brcode, $cutoffdate, $currentYear, $currentMonth, $previousactual2, $previousactual3);
+
+            return response()->json(["message" => "Data found", "list" => ["disarrayA" => $disarrayA, "disarrayB" => $disarrayB, "disarrayC" => $disarrayC, "disarrayD" => $disarrayD, "disarrayE" => $disarrayE, "disarrayManagementFee" => $disarrayManagementFee], "status" => 201]);
         } else {
             return response()->json(["message" => "No posted GL!", "list" => [], "status" => 400]);
         }
@@ -813,7 +993,7 @@ class StatementOfIncome extends Controller
     {
         set_time_limit(0);
         $branch = $this->getBranch($request->brcode);
-        ["endcutoff" => $endcutoff, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousyear" => $previousyear] = $this->getCutoffDates($request->cutoff);
+        ["endcutoff" => $endcutoff, "currentMonth" => $currentMonth, "currentYear" => $currentYear, "previousactual" => $previousactual, "previousyear" => $previousyear] = $this->getCutoffDates($request->cutoffdate);
 
         if (substr($currentYear, 0, 4) > 2017) {
             $chck = tFin_Cummulative_Sharing::where("brcode", $request->brcode)->first();
@@ -825,13 +1005,13 @@ class StatementOfIncome extends Controller
         $branch = $this->getBranch($request->brcode);
         $header = (object) ["branch_location" => $branch->BrLoc, "brloc" => $branch->BrLoc, "previousactual" => $previousactual, "previousyear" => $previousyear, "currentmonth" => $currentMonth, "endcutoff" => $endcutoff, "title" => "STATEMENT OF INCOME"];
 
-        $footer["draft"] = "Run Date: ";
-        $footer["print_name"] = "Statment of Income";
-        $footer["covered_period"] = "For the period ended " . Carbon::parse($header->endcutoff)->format("F d,Y");
-
+        $footer = $this->getPrintFooter(
+            "Statement of Income",
+            $header->endcutoff
+        );
         return Pdf::loadView(
             'Finance.Gardens.PrintingForms.FinancialStatement.IncomeStatement.statement-of-income-all',
-            ['header' => $header, "disarrayA" => $request->disarrayA ?? [], "disarrayB" => $request->disarrayB ?? [], "disarrayC" => $request->disarrayC ?? [], "disarrayD" => $request->disarrayD ?? [], "disarrayE" => $request->disarrayE ?? [], "footer" => $footer]
+            ['header' => $header, "disarrayA" => $request->disarrayA ?? [], "disarrayB" => $request->disarrayB ?? [], "disarrayC" => $request->disarrayC ?? [], "disarrayD" => $request->disarrayD ?? [], "disarrayE" => $request->disarrayE ?? [], "disarrayManagementFee" => $request->disarrayManagementFee ?? [],  "footer" => $footer]
         )->setPaper('legal', 'landscape')->stream("incomestatement.pdf");
     }
 
@@ -850,7 +1030,7 @@ class StatementOfIncome extends Controller
 
 
         try {
-            $check = tFin_GlTrans::select('posted')->where('brcode', $brcode)->whereDate("cutoffdate", $cutoffdate)->first();
+            $check = tfin_gltrans::select('posted')->where('brcode', $brcode)->whereDate("cutoffdate", $cutoffdate)->first();
             if ($this->checkIfPosted($brcode, $cutoffdate)) {
                 $draft = $check->posted == "0" ? "(DRAFT ONLY)" : "";
                 $coa = LBCoa::selectRaw('acctcode, RTRIM(acctname) as acctname, SUBSTRING(acctcode, 0, 5) as subcode')
@@ -951,19 +1131,19 @@ class StatementOfIncome extends Controller
                             ->where('acctcode', '!=', '700 460')
                             ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$currentYear, $cutoffdate])
                             ->first();
-                        $gl_amount = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                        $gl_amount = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                             ->where('brcode', $brcode)
                             ->where(DB::raw('SUBSTRING(acctcode, 1, 3)'), $xacctcode)
                             ->where('acctcode', '!=', '700 460')
                             ->where(DB::raw('cast(cutoffdate as date)'), $cutoffdate)
                             ->first();
-                        $gl_amount2 = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                        $gl_amount2 = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                             ->where('brcode', $brcode)
                             ->where(DB::raw('SUBSTRING(acctcode, 1, 3)'), $xacctcode)
                             ->where('acctcode', '!=', '700 460')
                             ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$currentYear, $cutoffdate])
                             ->first();
-                        $gl_amount3 = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                        $gl_amount3 = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                             ->where('brcode', $brcode)
                             ->where(DB::raw('SUBSTRING(acctcode, 1, 3)'), $xacctcode)
                             ->where('acctcode', '!=', '700 460')
@@ -972,7 +1152,7 @@ class StatementOfIncome extends Controller
                         if ($currentMonth == "January") {
                             $gl_amount4 = $gl_amount3;
                         } else {
-                            $gl = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                            $gl = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                                 ->where('brcode', $brcode)
                                 ->where(DB::raw('SUBSTRING(acctcode, 1, 3)'), $xacctcode)
                                 ->where('acctcode', '!=', '700 460')
@@ -1004,19 +1184,19 @@ class StatementOfIncome extends Controller
                             ->where('acctcode', '700 460')
                             ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$currentYear, $cutoffdate])
                             ->first();
-                        $gl_amount = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                        $gl_amount = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                             ->where('brcode', $brcode)
                             ->where(DB::raw('SUBSTRING(acctcode, 1, 3)'), $xacctcode)
                             ->where('acctcode', '700 460')
                             ->where(DB::raw('cast(cutoffdate as date)'), $cutoffdate)
                             ->first();
-                        $gl_amount2 = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                        $gl_amount2 = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                             ->where('brcode', $brcode)
                             ->where(DB::raw('SUBSTRING(acctcode, 1, 3)'), $xacctcode)
                             ->where('acctcode', '700 460')
                             ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$currentYear, $cutoffdate])
                             ->first();
-                        $gl_amount3 = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                        $gl_amount3 = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                             ->where('brcode', $brcode)
                             ->where(DB::raw('SUBSTRING(acctcode, 1, 3)'), $xacctcode)
                             ->where('acctcode', '700 460')
@@ -1025,7 +1205,7 @@ class StatementOfIncome extends Controller
                         if ($currentMonth == "January") {
                             $gl_amount4 = $gl_amount3;
                         } else {
-                            $gl = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                            $gl = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                                 ->where('brcode', $brcode)
                                 ->where(DB::raw('SUBSTRING(acctcode, 1, 3)'), $xacctcode)
                                 ->where('acctcode', '700 460')
@@ -1090,7 +1270,7 @@ class StatementOfIncome extends Controller
                         $subArr->percentage = $var["percentage"];
                         $subArr->percentage2 = $var["percentage2"];
                         if ($sched == 'G' && intval($xacctcode) == 1000) {
-                            $subArr->title = 'CONFIDENTIAL EXPENSES';
+                            $subArr->title = 'EXECUTIVE EXPENSES';
                             array_push($disarray->g, $subArr);
                         } else if ($sched == 'H' && intval($xacctcode) == 1100) {
                             $subArr->title = 'CENTRAL DEPARTMENT EXPENSES';
@@ -1134,7 +1314,7 @@ class StatementOfIncome extends Controller
         $previousactual4 = Carbon::parse($cutoff)->subYear()->format('Y-01-01');
         $disarray = [];
 
-        $check = tFin_GlTrans::select('posted')->where('brcode', $brcode)->where(DB::raw('CAST(cutoffdate as date)'), $cutoffdate)->first();
+        $check = tfin_gltrans::select('posted')->where('brcode', $brcode)->where(DB::raw('CAST(cutoffdate as date)'), $cutoffdate)->first();
         $draft = $check->posted == "0" ? "(DRAFT ONLY)" : "";
         $branch = $this->getBranch($brcode);
 
@@ -1163,7 +1343,7 @@ class StatementOfIncome extends Controller
             DB::raw("distinct(acctcode) as acctcode"),
             "acctname",
             DB::raw("CASE WHEN left(acctcode,5)= '400 1' THEN 'Schedule A' WHEN left(acctcode,2)='50' THEN 'Schedule B' WHEN left(acctcode,3)='600' THEN 'Schedule C' WHEN left(acctcode,3)='700' THEN 'Schedule D' WHEN left(acctcode,3)='800' THEN 'Schedule E' WHEN left(acctcode,2)='90' THEN 'Schedule F' WHEN left(acctcode,4)='1000' THEN 'Schedule G' WHEN left(acctcode,4)='1100' THEN 'Schedule H' WHEN acctcode='700 460' THEN 'Schedule I' END as Sched"),
-            DB::raw("CASE WHEN left(acctcode,5)= '400 1' THEN 'REALIZED GROSS PROFIT' WHEN left(acctcode,2)='50' THEN 'DIRECT COST' WHEN left(acctcode,3)='600' THEN 'MARKETING AND SELLING EXPENSES' WHEN left(acctcode,3)='700' THEN 'GENERAL AND ADMINISTRATIVE EXPENSES' WHEN left(acctcode,3)='800' THEN 'PARK OPERATING EXPENSE' WHEN left(acctcode,2)='90' THEN 'HEAD OFFICE EXPENSE' WHEN left(acctcode,4)='1000' THEN 'CONFIDENTIAL EXPENSES' WHEN left(acctcode,4)='1100' THEN 'CENTRAL DEPARTMENT EXPENSES' WHEN acctcode='700 460' THEN 'PROVISION FOR INCOME TAX' END as Title")
+            DB::raw("CASE WHEN left(acctcode,5)= '400 1' THEN 'REALIZED GROSS PROFIT' WHEN left(acctcode,2)='50' THEN 'DIRECT COST' WHEN left(acctcode,3)='600' THEN 'MARKETING AND SELLING EXPENSES' WHEN left(acctcode,3)='700' THEN 'GENERAL AND ADMINISTRATIVE EXPENSES' WHEN left(acctcode,3)='800' THEN 'PARK OPERATING EXPENSE' WHEN left(acctcode,2)='90' THEN 'HEAD OFFICE EXPENSE' WHEN left(acctcode,4)='1000' THEN 'EXECUTIVE EXPENSES' WHEN left(acctcode,4)='1100' THEN 'CENTRAL DEPARTMENT EXPENSES' WHEN acctcode='700 460' THEN 'PROVISION FOR INCOME TAX' END as Title")
         )
             ->where(DB::raw('left(acctcode,4)'), $acctcode)
             ->orderBy('acctcode')
@@ -1190,7 +1370,7 @@ class StatementOfIncome extends Controller
                 $subArr->variance2 = $var["variance2"];
                 $subArr->percentage = $var["percentage"];
                 $subArr->percentage2 = $var["percentage2"];
-                $gl_amount4 = tFin_GlTrans::selectRaw('COALESCE(SUM(credit-debit), 0.00) as total')
+                $gl_amount4 = tfin_gltrans::selectRaw('COALESCE(SUM(credit-debit), 0.00) as total')
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 0, 5)'), $xacctcode)
                     ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$previousactual4, $previousactual2])
@@ -1231,7 +1411,7 @@ class StatementOfIncome extends Controller
                 $subArr->variance2 = $var["variance2"];
                 $subArr->percentage = $var["percentage"];
                 $subArr->percentage2 = $var["percentage2"];
-                $gl_amount4 = tFin_GlTrans::selectRaw('COALESCE(SUM(credit-debit), 0.00) as total')
+                $gl_amount4 = tfin_gltrans::selectRaw('COALESCE(SUM(credit-debit), 0.00) as total')
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 0, 3)'), $xacctcode)
                     ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$previousactual4, $previousactual2])
@@ -1263,34 +1443,34 @@ class StatementOfIncome extends Controller
                     ->where('acctcode', '!=', '700 460')
                     ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$currentYear, $cutoffdate])
                     ->first();
-                $gl_amount = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                $gl_amount = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                     ->where('acctcode', '!=', '700 460')
                     ->where(DB::raw('cast(cutoffdate as date)'), $cutoffdate)
                     ->first();
                 if ($gl_amount->total == 0) {
-                    $gl_amount = tFin_Gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                    $gl_amount = tfin_gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                         ->where('brcode', $brcode)
                         ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                         ->where('acctcode', '!=', '700 460')
                         ->where(DB::raw('cast(cutoffdate as date)'), $cutoffdate)
                         ->first();
                 }
-                $gl_amount2 = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                $gl_amount2 = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                     ->where('acctcode', '!=', '700 460')
                     ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$currentYear, $cutoffdate])
                     ->first();
-                $gl_amount3 = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                $gl_amount3 = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                     ->where('acctcode', '!=', '700 460')
                     ->where(DB::raw('cast(cutoffdate as date)'), $previousactual2)
                     ->first();
                 if ($gl_amount3->total == 0) {
-                    $gl_amount3 = tFin_Gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                    $gl_amount3 = tfin_gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                         ->where('brcode', $brcode)
                         ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                         ->where('acctcode', '!=', '700 460')
@@ -1300,14 +1480,14 @@ class StatementOfIncome extends Controller
 
                 $var = $this->computeVariance($bg_amount->amount, $bg_amount2->amount, $gl_amount->total, $gl_amount2->total, 0);
 
-                $gl_amount4 = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                $gl_amount4 = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                     ->where('acctcode', '!=', '700 460')
                     ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$previousactual4, $previousactual2])
                     ->first();
                 if ($gl_amount4->total) {
-                    $gl_amount4 = tFin_Gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                    $gl_amount4 = tfin_gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                         ->where('brcode', $brcode)
                         ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                         ->where('acctcode', '!=', '700 460')
@@ -1339,34 +1519,34 @@ class StatementOfIncome extends Controller
                     ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$currentYear, $cutoffdate])
                     ->first();
                 $gl_amount2->total += $gl_amount->total;
-                $gl_amount = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                $gl_amount = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                     ->where('acctcode', '700 460')
                     ->where(DB::raw('cast(cutoffdate as date)'), $cutoffdate)
                     ->first();
                 if ($gl_amount->total == 0) {
-                    $gl_amount = tFin_Gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                    $gl_amount = tfin_gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                         ->where('brcode', $brcode)
                         ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                         ->where('acctcode', '700 460')
                         ->where(DB::raw('cast(cutoffdate as date)'), $cutoffdate)
                         ->first();
                 }
-                $gl_amount2 = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                $gl_amount2 = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                     ->where('acctcode', '700 460')
                     ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$currentYear, $cutoffdate])
                     ->first();
-                $gl_amount3 = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                $gl_amount3 = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                     ->where('acctcode', '700 460')
                     ->where(DB::raw('cast(cutoffdate as date)'), $previousactual2)
                     ->first();
                 if ($gl_amount3->total == 0) {
-                    $gl_amount3 = tFin_Gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                    $gl_amount3 = tfin_gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                         ->where('brcode', $brcode)
                         ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                         ->where('acctcode', '700 460')
@@ -1376,14 +1556,14 @@ class StatementOfIncome extends Controller
 
                 $var = $this->computeVariance($bg_amount->amount, $bg_amount2->amount, $gl_amount->total, $gl_amount2->total, 0);
 
-                $gl_amount4 = tFin_GlTrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                $gl_amount4 = tfin_gltrans::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                     ->where('acctcode', '700 460')
                     ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$previousactual4, $previousactual2])
                     ->first();
                 if ($gl_amount4->total) {
-                    $gl_amount4 = tFin_Gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
+                    $gl_amount4 = tfin_gl::selectRaw("COALESCE(SUM(debit-credit), '0.00') as total")
                         ->where('brcode', $brcode)
                         ->where(DB::raw('SUBSTRING(acctcode, 1, 2)'), $xacctcode)
                         ->where('acctcode', '700 460')
@@ -1418,7 +1598,7 @@ class StatementOfIncome extends Controller
                 $subArr->variance2 = $var["variance2"];
                 $subArr->percentage = $var["percentage"];
                 $subArr->percentage2 = $var["percentage2"];
-                $gl_amount4 = tFin_GlTrans::selectRaw('COALESCE(SUM(credit-debit), 0.00) as total')
+                $gl_amount4 = tfin_gltrans::selectRaw('COALESCE(SUM(credit-debit), 0.00) as total')
                     ->where('brcode', $brcode)
                     ->where(DB::raw('SUBSTRING(acctcode, 0, 5)'), $xacctcode)
                     ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$previousactual4, $previousactual2])
@@ -1676,17 +1856,17 @@ class StatementOfIncome extends Controller
             ->where(DB::raw('SUBSTRING(acctcode, 1, ' . $sub . ')'), $xacctcode)
             ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$currentYear, $cutoffdate])
             ->first();
-        $gl_amount = tFin_GlTrans::selectRaw("COALESCE(SUM(" . $calc[$c_d] . "), '0.00') as total")
+        $gl_amount = tfin_gltrans::selectRaw("COALESCE(SUM(" . $calc[$c_d] . "), '0.00') as total")
             ->where('brcode', $brcode)
             ->where(DB::raw('SUBSTRING(acctcode, 1, ' . $sub . ')'), $xacctcode)
             ->where(DB::raw('cast(cutoffdate as date)'), $cutoffdate)
             ->first();
-        $gl_amount2 = tFin_GlTrans::selectRaw("COALESCE(SUM(" . $calc[$c_d] . "), '0.00') as total")
+        $gl_amount2 = tfin_gltrans::selectRaw("COALESCE(SUM(" . $calc[$c_d] . "), '0.00') as total")
             ->where('brcode', $brcode)
             ->where(DB::raw('SUBSTRING(acctcode, 1, ' . $sub . ')'), $xacctcode)
             ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$currentYear, $cutoffdate])
             ->first();
-        $gl_amount3 = tFin_GlTrans::selectRaw("COALESCE(SUM(" . $calc[$c_d] . "), '0.00') as total")
+        $gl_amount3 = tfin_gltrans::selectRaw("COALESCE(SUM(" . $calc[$c_d] . "), '0.00') as total")
             ->where('brcode', $brcode)
             ->where(DB::raw('SUBSTRING(acctcode, 1, ' . $sub . ')'), $xacctcode)
             ->where(DB::raw('cast(cutoffdate as date)'), $previousactual2)
@@ -1694,7 +1874,7 @@ class StatementOfIncome extends Controller
         if ($currentMonth == "January") {
             $gl_amount4 = $gl_amount3;
         } else {
-            $gl = tFin_GlTrans::selectRaw("COALESCE(SUM(" . $calc[$c_d] . "), '0.00') as total")
+            $gl = tfin_gltrans::selectRaw("COALESCE(SUM(" . $calc[$c_d] . "), '0.00') as total")
                 ->where('brcode', $brcode)
                 ->where(DB::raw('SUBSTRING(acctcode, 1, ' . $sub . ')'), $xacctcode)
                 ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$previousactual3, $previousactual2])
@@ -1726,7 +1906,7 @@ class StatementOfIncome extends Controller
 
     public function checkIfPosted($brcode, $cutoffdate)
     {
-        $check = tFin_GlTrans::where('brcode', $brcode)->whereDate('cutoffdate', $cutoffdate)->first();
+        $check = tfin_gltrans::where('brcode', $brcode)->whereDate('cutoffdate', $cutoffdate)->first();
 
         if ($check) {
             return true;

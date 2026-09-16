@@ -12,7 +12,7 @@
                 </td>
                 <td style="width: 50%;">
                     <div style="text-transform: uppercase;">
-                        <strong>{{ $header['branch']->BrLoc }}</strong>
+                        <strong>{{ $header['branch']->BusName }}</strong>
                         <p style="font-size: 12px;">{{ $header['branch']->BrAddress }}</p>
                     </div>
                 </td>

@@ -6,10 +6,10 @@
             : 'Run Date: ' . date('j-F Y h:i a');
         $print_name = $footer_details['print_name'];
         $covered_period = $footer_details['covered_period'];
-        $content = 'Treasury | ' . $is_draft . ' | ' . $print_name . ' | ' . $covered_period;
+        $content = 'Flow | ' . $is_draft . ' | ' . $print_name . ' | ' . $covered_period;
     } else {
         $is_draft = 'Run Date: ' . date('j-F Y h:i a');
-        $content = 'Treasury | ' . $is_draft;
+        $content = 'Flow | ' . $is_draft;
     }
 
 @endphp
@@ -18,7 +18,6 @@
         <tr>
             <td style="text-align: left; width: 80%; font-size:9px;">
                 <b>
-
                     {{ $content }}
                 </b>
             </td>

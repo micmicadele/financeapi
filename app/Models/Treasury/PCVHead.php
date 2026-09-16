@@ -29,6 +29,10 @@ class PCVHead extends Model
         'rrfnum',
         'cfpnum',
         'vatable',
+        'cancelled',
+        'posted',
+        'printed',
+        'project_code',
     ];
     public $timestamps = false;
 }

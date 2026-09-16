@@ -100,6 +100,5 @@ class MenuUserSeeder extends Seeder
         foreach ($data as $row) {
             MenuUser::create($row);
         }
-
     }
 }

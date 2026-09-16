@@ -12,6 +12,7 @@ use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
+use App\Models\Treasury\JvBody;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,6 @@ use Illuminate\Support\Facades\DB;
 class RFVCtrl extends Controller
 {
     private LibrariesCtrl $libraries;
-    public function getBranch() {}
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
@@ -81,6 +81,7 @@ class RFVCtrl extends Controller
             'rrf_number' => $rrf_number,
             'branch_location' => $branch_details?->BrLoc,
             'business_name' => $branch_details?->BusName,
+            'branch_address' => trim($branch_details?->BrAddress),
             'company' => trim($branch_details?->Company),
         ];
 
@@ -124,6 +125,7 @@ class RFVCtrl extends Controller
             ->first();
 
         if (!empty($signatories)) {
+
             foreach ($signatories->toArray() as $column => $value) {
                 $ee_details = Employee::selectRaw('RTRIM(Positn) as position')
                     ->whereRaw("CONCAT(RTRIM(Fname), ' ', COALESCE(RTRIM(Mname), ''), ' ', RTRIM(Lname)) like '%" . $value . "%'")
@@ -149,7 +151,7 @@ class RFVCtrl extends Controller
 
         $account_codes = [];
 
-        if ($get_all_rfv->isEmpty()) {
+        if (count($get_all_rfv) == 0) {
             return response()->json([
                 'message' => 'No data found',
             ]);
@@ -213,13 +215,13 @@ class RFVCtrl extends Controller
                 $rfvAmountFromJV = DB::connection('tfinance')
                     ->table($table_to_use)
                     ->selectRaw("SUM(debit-credit) AS totalamount")
-                    ->where('jvnum', '=', $rfv_head->jvnum)
+                    ->where('jvnum', '=', $number_to_use)
                     ->where('brcode', '=', $branch_code)
                     ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
                         $query->where('debit', '<>', 0)
                             ->orWhereNotIn('acctcode', function ($subquery) {
                                 $subquery->select('acctcode')
-                                    ->from('lbcashaccts');
+                                    ->from('tfinance.dbo.lbcashaccts');
                             })
                             ->where(function ($query) use ($wtax, $advsupplier, $advconstructor) {
                                 $query->where('acctcode', '<>', $wtax)
@@ -230,43 +232,48 @@ class RFVCtrl extends Controller
                     ->first();
 
                 $rfv_head->rfvamount = floatval($rfvAmountFromJV->totalamount);
+
+                $rfv_head->details = JvBody::selectRaw('acctcode, SUM(debit) + SUM(credit) as total, SUM(credit) as credit, SUM(debit) as debit')
+                    ->where('jvnum', $number_to_use) // assuming this is set earlier
+                    ->where('brcode', $branch_code)
+                    ->where('acctcode', '<>', '02111')
+                    ->where(function ($query) {
+                        $query->where('debit', '<>', 0)
+                            ->orWhereNotIn('acctcode', function ($subQuery) {
+                                $subQuery->select('acctcode')
+                                    ->from('lbcashaccts');
+                            });
+                    })
+                    ->whereNotIn('acctcode', function ($subQuery) use ($branch_code) {
+                        $subQuery->select('acctcode')
+                            ->distinct()
+                            ->from('tCashAccts')
+                            ->where('brcode', '=', $branch_code);
+                    })
+                    ->groupBy('acctcode')
+                    ->get();
+            } else {
+
+                $rfv_head->details = RFVBody::selectRaw('acctcode, SUM(debit) + SUM(credit) as total, SUM(credit) as credit, SUM(debit) as debit')
+                    ->where('rfvnum', $rfv_head->rfvnum) // assuming this is set earlier
+                    ->where('brcode', $branch_code)
+                    ->where('acctcode', '<>', '02111')
+                    ->where(function ($query) {
+                        $query->where('debit', '<>', 0)
+                            ->orWhereNotIn('acctcode', function ($subQuery) {
+                                $subQuery->select('acctcode')
+                                    ->from('lbcashaccts');
+                            });
+                    })
+                    ->whereNotIn('acctcode', function ($subQuery) use ($branch_code) {
+                        $subQuery->select('acctcode')
+                            ->distinct()
+                            ->from('tCashAccts')
+                            ->where('brcode', '=', $branch_code);
+                    })
+                    ->groupBy('acctcode')
+                    ->get();
             }
-            $query_body = RFVBody::select('acctcode', 'debit', 'credit')
-                ->where($column_to_use, '=', $number_to_use)
-                ->get()
-                ->groupBy('acctcode')
-                ->map(function ($group) {
-                    $totalDebit = $group->sum('debit');
-                    $totalCredit = $group->sum('credit');
-                    return [
-                        'acctcode' => $group[0]->acctcode,
-                        'debit' => $totalDebit,
-                        'credit' => $totalCredit,
-                        'total' => $totalDebit + $totalCredit,
-                    ];
-                })
-                ->values();
-
-
-
-            $rfv_head->details = RFVBody::selectRaw('acctcode, SUM(debit) + SUM(credit) as total, SUM(credit) as credit, SUM(debit) as debit')
-                ->where('rfvnum', $rfv_head->rfvnum) // assuming this is set earlier
-                ->where('brcode', $branch_code)
-                ->where('acctcode', '<>', '02111')
-                ->where(function ($query) {
-                    $query->where('debit', '<>', 0)
-                        ->orWhereNotIn('acctcode', function ($subQuery) {
-                            $subQuery->select('acctcode')
-                                ->from('lbcashaccts');
-                        });
-                })
-                ->whereNotIn('acctcode', function ($subQuery) {
-                    $subQuery->select('acctcode')
-                        ->distinct()
-                        ->from('tCashAccts');
-                })
-                ->groupBy('acctcode')
-                ->get();
 
             foreach ($rfv_head->details as $codes) {
                 $account_codes[$codes->acctcode][] = (object) ['credit' => $codes->credit, 'debit' => $codes->debit];

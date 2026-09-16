@@ -18,6 +18,18 @@ use Illuminate\Support\Facades\DB;
 
 class LibrariesCtrl extends Controller
 {
+
+    public function getOptions()
+    {
+        $data = LBBranch::select('company', 'mydb')
+            ->where('company', '!=', 'CONSTRUCTION')
+            ->distinct('company')
+            ->orderBy('company', 'asc')
+            ->get();
+
+        return response()->json($data);
+    }
+
     public function filterTaxPayers($search)
     {
         $atc_codes = [];
@@ -92,6 +104,51 @@ class LibrariesCtrl extends Controller
         return response()->json($employees);
     }
 
+    // Same PIS source as getEmployees(), without the EmpID<4000 cutoff —
+    // Kia/PLMI staff can fall outside that range. Used by the Kia Menu
+    // Creator's employee picker.
+    public function getKiaEmployees()
+    {
+        $employees = Employee::selectRaw("
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
+                EmpID,
+                Positn
+            ")
+            ->where('eRem', '=', 'Active')
+            ->orderBy('Lname', 'asc')
+            ->get();
+
+        foreach ($employees as $emp) {
+            $emp->wname = str_replace('ï¿½', 'Ñ', $emp->wname);
+        }
+
+        return response()->json($employees);
+    }
+
+    // Single-employee display-name lookup, e.g. to show who is granting access.
+    public function getEmployeeById($empid)
+    {
+        if (!is_numeric($empid)) {
+            return response()->json(['EmpID' => $empid, 'wname' => '', 'Positn' => '']);
+        }
+
+        $employee = Employee::selectRaw("
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
+                EmpID,
+                Positn
+            ")
+            ->where('EmpID', '=', $empid)
+            ->first();
+
+        if (!$employee) {
+            return response()->json(['EmpID' => $empid, 'wname' => '', 'Positn' => '']);
+        }
+
+        $employee->wname = str_replace('ï¿½', 'Ñ', $employee->wname);
+
+        return response()->json($employee);
+    }
+
     public function getAllBranch()
     {
         $util = new UtilitiesController;
@@ -108,7 +165,23 @@ class LibrariesCtrl extends Controller
     {
         $branch_details = LBBranch::find($br_code);
 
-        return $branch_details ? $branch_details : ['BrLoc' => '', 'BrAddress' => ''];
+        return $branch_details ? $branch_details : ['BrLoc' => '', 'BrAddress' => '', 'Company' => ''];
+    }
+
+    public function getPayTo()
+    {
+        $employees = Employee::selectRaw("CONCAT(Fname, ' ', Lname, ' ', Suffix) as PayTo")
+            ->where("eRem", "Active")
+            ->where('EmpID', '<', 4000)
+            ->orderBy("Fname")
+            ->orderBy("Lname")
+            ->get();
+
+        foreach ($employees as $emp) {
+            $emp->PayTo = str_replace('ï¿½', 'Ñ', $emp->PayTo);
+        }
+
+        return response()->json($employees);
     }
 
     public function getAccountDetails(string $account_code)
@@ -332,7 +405,6 @@ class LibrariesCtrl extends Controller
         }
     }
 
-
     public function getEmployeeBranch($needle)
     {
         $initial_query = LBBranch::selectRaw("BrCode, BrLoc, Company")->join("temployee", "lbbranch.BrLoc", "=", "temployee.Division");
@@ -348,6 +420,7 @@ class LibrariesCtrl extends Controller
 
         return response()->json($coa);
     }
+
     public function getQuarterRange($date): object
     {
         $carbon = Carbon::parse($date);
@@ -404,7 +477,7 @@ class LibrariesCtrl extends Controller
             $brcode = '004';
         }
 
-        $branchDetails = LBBranch::selectRaw("BusName as RegName, Add1 as Address, CONCAT(wtTin, wtbrcode) AS TIN")
+        $branchDetails = LBBranch::selectRaw("BusName as RegName, Add1 as Address, CONCAT(wtTin, wtbrcode) AS TIN, Company")
             ->where('BrCode', '=', $brcode)
             ->first();
 
@@ -416,7 +489,7 @@ class LibrariesCtrl extends Controller
             $branchDetails->Address = $secondaryDetails->Address;
         }
 
-        return $branchDetails ?? (object) ['RegName' => '', 'Address' => '', 'TIN' => '', 'zipcode' => ''];
+        return $branchDetails ?? (object) ['RegName' => '', 'Address' => '', 'TIN' => '', 'zipcode' => '', 'Company' => ''];
     }
 
     public function fetchTaxPayerDetails($tin)
@@ -471,9 +544,61 @@ class LibrariesCtrl extends Controller
                     $query->whereRaw($additional_queries[$branch->company]);
                 }
             })
+            ->distinct()
             ->orderBy('acctname', 'asc')
             ->get();
 
         return response()->json($accounts, 200);
+    }
+
+    public function databaseEquivalentOfCompany($brcode)
+    {
+        $db_map = [
+            '001' => 'TFINANCE',
+            '200' => 'BCGT',
+            '400' => 'TFINANCE',
+            '500' => 'KIA',
+            '600' => 'PAWSEG',
+            '601' => 'PAWSEG',
+            '602' => 'PAWSEG',
+            '603' => 'PAWSEG',
+            '604' => 'PAWSEG',
+            '700' => 'MORTUARY',
+            '701' => 'MORTUARY',
+            '702' => 'MORTUARY',
+            '703' => 'MORTUARY',
+            '704' => 'MORTUARY',
+            '705' => 'MORTUARY',
+            '706' => 'MORTUARY',
+            '707' => 'MORTUARY',
+            '901' => 'CREMATORY',
+            '902' => 'CREMATORY',
+            '903' => 'CREMATORY',
+            '904' => 'CREMATORY',
+            '905' => 'CREMATORY',
+            '906' => 'CREMATORY',
+            '907' => 'CREMATORY',
+            // the rest is IARS_brcode
+            '000' => 'IARS_000',
+            '002' => 'IARS_002',
+            '003' => 'IARS_003',
+            '004' => 'IARS_004',
+            '005' => 'IARS_005',
+            '006' => 'IARS_006',
+            '007' => 'IARS_007',
+            '008' => 'IARS_008',
+            '009' => 'IARS_009',
+            '010' => 'IARS_010',
+            '011' => 'IARS_011',
+            '012' => 'IARS_012',
+            '018' => 'IARS',
+            '019' => 'IARS_019',
+            '020' => 'IARS_020',
+            '021' => 'IARS_021',
+            '022' => 'IARS_022',
+            '023' => 'IARS_023',
+        ];
+
+        return $db_map[$brcode] ?? null;
     }
 }

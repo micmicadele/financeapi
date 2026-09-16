@@ -15,11 +15,20 @@
     </style>
 </head>
 
+@php
+
+    $image = 'imgfrm2307_enu_signed.bmp';
+
+    // if ($signatory->brcode != '001') {
+    //     $image = 'imgfrm2307.bmp';
+    // }
+
+@endphp
 
 <body>
     <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
         <div style='position:absolute; left:0mm; top:0mm;'>
-            <img src='imgfrm2307_enu_signed.bmp' width=1110 height=1450 />
+            <img src={{ $image }} width=1110 height=1450 />
 
 
             {{-- PART 1 --}}
@@ -238,15 +247,13 @@
             </table>
 
 
-            {{-- UMALI ERNESTO --}}
             <div style='position:absolute; left:125mm; top:314mm;'>
-                <input type="text" name="sign1name" id="sign1name" value="ERNESTO N. UMALI"
+                <input type="text" name="sign1name" id="sign1name" value="{{ $signatory->Name }}"
                     style="font-size:12px; letter-spacing: 0.3em; width:300px; height:17px; border: none; background: transparent; align=center;"
                     readonly />
             </div>
             <div style='position:absolute; left:110mm; top:317mm;'>
-                <input type="text" name="sign1title" id="sign1title"
-                    value="BUDGET AND COMPLIANCE MANAGER / 1231896010000"
+                <input type="text" name="sign1title" id="sign1title" value="{{ $signatory->TIN }}"
                     style="font-size:10px; width:500px; height:17px; border: none; background: transparent; align=center;"
                     readonly />
             </div>

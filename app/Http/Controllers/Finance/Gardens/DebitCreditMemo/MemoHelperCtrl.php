@@ -38,7 +38,7 @@ class MemoHelperCtrl extends Controller
     // dmcm_getadvances
     public function getEmployeeAdvances($empid)
     {
-        $advances = DB::table('PIS.dbo.tAdvances')
+        $advances = DB::connection('tfinance')->table('PIS.dbo.tAdvances')
             ->select('AdvNumber', 'advdesc', 'advdate')
             ->where('empid', $empid)
             ->where('done', 0)

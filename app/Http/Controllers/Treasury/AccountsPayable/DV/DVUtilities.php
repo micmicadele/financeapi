@@ -7,11 +7,22 @@ use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\UsersController;
 use App\Models\Admin\CertificationAcctEntry;
 use App\Models\Admin\CertificationBody;
+use App\Models\Admin\CertificationHead;
+use App\Models\Admin\PurchaseHead;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVBodyDetail;
+use App\Models\Finance\DVChkVarious;
+use App\Models\Finance\DVDetail;
 use App\Models\Finance\DVHead;
+use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\DVUtility;
 use App\Models\Libraries\Finance\DVUtilitySignatories;
+use App\Models\Libraries\Finance\TaxPayers;
+use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Treasury\LBCashAccounts;
+use App\Models\Treasury\CashAccounts;
+use App\Models\Treasury\PCVHead;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -379,6 +390,130 @@ class DVUtilities extends Controller
         }
     }
 
+    public function saveVariousPayee(Request $request)
+    {
+        $validate = $this->validateForm(
+            $request,
+            [
+                'dvnumber' => 'required',
+                'brcode' => 'required',
+                'empid' => 'required',
+                'payees' => 'required|array|min:1',
+            ],
+            [
+                'dvnumber.required' => 'Please indicate DV number.',
+                'brcode.required' => 'Please indicate branch code.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+                'payees.required' => 'At least one entry is required.',
+                'payees.array' => 'Invalid entries format.',
+            ]
+        );
+
+        if ($validate) {
+            return $validate;
+        }
+
+        DB::connection('tfinance')->beginTransaction();
+        try {
+            //remove old data
+            DVChkVarious::where('brcode', $request->brcode)
+                ->where('dvnumber', $request->dvnumber)
+                ->delete();
+
+            //new entry
+            foreach ($request->payees as $payee) {
+                DVChkVarious::create([
+                    'brcode' => $request->brcode,
+                    'dvnumber' => $request->dvnumber,
+                    'payee' => $payee['payee'],
+                    'amount' => $payee['amount'] ?? 0,
+                    'tin' => $payee['tin'] ?? 'xxx',
+                ]);
+            }
+
+            DB::connection('tfinance')->commit();
+            return response()->json([
+                'message' => 'Various payees saved successfully.'
+            ], 200);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json([
+                'message' => 'An error occurred while processing your request.',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function saveDVAccountDetails(Request $request)
+    {
+        $validate = $this->validateForm(
+            $request,
+            [
+                'dvnumber' => 'required',
+                'brcode' => 'required',
+                'empid' => 'required',
+                'accounts' => 'required|array|min:1',
+            ],
+            [
+                'dvnumber.required' => 'Please indicate DV number.',
+                'brcode.required' => 'Please indicate branch code.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+                'accounts.required' => 'At least one entry is required.',
+                'accounts.array' => 'Invalid entries format.',
+            ]
+        );
+
+        if ($validate) {
+            return $validate;
+        }
+
+        DB::connection('tfinance')->beginTransaction();
+        try {
+            //remove old data
+            DVDetail::where('brcode', $request->brcode)
+                ->where('dvnumber', $request->dvnumber)
+                ->delete();
+
+            //new entry
+            $arr = [];
+            foreach ($request->accounts as $acct) {
+                DVDetail::create([
+                    'brcode' => $request->brcode,
+                    'dvnumber' => $request->dvnumber,
+                    'acctcode' => $acct['acctcode'],
+                    'acctname' => $acct['acctname'],
+                    'taxpayer' => $acct['taxpayer'],
+                    'tin' => $acct['tin'] ?? 'xxx',
+                    'gross' => $acct['gross'] ?? 0,
+                    'dp' => $acct['dp'] ?? 0,
+                    'debit' => $acct['debit'] ?? 0,
+                    'credit' => $acct['credit'] ?? 0,
+                    'details' => $acct['details'] ?? ' ',
+                    'atc_code' => $acct['atc_code'] ?? ' ',
+                    'projectname' => $acct['projectname'] ?? ' ',
+                    'projectid' => $acct['projectid'] ?? 0,
+                ]);
+
+                //
+                $arr[] = [
+                    'acctcode' => $acct['acctcode'],
+                    'acctname' => $acct['acctname'],
+                    'debit' => $acct['debit'] ?? 0,
+                    'credit' => $acct['credit'] ?? 0
+                ];
+            }
+
+            DB::connection('tfinance')->commit();
+            return response()->json($arr, 200);
+        } catch (\Exception $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json([
+                'message' => 'An error occurred while processing your request.',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
     private function checkIfDuplicate($request)
     {
         $is_existing = false;
@@ -425,6 +560,788 @@ class DVUtilities extends Controller
             'auditedby' => '',
             'recommendapp' => '',
             'approvedby' => '',
+        ], 200);
+    }
+
+    public function fetchDetails(Request $request)
+    {
+        //pcv, rrf, cfp
+        $validate = $this->validateForm(
+            $request,
+            [
+                'type' => 'required',
+                'refnumber' => 'required',
+                'empid' => 'required'
+            ],
+            [
+                'type.required' => 'Please indicate type.',
+                'refnumber.required' => 'Please indicate reference numbers.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validate) {
+            return $validate;
+        }
+
+        try {
+            //
+            switch (strtolower($request->type)) {
+                case 'rrf':
+                    return $this->fetchRRFDetails($request);
+                case 'rpcf':
+                    return $this->fetchRPCFDetails($request);
+                case 'cfp':
+                    return $this->fetchCFPDetails($request);
+                default:
+                    return response()->json([], 200);
+            }
+            //
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'An error occurred while processing your request.',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    private function fetchRRFDetails($details)
+    {
+        $referenceNumbers = explode(',', $details->refnumber);
+
+        //remove 0 and trim all rrfnumbers
+        $references = array_values(array_filter(array_map(function ($value) {
+            return (trim($value)) ? intval(trim($value)) : null;
+        }, $referenceNumbers)));
+
+        //check if rrf exists
+        $exists = RFVHead::select('rfvnum')
+            ->where('brcode', $details->brcode)
+            ->where('rrfnum', '>', 0)
+            ->where('cancelled', '=', 0)
+            ->whereIn('rrfnum', $references)
+            ->first();
+
+        if (empty($exists)) {
+            return response()->json(['message' => 'No data found, please try again.'], 404);
+        }
+
+        $previouslyExtrcted = [];
+
+        $withDV = DVHead::select('rrfnumber', 'dvnumber')
+            ->where('brcode', $details->brcode)
+            ->where('dvnumber', '!=', $details->dvnumber)
+            ->where('cancelled', 0)
+            ->where('rrfnumber', '<>', '')
+            ->whereNotNull('rrfnumber')
+            ->get();
+
+        foreach ($withDV as $item) {
+            $dvnum   = intval($item->dvnumber);
+            $rrfnos2 = array_map('trim', explode(',', $item->rrfnumber));
+            $rrfnos1 = array_map('trim', explode(',', $details->refnumber));
+
+            $matches = []; // store matched RRF numbers for this DV
+
+            foreach ($rrfnos2 as $chkrrfno) {
+                foreach ($rrfnos1 as $comprrfno) {
+                    if ($chkrrfno == $comprrfno) {
+                        $matches[] = $comprrfno;
+                    }
+                }
+            }
+
+            if (!empty($matches)) {
+                $previouslyExtrcted[] = "{DV #$dvnum - " . implode(",", $matches) . "}";
+            }
+        }
+
+        if (count($previouslyExtrcted) > 0) {
+            return response()->json(['message' => 'RRF already extracted in ' . implode(" , ", $previouslyExtrcted) . '.'], 409);
+        }
+
+        $data = RFVHead::selectRaw("rrfnum,rfvdate,rfvnum,recipient,rfvamount")
+            ->where('brcode', $details->brcode)
+            ->where('rrfnum', '>', 0)
+            ->where('cancelled', 0)
+            ->whereIn('rrfnum', $references)
+            ->orderBy('rrfnum')
+            ->orderBy('rfvnum')
+            ->get();
+
+        return response()->json($data, 200);
+    }
+
+    private function fetchRPCFDetails($details)
+    {
+        $referenceNumbers = explode(',', $details->refnumber);
+
+        //remove 0 and trim all rrfnumbers
+        $references = array_values(array_filter(array_map(function ($value) {
+            return (trim($value)) ? intval(trim($value)) : null;
+        }, $referenceNumbers)));
+
+
+        //check if rrf exists
+        $exists = RFVHead::select('rrfnum')
+            ->where('brcode', $details->brcode)
+            ->where('rrfnum', '>', 0)
+            ->where('cancelled', '=', 0)
+            ->whereIn('rrfnum', $references)
+            ->first();
+
+        // if (empty($exists)) {
+        //     return response()->json(['message' => 'No data found, please try again.'], 404);
+        // }
+
+        $previouslyExtrcted = [];
+
+        $withDV = DVHead::select('rpcfnumber', 'dvnumber')
+            ->where('brcode', $details->brcode)
+            ->where('dvnumber', '!=', $details->dvnumber)
+            ->where('cancelled', 0)
+            ->where('rpcfnumber', '<>', '')
+            ->whereNotNull('rpcfnumber')
+            ->get();
+
+        foreach ($withDV as $item) {
+            $dvnum   = intval($item->dvnumber);
+            $rpcfnos2 = array_map('trim', explode(',', $item->rpcfnumber));
+            $rpcfnos1 = array_map('trim', explode(',', $details->refnumber));
+
+            $matches = []; // store matched RRF numbers for this DV
+
+            foreach ($rpcfnos2 as $chkrpcfno) {
+                foreach ($rpcfnos1 as $comprpcfno) {
+                    if ($chkrpcfno == $comprpcfno) {
+                        $matches[] = $comprpcfno;
+                    }
+                }
+            }
+
+            if (!empty($matches)) {
+                $previouslyExtrcted[] = "{DV #$dvnum - " . implode(",", $matches) . "}";
+            }
+        }
+
+        if (count($previouslyExtrcted) > 0) {
+            return response()->json(['message' => 'RPCF already extracted in ' . implode(" , ", $previouslyExtrcted) . '.'], 409);
+        }
+
+        $data = PCVHead::selectRaw("rrfnum,pcvdate,pcvnum,recipient,pcvamount")
+            ->where('brcode', $details->brcode)
+            ->where('rrfnum', '>', 0)
+            ->where('cancelled', 0)
+            ->whereIn('rrfnum', $references)
+            ->orderBy('rrfnum')
+            ->orderBy('pcvnum')
+            ->get();
+
+        return response()->json($data, 200);
+    }
+
+    private function fetchCFPDetails($details)
+    {
+        $referenceNumbers = explode(',', $details->refnumber);
+
+        //remove 0 and trim all rrfnumbers
+        $references = array_values(array_filter(array_map(function ($value) {
+            return (trim($value)) ? intval(trim($value)) : null;
+        }, $referenceNumbers)));
+
+        $previouslyExtrcted = [];
+
+        $query = DVHead::select('certno', 'dvnumber')
+            ->where('dvnumber', '!=', $details->dvnumber)
+            ->where('cancelled', 0)
+            ->where('certno', '<>', '');
+
+        if ($details->brcode == '001') {
+            $query->whereIn('brcode', ['011', '400']);
+        } else if ($details->brcode == '700') {
+            $query->whereIn('brcode', ['700', '705']);
+        } else {
+            $query->where('brcode', $details->brcode);
+        }
+
+        $withDV = $query->whereNotNull('certno')
+            ->get();
+
+        foreach ($withDV as $item) {
+            $dvnum   = intval($item->dvnumber);
+            $certNos2 = array_map('trim', explode(',', $item->certno));
+            $certNos1 = array_map('trim', explode(',', $details->refnumber));
+
+            $matches = []; // store matched RRF numbers for this DV
+
+            foreach ($certNos2 as $chkcertno) {
+                foreach ($certNos1 as $compcertno) {
+                    if ($chkcertno == $compcertno) {
+                        $matches[] = $compcertno;
+                    }
+                }
+            }
+
+            if (!empty($matches)) {
+                $previouslyExtrcted[] = "{DV #$dvnum - " . implode(",", $matches) . "}";
+            }
+        }
+
+        if (count($previouslyExtrcted) > 0) {
+            return response()->json(['message' => 'CERTIFICATION No. already extracted in ' . implode(" , ", $previouslyExtrcted) . '.'], 409);
+        }
+
+        $mainDataQuery = CertificationHead::selectRaw("CertNumber, CertDate, Supplier, TIN")
+            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))");
+
+        if ($details->brcode == '001') {
+            $mainDataQuery->whereIn('brcode', ['011', '400'])
+                ->whereRaw('YEAR(CertDate) Between ? and ?', [date('Y') - 1, date('Y')])
+                ->whereRaw("LEFT(LTRIM(CertNumber),3) = ? ", ['011', '400']);
+        } else if ($details->brcode == '700') {
+            $mainDataQuery->whereIn('brcode', ['700', '705'])
+                ->whereRaw('YEAR(CertDate) Between ? and ?', [date('Y') - 1, date('Y')])
+                ->whereRaw("LEFT(LTRIM(CertNumber),3) = ? ", ['700', '705']);
+        } else {
+            $mainDataQuery->where('brcode', $details->brcode)
+                ->whereRaw("LEFT(LTRIM(CertNumber),3) = ? ", [$details->brcode]);
+        }
+
+        $data = $mainDataQuery->orderBy('CertNumber')
+            ->get();
+
+        return response()->json($data, 200);
+    }
+
+    public function extractDocumentDetails(Request $request)
+    {
+        //pcv, rrf, cfp
+        $validate = $this->validateForm(
+            $request,
+            [
+                'type' => 'required',
+                'refnumber' => 'required',
+                'empid' => 'required',
+                'brcode' => 'required',
+            ],
+            [
+                'type.required' => 'Please indicate type.',
+                'refnumber.required' => 'Please indicate reference numbers.',
+                'empid.required' => 'You are not authenticated, please re-login.',
+                'brcode.required' => 'Please indicate branch code.',
+            ]
+        );
+
+        if ($validate) {
+            return $validate;
+        }
+
+        try {
+            $companyDetails = LBBranch::select('company')
+                ->where('brcode', $request->brcode)
+                ->first();
+
+            $request['company'] = $companyDetails->company ?? '';
+            //
+            switch (strtolower($request->type)) {
+                case 'rrf':
+                    //done
+                    return $this->fetchRRF($request);
+                case 'rpcf':
+                    //done
+                    return $this->fetchRPCF($request);
+                case 'cfp':
+                    //done
+                    return $this->fetchCert($request);
+                default:
+                    return response()->json([], 200);
+            }
+            //
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'An error occurred while processing your request.',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    private function fetchRRF(object $details)
+    {
+        $referenceNumbers = explode(',', $details->refnumber);
+        $particulars = "REPLENISHMENT OF REVOLVING FUND #" . implode(", ", $referenceNumbers);
+
+        //remove 0 and trim all rrfnumbers
+        $references = array_values(array_filter(array_map(function ($value) {
+            return (trim($value)) ? (trim($value)) : null;
+        }, $referenceNumbers)));
+
+        //check if rrf exists
+        $rfvMain = RFVHead::selectRaw("acctcode, SUM(debit) as debit, SUM(credit) as credit")
+            ->leftJoin('tRfvBody', function ($join) {
+                $join->on('tRfvHead.brcode', '=', 'tRfvBody.brcode')
+                    ->on('tRfvHead.rfvnum', '=', 'tRfvBody.rfvnum');
+            })
+            ->where('tRfvHead.brcode', $details->brcode)
+            ->where('tRfvHead.cancelled', '=', 0)
+            ->where('tRfvHead.jvnum', '=', 0)
+            ->whereIn('tRfvHead.rrfnum', $references)
+            ->groupBy('acctcode')
+            ->get()
+            ->toArray();
+
+        $rfvJV = RFVHead::selectRaw("acctcode, SUM(debit) as debit, SUM(credit) as credit")
+            ->leftJoin('tJvBody', function ($join) {
+                $join->on('tRfvHead.brcode', '=', 'tJvBody.brcode')
+                    ->on('tRfvHead.jvnum', '=', 'tJvBody.jvnum');
+            })
+            ->where('tRfvHead.brcode', $details->brcode)
+            ->where('tRfvHead.cancelled', '=', 0)
+            ->where('tRfvHead.jvnum', '>', 0)
+            ->whereIn('tRfvHead.rrfnum', $references)
+            ->groupBy('acctcode')
+            ->get()
+            ->toArray();
+
+        $combined = [];
+
+        foreach (array_merge($rfvMain, $rfvJV) as $entry) {
+            $acctcode = $entry['acctcode'];
+            if (!isset($combined[$acctcode])) {
+                $combined[$acctcode] = ['acctcode' => $acctcode, 'debit' => 0, 'credit' => 0];
+            }
+            $combined[$acctcode]['debit'] += $entry['debit'];
+            $combined[$acctcode]['credit'] += $entry['credit'];
+        }
+
+        if (count($combined) == 0) {
+            return response()->json(['message' => 'No accounting entries found for the provided RRF No.'], 404);
+        }
+
+        $result = array_values($combined);
+
+        $vouchersPayable = 0;
+        $totalDebit = 0;
+        $totalCredit = 0;
+
+        $finalResult = [];
+
+        foreach ($result as &$acc) {
+            $accountDetails = CentralCOA::select('acctname')
+                ->where('acctcode', '=', $acc['acctcode'])
+                ->where('eg_group', '=', $details->company == 'EGMPC' ? 'GARDENS' : $details->company)
+                ->first();
+
+            $acc['acctname'] = $accountDetails->acctname ?? 'NOT DEFINED';
+
+            if ((float) $acc['debit'] > 0) {
+                $totalDebit += (float) $acc['debit'];
+                $finalResult[] = $acc;
+            }
+
+            //if cash account add to vouchers payable
+            if ((float) $acc['credit'] > 0) {
+
+                $isCashAcc = CashAccounts::where('acctcode', $acc['acctcode'])
+                    ->first();
+
+                if (empty($isCashAcc)) {
+                    //lib
+                    $checkLbCashAcc = LBCashAccounts::where('acctcode', $acc['acctcode'])
+                        ->first();
+
+                    if (!empty($checkLbCashAcc)) {
+                        $vouchersPayable += (float) $acc['credit'];
+                    } else {
+                        $totalCredit += (float) $acc['credit'];
+                        $finalResult[] = $acc;
+                    }
+                } else {
+                    $vouchersPayable += (float) $acc['credit'];
+                }
+            }
+        }
+
+        $acctcode = '200 100'; //default
+
+        if ($vouchersPayable > 0) {
+            $vouchersPayable = (float) $totalDebit - (float) $totalCredit;
+        }
+
+        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES" || $details->Company == 'GARDEN PAWS') {
+            $acctcode = '200 200';
+        }
+
+        $payableEntry = [
+            'acctcode' => $acctcode,
+            'debit' => 0,
+            'credit' => $vouchersPayable,
+            'acctname' => 'VOUCHERS PAYABLE',
+        ];
+
+        $finalResult[] = $payableEntry;
+
+        $payees = [];
+
+        //check if rrf exists
+        $rfvNonJV = RFVHead::selectRaw("recipient, rfvamount")
+            ->where('tRfvHead.brcode', $details->brcode)
+            ->where('tRfvHead.cancelled', '=', 0)
+            ->where('tRfvHead.jvnum', '=', 0)
+            ->whereIn('tRfvHead.rrfnum', $references)
+            ->get()
+            ->toArray();
+
+        $rfvWithJV = RFVHead::selectRaw("recipient, rfvamount")
+            ->where('tRfvHead.brcode', $details->brcode)
+            ->where('tRfvHead.cancelled', '=', 0)
+            ->where('tRfvHead.jvnum', '>', 0)
+            ->whereIn('tRfvHead.rrfnum', $references)
+            ->get()
+            ->toArray();
+
+        foreach (array_merge($rfvNonJV, $rfvWithJV) as $entry) {
+            $recipient = trim($entry['recipient']);
+            $amount = (float) $entry['rfvamount'];
+
+            if (!in_array($recipient, $payees)) {
+                //check if in ttaxpayer
+
+                $details = TaxPayers::select('TIN')
+                    ->where('RegName', $recipient)
+                    ->first();
+
+                if (empty($details)) {
+                    continue;
+                }
+
+                $payees[] = [
+                    'payee' => $recipient,
+                    'tin' => $details->TIN ?? 'xxx',
+                    'amount' => $amount,
+                ];
+            }
+        }
+
+        return response()->json([
+            'entries' => $finalResult,
+            'payees' => $payees,
+            'particulars' => $particulars,
+        ], 200);
+    }
+
+    private function fetchCert(object $details)
+    {
+        $referenceNumbers = explode(',', $details->refnumber);
+
+        //remove 0 and trim all rrfnumbers
+        $references = array_values(array_filter(array_map(function ($value) {
+            return (trim($value)) ? (trim($value)) : null;
+        }, $referenceNumbers)));
+
+        //check if data exists
+        $certQuery = CertificationHead::select('description', 'remarks', 'supplier', 'tin')
+            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
+            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp']);
+
+        if ($details->brcode == '003') {
+            $certQuery->whereIn('brcode', ['003', '400', '001']);
+        } else if ($details->brcode == '700') {
+            $certQuery->whereIn('brcode', ['705']);
+        } else {
+            $certQuery->where('brcode', $details->brcode);
+        }
+
+        $certHead = $certQuery->first();
+
+        $poRefQuery = CertificationBody::select('PoNumber')
+            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
+            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
+            ->where('PoNumber', '!=', '');
+
+        if ($details->brcode == '003') {
+            $poRefQuery->whereIn('brcode', ['003', '400', '001']);
+        } else if ($details->brcode == '700') {
+            $poRefQuery->whereIn('brcode', ['705']);
+        } else {
+            $poRefQuery->where('brcode', $details->brcode);
+        }
+
+        $certBody = $poRefQuery
+            ->distinct()
+            ->get();
+
+        $POReferences = [];
+
+        foreach ($certBody as $item) {
+            $POReferences[] = $item->PoNumber;
+        }
+
+        $certHead['particulars'] = ($certHead?->description ? $certHead->description : ($certHead->remarks ?? '')) . (count($POReferences) > 0 ? ' (PO Ref#: ' . implode(',', $POReferences) . ')' : '');
+        //
+
+        $poQuery = PurchaseHead::select('Terms')
+            ->whereIn('PONumber', $POReferences);
+
+        if ($details->brcode == '003') {
+            $poQuery->whereIn('brcode', ['003', '400', '001']);
+        } else if ($details->brcode == '700') {
+            $poQuery->whereIn('brcode', ['705']);
+        } else {
+            $poQuery->where('brcode', $details->brcode);
+        }
+
+        $termsData = $poQuery->distinct()
+            ->get();
+
+        $terms = [];
+        foreach ($termsData as $item) {
+            if (trim($item->Terms) != '') {
+                $terms[] = trim($item->Terms);
+            }
+        }
+
+        $certHead['particulars'] .= (count($terms) > 0 ? ' (Terms: ' . implode(',', $terms) . ')' : '');
+
+        $joRefQuery = CertificationBody::select('JoNumber')
+            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
+            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
+            ->where('JoNumber', '!=', '');
+
+        if ($details->brcode == '011') {
+            $joRefQuery->whereIn('brcode', ['001']);
+        } else if ($details->brcode == '700') {
+            $joRefQuery->whereIn('brcode', ['705']);
+        } else {
+            $joRefQuery->where('brcode', $details->brcode);
+        }
+
+        $JoBody = $joRefQuery
+            ->distinct()
+            ->get();
+
+        $JOReferences = [];
+
+        foreach ($JoBody as $item) {
+            $JOReferences[] = $item->JoNumber;
+        }
+
+        $certHead['particulars'] .= (count($JOReferences) > 0 ? ' (JO Ref#: ' . implode(',', $JOReferences) . ')' : '');
+
+        $certMain = CertificationAcctEntry::selectRaw("acctcode, SUM(debit) as debit, SUM(credit) as credit")
+            ->whereRaw("(TRY_CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
+            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp']);
+
+        if ($details->brcode == '011') {
+            $certMain->whereIn('brcode', ['011', '400', '001']);
+        } else if ($details->brcode == '700') {
+            $certMain->whereIn('brcode', ['705']);
+        } else {
+            $certMain->where('brcode', $details->brcode);
+        }
+
+        $certMain = $certMain->groupBy('acctcode')
+            ->get()
+            ->toArray();
+
+        $combined = [];
+
+        foreach ($certMain as $entry) {
+            $acctcode = $entry['acctcode'];
+            if (!isset($combined[$acctcode])) {
+                $combined[$acctcode] = ['acctcode' => $acctcode, 'debit' => 0, 'credit' => 0];
+            }
+            $combined[$acctcode]['debit'] += $entry['debit'];
+            $combined[$acctcode]['credit'] += $entry['credit'];
+        }
+
+        if (count($combined) == 0) {
+            return response()->json(['message' => 'No accounting entries found for the provided CERTIFICATION No.'], 404);
+        }
+
+        $result = array_values($combined);
+
+        $vouchersPayable = 0;
+        $totalDebit = 0;
+        $totalCredit = 0;
+
+        $finalResult = [];
+
+        foreach ($result as &$acc) {
+            $accountDetails = CentralCOA::select('acctname')
+                ->where('acctcode', '=', $acc['acctcode'])
+                ->where('eg_group', '=', $details->company == 'EGMPC' ? 'GARDENS' : $details->company)
+                ->first();
+
+            $acc['acctname'] = $accountDetails->acctname ?? 'NOT DEFINED';
+
+            if ((float) $acc['debit'] > 0) {
+                $totalDebit += (float) $acc['debit'];
+                $finalResult[] = $acc;
+            }
+
+            //if cash account add to vouchers payable
+            if ((float) $acc['credit'] > 0 && ($acc['acctcode'] == '200 100' || $acc['acctcode'] == '200 200' || $acc['acctcode'] == '02111')) {
+                $vouchersPayable += (float) $acc['credit'];
+            } else if ((float) $acc['credit'] > 0) {
+
+                $cashAccQuery = CashAccounts::where('acctcode', $acc['acctcode']);
+
+                if ($details->brcode == '001') {
+                    $cashAccQuery->whereIn('brcode', ['011', '400', '001']);
+                } else if ($details->brcode == '700') {
+                    $cashAccQuery->whereIn('brcode', ['705']);
+                } else {
+                    $cashAccQuery->where('brcode', $details->brcode);
+                }
+
+                $isCashAcc = $cashAccQuery->first();
+
+                if (empty($isCashAcc)) {
+                    //lib
+                    $totalCredit += (float) $acc['credit'];
+                    $finalResult[] = $acc;
+                } else {
+                    $vouchersPayable += (float) $acc['credit'];
+                }
+            }
+        }
+
+        $acctcode = '200 100'; //default
+
+        if ($vouchersPayable > 0) {
+            $vouchersPayable = (float) $totalDebit - (float) $totalCredit;
+        }
+
+        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES" || $details->Company == 'GARDEN PAWS') {
+            $acctcode = '200 200';
+        }
+
+        $payableEntry = [
+            'acctcode' => $acctcode,
+            'debit' => 0,
+            'credit' => $vouchersPayable,
+            'acctname' => 'VOUCHERS PAYABLE',
+        ];
+
+        $finalResult[] = $payableEntry;
+
+        return response()->json([
+            'entries' => $finalResult,
+            'payees' => [
+                [
+                    'payee' => $certHead['supplier'],
+                    'tin' => $certHead['tin'],
+                    'amount' => $vouchersPayable,
+                ]
+            ],
+            'particulars' => $certHead['particulars'],
+        ], 200);
+    }
+
+    private function fetchRPCF(object $details)
+    {
+        $referenceNumbers = explode(',', $details->refnumber);
+
+        //remove 0 and trim all rrfnumbers
+        $references = array_values(array_filter(array_map(function ($value) {
+            return (trim($value)) ? intval(trim($value)) : null;
+        }, $referenceNumbers)));
+
+        //check if data exists
+        $pcvMain = PCVHead::selectRaw("acctcode, SUM(debit) as debit, SUM(credit) as credit")
+            ->leftJoin('tpcvbody', function ($join) {
+                $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                    ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+            })
+            ->where('tpcvhead.brcode', $details->brcode)
+            ->where('tpcvhead.cancelled', '=', 0)
+            ->whereIn('tpcvhead.rrfnum', $references)
+            ->groupBy('acctcode')
+            ->get()
+            ->toArray();
+
+        $combined = [];
+
+        foreach ($pcvMain as $entry) {
+            $acctcode = $entry['acctcode'];
+            if (!isset($combined[$acctcode])) {
+                $combined[$acctcode] = ['acctcode' => $acctcode, 'debit' => 0, 'credit' => 0];
+            }
+            $combined[$acctcode]['debit'] += $entry['debit'];
+            $combined[$acctcode]['credit'] += $entry['credit'];
+        }
+
+        if (count($combined) == 0) {
+            return response()->json(['message' => 'No accounting entries found for the provided RPCF No.'], 404);
+        }
+
+        $result = array_values($combined);
+
+        $vouchersPayable = 0;
+        $totalDebit = 0;
+        $totalCredit = 0;
+
+        $finalResult = [];
+
+        foreach ($result as &$acc) {
+            $accountDetails = CentralCOA::select('acctname')
+                ->where('acctcode', '=', $acc['acctcode'])
+                ->where('eg_group', '=', $details->company == 'EGMPC' ? 'GARDENS' : $details->company)
+                ->first();
+
+            $acc['acctname'] = $accountDetails->acctname ?? 'NOT DEFINED';
+
+            if ((float) $acc['debit'] > 0) {
+                $totalDebit += (float) $acc['debit'];
+                $finalResult[] = $acc;
+            }
+
+            //if cash account add to vouchers payable
+            if ((float) $acc['credit'] > 0) {
+
+                $isCashAcc = CashAccounts::where('acctcode', $acc['acctcode'])
+                    ->first();
+
+                if (empty($isCashAcc)) {
+                    //lib
+                    $checkLbCashAcc = LBCashAccounts::where('acctcode', $acc['acctcode'])
+                        ->first();
+
+                    if (!empty($checkLbCashAcc)) {
+                        $vouchersPayable += (float) $acc['credit'];
+                    } else {
+                        $totalCredit += (float) $acc['credit'];
+                        $finalResult[] = $acc;
+                    }
+                } else {
+                    $vouchersPayable += (float) $acc['credit'];
+                }
+            }
+        }
+
+        $acctcode = '200 100'; //default
+
+        if ($vouchersPayable > 0) {
+            $vouchersPayable = (float) $totalDebit - (float) $totalCredit;
+        }
+
+        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES" || $details->Company == 'GARDEN PAWS') {
+            $acctcode = '200 200';
+        }
+
+        $payableEntry = [
+            'acctcode' => $acctcode,
+            'debit' => 0,
+            'credit' => $vouchersPayable,
+            'acctname' => 'VOUCHERS PAYABLE',
+        ];
+
+        $finalResult[] = $payableEntry;
+
+        return response()->json([
+            'entries' => $finalResult,
+            'payees' => [],
+            'particulars' => '',
         ], 200);
     }
 }

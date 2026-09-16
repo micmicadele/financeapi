@@ -70,28 +70,48 @@
                         style="background-color:#666666; text-align: left; font-size: 18px; font-weight: bold; padding-left:15px; height:10mm; width:7%;">
                     </td>
                     <td
-                        style="background-color:#999999; text-align: left; font-size: 18px; font-weight: bold; padding-left:15px; height:10mm; width:93%;">
+                        style="background-color:#999999; text-align: left; font-size: 18px; font-weight: bold; padding-left:15px; height:10mm; width:70%;">
                         DISBURSEMENT VOUCHER
+                    </td>
+                    <td
+                        style="background-color:#999999; text-align: left; font-size: 30px; font-weight: bold; padding-left:15px; height:10mm; width:23%;">
+                        NO. {{ $header->dvnumber }}
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="2"
+                        style=" text-align: left; font-size: 12px; font-weight: bold; padding-left:15px; height:10mm; width:70%;">
+                    </td>
+                    <td
+                        style="text-align: left; font-size: 12px; font-weight: bold; padding-left:15px; height:10mm; width:30%;">
+                        {{ $header->transmitto && $header->transmitto != '' ? $header->dvtransmital : '' }}
                     </td>
                 </tr>
             </table>
 
             <table style="width: 100%;">
                 <tr>
-                    <td style="width: 50%"> <img style="margin: 15px;" src={{ $logo }} height=80
-                            width="auto" /></td>
-                    <td style="width: 50%; text-align:right; padding-right:10mm;">
-                        <span style='font-size:30px;'>No. {{ $header->dvnumber }}</span>
+                    <td style="width: 10%"> <img style="margin-left:10mm; margin-bottom: 5mm;" src={{ $logo }}
+                            height=80 width="auto" /></td>
+                    <td style="width: 90%; text-align:left; padding-right:10mm;">
+                        <div style='margin-left:7mm;'>
+                            <span style='font-size:20px; font-weight:bolder;'>
+                                <b>{{ strtoupper(strtolower($header->branchName)) }}</b>
+                            </span>
+                            <p><span
+                                    style='font-size:14px;'>{{ strtoupper(strtolower($header->branchLocation)) }}</span>
+                                <br />
+                                <span style='font-size:10px;'>
+                                    <b>{{ strtoupper(strtolower($header->branchAddress)) }}</b>
+                                </span>
+                            </p>
+
+                        </div>
                     </td>
                 </tr>
             </table>
 
-            <div style='margin-left:7mm;'>
-                <span style='font-size:20px; font-weight:bolder;'>
-                    <b>{{ strtoupper(strtolower($header->branchName)) }}</b>
-                </span>
-                <p style='font-size:8px;'>{{ strtoupper(strtolower($header->branchAddress)) }}</p>
-            </div>
+
         </header>
 
         {{-- dv details --}}
@@ -159,7 +179,6 @@
                 <tr style="text-align: center;">
                     <td style="text-align: left;">
                         {{ $acc['acctcode'] }}
-                        {{ $totalRows }}
                     </td>
                     <td style="text-align: left;">
                         {{ $acc['acctname'] }}
@@ -285,7 +304,7 @@
             <table class='page_footer' style='width: 100%; border-top: solid 1px #000;'>
                 <tr>
                     <td style='text-align: left; width: 90%; font-size:9px;'>
-                        Date Printed: <b>{{ $header->dateprinted }}</b>
+                        Flow | Date Printed: <b>{{ $header->dateprinted }}</b>
                         {{ $header->remi ? '| ' . $header->remi : '' }}
                     </td>
                     <td style="text-align: right; width: 10%; font-size:9px;">

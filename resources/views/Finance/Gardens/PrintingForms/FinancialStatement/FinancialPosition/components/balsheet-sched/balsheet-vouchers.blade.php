@@ -1,15 +1,11 @@
-<table border=1 style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:27mm; color:#222;">
+<table style="font-size:12px; width:100%; color:#222;">
     @php
-        $tempareaid = '';
         $ttotal = $ttotal1 = $ttotal2 = 0;
-        $row_count = 0;
-        $body_count = count($disarray);
         $xprint_total = $xprint_total1 = $xprint_total2 = 0;
     @endphp
 
     @foreach ($disarray as $row)
         @php
-            $row_count++;
             $dvnumber = trim($row['dvnumber']);
             $dvdate = trim($row['dvdate']);
             $payee = trim($row['payee']);
@@ -45,19 +41,8 @@
             <td width='200' height='20'>{{ $payee }}</td>
             <td width='60' height='20' align='right'>{{ $total }}</td>
             <td width='60' height='20' align='right'>{{ $total1 }} </td>
-            <td width='60' height='20' align='right'>{{ $total2 }} {{ $row_count }}</td>
+            <td width='60' height='20' align='right'>{{ $total2 }} </td>
         </tr>
-
-        @if ($row_count > 22 && $body_count != 21)
-            @include(
-                'Finance.Gardens.PrintingForms.FinancialStatement.FinancialPosition.components.balsheet-sched-cut',
-                [
-                    'header' => $header,
-                    'disacctcode' => $disacctcode,
-                ]
-            )
-            @php $row_count = 0; @endphp
-        @endif
     @endforeach
 
     @php

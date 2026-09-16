@@ -23,7 +23,7 @@ use PHPUnit\Framework\MockObject\Stub\ReturnReference;
 class SJPrintingMotherCtrl extends Controller
 {
     // --SJ PRINT 3
-    public function SJPrint($date_from, $date_to, $brcode, $userid)
+    public function SJPrint($date_from, $date_to, $brcode, $userid, $format)
     {
         set_time_limit(0);
         $helper = new UtilitiesCtrl();
@@ -39,11 +39,11 @@ class SJPrintingMotherCtrl extends Controller
         $arrnolots = [];
         $arrentry = [];
         $arrtrivplan = [];
-
+        $account_array = [];
         //details
         $details = $helper->fetchDateDetails($date_from, $date_to);
         //report header
-        $header = (array) 
+        $header = (array)
             [
                 'title' => 'Sales Journal - ORIGINAL LOTS',
                 'branch_details' => $libraries->getBranchDetails($branch_code),
@@ -84,26 +84,46 @@ class SJPrintingMotherCtrl extends Controller
         $this->fetchLotsByType($details, $branch_code, 2, $final_array, $arrnolots, $arrentry, 'complete');
         $this->fetchLotsByType($details, $branch_code, 1, $final_array, $arrnolots, $arrentry, 'complete', );
 
+        if (count($final_array) != 0) {
+            $final_array['LOT']['COMPLETE'] =
+                $this->mergeByContractNumber($final_array);
+
+            foreach ($final_array['LOT']['COMPLETE'] as &$branch) {
+                foreach ($branch as &$courtLots) {
+                    usort($courtLots, function ($a, $b) {
+                        $dateCompare = strtotime($a->contract_date) <=> strtotime($b->contract_date);
+
+                        if ($dateCompare !== 0) {
+                            return $dateCompare;
+                        }
+
+                        return strcmp($a->contract_number, $b->contract_number);
+                    });
+                }
+            }
+        }
         //complete list triv
         $this->fetchCompleteTrivantage($details, $branch_code, 2, $final_array, 'complete', $arrtrivplan, $arrentry);
         $this->fetchCompleteTrivantage($details, $branch_code, 1, $final_array, 'complete', $arrtrivplan, $arrentry);
 
         // return $arrnolots;
-        $this->SJEntry($details, $branch_code, $arrsj, $arrentry, $final_array);
+        $this->SJEntry($details, $branch_code, $arrsj, $arrentry, $account_array);
 
-        $this->JVEntry($branch_code, $arr_jv, $arrnolots, $arrentry, $arrtrivplan, $details, $final_array);
+        $this->JVEntry($branch_code, $arr_jv, $arrnolots, $arrentry, $arrtrivplan, $details, $account_array);
 
         // return $final_array;
 
         if (count($final_array) == 0) {
             return response()->json(['message' => 'NOTICE: No data found!'], 400);
         }
-
+        if ($format === 'excel') {
+            return $final_array;
+        }
         // Print
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.SalesJournal.sales-journal3',
-            ['header' => $header, 'body' => $final_array]
-        )->setPaper('letter', 'portrait');
+            ['header' => $header, 'body' => $final_array, 'account' => $account_array]
+        )->setPaper('letter', 'landscape');
 
         return $pdf->stream('SALES-JOURNAL_4_' . $branch_code . '_' . strtoupper($header['period_covered']) . ".pdf");
     }
@@ -137,7 +157,7 @@ class SJPrintingMotherCtrl extends Controller
             return response()->json(['message' => "NOTICE: No data found!"], 400);
         }
     }
-    public function SJEntry($details, $branch_code, &$arrsj, &$arrentry, &$final_array)
+    public function SJEntry($details, $branch_code, &$arrsj, &$arrentry, &$account_array)
     {
         //-- SJ Entries
         $juanslife = 0;
@@ -346,15 +366,15 @@ class SJPrintingMotherCtrl extends Controller
                     'cdebit' => $cdebit,
                     'ccredit' => $ccredit,
                 ];
-
-                $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $base_array;
+                $account_array['SALES JOURNAL ENTRY'][] = $base_array;
+                // $final_array['ACCOUNT']['ENTRY']['']['SALES JOURNAL ENTRY'][] = $base_array;
             }
 
         }
 
         //-- End SJ Entries
     }
-    public function JVEntry($branch_code, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, $details, &$final_array)
+    public function JVEntry($branch_code, &$arr_jv, &$arrnolots, &$arrjvent, &$arrtrivplan, $details, &$account_array)
     {
         //-- JV Entries
         $arr_jv = [
@@ -527,8 +547,8 @@ class SJPrintingMotherCtrl extends Controller
                     'cdebit' => $cdebit,
                     'ccredit' => $ccredit,
                 ];
-
-                $final_array['ACCOUNT']['ENTRY']['']['CLOSING ENTRY'][] = $base_array;
+                $account_array['CLOSING ENTRY'][] = $base_array;
+                // $final_array['ACCOUNT']['ENTRY']['']['CLOSING ENTRY'][] = $base_array;
             }
         }
     }
@@ -537,7 +557,7 @@ class SJPrintingMotherCtrl extends Controller
         $array_key = $list == '' ? ($sale_type == 2 ? 'INSTALLMENT' : "CASH") : 'COMPLETE';
 
 
-        $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots');
+        return $lots_installment = $this->checkDataPerType($details, $branch_code, $sale_type, 'lots');
 
         if (!empty($lots_installment)) {
 
@@ -603,13 +623,20 @@ class SJPrintingMotherCtrl extends Controller
                         ->toArray();
                 }
 
+                $results = collect();
 
-                $rslot = SalesJournalHead::where('brcode', $branch_code)
-                    ->whereBetween('contdate', [$details->date1, $details->date2])
-                    ->where('epi', 0)
-                    ->whereIn('uid', $headuid)
-                    ->orderBy('contno')
-                    ->get();
+                foreach (array_chunk(array_unique($headuid), 2000) as $chunk) {
+                    $results = $results->merge(
+                        SalesJournalHead::where('brcode', $branch_code)
+                            ->whereBetween('contdate', [$details->date1, $details->date2])
+                            ->where('epi', 0)
+                            ->whereIn('uid', $chunk)
+                            ->orderBy('contno')
+                            ->get()
+                    );
+                }
+
+                $rslot = $results->sortBy('contno')->values();
 
                 // Check if any records were found
                 if ($rslot->isNotEmpty()) {
@@ -619,8 +646,10 @@ class SJPrintingMotherCtrl extends Controller
                         $contract_number = $data->contno;
                         $buyer = trim($data->buyer);
                         $previous_contract_number = $data->prevcn;
-                        $previous_lots = $data->prevlots == 0 ? '' : $data->prevlots;
-                        $previous_contract_price = $data->prevcp == 0 ? '' : $data->prevcp;
+                        $previous_lots = $data->prevlots == 0 ? 0 : (float) $data->prevlots;
+                        $previous_contract_price = $data->prevcp == 0
+                            ? 0
+                            : (float) $data->prevcp;
                         $remarks = '';
                         $appraisal = 0;
 
@@ -659,14 +688,14 @@ class SJPrintingMotherCtrl extends Controller
                                 $appraisal += round(floatval($lot_transaction_type->appraisal), 2);
                                 //change remarks
                                 // $base_array->contract_date = '';
-                                $base_array->contract_number = $previous_contract_number;
+                                // $base_array->contract_number = $previous_contract_number;
                                 $base_array->no_of_lots = $previous_lots;
                                 $base_array->lot_price = $appraisal;
                                 $base_array->remarks = strtoupper($transaction_type)
                                     . "\nPrev CN: {$previous_contract_number}"
-                                    . "\nPrev CP: " . number_format($previous_contract_price, 2)
+                                    . "\nPrev CP: " . $previous_contract_price
                                     . "\nPrev Lots: {$previous_lots}"
-                                    . "\nApp. Inc.: " . number_format($appraisal, 2);
+                                    . "\nApp. Inc.: " . $appraisal;
                             }
 
                             if ($transaction_type === "TRANSFER" || $transaction_type === "DOWNGRADE" || $transaction_type === "REINSTATE" || $transaction_type === "RESTRUCTURE") {
@@ -689,8 +718,11 @@ class SJPrintingMotherCtrl extends Controller
                             $perpetual_care_fee = round(floatval($lot_details->perpetual_care_fee));
 
                             if ($base_array->remarks != '') {
+
+                                // return [$contract_price, $previous_contract_price, $document_fee];
                                 $no_of_lots -= $previous_lots;
-                                $contract_price -= $previous_contract_price + $appraisal;
+                                // $contract_price -= $previous_contract_price + $appraisal;
+                                $contract_price -= $previous_contract_price;
                                 $perpetual_care_fee = round($contract_price * 0.1, 2);
                             }
 
@@ -719,6 +751,11 @@ class SJPrintingMotherCtrl extends Controller
                             "type" => strtolower($array_key),
                             "devcost" => $devcost
                         ];
+                    }
+                    if (isset($final_array['LOT'][$array_key][$br_name][$area_name])) {
+                        usort($final_array['LOT'][$array_key][$br_name][$area_name], function ($a, $b) {
+                            return strcmp($a->contract_number, $b->contract_number);
+                        });
                     }
                 }
                 if ($list != 'complete') {
@@ -962,41 +999,33 @@ class SJPrintingMotherCtrl extends Controller
         }
         return $sj_triv;
     }
-    public function getLotType($branch_code, $date1, $date2, )
+    public function getLotType($branch_code, $date1, $date2)
     {
-        $sj_head = SalesJournalHead::where('brcode', $branch_code)
-            ->whereBetween('contdate', [$date1, $date2])
-            ->where('epi', 0)
-            ->pluck('uid')
-            ->toArray();
         $area_gpr_1 = areaGPR::where('brcode', $branch_code)
             ->where('bookcode', $branch_code)
             ->where('expansion', 1)
-            ->distinct()
-            ->pluck('areaid')
-            ->toArray();
+            ->pluck('areaid');
+
         $area_gpr_2 = areaGPR::where('brcode', $branch_code)
             ->where('bookcode', '<>', $branch_code)
+            ->pluck('areaid');
+
+        return SalesJournalLot::select(
+            'areaid as id',
+            'areaname as name'
+        )
+            ->whereIn('headuid', function ($query) use ($branch_code, $date1, $date2) {
+                $query->select('uid')
+                    ->from('fin_tbl_sjhead')
+                    ->where('brcode', $branch_code)
+                    ->whereBetween('contdate', [$date1, $date2])
+                    ->where('epi', 0);
+            })
+            ->whereNotIn('areaid', $area_gpr_1)
+            ->whereNotIn('areaid', $area_gpr_2)
             ->distinct()
-            ->pluck('areaid')
-            ->toArray();
-
-        if (!empty($sj_head)) {
-            $lot = SalesJournalLot::select(
-                'areaid as id',
-                'areaname as name',
-            )->whereIn('headuid', $sj_head)
-                ->whereNotIn('areaid', $area_gpr_1)
-                ->whereNotIn('areaid', $area_gpr_2)
-                ->distinct()
-                ->orderBy('areaname')
-                ->get();
-
-            if (empty($lot)) {
-                return [];
-            }
-        }
-        return $lot;
+            ->orderBy('areaname')
+            ->get();
     }
     public function checkDataPerType($details, $branch_code, $sale_type, $type)
     {
@@ -1031,5 +1060,44 @@ class SJPrintingMotherCtrl extends Controller
             return $lot;
         }
 
+    }
+    public function mergeByContractNumber(array $final_array)
+    {
+        $merged = [];
+
+        $sourcesToMerge = ['INSTALLMENT', 'CASH'];
+
+        foreach ($sourcesToMerge as $source) {
+
+            foreach ($final_array['LOT'][$source] ?? [] as $branch => $areas) {
+
+                foreach ($areas as $area => $rows) {
+
+                    foreach ($rows as $row) {
+
+                        $key = trim($row->contract_number);
+
+                        if (!isset($merged[$branch][$area][$key])) {
+
+                            $merged[$branch][$area][$key] = clone $row;
+
+                        } else {
+
+                            $existing = $merged[$branch][$area][$key];
+
+                            $existing->no_of_lots += (float) ($row->no_of_lots ?? 0);
+                            $existing->lot_price += (float) ($row->lot_price ?? 0);
+                            $existing->doc_fee += (float) ($row->doc_fee ?? 0);
+                            $existing->pcf += (float) ($row->pcf ?? 0);
+                            $existing->sales += (float) ($row->sales ?? 0);
+
+                            $merged[$branch][$area][$key] = $existing;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $merged;
     }
 }

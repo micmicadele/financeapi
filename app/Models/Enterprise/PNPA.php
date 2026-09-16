@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Models\Enterprise;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class PNPA extends Model
+{
+    use HasFactory;
+    protected $table = "tPNPA";
+    protected $fillable = [
+        "BrCode",
+        "OPNumber",
+        "BuyersCode",
+        "FirstName",
+        "MiddleName",
+        "LastName",
+        "Suffix",
+        "Corporation",
+        "Dob",
+        "Landline",
+        "Mobile",
+        "BRemarks",
+        "ContractNumber",
+        "ContractDate",
+        "ContractYear",
+        "Reference",
+        "PCF",
+        "VAT",
+        "LLP",
+        "ContractPrice",
+        "Terms",
+        "InterestRate",
+        "DPAmount",
+        "DPPaid",
+        "DueDt1",
+        "FirstDue",
+        "TrivPlan",
+        "TrivNo",
+        "TransType",
+        "CollAdd",
+        "CollName",
+        "PayTru",
+        "Signatory",
+        "SAO",
+        "AgentCode",
+        "MapClerk",
+        "AreaCode",
+        "Remarks",
+        "AddUser",
+        "AddDate",
+        "EditUser",
+        "EditDate",
+        "Printed",
+        "PrintedDate",
+        "UniqueId",
+        "Cancelled",
+        "MktgDate",
+        "Status",
+        "WaivePen",
+        "Below50",
+        "EditDate",
+        "Gender",
+        "InsurancePrem",
+        "CancelDate",
+        "COLLADDRESS",
+        "JL",
+        "trivmi",
+        "MOBILEALL",
+        "reporttag",
+        "Subdivision",
+        'Region',
+        'HouseNo',
+        'Barangay',
+        'Street',
+        'City',
+        'Province',
+    ];
+    public $timestamps = false;
+}

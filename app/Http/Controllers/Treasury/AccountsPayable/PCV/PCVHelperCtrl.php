@@ -8,10 +8,11 @@ use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\Employee;
 use App\Models\Libraries\PIS\LBBranch;
-use App\Models\PCVRRF;
+
 use App\Models\Treasury\IAPSUser;
 use App\Models\Treasury\LBCashAccounts;
 use App\Models\Treasury\PCVHead;
+use App\Models\Treasury\PCVRRF;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -51,7 +52,7 @@ class PCVHelperCtrl extends Controller
             $new_data = [
                 'prepared' => [
                     'name' => $prepared[0],
-                    'position' => $prepared[1]
+                    'position' => end($prepared)
                 ],
                 'checked' => [
                     'name' => $checked[0],
@@ -63,13 +64,12 @@ class PCVHelperCtrl extends Controller
                 ],
             ];
 
-
             foreach ($new_data as $key => &$data) {
                 $data['wname'] = $this->getEmployeeName((string) $data['name'])->empname;
             }
 
             $signatories['preparedBy']['name'] = $new_data['prepared']['wname'];
-            $signatories['preparedBy']['position'] = isset($prepared[1]) ? $prepared[1] : '';
+            $signatories['preparedBy']['position'] = end($prepared) ?: '';
 
             $signatories['checkedBy']['name'] = $new_data['checked']['wname'];
             $signatories['checkedBy']['position'] = isset($checked[1]) ? $checked[1] : '';
@@ -84,12 +84,20 @@ class PCVHelperCtrl extends Controller
     public function getRRFSignatories($BrCode, $empid)
     {
         $signatories = [
-            'preparedBy' => ['name' => '', 'position' => ''],
-            'checkedBy' => ['name' => '', 'position' => ''],
-            'notedBy' => ['name' => '', 'position' => ''],
+            'preparedBy' => ['name' => '', 'position' => '', 'empid' => ''],
+            'checkedBy' => ['name' => '', 'position' => '', 'empid' => ''],
+            'notedBy' => ['name' => '', 'position' => '', 'empid' => ''],
         ];
 
-        $tpcvrrf = DB::table('TFINANCE.dbo.tpcvrrf')
+        $getUserDetails = Employee::select('lbBranch.BrCode')
+            ->leftJoin('lbBranch', 'lbBranch.BrLoc', 'tEmployee.Division')
+            ->where('tEmployee.EmpID', '=', $empid)
+            ->first();
+
+        $BrCode = !empty($getUserDetails) ? $getUserDetails->BrCode : $BrCode;
+
+        $tpcvrrf = DB::connection('tfinance')
+            ->table('TFINANCE.dbo.tpcvrrf')
             ->where('brcode', $BrCode);
 
         if ($empid == "354" || $empid == "1222") {
@@ -114,24 +122,56 @@ class PCVHelperCtrl extends Controller
             $preparedPos = trim($preparedArr[1] ?? '');
             $preparedEmp = $this->getEmployeeName($preparedName);
             $signatories['preparedBy']['name'] = $preparedEmp->empname ?? $preparedName;
-            $signatories['preparedBy']['position'] = $preparedPos ?: ($preparedEmp->positn ?? '');
+            $signatories['preparedBy']['position'] = $preparedPos ? $preparedPos : ($preparedEmp->positn ?? '');
+            $signatories['preparedBy']['empid'] = $preparedEmp->empid ?? '';
 
             // Checked By
             $checkedName = trim($checkedArr[0] ?? '');
             $checkedPos = trim($checkedArr[1] ?? '');
             $checkedEmp = $this->getEmployeeName($checkedName);
             $signatories['checkedBy']['name'] = $checkedEmp->empname ?? $checkedName;
-            $signatories['checkedBy']['position'] = $checkedPos ?: ($checkedEmp->positn ?? '');
+            $signatories['checkedBy']['position'] = $checkedPos ?  $checkedPos : ($checkedEmp->positn ?? '');
+            $signatories['checkedBy']['empid'] = $checkedEmp->empid ?? '';
 
             // Noted By
             $notedName = trim($notedArr[0] ?? '');
             $notedPos = trim($notedArr[1] ?? '');
             $notedEmp = $this->getEmployeeName($notedName);
             $signatories['notedBy']['name'] = $notedEmp->empname ?? $notedName;
-            $signatories['notedBy']['position'] = $notedPos ?: ($notedEmp->positn ?? '');
+            $signatories['notedBy']['position'] = $notedPos ? $notedPos : ($notedEmp->positn ?? '');
+            $signatories['notedBy']['empid'] = $notedEmp->empid ?? '';
         }
 
         return $signatories;
+    }
+
+    // Prefill for the pre-post signatories dialog (Prepared / Checked / Noted by).
+    // Returns the current default so the dialog opens pre-filled and editable.
+    public function getRrfSignatory($brcode, $empid)
+    {
+        return response()->json($this->getRRFSignatories($brcode, $empid));
+    }
+
+    public function resolveRrfSignatories(array $reqSig): array
+    {
+        $roles = ['preparedBy', 'checkedBy', 'notedBy'];
+        $out = [];
+
+        foreach ($roles as $role) {
+            $empid = trim($reqSig[$role]['empid'] ?? '');
+            $name  = trim($reqSig[$role]['name'] ?? '');
+            $pos   = trim($reqSig[$role]['position'] ?? '');
+
+            if ($empid !== '') {
+                $emp = $this->getEmployeeName($empid);
+                $name = $emp->empname ?? $name;
+                $pos  = $pos !== '' ? $pos : ($emp->positn ?? '');
+            }
+
+            $out[$role] = ['name' => $name, 'position' => $pos, 'empid' => $empid];
+        }
+
+        return $out;
     }
 
     public function getPCVNumber($BrCode)
@@ -167,7 +207,7 @@ class PCVHelperCtrl extends Controller
         return $emp_details;
     }
 
-    public function filterTaxPayers($filter, $search)
+    public function filterTaxPayers(string $filter, string $search)
     {
         $atc_codes = [];
         $tax_payers = TaxPayers::select('RegName', 'TIN', 'atc_code');
@@ -255,8 +295,8 @@ class PCVHelperCtrl extends Controller
                 ->where('BrCode', $BrCode)
                 ->first();
 
-            $coa = DB::table("$branch_details->mydb.dbo.lbCoA")
-                ->select('acctcode', 'acctname')
+            $coa = DB::connection('tfinance')->table("$branch_details->mydb.dbo.lbCoA")
+                ->selectRaw("acctcode, acctname, CONCAT(acctcode, ' | ', acctname) as custom_value")
                 ->orderBy('acctcode')
                 ->orderBy('acctname')
                 ->get();
@@ -267,16 +307,33 @@ class PCVHelperCtrl extends Controller
         }
     }
 
-    public function getBranchDetails(string $br_code)
+    public function getHOCOA()
     {
+        $coa = LBCoa::selectRaw(
+            "acctcode, acctname, CONCAT(acctcode, ' | ', acctname) as custom_value"
+        )
+            ->where('status', 1)
+            ->orderBy('acctcode')
+            ->orderBy('acctname')
+            ->get();
+
+        return response()->json($coa);
+    }
+
+    public function getBranchDetails(?string $br_code)
+    {
+        if (!$br_code) {
+            return (object) ['Company' => '', 'BrLoc' => '', 'BrCode' => '', 'mydb' => 'TFINANCE'];
+        }
+
         return LBBranch::find($br_code);
     }
 
     public function getRRFDetails($brcode, $temp_rrfnumber, &$signatories)
     {
-        $rrf_details = DB::table('TFINANCE.dbo.tpcvrrf')
-            ->where('rrfnumber', $temp_rrfnumber)
+        $rrf_details = PCVRRF::where('rrfnumber', $temp_rrfnumber)
             ->where('brcode', $brcode)
+            ->orderBy('UniqueID', 'desc')
             ->first();
 
         $signatories['sign1'] = str_replace('ï¿½', 'Ñ', $rrf_details->preparedby ?? "");
@@ -300,8 +357,6 @@ class PCVHelperCtrl extends Controller
             $rfvcode = "100 100-02-02";
             $vpcode = "200 200";
         }
-
-        return [$rfvcode, $vpcode];
     }
 
     public function getInitial($word)
@@ -316,37 +371,46 @@ class PCVHelperCtrl extends Controller
         return $initial ? $initial . '.' : '';
     }
 
-    public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb = null)
+    public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb, $company = null)
     {
-        $acctcodes = PCVHead::leftJoin('tpcvbody', function ($join) {
-            $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
-                ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
-        })
-            ->where('tpcvhead.posted', 0)
+        $accQuery = PCVHead::select('tpcvbody.acctcode')
+            ->leftJoin('tpcvbody', function ($join) {
+                $join->on('tpcvhead.brcode', '=', 'tpcvbody.brcode')
+                    ->on('tpcvhead.pcvnum', '=', 'tpcvbody.pcvnum');
+            })
+            // ->where('tpcvhead.posted', 0)
             ->where('tpcvhead.cancelled', 0)
             ->where('tpcvhead.brcode', $brcode)
             ->where('tpcvhead.rrfnum', $tmprrfnumber);
 
         if ($type == 1) {
-            $acctcodes = $acctcodes->whereNotIn('acctcode', function ($query) {
-                $query->select('acctcode')->from('lbcashaccts');
+            $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) use ($company) {
+                $query->select('acctcode')
+                    ->from('TFINANCE.dbo.lbcashaccts')
+                    ->where(function ($w) use ($company) {
+                        $w->whereNull('company')->orWhere('company', $company);
+                    });
             });
         } else {
-            $acctcodes = $acctcodes->whereNotIn('acctcode', function ($query) use ($mydb, $brcode) {
-                $query->select('acctcode')->from("$mydb.dbo.tCashAccts")->where('brcode', $brcode);
+            $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) use ($mydb, $brcode) {
+                $query->select('acctcode')
+                    ->from("$mydb.dbo.tCashAccts")
+                    ->where('brcode', $brcode);
             });
         }
 
-        $acctcodes = $acctcodes->distinct()
-            ->pluck('acctcode');
+        $acctcodes = $accQuery->distinct()
+            ->get();
 
         return $acctcodes;
     }
 
     public function getRate($atc, $tin)
     {
+        //pad 0's to make it 13 digits
+        $tin = str_pad((int) $tin, 13, '0', STR_PAD_LEFT);
 
-        $rate_details = DB::table('TFINANCE.dbo.reg_atcs')
+        $rate_details = DB::connection('tfinance')->table('TFINANCE.dbo.reg_atcs')
             ->where('atc_code', $atc)
             ->first();
 
@@ -378,16 +442,16 @@ class PCVHelperCtrl extends Controller
         }
 
         try {
-            DB::beginTransaction();
+            DB::connection('tfinance')->beginTransaction();
 
             $taxpayer_detail->atc_code = $new_atccode;
             $taxpayer_detail->save();
 
-            DB::commit();
+            DB::connection('tfinance')->commit();
 
             return response()->json(['message' => "ATC code updated successfully. Rate: $rate"], 200);
         } catch (\Exception $e) {
-            DB::rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 500);
         }
     }
@@ -486,7 +550,8 @@ class PCVHelperCtrl extends Controller
             'acctcode' => $acctcode,
             'acctname' => $acctname,
             'debit' => $cdebit,
-            'credit' => $ccredit
+            'credit' => $ccredit,
+            'total' => $debit + $credit
         ];
     }
 
