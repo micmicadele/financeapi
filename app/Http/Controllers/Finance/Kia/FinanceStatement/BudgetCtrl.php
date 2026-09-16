@@ -69,9 +69,10 @@ class BudgetCtrl extends Controller
                 }
             }
 
-            $getBudgetData = TFINBudget::select('tfin_budget.uid', 'lbCoa.acctcode', 'lbCoa.acctname', 'particulars', 'amount')
-                ->leftJoin('lbCoA', 'tfin_budget.acctcode', 'lbCoA.acctcode')
+            $getBudgetData = TFINBudget::select('tfin_budget.uid', 'lb_central_coa.acctcode', 'lb_central_coa.acctname', 'particulars', 'amount')
+                ->leftJoin('lb_central_coa', 'tfin_budget.acctcode', 'lb_central_coa.acctcode')
                 ->whereDate('cutoffdate', $cutoffdate)
+                ->where('eg_group', '=', 'KIA')
                 ->where('tfin_budget.brcode', '=', $request->brcode)
                 ->orderBy('uid')
                 ->get();
