@@ -32,22 +32,6 @@ class PCVController extends Controller
         $this->auth = new UsersController();
     }
 
-    protected $require_project_codes = [
-        // "100 400-03",
-        // "200 600-22",
-        // "200 600-26",
-        "400 400-01",
-        "400 600",
-        "400 600-01",
-        "400 600-02",
-        "400 600-05",
-        "504 100",
-        "504 240",
-        "504 250",
-        "504 260",
-    ];
-
-
     protected $data_store = [
         'pcvdate',
         'pcvamount',
@@ -171,7 +155,7 @@ class PCVController extends Controller
             $construction_amount = 0;
 
             foreach ($request->pcvbody as $data) {
-                if (in_array($data['acct_code'], $this->require_project_codes)) {
+                if (in_array($data['acct_code'], $this->projectHelper->require_project_codes)) {
 
                     $construction_amount += $data['debit'] > 0 ? ($data['debit'] * -1) : $data['credit'];
 
@@ -329,7 +313,7 @@ class PCVController extends Controller
             $construction_amount = 0;
 
             foreach ($request->pcvbody as $data) {
-                if (in_array($data['acct_code'], $this->require_project_codes)) {
+                if (in_array($data['acct_code'], $this->projectHelper->require_project_codes)) {
 
                     $construction_amount += $data['debit'] > 0 ? ($data['debit'] * -1) : $data['credit'];
 
