@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\DV;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
+use App\Http\Controllers\Helpers\ProjectLedgerCtrl;
 use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Models\Admin\CertificationAcctEntry;
 use App\Models\Finance\DVBody;
@@ -31,6 +32,7 @@ use DateTime;
 class DVController extends Controller
 {
     //
+    private $projectHelper;
     private $dateToday;
     private $dateHelper;
     private $dvHelper;
@@ -54,6 +56,7 @@ class DVController extends Controller
     {
         $this->dateToday = date('Y-m-d');
         $this->dateHelper = new DateHelperCtrl();
+        $this->projectHelper = new ProjectLedgerCtrl();
         $this->dvHelper = new DVHelperCtrl();
         $this->auth = new UsersController();
     }
@@ -231,14 +234,19 @@ class DVController extends Controller
         $totalDebit = 0;
         $totalCredit = 0;
 
+        $construction_amount = 0;
+
         foreach ($request->entries as $detail) {
-            if (
-                in_array($detail['acctcode'], $this->require_project_codes)  &&
-                !$request->project_code
-            ) {
-                return response()->json([
-                    'message' => 'Construction entry found! Please indicate project code.'
-                ], 422);
+            if (in_array($detail['acctcode'], $this->require_project_codes)) {
+
+                $construction_amount += $detail['debit'] > 0 ? ($detail['debit'] * -1) : $detail['credit'];
+                //
+
+                if (!$request->project_code) {
+                    return response()->json([
+                        'message' => 'Construction entry found! Please indicate project code.'
+                    ], 422);
+                }
             }
 
             $totalDebit += floatval($detail['debit']);
@@ -397,6 +405,18 @@ class DVController extends Controller
                         'dvnumber' => $dvnumber,
                         'extracted' => 1
                     ]);
+            }
+
+            if (!$request->rrfnumber && !$request->rpcfnumber) {
+                //add to ledger of buildtrack
+                $this->projectHelper->projectLedgerEntry((object) [
+                    'brcode' => $request->brcode,
+                    'project_code' => $request->project_code,
+                    'reference_number' => $dvnumber,
+                    'reference_date' => $request->dvdate,
+                    'reference_doc' => 'DV',
+                    'amount' => $construction_amount,
+                ]);
             }
 
             //if payfom is not empty then tag dvpaydata for payroll

@@ -146,14 +146,21 @@ class RFVController extends Controller
             return response()->json(['message' => 'No account code entry found! Data will not be save.'], 422);
         }
 
+        $construction_amount = 0;
+
         foreach ($Accounts as $acc) {
             if (
-                in_array($acc['acctcode'], $this->require_project_codes)  &&
-                !$request->project_code
+                in_array($acc['acctcode'], $this->require_project_codes)
+
             ) {
-                return response()->json([
-                    'message' => 'Construction entry found! Please indicate project code.'
-                ], 422);
+
+                $construction_amount += $acc['debit'] > 0 ? ($acc['debit'] * -1) : $acc['credit'];
+
+                if (!$request->project_code) {
+                    return response()->json([
+                        'message' => 'Construction entry found! Please indicate project code.'
+                    ], 422);
+                }
             }
         }
 
@@ -220,6 +227,18 @@ class RFVController extends Controller
 
                 RFVBody::create($rfvBody);
             }
+
+            //add to ledger of buildtrack
+            $this->projectHelper->projectLedgerEntry((object) [
+                'brcode' => $brcode,
+                'project_code' => $request->project_code,
+                'reference_number' => $rfvnum,
+                'reference_date' => $date,
+                'reference_doc' => 'RFV',
+                'amount' => $construction_amount,
+            ]);
+
+
             if (in_array($brcode, ['002', '011'])) {
                 if ($request->mybrcode == $brcode) {
                     RFVHead::where('brcode', $brcode)
@@ -602,14 +621,21 @@ class RFVController extends Controller
                 return response()->json(['message' => 'RFV not found!'], 404);
             }
 
+            $construction_amount = 0;
+
             foreach ($request->Accounts as $acc) {
                 if (
-                    in_array($acc['acctcode'], $this->require_project_codes)  &&
-                    !$request->project_code
+                    in_array($acc['acctcode'], $this->require_project_codes)
+
                 ) {
-                    return response()->json([
-                        'message' => 'Construction entry found! Please indicate project code.'
-                    ], 422);
+
+                    $construction_amount += $acc['debit'] > 0 ? ($acc['debit'] * -1) : $acc['credit'];
+
+                    if (!$request->project_code) {
+                        return response()->json([
+                            'message' => 'Construction entry found! Please indicate project code.'
+                        ], 422);
+                    }
                 }
             }
 
@@ -673,6 +699,16 @@ class RFVController extends Controller
                     'details' => $account['particulars'] ?? (isset($account['details']) ? $account['details'] : ''),
                 ]);
             }
+
+            //add to ledger of buildtrack
+            $this->projectHelper->projectLedgerEntry((object) [
+                'brcode' => $request->brcode,
+                'project_code' => $request->project_code,
+                'reference_number' => $request->rfvnum,
+                'reference_date' => $request->rfvdate,
+                'reference_doc' => 'RFV',
+                'amount' => $construction_amount,
+            ]);
 
             $this->updateTagCheck(
                 $request->brcode,

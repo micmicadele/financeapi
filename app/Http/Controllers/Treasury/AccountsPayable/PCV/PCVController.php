@@ -173,7 +173,7 @@ class PCVController extends Controller
             foreach ($request->pcvbody as $data) {
                 if (in_array($data['acct_code'], $this->require_project_codes)) {
 
-                    $construction_amount = $data['debit'] > 0 ? $data['debit'] : $data['credit'];
+                    $construction_amount += $data['debit'] > 0 ? ($data['debit'] * -1) : $data['credit'];
 
                     if (!$request->project_code) {
 
@@ -331,7 +331,7 @@ class PCVController extends Controller
             foreach ($request->pcvbody as $data) {
                 if (in_array($data['acct_code'], $this->require_project_codes)) {
 
-                    $construction_amount = $data['debit'] > 0 ? $data['debit'] : $data['credit'];
+                    $construction_amount += $data['debit'] > 0 ? ($data['debit'] * -1) : $data['credit'];
 
                     if (!$request->project_code) {
                         return response()->json([
