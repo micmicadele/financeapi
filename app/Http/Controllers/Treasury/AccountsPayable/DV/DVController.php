@@ -37,9 +37,9 @@ class DVController extends Controller
     private $auth;
 
     protected $require_project_codes = [
-        "100 400-03",
-        "200 600-22",
-        "200 600-26",
+        // "100 400-03",
+        // "200 600-22",
+        // "200 600-26",
         "400 400-01",
         "400 600",
         "400 600-01",

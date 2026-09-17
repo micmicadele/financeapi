@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Http\Controllers\Helpers\ProjectLedgerCtrl;
 use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVHelperCtrl;
 use App\Models\Finance\Gardens\AccountsPayable\CancelledCheck;
@@ -31,14 +32,16 @@ class RFVController extends Controller
 {
     private LibrariesCtrl $libraries;
     private $dateToday;
+
+    private $projectHelper;
     private $dateHelper;
     private $dvHelper;
     private $rfvHelper;
 
     protected $require_project_codes = [
-        "100 400-03",
-        "200 600-22",
-        "200 600-26",
+        // "100 400-03",
+        // "200 600-22",
+        // "200 600-26",
         "400 400-01",
         "400 600",
         "400 600-01",
@@ -53,6 +56,7 @@ class RFVController extends Controller
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
+        $this->projectHelper = new ProjectLedgerCtrl();
         $this->dateToday = date('Y-m-d');
         $this->dateHelper = new DateHelperCtrl();
         $this->dvHelper = new DVHelperCtrl();

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\PCV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\ProjectLedgerCtrl;
 use App\Http\Controllers\UsersController;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
@@ -20,18 +21,21 @@ use Illuminate\Support\Facades\DB;
 class PCVController extends Controller
 {
     private $pcvHelper;
+
+    private $projectHelper;
     private $auth;
 
     public function __construct()
     {
         $this->pcvHelper = new PCVHelperCtrl();
+        $this->projectHelper = new ProjectLedgerCtrl();
         $this->auth = new UsersController();
     }
 
     protected $require_project_codes = [
-        "100 400-03",
-        "200 600-22",
-        "200 600-26",
+        // "100 400-03",
+        // "200 600-22",
+        // "200 600-26",
         "400 400-01",
         "400 600",
         "400 600-01",
@@ -151,7 +155,7 @@ class PCVController extends Controller
         return response()->json($pcv_datas);
     }
 
-    public function create($br_code)
+    public function create(string $br_code)
     {
         $latest_pcvnum = $this->pcvHelper->getPCVNumber($br_code);
         return response()->json(['pcvnumber' => $latest_pcvnum]);
@@ -164,14 +168,19 @@ class PCVController extends Controller
         }
 
         try {
+            $construction_amount = 0;
+
             foreach ($request->pcvbody as $data) {
-                if (
-                    in_array($data['acct_code'], $this->require_project_codes) &&
-                    !$request->project_code
-                ) {
-                    return response()->json([
-                        'message' => 'Construction entry found! Please indicate project code.'
-                    ], 422);
+                if (in_array($data['acct_code'], $this->require_project_codes)) {
+
+                    $construction_amount = $data['debit'] > 0 ? $data['debit'] : $data['credit'];
+
+                    if (!$request->project_code) {
+
+                        return response()->json([
+                            'message' => 'Construction entry found! Please indicate project code.'
+                        ], 422);
+                    }
                 }
             }
 
@@ -243,6 +252,16 @@ class PCVController extends Controller
                 PCVBody::create($pcv_body);
             }
 
+            //add to ledger of buildtrack
+            $this->projectHelper->projectLedgerEntry((object) [
+                'brcode' => $request->brcode,
+                'project_code' => $request->project_code,
+                'reference_number' => $latest_pcvnum,
+                'reference_date' => $request->pcvdate,
+                'reference_doc' => 'PCV',
+                'amount' => $construction_amount,
+            ]);
+
             DB::connection('tfinance')->commit();
             return response()->json(['message' => 'PCV saved successfully'], 200);
         } catch (\Exception $e) {
@@ -250,6 +269,7 @@ class PCVController extends Controller
             return response()->json(['message' => 'Error saving PCV: ' . $e->getMessage()], 500);
         }
     }
+
 
     public function edit($brcode, $pcvnum)
     {
@@ -306,14 +326,18 @@ class PCVController extends Controller
                 return response()->json(['message' => 'PCV not found'], 404);
             }
 
+            $construction_amount = 0;
+
             foreach ($request->pcvbody as $data) {
-                if (
-                    in_array($data['acct_code'], $this->require_project_codes) &&
-                    !$request->project_code
-                ) {
-                    return response()->json([
-                        'message' => 'Construction entry found! Please indicate project code.'
-                    ], 422);
+                if (in_array($data['acct_code'], $this->require_project_codes)) {
+
+                    $construction_amount = $data['debit'] > 0 ? $data['debit'] : $data['credit'];
+
+                    if (!$request->project_code) {
+                        return response()->json([
+                            'message' => 'Construction entry found! Please indicate project code.'
+                        ], 422);
+                    }
                 }
             }
 
@@ -493,6 +517,16 @@ class PCVController extends Controller
                         ->update(['rfvamount' => $totalvp]);
                 }
             }
+
+            //add to ledger of buildtrack
+            $this->projectHelper->projectLedgerEntry((object) [
+                'brcode' => $request->brcode,
+                'project_code' => $request->project_code,
+                'reference_number' => $pcvnum,
+                'reference_date' => $request->pcvdate,
+                'reference_doc' => 'PCV',
+                'amount' => $construction_amount,
+            ]);
 
             DB::connection('tfinance')->commit();
 
