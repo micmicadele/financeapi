@@ -25,7 +25,7 @@ class ProjectLedgerCtrl extends Controller
             ->orderBy('RunBal', 'asc')
             ->first();
 
-        $running_balance = $is_existing ? ((float) $is_existing->Amount + (float) $is_existing->RunBal) : (float) $run_bal->RunBal;
+        $running_balance = $is_existing ? ((float) $is_existing->Amount + (float) $is_existing->RunBal) : (float) ($run_bal?->RunBal ?? 0);
 
         ProjectLedger::updateOrCreate(
             ['UniqueId' => $is_existing?->UniqueId ?? null],
