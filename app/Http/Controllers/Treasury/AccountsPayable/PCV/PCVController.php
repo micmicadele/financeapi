@@ -237,14 +237,16 @@ class PCVController extends Controller
             }
 
             //add to ledger of buildtrack
-            $this->projectHelper->projectLedgerEntry((object) [
-                'brcode' => $request->brcode,
-                'project_code' => $request->project_code,
-                'reference_number' => $latest_pcvnum,
-                'reference_date' => $request->pcvdate,
-                'reference_doc' => 'PCV',
-                'amount' => $construction_amount,
-            ]);
+            if ($request->project_code) {
+                $this->projectHelper->projectLedgerEntry((object) [
+                    'brcode' => $request->brcode,
+                    'project_code' => $request->project_code,
+                    'reference_number' => $latest_pcvnum,
+                    'reference_date' => $request->pcvdate,
+                    'reference_doc' => 'PCV',
+                    'amount' => $construction_amount,
+                ]);
+            }
 
             DB::connection('tfinance')->commit();
             return response()->json(['message' => 'PCV saved successfully'], 200);
@@ -503,14 +505,16 @@ class PCVController extends Controller
             }
 
             //add to ledger of buildtrack
-            $this->projectHelper->projectLedgerEntry((object) [
-                'brcode' => $request->brcode,
-                'project_code' => $request->project_code,
-                'reference_number' => $pcvnum,
-                'reference_date' => $request->pcvdate,
-                'reference_doc' => 'PCV',
-                'amount' => $construction_amount,
-            ]);
+            if ($request->project_code) {
+                $this->projectHelper->projectLedgerEntry((object) [
+                    'brcode' => $request->brcode,
+                    'project_code' => $request->project_code,
+                    'reference_number' => $pcvnum,
+                    'reference_date' => $request->pcvdate,
+                    'reference_doc' => 'PCV',
+                    'amount' => $construction_amount,
+                ]);
+            }
 
             DB::connection('tfinance')->commit();
 

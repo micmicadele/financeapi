@@ -409,14 +409,16 @@ class DVController extends Controller
 
             if (!$request->rrfnumber && !$request->rpcfnumber) {
                 //add to ledger of buildtrack
-                $this->projectHelper->projectLedgerEntry((object) [
-                    'brcode' => $request->brcode,
-                    'project_code' => $request->project_code,
-                    'reference_number' => $dvnumber,
-                    'reference_date' => $request->dvdate,
-                    'reference_doc' => 'DV',
-                    'amount' => $construction_amount,
-                ]);
+                if ($request->project_code) {
+                    $this->projectHelper->projectLedgerEntry((object) [
+                        'brcode' => $request->brcode,
+                        'project_code' => $request->project_code,
+                        'reference_number' => $dvnumber,
+                        'reference_date' => $request->dvdate,
+                        'reference_doc' => 'DV',
+                        'amount' => $construction_amount,
+                    ]);
+                }
             }
 
             //if payfom is not empty then tag dvpaydata for payroll

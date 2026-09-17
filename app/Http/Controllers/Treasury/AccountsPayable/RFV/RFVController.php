@@ -229,14 +229,16 @@ class RFVController extends Controller
             }
 
             //add to ledger of buildtrack
-            $this->projectHelper->projectLedgerEntry((object) [
-                'brcode' => $brcode,
-                'project_code' => $request->project_code,
-                'reference_number' => $rfvnum,
-                'reference_date' => $date,
-                'reference_doc' => 'RFV',
-                'amount' => $construction_amount,
-            ]);
+            if ($request->project_code) {
+                $this->projectHelper->projectLedgerEntry((object) [
+                    'brcode' => $brcode,
+                    'project_code' => $request->project_code,
+                    'reference_number' => $rfvnum,
+                    'reference_date' => $date,
+                    'reference_doc' => 'RFV',
+                    'amount' => $construction_amount,
+                ]);
+            }
 
 
             if (in_array($brcode, ['002', '011'])) {
@@ -701,14 +703,16 @@ class RFVController extends Controller
             }
 
             //add to ledger of buildtrack
-            $this->projectHelper->projectLedgerEntry((object) [
-                'brcode' => $request->brcode,
-                'project_code' => $request->project_code,
-                'reference_number' => $request->rfvnum,
-                'reference_date' => $request->rfvdate,
-                'reference_doc' => 'RFV',
-                'amount' => $construction_amount,
-            ]);
+            if ($request->project_code) {
+                $this->projectHelper->projectLedgerEntry((object) [
+                    'brcode' => $request->brcode,
+                    'project_code' => $request->project_code,
+                    'reference_number' => $request->rfvnum,
+                    'reference_date' => $request->rfvdate,
+                    'reference_doc' => 'RFV',
+                    'amount' => $construction_amount,
+                ]);
+            }
 
             $this->updateTagCheck(
                 $request->brcode,
