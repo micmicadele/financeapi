@@ -22,5 +22,5 @@ class ProjectLedger extends Model
         'RunBal',
     ];
 
-    public $timestamps = true;
+    public $timestamps = false;
 }

@@ -8,6 +8,22 @@ use Illuminate\Http\Request;
 
 class ProjectLedgerCtrl extends Controller
 {
+
+    public $require_project_codes = [
+        // "100 400-03",
+        // "200 600-22",
+        // "200 600-26",
+        "400 400-01",
+        "400 600",
+        "400 600-01",
+        "400 600-02",
+        "400 600-05",
+        "504 100",
+        "504 240",
+        "504 250",
+        "504 260",
+    ];
+
     //
     public function projectLedgerEntry(object $params)
     {
