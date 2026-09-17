@@ -296,6 +296,29 @@ class JVController extends Controller
         $generatedDetailSubmit = $this->isGeneratedDetailSubmit($request);
         $transferExpenseSubmit = $this->isTransferExpenseSubmit($request);
         $this->validateEntryAccounts($entryAccounts);
+        
+        $totalDebit = 0;
+        $totalCredit = 0;
+
+        foreach ($entryAccounts as $account) {
+            $totalDebit  += $this->normalizeAmount($account['debit'] ?? 0);
+            $totalCredit += $this->normalizeAmount($account['credit'] ?? 0);
+        }
+
+        $totalDebit  = round($totalDebit, 2);
+        $totalCredit = round($totalCredit, 2);
+
+        if ($totalDebit !== $totalCredit) {
+            return response()->json([
+                'success' => false,
+                'message' => "Debit and Credit totals are not balanced. Debit: {$totalDebit}, Credit: {$totalCredit}",
+                'errors' => [
+                    'entryAccounts' => [
+                        "Total debit ({$totalDebit}) must equal total credit ({$totalCredit})."
+                    ],
+                ],
+            ], 422);
+        }
 
         $existingJV = JvDvHead::where('jvnumber', $jvnumber)
             ->where('brcode', $brcode)
@@ -833,27 +856,49 @@ class JVController extends Controller
             return response()->json(['message' => 'JV not found.'], 404);
         }
 
-        $body = JvDvBody::from('tJvDvBody as entries')->leftJoin('PIS.dbo.lbBranch as branch', function ($join) {
-            $join->on('entries.brcode', '=', 'branch.BrCode');
-        })->leftJoin('tfinance.dbo.lb_central_coa as coa', function ($join) {
-            $join->on('entries.acctcode', '=', 'coa.acctcode');
-            $join->on('coa.eg_group', '=',
-            DB::raw("CASE WHEN branch.Company = 'EGMPC' THEN 'GARDENS' ELSE branch.Company END"));
-        })->select('entries.acctcode',
+        $coaGroup = strtoupper(trim($head->company ?? ''));
 
-        DB::raw('COALESCE(coa.acctname, entries.acctname) as acctname'),
-        DB::raw('SUM(entries.debit) as debit'),
-        DB::raw('SUM(entries.credit) as credit'),
-        DB::raw('MIN(entries.uniqueid) as uniqueid'))
-        ->where('entries.jvnumber', $jvnumber)
-        ->where('entries.brcode', $brcode)
-        ->where(function ($query) {
-            $query->whereNull('entries.cancelled')
-            ->orWhere('entries.cancelled', '<>', 1);
-        })->groupBy('entries.acctcode', 'entries.acctname', 'coa.acctname')
-        ->orderBy('uniqueid')
-        ->get()
-        ->toArray();
+        if ($coaGroup === 'EGMPC') {
+            $coaGroup = 'GARDENS';
+        }
+
+        $coa = CentralCOA::query()
+            ->select(
+                'acctcode',
+                'eg_group',
+                DB::raw('MAX(acctname) as acctname')
+            )
+            ->where('eg_group', $coaGroup)
+            ->groupBy('acctcode', 'eg_group');
+
+        $body = JvDvBody::from('tJvDvBody as entries')
+            ->leftJoinSub($coa, 'coa', function ($join) {
+                $join->on('entries.acctcode', '=', 'coa.acctcode');
+            })
+            ->select(
+                'entries.acctcode',
+                DB::raw('COALESCE(coa.acctname, entries.acctname) as acctname'),
+                DB::raw('SUM(entries.debit) as debit'),
+                DB::raw('SUM(entries.credit) as credit'),
+                DB::raw('MIN(entries.uniqueid) as uniqueid')
+            )
+            ->where('entries.jvnumber', $jvnumber)
+            ->where('entries.brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('entries.cancelled')
+                    ->orWhere('entries.cancelled', '<>', 1);
+            })
+            ->groupBy(
+                'entries.acctcode',
+                'entries.acctname',
+                'coa.acctname'
+            )
+            ->orderByRaw('CASE WHEN SUM(entries.debit) > 0 THEN 0 ELSE 1 END')
+            ->orderBy('uniqueid', 'asc')
+            ->get()
+            ->toArray();
+
+
         if (count($body) == 0) {
             return response()->json(['message' => 'No Data Found'], 400);
         }
@@ -930,32 +975,50 @@ class JVController extends Controller
         $brcode = trim($request->brcode);
         $jvnumber = trim($request->jvnumber);
 
-        $rows = JVDvAr::from('tJvDvAr as ar')
-            ->leftJoin('tJvDvHead as jvhead', function ($join) {
-                $join->on('ar.brcode', '=', 'jvhead.brcode')
-                    ->on('ar.jvnumber', '=', 'jvhead.jvnumber');
-            })
+        $head = JvDvHead::from('tJvDvHead as jvhead')
             ->leftJoin(
                 'PIS.dbo.lbBranch as branch',
-                'ar.brcode',
+                'jvhead.brcode',
                 '=',
                 'branch.BrCode'
             )
-            ->leftJoin('tfinance.dbo.lb_central_coa as coa', function ($join) {
-                $join->on(
-                    'ar.acctcode',
-                    '=',
-                    'coa.acctcode'
-                );
+            ->select(
+                'jvhead.*',
+                'branch.BrLoc as branchLocation',
+                'branch.BusName as branchName',
+                'branch.BrAddress as branchAddress',
+                'branch.company'
+            )
+            ->where('jvhead.jvnumber', $jvnumber)
+            ->where('jvhead.brcode', $brcode)
+            ->where(function ($query) {
+                $query->whereNull('jvhead.cancelled')
+                    ->orWhere('jvhead.cancelled', '<>', 1);
+            })
+            ->first();
 
-                $join->on(
-                    'coa.eg_group',
-                    '=',
-                    DB::raw("CASE
-                WHEN branch.company = 'EGMPC' THEN 'GARDENS'
-                ELSE branch.company
-            END")
-                );
+        if (empty($head)) {
+            return response()->json(['message' => 'JV not found.'], 404);
+        }
+
+        $coaGroup = strtoupper(trim($head->company ?? ''));
+
+        if ($coaGroup === 'EGMPC') {
+            $coaGroup = 'GARDENS';
+        }
+
+        $coa = CentralCOA::query()
+            ->select(
+                'acctcode',
+                'eg_group',
+                DB::raw('MAX(acctname) as acctname')
+            )
+            ->where('eg_group', $coaGroup)
+            ->groupBy('acctcode', 'eg_group');
+
+        $rows = JVDvAr::from('tJvDvAr as ar')
+            ->leftJoinSub($coa, 'coa', function ($join) {
+                $join->on('ar.acctcode', '=', 'coa.acctcode');
             })
             ->select(
                 'ar.acctcode',
@@ -965,12 +1028,23 @@ class JVController extends Controller
                 'ar.areaid',
                 'ar.debit',
                 'ar.credit',
+                'ar.uid',
                 'jvhead.jvnumber',
                 'jvhead.dvnumber',
                 'jvhead.cancelled',
                 'branch.BrLoc as branchLocation',
                 'branch.BusName as branchName',
                 'branch.company'
+            )
+            ->leftJoin('tJvDvHead as jvhead', function ($join) {
+                $join->on('ar.brcode', '=', 'jvhead.brcode')
+                    ->on('ar.jvnumber', '=', 'jvhead.jvnumber');
+            })
+            ->leftJoin(
+                'PIS.dbo.lbBranch as branch',
+                'ar.brcode',
+                '=',
+                'branch.BrCode'
             )
             ->where('ar.jvnumber', $jvnumber)
             ->where('ar.brcode', $brcode)
@@ -982,6 +1056,7 @@ class JVController extends Controller
                 $query->whereNull('ar.cancelled')
                     ->orWhere('ar.cancelled', '<>', 1);
             })
+            ->orderByRaw('CASE WHEN COALESCE(ar.debit, 0) > 0 THEN 0 ELSE 1 END')
             ->orderBy('ar.uid')
             ->get();
 
@@ -990,6 +1065,7 @@ class JVController extends Controller
         }
 
         $head = $rows->first();
+
         $body = $rows
             ->map(function ($row) {
                 return [
@@ -1031,12 +1107,14 @@ class JVController extends Controller
 
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.JV.jvar',
-            ['header' => $header, 'body' => $body]
+            [
+                'header' => $header,
+                'body' => $body
+            ]
         )->setPaper('a4', 'portrait');
 
         return $pdf->stream('jvar_' . $brcode . '_' . $jvnumber . '.pdf');
     }
-
     public function printJvDetail(Request $request)
     {
         $validation = Validator::make($request->all(), [
@@ -1051,20 +1129,34 @@ class JVController extends Controller
         $brcode = trim($request->brcode);
         $jvnumber = trim($request->jvnumber);
 
+        $coaGroup = strtoupper(trim($head->company ?? ''));
+
+        if ($coaGroup === 'EGMPC') {
+            $coaGroup = 'GARDENS';
+        }
+
+        $coa = CentralCOA::query()
+            ->select(
+                'acctcode',
+                'eg_group',
+                DB::raw('MAX(acctname) as acctname')
+            )
+            ->where('eg_group', $coaGroup)
+            ->groupBy('acctcode', 'eg_group');
+
         $rows = JvDvBodyDetail::from('tJvDvBodyDetail as detail')
             ->leftJoin('tJvDvHead as jvhead', function ($join) {
                 $join->on('detail.brcode', '=', 'jvhead.brcode')
                     ->on('detail.jvnumber', '=', 'jvhead.jvnumber');
             })
-            ->leftJoin('PIS.dbo.lbBranch as branch', 'detail.brcode', '=','branch.BrCode')
-            ->leftJoin('tfinance.dbo.lb_central_coa as coa', function ($join) {
-                $join->on('detail.acctcode','=','coa.acctcode');
-                $join->on('coa.eg_group','=',
-                 DB::raw("CASE
-                WHEN branch.company = 'EGMPC' THEN 'GARDENS'
-                ELSE branch.company
-            END")
-                );
+            ->leftJoin(
+                'PIS.dbo.lbBranch as branch',
+                'detail.brcode',
+                '=',
+                'branch.BrCode'
+            )
+            ->leftJoinSub($coa, 'coa', function ($join) {
+                $join->on('detail.acctcode', '=', 'coa.acctcode');
             })
             ->select(
                 'detail.acctcode',
@@ -1072,6 +1164,7 @@ class JVController extends Controller
                 'detail.taxpayer',
                 'detail.debit',
                 'detail.credit',
+                'detail.uid',
                 'jvhead.jvnumber',
                 'jvhead.dvnumber',
                 'jvhead.cancelled',
@@ -1089,6 +1182,7 @@ class JVController extends Controller
                 $query->whereNull('detail.cancelled')
                     ->orWhere('detail.cancelled', '<>', 1);
             })
+            ->orderByRaw('CASE WHEN COALESCE(detail.debit, 0) > 0 THEN 0 ELSE 1 END')
             ->orderBy('detail.uid')
             ->get();
 
