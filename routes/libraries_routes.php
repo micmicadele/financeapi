@@ -41,6 +41,7 @@ Route::group(
                 Route::group(
                     ['prefix' => '/chart-of-accounts'],
                     function () {
+                        Route::post('/print-coa-list', [COAListCtrl::class, 'printCOAList']);
                         Route::post('/save-coa', [COAListCtrl::class, 'saveNewAccount']);
                         Route::post('/all-coa', [COAListCtrl::class, 'getBranchAccounts']);
                     }
