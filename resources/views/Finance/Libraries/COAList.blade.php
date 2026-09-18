@@ -44,12 +44,12 @@
         <table width="100%" style="margin-top: 5mm; border-collapse: collapse;">
             <thead style="font-size: 14px; font-weight: bold;">
                 <tr>
-                    <th width="50%" align="left">
+                    <th width="50%">
                         <img style="margin-left:10mm; margin-bottom: 5mm;" src={{ $logo }} height=80
                             width="auto" />
                     </th>
-                    <th width="50%" align="right" style="margin-right:5px;">
-                        CHART OF ACCOUNTS
+                    <th width="50%" style="margin-right:5px; text-align: right;">
+                        CHART OF ACCOUNTS - {{ $data['company'] }}
                     </th>
                 </tr>
 
@@ -91,10 +91,10 @@
                     @endif
 
                     <td align="left">
-                        123
+                        {{ $list->acctcode }}
                     </td>
                     <td align="left">
-                        33
+                        {{ $list->acctname }}
                     </td>
 
                     </tr>

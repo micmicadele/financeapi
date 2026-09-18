@@ -99,9 +99,7 @@ class COAListCtrl extends Controller
     {
         $status = false;
 
-        $data = DB::connection('tfinance')
-            ->table($request['mydb'] . '.dbo.lbCoA')
-            ->select('acctname', 'acctcode')
+        $data = CentralCOA::select('acctname', 'acctcode')
             ->where('acctcode', '=', $request['acctcode'])
             ->where('eg_group', $company)
             ->first();
