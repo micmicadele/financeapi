@@ -3,13 +3,7 @@
 namespace App\Http\Controllers\Finance\Libraries;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Helpers\LibrariesCtrl;
-use App\Http\Controllers\Treasury\AccountsReceivable\Utils\CHAPELSORCtrl;
-use App\Http\Controllers\Treasury\AccountsReceivable\Utils\CREMORCtrl;
-use App\Http\Controllers\Treasury\AccountsReceivable\Utils\EGORCtrl;
-use App\Http\Controllers\Treasury\AccountsReceivable\Utils\PAWORCtrl;
-use App\Http\Controllers\Treasury\AccountsReceivable\Utils\VENTURESORCtrl;
-use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Libraries\Finance\CentralCOA;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,10 +29,10 @@ class COAListCtrl extends Controller
             return response()->json(['message' => $validation->errors()->first()], 422);
         }
 
-        $data = DB::connection('tfinance')
-            ->table($request->mydb . '.dbo.lbCoA')
-            ->select('acctname', 'acctcode')
-            ->where('status', 1)
+        $company =  $request->mydb == 'EGMPC' ? 'GARDENS' : $request->mydb;
+
+        $data = CentralCOA::select('acctname', 'acctcode')
+            ->where('eg_group', $company)
             ->orderBy('acctcode')
             ->orderBy('acctname')
             ->get();
@@ -68,27 +62,30 @@ class COAListCtrl extends Controller
             return response()->json(['message' => $validation->errors()->first()], 422);
         }
 
-        $is_duplicate = $this->checkIfDuplicate($request);
+        $company =  $request->mydb == 'EGMPC' ? 'GARDENS' : $request->mydb;
+
+        $is_duplicate = $this->checkIfDuplicate($request->all(), $company);
 
         if ($is_duplicate) {
             return response()->json(['message' => 'Duplicate entry found, please double check and try again!'], 422);
         }
 
         try {
-            $data = DB::connection('tfinance')
-                ->table($request['mydb'] . '.dbo.lbCoA')
-                ->select('acctname', 'acctcode')
+
+            $data = CentralCOA::select('acctname', 'acctcode')
                 ->where('acctcode', $request['acctcode'])
+                ->where('eg_group', $company)
                 ->first();
 
-            if (empty($data)) {
-                DB::connection('tfinance')
-                    ->table($request['mydb'] . '.dbo.lbCoA')
-                    ->insert([
-                        'acctname' => $request['acctname'],
-                        'acctcode' => $request['acctcode'],
-                    ]);
+            if (!empty($data)) {
+                return response()->json(['message' => 'Duplicate entry found, please double check and try again!'], 422);
             }
+
+            CentralCOA::create([
+                'acctname' => $request['acctname'],
+                'acctcode' => $request['acctcode'],
+                'eg_group' => $company,
+            ]);
 
             return response()->json(['message' => 'New account has been saved.']);
         } catch (QueryException $e) {
@@ -97,7 +94,7 @@ class COAListCtrl extends Controller
     }
 
 
-    private function checkIfDuplicate($request)
+    private function checkIfDuplicate(array $request, string $company)
     {
         $status = false;
 
@@ -105,6 +102,7 @@ class COAListCtrl extends Controller
             ->table($request['mydb'] . '.dbo.lbCoA')
             ->select('acctname', 'acctcode')
             ->where('acctcode', '=', $request['acctcode'])
+            ->where('eg_group', $company)
             ->first();
 
         if (!empty($data)) {
