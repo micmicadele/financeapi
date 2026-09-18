@@ -47,7 +47,7 @@ class GPRDevCostCtrl extends Controller
         return response($data);
     }
 
-    private function fetchHOGPR($branch_code)
+    private function fetchHOGPR(string $branch_code)
     {
         $data = areaGPR::select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
             ->where('brcode', $branch_code)
