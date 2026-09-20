@@ -14,6 +14,8 @@ use App\Http\Controllers\Treasury\AccountsPayable\SIDRMonitoring\SIDRMonitoringC
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\OREditingCtrl;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORHelperCtrl;
+use App\Http\Controllers\Treasury\AccountsReceivable\SubsidiaryLedger\SubsidiaryLedgerCtrl;
+use App\Http\Controllers\Treasury\Reports\FindPayeeCtrl;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -103,7 +105,13 @@ Route::group(
             }
         );
 
-        //
+        //detail lsiting
+        Route::group(
+            ['prefix' => '/account-detail-listing'],
+            function () {
+                Route::post('/extract-data', [AccountDetailListingCtrl::class, 'extractData']);
+            }
+        );
     }
 );
 
@@ -222,6 +230,14 @@ Route::group(
                 );
             }
         );
+
+        //find SL
+        Route::group(
+            ['prefix' => '/subsidiary-ledger'],
+            function () {
+                Route::post('/extract-data', [SubsidiaryLedgerCtrl::class, 'extractData']);
+            }
+        );
     }
 );
 
@@ -229,9 +245,9 @@ Route::group(
     ['prefix' => '/reports'],
     function () {
         Route::group(
-            ['prefix' => '/account-detail-listing'],
+            ['prefix' => '/find-payee'],
             function () {
-                Route::post('/extract-data', [AccountDetailListingCtrl::class, 'extractData']);
+                Route::post('/extract-data', [FindPayeeCtrl::class, 'extractData']);
             }
         );
     }

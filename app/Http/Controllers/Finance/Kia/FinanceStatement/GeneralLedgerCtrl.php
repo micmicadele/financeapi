@@ -40,21 +40,70 @@ class GeneralLedgerCtrl extends Controller
     public function getChart(Request $request)
     {
         $request->validate([
-            "brcode" => "required",
-            "cutoffdate" => "required|date",
+            "brcode"        => "required",
+            "cutoffdate"    => "required",
         ]);
 
         try {
-            $period = Period::fromInput($request->cutoffdate);
-            $data = $this->grid->extract(PeriodGridConfig::ledger(), $request->brcode, $period, $request->userId);
+            $today = Carbon::today()->format("m/d/Y");
+            $rem = $request->userId . ' | ' . $today;
+            $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Chart data updated successfully',
-                'data' => $data,
-            ]);
-        } catch (PeriodLockedException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 409);
+            $postedRecord = TFINGLTrans::where('brcode', $request->brcode)
+                ->whereDate('cutoffdate', '=', $cutoffdate)
+                ->select('posted')
+                ->first();
+
+            $posted = $postedRecord ? $postedRecord->posted : 0;
+
+            if ($posted > 0) {
+                return response()->json(['success' => false, 'message' => 'Record already posted!']);
+            }
+
+            $glData = [];
+            $coaAccounts = LBCoa::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
+                ->orderBy('acctcode')
+                ->distinct()
+                ->get();
+
+            // Existing GL accounts for this branch/period, fetched once (avoids per-account count()).
+            $existing = TFINGeneralLedger::where('brcode', '=', $request->brcode)
+                ->whereDate('cutoffdate', '=', $cutoffdate)
+                ->pluck('acctcode')
+                ->map(fn($c) => trim($c))
+                ->flip();
+
+            foreach ($coaAccounts as $row) {
+                $acctcode = trim($row->acctcode);
+                if (!$existing->has($acctcode)) {
+                    TFINGeneralLedger::create([
+                        'brcode' => $request->brcode,
+                        'acctcode' => $acctcode,
+                        'particulars' => '',
+                        'cutoffdate' => $cutoffdate,
+                        'remarks' => $rem,
+                    ]);
+                }
+            }
+
+            $glRows = TFINGeneralLedger::select('tfin_gl.uid', 'lbCoa.acctcode', 'lbCoa.acctname', 'particulars', 'debit', 'credit')
+                ->leftJoin('lbCoA', 'tfin_gl.acctcode', 'lbCoA.acctcode')
+                ->whereDate('cutoffdate', $cutoffdate)
+                ->where('tfin_gl.brcode', '=', $request->brcode)
+                ->orderBy('uid')
+                ->get();
+
+            if (count($glRows) > 0) {
+                foreach ($glRows as $row) {
+                    $acctname = str_replace("'", "`", $row->acctname);
+                    $particulars = trim($row->particulars);
+                    $acctname = $this->appendParticulars($acctname, $particulars);
+
+                    array_push($glData, ['uid' => trim($row->uid), 'acctcode' => trim($row->acctcode), 'acctname' => $acctname, 'particulars' => $particulars, 'debit' => number_format((float) $row->debit, 2, '.', ''), 'credit' => number_format((float) $row->credit, 2, '.', '')]);
+                }
+            }
+
+            return response()->json(['message' => 'Chart data updated successfully', 'data' => $glData], 200);
         } catch (QueryException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()]);
         }
@@ -62,28 +111,26 @@ class GeneralLedgerCtrl extends Controller
 
     public function updateChart(Request $request)
     {
-        $row = $request->row;
+        $request->validate([
+            'brcode'    => 'required',
+            'type'      => 'required',
+            'row'       => 'required'
+        ]);
 
-        try {
-            $this->grid->updateValue(
-                PeriodGridConfig::ledger(),
-                $request->brcode,
-                $request->type,
-                $row['acctcode'],
-                $row['uid'],
-                round(floatval($row[$request->type] ?? 0), 2)
-            );
-
-            return response()->json(['success' => true, 'message' => "{$request->type} updated"]);
-        } catch (PeriodLockedException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 409);
-        } catch (\InvalidArgumentException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        } catch (QueryException $e) {
-            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        $type = $request->type;
+        if ($type !== 'debit' && $type !== 'credit') {
+            return response()->json(['status' => 'error', 'message' => 'Invalid type provided']);
         }
-    }
 
+        $rowDetails = $request->row;
+
+        TFINGeneralLedger::where('brcode', $request->brcode)
+            ->where('acctcode', $rowDetails['acctcode'])
+            ->where('uid', $rowDetails['uid'])
+            ->update([$type => $rowDetails[$type]]);
+
+        return response()->json(['status' => 'success', 'message' => "$type updated"]);
+    }
     public function addChart(Request $request)
     {
         $request->validate([
@@ -207,12 +254,21 @@ class GeneralLedgerCtrl extends Controller
                         'remarks'     => trim($row->remarks),
                     ]);
                 }
-                $summary['rows_rolled'] = $tempRows->count();
+            }, 'Ledger successfully added!');
+        } else {
+            return response()->json(['message' => 'Trial Balance report empty!']);
+        }
 
-                // Purge zero-amount budget entries for the month being posted.
-                $summary['zero_budget_rows_purged'] = TFINBudget::where('brcode', '=', $brcode)
+        // Delete zero-amount budget entries
+        if (TFINBudget::where('brcode', '=', $request->brcode)
+            ->where('amount', '=', 0)
+            ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
+            ->exists()
+        ) {
+            return $this->commitOrFail(function () use ($request, $cutoffdate) {
+                TFINBudget::where('brcode', '=', $request->brcode)
                     ->where('amount', '=', 0)
-                    ->where('cutoffdate', '=', $cutoffdate)
+                    ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
                     ->delete();
 
                 // Purge zero-balance GL entries for the month being posted.

@@ -50,7 +50,10 @@ class DVHead extends Model
         'dateprinted',
         'referenceDoc',
         'referenceNo',
-        'invoicenumber'
+        'invoicenumber',
+        'project_code',
+        'is_fundtransfer',
+        'fundtrans_dvnum'
     ];
 
     protected $casts = [

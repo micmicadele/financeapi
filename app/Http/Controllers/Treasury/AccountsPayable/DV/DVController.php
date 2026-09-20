@@ -36,6 +36,20 @@ class DVController extends Controller
     private $dvHelper;
     private $auth;
 
+    protected $require_project_codes = [
+        "100 400-03",
+        "200 600-22",
+        "200 600-26",
+        "400 400-01",
+        "400 600",
+        "400 600-01",
+        "400 600-02",
+        "400 600-05",
+        "504 100",
+        "504 240",
+        "504 250",
+        "504 260",
+    ];
     public function __construct()
     {
         $this->dateToday = date('Y-m-d');
@@ -218,6 +232,15 @@ class DVController extends Controller
         $totalCredit = 0;
 
         foreach ($request->entries as $detail) {
+            if (
+                in_array($detail['acctcode'], $this->require_project_codes)  &&
+                !$request->project_code
+            ) {
+                return response()->json([
+                    'message' => 'Construction entry found! Please indicate project code.'
+                ], 422);
+            }
+
             $totalDebit += floatval($detail['debit']);
             $totalCredit += floatval($detail['credit']);
         }
@@ -244,7 +267,6 @@ class DVController extends Controller
 
         DB::connection('tfinance')->beginTransaction();
         try {
-
 
             //remove all before new entry.
             $this->deleteAllOldDVData($dvnumber, $request->brcode);
@@ -715,6 +737,10 @@ class DVController extends Controller
         $helper = new UtilitiesController();
 
         $head['entries'] = $helper->arrayFixer($head['entries']);
+
+        $head['detailed'] = DVBodyDetail::where('brcode', $request->brcode)
+            ->where('dvnumber', $request->dvnumber)
+            ->get();
 
         return response()->json($head, 200);
     }

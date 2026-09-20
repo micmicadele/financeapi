@@ -13,6 +13,7 @@ Route::group(
         Route::get('/branch-access/{EmpID}/{company}', [UsersController::class, 'getAccountantAccess']);
         Route::post('/user', [UsersController::class, 'UACShow']);
         Route::post('/user/save', [UsersController::class, 'saveMenu']);
+        Route::get('/user/granted-by/{empid}/{program}/{company}', [UsersController::class, 'getGrantedBy']);
     }
 );
 
@@ -29,6 +30,8 @@ Route::group(
                 Route::get('/find-branch/{br_code}', [LibrariesCtrl::class, 'getBranchDetails']);
                 Route::get('/branches/{company}', [UsersController::class, 'getBranchAccess']);
                 Route::get('/all-employees', [LibrariesCtrl::class, 'getEmployees']);
+                Route::get('/all-kia-employees', [LibrariesCtrl::class, 'getKiaEmployees']);
+                Route::get('/employee/{empid}', [LibrariesCtrl::class, 'getEmployeeById']);
                 Route::get('/all-companies', [LibrariesCtrl::class, "getOptions"]);
                 Route::get('/all-branch', [LibrariesCtrl::class, "getAllBranch"]);
                 Route::get('/all-payto', [LibrariesCtrl::class, "getPayTo"]);

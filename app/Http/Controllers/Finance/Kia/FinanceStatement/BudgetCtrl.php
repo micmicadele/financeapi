@@ -3,33 +3,89 @@
 namespace App\Http\Controllers\Finance\Kia\FinanceStatement;
 
 use App\Http\Controllers\Controller;
-use App\Services\Finance\Kia\Period;
-use App\Services\Finance\Kia\PeriodGridConfig;
-use App\Services\Finance\Kia\PeriodGridService;
-use App\Services\Finance\Kia\PeriodLockedException;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Models\Libraries\Finance\CentralCOA;
+use App\Models\Libraries\Finance\LBCoa;
+use App\Models\Libraries\Finance\TFINBudget;
+use App\Models\Libraries\Finance\TFINGLTrans;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
 class BudgetCtrl extends Controller
 {
-    public function __construct(private readonly PeriodGridService $grid) {}
-
-    /**
-     * Extract the budget grid for a branch + cutoff month.
-     * Mirrors GeneralLedgerCtrl::getChart(), but reads/writes tfin_budget (single
-     * `amount` column) instead of tfin_gl (debit/credit) — see PeriodGridConfig.
-     */
     public function getChart(Request $request)
     {
         $request->validate([
-            'brcode' => 'required',
-            'cutoffdate' => 'required|date',
+            "brcode" => "required",
+            "cutoffdate" => "required",
         ]);
 
         try {
-            $period = Period::fromInput($request->cutoffdate);
-            $data = $this->grid->extract(PeriodGridConfig::budget(), $request->brcode, $period, $request->userId);
+            $today = Carbon::today()->format("m/d/Y");
+            $rem = $request->userId . ' | ' . $today;
+            $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
+
+            $postedRecord = TFINGLTrans::where('brcode', $request->brcode)
+                ->whereDate('cutoffdate', '=', $cutoffdate)
+                ->select('posted')
+                ->first();
+
+            $posted = $postedRecord ? $postedRecord->posted : 0;
+
+            if ($posted > 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Record already posted!',
+                ]);
+            }
+
+            $budgetData = [];
+            $rsChart = CentralCOA::select(DB::RAW('RTRIM(acctcode) as acctcode, RTRIM(acctname) as acctname'),)
+                ->where('eg_group', 'KIA')
+                ->orderBy('acctcode')
+                ->distinct()
+                ->get();
+
+            foreach ($rsChart as &$row) {
+                $budgetCount = TFINBudget::where('acctcode', '=', trim($row->acctcode))
+                    ->whereDate('cutoffdate', '=', $cutoffdate)
+                    ->where('brcode', '=', $request->brcode)
+                    ->count('uid');
+
+                if (intval($budgetCount) > 0) {
+                    continue;
+                } else {
+                    TFINBudget::create([
+                        'brcode' => $request->brcode,
+                        'acctcode' => $row->acctcode,
+                        'particulars' => '',
+                        'amount' => 0,
+                        'cutoffdate' => $cutoffdate,
+                        'remarks' => $rem,
+                    ]);
+                }
+            }
+
+            $getBudgetData = TFINBudget::select('tfin_budget.uid', 'lb_central_coa.acctcode', 'lb_central_coa.acctname', 'particulars', 'amount')
+                ->leftJoin('lb_central_coa', 'tfin_budget.acctcode', 'lb_central_coa.acctcode')
+                ->whereDate('cutoffdate', $cutoffdate)
+                ->where('eg_group', '=', 'KIA')
+                ->where('tfin_budget.brcode', '=', $request->brcode)
+                ->orderBy('uid')
+                ->get();
+
+            if (count($getBudgetData) > 0) {
+                foreach ($getBudgetData as $row) {
+                    $acctname = str_replace("'", "`", $row->acctname);
+                    $particulars = trim($row->particulars);
+                    if ($particulars != '') {
+                        $acctname = "$acctname - $particulars";
+                    }
+
+                    array_push($budgetData, ['uid' => trim($row->uid), 'acctcode' => trim($row->acctcode), 'acctname' => $acctname, 'particulars' => $particulars, 'amount' => number_format((float) $row->amount, 2, '.', '')]);
+                }
+            }
 
             return response()->json([
                 'success' => true,
@@ -43,38 +99,32 @@ class BudgetCtrl extends Controller
         }
     }
 
-    /**
-     * Update a single account's budget amount for one cell blur.
-     * Mirrors GeneralLedgerCtrl::updateChart(), single `amount` field.
-     */
     public function updateChart(Request $request)
     {
-        $row = $request->row;
+        $request->validate([
+            'brcode' => 'required',
+            'row' => 'required',
+        ]);
 
-        try {
-            $this->grid->updateValue(
-                PeriodGridConfig::budget(),
-                $request->brcode,
-                'amount',
-                $row['acctcode'],
-                $row['uid'],
-                round(floatval($row['amount'] ?? 0), 2)
-            );
+        $brcode = $request->brcode;
+        $rowDetails = $request->row;
+        $value = round(floatval($rowDetails['amount'] ?? 0), 2);
 
-            return response()->json(['success' => true, 'message' => 'Amount updated']);
-        } catch (PeriodLockedException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 409);
-        } catch (\InvalidArgumentException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        } catch (QueryException $e) {
-            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        if ($value < 0) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Amount cannot be negative',
+            ], 422);
         }
+
+        TFINBudget::where('brcode', $brcode)
+            ->where('acctcode', $rowDetails['acctcode'])
+            ->where('uid', $rowDetails['uid'])
+            ->update(['amount' => $value]);
+
+        return response()->json(['status' => 'success', 'message' => 'amount updated']);
     }
 
-    /**
-     * Print the budget report for a branch + cutoff month.
-     * Mirrors GeneralLedgerCtrl::printBal().
-     */
     public function printBudget($brcode, $fromDate)
     {
         $period = Period::fromInput($fromDate);
