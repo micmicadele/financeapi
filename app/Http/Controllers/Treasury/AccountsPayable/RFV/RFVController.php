@@ -1416,6 +1416,8 @@ class RFVController extends Controller
             ]);
         }
 
+        $total_rows = 0;
+
         foreach ($get_all_rfv as &$rfv_head) {
 
             // update
@@ -1570,6 +1572,8 @@ class RFVController extends Controller
             //     ->groupBy('acctcode')
             //     ->get();
 
+            $total_rows += count($rfv_head?->details);
+
             foreach ($rfv_head->details as $codes) {
 
                 $account_codes[$codes->acctcode][] = (object) ['credit' => $codes->credit, 'debit' => $codes->debit];
@@ -1617,7 +1621,7 @@ class RFVController extends Controller
             $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
         }
 
-        $fileName = count($final_arr) > 14 ? 'RRF' : 'RRF_OnePager';
+        $fileName = ($total_rows) > 14 ? 'RRF' : 'RRF_OnePager';
 
         // return $final_arr;
         $pdf = Pdf::loadView(
