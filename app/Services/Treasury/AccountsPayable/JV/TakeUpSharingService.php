@@ -218,45 +218,41 @@ class TakeUpSharingService
     {
         $myjvno = substr($jvno, 0, 7);
 
-        // Group 901-906, 1000, and 1100 accounts in one query
-        // instead of repeating loops.
+        // Preserve each sharing record for preview and JV body detail storage.
         $query = JvDvsharing::query()
             ->selectRaw('source as branchCode')
             ->selectRaw('acctcode')
-            ->selectRaw('MAX(acctname) as acctname')
-            ->selectRaw('ROUND(SUM(COALESCE(debit, 0)), 2) as debit')
-            ->selectRaw('ROUND(SUM(COALESCE(credit, 0)), 2) as credit')
+            ->addSelect('uid', 'jvno', 'acctname', 'debit', 'credit')
             ->whereRaw('LEFT(jvno, 7) = ?', [$myjvno])
             ->where('brcode', $brcode)
             ->where('source', '<>', self::HO_BRANCH);
 
         return JvDvsharing::applyCancelledFilter($query)
             ->where($this->sharingAccountPredicate('acctcode'))
-            ->groupBy('source', 'acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))
             ->orderBy('acctcode')
+            ->orderBy('source')
+            ->orderBy('uid')
             ->get()
             ->map(fn($row) => $this->normalizeSharingRow($row));
     }
 
     private function branchSharingRows(string $brcode, string $jvno): Collection
     {
-        // Group by account code first so duplicate rows are combined.
+        // Duplicate account codes can represent separate source records.
         $query = JvDvsharing::query()
             ->selectRaw('? as branchCode', [self::HO_BRANCH])
             ->selectRaw('acctcode')
-            ->selectRaw('MAX(acctname) as acctname')
-            ->selectRaw('ROUND(SUM(COALESCE(debit, 0)), 2) as debit')
-            ->selectRaw('ROUND(SUM(COALESCE(credit, 0)), 2) as credit')
+            ->addSelect('uid', 'jvno', 'acctname', 'debit', 'credit')
             ->where('jvno', $jvno)
             ->where('brcode', $brcode)
             ->where('source', self::HO_BRANCH);
 
         return JvDvsharing::applyCancelledFilter($query)
             ->where($this->sharingAccountPredicate('acctcode'))
-            ->groupBy('acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))
             ->orderBy('acctcode')
+            ->orderBy('uid')
             ->get()
             ->map(fn($row) => $this->normalizeSharingRow($row));
     }
@@ -301,13 +297,22 @@ class TakeUpSharingService
 
     private function expenseDebitEntries(Collection $sharingRows): Collection
     {
-        return $this->expenseDebitDefinitions()
-            ->map(function (array $definition) use ($sharingRows) {
-                $total = $this->sumNetForPrefixes($sharingRows, [$definition['prefix']], strlen($definition['prefix']));
+        // Map each source record to its posting account; Apply JV combines them.
+        $definitions = $this->expenseDebitDefinitions();
 
-                return $this->jvEntry($definition['code'], $definition['name'], $total, 0);
+        return $sharingRows
+            ->map(function (array $row) use ($definitions) {
+                $definition = $definitions->first(fn(array $item) =>
+                    str_starts_with($row['acctcode'], $item['prefix'])
+                );
+
+                if ($definition === null) {
+                    return null;
+                }
+
+                return $this->jvEntry($definition['code'], $definition['name'], $this->netAmount($row), 0);
             })
-            ->filter(fn(array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
+            ->filter(fn($row) => $row !== null && ($row['debit'] != 0.0 || $row['credit'] != 0.0))
             ->values();
     }
 
@@ -385,12 +390,16 @@ class TakeUpSharingService
             ->values()
             ->map(fn(array $row, int $index) => [
                 'id' => 'takeup-sharing-detail-' . ($index + 1),
+                'sourceUid' => $row['sourceUid'],
+                'branchCode' => $row['branchCode'],
+                'sourceJvNo' => $row['sourceJvNo'],
                 'acctcode' => $row['acctcode'],
                 'acctname' => $row['acctname'],
                 'taxpayer' => '',
                 'tin' => '',
                 'particulars' => '',
                 'gross' => '',
+                'remarks' => 'Source branch ' . $row['branchCode'] . ', JV ' . $row['sourceJvNo'],
                 'debit' => $row['debit'],
                 'credit' => $row['credit'],
             ]);
@@ -408,6 +417,8 @@ class TakeUpSharingService
     private function normalizeSharingRow(object $row): array
     {
         return [
+            'sourceUid' => $row->uid,
+            'sourceJvNo' => trim((string) $row->jvno),
             'branchCode' => trim((string) $row->branchCode),
             'acctcode' => trim((string) $row->acctcode),
             'acctname' => trim((string) $row->acctname),
