@@ -383,7 +383,7 @@ class PCVHelperCtrl extends Controller
             ->where('tpcvhead.brcode', $brcode)
             ->where('tpcvhead.rrfnum', $tmprrfnumber);
 
-        if ($type == 1) {
+        if ($type == 1 || $mydb == 'PAWSEG' || $mydb == 'CREMATORY') {
             $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) use ($company) {
                 $query->select('acctcode')
                     ->from('TFINANCE.dbo.lbcashaccts')
