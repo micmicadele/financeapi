@@ -312,6 +312,31 @@ class DVController extends Controller
                 $projectID = intval($dvDetail[0]?->projectid);
 
                 foreach ($dvDetail as $detail) {
+
+                    //check taxpayer
+                    if ($detail?->tin) {
+                        $taxpayer = TaxPayers::select('atc_code')
+                            ->where('TIN', $detail->tin)
+                            ->first();
+
+                        $codes = $taxpayer && $taxpayer->atc_code
+                            ? explode(',', $taxpayer->atc_code)
+                            : [];
+
+                        if (!in_array($detail->atc_code, $codes)) {
+                            $codes[] = $detail->atc_code;
+
+                            $atcCodes = implode(',', $codes);
+
+                            // Update the taxpayer
+                            if ($taxpayer) {
+                                $taxpayer->update([
+                                    'atc_code' => $atcCodes,
+                                ]);
+                            }
+                        }
+                    }
+
                     DVBodyDetail::create([
                         "brcode" => $request->brcode,
                         "dvnumber" => $dvnumber,
