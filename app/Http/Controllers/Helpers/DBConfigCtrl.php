@@ -71,7 +71,7 @@ class DBConfigCtrl extends Controller
         config([
             'database.connections.isolated_session' => array_merge($baseConfig, [
                 'host' => $host,
-                'database' => $branch_code == '018' ? 'IARS' : 'IARS_' . $branch_code,
+                'database' => $branch_code == '018' ? 'IARS' : ('IARS_' . $branch_code),
                 'options' => array_merge(
                     $baseConfig['options'] ?? [],
                     [

@@ -75,7 +75,7 @@ class GPRDevCostCtrl extends Controller
 
             return response()->json($data);
         } catch (QueryException | Exception $e) {
-            return response()->json(['message' => 'Could not establish a connection with the selected branch, please try again later.'], 500);
+            return response()->json(['message' => 'Could not establish a connection with the selected branch, please try again later.' . $e->getMessage()], 500);
         }
     }
 
@@ -121,7 +121,6 @@ class GPRDevCostCtrl extends Controller
             'brcode' => 'required',
             'bookcode' => 'required',
             'areaid' => 'required',
-            'areaname' => 'required',
             'gpr' => 'required|numeric',
             'devcost' => 'required|numeric',
             'nyear' => 'required|integer',
@@ -129,7 +128,6 @@ class GPRDevCostCtrl extends Controller
             'brcode.required' => 'Branch code is required',
             'bookcode.required' => 'Book code is required',
             'areaid.required' => 'Area ID is required',
-            'areaname.required' => 'Area name is required',
             'gpr.required' => 'GPR is required',
             'gpr.numeric' => 'GPR must be a numeric value',
             'devcost.required' => 'Development cost is required',
@@ -142,17 +140,22 @@ class GPRDevCostCtrl extends Controller
             return response()->json(['message' => $validate->errors()->first()], 422);
         }
 
-        $connection = $this->db_helper->getIsolatedConnection($request->branch_code);
+        $connection = $this->db_helper->getIsolatedConnection($request->brcode);
 
 
         DB::connection($connection->getName())->beginTransaction();
         try {
 
+            $areaname = $connection->table('lbBranchlotarea')
+                ->selectRaw("RTRIM(lbBranchlotarea.areaid) as areaid, RTRIM(areaname) as areaname")
+                ->where('areaid', $request->areaid)
+                ->first();
+
             areaGPR::on($connection->getName())->updateOrCreate(
                 [
                     'uid' => $request->input('uid'),
                 ],
-                $request->all(),
+                $request->all() + ['areaname' => $areaname->areaname ?? ''],
             );
 
             areaGPRHist::on($connection->getName())->create($request->all());
