@@ -1438,6 +1438,10 @@ class JVController extends Controller
         $brcode = trim($request->brcode);
         $jvnumber = trim($request->jvnumber);
 
+        if (substr($jvnumber, -3) !== '-05') {
+            return response()->json(['message' => 'JV transfer summary is only available for JV numbers ending in -05.'], 404);
+        }
+
         $printableBranches = ['003', '011'];
 
         if (!in_array($brcode, $printableBranches, true)) {
