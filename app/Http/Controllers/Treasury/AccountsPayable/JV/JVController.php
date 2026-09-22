@@ -450,7 +450,9 @@ class JVController extends Controller
                 );
             }
 
-            if ($transferExpenseSubmit) {
+            // Generated details already contain every source line. Legacy shares
+            // must not append account totals alongside those detailed rows.
+            if ($transferExpenseSubmit && !$generatedDetailSubmit) {
                 $this->saveTransferExpenseShareBodyDetails(
                     $brcode,
                     $jvnumber,

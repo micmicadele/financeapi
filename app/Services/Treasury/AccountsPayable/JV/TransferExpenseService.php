@@ -90,7 +90,8 @@ class TransferExpenseService
             $entries,
             $summary,
             $this->buildDetails($expenseRows),
-            $warnings
+            $warnings,
+            $expenseRows
         );
     }
 
@@ -208,16 +209,17 @@ class TransferExpenseService
         $query = JvDvsharing::query()
             ->selectRaw("'SHARING' as source")
             ->select('acctcode', 'acctname')
-            ->selectRaw('SUM(COALESCE(debit, 0)) as debit')
-            ->selectRaw('SUM(COALESCE(credit, 0)) as credit')
+            ->selectRaw('jvno as reference, source as source_branch, NULL as source_date')
+            ->selectRaw('COALESCE(debit, 0) as debit')
+            ->selectRaw('COALESCE(credit, 0) as credit')
             ->where('brcode', self::HO_BRANCH)
             ->whereRaw('LEFT(jvno, 7) = ?', [$this->periodJvPrefix($startDate)])
             ->where('source', '<>', self::HO_BRANCH);
 
         return JvDvsharing::applyCancelledFilter($query)
             ->whereNotIn('acctcode', $excludedAccounts)
-            ->where($this->accountPrefixPredicate('acctcode', $prefixes, true))
-            ->groupBy('acctcode', 'acctname')
+            ->where($this->accountPrefixPredicate('acctcode', $prefixes, false))
+            ->orderBy('acctcode')
             ->get()
             ->map(fn($row) => $this->normalizeExpenseRow($row, 'SHARING', true));
     }
@@ -238,15 +240,16 @@ class TransferExpenseService
             ->selectRaw("'TAKEUP' as source")
             ->selectRaw("{$table}.acctcode")
             ->selectRaw("{$table}.acctname")
-            ->selectRaw("SUM(COALESCE({$table}.debit, 0)) as debit")
-            ->selectRaw("SUM(COALESCE({$table}.credit, 0)) as credit")
+            ->selectRaw("tJvDvHead.jvnumber as reference, tJvDvHead.brcode as source_branch, tJvDvHead.bookdate as source_date")
+            ->selectRaw("COALESCE({$table}.debit, 0) as debit")
+            ->selectRaw("COALESCE({$table}.credit, 0) as credit")
             ->where('tJvDvHead.cancelled', 0)
             ->where("{$table}.cancelled", 0)
             ->where("{$table}.brcode", $brcode)
             ->where("{$table}.jvnumber", $this->periodJvPrefix($startDate) . '-05')
             ->whereNotIn("{$table}.acctcode", self::TAKEUP_CLEARING_ACCOUNTS)
             ->where($this->accountPrefixPredicate("{$table}.acctcode", ['901', '902', '903', '904', '905', '906', '907', '1000', '1100'], true))
-            ->groupBy("{$table}.acctcode", "{$table}.acctname")
+            ->orderBy("{$table}.acctcode")
             ->get()
             ->map(fn($row) => $this->normalizeExpenseRow($row, 'TAKEUP', true));
     }
@@ -385,7 +388,8 @@ class TransferExpenseService
         Collection $entries,
         array $summary,
         Collection $details,
-        array $warnings = []
+        array $warnings = [],
+        ?Collection $sourceRows = null
     ): array
     {
         $rows = $entries->all();
@@ -406,6 +410,10 @@ class TransferExpenseService
             'summary' => $summary,
             'data' => $rows,
             'entries' => $rows,
+            'preview_details' => ($sourceRows ?? collect())->values()->map(fn(array $row, int $index) => [
+                ...$row,
+                'id' => 'transfer-source-' . ($index + 1),
+            ])->all(),
             'details' => $details->all(),
             'entryAccountDetails' => $details->all(),
             'transferTakeup' => 'transferexpense',
@@ -457,7 +465,7 @@ class TransferExpenseService
     {
         $table = (new JvDvBody())->getTable();
 
-        // Group JV rows by account so each account appears only once.
+        // Keep individual JV lines for review before Apply JV.
         return JvDvBody::query()
             ->leftJoin('tJvDvHead', function ($join) use ($table) {
                 $join->on('tJvDvHead.brcode', '=', "{$table}.brcode")
@@ -466,15 +474,16 @@ class TransferExpenseService
             ->selectRaw('? as source', [$source])
             ->selectRaw("{$table}.acctcode")
             ->selectRaw("{$table}.acctname")
-            ->selectRaw("SUM(COALESCE({$table}.debit, 0)) as debit")
-            ->selectRaw("SUM(COALESCE({$table}.credit, 0)) as credit")
+            ->selectRaw("tJvDvHead.jvnumber as reference, tJvDvHead.brcode as source_branch, tJvDvHead.bookdate as source_date")
+            ->selectRaw("COALESCE({$table}.debit, 0) as debit")
+            ->selectRaw("COALESCE({$table}.credit, 0) as credit")
             ->where('tJvDvHead.cancelled', 0)
             ->where("{$table}.cancelled", 0)
             ->where('tJvDvHead.brcode', $brcode)
             ->where($this->monthYearPredicate('tJvDvHead.bookdate', $startDate))
             ->whereNotIn('tJvDvHead.jvnumber', $this->takeupJvNumbers($brcode, $startDate))
             ->where($this->accountPrefixPredicate("{$table}.acctcode", $prefixes, true))
-            ->groupBy("{$table}.acctcode", "{$table}.acctname")
+            ->orderBy("{$table}.acctcode")
             ->get()
             ->map(fn($row) => $this->normalizeExpenseRow($row, $source));
     }
@@ -483,7 +492,7 @@ class TransferExpenseService
     {
         $table = 'tDvBody';
 
-        // Group DV rows by account before merging with other sources.
+        // Keep individual DV lines for review before Apply JV.
         return DB::connection('tfinance')
             ->table('tDvHead')
             ->leftJoin($table, function ($join) use ($table) {
@@ -492,20 +501,21 @@ class TransferExpenseService
             })
             ->selectRaw('? as source', [$source])
             ->select("{$table}.acctcode", "{$table}.acctname")
-            ->selectRaw("SUM(COALESCE({$table}.debit, 0)) as debit")
-            ->selectRaw("SUM(COALESCE({$table}.credit, 0)) as credit")
+            ->selectRaw("tDvHead.dvnumber as reference, tDvHead.brcode as source_branch, tDvHead.dvdate as source_date")
+            ->selectRaw("COALESCE({$table}.debit, 0) as debit")
+            ->selectRaw("COALESCE({$table}.credit, 0) as credit")
             ->where('tDvHead.brcode', $brcode)
             ->where($this->monthYearPredicate('tDvHead.dvdate', $startDate))
             ->where($this->activeDvPredicate())
             ->where($this->accountPrefixPredicate("{$table}.acctcode", $prefixes, true))
-            ->groupBy("{$table}.acctcode", "{$table}.acctname")
+            ->orderBy("{$table}.acctcode")
             ->get()
             ->map(fn($row) => $this->normalizeExpenseRow($row, $source));
     }
 
     private function crjRows(string $brcode, string $startDate, array $prefixes, string $source): Collection
     {
-        // Group CRJ rows by account before merging with JV, DV, and sharing rows.
+        // Keep individual CRJ lines for review before Apply JV.
         return DB::connection('tfinance')
             ->table('fin_tbl_crjsundries')
             ->leftJoin('fin_tbl_crjhead', function ($join) {
@@ -515,14 +525,15 @@ class TransferExpenseService
             ->leftJoin('lbCoA', 'fin_tbl_crjsundries.acctcode', '=', 'lbCoA.acctcode')
             ->selectRaw('? as source', [$source])
             ->select('fin_tbl_crjsundries.acctcode')
+            ->selectRaw('fin_tbl_crjhead.ornumber as reference, fin_tbl_crjhead.brcode as source_branch, fin_tbl_crjhead.ordate as source_date')
             ->selectRaw("COALESCE(lbCoA.acctname, fin_tbl_crjsundries.acctcode) as acctname")
-            ->selectRaw('SUM(COALESCE(fin_tbl_crjsundries.debit, 0)) as debit')
-            ->selectRaw('SUM(COALESCE(fin_tbl_crjsundries.credit, 0)) as credit')
+            ->selectRaw('COALESCE(fin_tbl_crjsundries.debit, 0) as debit')
+            ->selectRaw('COALESCE(fin_tbl_crjsundries.credit, 0) as credit')
             ->where('fin_tbl_crjhead.brcode', $brcode)
             ->where('fin_tbl_crjhead.orstatus', 'GOOD')
             ->where($this->monthYearPredicate('fin_tbl_crjhead.ordate', $startDate))
             ->where($this->accountPrefixPredicate('fin_tbl_crjsundries.acctcode', $prefixes, true))
-            ->groupBy('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
+            ->orderBy('fin_tbl_crjsundries.acctcode')
             ->get()
             ->map(fn($row) => $this->normalizeExpenseRow($row, $source));
     }
@@ -537,6 +548,9 @@ class TransferExpenseService
             'debit' => round((float) $row->debit, 2),
             'credit' => round((float) $row->credit, 2),
             'source' => $source,
+            'reference' => trim((string) ($row->reference ?? '')),
+            'source_branch' => trim((string) ($row->source_branch ?? '')),
+            'source_date' => $row->source_date ? Carbon::parse($row->source_date)->format('Y-m-d') : '',
             'group' => $this->expenseGroupFor($acctcode),
             'sharing' => $sharing,
         ];
