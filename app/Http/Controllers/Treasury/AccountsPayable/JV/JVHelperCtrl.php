@@ -518,11 +518,22 @@ class JVHelperCtrl extends Controller
         ]);
     }
 
-    public function getAreaName($brcode)
+    public function getAreaName(Request $request, $brcode)
     {
+        $validated = $request->validate([
+            'bookcode' => 'required|string',
+        ]);
+
+        $brcode = trim($brcode);
+        if ($brcode === '001') {
+            $brcode = $validated['bookcode'];
+        }
+
         $areaNames = areaGPR::where('brcode', $brcode)
+            ->where('bookcode', $validated['bookcode'])
             ->select('areaname')
             ->distinct()
+            ->orderBy('areaname')
             ->pluck('areaname');
 
         return response()->json([

@@ -222,9 +222,9 @@ class PCVController extends Controller
                     'paidto'    => $paidto,
                     'tin'       => $paidtin,
                     'details'   => $ptype ?? "",
-                    'gross'     => $gross ?: 0,
-                    'debit'     => $debit ?: 0,
-                    'credit'    => $credit ?: 0,
+                    'gross'     => $gross ?? 0,
+                    'debit'     => $debit ?? 0,
+                    'credit'    => $credit ?? 0,
                 ];
 
                 $pcv_body = array_merge($pcv_body, ['atc_code'  => '']);

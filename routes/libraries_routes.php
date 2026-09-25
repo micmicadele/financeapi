@@ -53,7 +53,8 @@ Route::group(
                     function () {
                         Route::post('/fetch-area-details', [GPRDevCostCtrl::class, 'fetchAreaGPRDetails']);
                         Route::post('/fetch-areas', [GPRDevCostCtrl::class, 'fetchAreas']);
-                        Route::post('/save', [GPRDevCostCtrl::class, 'store']);
+                        Route::post('/remove', [GPRDevCostCtrl::class, 'removeGPRDetails']);
+                        Route::post('/save', [GPRDevCostCtrl::class, 'saveGPRDetails']);
                         Route::post('/all', [GPRDevCostCtrl::class, 'fetchAreaGPR']);
                     }
                 );

@@ -78,11 +78,11 @@ class CheckPrepController extends Controller
     public function getVariousPayee($brcode, $dvnumber)
     {
         $list = [];
-        $various = DVChkVarious::selectRaw("payee, tin, SUM(amount) AS amount")
+        $various = DVChkVarious::selectRaw("payee, tin, amount")
             ->where("brcode", $brcode)
             ->where("dvnumber", $dvnumber)
-            ->groupBy("payee", "tin")
             ->get();
+
         if (count($various) <= 0) return [];
 
         foreach ($various as $obj) {
@@ -92,6 +92,7 @@ class CheckPrepController extends Controller
                 ->where("payee", $obj->payee)
                 ->where("checkstatus", "<", 3)
                 ->first();
+
             if ($dvcheck) continue;
 
             $paid = round($dvcheck->checkamount, 2);
@@ -102,8 +103,10 @@ class CheckPrepController extends Controller
             } else if ($paid < $obj->amount) {
                 $balance = $obj->amount - $paid;
             }
+
             array_push($list, ["payee" => $obj->payee, "tin" => $obj->tin, "amt" => $balance]);
         }
+
         return $list;
     }
 

@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Finance\Libraries;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\DBConfigCtrl;
 use App\Models\Finance\areaGPR;
 use App\Models\Finance\areaGPRHist;
+use App\Models\Libraries\PIS\LBBranch;
+use Exception;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -12,6 +16,12 @@ use Illuminate\Support\Facades\Validator;
 class GPRDevCostCtrl extends Controller
 {
     //
+    protected $db_helper;
+
+    public function __construct()
+    {
+        $this->db_helper = new DBConfigCtrl();
+    }
     public function fetchAreaGPR(Request $request)
     {
         $validate = Validator::make(
@@ -29,32 +39,18 @@ class GPRDevCostCtrl extends Controller
         }
 
         try {
-            DB::connection($request->branch_code)->getPdo();
+            $connection = $this->db_helper->getIsolatedConnection($request->branch_code);
 
-            $data = DB::connection($request->branch_code)->table('fin_tbl_areagpr')
+            $data = $connection->table('fin_tbl_areagpr')
                 ->select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
                 ->where('brcode', $request->input('branch_code'))
                 ->orderBy('areaname')
                 ->get();
-
-            if (count($data) == 0) {
-                $data = $this->fetchHOGPR($request->input('branch_code'));
-            }
-        } catch (\Exception $e) {
-            $data = $this->fetchHOGPR($request->input('branch_code'));
+        } catch (QueryException | Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 500);
         }
 
         return response($data);
-    }
-
-    private function fetchHOGPR(string $branch_code)
-    {
-        $data = areaGPR::select('bookcode', 'expansion', 'areaid', 'areaname', 'gpr', 'devcost', 'nyear', 'uid')
-            ->where('brcode', $branch_code)
-            ->orderBy('areaname')
-            ->get();
-
-        return $data;
     }
 
     public function fetchAreas(Request $request)
@@ -70,17 +66,16 @@ class GPRDevCostCtrl extends Controller
         }
 
         try {
-            DB::connection($request->branch_code)->getPdo();
+            $connection = $this->db_helper->getIsolatedConnection($request->branch_code);
 
-            $data = DB::connection($request->input('branch_code'))
-                ->table('lbBranchlotarea')
+            $data = $connection->table('lbBranchlotarea')
                 ->leftJoin('tExpand', 'lbBranchlotarea.AreaId', '=', 'tExpand.AreaId')
                 ->selectRaw("RTRIM(lbBranchlotarea.areaid) as areaid, RTRIM(areaname) as areaname, CASE WHEN tExpand.BrCode<>tExpand.BookCode THEN 1 ELSE 0 END AS expansion")
                 ->get();
 
             return response()->json($data);
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'Could not establish a connection with the selected branch, please try again later.'], 500);
+        } catch (QueryException | Exception $e) {
+            return response()->json(['message' => 'Could not establish a connection with the selected branch, please try again later.' . $e->getMessage()], 500);
         }
     }
 
@@ -99,10 +94,12 @@ class GPRDevCostCtrl extends Controller
     {
         $uid = $request->input('uid');
 
-        $record = areaGPR::find($uid);
+        $connection = $this->db_helper->getIsolatedConnection($request->branch_code);
 
-        DB::connection('tfinance')->beginTransaction();
+        DB::connection($connection->getName())->beginTransaction();
         try {
+
+            $record = areaGPR::on($connection->getName())->find($uid);
 
             if (empty($record)) {
                 return response()->json(['message' => 'Record not found'], 404);
@@ -110,10 +107,10 @@ class GPRDevCostCtrl extends Controller
 
             $record->delete();
 
-            DB::connection('tfinance')->commit();
+            DB::connection($connection->getName())->commit();
             return response()->json(['message' => 'Record deleted successfully'], 200);
-        } catch (\Exception $e) {
-            DB::connection('tfinance')->rollBack();
+        } catch (QueryException | Exception $e) {
+            DB::connection($connection->getName())->rollBack();
             return response()->json(['message' => 'Error deleting record', 'error' => $e->getMessage()], 500);
         }
     }
@@ -124,7 +121,6 @@ class GPRDevCostCtrl extends Controller
             'brcode' => 'required',
             'bookcode' => 'required',
             'areaid' => 'required',
-            'areaname' => 'required',
             'gpr' => 'required|numeric',
             'devcost' => 'required|numeric',
             'nyear' => 'required|integer',
@@ -132,7 +128,6 @@ class GPRDevCostCtrl extends Controller
             'brcode.required' => 'Branch code is required',
             'bookcode.required' => 'Book code is required',
             'areaid.required' => 'Area ID is required',
-            'areaname.required' => 'Area name is required',
             'gpr.required' => 'GPR is required',
             'gpr.numeric' => 'GPR must be a numeric value',
             'devcost.required' => 'Development cost is required',
@@ -145,22 +140,29 @@ class GPRDevCostCtrl extends Controller
             return response()->json(['message' => $validate->errors()->first()], 422);
         }
 
-        DB::connection('tfinance')->beginTransaction();
-        try {
+        $connection = $this->db_helper->getIsolatedConnection($request->brcode);
 
-            areaGPR::updateOrCreate(
+        DB::connection($connection->getName())->beginTransaction();
+
+        try {
+            $areaname = $connection->table('lbBranchlotarea')
+                ->selectRaw("RTRIM(lbBranchlotarea.areaid) as areaid, RTRIM(areaname) as areaname")
+                ->where('areaid', $request->areaid)
+                ->first();
+
+            areaGPR::on($connection->getName())->updateOrCreate(
                 [
                     'uid' => $request->input('uid'),
                 ],
-                $request->all(),
+                $request->all() + ['areaname' => $areaname->areaname ?? ''],
             );
 
-            areaGPRHist::create($request->all());
+            areaGPRHist::on($connection->getName())->create($request->all());
 
-            DB::connection('tfinance')->commit();
+            DB::connection($connection->getName())->commit();
             return response()->json(['message' => 'Record saved successfully'], 200);
-        } catch (\Exception $e) {
-            DB::connection('tfinance')->rollBack();
+        } catch (QueryException | Exception $e) {
+            DB::connection($connection->getName())->rollBack();
             return response()->json(['message' => 'Error saving record', 'error' => $e->getMessage()], 500);
         }
     }

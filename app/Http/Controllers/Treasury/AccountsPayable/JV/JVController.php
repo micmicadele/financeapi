@@ -450,7 +450,9 @@ class JVController extends Controller
                 );
             }
 
-            if ($transferExpenseSubmit) {
+            // Generated details already contain every source line. Legacy shares
+            // must not append account totals alongside those detailed rows.
+            if ($transferExpenseSubmit && !$generatedDetailSubmit) {
                 $this->saveTransferExpenseShareBodyDetails(
                     $brcode,
                     $jvnumber,
@@ -1437,6 +1439,10 @@ class JVController extends Controller
 
         $brcode = trim($request->brcode);
         $jvnumber = trim($request->jvnumber);
+
+        if (substr($jvnumber, -3) !== '-05') {
+            return response()->json(['message' => 'JV transfer summary is only available for JV numbers ending in -05.'], 404);
+        }
 
         $printableBranches = ['003', '011'];
 
