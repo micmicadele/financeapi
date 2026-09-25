@@ -142,10 +142,9 @@ class GPRDevCostCtrl extends Controller
 
         $connection = $this->db_helper->getIsolatedConnection($request->brcode);
 
-
         DB::connection($connection->getName())->beginTransaction();
-        try {
 
+        try {
             $areaname = $connection->table('lbBranchlotarea')
                 ->selectRaw("RTRIM(lbBranchlotarea.areaid) as areaid, RTRIM(areaname) as areaname")
                 ->where('areaid', $request->areaid)

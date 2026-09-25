@@ -54,21 +54,26 @@ class TaxPayersCtrl extends Controller
 
     public function saveTaxPayerDetails(Request $request)
     {
-        $validate = Validator::make($request->all(), [
-            'RegName' => 'required',
-            'TIN' => 'required',
-            'Address1' => 'required',
-        ], [
-            'RegName.required' => 'Registered Name is required.',
-            'TIN.required' => 'TIN Number is required.',
-            'Address1.required' => 'Address is required.',
-        ]);
+        $validate = Validator::make(
+            $request->all(),
+            [
+                'RegName' => 'required',
+                'TIN' => 'required',
+                'Address1' => 'required',
+            ],
+            [
+                'RegName.required' => 'Registered Name is required.',
+                'TIN.required' => 'TIN Number is required.',
+                'Address1.required' => 'Address is required.',
+            ]
+        );
 
         if ($validate->fails()) {
             return response()->json(['errors' => $validate->errors()->first()], 422);
         }
 
         DB::connection('finance')->beginTransaction();
+
         try {
 
             TaxPayers::updateOrCreate(
