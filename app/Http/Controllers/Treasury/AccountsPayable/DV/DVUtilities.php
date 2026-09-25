@@ -756,6 +756,10 @@ class DVUtilities extends Controller
             ->where('cancelled', 0)
             ->where('certno', '<>', '');
 
+        if (substr($details->brcode, 0, 1) == 7) {
+            $query->whereYear('dvdate', '>', 2022);
+        }
+
         if ($details->brcode == '001') {
             $query->whereIn('brcode', ['011', '400']);
         } else if ($details->brcode == '700') {

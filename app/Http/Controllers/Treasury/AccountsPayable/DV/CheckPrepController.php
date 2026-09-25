@@ -90,6 +90,7 @@ class CheckPrepController extends Controller
                 ->where("payee", $obj->payee)
                 ->where("checkstatus", "<", 3)
                 ->first();
+
             if ($dvcheck) continue;
 
             $paid = round($dvcheck->checkamount, 2);
