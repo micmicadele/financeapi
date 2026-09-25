@@ -820,11 +820,7 @@ class PCVController extends Controller
 
         $company = $branch_details->Company ?? "";
 
-        if ($company == "MORTUARY") {
-            $vpcode = "200 100";
-        } elseif ($company == "VENTURES") {
-            $vpcode = "200 200";
-        } elseif ($company == "KIA") {
+        if ($company == "KIA" || $company == 'VENTURES' || $company == 'GARDEN PAWS' || $company == 'CREMATORY') {
             $vpcode = "200 200";
         } else {
             $vpcode = "200 100";
