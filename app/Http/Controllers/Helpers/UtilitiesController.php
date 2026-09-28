@@ -256,7 +256,6 @@ class UtilitiesController extends Controller
 
         if ($and and ($b or $c)) {
             $word .= $word ? ' ' : '';
-            $word .= 'AND';
         }
 
         if ($b > 1) {
