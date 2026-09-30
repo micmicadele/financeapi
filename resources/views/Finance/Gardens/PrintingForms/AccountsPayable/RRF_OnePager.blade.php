@@ -218,7 +218,7 @@
                             @endforeach
                         </table>
 
-                        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:105mm;">
+                        <div style="position:absolute; width:260mm; height:7mm; left:0mm; top:90mm;">
                             <table style="font-size:12px; text-align:center;">
                                 <tr>
                                     <td colspan="4">

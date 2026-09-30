@@ -1621,7 +1621,7 @@ class RFVController extends Controller
             $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
         }
 
-        $fileName = ($total_rows) > 11 ? 'RRF' : 'RRF_OnePager';
+        $fileName = ($total_rows) > 12 ? 'RRF' : 'RRF_OnePager';
 
         // return $final_arr;
         $pdf = Pdf::loadView(
