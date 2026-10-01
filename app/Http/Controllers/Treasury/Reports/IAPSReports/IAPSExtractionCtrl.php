@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports;
+namespace App\Http\Controllers\Treasury\Reports\IAPSReports;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\CRJSundries;
