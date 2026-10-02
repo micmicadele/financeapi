@@ -53,7 +53,6 @@ class DBConfigCtrl extends Controller
 
     public function getIsolatedConnection(string $branch_code)
     {
-
         $host = '';
 
         $branch_details = LBBranch::select()
@@ -91,7 +90,7 @@ class DBConfigCtrl extends Controller
             return $connection;
         } catch (\Throwable $e) {
             logger()->warning(
-                "Unable to connect to SQL Server host {$host}. Using tfinance connection.",
+                "Unable to connect to SQL Server host {$host}. Using local connection.",
                 [
                     'error' => $e->getMessage(),
                 ]

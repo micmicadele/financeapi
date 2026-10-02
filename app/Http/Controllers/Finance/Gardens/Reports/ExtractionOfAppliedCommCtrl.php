@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Finance\Gardens\Reports;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Helpers\DBConfigCtrl;
 use App\Models\Finance\Gardens\AppliedCommission;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
@@ -13,7 +14,12 @@ use Illuminate\Support\Facades\Validator;
 class ExtractionOfAppliedCommCtrl extends Controller
 {
     //
+    protected $db_helper;
 
+    public function __construct()
+    {
+        $this->db_helper = new DBConfigCtrl();
+    }
     public function extractAppliedComm(Request $request)
     {
 
@@ -61,9 +67,16 @@ class ExtractionOfAppliedCommCtrl extends Controller
         }
 
         //check if can connect to database before proceeding
+        $connection = $this->db_helper->getIsolatedConnection($request->brcode);
+
+        DB::connection($connection->getName())->beginTransaction();
 
         try {
+
+            DB::connection($connection->getName())->commit();
+            return response()->json(['message' => 'Successfully saved applied commission data!'], 200);
         } catch (QueryException $e) {
+            DB::connection($connection->getName())->rollBack();
             return response()->json(['message' => $e->getMessage()], 500);
         }
     }
