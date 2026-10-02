@@ -9,6 +9,7 @@ use App\Models\Finance\DVBody;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Treasury\CashAccounts;
 use App\Models\Treasury\PCVRRF;
 use App\Models\Treasury\PCVBody;
@@ -762,9 +763,9 @@ class PCVController extends Controller
                     ->first();
 
                 if (empty($tCashAcct)) {
-                    $acctname = DB::connection('tfinance')
-                        ->table("$mydb.dbo.lbCoA")
-                        ->where('acctcode', $acctcode)
+
+                    $acctname = CentralCOA::where('acctcode', $acctcode)
+                        ->where('eg_group', $company == 'EGMPC' ? 'GARDENS' : $company)
                         ->value('acctname');
                     $acctname = !$acctname ? "NOT DEFINED" : trim($acctname);
 
@@ -1086,8 +1087,8 @@ class PCVController extends Controller
                     ->first();
 
                 if (empty($tCashAcct)) {
-                    $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
-                        ->where('acctcode', $acctcode)
+                    $acctname = CentralCOA::where('acctcode', $acctcode)
+                        ->where('eg_group', $company == 'EGMPC' ? 'GARDENS' : $company)
                         ->value('acctname');
                     $acctname = !$acctname ? "NOT DEFINED" : trim($acctname);
 
@@ -1168,10 +1169,10 @@ class PCVController extends Controller
                     ->get();
 
                 if (!$tCashAcct) {
-                    $acctname = DB::connection('tfinance')
-                        ->table("$mydb.dbo.lbCoA")
-                        ->where('acctcode', $acctcode)
+                    $acctname = CentralCOA::where('acctcode', $acctcode)
+                        ->where('eg_group', $company == 'EGMPC' ? 'GARDENS' : $company)
                         ->value('acctname');
+
                     $acctname = $acctname ? trim($acctname) : "NOT DEFINED";
 
                     $this->pcvHelper->getPCVBodyTotal('rrf', $brcode, $tmprrfnumber, $acctcode, $acctname, $sumbody, $totaldebit, $totalcredit);
@@ -1433,8 +1434,8 @@ class PCVController extends Controller
                         ->get();
 
                     if (count($cash_accounts) == 0) {
-                        $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
-                            ->where('acctcode', $acctcode)
+                        $acctname = CentralCOA::where('acctcode', $acctcode)
+                            ->where('eg_group', $company == 'EGMPC' ? 'GARDENS' : $company)
                             ->value('acctname');
                         $acctname = $acctname ? trim($acctname) : "NOT DEFINED";
 
@@ -1612,8 +1613,8 @@ class PCVController extends Controller
                     ->get();
 
                 if (!empty($cash_accounts)) {
-                    $acctname = DB::connection('tfinance')->table("$mydb.dbo.lbCoA")
-                        ->where('acctcode', $acctcode)
+                    $acctname = CentralCOA::where('acctcode', $acctcode)
+                        ->where('eg_group', $company == 'EGMPC' ? 'GARDENS' : $company)
                         ->value('acctname');
                     $acctname = $acctname ? trim($acctname) : "NOT DEFINED";
 

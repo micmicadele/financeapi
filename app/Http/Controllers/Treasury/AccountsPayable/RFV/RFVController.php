@@ -1372,7 +1372,7 @@ class RFVController extends Controller
         //     ->where('refno', $refno)
         //     ->get();
 
-        $get_all_rfv = RFVHead::selectRaw("
+        $rfvQuery = RFVHead::selectRaw("
         RTRIM(trfvhead.recipient) as payee,
         RTRIM(trfvhead.particular) as remarks,
         COALESCE(trfvhead.rfvnum,0) as rfvnum,
@@ -1397,20 +1397,20 @@ class RFVController extends Controller
     ")
             ->where('trfvhead.brcode', '=', $branch_code);
         if ($request->refno && $request->rrf_number) {
-            $get_all_rfv->where('refno', $refno);
+            $rfvQuery->where('refno', $refno);
         } else {
-            $get_all_rfv->where('rrfnum', $rrf_number);
+            $rfvQuery->where('rrfnum', $rrf_number);
         }
 
 
-        $get_all_rfv = $get_all_rfv
+        $get_all_rfv = $rfvQuery
             ->orderBy('trfvhead.rfvnum', 'asc')
             ->get();
 
 
         $account_codes = [];
 
-        if ($get_all_rfv->isEmpty()) {
+        if (count($get_all_rfv) === 0) {
             return response()->json([
                 'message' => 'No data found',
             ]);
@@ -1598,10 +1598,9 @@ class RFVController extends Controller
                 ->first();
 
             if (empty($account)) {
-                $account = DB::connection('tfinance')
-                    ->table($this->getDBName($header->company) . '.dbo.lbCoa')
-                    ->select('acctname')
+                $account = CentralCOA::where('eg_group', $header->company == 'EGMPC' ? 'GARDENS' : $header->company)
                     ->where('acctcode', '=', $key)
+                    ->select('acctname')
                     ->first();
 
                 if (!empty($account)) {
@@ -1612,12 +1611,14 @@ class RFVController extends Controller
                     ]);
                 }
             }
+
             if (empty($account)) {
                 $account = CentralCOA::select('acctname')
                     ->where('acctcode', '=', $key)
                     ->where('eg_group', '=', $header->company == 'EGMPC' ? 'GARDENS' : $header->company)
                     ->first();
             }
+
             $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
         }
 
