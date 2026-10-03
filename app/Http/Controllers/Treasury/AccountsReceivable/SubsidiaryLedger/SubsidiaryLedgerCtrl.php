@@ -43,13 +43,13 @@ class SubsidiaryLedgerCtrl extends Controller
             return response()->json(["message" => "Invalid Branch code format, please double check and try again."], 422);
         }
 
-        if ((int) strlen($contract_details[1])  != 7) {
-            return response()->json(["message" => "Invalid contract number format, please double check and try again."], 422);
-        }
+        // if ((int) strlen($contract_details[1])  != 7) {
+        //     return response()->json(["message" => "Invalid contract number format, please double check and try again."], 422);
+        // }
 
         $params = (object) [
             'branch_code' => ($contract_details[0]),
-            'contract_number' => $contract_details[0] . '-' . (str_pad((int)$contract_details[1], 7, '0', STR_PAD_LEFT)),
+            'contract_number' => $contract_details[0] . '-' . (trim($contract_details[1])),
         ];
 
         try {

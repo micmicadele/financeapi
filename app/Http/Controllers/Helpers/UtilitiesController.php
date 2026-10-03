@@ -37,7 +37,7 @@ class UtilitiesController extends Controller
             $library = new LibrariesCtrl;
             $branch = $library->getBranchDetails($brcode);
 
-            $ip = $branch->ipadd;
+            $ip = trim($branch->ipadd);
             $dbName = $db != "" ? $db : "IARS_" . $brcode;
             $dbName = $dbName != "" && $brcode == "018" ? "IARS" : $dbName;
 
@@ -256,7 +256,6 @@ class UtilitiesController extends Controller
 
         if ($and and ($b or $c)) {
             $word .= $word ? ' ' : '';
-            $word .= 'AND';
         }
 
         if ($b > 1) {

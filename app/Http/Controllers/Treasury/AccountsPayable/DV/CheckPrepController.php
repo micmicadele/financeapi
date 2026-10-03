@@ -19,7 +19,9 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class CheckPrepController extends Controller
 {
@@ -76,11 +78,11 @@ class CheckPrepController extends Controller
     public function getVariousPayee($brcode, $dvnumber)
     {
         $list = [];
-        $various = DVChkVarious::selectRaw("payee, tin, SUM(amount) AS amount")
+        $various = DVChkVarious::selectRaw("payee, tin, amount")
             ->where("brcode", $brcode)
             ->where("dvnumber", $dvnumber)
-            ->groupBy("payee", "tin")
             ->get();
+
         if (count($various) <= 0) return [];
 
         foreach ($various as $obj) {
@@ -90,6 +92,7 @@ class CheckPrepController extends Controller
                 ->where("payee", $obj->payee)
                 ->where("checkstatus", "<", 3)
                 ->first();
+
             if ($dvcheck) continue;
 
             $paid = round($dvcheck->checkamount, 2);
@@ -100,8 +103,10 @@ class CheckPrepController extends Controller
             } else if ($paid < $obj->amount) {
                 $balance = $obj->amount - $paid;
             }
+
             array_push($list, ["payee" => $obj->payee, "tin" => $obj->tin, "amt" => $balance]);
         }
+
         return $list;
     }
 
@@ -508,5 +513,47 @@ class CheckPrepController extends Controller
     public function deleteTransmitted($empid)
     {
         return DvCheckTransmit::where("sessionid", $empid)->delete();
+    }
+
+    //check extraction for check prep
+    public function extractChecks(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'UserID' => 'required',
+            'start_period' => '',
+            'end_period' => '',
+        ], [
+            'UserID.required' => 'You are not authorized to make this request, please try again!',
+            'start_period.required' => 'Please indicate complete date period!',
+            'end_period.required' => 'Please indicate complete date period!',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 422);
+        }
+
+        try {
+            $query = DVCheckData::selectRaw(
+                "branch.BrLoc, tDvChkData.bank,tDvChkData.accountnumber, dv.dvnumber,dv.dvdate, tDvChkData.checknumber, tDvChkData.checkdate, CASE WHEN tDvChkData.checkstatus = 0 THEN 'Prepared' WHEN tDvChkData.checkstatus = 1 THEN 'Released' WHEN tDvChkData.checkstatus = 2 THEN 'Cleared' WHEN tDvChkData.checkstatus = 3 THEN 'Bounced' WHEN tDvChkData.checkstatus = 4 THEN 'Cancelled' WHEN tDvChkData.checkstatus = 5 THEN 'Transmitted' ELSE 'Unknown' END AS check_status, tDvChkData.checkamount, dv.particulars"
+            )
+                ->leftJoin('tDvHead as dv', 'dv.')
+                ->leftJoin('lbBranch as branch', 'tDvHead.brcode', '=', 'lbBranch.BrCode')
+                ->whereBetween('tDvChkData.checkdate', [$request->start_period, $request->end_period]);
+
+            if ($request->checkstatus) {
+                $query->whereIn('tDvChkData.checkstatus', $request->checkstatus);
+            }
+
+            $data = $query->orderBy('branch.BrLoc')
+                ->orderBy('tDvChkData.Bank')
+                ->orderBy('tDvChkData.accountnumber')
+                ->orderBy('tDvChkData.checkdate')
+                ->orderBy('tDvChkData.checknumber')
+                ->get();
+
+            return response()->json($data);
+        } catch (QueryException | Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 500);
+        }
     }
 }

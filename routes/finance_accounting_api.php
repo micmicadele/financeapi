@@ -10,10 +10,10 @@ use App\Http\Controllers\Finance\Gardens\FinanceStatement\GeneralLedger;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\StatementOfIncome;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\TrialBalance\TrialBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\UGPController;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSExtractionCtrl;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSMiscExtractionCtrl;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSMiscPrintingCtrl;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSPrintingCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSExtractionCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSMiscExtractionCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSMiscPrintingCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSPrintingCtrl;
 use App\Http\Controllers\Finance\PrintCtrl;
 use Illuminate\Support\Facades\Route;
 
@@ -49,7 +49,7 @@ Route::group(
                 Route::get('/crm-print-8/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'crmprint8']);         //crmprint8
             }
         );
-                                                                                                                                      // other contract
+        // other contract
         Route::get('/crm-other-contract/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'otherContract']); //crmprint4 working
 
         Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBrach']);
@@ -256,17 +256,9 @@ Route::group(
                 Route::post('csv/ITP', [IAPSMiscPrintingCtrl::class, 'csvInputTax']);
 
                 // WTAX
-
                 Route::post('csv/WTP', [IAPSMiscPrintingCtrl::class, 'csvWtax']);
             }
         );
-        //    Route::group(['prefix'=>'schedule-sales'],
-        //     function(){
-        //         Route::post('extractSC', [ScheduleSalesDiscountScController::class, 'extractScheduleSalesDiscountSC']);
-        //         Route::post('printSC', [ScheduleSalesDiscountScController::class, 'printScheduleSalesDiscountSC']);
-
-        //     }
-        //    );
     }
 );
 

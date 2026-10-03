@@ -128,7 +128,8 @@
                 <td width="10%">Date</td>
                 <td width="1%">:</td>
                 <td width="22%" style="font-weight:bold;">
-                    {{ date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $data['head']->ContractDate))) }}</td>
+                    {{ date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $data['head']->ContractDate))) != '1970-01-01' ? date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $data['head']->ContractDate))) : '' }}
+                </td>
 
                 <td width="10%">Payment Mode</td>
                 <td width="1%">:</td>
@@ -144,7 +145,8 @@
                 <td width="10%">First Due Date</td>
                 <td width="1%">:</td>
                 <td width="22%" style="font-weight:bold;">
-                    {{ date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $data['head']->FirstDueDate))) }}</td>
+                    {{ date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $data['head']->FirstDueDate))) != '1970-01-01' ? date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $data['head']->FirstDueDate))) : '' }}
+                </td>
 
                 <td width="10%">Interest Rate</td>
                 <td width="1%">:</td>
@@ -160,7 +162,8 @@
                 <td width="10%">Last Due Date </td>
                 <td width="1%">:</td>
                 <td width="22%" style="font-weight:bold;">
-                    {{ date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $data['head']->LastDueDate))) }}</td>
+                    {{ date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $data['head']->LastDueDate))) != '1970-01-01' ? date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $data['head']->LastDueDate))) : '' }}
+                </td>
 
                 <td width="10%">Discount</td>
                 <td width="1%">:</td>
@@ -364,7 +367,9 @@
                         <tr style='background-color:#F8F9F9;'>
                     @endif
 
-                    <td>{!! date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $ledger->RefDate))) !!}</td>
+                    <td>{!! date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $ledger->RefDate))) != '1970-01-01'
+                        ? date('Y-m-d', strtotime(str_replace([':AM', ':PM'], '', $ledger->RefDate)))
+                        : '' !!}</td>
                     <td>{!! $ledger->RefNumber !!}</td>
                     <td>{!! $ledger->MiMonth !!}</td>
                     <td>{!! $ledger->InstNo !!}</td>

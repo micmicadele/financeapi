@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
+use App\Http\Controllers\Helpers\ProjectLedgerCtrl;
 use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVHelperCtrl;
 use App\Models\Finance\Gardens\AccountsPayable\CancelledCheck;
@@ -31,14 +32,16 @@ class RFVController extends Controller
 {
     private LibrariesCtrl $libraries;
     private $dateToday;
+
+    private $projectHelper;
     private $dateHelper;
     private $dvHelper;
     private $rfvHelper;
 
     protected $require_project_codes = [
-        "100 400-03",
-        "200 600-22",
-        "200 600-26",
+        // "100 400-03",
+        // "200 600-22",
+        // "200 600-26",
         "400 400-01",
         "400 600",
         "400 600-01",
@@ -53,6 +56,7 @@ class RFVController extends Controller
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
+        $this->projectHelper = new ProjectLedgerCtrl();
         $this->dateToday = date('Y-m-d');
         $this->dateHelper = new DateHelperCtrl();
         $this->dvHelper = new DVHelperCtrl();
@@ -142,14 +146,21 @@ class RFVController extends Controller
             return response()->json(['message' => 'No account code entry found! Data will not be save.'], 422);
         }
 
+        $construction_amount = 0;
+
         foreach ($Accounts as $acc) {
             if (
-                in_array($acc['acctcode'], $this->require_project_codes)  &&
-                !$request->project_code
+                in_array($acc['acctcode'], $this->require_project_codes)
+
             ) {
-                return response()->json([
-                    'message' => 'Construction entry found! Please indicate project code.'
-                ], 422);
+
+                $construction_amount += $acc['debit'] > 0 ? ($acc['debit'] * -1) : $acc['credit'];
+
+                if (!$request->project_code) {
+                    return response()->json([
+                        'message' => 'Construction entry found! Please indicate project code.'
+                    ], 422);
+                }
             }
         }
 
@@ -216,6 +227,20 @@ class RFVController extends Controller
 
                 RFVBody::create($rfvBody);
             }
+
+            //add to ledger of buildtrack
+            if ($request->project_code) {
+                $this->projectHelper->projectLedgerEntry((object) [
+                    'brcode' => $brcode,
+                    'project_code' => $request->project_code,
+                    'reference_number' => $rfvnum,
+                    'reference_date' => $date,
+                    'reference_doc' => 'RFV',
+                    'amount' => $construction_amount,
+                ]);
+            }
+
+
             if (in_array($brcode, ['002', '011'])) {
                 if ($request->mybrcode == $brcode) {
                     RFVHead::where('brcode', $brcode)
@@ -598,14 +623,21 @@ class RFVController extends Controller
                 return response()->json(['message' => 'RFV not found!'], 404);
             }
 
+            $construction_amount = 0;
+
             foreach ($request->Accounts as $acc) {
                 if (
-                    in_array($acc['acctcode'], $this->require_project_codes)  &&
-                    !$request->project_code
+                    in_array($acc['acctcode'], $this->require_project_codes)
+
                 ) {
-                    return response()->json([
-                        'message' => 'Construction entry found! Please indicate project code.'
-                    ], 422);
+
+                    $construction_amount += $acc['debit'] > 0 ? ($acc['debit'] * -1) : $acc['credit'];
+
+                    if (!$request->project_code) {
+                        return response()->json([
+                            'message' => 'Construction entry found! Please indicate project code.'
+                        ], 422);
+                    }
                 }
             }
 
@@ -667,6 +699,18 @@ class RFVController extends Controller
                     'brcode' => $account['brcode'] ?? $request->brcode,
                     'tin' => $request->tin ?? null,
                     'details' => $account['particulars'] ?? (isset($account['details']) ? $account['details'] : ''),
+                ]);
+            }
+
+            //add to ledger of buildtrack
+            if ($request->project_code) {
+                $this->projectHelper->projectLedgerEntry((object) [
+                    'brcode' => $request->brcode,
+                    'project_code' => $request->project_code,
+                    'reference_number' => $request->rfvnum,
+                    'reference_date' => $request->rfvdate,
+                    'reference_doc' => 'RFV',
+                    'amount' => $construction_amount,
                 ]);
             }
 
@@ -1328,7 +1372,7 @@ class RFVController extends Controller
         //     ->where('refno', $refno)
         //     ->get();
 
-        $get_all_rfv = RFVHead::selectRaw("
+        $rfvQuery = RFVHead::selectRaw("
         RTRIM(trfvhead.recipient) as payee,
         RTRIM(trfvhead.particular) as remarks,
         COALESCE(trfvhead.rfvnum,0) as rfvnum,
@@ -1353,24 +1397,26 @@ class RFVController extends Controller
     ")
             ->where('trfvhead.brcode', '=', $branch_code);
         if ($request->refno && $request->rrf_number) {
-            $get_all_rfv->where('refno', $refno);
+            $rfvQuery->where('refno', $refno);
         } else {
-            $get_all_rfv->where('rrfnum', $rrf_number);
+            $rfvQuery->where('rrfnum', $rrf_number);
         }
 
 
-        $get_all_rfv = $get_all_rfv
+        $get_all_rfv = $rfvQuery
             ->orderBy('trfvhead.rfvnum', 'asc')
             ->get();
 
 
         $account_codes = [];
 
-        if ($get_all_rfv->isEmpty()) {
+        if (count($get_all_rfv) === 0) {
             return response()->json([
                 'message' => 'No data found',
             ]);
         }
+
+        $total_rows = 0;
 
         foreach ($get_all_rfv as &$rfv_head) {
 
@@ -1526,6 +1572,8 @@ class RFVController extends Controller
             //     ->groupBy('acctcode')
             //     ->get();
 
+            $total_rows += count($rfv_head?->details);
+
             foreach ($rfv_head->details as $codes) {
 
                 $account_codes[$codes->acctcode][] = (object) ['credit' => $codes->credit, 'debit' => $codes->debit];
@@ -1550,10 +1598,9 @@ class RFVController extends Controller
                 ->first();
 
             if (empty($account)) {
-                $account = DB::connection('tfinance')
-                    ->table($this->getDBName($header->company) . '.dbo.lbCoa')
-                    ->select('acctname')
+                $account = CentralCOA::where('eg_group', $header->company == 'EGMPC' ? 'GARDENS' : $header->company)
                     ->where('acctcode', '=', $key)
+                    ->select('acctname')
                     ->first();
 
                 if (!empty($account)) {
@@ -1564,16 +1611,18 @@ class RFVController extends Controller
                     ]);
                 }
             }
+
             if (empty($account)) {
                 $account = CentralCOA::select('acctname')
                     ->where('acctcode', '=', $key)
                     ->where('eg_group', '=', $header->company == 'EGMPC' ? 'GARDENS' : $header->company)
                     ->first();
             }
+
             $final_arr[] = ['acctcode' => $key, 'acctname' => $account?->acctname ? $account?->acctname : 'NOT DEFINED', 'debit' => $total_debit, 'credit' => $total_credit];
         }
 
-        $fileName = count($get_all_rfv) > 4 ? 'RRF' : 'RRF_OnePager';
+        $fileName = ($total_rows) > 12 ? 'RRF' : 'RRF_OnePager';
 
         // return $final_arr;
         $pdf = Pdf::loadView(
@@ -1826,7 +1875,7 @@ class RFVController extends Controller
             return response()->json(['message' => 'No withholding tax found'], 404);
         }
 
-        $tin = ($data->first()->tin);
+        $tin = ($data->where('tin', '!=', 'xxx')->first()->tin);
 
         $details = (array) [
             'dateFrom' => $date_from,
