@@ -1137,8 +1137,8 @@ class DVController extends Controller
 
         $signatory = (object) [
             'brcode' => '001',
-            'Name' => 'ERNESTO N. UMALI',
-            'TIN' => 'BUDGET AND COMPLIANCE MANAGER / 1231896010000'
+            'Name' => 'MARVIN C. TIMBOL',
+            'TIN' => 'VP - FINANCE / 2020711030000'
         ];
 
         // if ($request->brcode != '001') {
