@@ -246,7 +246,7 @@
             </table>
 
 
-            <div style='position:absolute; left:125mm; top:317mm;'>
+            <div style='position:absolute; left:125mm; top:314mm;'>
                 <img src='mct.png' width=60 height=100 />
             </div>
 
