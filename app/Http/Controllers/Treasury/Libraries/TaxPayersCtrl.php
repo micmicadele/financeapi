@@ -99,6 +99,7 @@ class TaxPayersCtrl extends Controller
                 ],
                 $request->all() +
                     [
+                        'atc_code' => implode(',', $request->atc_codes),
                         'encodedby' => implode(' | ', [$request->UserID, date('m/d/Y')]),
                     ],
             );
