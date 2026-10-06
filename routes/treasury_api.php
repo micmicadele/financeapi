@@ -143,6 +143,7 @@ Route::group(
             Route::get('/transmit', [CheckPrepController::class, "getTransmitDV"]);
             Route::get('/dv/{brcode}/{dvnumber}', [CheckPrepController::class, "getDvDetails"]);
 
+            Route::post('/extract', [CheckPrepController::class, "extractChecks"]);
             Route::post('/print', [CheckPrepController::class, "printCheckPrep"]);
             Route::post('/save', [CheckPrepController::class, "saveCheckPrep"]);
             Route::post('/transmit', [CheckPrepController::class, "saveTransmit"]);
