@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Finance\Libraries\COAListCtrl;
 use App\Http\Controllers\Finance\Libraries\GPRDevCostCtrl;
+use App\Http\Controllers\Finance\Libraries\TaxPayersCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
@@ -56,6 +57,17 @@ Route::group(
                         Route::post('/remove', [GPRDevCostCtrl::class, 'removeGPRDetails']);
                         Route::post('/save', [GPRDevCostCtrl::class, 'saveGPRDetails']);
                         Route::post('/all', [GPRDevCostCtrl::class, 'fetchAreaGPR']);
+                    }
+                );
+
+                //taxpayer
+                Route::group(
+                    ['prefix' => '/taxpayer'],
+                    function () {
+                        Route::post('/fetch-taxpayer', [TaxPayersCtrl::class, 'fetchTaxPayerDetails']);
+                        Route::post('/change-status', [TaxPayersCtrl::class, 'tagTaxPayerStatus']);
+                        Route::post('/save', [TaxPayersCtrl::class, 'saveTaxPayerDetails']);
+                        Route::get('/all', [TaxPayersCtrl::class, 'showAllTaxPayers']);
                     }
                 );
             }
