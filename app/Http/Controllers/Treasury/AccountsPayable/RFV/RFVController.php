@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Treasury\AccountsPayable\VoucherEditGuard;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\Helpers\ProjectLedgerCtrl;
@@ -287,7 +288,7 @@ class RFVController extends Controller
 
         return RFVHead::where('rfvnum', $request->rfvnum)
             ->where('brcode', $branchCode)->where('cancelled', 0)
-            ->when(!$hasSelectedBranch, function ($query) {
+            ->when(!VoucherEditGuard::canEditPosted($request), function ($query) {
                 $query->where('posted', 0);
             });
     }

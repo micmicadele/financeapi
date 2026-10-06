@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Treasury\AccountsPayable\VoucherEditGuard;
 use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
@@ -31,7 +32,10 @@ class AdvancesLiquidationCtrl extends Controller
             ->join("tHOacct", "trfvhead.brcode", "=", "tHOacct.brcode")
             ->whereBetween("tjvhead.jvdate", [$request->datefrom, $request->dateto])
             ->where("tHOacct.empid", $request->empid);
-        return response()->json($request->brcode == "1234" ? $initial_data->get() : $initial_data->where("trfvhead.brcode", $request->brcode)->get());
+        if ($request->filled('brcode') && $request->brcode !== '1234') {
+            $initial_data->where('trfvhead.brcode', $request->brcode);
+        }
+        return response()->json($initial_data->get());
     }
 
     public function cancelAL(Request $request)
@@ -102,9 +106,17 @@ class AdvancesLiquidationCtrl extends Controller
 
     public function saveAL(Request $request)
     {
+        if ($request->jvnum) {
+            VoucherEditGuard::branch($request, $request->brcode);
+        }
         try {
             $jvnum = $request->jvnum ?? $this->getMaxJV($request->brcode);
             DB::connection("tfinance")->transaction(function () use ($request, $jvnum) {
+                if ($request->jvnum) {
+                    $head = JvHead::where('jvnum', $jvnum)->where('brcode', $request->brcode)
+                        ->where('rfvnum', $request->rfvnum)->lockForUpdate()->first();
+                    VoucherEditGuard::check($request, $head, 'AL');
+                }
                 $intial_rfv = RFVHead::where("rfvnum", $request->rfvnum)->where("brcode", $request->brcode);
                 $rfv = (clone $intial_rfv)->select("posted")->first();
                 $jvdate = Carbon::parse($request->datenow);
@@ -157,6 +169,8 @@ class AdvancesLiquidationCtrl extends Controller
             $message = $request->jvnum ? "Please Re-Print AL No. $request->jvnum and RRF No. $request->rfvnum in the branch." : "Successfully Save!";
 
             return response()->json(["message" => $message, "status" => 201, "jvnum" => $jvnum]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             return response()->json(["message" => $e->getMessage(), "status" => 401]);
         }
@@ -206,8 +220,12 @@ class AdvancesLiquidationCtrl extends Controller
         ]);
     }
 
-    public function getAL(string $rfvnum, string $brcode, string $jvnum)
+    public function getAL(Request $request, string $rfvnum, string $brcode, string $jvnum)
     {
+        $brcode = VoucherEditGuard::branch($request, $brcode);
+        $editableHead = JvHead::where('jvnum', $jvnum)->where('brcode', $brcode)
+            ->where('rfvnum', $rfvnum)->first();
+        VoucherEditGuard::check($request, $editableHead, 'AL');
         $util = new UtilitiesController;
         $head = JvHead::selectRaw("RTRIM(recipient) as recipient, RTRIM(particular) as particular, RTRIM(particular) as description, CAST(amount as float) as rfvamount, RTRIM(preparedby) as preparedby, RTRIM(preparedpos) as preparedpos, RTRIM(checkedby) as checkedby, RTRIM(checkedpos) as checkedpos, RTRIM(approvedby) as approvedby, RTRIM(approvedpos) as approvedpos, RTRIM(lbbranch.BrLoc) as branch")
             ->leftJoin("pis.dbo.lbbranch", "lbbranch.brcode", "=", "tjvhead.brcode")
