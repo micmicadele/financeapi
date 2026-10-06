@@ -2,7 +2,7 @@
 
 use App\Http\Controllers\Finance\Libraries\COAListCtrl;
 use App\Http\Controllers\Finance\Libraries\GPRDevCostCtrl;
-use App\Http\Controllers\Finance\Libraries\TaxPayersCtrl;
+use App\Http\Controllers\Treasury\Libraries\TaxPayersCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;

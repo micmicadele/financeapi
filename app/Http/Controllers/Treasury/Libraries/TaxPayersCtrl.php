@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\Libraries;
+namespace App\Http\Controllers\Treasury\Libraries;
 
 use App\Http\Controllers\Controller;
 use App\Models\Libraries\Finance\TaxPayers;
@@ -16,7 +16,6 @@ class TaxPayersCtrl extends Controller
     public function showAllTaxPayers()
     {
         $data = TaxPayers::select('RegName', 'vat', 'uid', 'TIN', 'status')
-            ->where('status', 0)
             ->whereRaw("(LEN(RTRIM(LTRIM(TIN))) <= ?)", [14])
             ->orderBy('RegName', 'ASC')
             ->get();
@@ -144,7 +143,7 @@ class TaxPayersCtrl extends Controller
         DB::connection('tfinance')->beginTransaction();
 
         try {
-            if ($data?->status != 0) {
+            if ($data?->status == 0) {
                 $status = 1;
             }
 
