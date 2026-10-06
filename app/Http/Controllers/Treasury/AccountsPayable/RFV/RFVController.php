@@ -265,13 +265,41 @@ class RFVController extends Controller
         }
     }
 
+    private function editableRfvQuery(Request $request)
+    {
+        $request->validate([
+            'rfvnum' => 'required|max:20',
+            'brcode' => 'required|string|max:10',
+            'selectedBranchCode' => 'nullable|string|max:10',
+        ]);
+        $selectedBranchCode = trim($request->input('selectedBranchCode') ?? '');
+        $hasSelectedBranch = $selectedBranchCode !== '' && $selectedBranchCode !== 'undefined';
+        // The frontend supplies the session branch as brcode for normal editing.
+        $branchCode = $hasSelectedBranch ? $selectedBranchCode : trim($request->brcode);
+        $request->merge(['brcode' => $branchCode]);
+
+        if (!$hasSelectedBranch && TagCheck::where('rfvNum', $request->rfvnum)
+            ->where('BrCode', $branchCode)->where('TagId', 1)->where('Cancelled', 0)->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'rfvnum' => 'Editing is not allowed. Check for this RFV was already printed.',
+            ]);
+        }
+
+        return RFVHead::where('rfvnum', $request->rfvnum)
+            ->where('brcode', $branchCode)->where('cancelled', 0)
+            ->when(!$hasSelectedBranch, function ($query) {
+                $query->where('posted', 0);
+            });
+    }
+
     public function fetchRowData(Request $request)
     {
+        $query = $this->editableRfvQuery($request);
         $rfvnum = $request->rfvnum;
         $brCode = $request->brcode;
         $rfvDate = Carbon::parse($request->rfvdate)->format('Y-m-d');
 
-        $RFVDetails = RFVHead::selectRaw("
+        $RFVDetails = $query->selectRaw("
         rfvnum,
         CONVERT(varchar, rfvdate, 23) as rfvdate,
         rfvamount,
@@ -318,6 +346,9 @@ class RFVController extends Controller
             ->whereDate('rfvdate', $rfvDate)
             ->where('brcode', $brCode)
             ->first();
+        if (!$RFVDetails) {
+            return response()->json(['message' => 'RFV not found or not available for editing'], 400);
+        }
         $bankName = $RFVDetails->bankname;
 
         $checkBookCode = CheckBook::where('BankName', $bankName)
@@ -326,12 +357,6 @@ class RFVController extends Controller
             ->first();
 
         $checkBookName = $this->libraries->getBranchDetails(trim($checkBookCode));
-
-        if (!$RFVDetails) {
-            return response()->json([
-                'message' => 'RFV Details not found'
-            ], 400);
-        }
 
         // Attach body separately
         $rfvBody = RFVBody::where('rfvnum', $rfvnum)
@@ -582,6 +607,7 @@ class RFVController extends Controller
 
     public function updateRFV(Request $request)
     {
+        $editableRfvQuery = $this->editableRfvQuery($request);
         ///Validate
         $request->validate([
             "rfvnum" => "required|max:20",
@@ -615,12 +641,11 @@ class RFVController extends Controller
         ///Remove existing body
         DB::connection('tfinance')->beginTransaction();
         try {
-            $existingRfv = RFVHead::where('rfvnum', $request->rfvnum)
-                ->where('brcode', $request->brcode)
-                ->first();
+            $existingRfv = $editableRfvQuery->lockForUpdate()->first();
 
             if (!$existingRfv) {
-                return response()->json(['message' => 'RFV not found!'], 404);
+                DB::connection('tfinance')->rollBack();
+                return response()->json(['message' => 'RFV not found or not available for editing'], 404);
             }
 
             $construction_amount = 0;
@@ -696,7 +721,7 @@ class RFVController extends Controller
                     'credit' => $account['credit'] ?? 0,
                     'remarks' => "{$request->brcode} ($now)",
                     'atc_code' => $account['atc_code'] ?? '',
-                    'brcode' => $account['brcode'] ?? $request->brcode,
+                    'brcode' => $request->brcode,
                     'tin' => $request->tin ?? null,
                     'details' => $account['particulars'] ?? (isset($account['details']) ? $account['details'] : ''),
                 ]);
