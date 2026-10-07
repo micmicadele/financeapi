@@ -78,7 +78,6 @@ class TaxPayersCtrl extends Controller
                 'zipcode.required' => 'Please indicate Zip Code.',
                 'purctype.required' => 'Please indicate purchase type.',
                 'vat.required' => 'Please indicate if taxpayer is vatable or not.',
-
             ]
         );
 

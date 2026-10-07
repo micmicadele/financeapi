@@ -279,8 +279,10 @@ class RFVController extends Controller
         $branchCode = $hasSelectedBranch ? $selectedBranchCode : trim($request->brcode);
         $request->merge(['brcode' => $branchCode]);
 
-        if (!$hasSelectedBranch && TagCheck::where('rfvNum', $request->rfvnum)
-            ->where('BrCode', $branchCode)->where('TagId', 1)->where('Cancelled', 0)->exists()) {
+        if (
+            !$hasSelectedBranch && TagCheck::where('rfvNum', $request->rfvnum)
+            ->where('BrCode', $branchCode)->where('TagId', 1)->where('Cancelled', 0)->exists()
+        ) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'rfvnum' => 'Editing is not allowed. Check for this RFV was already printed.',
             ]);
@@ -1371,6 +1373,12 @@ class RFVController extends Controller
             $wtax = "200 400-04";
             $advsupplier = "100 500-01";
             $advconstructor = "";
+        } else if ($header->company == "CREMATORY") {
+            $rfvcode = "";
+            $vpcode = "200 200";
+            $wtax = "";
+            $advsupplier = "";
+            $advconstructor = "";
         }
 
         $signatory = (object) [
@@ -1699,6 +1707,12 @@ class RFVController extends Controller
             $vpcode = "200 200";
             $wtax = "200 400-04";
             $advsupplier = "100 500-01";
+            $advconstructor = "";
+        } else if ($header->company == "CREMATORY") {
+            $rfvcode = "";
+            $vpcode = "200 200";
+            $wtax = "";
+            $advsupplier = "";
             $advconstructor = "";
         }
 
