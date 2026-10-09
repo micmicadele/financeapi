@@ -53,7 +53,10 @@ class DVHead extends Model
         'invoicenumber',
         'project_code',
         'is_fundtransfer',
-        'fundtrans_dvnum'
+        'fundtrans_dvnum',
+        'fundtrans_brcode',
+        'fundtrans_account_from',
+        'fundtrans_account_to',
     ];
 
     protected $casts = [

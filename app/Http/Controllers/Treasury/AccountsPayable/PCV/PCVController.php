@@ -1016,6 +1016,9 @@ class PCVController extends Controller
                 ->orderBy('pcvdate')
                 ->pluck('pcvnum');
 
+            $body = [];
+            $account_codes = [];
+
             if (count($pcv_details) > 0) {
 
                 foreach ($pcv_details as $pcvnum) {

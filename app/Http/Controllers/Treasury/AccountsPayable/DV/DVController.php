@@ -173,6 +173,19 @@ class DVController extends Controller
         DB::connection('tfinance')->beginTransaction();
         try {
 
+            if ($dvHead->is_fundtransfer) {
+                DVHead::where('dvnumber', '=', $dvHead->fundtrans_dvnum)
+                    ->where('brcode', '=', $dvHead->fundtrans_brcode)
+                    ->update([
+                        'cancelled' => 1,
+                        'canceldate' => $this->dateToday,
+                        'edited' => $cancelRem,
+                    ]);
+            }
+
+            //check if dv being cancelled is a contra dv
+            $this->checkContraDV($dvnumber, $request->brcode);
+
             DVHead::where('dvnumber', '=', $dvnumber)
                 ->where('brcode', '=', $request->brcode)
                 ->update([
@@ -193,6 +206,20 @@ class DVController extends Controller
             DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 400);
         }
+    }
+
+    private function checkContraDV(string $dvnum, string $brcode)
+    {
+        DVHead::where('fundtrans_dvnum', $dvnum)
+            ->where('fundtrans_brcode', $brcode)
+            ->where('is_fundtransfer', 1)
+            ->update([
+                'fundtrans_dvnum' => '',
+                'fundtrans_brcode' => '',
+                'is_fundtransfer' => 0,
+                'fundtrans_account_from' => '',
+                'fundtrans_account_to' => '',
+            ]);
     }
 
     public function saveDVDetails(Request $request)
@@ -285,7 +312,18 @@ class DVController extends Controller
             $data['dvnumber'] = $dvnumber;
             $data['brcode'] = $request->brcode;
 
-            DVHead::create($data);
+            $dv_head = DVHead::create($data);
+
+            if ($request->is_fundtransfer) {
+                //check if trying to transfer the same account
+                if ($request->brcode == $request->fundtrans_brcode) {
+                    if ($request->fundtrans_account_from == $request->fundtrans_account_to) {
+                        return response()->json(['message' => 'You can`t make a transfer to the same account!'], 422);
+                    }
+                } else {
+                    $this->generateContraDV($request, $dv_head);
+                }
+            }
 
             foreach ($request->entries as $detail) {
 
@@ -454,6 +492,15 @@ class DVController extends Controller
             return response()->json(['message' => $e->getMessage()], 400);
         }
     }
+
+    // create contra
+    private function generateContraDV($request, $main_dv)
+    {
+        $head = (array) [];
+
+        $body = (array) [];
+    }
+    // end contra
 
     private function deleteAllOldDVData($dvnumber, $brcode)
     {
