@@ -880,9 +880,9 @@ class JVController extends Controller
             ->select(
                 'entries.acctcode',
                 DB::raw('COALESCE(coa.acctname, entries.acctname) as acctname'),
-                DB::raw('SUM(entries.debit) as debit'),
-                DB::raw('SUM(entries.credit) as credit'),
-                DB::raw('MIN(entries.uniqueid) as uniqueid')
+                'entries.debit',
+                'entries.credit',
+                'entries.uniqueid'
             )
             ->where('entries.jvnumber', $jvnumber)
             ->where('entries.brcode', $brcode)
@@ -890,12 +890,7 @@ class JVController extends Controller
                 $query->whereNull('entries.cancelled')
                     ->orWhere('entries.cancelled', '<>', 1);
             })
-            ->groupBy(
-                'entries.acctcode',
-                'entries.acctname',
-                'coa.acctname'
-            )
-            ->orderByRaw('CASE WHEN SUM(entries.debit) > 0 THEN 0 ELSE 1 END')
+            ->orderByRaw('CASE WHEN COALESCE(entries.debit, 0) > 0 THEN 0 ELSE 1 END')
             ->orderBy('uniqueid', 'asc')
             ->get()
             ->toArray();
