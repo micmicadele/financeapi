@@ -314,16 +314,16 @@ class DVController extends Controller
 
             $dv_head = DVHead::create($data);
 
-            if ($request->is_fundtransfer) {
-                //check if trying to transfer the same account
-                if ($request->brcode == $request->fundtrans_brcode) {
-                    if ($request->fundtrans_account_from == $request->fundtrans_account_to) {
-                        return response()->json(['message' => 'You can`t make a transfer to the same account!'], 422);
-                    }
-                } else {
-                    $this->generateContraDV($request, $dv_head);
-                }
-            }
+            // if ($request->is_fundtransfer) {
+            //     //check if trying to transfer the same account
+            //     if ($request->brcode == $request->fundtrans_brcode) {
+            //         if ($request->fundtrans_account_from == $request->fundtrans_account_to) {
+            //             return response()->json(['message' => 'You can`t make a transfer to the same account!'], 422);
+            //         }
+            //     } else {
+            //         $this->generateContraDV($request, $dv_head);
+            //     }
+            // }
 
             foreach ($request->entries as $detail) {
 
