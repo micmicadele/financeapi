@@ -63,7 +63,8 @@
                 <td style="font-size:14px; font-weight:normal;">
                     {{ $header->branchName }}
                     <br>
-                    SHARING OF EXPENSES FOR THE MONTH OF {{ $header->period }}
+                    {{ ($page['debitCredit'] ?? false) ? 'TRANSFER OF EXPENSES' : 'SHARING OF EXPENSES' }} FOR THE MONTH OF {{ $header->period }}
+                    <br>JV NO. {{ $header->jvnumber }}
                 </td>
             </tr>
         </table>
@@ -76,11 +77,11 @@
             </tr>
             <tr>
                 <th rowspan="2" style="width:68%; border:1px solid black; text-align:center;">ACCOUNT TITLE</th>
-                <th colspan="2" style="width:32%; border:1px solid black; text-align:center;">AMOUNT TO TRANSFER</th>
+                <th colspan="2" style="width:32%; border:1px solid black; text-align:center;">{{ ($page['debitCredit'] ?? false) ? 'JV AMOUNTS' : 'AMOUNT TO TRANSFER' }}</th>
             </tr>
             <tr>
-                <th style="width:16%; border:1px solid black; text-align:center;">SHARE</th>
-                <th style="width:16%; border:1px solid black; text-align:center;">TOTAL</th>
+                <th style="width:16%; border:1px solid black; text-align:center;">{{ ($page['debitCredit'] ?? false) ? 'DEBIT' : 'SHARE' }}</th>
+                <th style="width:16%; border:1px solid black; text-align:center;">{{ ($page['debitCredit'] ?? false) ? 'CREDIT' : 'TOTAL' }}</th>
             </tr>
         </table>
 
@@ -96,8 +97,8 @@
             @foreach ($section['rows'] as $row)
             <tr>
                 <td style="width:68%;">{{ $row['acctname'] }}</td>
-                <td style="width:16%; text-align:right;">{{ number_format($row['share'], 2) }}</td>
-                <td style="width:16%; text-align:right;">{{ number_format($row['total'], 2) }}</td>
+                <td style="width:16%; text-align:right;">{{ number_format($row['debit'] ?? $row['share'], 2) }}</td>
+                <td style="width:16%; text-align:right;">{{ number_format($row['credit'] ?? $row['total'], 2) }}</td>
             </tr>
             @endforeach
 
@@ -107,8 +108,8 @@
             </tr>
             <tr>
                 <td style="text-align:right; font-weight:bold; padding-right:8mm;">SUB TOTAL</td>
-                <td style="text-align:right; font-weight:bold;">{{ number_format($section['shareTotal'], 2) }}</td>
-                <td style="text-align:right; font-weight:bold;">{{ number_format($section['grandTotal'], 2) }}</td>
+                <td style="text-align:right; font-weight:bold;">{{ number_format($section['debitTotal'] ?? $section['shareTotal'], 2) }}</td>
+                <td style="text-align:right; font-weight:bold;">{{ number_format($section['creditTotal'] ?? $section['grandTotal'], 2) }}</td>
             </tr>
             <tr>
                 <td colspan="3" style="height:3mm;"></td>
@@ -119,10 +120,10 @@
             <tr>
                 <td style="text-align:right; font-weight:bold; padding-right:8mm; padding-top:2mm;">GRAND TOTAL</td>
                 <td style="text-align:right; font-weight:bold; border-top:2px solid black; padding-top:1mm;">
-                    {{ number_format($page['shareTotal'], 2) }}
+                    {{ number_format($page['debitTotal'] ?? $page['shareTotal'], 2) }}
                 </td>
                 <td style="text-align:right; font-weight:bold; border-top:2px solid black; padding-top:1mm;">
-                    {{ number_format($page['grandTotal'], 2) }}
+                    {{ number_format($page['creditTotal'] ?? $page['grandTotal'], 2) }}
                 </td>
             </tr>
         </table>
