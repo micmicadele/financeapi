@@ -296,7 +296,7 @@ class JVController extends Controller
         $generatedDetailSubmit = $this->isGeneratedDetailSubmit($request);
         $transferExpenseSubmit = $this->isTransferExpenseSubmit($request);
         $this->validateEntryAccounts($entryAccounts);
-        
+
         $totalDebit = 0;
         $totalCredit = 0;
 
@@ -1406,11 +1406,36 @@ class JVController extends Controller
             ];
         }
 
+        // Local transfers retain the original JV debit and credit amounts.
+        // Sharing rows contain net amounts and cannot recover both sides.
+        if ($brcode !== '003' && $branches->count() === 1) {
+            $activeRows = function ($model) use ($brcode, $jvnumber) {
+                return $model::query()
+                    ->where('brcode', $brcode)
+                    ->where('jvnumber', $jvnumber)
+                    ->where(function ($query) {
+                        $query->whereNull('cancelled')->orWhere('cancelled', '<>', 1);
+                    })
+                    ->orderBy('acctcode')
+                    ->get();
+            };
+            $details = $activeRows(JvDvBodyDetail::class);
+            if ($details->isEmpty()) {
+                return response()->json(['message' => 'No JV detail data found for transfer print.'], 404);
+            }
+            $pages = [$this->buildLocalTransferPage(
+                $details,
+                $activeRows(JvDvBody::class),
+                $pages[0]['branchName']
+            )];
+        }
+
         $header = (object) [
             'branchName' => strtoupper(trim($branch->branchName ?? '')),
             'branchLocation' => strtoupper(trim($branch->branchLocation ?? '')),
             'branchAddress' => strtoupper(trim($branch->branchAddress ?? '')),
             'period' => $period,
+            'jvnumber' => $jvnumber,
             'dateprinted' => date('F j, Y'),
         ];
 
@@ -1420,6 +1445,61 @@ class JVController extends Controller
         )->setPaper('a4', 'portrait');
 
         return $pdf->stream('jvdvtransfer_' . $brcode . '_' . $jvnumber . '.pdf');
+    }
+
+    private function buildLocalTransferPage($details, $body, string $branchName): array
+    {
+        $rows = collect($details)->values();
+        // Include the actual advances counterpart, but not the expense controls
+        // whose amounts are already represented by the detailed expense rows.
+        foreach ($body as $row) {
+            $code = trim($row->acctcode ?? '');
+            if (
+                !preg_match('/^(90[1-7]|900|1000|1100)/', $code)
+                && !$rows->contains(fn($detail) => trim($detail->acctcode ?? '') === $code)
+            ) {
+                $rows->push($row);
+            }
+        }
+
+        $sections = [];
+        $remaining = $rows;
+        foreach (self::TRANSFER_DEPARTMENTS as $department) {
+            $matches = $remaining->filter(fn($row) =>
+            substr(trim($row->acctcode ?? ''), 0, $department['length']) === $department['code']);
+            if ($matches->isNotEmpty()) {
+                $sections[] = $this->localTransferSection(
+                    $department['label'] . ' (' . $department['account'] . ')',
+                    $matches
+                );
+                $remaining = $remaining->diffKeys($matches);
+            }
+        }
+        if ($remaining->isNotEmpty()) {
+            $sections[] = $this->localTransferSection('OTHER JV ACCOUNTS', $remaining);
+        }
+
+        return [
+            'branchName' => $branchName,
+            'debitCredit' => true,
+            'sections' => $sections,
+            'debitTotal' => round($rows->sum('debit'), 2),
+            'creditTotal' => round($rows->sum('credit'), 2),
+        ];
+    }
+
+    private function localTransferSection(string $label, $rows): array
+    {
+        return [
+            'label' => $label,
+            'rows' => $rows->map(fn($row) => [
+                'acctname' => trim($row->acctcode ?? '') . ' - ' . strtoupper(trim($row->acctname ?? '')),
+                'debit' => round(floatval($row->debit ?? 0), 2),
+                'credit' => round(floatval($row->credit ?? 0), 2),
+            ])->values()->all(),
+            'debitTotal' => round($rows->sum('debit'), 2),
+            'creditTotal' => round($rows->sum('credit'), 2),
+        ];
     }
 
     public function printJvDvTransferSummary(Request $request)
@@ -3141,37 +3221,37 @@ class JVController extends Controller
             ->delete();
     }
 
-//     private function saveJvBodyToBodyDetail($brcode, $jvnumber)
-//     {
-//     $bodyRows = JvDvBody::where('brcode', $brcode)
-//         ->where('jvnumber', $jvnumber)
-//         ->get();
+    //     private function saveJvBodyToBodyDetail($brcode, $jvnumber)
+    //     {
+    //     $bodyRows = JvDvBody::where('brcode', $brcode)
+    //         ->where('jvnumber', $jvnumber)
+    //         ->get();
 
-//     foreach ($bodyRows as $body) {
-//         JvDvBodyDetail::create([
-//             'brcode' => $body->brcode,
-//             'jvnumber' => $body->jvnumber,
+    //     foreach ($bodyRows as $body) {
+    //         JvDvBodyDetail::create([
+    //             'brcode' => $body->brcode,
+    //             'jvnumber' => $body->jvnumber,
 
-//             'acctcode' => $body->acctcode,
-//             'acctname' => $body->acctname,
+    //             'acctcode' => $body->acctcode,
+    //             'acctname' => $body->acctname,
 
-//             'taxpayer' => null,
-//             'tin' => null,
+    //             'taxpayer' => null,
+    //             'tin' => null,
 
-//             // JvDvBody does not have a gross field
-//             'gross' => 0,
+    //             // JvDvBody does not have a gross field
+    //             'gross' => 0,
 
-//             'debit' => $body->debit,
-//             'credit' => $body->credit,
+    //             'debit' => $body->debit,
+    //             'credit' => $body->credit,
 
-//             'details' => null,
-//             'remarks' => $body->remarks,
+    //             'details' => null,
+    //             'remarks' => $body->remarks,
 
-//             'atc_code' => null,
+    //             'atc_code' => null,
 
-//             'cancelled' => 0,
-//             'canceldate' => null,
-//         ]);
-//     }
-// }
+    //             'cancelled' => 0,
+    //             'canceldate' => null,
+    //         ]);
+    //     }
+    // }
 }
