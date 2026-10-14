@@ -1221,27 +1221,6 @@ class JVController extends Controller
             }
         }
 
-        // Display transfer details using the same net-per-account amounts as
-        // the preview. These are detached print rows; saved details stay gross.
-        if (
-            in_array(strtolower(trim((string) ($head->transtype ?? ''))), ['transfer', 'transferexpense'], true)
-            && substr($jvnumber, 8, 2) === '04'
-        ) {
-            $rows = $rows->groupBy(fn($row) => trim((string) $row->acctcode))
-                ->map(function ($accountRows) {
-                    $row = clone $accountRows->first();
-                    $netCents = $accountRows->sum(fn($detail) =>
-                        (int) round((float) ($detail->debit ?? 0) * 100)
-                        - (int) round((float) ($detail->credit ?? 0) * 100)
-                    );
-                    $row->debit = $netCents > 0 ? $netCents / 100 : 0;
-                    $row->credit = $netCents < 0 ? -$netCents / 100 : 0;
-                    $row->taxpayer = $accountRows->pluck('taxpayer')
-                        ->map(fn($name) => trim((string) $name))
-                        ->filter()->unique()->implode('; ');
-                    return $row;
-                })->values();
-        }
         $body = $rows
             ->map(function ($row) {
                 return [
