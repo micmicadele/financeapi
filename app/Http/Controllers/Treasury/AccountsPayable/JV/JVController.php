@@ -496,7 +496,7 @@ class JVController extends Controller
         $validator = Validator::make($request->all(), [
             'brcode' => ['required', 'string', 'max:10'],
             'rrfno' => ['required', 'string', 'max:30'],
-            'dvno' => ['required', 'string', 'max:30'],
+            'dvno' => ['nullable', 'string', 'max:30'],
         ]);
 
         if ($validator->fails()) {
@@ -527,7 +527,7 @@ class JVController extends Controller
             $payload = $this->rrfExtractionService->extract(
                 trim($validated['brcode']),
                 trim($validated['rrfno']),
-                trim($validated['dvno'])
+                trim($validated['dvno'] ?? '')
             );
 
             return response()->json($payload, $payload['success'] ? 200 : 404);
