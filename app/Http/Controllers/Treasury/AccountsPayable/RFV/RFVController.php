@@ -279,15 +279,6 @@ class RFVController extends Controller
         $branchCode = $hasSelectedBranch ? $selectedBranchCode : trim($request->brcode);
         $request->merge(['brcode' => $branchCode]);
 
-        if (
-            !$hasSelectedBranch && TagCheck::where('rfvNum', $request->rfvnum)
-            ->where('BrCode', $branchCode)->where('TagId', 1)->where('Cancelled', 0)->exists()
-        ) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'rfvnum' => 'Editing is not allowed. Check for this RFV was already printed.',
-            ]);
-        }
-
         return RFVHead::where('rfvnum', $request->rfvnum)
             ->where('brcode', $branchCode)->where('cancelled', 0)
             ->when(!VoucherEditGuard::canEditPosted($request), function ($query) {
