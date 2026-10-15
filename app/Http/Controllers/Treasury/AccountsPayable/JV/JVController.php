@@ -1611,7 +1611,8 @@ class JVController extends Controller
 
             foreach ($branches as $summaryBranch) {
                 $branchCode = trim($summaryBranch->brcode ?? '');
-                $amount = round(floatval($amounts->get($branchCode . '|' . $acctcode)->amount ?? 0), 2);
+                // Use gross expense debits consistently for details and totals.
+                $amount = round(floatval($amounts->get($branchCode . '|' . $acctcode)->debit_amount ?? 0), 2);
 
                 $rowAmounts[$branchCode] = $amount;
                 $rowTotal += $amount;

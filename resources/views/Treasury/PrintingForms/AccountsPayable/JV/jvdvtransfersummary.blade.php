@@ -169,11 +169,7 @@
             <tr class="grand-total">
                 <td class="label">GRAND TOTAL</td>
                 @foreach ($branches as $branch)
-                @php
-                $branchCode = trim($branch->brcode ?? '');
-                $amount = round(floatval($grandTotals[$branchCode] ?? 0), 2);
-                @endphp
-                <td class="amount">{{ number_format($amount, 2) }}</td>
+                <td class="amount">{{ number_format($grandTotals[trim($branch->brcode ?? '')] ?? 0, 2) }}</td>
                 @endforeach
                 <td class="amount">{{ number_format($grandTotal, 2) }}</td>
             </tr>
