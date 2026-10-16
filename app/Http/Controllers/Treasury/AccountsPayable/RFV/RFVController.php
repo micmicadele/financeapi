@@ -1782,9 +1782,12 @@ class RFVController extends Controller
                 ->orderBy('acctcode')
                 ->get();
 
-            $rfDetails->rfvamount = (float) optional(
-                $final_arr->firstWhere('acctcode', $rfvcode)
-            )->credit ?? 0;
+            if ($rfDetails->rfvamount == 0) {
+
+                $rfDetails->rfvamount = (float) optional(
+                    $final_arr->firstWhere('acctcode', $rfvcode)
+                )->credit ?? 0;
+            }
 
             $amount = $rfDetails->rfvamount;
 

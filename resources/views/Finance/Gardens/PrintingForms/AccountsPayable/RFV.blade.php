@@ -82,7 +82,7 @@
         }
 
         .signature-block td {
-        padding: 0;
+            padding: 0;
         }
 
         .rfv-footer {
@@ -100,38 +100,38 @@
 
 <body>
     @php
-$logo = 'eg.png';
+        $logo = 'eg.png';
 
-$remarks = $rfv_head['remarks'] ?? ($rfv_head->remarks ?? '');
+        $remarks = $rfv_head['remarks'] ?? ($rfv_head->remarks ?? '');
 
-$rowsPerPage = 12;
+        $rowsPerPage = 12;
 
-// reduce 1 row per 100 characters
-$reduction = floor(strlen($remarks) / 100);
+        // reduce 1 row per 100 characters
+        $reduction = floor(strlen($remarks) / 100);
 
-$rowsPerPage = max(1, $rowsPerPage - $reduction);
+        $rowsPerPage = max(1, $rowsPerPage - $reduction);
 
-$chunks = $final->chunk($rowsPerPage);
-$grandDebit = $final->sum('debit');
-$grandCredit = $final->sum('credit');
-$chknumber = '';
-if (!empty($body) && is_iterable($body)) {
-    foreach ($body as $rfv_head) {
-        $chknumber = $rfv_head->chknumber ?? ($rfv_head['chknumber'] ?? $chknumber);
-    }
-}
+        $chunks = $final->chunk($rowsPerPage);
+        $grandDebit = $final->sum('debit');
+        $grandCredit = $final->sum('credit');
+        $chknumber = '';
+        if (!empty($body) && is_iterable($body)) {
+            foreach ($body as $rfv_head) {
+                $chknumber = $rfv_head->chknumber ?? ($rfv_head['chknumber'] ?? $chknumber);
+            }
+        }
 
-if (trim($header->company) == 'VENTURES') {
-    $logo = 'batven.png';
-} elseif (trim($header->company) == 'CREMATORY') {
-    $logo = 'ecc.png';
-} elseif (trim($header->company) == 'MORTUARY') {
-    $logo = 'chapels.png';
-} elseif (trim($header->company) == 'KIA') {
-    $logo = 'plmi.png';
-} elseif (trim($header->company) == 'GARDEN PAWS') {
-    $logo = 'pet.png';
-}
+        if (trim($header->company) == 'VENTURES') {
+            $logo = 'batven.png';
+        } elseif (trim($header->company) == 'CREMATORY') {
+            $logo = 'ecc.png';
+        } elseif (trim($header->company) == 'MORTUARY') {
+            $logo = 'chapels.png';
+        } elseif (trim($header->company) == 'KIA') {
+            $logo = 'plmi.png';
+        } elseif (trim($header->company) == 'GARDEN PAWS') {
+            $logo = 'pet.png';
+        }
 
     @endphp
 
@@ -208,12 +208,12 @@ if (trim($header->company) == 'VENTURES') {
                                 </td>
                             </tr>
                             @php
-            $pageDebit = collect($pageRows)->sum('debit');
-            $pageCredit = collect($pageRows)->sum('credit');
+                                $pageDebit = collect($pageRows)->sum('debit');
+                                $pageCredit = collect($pageRows)->sum('credit');
 
-            $isLastPage = $loop->last;
-            $displayDebit = $isLastPage ? $grandDebit : $pageDebit;
-            $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
+                                $isLastPage = $loop->last;
+                                $displayDebit = $isLastPage ? $grandDebit : $pageDebit;
+                                $displayCredit = $isLastPage ? $grandCredit : $pageCredit;
                             @endphp
                         @endforeach
 
@@ -269,32 +269,32 @@ if (trim($header->company) == 'VENTURES') {
                         <td colspan="1">&nbsp;</td>
                     </tr>
                     <tr style="font-size: 8px; text-align: center;">
-                    <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
-                        {{ $signatories->preparedby }}
-                        <br />
-                        {{ $signatories->preparedbyposition }}
-                    </td>
+                        <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                            {{ $signatories->preparedby }}
+                            <br />
+                            {{ $signatories->preparedbyposition }}
+                        </td>
 
-                    <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
-                        {{ $signatories->auditedby }}
-                        <br />
-                        {{ $signatories->auditedbyposition }}
-                    </td>
+                        <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                            {{ $signatories->auditedby }}
+                            <br />
+                            {{ $signatories->auditedbyposition }}
+                        </td>
 
-                    <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
-                        {{ $signatories->checkedby }}
-                        <br />
-                        {{ $signatories->checkedbyposition }}
-                    </td>
+                        <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                            {{ $signatories->checkedby }}
+                            <br />
+                            {{ $signatories->checkedbyposition }}
+                        </td>
 
-                    <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
-                        {{ $signatories->approvedby }}
-                        <br />
-                        {{ $signatories->approvedbyposition }}
-                    </td>
+                        <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                            {{ $signatories->approvedby }}
+                            <br />
+                            {{ $signatories->approvedbyposition }}
+                        </td>
 
-                    <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;"></td>
-                </tr>
+                        <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;"></td>
+                    </tr>
 
                 </table>
 
