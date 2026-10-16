@@ -68,7 +68,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', 'posted', 'cancelled')
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -1231,7 +1231,7 @@ class RFVController extends Controller
         $hoacct = HoAcct::where('empid', $empid)->get(['brcode', 'brname']);
 
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
-            return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'posted', 'rrfnum')
+            return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'posted', 'rrfnum', 'cancelled')
                 ->whereBetween(DB::raw('CAST(rfvdate as date)'), [$dateNow->format('Y-m-01'), $dateNow->format('Y-m-t')])
                 ->whereIn('brcode', $hoacct->pluck('brcode'))
                 ->orderBy('rfvdate', 'desc')
@@ -1244,7 +1244,7 @@ class RFVController extends Controller
                 });
         }
 
-        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient', 'posted', 'rrfnum')
+        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient', 'posted', 'rrfnum', 'cancelled')
             ->whereIn('brcode', $hoacct->pluck('brcode'));
 
         if (!empty($brCode)) {
