@@ -695,6 +695,13 @@ class RFVController extends Controller
                 'project_code' => $request->project_code,
             ];
 
+            // Restore posting only for RFVs explicitly unposted for editing.
+            // This commits together with the edited header and detail rows.
+            if ((int) $existingRfv->repost_after_edit === 1) {
+                $rfvHead['posted'] = 1;
+                $rfvHead['repost_after_edit'] = 0;
+            }
+
             RFVHead::where('rfvnum', $request->rfvnum)
                 ->where('brcode', $request->brcode)
                 ->update($rfvHead);

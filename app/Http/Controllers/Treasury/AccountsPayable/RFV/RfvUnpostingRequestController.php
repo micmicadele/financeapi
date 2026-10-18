@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
-use App\Models\Treasury\JvHead;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Libraries\PIS\Employee;
 use Carbon\Carbon;
@@ -102,10 +101,7 @@ class RfvUnpostingRequestController extends Controller
             if ($data['decision'] === 'approved') {
                 $query = RFVHead::where('brcode', $approval->brcode)->where('rfvnum', $approval->rfvnum);
                 $this->eligible((clone $query)->lockForUpdate()->first());
-                $query->update(['posted' => 0, 'rrfnum' => 0]);
-                // RFV posting also posts the associated treasury JVs.
-                JvHead::where('brcode', $approval->brcode)->where('rfvnum', $approval->rfvnum)
-                    ->where('cancelled', 0)->update(['posted' => 0]);
+                $query->update(['posted' => 0, 'repost_after_edit' => 1]);
             }
             $processedAt = Carbon::now('Asia/Manila');
             $this->requests()->where('id', $id)->update([
