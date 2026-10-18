@@ -501,7 +501,7 @@ class PCVController extends Controller
                         'credit'    => $totalvp,
                     ]);
 
-                    RFVBody::where('brcode', $request->brcode)
+                    RFVHead::where('brcode', $request->brcode)
                         ->where('rfvnum', $horfv)
                         ->update(['rfvamount' => $totalvp]);
                 }
