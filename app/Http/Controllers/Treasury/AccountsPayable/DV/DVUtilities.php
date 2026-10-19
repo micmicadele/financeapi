@@ -142,8 +142,6 @@ class DVUtilities extends Controller
         }
 
         try {
-
-
             $supplierDetails = explode(' [', $request->supplier);
             $supplierName = trim($supplierDetails[0]);
             $supplierTIN = isset($supplierDetails[1]) ? rtrim($supplierDetails[1], ']') : '';

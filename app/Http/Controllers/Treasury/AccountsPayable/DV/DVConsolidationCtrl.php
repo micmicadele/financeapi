@@ -20,6 +20,8 @@ class DVConsolidationCtrl extends Controller
 {
     private $libraries;
 
+    private const EXCLUDED = ['001', '011'];
+
     public function __construct()
     {
         $this->libraries = new LibrariesCtrl();
@@ -202,7 +204,7 @@ class DVConsolidationCtrl extends Controller
 
         $nonHo = DVPayDataBonus::selectRaw("tDvPayDataBonus.division, tDvPayDataBonus.payco, consocode, consoname")
             ->leftJoin('PIS.dbo.lbDVPayCo ', 'tDvPayDataBonus.brcode', '=', 'lbDVPayCo.brcode')
-            ->whereNotIn('tDvPayDataBonus.brcode', ['001', '011', '200', '500'])
+            ->whereNotIn('tDvPayDataBonus.brcode', self::EXCLUDED)
             ->where('tDvPayDataBonus.payfrom', $details->from)
             ->where('tDvPayDataBonus.payto', $details->to)
             ->where('tDvPayDataBonus.category', $category)
@@ -235,7 +237,7 @@ class DVConsolidationCtrl extends Controller
         }
 
         $ho = DVPayDataBonus::selectRaw("division, payco, acctcode ,acctname,level1,level2")
-            ->whereIn('tDvPayDataBonus.brcode', ['001', '011'])
+            ->whereIn('tDvPayDataBonus.brcode', self::EXCLUDED)
             ->where('tDvPayDataBonus.payfrom', $details->from)
             ->where('tDvPayDataBonus.payto', $details->to)
             ->where('tDvPayDataBonus.category', $category)
@@ -349,7 +351,7 @@ class DVConsolidationCtrl extends Controller
         //non ho ventures and kita
         $nonHO = DVPayData::selectRaw("tDvPayData.division, tDvPayData.payco, consocode, consoname")
             ->leftJoin('PIS.dbo.lbDVPayCo ', 'tDvPayData.brcode', '=', 'lbDVPayCo.brcode')
-            ->whereNotIn('tDvPayData.brcode', ['001', '011', '200', '500'])
+            ->whereNotIn('tDvPayData.brcode', self::EXCLUDED)
             ->where('tDvPayData.payfrom', $details->from)
             ->where('tDvPayData.payto', $details->to)
             ->distinct()
@@ -392,7 +394,7 @@ class DVConsolidationCtrl extends Controller
 
         //HO
         $nonHO = DVPayData::selectRaw("division, payco, acctcode ,acctname,level1,level2")
-            ->whereIn('tDvPayData.brcode', ['001', '011'])
+            ->whereIn('tDvPayData.brcode', self::EXCLUDED)
             ->where('tDvPayData.payfrom', $details->from)
             ->where('tDvPayData.payto', $details->to)
             ->where('tDvPayData.remarks', 'PAYROLL')
@@ -439,7 +441,7 @@ class DVConsolidationCtrl extends Controller
                     ->on('lbDVPayCo.division', '=', 'tDvPayData.division')
                     ->on('lbDVPayCo.payco', '=', 'tDvPayData.payco');
             })
-            ->whereIn('tDvPayData.brcode', ['001', '011'])
+            ->whereIn('tDvPayData.brcode', self::EXCLUDED)
             ->where('tDvPayData.payfrom', $details->from)
             ->where('tDvPayData.payto', $details->to)
             ->where('tDvPayData.remarks', 'PAYROLL')
@@ -895,44 +897,6 @@ class DVConsolidationCtrl extends Controller
             }
             //
         }
-
-        //fixed
-        $groupings[] = [
-            'acctcode' => '1100 200',
-            'acctname' => 'COMMUNICATION EXPENSE',
-            'debit' => 6372.00,
-            'credit' => 0,
-        ];
-
-        $groupings[] = [
-            'acctcode' => '1100 230',
-            'acctname' => 'LIGHT AND WATER',
-            'debit' => 19924.00,
-            'credit' => 0,
-        ];
-
-        $groupings[] = [
-            'acctcode' => '1100 180',
-            'acctname' => 'OFFICE SUPPLIES USED',
-            'debit' => 6480.00,
-            'credit' => 0,
-        ];
-
-        $groupings[] = [
-            'acctcode' => '1100 380',
-            'acctname' => 'CONTRACTUAL SERVICES - JANITORIAL,CLERICAL,DRIVER',
-            'debit' => 6904.00,
-            'credit' => 0,
-        ];
-
-        $groupings[] = [
-            'acctcode' => '1100 130',
-            'acctname' => 'CONTRACTUAL SERVICES - JANITORIAL,CLERICAL,DRIVER',
-            'debit' => 320.00,
-            'credit' => 0,
-        ];
-
-        $totalDebit += 40000;
 
         $groupings[] = [
             'acctcode' => '200 100',
