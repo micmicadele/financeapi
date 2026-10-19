@@ -34,6 +34,11 @@ Route::group(
 );
 
 Route::group(['prefix' => 'treasury'], function () {
+    Route::get('/approver-profiles', [\App\Http\Controllers\Treasury\Libraries\ApproverProfilesController::class, 'index']);
+    Route::post('/approver-profiles', [\App\Http\Controllers\Treasury\Libraries\ApproverProfilesController::class, 'store']);
+    Route::get('/rfv/unposting-requests', [\App\Http\Controllers\Treasury\AccountsPayable\RFV\RfvUnpostingRequestController::class, 'index']);
+    Route::post('/rfv/unposting-requests', [\App\Http\Controllers\Treasury\AccountsPayable\RFV\RfvUnpostingRequestController::class, 'store']);
+    Route::post('/rfv/unposting-requests/{id}/decision', [\App\Http\Controllers\Treasury\AccountsPayable\RFV\RfvUnpostingRequestController::class, 'decide']);
     Route::post('/alldata', [RFVController::class, 'fetchAllData']);
     Route::post('newrfv/{brCode}', [RFVController::class, 'newRFV']);
     Route::post('printrfv/{rrfnumber}/{brCode}', [RFVController::class, 'printRFV']);

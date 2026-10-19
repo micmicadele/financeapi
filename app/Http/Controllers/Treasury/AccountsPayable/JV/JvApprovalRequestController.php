@@ -6,9 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
 use App\Models\Finance\JvDvHead;
 use App\Models\Libraries\PIS\LBBranch;
-use App\Models\Treasury\Approvers;
 use App\Models\Treasury\JvApprovalRequest;
-use App\Models\Treasury\Modules;
 use App\Models\Treasury\Notification;
 use App\Models\Treasury\NotificationUser;
 use Carbon\Carbon;
@@ -19,22 +17,21 @@ use Illuminate\Validation\Rule;
 
 class JvApprovalRequestController extends Controller
 {
-    private const MODULE_NAMES = [
-        'JV Unpost/Delete Requests',
-    ];
     private const NOTIFICATION_TYPE = 2;
 
     public function __construct(private JVHelperCtrl $jvHelper) {}
 
     public function index(Request $request)
     {
-        $approverId = $request->input('approver_id');
+        $approverId = (string) ($request->user()?->EmpId ?? $request->input('approver_id', ''));
+        $branches = $this->assignedBranches($approverId);
 
-        if ($approverId && !$this->isApprover($approverId)) {
+        if ($branches->isEmpty()) {
             return response()->json([]);
         }
 
         $query = JvApprovalRequest::query()
+            ->whereIn('trea_tbl_jv_approval_requests.brcode', $branches)
             ->leftJoin('PIS.dbo.LBBranch as branch', 'trea_tbl_jv_approval_requests.brcode', '=', 'branch.BrCode')
             ->leftJoin('PIS.dbo.tEmployee as requester', 'trea_tbl_jv_approval_requests.requested_by', '=', 'requester.EmpID')
             ->select(
@@ -145,14 +142,7 @@ class JvApprovalRequestController extends Controller
             ], 422);
         }
 
-        $approvedBy = (string) $request->input('approved_by');
-
-        if (!$this->isApprover($approvedBy)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You are not authorized to approve JV requests.',
-            ], 403);
-        }
+        $approvedBy = (string) ($request->user()?->EmpId ?? $request->input('approved_by'));
 
         $approvalRequest = JvApprovalRequest::find($id);
 
@@ -162,6 +152,12 @@ class JvApprovalRequestController extends Controller
                 'message' => 'Approval request not found.',
             ], 404);
         }
+
+        abort_unless(
+            $this->assignedBranches($approvedBy)->contains(trim($approvalRequest->brcode)),
+            403,
+            'This branch is not assigned to you for JV approval.'
+        );
 
         if ($approvalRequest->status !== JvApprovalRequest::STATUS_PENDING) {
             return response()->json([
@@ -216,14 +212,7 @@ class JvApprovalRequestController extends Controller
             ], 422);
         }
 
-        $disapprovedBy = (string) $request->input('disapproved_by');
-
-        if (!$this->isApprover($disapprovedBy)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You are not authorized to disapprove JV requests.',
-            ], 403);
-        }
+        $disapprovedBy = (string) ($request->user()?->EmpId ?? $request->input('disapproved_by'));
 
         $approvalRequest = JvApprovalRequest::find($id);
 
@@ -233,6 +222,12 @@ class JvApprovalRequestController extends Controller
                 'message' => 'Approval request not found.',
             ], 404);
         }
+
+        abort_unless(
+            $this->assignedBranches($disapprovedBy)->contains(trim($approvalRequest->brcode)),
+            403,
+            'This branch is not assigned to you for JV approval.'
+        );
 
         if ($approvalRequest->status !== JvApprovalRequest::STATUS_PENDING) {
             return response()->json([
@@ -284,32 +279,18 @@ class JvApprovalRequestController extends Controller
         };
     }
 
-    private function isApprover(string $empid): bool
+    private function assignedBranches(string $empid)
     {
-        $module = Modules::whereIn('module_name', self::MODULE_NAMES)->first();
-
-        if (!$module) {
-            return false;
-        }
-
-        $moduleId = $module->module_id ?? $module->id;
-
-        return Approvers::where('module_id', $moduleId)
-            ->where('user_id', $empid)
-            ->exists();
+        return DB::connection('tfinance')->table('trea_approver_branches')->where('module', 'jv')
+            ->where('employee_id', trim($empid))
+            ->pluck('brcode')->map(fn ($code) => trim($code));
     }
 
     private function createApprovalNotification(JvApprovalRequest $approvalRequest): void
     {
-        $module = Modules::whereIn('module_name', self::MODULE_NAMES)->first();
-
-        if (!$module) {
-            return;
-        }
-
-        $approvers = Approvers::where('module_id', $module->id)
-            ->orderBy('ordinal')
-            ->get();
+        $approvers = DB::connection('tfinance')->table('trea_approver_branches')->where('module', 'jv')
+            ->where('brcode', trim($approvalRequest->brcode))
+            ->select('employee_id')->distinct()->orderBy('employee_id')->get();
 
         if ($approvers->isEmpty()) {
             return;
@@ -331,7 +312,7 @@ class JvApprovalRequestController extends Controller
         foreach ($approvers as $index => $approver) {
             NotificationUser::create([
                 'notification_id' => $notification->id,
-                'user_id' => $approver->user_id,
+                'user_id' => $approver->employee_id,
                 'ordinal' => $index + 1,
                 'created_by' => $approvalRequest->requested_by,
                 'is_read' => 0,
