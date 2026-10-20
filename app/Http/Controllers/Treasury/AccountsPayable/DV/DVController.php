@@ -962,7 +962,23 @@ class DVController extends Controller
         }
 
         $checkName = explode("[", $payee);
-        $header->CheckName = "Check Name: " . strtoupper(trim($checkName[0]));
+
+        if ($checkName == 'VARIOUS') {
+            //get various payee
+            $various = DVChkVarious::select('payee')
+                ->where('dvnumber', '=', $dv->dvnumber)
+                ->where('brcode', '=', $dv->brcode)
+                ->get();
+
+            $header->CheckName = "Check Name: " . implode(', ', $various
+                ->pluck('payee')
+                ->map(fn($payee) => strtoupper(trim($payee)))
+                ->toArray());
+        } else {
+
+            $header->CheckName = "Check Name: " . strtoupper(trim($checkName[0]));
+        }
+
         $checktin = isset($checkName[1]) ? substr(str_replace("]", "", $checkName[1]), 0, 14) : '';
 
         if ($checktin != '') {
