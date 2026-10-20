@@ -963,7 +963,7 @@ class DVController extends Controller
 
         $checkName = explode("[", $payee);
 
-        if ($checkName == 'VARIOUS') {
+        if ($checkName[0] == 'VARIOUS') {
             //get various payee
             $various = DVChkVarious::select('payee')
                 ->where('dvnumber', '=', $dv->dvnumber)
