@@ -215,7 +215,41 @@
 
 
         <footer style="height:auto; margin-left:5mm; margin-right:5mm;">
-            <p style="font-size: 9px;">{{ $header->CheckName }}</p>
+            @if (count($payees) > 0)
+                <table style="width: 100%; font-size:8px;">
+                    <tr>
+                        <th style="width:15%; text-align:center; border: 1px solid; background-color: gray;">
+                            NAME ON CHECK
+                        </th>
+
+                        <th style="width:8%; text-align:left; border: 1px solid; background-color: gray;">
+                            TIN
+                        </th>
+
+                        <th style="width:8%; text-align:left;border: 1px solid; background-color: gray;">
+                            AMOUNT
+                        </th>
+                    </tr>
+
+                    @foreach ($payees as $payee)
+                        <tr>
+                            <th style="width:15%; padding-left:1%; text-align:left; ">
+                                {{ $payee->payee }}
+                            </th>
+
+                            <th style="width:8%; padding-left:1%; text-align:left; ">
+                                {{ $payee->tin }}
+                            </th>
+
+                            <th style="width:8%; padding-right:1%; text-align:right;">
+                                {{ number_format($payee->amount, 2) }}
+                            </th>
+                        </tr>
+                    @endforeach
+                </table>
+            @else
+                <p style="font-size: 9px;">{{ $header->CheckName }}</p>
+            @endif
             <table style="width: 100%; font-size:10px;">
                 <tr>
                     <th style="width:39%; padding-left:1%; text-align:left; border: 1px solid black;">
