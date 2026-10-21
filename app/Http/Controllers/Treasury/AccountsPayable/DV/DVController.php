@@ -521,10 +521,6 @@ class DVController extends Controller
         DvBodyAdvances::where('dvnumber', '=', $dvnumber)
             ->where('brcode', '=', $brcode)
             ->delete();
-
-        DVChkVarious::where('dvnumber', '=', $dvnumber)
-            ->where('brcode', '=', $brcode)
-            ->delete();
     }
 
     // Put the DV number on selected SIDR rows and save history.
