@@ -421,7 +421,6 @@ class JVController extends Controller
                     $jvnumber,
                     $request->bank,
                     $request->checkno,
-                    $request->input('canceldv') ?: $request->dvnumber,
                     $encoded
                 );
             }
@@ -1915,23 +1914,16 @@ class JVController extends Controller
                     ? $request->input('temporaryjv')
                     : $jvhead->temporaryjv;
 
-                $cancelDvNumber = $request->input('canceldv')
-                    ?: $request->input('dvnumber')
-                    ?: $jvhead->canceldv
-                    ?: $jvhead->dvnumber;
+                // Use the submitted values, including explicitly cleared selections.
+                $bank = $request->input('bank');
+                $checkNo = $request->input('checkno');
 
-                $checkNo = $request->input('checkno') ?? $jvhead->checkno;
-
-                if (
-                    intval($effectiveTemporaryJv) === 0
-                    && $this->hasCancelledDvCheckTarget($checkNo, $cancelDvNumber)
-                ) {
+                if (intval($effectiveTemporaryJv) === 0) {
                     $this->tagCancelledDvCheck(
                         $brcode,
                         $jvnumber,
-                        $request->input('bank') ?? $jvhead->bank,
+                        $bank,
                         $checkNo,
-                        $cancelDvNumber,
                         $edited
                     );
                 }
@@ -2870,15 +2862,16 @@ class JVController extends Controller
         string $jvnumber,
         ?string $bank,
         ?string $checkNo,
-        ?string $dvnumber = null,
         ?string $cancelledBy = null
     ): int {
         $query = DVCheckData::where('brcode', $brcode);
 
         $checkNo = trim((string) $checkNo);
         $bank = trim((string) $bank);
-        $dvnumber = trim((string) $dvnumber);
-
+        // A DV reference alone must never cancel its checks.
+        if ($bank === '' || $checkNo === '') {
+            return 0;
+        }
 
         if ($bank !== '' && $checkNo !== '') {
             $checkNumbers = array_values(array_filter(
@@ -2946,28 +2939,10 @@ class JVController extends Controller
                 }
             }
 
-            if ($updated > 0 || $dvnumber === '') {
-                return $updated;
-            }
+            return $updated;
         }
 
-        if ($dvnumber === '') {
-            return 0;
-        }
-
-        return $this->markCancelledDvCheck(
-            $query->where(
-                'dvnumber',
-                str_pad($dvnumber, 8, '0', STR_PAD_LEFT)
-            ),
-            $cancelledBy
-        );
-    }
-
-    private function hasCancelledDvCheckTarget(?string $checkNo, ?string $dvnumber): bool
-    {
-        return trim((string) $checkNo) !== ''
-            || trim((string) $dvnumber) !== '';
+        return 0;
     }
 
     private function markCancelledDvCheck($query, ?string $cancelledBy): int

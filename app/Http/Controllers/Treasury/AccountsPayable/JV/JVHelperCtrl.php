@@ -73,7 +73,7 @@ class JVHelperCtrl extends Controller
             $bank = trim($jv->bank ?? '');
             $cancelDv = trim($jv->canceldv ?? '');
 
-            if (!empty($checkNo)) {
+            if ($bank !== '' && $checkNo !== '') {
                 DVCheckData::where('brcode', $brcode)
                     ->where('bank', $bank)
                     ->where('checknumber', $checkNo)
@@ -142,7 +142,7 @@ class JVHelperCtrl extends Controller
             $checkNo = trim($jv->checkno ?? '');
             $bank = trim($jv->bank ?? '');
 
-            if (!empty($checkNo)) {
+            if ($bank !== '' && $checkNo !== '') {
                 DVCheckData::where('brcode', $brcode)
                     ->where('bank', $bank)
                     ->where('checknumber', $checkNo)
@@ -238,17 +238,21 @@ class JVHelperCtrl extends Controller
                     ]);
             }
 
-            //cancel check please
-            DVCheckData::where('brcode', $jv->brcode)
-                ->where('dvnumber', $jv->dvnumber)
-                ->where('checknumber', $jv->checkno)
-                ->update([
-                    'checkstatus' => 4,
-                    'prevchkstat' => DB::raw('checkstatus'),
-                    'cancelledby' => $empid,
-                    'cancelledon' => date('Y-m-d'),
-                ]);
+            $bank = trim((string) ($jv->bank ?? ''));
+            $checkNo = trim((string) ($jv->checkno ?? ''));
 
+            if ($bank !== '' && $checkNo !== '') {
+                DVCheckData::where('brcode', $jv->brcode)
+                    ->where('dvnumber', $jv->dvnumber)
+                    ->where('bank', $bank)
+                    ->where('checknumber', $checkNo)
+                    ->update([
+                        'checkstatus' => 4,
+                        'prevchkstat' => DB::raw('checkstatus'),
+                        'cancelledby' => $empid,
+                        'cancelledon' => date('Y-m-d'),
+                    ]);
+            }
 
             $this->saveHistoryAction(
                 $brcode,
