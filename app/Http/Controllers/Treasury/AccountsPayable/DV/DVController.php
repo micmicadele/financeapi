@@ -521,10 +521,6 @@ class DVController extends Controller
         DvBodyAdvances::where('dvnumber', '=', $dvnumber)
             ->where('brcode', '=', $brcode)
             ->delete();
-
-        DVChkVarious::where('dvnumber', '=', $dvnumber)
-            ->where('brcode', '=', $brcode)
-            ->delete();
     }
 
     // Put the DV number on selected SIDR rows and save history.
@@ -963,12 +959,17 @@ class DVController extends Controller
 
         $checkName = explode("[", $payee);
 
+        $payees = [];
+
         if ($checkName[0] == 'VARIOUS') {
             //get various payee
-            $various = DVChkVarious::select('payee')
+            $various = DVChkVarious::select('payee', 'tin', 'amount')
                 ->where('dvnumber', '=', $dv->dvnumber)
                 ->where('brcode', '=', $dv->brcode)
+                ->distinct()
                 ->get();
+
+            $payees = $various;
 
             $header->CheckName = "Check Name: " . implode(', ', $various
                 ->pluck('payee')
@@ -1113,7 +1114,7 @@ class DVController extends Controller
 
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.DV.DV',
-            ['header' => $header, 'body' => array_merge($debit, $fixedCredit), 'signatories' => $signatories]
+            ['header' => $header, 'body' => array_merge($debit, $fixedCredit), 'signatories' => $signatories, 'payees' => $payees]
         )->setPaper('letter', 'portrait');
 
         return $pdf->stream('dv_' . $request->brcode . '_' . $request->dvnumber . ".pdf");

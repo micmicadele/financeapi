@@ -146,6 +146,7 @@ Route::group(
             Route::get('/for-release/data', [CheckPrepController::class, "getForRelease"]);
             Route::get('/for-release', [CheckPrepController::class, "forReleaseCheckPrep"]);
             Route::get('/transmit', [CheckPrepController::class, "getTransmitDV"]);
+            Route::get('/dv/payee/{brcode}/{dvnumber}', [CheckPrepController::class, "getDVPayees"]);
             Route::get('/dv/{brcode}/{dvnumber}', [CheckPrepController::class, "getDvDetails"]);
 
             Route::post('/extract', [CheckPrepController::class, "extractChecks"]);

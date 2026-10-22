@@ -76,7 +76,7 @@ class CheckPrepController extends Controller
         return response()->json(DVCheckData::where([["checknumber", $request->checknumber], ["bank", $request->bank], ["accountnumber", $request->accountnumber]])->first());
     }
 
-    public function getVariousPayee($brcode, $dvnumber)
+    public function getVariousPayee(string $brcode, string $dvnumber)
     {
         $list = [];
         $various = DVChkVarious::selectRaw("payee, tin, amount")
@@ -94,9 +94,9 @@ class CheckPrepController extends Controller
                 ->where("checkstatus", "<", 3)
                 ->first();
 
-            if ($dvcheck) continue;
+            if (empty($dvcheck)) continue;
 
-            $paid = round($dvcheck->checkamount, 2);
+            $paid = round($dvcheck?->checkamount ?? 0, 2);
             $balance = 0;
 
             if ($paid > $obj->amount) {
@@ -111,7 +111,7 @@ class CheckPrepController extends Controller
         return $list;
     }
 
-    public function getDvDetails($brcode, $dvnumber)
+    public function getDvDetails(string $brcode, string $dvnumber)
     {
         $branch = LBBranch::select("company")->where("brcode", $brcode)->first();
         $paid = DVCheckData::where("brcode", $brcode)->where("dvnumber", intval($dvnumber))->where("checkstatus", "<", 3)->sum("checkamount");
@@ -132,7 +132,7 @@ class CheckPrepController extends Controller
             ->get();
 
         if (count($dv) <= 0) {
-            return response()->json(["payee" => "", "paidamount" => 0, "dvamount" => 0, "checkamount" => 0, "tin" => "", "payees" => []]);
+            return response()->json(["payee" => "", "paidamount" => 0, "dvamount" => 0, "checkamount" => 0, "tin" => "xxx", "payees" => []]);
         }
 
         $payees = $this->getVariousPayee($brcode, $dvnumber);
@@ -184,7 +184,7 @@ class CheckPrepController extends Controller
             }
             $balance = $dvamt - $paid;
         }
-        return response()->json(["payee" => $payee, "paidamount" => $paid, "dvamount" => $dvamt, "tin" => $tin, "checkamount" => $balance, "payees" => $payees]);
+        return response()->json(["payee" => $payee, "paidamount" => $paid, "dvamount" => $dvamt, "tin" => $tin ?? 'xxx', "checkamount" => $balance, "payees" => $payees]);
     }
 
     // Will check if checknumber has been previously used for other or selected DV
@@ -630,5 +630,17 @@ class CheckPrepController extends Controller
                 'message' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    public function getDVPayees(string $brcode, string $dvnumber)
+    {
+        $dvnum = str_pad((int) $dvnumber, 8, "0", STR_PAD_LEFT);
+        $various = DVChkVarious::selectRaw('payee, payee as label, payee as value')
+            ->where('dvnumber', '=', $dvnum)
+            ->where('brcode', '=', $brcode)
+            ->distinct()
+            ->get();
+
+        return response()->json($various);
     }
 }
