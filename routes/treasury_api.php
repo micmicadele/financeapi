@@ -228,6 +228,7 @@ Route::group(
             ['prefix' => 'jv'],
             function () {
 
+                Route::get('/cancellation-checks', [JVController::class, 'cancellationChecks']);
                 Route::get('/alljv', [JVController::class, 'getAllJV']);
                 Route::post('/extract-rrf', [JVController::class, 'extractRrf']);
                 Route::post('/reverse-jv', [JVController::class, 'reverseJv']);

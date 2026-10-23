@@ -69,26 +69,8 @@ class JVHelperCtrl extends Controller
                 throw new \Exception('Only pending temporary JV records can be posted.');
             }
 
-            $checkNo = trim($jv->checkno ?? '');
-            $bank = trim($jv->bank ?? '');
-            $cancelDv = trim($jv->canceldv ?? '');
-
-            if ($bank !== '' && $checkNo !== '') {
-                DVCheckData::where('brcode', $brcode)
-                    ->where('bank', $bank)
-                    ->where('checknumber', $checkNo)
-                    ->update([
-                        'prevchkstat' => DB::raw('checkstatus'),
-                        'checkstatus' => 4,
-                        'cancelledfrom' => 'jv',
-                        'cancelledby' => $jvnumber,
-                        'cancelledon' => now(),
-                    ]);
-            }
-
-
-            if (!empty($cancelDv)) {
-            }
+            app(\App\Services\Treasury\AccountsPayable\JV\CancelJvChecksService::class)
+                ->cancel($brcode, $jv->bank, $jv->checkno, $jv->bookdate, $jvnumber);
 
             $updated = $this->activeJvHeadQuery($brcode, $jvnumber)
                 ->update([
