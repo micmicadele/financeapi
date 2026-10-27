@@ -74,10 +74,12 @@ class FindPayeeCtrl extends Controller
 
         $dv_query->where(function ($query) use ($params) {
             $query->where(function ($query) use ($params) {
-                $query->where('tDvHead.payee', 'like', '%' . $params->payee . '%');
+                $query->where('tDvHead.payee', 'like', '%' . $params->payee . '%')
+                    ->orWhere('tDvHead.payee', '=',  $params->payee);
             })
                 ->orWhere(function ($query) use ($params) {
-                    $query->where('tDvChkData.payee', 'like', '%' . $params->payee . '%');
+                    $query->where('tDvChkData.payee', 'like', '%' . $params->payee . '%')
+                        ->orWhere('tDvChkData.payee', '=',  $params->payee);
                 });
         });
 
@@ -93,21 +95,21 @@ class FindPayeeCtrl extends Controller
                 'branch_code' => $dv->brcode,
                 'dv_number' => $dv->dvnumber,
                 'dv_date' =>  date('m/d/Y', strtotime(str_replace([':AM', ':PM'], '', $dv->dvdate))),
-                'payee' =>  trim($dv->payee) ?? '',
+                'payee' =>  trim($dv->payee) ?? '-',
                 'cancelled' => $dv->cancelled ?? 0,
-                'main_payee' => trim($dv->origpayee) ?? '',
-                'particulars' => trim($dv->particulars) ?? '',
-                'transmit_date' => $dv->transmitdate ? date('m/d/Y', strtotime(str_replace([':AM', ':PM'], '', $dv->transmitdate))) : '',
-                'transmit_for' => $dv->transmitfor ?? '',
-                'check_number' => $dv->checknumber ?? '',
-                'check_status' => $dv->checkstatus ?? '',
-                'check_amount' => $dv->checkamount ?? 0,
-                'check_date' => $dv->checkdate ? date('m/d/Y', strtotime(str_replace([':AM', ':PM'], '', $dv->checkdate))) : '',
-                'prepared_on' => $dv->preparedon ?? '',
-                'released_on' => $dv->releasedon ?? '',
-                'cleared_on' => $dv->clearedon ?? '',
+                'main_payee' => trim($dv->origpayee) ?? '-',
+                'particulars' => trim($dv->particulars) ?? '-',
+                'transmit_date' => $dv->transmitdate ? date('m/d/Y', strtotime(str_replace([':AM', ':PM'], '', $dv->transmitdate))) : '-',
+                'transmit_for' => $dv->transmitfor ?? '-',
+                'check_number' => $dv->checknumber ?? '-',
+                'check_status' => $dv->checkstatus ?? '-',
+                'check_amount' => $dv->checkamount ?? '-',
+                'check_date' => $dv->checkdate ? date('m/d/Y', strtotime(str_replace([':AM', ':PM'], '', $dv->checkdate))) : '-',
+                'prepared_on' => $dv->preparedon ?? '-',
+                'released_on' => $dv->releasedon ?? '-',
+                'cleared_on' => $dv->clearedon ?? '-',
                 'vouchers_payable' => 0,
-                'sched_release_date' => $dv->schedreldate ?? '',
+                'sched_release_date' => $dv->schedreldate ?? '-',
                 'my_database' => trim($dv->mydb),
                 'company' => $dv->company,
             ];
