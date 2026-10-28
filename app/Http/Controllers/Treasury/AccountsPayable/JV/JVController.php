@@ -2864,96 +2864,19 @@ class JVController extends Controller
         ?string $checkNo,
         ?string $cancelledBy = null
     ): int {
-        $query = DVCheckData::where('brcode', $brcode);
-
-        $checkNo = trim((string) $checkNo);
-        $bank = trim((string) $bank);
-        // A DV reference alone must never cancel its checks.
-        if ($bank === '' || $checkNo === '') {
-            return 0;
-        }
-
-        if ($bank !== '' && $checkNo !== '') {
-            $checkNumbers = array_values(array_filter(
-                array_map('trim', explode(',', $checkNo)),
-                fn($value) => $value !== ''
-            ));
-
-            $checks = (clone $query)
-                ->where('bank', $bank)
-                ->whereIn('checknumber', $checkNumbers)
-                ->get();
-
-            $updated = 0;
-
-            foreach ($checks as $check) {
-                $currentDvNumber = trim((string) ($check->dvnumber ?? ''));
-                $checkAmount = round((float) ($check->checkamount ?? 0), 2);
-
-                // Cancel the current check.
-                $cancelled = $this->markCancelledDvCheck(
-                    (clone $query)
-                        ->where('bank', $bank)
-                        ->where('checknumber', $check->checknumber),
-                    $cancelledBy
-                );
-
-                if ($cancelled <= 0) {
-                    continue;
-                }
-
-                $updated += $cancelled;
-
-                /* base sa legacy
-            If other checks remain for the same DV:
-            paidamount = paidamount - checkamount
-
-            If no other checks remain:
-            paidamount = paidamount - checkamount
-              posted = 0
-            */
-                if ($currentDvNumber !== '') {
-                    $remainingChecks = (clone $query)
-                        ->where('dvnumber', $currentDvNumber)
-                        ->where('checknumber', '!=', $check->checknumber)
-                        ->where('checkstatus', '<>', 4)
-                        ->count();
-
-                    $dvQuery = DVHead::where('brcode', $brcode)
-                        ->where('dvnumber', $currentDvNumber);
-
-                    if ($remainingChecks > 0) {
-                        $dvQuery->update([
-                            'paidamount' => DB::raw(
-                                "paidamount - {$checkAmount}"
-                            ),
-                        ]);
-                    } else {
-                        $dvQuery->update([
-                            'paidamount' => DB::raw(
-                                "paidamount - {$checkAmount}"
-                            ),
-                            'posted' => 0,
-                        ]);
-                    }
-                }
-            }
-
-            return $updated;
-        }
-
-        return 0;
+        $bookDate = JvDvHead::where('brcode', $brcode)->where('jvnumber', $jvnumber)->value('bookdate');
+        return app(\App\Services\Treasury\AccountsPayable\JV\CancelJvChecksService::class)
+            ->cancel($brcode, $bank, $checkNo, $bookDate, $cancelledBy);
     }
 
-    private function markCancelledDvCheck($query, ?string $cancelledBy): int
+    public function cancellationChecks(Request $request)
     {
-        return $query->update([
-            'prevchkstat' => DB::raw('CASE WHEN checkstatus = 4 THEN prevchkstat ELSE checkstatus END'),
-            'checkstatus' => 4,
-            'cancelledfrom' => 'jv',
-            'cancelledby' => $cancelledBy,
-            'cancelledon' => now(),
-        ]);
+        $data = $request->validate(['brcode' => 'required|string', 'bank' => 'required|string']);
+        return response()->json(DVCheckData::where('brcode', $data['brcode'])
+            ->where('bank', $data['bank'])
+            ->where(fn ($query) => $query->whereNull('checkstatus')->orWhere('checkstatus', '<>', 4))
+            ->orderBy('checknumber')
+            ->get(['uid', 'checknumber', 'dvnumber', 'checkamount', 'checkstatus']));
     }
 
     private function validateJvDetailFetch(Request $request)
