@@ -8,10 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 class TaxPayers extends Model
 {
     use HasFactory;
+    protected $connection = 'tfinance';
     protected $table = "tTaxPayer";
     protected $primaryKey = 'uid';
-    protected $connection = 'tfinance';
-
     protected $fillable = [
         'TIN',
         'TIN1',
@@ -36,6 +35,8 @@ class TaxPayers extends Model
 
     protected $casts = [
         'TIN' => 'string',
+        'TIN1' => 'string',
+        'TIN2' => 'string',
     ];
 
     public $timestamps = false;
