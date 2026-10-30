@@ -505,8 +505,8 @@ class RFVController extends Controller
             return response()->json(['message' => 'No data to be posted!'], 400);
         }
 
+        DB::connection('tfinance')->beginTransaction();
         try {
-            DB::connection('tfinance')->beginTransaction();
 
             $maxrrf = RFVHead::where('brcode', $brcode)
                 ->lockForUpdate()
