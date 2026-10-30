@@ -13,6 +13,7 @@ use App\Models\Finance\DVBodyDetail;
 use App\Models\Finance\DVDefaultSignatories;
 use App\Models\Finance\DvCheck;
 use App\Models\Finance\DVPayData;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Finance\DVPayDataBonus;
 use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVDetail;
@@ -26,7 +27,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use App\Http\Controllers\UsersController;
-use App\Models\Libraries\PIS\Employee;
+use App\Models\Libraries\PIS\LBBranch;
+use App\Models\Treasury\CheckBook;
 use DateTime;
 
 class DVController extends Controller
@@ -173,6 +175,19 @@ class DVController extends Controller
         DB::connection('tfinance')->beginTransaction();
         try {
 
+            if ($dvHead->is_fundtransfer) {
+                DVHead::where('dvnumber', '=', $dvHead->fundtrans_dvnum)
+                    ->where('brcode', '=', $dvHead->fundtrans_brcode)
+                    ->update([
+                        'cancelled' => 1,
+                        'canceldate' => $this->dateToday,
+                        'edited' => $cancelRem,
+                    ]);
+            }
+
+            //check if dv being cancelled is a contra dv
+            $this->checkContraDV($dvnumber, $request->brcode);
+
             DVHead::where('dvnumber', '=', $dvnumber)
                 ->where('brcode', '=', $request->brcode)
                 ->update([
@@ -193,6 +208,20 @@ class DVController extends Controller
             DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 400);
         }
+    }
+
+    private function checkContraDV(string $dvnum, string $brcode)
+    {
+        DVHead::where('fundtrans_dvnum', $dvnum)
+            ->where('fundtrans_brcode', $brcode)
+            ->where('is_fundtransfer', 1)
+            ->update([
+                'fundtrans_dvnum' => '',
+                'fundtrans_brcode' => '',
+                'is_fundtransfer' => 0,
+                'fundtrans_account_from' => '',
+                'fundtrans_account_to' => '',
+            ]);
     }
 
     public function saveDVDetails(Request $request)
@@ -230,51 +259,52 @@ class DVController extends Controller
             $request['dvnumber'] = str_pad(intval($this->dvHelper->getDVNumber($request->brcode)), 8, "0", STR_PAD_LEFT);
         }
 
-        //check if credit and debit is equal
-        $totalDebit = 0;
-        $totalCredit = 0;
-
-        $construction_amount = 0;
-
-        foreach ($request->entries as $detail) {
-            if (in_array($detail['acctcode'], $this->require_project_codes)) {
-
-                $construction_amount += $detail['debit'] > 0 ? ($detail['debit'] * -1) : $detail['credit'];
-                //
-
-                if (!$request->project_code) {
-                    return response()->json([
-                        'message' => 'Construction entry found! Please indicate project code.'
-                    ], 422);
-                }
-            }
-
-            $totalDebit += floatval($detail['debit']);
-            $totalCredit += floatval($detail['credit']);
-        }
-
-        if (round($totalDebit, 2) != round($totalCredit, 2)) {
-            return response()->json(['message' => 'Total Debit and Total Credit must be equal.'], 400);
-        }
-
-        //signatories
-        DVDefaultSignatories::updateOrCreate(
-            ['brcode' => $request->brcode],
-            [
-                'preparedby' => $request->preparedby,
-                'checkedby' => $request->checkedby,
-                'auditedby' => $request->auditedby,
-                'recommendapp' => $request->recommendapp,
-                'approvedby' => $request->approvedby,
-            ]
-        );
-
-        $dvnumber = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
-
-        $isAdvances = 'no';
-
         DB::connection('tfinance')->beginTransaction();
         try {
+
+            //check if credit and debit is equal
+            $totalDebit = 0;
+            $totalCredit = 0;
+
+            $construction_amount = 0;
+
+
+            foreach ($request->entries as $detail) {
+                if (in_array($detail['acctcode'], $this->require_project_codes)) {
+
+                    $construction_amount += $detail['debit'] > 0 ? ($detail['debit'] * -1) : $detail['credit'];
+                    //
+
+                    if (!$request->project_code) {
+                        return response()->json([
+                            'message' => 'Construction entry found! Please indicate project code.'
+                        ], 422);
+                    }
+                }
+
+                $totalDebit += floatval($detail['debit']);
+                $totalCredit += floatval($detail['credit']);
+            }
+
+            if (round($totalDebit, 2) != round($totalCredit, 2)) {
+                return response()->json(['message' => 'Total Debit and Total Credit must be equal.'], 422);
+            }
+
+            //signatories
+            DVDefaultSignatories::updateOrCreate(
+                ['brcode' => $request->brcode],
+                [
+                    'preparedby' => $request->preparedby,
+                    'checkedby' => $request->checkedby,
+                    'auditedby' => $request->auditedby,
+                    'recommendapp' => $request->recommendapp,
+                    'approvedby' => $request->approvedby,
+                ]
+            );
+
+            $dvnumber = str_pad(intval($request->dvnumber), 8, "0", STR_PAD_LEFT);
+
+            $isAdvances = 'no';
 
             //remove all before new entry.
             $this->deleteAllOldDVData($dvnumber, $request->brcode);
@@ -285,7 +315,31 @@ class DVController extends Controller
             $data['dvnumber'] = $dvnumber;
             $data['brcode'] = $request->brcode;
 
-            DVHead::create($data);
+            if ($request->is_fundtransfer) {
+                //check if trying to transfer the same account
+                if ($request->brcode == $request->fundtrans_brcode) {
+                    if ($request->fundtrans_account_from == $request->fundtrans_account_to) {
+                        return response()->json(['message' => 'You can`t make a transfer to the same account!'], 422);
+                    }
+                }
+            }
+
+            $contra_dv_num = (array) ['brcode' => null, 'dvnumber' => null];
+
+            $dv_head = DVHead::create($data);
+
+            // if ($request->is_fundtransfer && !$request->fundtrans_dvnum && !$request->fundtrans_brcode) {
+            //     if ($request->brcode != $request->fundtrans_brcode) {
+            //         $contra_dv_num = $this->generateContraDV($request, $dv_head);
+            //     } else if ($request->brcode == $request->fundtrans_brcode) {
+            //         DVHead::where('brcode', $request->brcode)
+            //             ->where('dvnumber', $dvnumber)
+            //             ->update([
+            //                 'fundtrans_dvnum' => $dvnumber,
+            //                 'fundtrans_brcode' => $request->brcode,
+            //             ]);
+            //     }
+            // }
 
             foreach ($request->entries as $detail) {
 
@@ -392,21 +446,6 @@ class DVController extends Controller
                 ]);
             }
 
-            // update
-            // DVBodyDetail::where('dvnumber', '=', $tempDVNumber)
-            //     ->where('brcode', '=', $request->brcode)
-            //     ->update([
-            //         'dvnumber' => $dvnumber,
-            //         'brcode' => $request->brcode,
-            //     ]);
-
-            // DvBodyAdvances::where('dvnumber', '=', $tempDVNumber)
-            //     ->where('brcode', '=', $request->brcode)
-            //     ->update([
-            //         'dvnumber' => $dvnumber,
-            //         'brcode' => $request->brcode,
-            //     ]);
-
             DVChkVarious::where('dvnumber', '=', $tempDVNumber)
                 ->where('brcode', '=', $request->brcode)
                 ->update([
@@ -448,14 +487,105 @@ class DVController extends Controller
 
             //if payfom is not empty then tag dvpaydata for payroll
             DB::connection('tfinance')->commit();
-            return response()->json(['message' => 'DV details saved successfully.', 'isAOE' => $isAdvances, 'dvnumber' => $request->dvnumber], 200);
+            return response()->json(['message' => 'DV details saved successfully.', 'isAOE' => $isAdvances, 'dvnumber' => $request->dvnumber, 'contra_dv' => $contra_dv_num], 200);
         } catch (\Exception $e) {
             DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 400);
         }
     }
 
-    private function deleteAllOldDVData($dvnumber, $brcode)
+    // create contra
+    private function generateContraDV(Request $request, object $main_dv)
+    {
+        $utilities = new DVUtilities();
+
+        $check_if_existing = DVHead::where('fundtrans_dvnum', $main_dv->dvnumber)
+            ->where('fundtrans_brcode', $main_dv->brcode)
+            ->where('cancelled', 0)
+            ->first();
+
+        $transfer_branch = LBBranch::select('Company')->where('BrCode', $request->fundtrans_brcode)->first();
+        $source_branch = LBBranch::select('Company')->where('BrCode', $main_dv->brcode)->first();
+
+        if (empty($check_if_existing)) {
+            $dvnumber = str_pad(intval($this->dvHelper->getDVNumber($request->fundtrans_brcode)), 8, "0", STR_PAD_LEFT);
+        } else {
+            $dvnumber = $check_if_existing->dvnumber;
+
+            DVHead::where('dvnumber', $check_if_existing->dvnumber)
+                ->where('brcode', $check_if_existing->brcode)
+                ->delete();
+
+            DVBody::where('dvnumber', $check_if_existing->dvnumber)
+                ->where('brcode', $check_if_existing->brcode)
+                ->delete();
+        }
+
+        $head = (array) [
+            'brcode' => $request->fundtrans_brcode,
+            'dvnumber' => $dvnumber,
+            'dvdate' => $request->dvdate,
+            'tin' => $request->tin,
+            'payee' => $request->payee,
+            'particulars' => $request->particulars,
+            'cancelled' => 0,
+            'terms' => '-',
+            'posted' => 0,
+            'checkedby' => $request->checkedby,
+            'auditedby' => $request->auditedby,
+            'recommendapp' => $request->recommendapp,
+            'approvedby' => $request->approvedby,
+            'edited' => $request->encoded,
+            'encoded' => $request->encoded,
+            'preparedby' => $request->preparedby,
+            //dv number tagged here ay yung nag send
+            'is_fundtransfer' => $request->is_fundtransfer,
+            'fundtrans_dvnum' => $main_dv->dvnumber,
+            'fundtrans_brcode' => $main_dv->brcode,
+            'fundtrans_account_from' => $request->fundtrans_account_from,
+            'fundtrans_account_to' => $request->fundtrans_account_to,
+        ];
+
+        DVHead::create($head);
+
+        //fetch account code of account
+        $checking_account_code = CheckBook::select('tChckBook.AcctCode')
+            ->where('tChckBook.BrCode', $request->fundtrans_brcode)
+            ->where('tChckBook.BankName', trim($request->fundtrans_account_to))
+            ->whereNotNull('tChckBook.AcctCode')
+            ->first();
+
+        if (!empty($checking_account_code)) {
+            $acct_details = CentralCOA::select('acctname')
+                ->where('eg_group', trim($transfer_branch?->Company) == 'EGMPC' ? 'GARDENS' : trim($transfer_branch?->Company))
+                ->where('acctcode', $checking_account_code?->AcctCode)
+                ->first();
+        }
+
+        //get amount of dv
+        $fund_trans_amount = 0;
+
+        foreach ($request->entries as $detail) {
+
+            $fund_trans_amount += $detail['debit'];
+        }
+
+        $advances_entries = $utilities->advancesFromEntries();
+
+        $body = (array) [
+            ['acctcode' => $checking_account_code?->AcctCode, 'acctname' => isset($acct_details) ? $acct_details?->acctname : 'NOT DEFINED', 'debit' => round($fund_trans_amount, 4), 'credit' => 0.0000],
+            ['acctcode' => $advances_entries[trim($source_branch->Company) ?? 'EGMPC'][$main_dv->brcode]['acctcode'] ?? '', 'acctname' => $advances_entries[trim($source_branch->Company) ?? 'EGMPC'][$main_dv->brcode]['acctname'] ?? 'NOT DEFINED', 'debit' => 0.0000, 'credit' => round($fund_trans_amount, 4)]
+        ];
+
+        foreach ($body as $detail) {
+            DVBody::create((array) $detail + ['dvnumber' => $dvnumber, 'brcode' => $request->fundtrans_brcode]);
+        }
+
+        return (array) ['brcode' => $request->fundtrans_brcode, 'dvnumber' => $dvnumber];
+    }
+    // end contra
+
+    private function deleteAllOldDVData(string $dvnumber, string $brcode)
     {
         DVHead::where('dvnumber', '=', $dvnumber)
             ->where('brcode', '=', $brcode)
@@ -472,10 +602,6 @@ class DVController extends Controller
             ->delete();
 
         DvBodyAdvances::where('dvnumber', '=', $dvnumber)
-            ->where('brcode', '=', $brcode)
-            ->delete();
-
-        DVChkVarious::where('dvnumber', '=', $dvnumber)
             ->where('brcode', '=', $brcode)
             ->delete();
     }
@@ -915,7 +1041,28 @@ class DVController extends Controller
         }
 
         $checkName = explode("[", $payee);
-        $header->CheckName = "Check Name: " . strtoupper(trim($checkName[0]));
+
+        $payees = [];
+
+        if ($checkName[0] == 'VARIOUS') {
+            //get various payee
+            $various = DVChkVarious::select('payee', 'tin', 'amount')
+                ->where('dvnumber', '=', $dv->dvnumber)
+                ->where('brcode', '=', $dv->brcode)
+                ->distinct()
+                ->get();
+
+            $payees = $various;
+
+            $header->CheckName = "Check Name: " . implode(', ', $various
+                ->pluck('payee')
+                ->map(fn($payee) => strtoupper(trim($payee)))
+                ->toArray());
+        } else {
+
+            $header->CheckName = "Check Name: " . strtoupper(trim($checkName[0]));
+        }
+
         $checktin = isset($checkName[1]) ? substr(str_replace("]", "", $checkName[1]), 0, 14) : '';
 
         if ($checktin != '') {
@@ -1050,7 +1197,7 @@ class DVController extends Controller
 
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.DV.DV',
-            ['header' => $header, 'body' => array_merge($debit, $fixedCredit), 'signatories' => $signatories]
+            ['header' => $header, 'body' => array_merge($debit, $fixedCredit), 'signatories' => $signatories, 'payees' => $payees]
         )->setPaper('letter', 'portrait');
 
         return $pdf->stream('dv_' . $request->brcode . '_' . $request->dvnumber . ".pdf");
@@ -1137,8 +1284,8 @@ class DVController extends Controller
 
         $signatory = (object) [
             'brcode' => '001',
-            'Name' => 'ERNESTO N. UMALI',
-            'TIN' => 'BUDGET AND COMPLIANCE MANAGER / 1231896010000'
+            'Name' => 'MARVIN C. TIMBOL',
+            'TIN' => 'VP - FINANCE / 2020711030000'
         ];
 
         // if ($request->brcode != '001') {

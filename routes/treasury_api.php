@@ -34,6 +34,11 @@ Route::group(
 );
 
 Route::group(['prefix' => 'treasury'], function () {
+    Route::get('/approver-profiles', [\App\Http\Controllers\Treasury\Libraries\ApproverProfilesController::class, 'index']);
+    Route::post('/approver-profiles', [\App\Http\Controllers\Treasury\Libraries\ApproverProfilesController::class, 'store']);
+    Route::get('/rfv/unposting-requests', [\App\Http\Controllers\Treasury\AccountsPayable\RFV\RfvUnpostingRequestController::class, 'index']);
+    Route::post('/rfv/unposting-requests', [\App\Http\Controllers\Treasury\AccountsPayable\RFV\RfvUnpostingRequestController::class, 'store']);
+    Route::post('/rfv/unposting-requests/{id}/decision', [\App\Http\Controllers\Treasury\AccountsPayable\RFV\RfvUnpostingRequestController::class, 'decide']);
     Route::post('/alldata', [RFVController::class, 'fetchAllData']);
     Route::post('newrfv/{brCode}', [RFVController::class, 'newRFV']);
     Route::post('printrfv/{rrfnumber}/{brCode}', [RFVController::class, 'printRFV']);
@@ -141,8 +146,10 @@ Route::group(
             Route::get('/for-release/data', [CheckPrepController::class, "getForRelease"]);
             Route::get('/for-release', [CheckPrepController::class, "forReleaseCheckPrep"]);
             Route::get('/transmit', [CheckPrepController::class, "getTransmitDV"]);
+            Route::get('/dv/payee/{brcode}/{dvnumber}', [CheckPrepController::class, "getDVPayees"]);
             Route::get('/dv/{brcode}/{dvnumber}', [CheckPrepController::class, "getDvDetails"]);
 
+            Route::post('/extract', [CheckPrepController::class, "extractChecks"]);
             Route::post('/print', [CheckPrepController::class, "printCheckPrep"]);
             Route::post('/save', [CheckPrepController::class, "saveCheckPrep"]);
             Route::post('/transmit', [CheckPrepController::class, "saveTransmit"]);
@@ -221,6 +228,7 @@ Route::group(
             ['prefix' => 'jv'],
             function () {
 
+                Route::get('/cancellation-checks', [JVController::class, 'cancellationChecks']);
                 Route::get('/alljv', [JVController::class, 'getAllJV']);
                 Route::post('/extract-rrf', [JVController::class, 'extractRrf']);
                 Route::post('/reverse-jv', [JVController::class, 'reverseJv']);

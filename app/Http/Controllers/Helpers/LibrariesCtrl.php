@@ -124,7 +124,23 @@ class LibrariesCtrl extends Controller
 
         return response()->json($employees);
     }
+    public function getVenturesEmployees()
+    {
+        $employees = Employee::selectRaw("
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
+                EmpID,
+                Positn
+            ")
+            ->where('eRem', '=', 'Active')
+            ->orderBy('Lname', 'asc')
+            ->get();
 
+        foreach ($employees as $emp) {
+            $emp->wname = str_replace('ï¿½', 'Ñ', $emp->wname);
+        }
+
+        return response()->json($employees);
+    }
     // Single-employee display-name lookup, e.g. to show who is granting access.
     public function getEmployeeById($empid)
     {

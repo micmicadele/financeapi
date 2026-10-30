@@ -17,12 +17,11 @@
 
 @php
 
-    $image = 'imgfrm2307_enu_signed.bmp';
+    // $image = 'imgfrm2307_enu_signed.bmp';
 
-    if ($signatory->brcode != '001') {
-        $image = 'imgfrm2307.bmp';
-    }
-
+    // if ($signatory->brcode != '001') {
+    $image = 'imgfrm2307.bmp';
+    // }
 @endphp
 
 <body>
@@ -247,16 +246,34 @@
             </table>
 
 
-            <div style='position:absolute; left:125mm; top:314mm;'>
-                <input type="text" name="sign1name" id="sign1name" value="{{ $signatory->Name }}"
-                    style="font-size:12px; letter-spacing: 0.3em; width:300px; height:17px; border: none; background: transparent; align=center;"
-                    readonly />
-            </div>
-            <div style='position:absolute; left:110mm; top:317mm;'>
-                <input type="text" name="sign1title" id="sign1title" value="{{ $signatory->TIN }}"
-                    style="font-size:10px; width:500px; height:17px; border: none; background: transparent; align=center;"
-                    readonly />
-            </div>
+            @if ($signatory->brcode != '001')
+                <div style='position:absolute; left:125mm; top:314mm;'>
+                    <input type="text" name="sign1name" id="sign1name" value="{{ $signatory->Name }}"
+                        style="font-size:12px; letter-spacing: 0.3em; width:300px; height:17px; border: none; background: transparent; align=center;"
+                        readonly />
+                </div>
+                <div style='position:absolute; left:110mm; top:317mm;'>
+                    <input type="text" name="sign1title" id="sign1title" value="{{ $signatory->TIN }}"
+                        style="font-size:10px; width:500px; height:17px; border: none; background: transparent; align=center;"
+                        readonly />
+                </div>
+            @else
+                <div style='position:absolute; left:140mm; top:310mm;'>
+                    <img src='mct.png' width=40 height=60 />
+                </div>
+
+                <div style='position:absolute; left:125mm; top:314mm;'>
+                    <input type="text" name="sign1name" id="sign1name" value="{{ $signatory->Name }}"
+                        style="font-size:12px; letter-spacing: 0.3em; width:300px; height:17px; border: none; background: transparent; align=center;"
+                        readonly />
+                </div>
+
+                <div style='position:absolute; left:127mm; top:317mm;'>
+                    <input type="text" name="sign1title" id="sign1title" value="{{ $signatory->TIN }}"
+                        style="font-size:10px; width:500px; height:17px; border: none; background: transparent; align=center;"
+                        readonly />
+                </div>
+            @endif
         </div>
 
     </page>

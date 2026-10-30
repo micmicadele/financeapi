@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Treasury\AccountsPayable\VoucherEditGuard;
 use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\Helpers\ProjectLedgerCtrl;
@@ -67,7 +68,7 @@ class RFVController extends Controller
     {
         $hoacct = HoAcct::where('empid', $empid)->pluck('brcode')->toArray();
 
-        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum',)
+        return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'rrfnum', 'posted', 'cancelled')
             ->where('rfvnum', $rfvnum)
             ->whereIn('brcode', $hoacct)
             ->orderBy('rfvdate', 'desc')
@@ -265,13 +266,34 @@ class RFVController extends Controller
         }
     }
 
+    private function editableRfvQuery(Request $request)
+    {
+        $request->validate([
+            'rfvnum' => 'required|max:20',
+            'brcode' => 'required|string|max:10',
+            'selectedBranchCode' => 'nullable|string|max:10',
+        ]);
+        $selectedBranchCode = trim($request->input('selectedBranchCode') ?? '');
+        $hasSelectedBranch = $selectedBranchCode !== '' && $selectedBranchCode !== 'undefined';
+        // The frontend supplies the session branch as brcode for normal editing.
+        $branchCode = $hasSelectedBranch ? $selectedBranchCode : trim($request->brcode);
+        $request->merge(['brcode' => $branchCode]);
+
+        return RFVHead::where('rfvnum', $request->rfvnum)
+            ->where('brcode', $branchCode)->where('cancelled', 0)
+            ->when(!VoucherEditGuard::canEditPosted($request), function ($query) {
+                $query->where('posted', 0);
+            });
+    }
+
     public function fetchRowData(Request $request)
     {
+        $query = $this->editableRfvQuery($request);
         $rfvnum = $request->rfvnum;
         $brCode = $request->brcode;
         $rfvDate = Carbon::parse($request->rfvdate)->format('Y-m-d');
 
-        $RFVDetails = RFVHead::selectRaw("
+        $RFVDetails = $query->selectRaw("
         rfvnum,
         CONVERT(varchar, rfvdate, 23) as rfvdate,
         rfvamount,
@@ -318,6 +340,9 @@ class RFVController extends Controller
             ->whereDate('rfvdate', $rfvDate)
             ->where('brcode', $brCode)
             ->first();
+        if (!$RFVDetails) {
+            return response()->json(['message' => 'RFV not found or not available for editing'], 400);
+        }
         $bankName = $RFVDetails->bankname;
 
         $checkBookCode = CheckBook::where('BankName', $bankName)
@@ -326,12 +351,6 @@ class RFVController extends Controller
             ->first();
 
         $checkBookName = $this->libraries->getBranchDetails(trim($checkBookCode));
-
-        if (!$RFVDetails) {
-            return response()->json([
-                'message' => 'RFV Details not found'
-            ], 400);
-        }
 
         // Attach body separately
         $rfvBody = RFVBody::where('rfvnum', $rfvnum)
@@ -486,8 +505,8 @@ class RFVController extends Controller
             return response()->json(['message' => 'No data to be posted!'], 400);
         }
 
+        DB::connection('tfinance')->beginTransaction();
         try {
-            DB::connection('tfinance')->beginTransaction();
 
             $maxrrf = RFVHead::where('brcode', $brcode)
                 ->lockForUpdate()
@@ -582,6 +601,7 @@ class RFVController extends Controller
 
     public function updateRFV(Request $request)
     {
+        $editableRfvQuery = $this->editableRfvQuery($request);
         ///Validate
         $request->validate([
             "rfvnum" => "required|max:20",
@@ -615,12 +635,11 @@ class RFVController extends Controller
         ///Remove existing body
         DB::connection('tfinance')->beginTransaction();
         try {
-            $existingRfv = RFVHead::where('rfvnum', $request->rfvnum)
-                ->where('brcode', $request->brcode)
-                ->first();
+            $existingRfv = $editableRfvQuery->lockForUpdate()->first();
 
             if (!$existingRfv) {
-                return response()->json(['message' => 'RFV not found!'], 404);
+                DB::connection('tfinance')->rollBack();
+                return response()->json(['message' => 'RFV not found or not available for editing'], 404);
             }
 
             $construction_amount = 0;
@@ -676,6 +695,13 @@ class RFVController extends Controller
                 'project_code' => $request->project_code,
             ];
 
+            // Restore posting only for RFVs explicitly unposted for editing.
+            // This commits together with the edited header and detail rows.
+            if ((int) $existingRfv->repost_after_edit === 1) {
+                $rfvHead['posted'] = 1;
+                $rfvHead['repost_after_edit'] = 0;
+            }
+
             RFVHead::where('rfvnum', $request->rfvnum)
                 ->where('brcode', $request->brcode)
                 ->update($rfvHead);
@@ -696,7 +722,7 @@ class RFVController extends Controller
                     'credit' => $account['credit'] ?? 0,
                     'remarks' => "{$request->brcode} ($now)",
                     'atc_code' => $account['atc_code'] ?? '',
-                    'brcode' => $account['brcode'] ?? $request->brcode,
+                    'brcode' => $request->brcode,
                     'tin' => $request->tin ?? null,
                     'details' => $account['particulars'] ?? (isset($account['details']) ? $account['details'] : ''),
                 ]);
@@ -1212,7 +1238,7 @@ class RFVController extends Controller
         $hoacct = HoAcct::where('empid', $empid)->get(['brcode', 'brname']);
 
         if (empty($brCode) && empty($dateFrom) && empty($dateTo)) {
-            return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'posted', 'rrfnum')
+            return RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'vatable', 'recipient', 'posted', 'rrfnum', 'cancelled')
                 ->whereBetween(DB::raw('CAST(rfvdate as date)'), [$dateNow->format('Y-m-01'), $dateNow->format('Y-m-t')])
                 ->whereIn('brcode', $hoacct->pluck('brcode'))
                 ->orderBy('rfvdate', 'desc')
@@ -1225,7 +1251,7 @@ class RFVController extends Controller
                 });
         }
 
-        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient', 'posted', 'rrfnum')
+        $query = RFVHead::select('rfvnum', 'brcode', 'rfvdate', 'recipient', 'posted', 'rrfnum', 'cancelled')
             ->whereIn('brcode', $hoacct->pluck('brcode'));
 
         if (!empty($brCode)) {
@@ -1344,6 +1370,12 @@ class RFVController extends Controller
             $vpcode = "200 200";
             $wtax = "200 400-04";
             $advsupplier = "100 500-01";
+            $advconstructor = "";
+        } else if ($header->company == "CREMATORY") {
+            $rfvcode = "";
+            $vpcode = "200 200";
+            $wtax = "";
+            $advsupplier = "";
             $advconstructor = "";
         }
 
@@ -1674,6 +1706,12 @@ class RFVController extends Controller
             $wtax = "200 400-04";
             $advsupplier = "100 500-01";
             $advconstructor = "";
+        } else if ($header->company == "CREMATORY") {
+            $rfvcode = "";
+            $vpcode = "200 200";
+            $wtax = "";
+            $advsupplier = "";
+            $advconstructor = "";
         }
 
         $signatory = (object) [
@@ -1742,9 +1780,12 @@ class RFVController extends Controller
                 ->orderBy('acctcode')
                 ->get();
 
-            $rfDetails->rfvamount = (float) optional(
-                $final_arr->firstWhere('acctcode', $rfvcode)
-            )->credit ?? 0;
+            if ($rfDetails->rfvamount == 0) {
+
+                $rfDetails->rfvamount = (float) optional(
+                    $final_arr->firstWhere('acctcode', $rfvcode)
+                )->credit ?? 0;
+            }
 
             $amount = $rfDetails->rfvamount;
 
@@ -1793,8 +1834,8 @@ class RFVController extends Controller
 
         $signatory = (object) [
             'brcode' => '001',
-            'Name' => 'ERNESTO N. UMALI',
-            'TIN' => 'BUDGET AND COMPLIANCE MANAGER / 1231896010000'
+            'Name' => 'MARVIN C. TIMBOL',
+            'TIN' => 'VP - FINANCE / 2020711030000'
         ];
 
         if ($request->brcode != '001') {

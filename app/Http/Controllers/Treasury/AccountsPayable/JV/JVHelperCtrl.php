@@ -69,26 +69,8 @@ class JVHelperCtrl extends Controller
                 throw new \Exception('Only pending temporary JV records can be posted.');
             }
 
-            $checkNo = trim($jv->checkno ?? '');
-            $bank = trim($jv->bank ?? '');
-            $cancelDv = trim($jv->canceldv ?? '');
-
-            if (!empty($checkNo)) {
-                DVCheckData::where('brcode', $brcode)
-                    ->where('bank', $bank)
-                    ->where('checknumber', $checkNo)
-                    ->update([
-                        'prevchkstat' => DB::raw('checkstatus'),
-                        'checkstatus' => 4,
-                        'cancelledfrom' => 'jv',
-                        'cancelledby' => $jvnumber,
-                        'cancelledon' => now(),
-                    ]);
-            }
-
-
-            if (!empty($cancelDv)) {
-            }
+            app(\App\Services\Treasury\AccountsPayable\JV\CancelJvChecksService::class)
+                ->cancel($brcode, $jv->bank, $jv->checkno, $jv->bookdate, $jvnumber);
 
             $updated = $this->activeJvHeadQuery($brcode, $jvnumber)
                 ->update([
@@ -142,7 +124,7 @@ class JVHelperCtrl extends Controller
             $checkNo = trim($jv->checkno ?? '');
             $bank = trim($jv->bank ?? '');
 
-            if (!empty($checkNo)) {
+            if ($bank !== '' && $checkNo !== '') {
                 DVCheckData::where('brcode', $brcode)
                     ->where('bank', $bank)
                     ->where('checknumber', $checkNo)
@@ -238,17 +220,21 @@ class JVHelperCtrl extends Controller
                     ]);
             }
 
-            //cancel check please
-            DVCheckData::where('brcode', $jv->brcode)
-                ->where('dvnumber', $jv->dvnumber)
-                ->where('checknumber', $jv->checkno)
-                ->update([
-                    'checkstatus' => 4,
-                    'prevchkstat' => DB::raw('checkstatus'),
-                    'cancelledby' => $empid,
-                    'cancelledon' => date('Y-m-d'),
-                ]);
+            $bank = trim((string) ($jv->bank ?? ''));
+            $checkNo = trim((string) ($jv->checkno ?? ''));
 
+            if ($bank !== '' && $checkNo !== '') {
+                DVCheckData::where('brcode', $jv->brcode)
+                    ->where('dvnumber', $jv->dvnumber)
+                    ->where('bank', $bank)
+                    ->where('checknumber', $checkNo)
+                    ->update([
+                        'checkstatus' => 4,
+                        'prevchkstat' => DB::raw('checkstatus'),
+                        'cancelledby' => $empid,
+                        'cancelledon' => date('Y-m-d'),
+                    ]);
+            }
 
             $this->saveHistoryAction(
                 $brcode,

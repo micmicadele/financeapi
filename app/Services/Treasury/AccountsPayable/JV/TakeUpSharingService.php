@@ -267,7 +267,7 @@ class TakeUpSharingService
     private function buildBranchTakeUpEntries(string $brcode, Collection $sharingRows): Collection
     {
         $rows = $this->expenseDebitEntries($sharingRows);
-        $total = round($rows->sum(fn(array $row) => $row['debit']), 2);
+        $total = round($rows->sum(fn(array $row) => $this->netAmount($row)), 2);
 
         if ($total != 0.0) {
             $rows->push($this->jvEntry('700 540', 'MANAGEMENT FEE', 0, $total));
@@ -310,7 +310,7 @@ class TakeUpSharingService
                     return null;
                 }
 
-                return $this->jvEntry($definition['code'], $definition['name'], $this->netAmount($row), 0);
+                return $this->jvEntry($definition['code'], $definition['name'], $row['debit'], $row['credit']);
             })
             ->filter(fn($row) => $row !== null && ($row['debit'] != 0.0 || $row['credit'] != 0.0))
             ->values();
@@ -364,8 +364,17 @@ class TakeUpSharingService
             'branchCode' => '',
             'acctcode' => $acctcode,
             'acctname' => $acctname,
-            'debit' => round($debit, 2),
-            'credit' => round($credit, 2),
+            ...$this->postingAmounts($debit, $credit),
+        ];
+    }
+
+    private function postingAmounts(float $debit, float $credit): array
+    {
+        // Move signed adjustments to the opposite side without netting away
+        // the expense detail or changing its effect on the account balance.
+        return [
+            'debit' => round(max($debit, 0) + max(-$credit, 0), 2),
+            'credit' => round(max($credit, 0) + max(-$debit, 0), 2),
         ];
     }
 
@@ -400,8 +409,7 @@ class TakeUpSharingService
                 'particulars' => '',
                 'gross' => '',
                 'remarks' => 'Source branch ' . $row['branchCode'] . ', JV ' . $row['sourceJvNo'],
-                'debit' => $row['debit'],
-                'credit' => $row['credit'],
+                ...$this->postingAmounts($row['debit'], $row['credit']),
             ]);
     }
 

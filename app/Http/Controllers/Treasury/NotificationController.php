@@ -145,6 +145,10 @@ class NotificationController extends Controller
                     DB::raw('COALESCE(trea_tbl_jv_approval_requests.branch, branch.BrLoc) as branchLocation'),
                     DB::raw("CASE WHEN requester.EmpID IS NULL THEN NULL ELSE CONCAT(RTRIM(requester.Lname), ', ', RTRIM(requester.Fname), CASE WHEN requester.Mname IS NULL OR RTRIM(requester.Mname) = '' THEN '' ELSE CONCAT(' ', LEFT(requester.Mname, 1), '.') END) END as requestedByName")
                 )
+                ->whereIn('trea_tbl_jv_approval_requests.brcode', function ($query) use ($notification) {
+                    $query->select('brcode')->from('trea_approver_branches')->where('module', 'jv')
+                        ->where('employee_id', $notification->user_id);
+                })
                 ->where('trea_tbl_jv_approval_requests.id', $notification->transaction_id)
                 ->where('trea_tbl_jv_approval_requests.status', JvApprovalRequest::STATUS_PENDING)
                 ->first();

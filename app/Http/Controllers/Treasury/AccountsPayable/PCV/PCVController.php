@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\PCV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Treasury\AccountsPayable\VoucherEditGuard;
 use App\Http\Controllers\Helpers\ProjectLedgerCtrl;
 use App\Http\Controllers\UsersController;
 use App\Models\Finance\DVBody;
@@ -258,15 +259,14 @@ class PCVController extends Controller
     }
 
 
-    public function edit($brcode, $pcvnum)
+    public function edit(Request $request, $brcode, $pcvnum)
     {
+        $brcode = VoucherEditGuard::branch($request, $brcode);
         $pcv = PCVHead::where('pcvnum', $pcvnum)
             ->where('brcode', $brcode)
             ->first();
 
-        if (!$pcv) {
-            return response()->json(['message' => 'PCV not found']);
-        }
+        VoucherEditGuard::check($request, $pcv, 'PCV');
 
         $pcv->particular =  trim($pcv->particular);
         $pcv->vatable =  $pcv->vatable > 0 ? 1 : 0;
@@ -299,6 +299,7 @@ class PCVController extends Controller
 
     public function update(Request $request, $brcode, $pcvnum)
     {
+        $brcode = VoucherEditGuard::branch($request, $brcode);
 
         $this->pcvHelper->identifyCodeByCompany($request->company, $vpcode, $rfvcode);
 
@@ -307,11 +308,9 @@ class PCVController extends Controller
 
             $pcv_head = PCVHead::where('brcode', $brcode)
                 ->where('pcvnum', $pcvnum)
-                ->first();
+                ->lockForUpdate()->first();
 
-            if (!$pcv_head) {
-                return response()->json(['message' => 'PCV not found'], 404);
-            }
+            VoucherEditGuard::check($request, $pcv_head, 'PCV');
 
             $construction_amount = 0;
 
@@ -370,6 +369,9 @@ class PCVController extends Controller
                     'rfvnum' => $horfv,
                     'rrfnum' =>  $horrf,
                     'project_code' => $request->project_code,
+                    'posted' => $hopost,
+                    'printed' => $hoprint,
+                    'cancelled' => 0,
                 ]
             );
 
@@ -499,7 +501,7 @@ class PCVController extends Controller
                         'credit'    => $totalvp,
                     ]);
 
-                    RFVBody::where('brcode', $request->brcode)
+                    RFVHead::where('brcode', $request->brcode)
                         ->where('rfvnum', $horfv)
                         ->update(['rfvamount' => $totalvp]);
                 }
@@ -520,6 +522,9 @@ class PCVController extends Controller
             DB::connection('tfinance')->commit();
 
             return response()->json(['message' => 'PCV updated successfully'], 200);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::connection('tfinance')->rollBack();
+            throw $e;
         } catch (\Exception $e) {
             DB::connection('tfinance')->rollBack();
             return response()->json(['message' => 'Error updating PCV: ' . $e->getMessage()], 500);
@@ -1010,6 +1015,9 @@ class PCVController extends Controller
                 ->orderBy('pcvnum')
                 ->orderBy('pcvdate')
                 ->pluck('pcvnum');
+
+            $body = [];
+            $account_codes = [];
 
             if (count($pcv_details) > 0) {
 

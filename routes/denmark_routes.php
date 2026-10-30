@@ -9,6 +9,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJo
 use App\Http\Controllers\Treasury\AccountsPayable\AccountDetail\AccountDetailListingCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVConsolidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
+use App\Http\Controllers\Treasury\AccountsPayable\DV\DVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVUtilities;
 use App\Http\Controllers\Treasury\AccountsPayable\SIDRMonitoring\SIDRMonitoringController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
@@ -50,7 +51,9 @@ Route::group(
                         // util
                         Route::post('/fetch-consolidation-details', [DVConsolidationCtrl::class, 'fetchConsolidation']);
                         Route::post('/fetch-complete-dv-details', [DVController::class, 'fetchDetailsFromExistingDV']);
+                        Route::post('/save-attached-documents', [DVHelperCtrl::class, 'uploadDocument']);
                         Route::post('/fetch-reference-details', [DVUtilities::class, 'extractDocumentDetails']);
+                        Route::post('/fetch-checking-accounts', [DVHelperCtrl::class, 'extractCheckingAccounts']);
                         Route::post('/fetch-util-suppliers', [DVUtilities::class, 'getSuppliers']);
                         Route::post('fetch-reference', [DVUtilities::class, 'fetchDetails']);
                         Route::post('/fetch-var', [DVUtilities::class, 'getVar']);
