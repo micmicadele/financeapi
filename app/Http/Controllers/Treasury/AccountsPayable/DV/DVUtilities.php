@@ -969,7 +969,7 @@ class DVUtilities extends Controller
             $vouchersPayable = (float) $totalDebit - (float) $totalCredit;
         }
 
-        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES" || $details->Company == 'GARDEN PAWS') {
+        if ($details->company == "CREMATORY" || $details->company == "KIA" || $details->company == "VENTURES" || $details->company == 'GARDEN PAWS') {
             $acctcode = '200 200';
         }
 

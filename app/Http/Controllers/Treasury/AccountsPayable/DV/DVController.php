@@ -312,17 +312,19 @@ class DVController extends Controller
             $data['dvnumber'] = $dvnumber;
             $data['brcode'] = $request->brcode;
 
+            if ($request->is_fundtransfer) {
+                //check if trying to transfer the same account
+                if ($request->brcode == $request->fundtrans_brcode) {
+                    if ($request->fundtrans_account_from == $request->fundtrans_account_to) {
+                        return response()->json(['message' => 'You can`t make a transfer to the same account!'], 422);
+                    }
+                }
+            }
+
             $dv_head = DVHead::create($data);
 
-            // if ($request->is_fundtransfer) {
-            //     //check if trying to transfer the same account
-            //     if ($request->brcode == $request->fundtrans_brcode) {
-            //         if ($request->fundtrans_account_from == $request->fundtrans_account_to) {
-            //             return response()->json(['message' => 'You can`t make a transfer to the same account!'], 422);
-            //         }
-            //     } else {
-            //         $this->generateContraDV($request, $dv_head);
-            //     }
+            // if ($request->is_fundtransfer && ($request->brcode != $request->fundtrans_brcode)) {
+            //     $this->generateContraDV($request, $dv_head);
             // }
 
             foreach ($request->entries as $detail) {
@@ -496,9 +498,49 @@ class DVController extends Controller
     // create contra
     private function generateContraDV($request, $main_dv)
     {
-        $head = (array) [];
+        $dvnumber = str_pad(intval($this->dvHelper->getDVNumber($request->fundtrans_brcode)), 8, "0", STR_PAD_LEFT);
 
-        $body = (array) [];
+        $head = (array) [
+            'brcode' => $request->fundtrans_brcode,
+            'dvnumber' => $dvnumber,
+            'dvdate' => $request->dvdate,
+            'tin' => $request->tin,
+            'payee' => $request->payee,
+            'particulars' => $request->particulars,
+            'cancelled' => 0,
+            'posted' => 0,
+            'checkedby' => $request->checkedby,
+            'auditedby' => $request->auditedby,
+            'recommendapp' => $request->recommendapp,
+            'approvedby' => $request->approvedby,
+            'edited' => $request->encoded,
+            'encoded' => $request->encoded,
+            'preparedby' => $request->preparedby,
+            'is_fundtransfer' => $request->is_fundtransfer,
+            'fundtrans_dvnum' => $main_dv->dvnumber,
+            'fundtrans_brcode' => $request->fundtrans_brcode,
+            'fundtrans_account_from' => $request->fundtrans_account_from,
+            'fundtrans_account_to' => $request->fundtrans_account_to,
+        ];
+
+        DVHead::create($head);
+
+        //fetch account code of account
+        $accountDetails = CheckBook::select('AcctCode')
+            ->where('BrCode', $request->fundtrans_brcode)
+            ->where('BankName', $request->fundtrans_account_to)
+            ->whereNotNull('AcctCode')
+            ->first();
+
+        $body = (array) [
+            ['acctcode' => '', 'acctname' => '', 'debit' => 0.0000, 'credit' => 0.0000],
+            ['acctcode' => '', 'acctname' => '', 'debit' => 0.0000, 'credit' => 0.0000]
+        ];
+
+        foreach ($body as $detail) {
+
+            DVBody::create((array) $detail + ['dvnumber' => $dvnumber, 'brcode' => $request->fundtrans_brcode]);
+        }
     }
     // end contra
 
