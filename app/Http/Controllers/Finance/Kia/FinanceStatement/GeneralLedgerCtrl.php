@@ -31,8 +31,6 @@ use Illuminate\Support\Facades\DB;
 
 class GeneralLedgerCtrl extends Controller
 {
-    // Head-office branch code: getBranch() treats this as "list every KIA branch
-    // the employee has access to" rather than one specific branch.
     private const HEAD_OFFICE_BRCODE = '001';
 
     public function __construct(private readonly PeriodGridService $grid) {}
@@ -161,16 +159,7 @@ class GeneralLedgerCtrl extends Controller
             return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 400);
         }
     }
-    /**
-     * Post a branch + cutoff month: rolls next month's staged trial balance
-     * (tfin_gl_temp) into the ledger, purges zero-value rows, and flips
-     * tfin_gltrans.posted so the period is locked from further chart edits.
-     *
-     * Runs as one linear procedure inside a single transaction — earlier
-     * revisions returned after the first applicable step, which meant
-     * `posted` could never actually be set. Each step here is idempotent,
-     * so re-posting an already-posted month is safe (it just does nothing).
-     */
+
     public function post(Request $request)
     {
         $request->validate([
@@ -223,11 +212,11 @@ class GeneralLedgerCtrl extends Controller
             'posted'                        => false,
         ];
 
-        try {
-            DB::connection('tfinance')->transaction(function () use ($brcode, $period, &$summary) {
-                $cutoffdate = $period->start();
-                $nextcutoffdate = $period->next()->start();
+        $cutoffdate     = $period->start();
+        $nextcutoffdate = $period->next()->start();
 
+        try {
+            DB::connection('tfinance')->transaction(function () use ($brcode, $cutoffdate, $nextcutoffdate, &$summary) {
                 // Re-post cleanup: drop any next-month GL rows left from a prior run.
                 $summary['next_month_rows_cleared'] = TFINGeneralLedger::where('brcode', '=', $brcode)
                     ->where('cutoffdate', '=', $nextcutoffdate)
@@ -254,19 +243,11 @@ class GeneralLedgerCtrl extends Controller
                         'remarks'     => trim($row->remarks),
                     ]);
                 }
-            }, 'Ledger successfully added!');
-        } else {
-            return response()->json(['message' => 'Trial Balance report empty!']);
-        }
 
-        // Delete zero-amount budget entries
-        if (TFINBudget::where('brcode', '=', $request->brcode)
-            ->where('amount', '=', 0)
-            ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
-            ->exists()
-        ) {
-            return $this->commitOrFail(function () use ($request, $cutoffdate) {
-                TFINBudget::where('brcode', '=', $request->brcode)
+                $summary['rows_rolled'] = $tempRows->count();
+
+                // Delete zero-amount budget entries for the month being posted.
+                $summary['zero_budget_rows_purged'] = TFINBudget::where('brcode', '=', $brcode)
                     ->where('amount', '=', 0)
                     ->where(DB::raw('CAST(cutoffdate AS date)'), '=', $cutoffdate)
                     ->delete();
@@ -300,14 +281,7 @@ class GeneralLedgerCtrl extends Controller
         ]);
     }
 
-    /**
-     * Reverses post(): reopens the period and blanks the `remarks` on the rows it
-     * rolled forward into next month (`remarks` doubles as viewAnnual()'s
-     * soft-delete flag, so this is what drops them back out of the annual report).
-     *
-     * Zero-value rows post() purged are not restored — re-run EXTRACT to reseed
-     * them at zero.
-     */
+
     public function unpost(Request $request)
     {
         $request->validate([

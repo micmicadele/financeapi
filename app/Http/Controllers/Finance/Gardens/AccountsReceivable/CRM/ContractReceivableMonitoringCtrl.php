@@ -151,10 +151,6 @@ class ContractReceivableMonitoringCtrl extends Controller
             : response()->json(['message' => 'No Record Found!'], 400);
     }
 
-    /**
-     * @deprecated Dead code — early return on line 1 makes all other logic unreachable.
-     * Kept as reference only. Do not call.
-     */
     public function extractCRM(Request $request)
     {
         return response()->json(['message' => 'This method is deprecated.'], 410);

@@ -140,9 +140,6 @@ class CRMExtractionService
         return $crm;
     }
 
-    /**
-     * Legacy SJ pipeline (used by the current extractContract flow).
-     */
     public function getSJ(string $brcode, array $dates, array $crm): array
     {
         ["date_from" => $date_from, "date_to" => $date_to] = $dates;
@@ -192,7 +189,10 @@ class CRMExtractionService
 
                 array_push($sj, array_merge(CRMHelper::templateData(), [
                     ...$initial_data,
-                    "SJ" => $contprice1 - $prevcp, "TrivSJ" => $contprice2, "EpiSJ" => $contprice3, "ContStatus" => "",
+                    "SJ" => $contprice1 - $prevcp,
+                    "TrivSJ" => $contprice2,
+                    "EpiSJ" => $contprice3,
+                    "ContStatus" => "",
                 ]));
             }
 
@@ -200,7 +200,9 @@ class CRMExtractionService
                 $slquery = (clone $slbody)->whereNot("RefNumber", "like", "%Reinstate%")->first();
                 if ($slquery) {
                     array_push($sj, array_merge(CRMHelper::templateData(), [
-                        ...$initial_data, "PayMode" => $crm[0]['PayMode'] ?? '', "ContStatus" => CRM::PREFIX_REINSTATED_FROM . $data->prevcn,
+                        ...$initial_data,
+                        "PayMode" => $crm[0]['PayMode'] ?? '',
+                        "ContStatus" => CRM::PREFIX_REINSTATED_FROM . $data->prevcn,
                     ]));
                 }
             }
@@ -209,7 +211,9 @@ class CRMExtractionService
                 $slquery = (clone $slbody)->whereNot("RefNumber", "like", "%RESTRUCTURE%")->first();
                 if ($slquery) {
                     array_push($sj, array_merge(CRMHelper::templateData(), [
-                        ...$initial_data, "PayMode" => $crm[0]['PayMode'] ?? '', "ContStatus" => CRM::PREFIX_RESTRUCTURED_FROM . $data->prevcn,
+                        ...$initial_data,
+                        "PayMode" => $crm[0]['PayMode'] ?? '',
+                        "ContStatus" => CRM::PREFIX_RESTRUCTURED_FROM . $data->prevcn,
                     ]));
                 }
             }
@@ -229,7 +233,10 @@ class CRMExtractionService
                 }
                 unset($sjdata);
                 array_push($sj, array_merge(CRMHelper::templateData(), [
-                    ...$initial_data, "TrBegBal" => $RunBal, "TrivCaBegBal" => $RunBalTriv, "ContStatus" => CRM::PREFIX_RESTRUCTURED_FROM . $data->prevcn,
+                    ...$initial_data,
+                    "TrBegBal" => $RunBal,
+                    "TrivCaBegBal" => $RunBalTriv,
+                    "ContStatus" => CRM::PREFIX_RESTRUCTURED_FROM . $data->prevcn,
                 ]));
             }
 
@@ -242,7 +249,8 @@ class CRMExtractionService
                 }
                 unset($sjdata);
                 array_push($sj, array_merge(CRMHelper::templateData(), [
-                    ...$initial_data, "ContStatus" => CRM::PREFIX_DOWNGRADED_FROM . $data->prevcn,
+                    ...$initial_data,
+                    "ContStatus" => CRM::PREFIX_DOWNGRADED_FROM . $data->prevcn,
                 ]));
             }
 
@@ -260,7 +268,8 @@ class CRMExtractionService
 
                 if ($contprice != 0) {
                     array_push($sj, array_merge(CRMHelper::templateData(), [
-                        ...$initial_data, "ContStatus" => CRM::PREFIX_UPGRADED_FROM . $data->prevcn,
+                        ...$initial_data,
+                        "ContStatus" => CRM::PREFIX_UPGRADED_FROM . $data->prevcn,
                     ]));
                 }
 
@@ -268,7 +277,9 @@ class CRMExtractionService
                     $slquery = (clone $slbody)->whereNot("RefNumber", "like", "%Reinstate%")->first();
                     if ($slquery) {
                         array_push($sj, array_merge(CRMHelper::templateData(), [
-                            ...$initial_data, "PayMode" => '', "ContStatus" => CRM::PREFIX_REINSTATED_FROM . $data->prevcn,
+                            ...$initial_data,
+                            "PayMode" => '',
+                            "ContStatus" => CRM::PREFIX_REINSTATED_FROM . $data->prevcn,
                         ]));
                     }
                 }
@@ -278,9 +289,6 @@ class CRMExtractionService
         return $sj;
     }
 
-    /**
-     * Newer SJ pipeline (used by extractCRM reference method).
-     */
     public function getSJHead(string $brcode, string $from, string $to, string $brcode1, array $arrayData): array
     {
         $filledData = [];
@@ -328,10 +336,17 @@ class CRMExtractionService
                 }
 
                 $record = [
-                    "BrCode" => $brcode, "BookCode" => $bookcode, "ContNumber" => $contno,
-                    "ContDate" => $contdate, "Mi" => $mi,
-                    "SJ" => $contprice1 - $prevcp, "TrivSJ" => $contprice2, "EpiSJ" => $contprice3,
-                    "AreaId" => $areaid, "AreaName" => $areaname, "ContYear" => $contyear,
+                    "BrCode" => $brcode,
+                    "BookCode" => $bookcode,
+                    "ContNumber" => $contno,
+                    "ContDate" => $contdate,
+                    "Mi" => $mi,
+                    "SJ" => $contprice1 - $prevcp,
+                    "TrivSJ" => $contprice2,
+                    "EpiSJ" => $contprice3,
+                    "AreaId" => $areaid,
+                    "AreaName" => $areaname,
+                    "ContYear" => $contyear,
                 ];
                 $filledData[] = $record;
                 $tempArray[]  = $record;
@@ -345,11 +360,20 @@ class CRMExtractionService
 
                 if ($restruc) {
                     $record = [
-                        "BrCode" => $brcode, "BookCode" => $bookcode, "ContNumber" => $contno,
-                        "ContDate" => $contdate, "Mi" => $mi, "PayMode" => '',
-                        "TrivCaBegBal" => 0, "EpiCaBegBal" => 0, "ReBegBal" => 0,
-                        "AreaId" => $areaid, "AreaName" => $areaname, "ContYear" => $contyear,
-                        "DevCost" => "0", "ContStatus" => CRM::PREFIX_REINSTATED_FROM . $prevcontno,
+                        "BrCode" => $brcode,
+                        "BookCode" => $bookcode,
+                        "ContNumber" => $contno,
+                        "ContDate" => $contdate,
+                        "Mi" => $mi,
+                        "PayMode" => '',
+                        "TrivCaBegBal" => 0,
+                        "EpiCaBegBal" => 0,
+                        "ReBegBal" => 0,
+                        "AreaId" => $areaid,
+                        "AreaName" => $areaname,
+                        "ContYear" => $contyear,
+                        "DevCost" => "0",
+                        "ContStatus" => CRM::PREFIX_REINSTATED_FROM . $prevcontno,
                     ];
                     $filledData[] = $record;
                     $tempArray[]  = $record;
@@ -377,10 +401,16 @@ class CRMExtractionService
                 unset($chk);
 
                 $record = [
-                    "BrCode" => $brcode, "BookCode" => $bookcode, "ContNumber" => $contno,
-                    "ContDate" => $contdate, "Mi" => $mi,
-                    "TrivCaBegBal" => $RunBalTriv, "TrBegBal" => $RunBal,
-                    "AreaId" => $areaid, "AreaName" => $areaname, "ContYear" => $contyear,
+                    "BrCode" => $brcode,
+                    "BookCode" => $bookcode,
+                    "ContNumber" => $contno,
+                    "ContDate" => $contdate,
+                    "Mi" => $mi,
+                    "TrivCaBegBal" => $RunBalTriv,
+                    "TrBegBal" => $RunBal,
+                    "AreaId" => $areaid,
+                    "AreaName" => $areaname,
+                    "ContYear" => $contyear,
                     "ContStatus" => CRM::PREFIX_TRANSFERRED_FROM . $prevcontno,
                 ];
                 $filledData[] = $record;
@@ -404,9 +434,14 @@ class CRMExtractionService
                 unset($chk);
 
                 $record = [
-                    "BrCode" => $brcode, "BookCode" => $bookcode, "ContNumber" => $contno,
-                    "ContDate" => $contdate, "Mi" => $mi,
-                    "AreaId" => $areaid, "AreaName" => $areaname, "ContYear" => $contyear,
+                    "BrCode" => $brcode,
+                    "BookCode" => $bookcode,
+                    "ContNumber" => $contno,
+                    "ContDate" => $contdate,
+                    "Mi" => $mi,
+                    "AreaId" => $areaid,
+                    "AreaName" => $areaname,
+                    "ContYear" => $contyear,
                     "ContStatus" => CRM::PREFIX_DOWNGRADED_FROM . $prevcontno,
                 ];
                 $filledData[] = $record;
@@ -431,10 +466,17 @@ class CRMExtractionService
                     $sj -= $prevcp;
                     if ($sj != 0) {
                         $record = [
-                            "BrCode" => $brcode, "BookCode" => $bookcode, "ContNumber" => $contno,
-                            "ContDate" => $contdate, "Mi" => $mi, "UpBegBal" => 0,
-                            "AreaId" => $areaid, "AreaName" => $areaname, "ContYear" => $contyear,
-                            "DevCost" => "0", "ContStatus" => CRM::PREFIX_UPGRADED_FROM . $prevcontno,
+                            "BrCode" => $brcode,
+                            "BookCode" => $bookcode,
+                            "ContNumber" => $contno,
+                            "ContDate" => $contdate,
+                            "Mi" => $mi,
+                            "UpBegBal" => 0,
+                            "AreaId" => $areaid,
+                            "AreaName" => $areaname,
+                            "ContYear" => $contyear,
+                            "DevCost" => "0",
+                            "ContStatus" => CRM::PREFIX_UPGRADED_FROM . $prevcontno,
                         ];
                         $filledData[] = $record;
                         $tempArray[]  = $record;
@@ -459,10 +501,17 @@ class CRMExtractionService
 
                 if ($restruc) {
                     $record = [
-                        "BrCode" => $brcode, "BookCode" => $bookcode, "ContNumber" => $contno,
-                        "ContDate" => $contdate, "Mi" => $mi, "PayMode" => '',
-                        "TrivCaBegBal" => 0, "ReBegBal" => 0,
-                        "AreaId" => $areaid, "AreaName" => $areaname, "ContYear" => $contyear,
+                        "BrCode" => $brcode,
+                        "BookCode" => $bookcode,
+                        "ContNumber" => $contno,
+                        "ContDate" => $contdate,
+                        "Mi" => $mi,
+                        "PayMode" => '',
+                        "TrivCaBegBal" => 0,
+                        "ReBegBal" => 0,
+                        "AreaId" => $areaid,
+                        "AreaName" => $areaname,
+                        "ContYear" => $contyear,
                         "ContStatus" => CRM::PREFIX_REINSTATED_FROM . $prevcontno,
                     ];
                     $filledData[] = $record;

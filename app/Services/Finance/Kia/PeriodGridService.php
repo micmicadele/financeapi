@@ -8,11 +8,6 @@ use App\Models\Libraries\Finance\TFINGLTrans;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
-/**
- * One period-keyed, subcode-bucketed grid over lbCoA, parameterised by
- * PeriodGridConfig so General Ledger (debit/credit) and Budget (amount) share
- * every rule instead of maintaining two copies of it.
- */
 class PeriodGridService
 {
     private ?LibrariesCtrl $libraries = null;
@@ -34,12 +29,6 @@ class PeriodGridService
         }
     }
 
-    /**
-     * Seed any chart-of-accounts row this branch/period doesn't have yet, then
-     * return the full grid, formatted for display.
-     *
-     * @throws PeriodLockedException
-     */
     public function extract(PeriodGridConfig $config, string $brcode, Period $period, string $userId): array
     {
         $this->assertOpen($brcode, $period);
@@ -107,13 +96,6 @@ class PeriodGridService
         })->all();
     }
 
-    /**
-     * Update one cell. The row's own `cutoffdate` — not a client-supplied period —
-     * decides whether it's locked, so a stale form can't post a fake open period.
-     *
-     * @throws PeriodLockedException
-     * @throws \InvalidArgumentException
-     */
     public function updateValue(PeriodGridConfig $config, string $brcode, string $column, string $acctcode, $uid, float $value): void
     {
         if (!in_array($column, $config->valueColumns, true)) {
@@ -129,14 +111,6 @@ class PeriodGridService
             ->where('acctcode', $acctcode)
             ->where('uid', $uid);
 
-        // CONVERT to varchar (style 23 = ISO 'yyyy-mm-dd') on the DB side: casting
-        // to a `date` type isn't enough — this app's dblib/FreeTDS driver still
-        // re-stringifies a native date/datetime value as 'Sep  1 2026 12:00:00:AM',
-        // which Carbon/Period cannot parse. Converting to a string server-side
-        // means the driver has nothing temporal left to reformat. Same pattern as
-        // RFVController::fetchRowData's `CONVERT(varchar, rfvdate, 23)`. Eloquent's
-        // value() takes the whole raw expression (not the alias) as the attribute
-        // key when given a raw column, so fetch via first() and read the alias.
         $row = (clone $query)->first([DB::raw('CONVERT(varchar, cutoffdate, 23) as cutoffdate_cast')]);
 
         if (!$row) {
@@ -145,17 +119,11 @@ class PeriodGridService
 
         $this->assertOpen($brcode, Period::fromInput($row->cutoffdate_cast));
 
-        // Query-builder update, not a model instance: these tables have a `uid`
-        // column but no `id`, and `$model::first()->update()` builds
-        // `WHERE id = NULL` because Eloquent assumes an `id` primary key.
+
         $query->update([$column => $value]);
     }
 
-    /**
-     * Grid rows grouped into display buckets 1–10 by account-code prefix, for the
-     * printed forms. Uses an inner join (unlike extract()'s left join) — a row
-     * with no matching chart-of-accounts entry has nothing to print.
-     */
+
     public function bucketedRows(PeriodGridConfig $config, string $brcode, Period $period): array
     {
         $model = $config->modelClass;
@@ -211,10 +179,6 @@ class PeriodGridService
         return $particulars !== '' ? "$acctname - $particulars" : $acctname;
     }
 
-    // Maps account-code prefix (first 4 chars as float) to a display bucket 1–10.
-    // Buckets align to account classes: 100s=1, 200s=2, …, 900s=9, 1000+=10.
-    // Public: viewAnnual()'s year-spanning SUM/groupBy query doesn't fit this grid's
-    // per-period shape, so it buckets its own rows but still needs this mapping.
     public function subcodeBucket(float $subcode): ?int
     {
         if ($subcode < 100) {

@@ -4,17 +4,6 @@ namespace App\Services\Finance\Kia;
 
 use Carbon\CarbonImmutable;
 
-/**
- * One accounting month.
- *
- * Every GL/Budget table keys its rows on `cutoffdate` set to the first day of the
- * month. Before this existed each endpoint re-derived that date by hand, and the
- * ones that forgot (addChart) wrote rows the grid could never read back. Parse the
- * caller's raw date once, here, and pass the object around.
- *
- * Construction assumes the input has already passed a `date` validation rule —
- * CarbonImmutable::parse() throws on garbage, so validate first.
- */
 final class Period
 {
     private function __construct(private readonly CarbonImmutable $start) {}

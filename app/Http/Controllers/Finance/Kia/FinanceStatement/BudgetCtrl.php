@@ -3,17 +3,22 @@
 namespace App\Http\Controllers\Finance\Kia\FinanceStatement;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Libraries\Finance\CentralCOA;
-use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINBudget;
 use App\Models\Libraries\Finance\TFINGLTrans;
+use App\Services\Finance\Kia\Period;
+use App\Services\Finance\Kia\PeriodGridConfig;
+use App\Services\Finance\Kia\PeriodGridService;
+use App\Services\Finance\Kia\PeriodLockedException;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class BudgetCtrl extends Controller
 {
+    public function __construct(private readonly PeriodGridService $grid) {}
     public function getChart(Request $request)
     {
         $request->validate([
@@ -90,7 +95,7 @@ class BudgetCtrl extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Budget data updated successfully',
-                'data' => $data,
+                'data' => $budgetData,
             ]);
         } catch (PeriodLockedException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 409);

@@ -13,8 +13,6 @@ class TFINBudget extends Model
 
     protected $connection = 'tfinance';
 
-    // Not `id` — Eloquent defaults to that and silently builds `WHERE id = NULL`
-    // on any instance-based update/delete without this.
     protected $primaryKey = 'uid';
 
     public $fillable = [
