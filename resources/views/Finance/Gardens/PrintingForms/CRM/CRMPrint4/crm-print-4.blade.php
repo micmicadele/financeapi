@@ -48,9 +48,11 @@
     @include('Finance.Gardens.PrintingForms.CRM.components.crm-header')
 
     @php
-        function formatNumber($num)
-        {
-            return !is_null($num) && is_numeric($num) ? number_format($num, 2) : '';
+        if (!function_exists('formatNumber')) {
+            function formatNumber($num)
+            {
+                return !is_null($num) && is_numeric($num) ? number_format($num, 2) : '';
+            }
         }
     @endphp
 

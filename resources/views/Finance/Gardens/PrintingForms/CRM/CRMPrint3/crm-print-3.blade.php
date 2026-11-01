@@ -44,11 +44,13 @@
 <body>
     @php
         $count = 0;
-        function convertNum($value, $fortotal = 0)
-        {
-            $num = floatval($value);
-            $default = $fortotal ? '0.00' : '';
-            return $num == 0 ? $default : number_format($num, 2, '.', ',');
+        if (!function_exists('convertNum')) {
+            function convertNum($value, $fortotal = 0)
+            {
+                $num = floatval($value);
+                $default = $fortotal ? '0.00' : '';
+                return $num == 0 ? $default : number_format($num, 2, '.', ',');
+            }
         }
 
         $types = [

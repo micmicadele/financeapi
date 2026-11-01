@@ -52,11 +52,11 @@ Route::group(
         // other contract
         Route::get('/crm-other-contract/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'otherContract']); //crmprint4 working
 
-        Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBrach']);
+        Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBranch']);
         Route::post('/expansion', [ContractReceivableMonitoringCtrl::class, 'expansionCRM']);
         Route::post('/add', [ContractReceivableMonitoringCtrl::class, 'addContract']);
         Route::post('/cancel', [ContractReceivableMonitoringCtrl::class, 'cancelContract']);
-        Route::post('/unpost', [ContractReceivableMonitoringCtrl::class, 'unpostCotract']);
+        Route::post('/unpost', [ContractReceivableMonitoringCtrl::class, 'unpostContract']);
         Route::post('/post', [ContractReceivableMonitoringCtrl::class, 'postContract']);
         Route::post('/recall', [ContractReceivableMonitoringCtrl::class, 'recallContract']);
         Route::post('/extract', [ContractReceivableMonitoringCtrl::class, 'extractContract']);
