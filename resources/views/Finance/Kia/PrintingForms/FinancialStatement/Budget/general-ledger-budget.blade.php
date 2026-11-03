@@ -57,7 +57,7 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => $header])
+    {{-- @include('Finance.components.page-footer', ['footer_details' => $header]) --}}
 
     <header>
         <table style="font-size: 14px; width: 100%;">
@@ -115,7 +115,7 @@
                             $subtotal = 0;
                             $y = 0;
 
-                            $filteredTransactions = array_filter($body[$i], function ($transaction) {
+                            $filteredTransactions = array_filter($body[$i] ?? [], function ($transaction) {
                                 return ($transaction['amount'] ?? 0) != 0;
                             });
 

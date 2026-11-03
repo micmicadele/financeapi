@@ -13,6 +13,8 @@ class TFINBudget extends Model
 
     protected $connection = 'tfinance';
 
+    protected $primaryKey = 'uid';
+
     public $fillable = [
         'brcode',
         'acctcode',

@@ -4,16 +4,10 @@ use App\Http\Controllers\Finance\Kia\FinanceStatement\GeneralLedgerCtrl as KiaGe
 use App\Http\Controllers\Finance\Kia\FinanceStatement\BudgetCtrl as KiaBudget;
 use Illuminate\Support\Facades\Route;
 
-// KIA (Prime Legacy Motors) — General Ledger
-// Mirrors the Gardens `fs/*` GL routes (finance_accounting_api.php) but reads
-// through the KIA-specific controller, which filters branches by
-// Company = 'KIA' instead of 'EGMPC'. Same shared GL data tables.
 Route::group(['prefix' => 'fs/kia'], function () {
     Route::post('/getChart',                    [KiaGeneralLedger::class, 'getChart']);
     Route::post('/post',                        [KiaGeneralLedger::class, 'post']);
-    Route::post('/update',                      [KiaGeneralLedger::class, 'update']);
-    Route::post('/addEntry',                    [KiaGeneralLedger::class, 'addEntry']);
-    Route::post('/load',                        [KiaGeneralLedger::class, 'load']);
+    Route::post('/unpost',                      [KiaGeneralLedger::class, 'unpost']);
     Route::get('/printGLTrans',                 [KiaGeneralLedger::class, 'printGLTrans']);
     Route::get('/printBal/{BrCode}/{fromDate}', [KiaGeneralLedger::class, 'printBal']);
     Route::get('/viewAnnual',                   [KiaGeneralLedger::class, 'viewAnnual']);
