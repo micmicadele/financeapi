@@ -100,7 +100,7 @@ class DVController extends Controller
             return $item->branch_code;
         },  $branchAccess);
 
-        $query = DVHead::select('tDVHead.dvnumber', 'tDVHead.brcode', 'lbBranch.BrLoc', 'tDVHead.dvdate', 'tDVHead.payee', 'tDVHead.particulars', 'tDVHead.posted', 'tDVHead.cancelled', DB::raw('COALESCE(tDVHead.vatable,0) as vatable'))
+        $query = DVHead::select('tDVHead.dvnumber', 'tDVHead.brcode', 'lbBranch.BrLoc', 'tDVHead.dvdate', 'tDVHead.payee', 'tDVHead.particulars', 'tDVHead.posted', 'tDVHead.cancelled', DB::raw('COALESCE(tDVHead.vatable,0) as vatable'), 'tDVHead.is_fundtransfer', 'tDVHead.fundtrans_dvnum', 'tDVHead.fundtrans_brcode')
             ->leftJoin('PIS.dbo.lbBranch', 'lbBranch.BrCode', '=', 'tDVHead.brcode');
 
         if (isset($request->brcode) && trim($request->brcode) != '') {
@@ -175,7 +175,8 @@ class DVController extends Controller
         DB::connection('tfinance')->beginTransaction();
         try {
 
-            if ($dvHead->is_fundtransfer) {
+            //cancel contra dv that is not the same as the main dv and not the same branch code
+            if ($dvHead->is_fundtransfer && ($dvHead->dvnumber != $dvHead->fundtrans_dvnum && $dvHead->brcode != $dvHead->fundtrans_brcode)) {
                 DVHead::where('dvnumber', '=', $dvHead->fundtrans_dvnum)
                     ->where('brcode', '=', $dvHead->fundtrans_brcode)
                     ->update([
@@ -185,8 +186,8 @@ class DVController extends Controller
                     ]);
             }
 
-            //check if dv being cancelled is a contra dv
-            $this->checkContraDV($dvnumber, $request->brcode);
+            //check if dv being cancelled is a contra dv and if so, remove the contra dv number and branch code from the main dv
+            $this->checkContraDV($dvHead->dvnumber, $dvHead->brcode);
 
             DVHead::where('dvnumber', '=', $dvnumber)
                 ->where('brcode', '=', $request->brcode)
@@ -212,13 +213,13 @@ class DVController extends Controller
 
     private function checkContraDV(string $dvnum, string $brcode)
     {
-        DVHead::where('fundtrans_dvnum', $dvnum)
-            ->where('fundtrans_brcode', $brcode)
+        DVHead::where('dvnumber', $dvnum)
+            ->where('brcode', $brcode)
             ->where('is_fundtransfer', 1)
             ->update([
                 'fundtrans_dvnum' => '',
-                'fundtrans_brcode' => '',
                 'is_fundtransfer' => 0,
+                'fundtrans_brcode' => '',
                 'fundtrans_account_from' => '',
                 'fundtrans_account_to' => '',
             ]);
@@ -328,18 +329,18 @@ class DVController extends Controller
 
             $dv_head = DVHead::create($data);
 
-            // if ($request->is_fundtransfer && !$request->fundtrans_dvnum && !$request->fundtrans_brcode) {
-            //     if ($request->brcode != $request->fundtrans_brcode) {
-            //         $contra_dv_num = $this->generateContraDV($request, $dv_head);
-            //     } else if ($request->brcode == $request->fundtrans_brcode) {
-            //         DVHead::where('brcode', $request->brcode)
-            //             ->where('dvnumber', $dvnumber)
-            //             ->update([
-            //                 'fundtrans_dvnum' => $dvnumber,
-            //                 'fundtrans_brcode' => $request->brcode,
-            //             ]);
-            //     }
-            // }
+            if ($request->is_fundtransfer) {
+                if ($request->brcode != $request->fundtrans_brcode) {
+                    $contra_dv_num = $this->generateContraDV($request, $dv_head);
+                } else if ($request->brcode == $request->fundtrans_brcode) {
+                    DVHead::where('brcode', $request->brcode)
+                        ->where('dvnumber', $dvnumber)
+                        ->update([
+                            'fundtrans_dvnum' => $dvnumber,
+                            'fundtrans_brcode' => $request->brcode,
+                        ]);
+                }
+            }
 
             foreach ($request->entries as $detail) {
 
@@ -499,8 +500,8 @@ class DVController extends Controller
     {
         $utilities = new DVUtilities();
 
-        $check_if_existing = DVHead::where('fundtrans_dvnum', $main_dv->dvnumber)
-            ->where('fundtrans_brcode', $main_dv->brcode)
+        $check_if_existing = DVHead::where('dvnumber', $main_dv->fundtrans_dvnum)
+            ->where('brcode', $main_dv->fundtrans_brcode)
             ->where('cancelled', 0)
             ->first();
 
@@ -538,15 +539,25 @@ class DVController extends Controller
             'edited' => $request->encoded,
             'encoded' => $request->encoded,
             'preparedby' => $request->preparedby,
-            //dv number tagged here ay yung nag send
             'is_fundtransfer' => $request->is_fundtransfer,
-            'fundtrans_dvnum' => $main_dv->dvnumber,
-            'fundtrans_brcode' => $main_dv->brcode,
-            'fundtrans_account_from' => $request->fundtrans_account_from,
-            'fundtrans_account_to' => $request->fundtrans_account_to,
+            // main dv number will carry the contra
+            // 'fundtrans_dvnum' => $main_dv->dvnumber,
+            // 'fundtrans_brcode' => $main_dv->brcode,
+            // 'fundtrans_account_from' => $request->fundtrans_account_from,
+            // 'fundtrans_account_to' => $request->fundtrans_account_to,
         ];
 
         DVHead::create($head);
+
+        DVHead::where('dvnumber', $main_dv->dvnumber)
+            ->where('brcode', $main_dv->brcode)
+            ->update([
+                'is_fundtransfer' => $request->is_fundtransfer,
+                'fundtrans_dvnum' => $dvnumber,
+                'fundtrans_brcode' => $request->fundtrans_brcode,
+                'fundtrans_account_from' => $request->fundtrans_account_from,
+                'fundtrans_account_to' => $request->fundtrans_account_to,
+            ]);
 
         //fetch account code of account
         $checking_account_code = CheckBook::select('tChckBook.AcctCode')
