@@ -187,7 +187,7 @@ class DVController extends Controller
             }
 
             //check if dv being cancelled is a contra dv and if so, remove the contra dv number and branch code from the main dv
-            $this->checkContraDV($dvHead->dvnumber, $dvHead->brcode);
+            // $this->checkContraDV($dvHead->dvnumber, $dvHead->brcode);
 
             DVHead::where('dvnumber', '=', $dvnumber)
                 ->where('brcode', '=', $request->brcode)
@@ -211,19 +211,19 @@ class DVController extends Controller
         }
     }
 
-    private function checkContraDV(string $dvnum, string $brcode)
-    {
-        DVHead::where('dvnumber', $dvnum)
-            ->where('brcode', $brcode)
-            ->where('is_fundtransfer', 1)
-            ->update([
-                'fundtrans_dvnum' => '',
-                'is_fundtransfer' => 0,
-                'fundtrans_brcode' => '',
-                'fundtrans_account_from' => '',
-                'fundtrans_account_to' => '',
-            ]);
-    }
+    // private function checkContraDV(string $dvnum, string $brcode)
+    // {
+    //     DVHead::where('dvnumber', $dvnum)
+    //         ->where('brcode', $brcode)
+    //         ->where('is_fundtransfer', 1)
+    //         ->update([
+    //             'fundtrans_dvnum' => '',
+    //             'is_fundtransfer' => 0,
+    //             'fundtrans_brcode' => '',
+    //             'fundtrans_account_from' => '',
+    //             'fundtrans_account_to' => '',
+    //         ]);
+    // }
 
     public function saveDVDetails(Request $request)
     {
