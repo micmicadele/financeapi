@@ -1048,7 +1048,7 @@ class DVUtilities extends Controller
         if ($details->brcode == '003') {
             $certQuery->whereIn('brcode', ['003', '400', '001']);
         } else if ($details->brcode == '700') {
-            $certQuery->whereIn('brcode', ['705']);
+            $certQuery->whereIn('brcode', ['705', '700']);
         } else {
             $certQuery->where('brcode', $details->brcode);
         }
@@ -1063,7 +1063,7 @@ class DVUtilities extends Controller
         if ($details->brcode == '003') {
             $poRefQuery->whereIn('brcode', ['003', '400', '001']);
         } else if ($details->brcode == '700') {
-            $poRefQuery->whereIn('brcode', ['705']);
+            $poRefQuery->whereIn('brcode', ['705', '700']);
         } else {
             $poRefQuery->where('brcode', $details->brcode);
         }
@@ -1087,7 +1087,7 @@ class DVUtilities extends Controller
         if ($details->brcode == '003') {
             $poQuery->whereIn('brcode', ['003', '400', '001']);
         } else if ($details->brcode == '700') {
-            $poQuery->whereIn('brcode', ['705']);
+            $poQuery->whereIn('brcode', ['705', '700']);
         } else {
             $poQuery->where('brcode', $details->brcode);
         }
@@ -1112,7 +1112,7 @@ class DVUtilities extends Controller
         if ($details->brcode == '011') {
             $joRefQuery->whereIn('brcode', ['001']);
         } else if ($details->brcode == '700') {
-            $joRefQuery->whereIn('brcode', ['705']);
+            $joRefQuery->whereIn('brcode', ['705', '700']);
         } else {
             $joRefQuery->where('brcode', $details->brcode);
         }
@@ -1136,7 +1136,7 @@ class DVUtilities extends Controller
         if ($details->brcode == '011') {
             $certMain->whereIn('brcode', ['011', '400', '001']);
         } else if ($details->brcode == '700') {
-            $certMain->whereIn('brcode', ['705']);
+            $certMain->whereIn('brcode', ['705', '700']);
         } else {
             $certMain->where('brcode', $details->brcode);
         }
@@ -1191,7 +1191,7 @@ class DVUtilities extends Controller
                 if ($details->brcode == '001') {
                     $cashAccQuery->whereIn('brcode', ['011', '400', '001']);
                 } else if ($details->brcode == '700') {
-                    $cashAccQuery->whereIn('brcode', ['705']);
+                    $cashAccQuery->whereIn('brcode', ['705', '700']);
                 } else {
                     $cashAccQuery->where('brcode', $details->brcode);
                 }
