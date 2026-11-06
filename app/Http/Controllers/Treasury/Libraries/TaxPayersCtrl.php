@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Treasury\Libraries;
 
 use App\Http\Controllers\Controller;
 use App\Models\Libraries\Finance\TaxPayers;
+use App\Models\Treasury\RegAtcs;
 use Exception;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ class TaxPayersCtrl extends Controller
     //
     public function showAllTaxPayers()
     {
-        $data = TaxPayers::select('RegName', 'vat', 'uid', 'TIN', 'status')
+        $data = TaxPayers::select('RegName', 'vat', 'uid', 'TIN', 'status', 'Individual')
             ->whereRaw("(LEN(RTRIM(LTRIM(TIN))) <= ?)", [14])
             ->orderBy('RegName', 'ASC')
             ->get();
@@ -56,59 +57,117 @@ class TaxPayersCtrl extends Controller
             $request->all(),
             [
                 'PayeeName' => 'required',
-                'RegName' => 'required',
-                'TIN' => 'required',
-                'LastName' => 'required',
-                'FirstName' => 'required',
+                'TIN1' => 'required',
+                'TIN2' => 'required',
                 'Address1' => 'required',
                 'Address2' => 'required',
                 'zipcode' => 'required',
-                'Individual' => 'required',
-                'purctype' => 'required',
-                'vat' => 'required',
             ],
             [
                 'PayeeName.required' => 'Please indicate Payee Name.',
-                'RegName.required' => 'Please indicate Registered Name.',
-                'TIN.required' => 'Please indicate TIN.',
-                'LastName.required' => 'Please indicate Last Name.',
-                'FirstName.required' => 'Please indicate First Name.',
+                'TIN1.required' => 'Please indicate TIN.',
+                'TIN2.required' => 'Please complete TIN.',
                 'Address1.required' => 'Please indicate complete address.',
                 'Address2.required' => 'Please indicate complete address.',
                 'zipcode.required' => 'Please indicate Zip Code.',
-                'purctype.required' => 'Please indicate purchase type.',
-                'vat.required' => 'Please indicate if taxpayer is vatable or not.',
             ]
         );
 
         if ($validate->fails()) {
-            return response()->json(['errors' => $validate->errors()->first()], 422);
+            return response()->json(['message' => $validate->errors()->first()], 422);
         }
 
-        DB::connection('finance')->beginTransaction();
+        if ($request->Individual == 1) {
+            if (!$request->FirstName || !$request->LastName) {
+                return response()->json(['message' => 'Please indicate name of taxpayer'], 422);
+            }
+        } else if ($request->Individual == 0) {
+            if (!$request->RegName) {
+                return response()->json(['message' => 'Please indicate registered name of taxpayer'], 422);
+            }
+        }
+
+        //check atc
+        $atc_check = $this->checkATC($request->atc_code);
+
+        if ($atc_check) {
+            return response()->json(['message' => 'The ff. atc codes are not in the library - ' . $atc_check], 422);
+        }
+
+        //check if duplicate
+        $check_if_duplicate = $this->checkIfDuplicate($request);
+
+        if ($check_if_duplicate) {
+            return response()->json(['message' => 'This TIN was already profiled, please double check and try again.'], 422);
+        }
+
+        DB::connection('tfinance')->beginTransaction();
 
         try {
 
-            $request['RegName'] .= '[' . $request->TIN . ']';
-            $request['PayeeName'] .= '[' . $request->TIN . ']';
+            $TIN = $request->TIN1 . $request->TIN2;
+
+            $request['RegName'] .= ' [' . $TIN . ']';
+            $request['PayeeName'] .= ' [' . $TIN . ']';
+            $request['TIN'] = $TIN;
 
             TaxPayers::updateOrCreate(
                 [
-                    'uid' => $request->input('uid'),
+                    'uid' => $request?->input('uid'),
                 ],
                 $request->all() +
                     [
-                        'atc_code' => implode(',', $request->atc_codes),
                         'encodedby' => implode(' | ', [$request->UserID, date('m/d/Y')]),
                     ],
             );
 
-            DB::connection('finance')->commit();
+            DB::connection('tfinance')->commit();
             return response()->json(['message' => 'Tax Payer details saved successfully.']);
         } catch (QueryException $e) {
-            DB::connection('finance')->rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 500);
         }
+    }
+
+    private function checkIfDuplicate(Request $request)
+    {
+        $status = false;
+
+        $exists = TaxPayers::where('uid', '!=', $request?->uid)
+            ->where('TIN1', '=', $request?->TIN1)
+            ->where('TIN2', '=', $request?->TIN2)
+            ->first();
+
+        if ($exists) {
+            $status = true;
+        }
+
+        return $status;
+    }
+
+    private function checkATC(string | null $codes)
+    {
+        if (!$codes) {
+            return '';
+        }
+
+        $atc_codes = explode(',', $codes);
+
+        $missing = [];
+
+        foreach ($atc_codes as $atc) {
+            $check_if_existing = RegAtcs::where('atc_code', $atc)->first();
+
+            if (empty($check_if_existing)) {
+                $missing[] = $atc;
+            }
+        }
+
+        if (count($missing) > 0) {
+            return implode(',', array_values($missing));
+        }
+
+        return '';
     }
 
     public function tagTaxPayerStatus(Request $request)

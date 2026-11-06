@@ -21,7 +21,7 @@ class RfvUnpostingRequestController extends Controller
     private function assignedBranches(string $employee)
     {
         return DB::connection('tfinance')->table('trea_approver_branches')->where('module', 'rfv')
-            ->where('employee_id', trim($employee))->pluck('brcode')->map(fn ($code) => trim($code));
+            ->where('employee_id', trim($employee))->pluck('brcode')->map(fn($code) => trim($code));
     }
 
     private function eligible($rfv): void
@@ -43,11 +43,13 @@ class RfvUnpostingRequestController extends Controller
         $branches = $this->assignedBranches($employee);
         $requests = $this->requests()->whereIn('brcode', $branches)->where('status', 'pending')->orderBy('created_at')->get();
         $branchNames = $requests->isEmpty() ? collect() : LBBranch::whereIn('BrCode', $requests->pluck('brcode')->unique())
-            ->get(['BrCode', 'BrLoc'])->mapWithKeys(fn ($branch) => [trim($branch->BrCode) => trim($branch->BrLoc)]);
+            ->get(['BrCode', 'BrLoc'])->mapWithKeys(fn($branch) => [trim($branch->BrCode) => trim($branch->BrLoc)]);
         $requesterNames = $requests->isEmpty() ? collect() : Employee::whereIn('EmpID', $requests->pluck('requested_by')->unique())
-            ->get(['EmpID', 'Fname', 'Mname', 'Lname'])->mapWithKeys(fn ($person) => [
+            ->get(['EmpID', 'Fname', 'Mname', 'Lname'])->mapWithKeys(fn($person) => [
                 trim((string) $person->EmpID) => implode(' ', array_filter([
-                    trim($person->Fname ?? ''), trim($person->Mname ?? ''), trim($person->Lname ?? ''),
+                    trim($person->Fname ?? ''),
+                    trim($person->Mname ?? ''),
+                    trim($person->Lname ?? ''),
                 ])),
             ]);
         $requests->each(function ($item) use ($branchNames, $requesterNames) {
@@ -63,8 +65,10 @@ class RfvUnpostingRequestController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'brcode' => 'required|string|max:10', 'rfvnum' => 'required|string|max:30',
-            'requested_by' => 'required|string|max:30', 'reason' => 'required|string|max:2000',
+            'brcode' => 'required|string|max:10',
+            'rfvnum' => 'required|string|max:30',
+            'requested_by' => 'required|string|max:30',
+            'reason' => 'required|string|max:2000',
         ]);
         $data['brcode'] = trim($data['brcode']);
         $data['rfvnum'] = trim($data['rfvnum']);
@@ -87,7 +91,8 @@ class RfvUnpostingRequestController extends Controller
     public function decide(Request $request, string $id)
     {
         $data = $request->validate([
-            'processed_by' => 'required|string|max:30', 'decision' => 'required|in:approved,disapproved',
+            'processed_by' => 'required|string|max:30',
+            'decision' => 'required|in:approved,disapproved',
             'reason' => 'required_if:decision,disapproved|nullable|string|max:2000',
         ]);
         $employee = (string) ($request->user()?->EmpId ?? $data['processed_by']);
@@ -105,8 +110,11 @@ class RfvUnpostingRequestController extends Controller
             }
             $processedAt = Carbon::now('Asia/Manila');
             $this->requests()->where('id', $id)->update([
-                'status' => $data['decision'], 'processed_by' => $employee,
-                'decision_reason' => $data['reason'] ?? null, 'processed_at' => $processedAt, 'updated_at' => $processedAt,
+                'status' => $data['decision'],
+                'processed_by' => $employee,
+                'decision_reason' => $data['reason'] ?? null,
+                'processed_at' => $processedAt,
+                'updated_at' => $processedAt,
             ]);
             return response()->json(['message' => 'RFV unposting request ' . $data['decision'] . '.']);
         });

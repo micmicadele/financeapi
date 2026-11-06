@@ -210,6 +210,8 @@ class RFVController extends Controller
 
             RFVHead::create($rfvHead);
 
+            $rfvAmt = $request->rfvamount;
+
             foreach ($Accounts as $acc) {
                 $rfvBody = [
                     'rfvnum' => $rfvnum,
@@ -226,7 +228,19 @@ class RFVController extends Controller
                     'atc_code' => $acc['atc_code'] ?? null,
                 ];
 
+                if (trim($acc['acctname']) === 'REVOLVING FUND') {
+                    $rfvAmt += (float) $acc['credit'];
+                }
+
                 RFVBody::create($rfvBody);
+            }
+
+            if ($request->rfvamount <= 0) {
+                RFVHead::where('brcode', $brcode)
+                    ->where('rfvnum', $rfvnum)
+                    ->update([
+                        'rfvamount' => $rfvAmt
+                    ]);
             }
 
             //add to ledger of buildtrack
@@ -505,8 +519,8 @@ class RFVController extends Controller
             return response()->json(['message' => 'No data to be posted!'], 400);
         }
 
+        DB::connection('tfinance')->beginTransaction();
         try {
-            DB::connection('tfinance')->beginTransaction();
 
             $maxrrf = RFVHead::where('brcode', $brcode)
                 ->lockForUpdate()
@@ -711,6 +725,8 @@ class RFVController extends Controller
                 ->where('brcode', $request->brcode)
                 ->delete();
 
+            $rfvAmt = 0;
+
             foreach ($request->Accounts as $account) {
                 RFVBody::create([
                     'rfvnum' => $request->rfvnum,
@@ -726,7 +742,23 @@ class RFVController extends Controller
                     'tin' => $request->tin ?? null,
                     'details' => $account['particulars'] ?? (isset($account['details']) ? $account['details'] : ''),
                 ]);
+
+
+                if ($acc['acctname'] === 'REVOLVING FUND') {
+                    $rfvAmt += $account['credit'];
+                }
             }
+
+
+
+            if ($request->rfvamount <= 0) {
+                RFVHead::where('brcode', $request->brcode)
+                    ->where('rfvnum', $request->rfvnum)
+                    ->update([
+                        'rfvamount' => $rfvAmt
+                    ]);
+            }
+
 
             //add to ledger of buildtrack
             if ($request->project_code) {

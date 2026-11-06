@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Finance\Kia\FinanceStatement;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Libraries\Finance\CentralCOA;
-use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINBudget;
 use App\Models\Libraries\Finance\TFINGLTrans;
+use App\Services\Finance\Kia\Period;
+use App\Services\Finance\Kia\PeriodGridConfig;
+use App\Services\Finance\Kia\PeriodGridService;
+use App\Services\Finance\Kia\PeriodLockedException;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 class BudgetCtrl extends Controller
 {
+    public function __construct(private readonly PeriodGridService $grid) {}
     public function getChart(Request $request)
     {
         $request->validate([
@@ -90,14 +93,14 @@ class BudgetCtrl extends Controller
             }
 
             return response()->json([
+                'success' => true,
                 'message' => 'Budget data updated successfully',
                 'data' => $budgetData,
-            ], 200);
-        } catch (QueryException $e) {
-            return response()->json([
-                'success' => false,
-                'error' => $e->getMessage(),
             ]);
+        } catch (PeriodLockedException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 409);
+        } catch (QueryException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()]);
         }
     }
 
@@ -129,62 +132,26 @@ class BudgetCtrl extends Controller
 
     public function printBudget($brcode, $fromDate)
     {
-        set_time_limit(0);
-        $libraries = new LibrariesCtrl();
-        $cutoffdate = date('Y-m-d', strtotime($fromDate));
-        $cutoffdate2 = Carbon::parse($fromDate)->startOfMonth()->toDateString();
-        $disarray = [];
+        $period = Period::fromInput($fromDate);
+        $config = PeriodGridConfig::budget();
 
-        $entries = TFINBudget::select('tfin_budget.acctcode', 'tfin_budget.particulars', 'tfin_budget.amount', 'lbCoA.acctname')
-            ->join('lbCoA', 'tfin_budget.acctcode', '=', 'lbCoA.acctcode')
-            ->where('tfin_budget.brcode', $brcode)
-            ->where('tfin_budget.cutoffdate', $cutoffdate2)
-            ->orderBy('tfin_budget.uid')
-            ->get();
+        $header = [
+            'cut_off_date'      => 'Cut-off Date: ' . $period->start(),
+            'branch_details'    => $this->grid->branchDetails($brcode),
+            'title'             => $config->title,
+            'draft'             => false
+        ];
 
-        foreach ($entries as $entry) {
-            $acctcode = trim($entry['acctcode']);
-            $subcode = floatval(substr($acctcode, 0, 4));
-            $acctname = trim($entry['acctname']);
-            $particulars = trim($entry['particulars']);
+        return $this->streamPdf(
+            $config->view,
+            ['header' => $header, 'body' => $this->grid->bucketedRows($config, $brcode, $period)],
+            $config->filePrefix . '_' . $period->start() . '.pdf'
+        );
+    }
 
-            if ($particulars != '') {
-                $acctname = $acctname . ' - ' . $particulars;
-            }
-            $amount = floatval($entry['amount']);
-
-            if ($subcode >= 100 && $subcode < 200) {
-                $disarray[1][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'amount' => $amount];
-            } else if ($subcode >= 200 && $subcode < 300) {
-                $disarray[2][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'amount' => $amount];
-            } else if ($subcode >= 300 && $subcode < 400) {
-                $disarray[3][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'amount' => $amount];
-            } else if ($subcode >= 400 && $subcode < 500) {
-                $disarray[4][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'amount' => $amount];
-            } else if ($subcode >= 500 && $subcode < 600) {
-                $disarray[5][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'amount' => $amount];
-            } else if ($subcode >= 600 && $subcode < 700) {
-                $disarray[6][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'amount' => $amount];
-            } else if ($subcode >= 700 && $subcode < 800) {
-                $disarray[7][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'amount' => $amount];
-            } else if ($subcode >= 800 && $subcode < 900) {
-                $disarray[8][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'amount' => $amount];
-            } else if ($subcode >= 900 && $subcode < 1000) {
-                $disarray[9][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'amount' => $amount];
-            } else if ($subcode >= 1000) {
-                $disarray[10][] = ['acctcode' => $acctcode, 'acctname' => $acctname, 'amount' => $amount];
-            }
-        }
-
-        $header['cut_off_date'] = 'Cut-off Date: ' . $cutoffdate;
-        $header['branch_details'] = $libraries->getBranchDetails($brcode);
-        $header['title'] = 'BUDGET ENTRY FORM';
-
-        $pdf = Pdf::loadView(
-            'Finance.Kia.PrintingForms.FinancialStatement.Budget.general-ledger-budget',
-            ['header' => $header, 'body' => $disarray]
-        )->setPaper('A4', 'portrait');
-
-        return $pdf->stream('budget_' . $cutoffdate . ".pdf");
+    // Streams an A4 portrait PDF from a Blade view.
+    private function streamPdf(string $view, array $payload, string $filename)
+    {
+        return Pdf::loadView($view, $payload)->setPaper('A4', 'portrait')->stream($filename);
     }
 }

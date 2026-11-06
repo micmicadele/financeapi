@@ -116,7 +116,7 @@
 
     <div class="totals-row" style="flex: 1 0 calc(6.66% - 10px); box-sizing: border-box; margin-bottom: 10px;">
 
-        <form action="{{ url('/api/fs/downloadGLTrans') }}" method="POST" target="sample">
+        <form action="{{ url('/api/fs/kia/downloadGLTrans') }}" method="POST" target="sample">
             @csrf
             <input type="hidden" name="data" value="{{ json_encode(array_values($filtered_body)) }}">
             <button type="submit"
@@ -186,7 +186,7 @@
             <td class="text-center">{{ $row['refdate'] }}</td>
             <td style="text-align:left">
                 @if ($row['refno'] !== 'FORWARDED BALANCE')
-                    <form action="{{ url('/api/fs/openGLTransRef') }}" method="POST"
+                    <form action="{{ url('/api/fs/kia/openGLTransRef') }}" method="POST"
                         target="General Ledger Transaction">
                         @csrf
                         <input type="hidden" name="brcode" value="{{ $row['brcode'] }}">
@@ -218,7 +218,7 @@
     </tr>
     </tbody>
     </table>
-    @include('Finance.components.page-footer', ['footer_remarks' => ''])
+    {{-- @include('Finance.components.page-footer', ['footer_remarks' => '']) --}}
 </body>
 
 </html>
