@@ -1892,6 +1892,23 @@ class JVController extends Controller
                 $edited,
             ) {
 
+                JvDvHead::where('brcode', $brcode)->where('jvnumber', $jvnumber)->lockForUpdate()->first();
+                $current = $this->validateJvEditable($brcode, $jvnumber);
+                if (!$current['success']) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['jvnumber' => $current['message']]);
+                }
+                if ($request->has('entryAccounts')) {
+                    $sync = $this->jvHelper;
+                    $hasAr = JVDvAr::where('brcode', $brcode)->where('jvnumber', $jvnumber)
+                        ->where(fn ($q) => $q->whereNull('cancelled')->orWhere('cancelled', '<>', 1))->exists();
+                    if ($hasAr) {
+                        $details = $request->has('entryAccountDetails') ? $request->input('entryAccountDetails')
+                            : $this->getJvBodyDetails($brcode, $jvnumber)->toArray();
+                        $sync->checkDetails($request->entryAccounts, $details);
+                        $sync->syncAr($brcode, $jvnumber, $request->entryAccounts);
+                    }
+                }
+
                 JvDvHead::where('brcode', $brcode)
                     ->where('jvnumber', $jvnumber)
                     ->update([
@@ -1971,6 +1988,8 @@ class JVController extends Controller
             });
 
             return $this->fetchJvData($brcode, $jvnumber);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first(), 'errors' => $e->errors()], 422);
         } catch (\Exception $e) {
 
             return response()->json([
@@ -2386,6 +2405,19 @@ class JVController extends Controller
 
         try {
 
+            JvDvHead::where('brcode', $brcode)->where('jvnumber', $request->jvnumber)->lockForUpdate()->first();
+            $head = JvDvHead::where('brcode', $brcode)->where('jvnumber', $request->jvnumber)->first();
+            $this->validateEntryAccounts($request->entryArDetails);
+            if ($head) {
+                $editable = $this->validateJvEditable($brcode, $request->jvnumber);
+                if (!$editable['success']) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['jvnumber' => $editable['message']]);
+                }
+                $main = JvDvBody::where('brcode', $brcode)->where('jvnumber', $request->jvnumber)
+                    ->where(fn ($q) => $q->whereNull('cancelled')->orWhere('cancelled', '<>', 1))->get()->toArray();
+                $this->jvHelper->matchAr($main, $request->entryArDetails);
+            }
+
             JVDvAr::where('brcode', $brcode)
                 ->where('jvnumber', $request->jvnumber)
                 ->delete();
@@ -2403,7 +2435,7 @@ class JVController extends Controller
                     'credit'         => $this->normalizeAmount($detail['credit'] ?? 0),
 
                     'contractnumber' => $detail['contractnumber'] ?? '',
-                    'contractyear'   => $detail['contractyear'],
+                    'contractyear'   => $detail['contractyear'] ?? null,
 
                     'plantype'       => $detail['plantype'] ?? null,
                     'areaid'         => $detail['areaid'] ?? null,
@@ -2419,6 +2451,9 @@ class JVController extends Controller
                 'success' => true,
                 'message' => 'JV AR Details saved successfully.'
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first(), 'errors' => $e->errors()], 422);
         } catch (\Exception $e) {
 
             DB::connection('tfinance')->rollBack();
