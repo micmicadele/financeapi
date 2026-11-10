@@ -227,7 +227,7 @@ Route::group(
     function () {
 
         Route::group(
-            ['prefix' => 'jv'],
+            ['prefix' => 'jv', 'middleware' => [\App\Http\Middleware\AuditJvActions::class]],
             function () {
 
                 Route::get('/cancellation-checks', [JVController::class, 'cancellationChecks']);
