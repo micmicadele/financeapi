@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Http\Controllers\Finance\Gardens\DebitCreditMemo;
+namespace App\Http\Controllers\Treasury\Transactions\DebitCreditMemo;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoHelperCtrl;
+use App\Http\Controllers\Treasury\Transactions\DebitCreditMemo\MemoHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;

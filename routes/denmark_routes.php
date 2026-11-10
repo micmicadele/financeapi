@@ -22,6 +22,34 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => '/accounts-payable'],
     function () {
+
+        //aoe
+        Route::group(
+            ['prefix' => '/advances-to-oe'],
+            function () {
+                Route::get('/advances-ledger-names', [ForwardedBalanceCtrl::class, 'getAdvancesLedgerNameList']);
+                Route::post('/add-transactions', [ForwardedBalanceCtrl::class, 'addAdvances']);
+                Route::post('/add-ledger-names', [ForwardedBalanceCtrl::class, 'addNameToList']);
+                Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'getOutstandingBalance']);
+                Route::patch('/post-balance/{uid}', [ForwardedBalanceCtrl::class, 'postBalance']);
+                Route::patch('/delete-balance/{uid}', [ForwardedBalanceCtrl::class, 'deleteBalance']);
+                Route::patch('/update-advances-details/{uid}', [ForwardedBalanceCtrl::class, 'updateAdvances']);
+                Route::delete('/delete-transaction/{uid}', [ForwardedBalanceCtrl::class, 'deleteTransaction']);
+
+                //printing for AOE
+                Route::group(
+                    ['prefix' => '/printing-forms'],
+                    function () {
+                        Route::post('/working-paper', [WorkingPaperCtrl::class, 'printWorkingPaper']);
+                        Route::post('/outstanding-balance', [OutstandingBalanceCtrl::class, 'printOutstandingBalance']);
+                        Route::post('/outstanding-balance-detailed', [OutstandingBalanceCtrl::class, 'printOutstandingDetailed']);
+                        Route::post('/forwarded-balance-per-employee', [ForwardedBalanceCtrl::class, 'printPerEmployeeForwarded']);
+                    }
+                );
+            }
+        );
+
+
         // dv
         Route::group(
             ['prefix' => '/disbursement-voucher'],
@@ -121,32 +149,6 @@ Route::group(
 Route::group(
     ['prefix' => '/accounts-receivable'],
     function () {
-
-        //aoe
-        Route::group(
-            ['prefix' => '/advances-to-oe'],
-            function () {
-                Route::get('/advances-ledger-names', [ForwardedBalanceCtrl::class, 'getAdvancesLedgerNameList']);
-                Route::post('/add-transactions', [ForwardedBalanceCtrl::class, 'addAdvances']);
-                Route::post('/add-ledger-names', [ForwardedBalanceCtrl::class, 'addNameToList']);
-                Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'getOutstandingBalance']);
-                Route::patch('/post-balance/{uid}', [ForwardedBalanceCtrl::class, 'postBalance']);
-                Route::patch('/delete-balance/{uid}', [ForwardedBalanceCtrl::class, 'deleteBalance']);
-                Route::patch('/update-advances-details/{uid}', [ForwardedBalanceCtrl::class, 'updateAdvances']);
-                Route::delete('/delete-transaction/{uid}', [ForwardedBalanceCtrl::class, 'deleteTransaction']);
-
-                //printing for AOE
-                Route::group(
-                    ['prefix' => 'printing-forms'],
-                    function () {
-                        Route::get('/working-paper/{brcode}/{acctcode}/{year}/{month}', [WorkingPaperCtrl::class, 'printWorkingPaper']);
-                        Route::get('/outstanding-balance/{brcode}/{acctcode}/{year}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingBalance']);
-                        Route::get('/outstanding-balance-detailed/{empid}/{tin}/{brcode}/{acctcode}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingDetailed']);
-                        Route::post('/forwarded-balance-per-employee', [ForwardedBalanceCtrl::class, 'printPerEmployeeForwarded']);
-                    }
-                );
-            }
-        );
 
         //sales journal
         Route::group(

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Treasury;
+namespace App\Http\Controllers\Treasury\Transactions;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bank;
@@ -22,7 +22,6 @@ use Illuminate\Support\Str;
 class DepositsController extends Controller
 {
     //
-
     public function __construct(
         protected NotificationService $notificationService
     ) {}

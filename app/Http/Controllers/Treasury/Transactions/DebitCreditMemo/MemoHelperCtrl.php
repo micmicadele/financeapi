@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Finance\Gardens\DebitCreditMemo;
+namespace App\Http\Controllers\Treasury\Transactions\DebitCreditMemo;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\DMCMHead;

@@ -7,16 +7,111 @@ use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\AdvancesLedgerBody;
 use App\Models\Finance\AdvancesLedgerHead;
-use App\Models\Libraries\Finance\LBCoa;
-use App\Models\Libraries\PIS\LBBranch;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class WorkingPaperCtrl extends Controller
 {
-    public function getEmployeeData(object $data)
+    public function printWorkingPaper(Request $request)
+    {
+        $libraries = new LibrariesCtrl();
+
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'brcode' => 'required',
+                'account' => 'required',
+                'cutoff' => 'required',
+            ],
+            [
+                'brcode.required' => 'Please indicate branch code!',
+                'account.required' => 'Please indicate account!',
+                'cutoff.required' => 'Please indicate cutoff date.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 422);
+        }
+
+        $branch_details = $libraries->getBranchDetails(trim($request->brcode));
+        $account_details = $libraries->getAccountDetails(trim($request->account))->getData();
+
+        $header = (object) [
+            'branch_code' => trim($request->brcode),
+            'branch_location' => trim($branch_details->BusName),
+            'branch_address' => trim($branch_details->BrAddress),
+            'acctcode' => trim($request->account),
+            'account_name' => trim($account_details->acctname ? $account_details->acctname : ''),
+            'cutoff' => $request->cutoff,
+        ];
+
+        $Employees = $this->getEmployeeData($header);
+
+        if (count($Employees) == 0) {
+            return response()->json(['message' => 'No data found.'], 400);
+        }
+
+        //set variable that will hold all details
+        $advances = array();
+
+        //get advances of employees
+        foreach ($Employees as $value) {
+
+            if ($value['empid'] == '' || !isset($value['empid'])) {
+                continue;
+            }
+
+            $advances_details = $this->getAdvancesDetails($header, $value['empid']);
+
+            if (count($advances_details) == 0) {
+                continue;
+            }
+
+            $ee_advances_details = array();
+
+            $uid_placeholder = '';
+            //get balances and other values
+            foreach ($advances_details as $details) {
+
+                $details['cutoff'] = $header->cutoff;
+
+                $data = (array) [
+                    'uid' => $details['uid'],
+                    'refdates' => $details['refdate'],
+                    'refno' => trim($details['refno']),
+                    'particulars' => trim($details['particulars']),
+                ];
+
+                //if not already in array then push
+                if ($uid_placeholder !==  $details['uid']) {
+                    $additional_details = $this->getBalanceAndAmounts($details);
+                    //merge and push
+                    array_push($ee_advances_details, array_merge($data, $additional_details));
+                }
+
+                //to prevent duplicates
+                $uid_placeholder = $details['uid'];
+            }
+            //return complete data
+            array_push($advances, ['ee_details' => $value, 'merged_details' => $ee_advances_details]);
+        }
+
+        if (count($advances) == 0) {
+            return response()->json(['message' => 'No data found.'], 400);
+        }
+
+        $pdf = Pdf::loadView(
+            'Finance.Gardens.PrintingForms.AccountsReceivable.workingpaper',
+            ['header' => $header, 'body' => $advances]
+        )->setPaper('legal', 'landscape');
+
+        return $pdf->stream('workingpaper_' . $header->cutoff . '_' . $header->branch_code . '_' . $header->acctcode . ".pdf");
+    }
+
+    private function getEmployeeData(object $data)
     {
         $Ledger_data = AdvancesLedgerHead::select('tAdvLedgerHead.empid', 'tAdvLedgerHead.tin', 'tAdvLedgerNameList.disname')
             ->join('tAdvLedgerNameList', function ($join) {
@@ -33,32 +128,37 @@ class WorkingPaperCtrl extends Controller
         return $Ledger_data;
     }
 
-    public function getAdvancesDetails(object $data, string $EmpID)
+    private function getAdvancesDetails(object $data, string $EmpID)
     {
-        $data = AdvancesLedgerHead::select('tAdvLedgerHead.uid', 'tAdvLedgerHead.refdate', DB::raw("CAST(tAdvLedgerBody.refdates as date) as refdates"), 'tAdvLedgerHead.refno', 'tAdvLedgerHead.particulars')
-            ->leftJoin('tAdvLedgerBody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
-            ->where('tAdvLedgerHead.brcode', '=', $data->branch_code)
-            ->where('tAdvLedgerHead.empid', '=', $EmpID)
+        $data = AdvancesLedgerHead::select(
+            'tAdvLedgerHead.uid',
+            'tAdvLedgerHead.refdate',
+            'tAdvLedgerHead.refno',
+            'tAdvLedgerHead.particulars'
+        )
+            ->distinct()
+            ->join('tAdvLedgerBody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
+            ->where('tAdvLedgerHead.brcode', $data->branch_code)
+            ->where('tAdvLedgerHead.empid', $EmpID)
             ->whereDate('tAdvLedgerHead.refdate', '<=', $data->cutoff)
             ->whereDate('tAdvLedgerBody.cutoffdate', '=', $data->cutoff)
-            ->where('tAdvLedgerHead.acctcode', '=', $data->acctcode)
+            ->where('tAdvLedgerHead.acctcode', $data->acctcode)
             ->where('tAdvLedgerHead.posted', '<', 2)
-            ->distinct('tAdvLedgerHead.uid')
             ->orderBy('tAdvLedgerHead.refdate')
             ->get();
 
         return $data;
     }
 
-    public function sumAdvances(object $data, string $type)
+    private function sumAdvances(object $data, string $type)
     {
         $sum_val =  AdvancesLedgerHead::select(
             DB::raw('SUM(tAdvLedgerBody.debit) as debit'),
             DB::raw('SUM(tAdvLedgerBody.credit) as credit'),
         )
-            ->leftJoin('tAdvLedgerBody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
+            ->join('tAdvLedgerBody', 'tAdvLedgerHead.uid', '=', 'tAdvLedgerBody.myuid')
             ->where('tAdvLedgerBody.myuid', '=', $data->uid)
-            ->where('tAdvLedgerBody.refnos', 'LIKE', $type . "#%")
+            ->where('tAdvLedgerBody.refnos', 'LIKE',  $type . "#%")
             ->whereDate('tAdvLedgerBody.cutoffdate', '=', date('Y-m-d', strtotime($data->cutoff)))
             ->where('tAdvLedgerHead.posted', '<', 2)
             ->first();
@@ -66,7 +166,7 @@ class WorkingPaperCtrl extends Controller
         return $sum_val;
     }
 
-    public function getBalanceAndAmounts(object $data)
+    private function getBalanceAndAmounts(object $data)
     {
         $values = (array) [
             'beginning_balance' => 0,
@@ -78,7 +178,7 @@ class WorkingPaperCtrl extends Controller
             'credit_jv' => 0,
         ];
 
-        $beggining_balance = AdvancesLedgerBody::select('begbal')
+        $beginning_balance = AdvancesLedgerBody::select('begbal')
             ->where('myuid', '=', $data->uid)
             ->where('begbal', '!=', 0)
             ->whereDate('cutoffdate', '=', $data->cutoff)
@@ -86,7 +186,7 @@ class WorkingPaperCtrl extends Controller
             ->first();
 
         //set beg bal
-        $values['beginning_balance'] = ($beggining_balance?->begbal) ? floatval($beggining_balance->begbal) : 0;
+        $values['beginning_balance'] = ($beginning_balance?->begbal) ? floatval($beginning_balance->begbal) : 0;
 
         //sum of advances
         $dv = $this->sumAdvances($data, 'DV');
@@ -102,79 +202,5 @@ class WorkingPaperCtrl extends Controller
         $values['credit_jv'] = $jv?->credit ? floatval($jv->debit) : 0;
 
         return $values;
-    }
-
-
-    public function printWorkingPaper($brcode,  $acctcode,  $year, $month)
-    {
-        $libraries = new LibrariesCtrl();
-        $date_helper = new DateHelperCtrl();
-
-        $advances = array();
-
-        $branch_details = $libraries->getBranchDetails(trim($brcode));
-        $account_details = $libraries->getAccountDetails(trim($acctcode))->getData();
-
-        $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $month, 'yr' => $year]);
-
-        $header = (object) [
-            'branch_code' => trim($brcode),
-            'branch_location' => trim($branch_details->BusName),
-            'branch_address' => trim($branch_details->BrAddress),
-            'acctcode' => trim($acctcode),
-            'account_name' => trim($account_details->acctname ? $account_details->acctname : ''),
-            'cutoff' => $date_periods->end_period,
-        ];
-
-        $Employees = $this->getEmployeeData($header);
-
-        if (count($Employees) == 0) {
-            return response()->json(['message' => 'No data found.'], 400);
-        }
-
-        //get advances of employees
-        foreach ($Employees as $value) {
-            if ($value['empid'] != '') {
-                $ee_advances_details = array();
-
-                $advances_details = $this->getAdvancesDetails($header, $value['empid']);
-
-                if (count($advances_details) > 0) {
-
-                    $uid_placeholder = '';
-                    //get balances and other values
-                    foreach ($advances_details as $value_2) {
-
-                        $value_2['cutoff'] = $header->cutoff;
-
-                        $data = (array) [
-                            'uid' => $value_2['uid'],
-                            'refdates' => $value_2['refdates'],
-                            'refno' => trim($value_2['refno']),
-                            'particulars' => trim($value_2['particulars']),
-                        ];
-
-                        //if not already in array then push
-                        if ($uid_placeholder !==  $value_2['uid']) {
-                            $additional_details = $this->getBalanceAndAmounts($value_2);
-                            //merge and push
-                            array_push($ee_advances_details, array_merge($data, $additional_details));
-                        }
-
-                        //to prevent duplicates
-                        $uid_placeholder = $value_2['uid'];
-                    }
-                    //return complete data
-                    array_push($advances, ['ee_details' => $value, 'merged_details' => $ee_advances_details]);
-                }
-            }
-        }
-
-        $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.workingpaper',
-            ['header' => $header, 'body' => $advances]
-        )->setPaper('legal', 'landscape');
-
-        return $pdf->stream('workingpaper_' . $date_periods->end_period . ".pdf");
     }
 }
