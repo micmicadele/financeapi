@@ -14,10 +14,17 @@ use Throwable;
 class AuditJvActions
 {
     private const ACTIONS = [
-        'saveJvData' => 'SAVE', 'updateJvData' => 'EDIT',
-        'saveJvDvBodyDetail' => 'SAVE DETAILS', 'saveJvDvAr' => 'SAVE GPC',
-        'postJV' => 'POST', 'unpostJV' => 'UNPOST', 'cancelJV' => 'CANCEL', 'deleteJV' => 'DELETE',
-        'store' => 'REQUEST APPROVAL', 'approve' => 'APPROVE', 'disapprove' => 'DISAPPROVE',
+        'saveJvData' => 'SAVE',
+        'updateJvData' => 'EDIT',
+        'saveJvDvBodyDetail' => 'SAVE DETAILS',
+        'saveJvDvAr' => 'SAVE GPC',
+        'postJV' => 'POST',
+        'unpostJV' => 'UNPOST',
+        'cancelJV' => 'CANCEL',
+        'deleteJV' => 'DELETE',
+        'store' => 'REQUEST APPROVAL',
+        'approve' => 'APPROVE',
+        'disapprove' => 'DISAPPROVE',
         'saveDefaultSignatories' => 'SAVE SIGNATORIES',
     ];
 
@@ -94,16 +101,16 @@ class AuditJvActions
         $head = $after['tJvDvHead'][0] ?? $before['tJvDvHead'][0] ?? null;
         $changes = $this->getChanges($before, $after);
         $lines = [];
-        $value = fn ($item) => $item === null ? '(none)' : ($item === '' ? '(blank)' : (string) $item);
+        $value = fn($item) => $item === null ? '(none)' : ($item === '' ? '(blank)' : (string) $item);
         foreach ($changes as $change) {
             $record = array_diff_key($change['record'], array_flip(['brcode', 'jvnumber', 'jvno']));
-            $label = $change['table'].($record ? ' | '.implode(' / ', $record) : '');
+            $label = $change['table'] . ($record ? ' | ' . implode(' / ', $record) : '');
             $fields = $change['fields'] ?? $this->changedFields($change['before'] ?? [], $change['after'] ?? []);
             foreach ($fields as $field => $values) {
                 if (in_array($field, ['brcode', 'jvnumber', 'jvno'], true)) {
                     continue;
                 }
-                $lines[] = $label.' | '.$field.': Before: '.$value($values['before']).' | After: '.$value($values['after']);
+                $lines[] = $label . ' | ' . $field . ': Before: ' . $value($values['before']) . ' | After: ' . $value($values['after']);
             }
         }
         HistoryAction::create([
@@ -129,7 +136,9 @@ class AuditJvActions
             }
             return null;
         };
-        $user = $request->user();
+
+        $user = $request;
+
         return [
             $first([$user?->EmpId ?? null, $user?->EmpID ?? null, $user?->empid ?? null]),
             // Use the browser-session employee only when no server-authenticated employee is available.
@@ -157,8 +166,12 @@ class AuditJvActions
                 }
                 if (count($left) === 1 && count($right) === 1) {
                     $row = reset($left);
-                    $changes[] = ['table' => $table, 'action' => 'changed', 'record' => $this->rowKey($row),
-                        'fields' => $this->changedFields($row, reset($right))];
+                    $changes[] = [
+                        'table' => $table,
+                        'action' => 'changed',
+                        'record' => $this->rowKey($row),
+                        'fields' => $this->changedFields($row, reset($right))
+                    ];
                 } else {
                     // Do not invent a pairing when several detail rows have the same identity.
                     foreach ($left as $row) {
@@ -177,7 +190,7 @@ class AuditJvActions
     {
         $groups = [];
         foreach ($rows as $row) {
-            $row = array_filter((array) $row, fn ($key) => !in_array(strtolower($key), ['uid', 'uniqueid', 'id', 'encoded', 'edited', 'created_at', 'updated_at'], true), ARRAY_FILTER_USE_KEY);
+            $row = array_filter((array) $row, fn($key) => !in_array(strtolower($key), ['uid', 'uniqueid', 'id', 'encoded', 'edited', 'created_at', 'updated_at'], true), ARRAY_FILTER_USE_KEY);
             $groups[json_encode($this->rowKey($row), JSON_INVALID_UTF8_SUBSTITUTE)][] = $row;
         }
         return $groups;
