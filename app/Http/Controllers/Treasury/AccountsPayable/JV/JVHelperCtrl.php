@@ -549,13 +549,17 @@ class JVHelperCtrl extends Controller
         }
     }
 
-    public function matchAr(array $main, array $ar, bool $allowSummaryUpdate = false): array
+    public function matchAr(array $main, array $ar, bool $allowSummaryUpdate = false, bool $allowMissingAccounts = true): array
     {
         $mainGroups = collect($main)->groupBy(fn ($row) => trim($row['acctcode']));
         $result = [];
         foreach (collect($ar)->groupBy(fn ($row) => trim($row['acctcode'])) as $code => $rows) {
             $accounts = $mainGroups->get($code, collect());
             if ($accounts->isEmpty()) {
+                if ($allowMissingAccounts) {
+                    array_push($result, ...$rows->all());
+                    continue;
+                }
                 $this->arError("AR account {$code} was removed or replaced. Reconcile JV GPC Details before updating.");
             }
             $debit = $accounts->sum(fn ($row) => $this->toCents($row['debit'] ?? 0));
@@ -589,7 +593,7 @@ class JVHelperCtrl extends Controller
     {
         // Detail rows may split an account by taxpayer; compare account totals without changing those rows.
         try {
-            $this->matchAr($main, $details, false);
+            $this->matchAr($main, $details, false, false);
         } catch (ValidationException $exception) {
             throw ValidationException::withMessages([
                 'entryAccountDetails' => 'JV Details must match the corresponding main debit/credit amounts before updating.',
