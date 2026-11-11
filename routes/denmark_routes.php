@@ -6,6 +6,7 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\Outstan
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
+use App\Http\Controllers\Finance\Gardens\Reports\ExtractionOfAppliedCommCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\AccountDetail\AccountDetailListingCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVConsolidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
@@ -253,6 +254,15 @@ Route::group(
             ['prefix' => '/find-payee'],
             function () {
                 Route::post('/extract-data', [FindPayeeCtrl::class, 'extractData']);
+            }
+        );
+
+        //applied comm
+        Route::group(
+            ['prefix' => '/applied-commission'],
+            function () {
+                Route::post('/extract', [ExtractionOfAppliedCommCtrl::class, 'extractAppliedComm']);
+                Route::post('/save', [ExtractionOfAppliedCommCtrl::class, 'saveAppliedCommission']);
             }
         );
     }

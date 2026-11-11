@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Helpers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Libraries\PIS\LBBranch;
-use Exception;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Exception;
+use Throwable;
+use PDO;
 
 class DBConfigCtrl extends Controller
 {
@@ -21,7 +21,7 @@ class DBConfigCtrl extends Controller
             // Test the primary connection
             DB::connection($model->getConnectionName())->getPdo();
             return true;
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('Primary connection failed: ' . $e->getMessage());
 
             try {
@@ -29,7 +29,7 @@ class DBConfigCtrl extends Controller
                 $model->setConnection('tfinance');
                 DB::connection($model->getConnectionName())->getPdo();
                 return true;
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 Log::error('Fallback connection also failed: ' . $e->getMessage());
                 return false;
             }
@@ -45,7 +45,7 @@ class DBConfigCtrl extends Controller
             DB::connection('kia')->getPdo();
             DB::connection('kia')->table('users')->count();
             return true;
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('Primary connection failed: ' . $e->getMessage());
             return false;
         }
@@ -74,7 +74,7 @@ class DBConfigCtrl extends Controller
                 'options' => array_merge(
                     $baseConfig['options'] ?? [],
                     [
-                        \PDO::ATTR_TIMEOUT => 3,
+                        PDO::ATTR_TIMEOUT => 3,
                     ]
                 ),
             ]),
@@ -88,7 +88,7 @@ class DBConfigCtrl extends Controller
             $connection->getPdo();
 
             return $connection;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             logger()->warning(
                 "Unable to connect to SQL Server host {$host}. Using local connection.",
                 [
@@ -99,6 +99,78 @@ class DBConfigCtrl extends Controller
             DB::purge('isolated_session');
 
             return DB::connection('tfinance');
+        }
+    }
+
+    public function getBranchIsolatedConnection(string $branch_code)
+    {
+        $host = '';
+
+        $branch_details = LBBranch::select()
+            ->where('BrCode', $branch_code)
+            ->first();
+
+        if (empty($branch_details) || !$branch_details?->ipadd) {
+            return response()->json(['message' => 'Could not connect to selected branch, please double check and try again'], 500);
+        }
+
+        $host = $branch_details->ipadd;
+
+        $baseConfig = config('database.connections.tfinance');
+
+        config([
+            'database.connections.isolated_session' => array_merge($baseConfig, [
+                'host' => $host,
+                'database' => $branch_code == '018' ? 'IARS' : ('IARS_' . $branch_code),
+                'options' => array_merge(
+                    $baseConfig['options'] ?? [],
+                    [
+                        PDO::ATTR_TIMEOUT => 3,
+                    ]
+                ),
+            ]),
+        ]);
+
+        try {
+            DB::purge('isolated_session');
+
+            $connection = DB::connection('isolated_session');
+
+            $connection->getPdo();
+
+            return $connection;
+        } catch (Throwable $e) {
+            logger()->warning(
+                "Unable to connect to SQL Server host {$host}. Using local connection.",
+                [
+                    'error' => $e->getMessage(),
+                ]
+            );
+
+            DB::purge('isolated_session');
+
+            $baseConfig = config('database.connections.tfinance');
+
+            config([
+                'database.connections.branch_local' => array_merge($baseConfig, [
+                    'host' => env('PROD_HOST'),
+                    'database' => $branch_code == '018' ? 'IARS' : ('IARS_' . $branch_code),
+                    'options' => array_merge(
+                        $baseConfig['options'] ?? [],
+                        [
+                            PDO::ATTR_TIMEOUT => 3,
+                        ]
+                    ),
+                ]),
+            ]);
+
+            DB::purge('branch_local');
+
+            $connection = DB::connection('branch_local');
+
+            $connection->getPdo();
+
+            return $connection;
         }
     }
 }
