@@ -1064,7 +1064,6 @@ class DVUtilities extends Controller
 
         // Get actual certificate numbers from CertificationHead
         $certNumbers = $certHead->pluck('CertNumber')->toArray();
-        return response()->json($certNumbers);
 
         // Query CertificationBody using actual CertNumbers
         $poRefQuery = CertificationBody::select('PoNumber')
