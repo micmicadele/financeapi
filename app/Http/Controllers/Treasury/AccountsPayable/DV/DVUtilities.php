@@ -1062,6 +1062,9 @@ class DVUtilities extends Controller
 
         $certHead = $certQuery->get();
 
+
+        $particulars = '';
+
         // Get actual certificate numbers from CertificationHead
         $certNumbers = $certHead->pluck('CertNumber')->toArray();
 
@@ -1086,13 +1089,11 @@ class DVUtilities extends Controller
             $POReferences[] = $item->PoNumber;
         }
 
-        $certHead = $certHead->map(function ($cert) use ($POReferences) {
-            $cert->particulars = ($cert->description ?: ($cert->remarks ?? ''))
+        $particulars = $certHead->map(function ($cert) use ($POReferences) {
+            return ($cert->description ?: ($cert->remarks ?? ''))
                 . (count($POReferences) > 0
                     ? ' (PO Ref#: ' . implode(',', $POReferences) . ')'
                     : '');
-
-            return $cert;
         });
 
         $poQuery = PurchaseHead::select('Terms')
@@ -1116,7 +1117,7 @@ class DVUtilities extends Controller
             }
         }
 
-        $certHead['particulars'] .= (count($terms) > 0 ? ' (Terms: ' . implode(',', $terms) . ')' : '');
+        $particulars .= (count($terms) > 0 ? ' (Terms: ' . implode(',', $terms) . ')' : '');
 
         $joRefQuery = CertificationBody::select('JoNumber')
             ->whereIn('CertNumber', $certNumbers)
@@ -1141,7 +1142,7 @@ class DVUtilities extends Controller
             $JOReferences[] = $item->JoNumber;
         }
 
-        $certHead['particulars'] .= (count($JOReferences) > 0 ? ' (JO Ref#: ' . implode(',', $JOReferences) . ')' : '');
+        $particulars .= (count($JOReferences) > 0 ? ' (JO Ref#: ' . implode(',', $JOReferences) . ')' : '');
 
         $certMain = CertificationAcctEntry::selectRaw("acctcode, SUM(debit) as debit, SUM(credit) as credit")
             ->whereIn('CertNumber', $certNumbers)
@@ -1245,12 +1246,12 @@ class DVUtilities extends Controller
             'entries' => $finalResult,
             'payees' => [
                 [
-                    'payee' => $certHead['supplier'],
-                    'tin' => $certHead['tin'],
+                    'payee' => $certHead->first()?->supplier,
+                    'tin' => $certHead->first()?->tin,
                     'amount' => $vouchersPayable,
                 ]
             ],
-            'particulars' => $certHead['particulars'],
+            'particulars' => $particulars,
         ], 200);
     }
 
