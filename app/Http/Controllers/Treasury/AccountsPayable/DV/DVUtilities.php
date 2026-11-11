@@ -938,6 +938,7 @@ class DVUtilities extends Controller
             if ((float) $acc['debit'] > 0) {
                 $totalDebit += (float) $acc['debit'];
                 $finalResult[] = $acc;
+                continue;
             }
 
             //if cash account add to vouchers payable
@@ -960,6 +961,7 @@ class DVUtilities extends Controller
                 } else {
                     $vouchersPayable += (float) $acc['credit'];
                 }
+                continue;
             }
         }
 
