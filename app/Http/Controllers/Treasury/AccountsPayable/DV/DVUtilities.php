@@ -938,6 +938,8 @@ class DVUtilities extends Controller
             if ((float) $acc['debit'] > 0) {
                 $totalDebit += (float) $acc['debit'];
                 $finalResult[] = $acc;
+
+                $acc['credit'] = 0;
                 continue;
             }
 
