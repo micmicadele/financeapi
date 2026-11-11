@@ -911,6 +911,8 @@ class DVUtilities extends Controller
             if (!isset($combined[$acctcode])) {
                 $combined[$acctcode] = ['acctcode' => $acctcode, 'debit' => 0, 'credit' => 0];
             }
+
+
             $combined[$acctcode]['debit'] += $entry['debit'];
             $combined[$acctcode]['credit'] += $entry['credit'];
         }
@@ -935,12 +937,11 @@ class DVUtilities extends Controller
 
             $acc['acctname'] = $accountDetails->acctname ?? 'NOT DEFINED';
 
+            $valid_entry = false;
+
             if ((float) $acc['debit'] > 0) {
                 $totalDebit += (float) $acc['debit'];
-                $finalResult[] = $acc;
-
-                $acc['credit'] = 0;
-                continue;
+                $valid_entry = true;
             }
 
             //if cash account add to vouchers payable
@@ -958,12 +959,15 @@ class DVUtilities extends Controller
                         $vouchersPayable += (float) $acc['credit'];
                     } else {
                         $totalCredit += (float) $acc['credit'];
-                        $finalResult[] = $acc;
+                        $valid_entry = true;
                     }
                 } else {
                     $vouchersPayable += (float) $acc['credit'];
                 }
-                continue;
+            }
+
+            if ($valid_entry) {
+                $finalResult[] = $acc;
             }
         }
 
