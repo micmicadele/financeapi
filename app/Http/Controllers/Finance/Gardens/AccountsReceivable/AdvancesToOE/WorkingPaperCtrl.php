@@ -7,12 +7,14 @@ use App\Http\Controllers\Helpers\DateHelperCtrl;
 use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Models\Finance\AdvancesLedgerBody;
 use App\Models\Finance\AdvancesLedgerHead;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\PIS\LBBranch;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class WorkingPaperCtrl extends Controller
 {
@@ -105,25 +107,43 @@ class WorkingPaperCtrl extends Controller
     }
 
 
-    public function printWorkingPaper($brcode,  $acctcode,  $year, $month)
+    public function printWorkingPaper(Request $request)
     {
+        //validate form
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'brcode' => 'required',
+                'acctcode' => 'required',
+                'cutoff' => 'required|date_format:Y-m-d',
+            ],
+            [
+                'brcode.required' => 'Branch code is required.',
+                'acctcode.required' => 'Account code is required.',
+                'cutoff.required' => 'Cutoff date is required.',
+                'cutoff.date_format' => 'Cutoff date must be in the format YYYY-MM-DD.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 400);
+        }
+
         $libraries = new LibrariesCtrl();
-        $date_helper = new DateHelperCtrl();
 
-        $advances = array();
+        $branch_details = $libraries->getBranchDetails(trim($request->brcode));
 
-        $branch_details = $libraries->getBranchDetails(trim($brcode));
-        $account_details = $libraries->getAccountDetails(trim($acctcode))->getData();
-
-        $date_periods = $date_helper->dateRangeHandler((object) ['mnth' => $month, 'yr' => $year]);
+        $account_details = CentralCOA::where('eg_group', $branch_details->Company == 'EGMPC' ? 'GARDENS' : $branch_details->Company)
+            ->where('acctcode', trim($request->acctcode))
+            ->first();
 
         $header = (object) [
-            'branch_code' => trim($brcode),
+            'branch_code' => trim($request->brcode),
             'branch_location' => trim($branch_details->BusName),
             'branch_address' => trim($branch_details->BrAddress),
-            'acctcode' => trim($acctcode),
-            'account_name' => trim($account_details->acctname ? $account_details->acctname : ''),
-            'cutoff' => $date_periods->end_period,
+            'acctcode' => trim($request->acctcode),
+            'account_name' => trim($account_details?->acctname ? $account_details->acctname : ''),
+            'cutoff' => $request->cutoff,
         ];
 
         $Employees = $this->getEmployeeData($header);
@@ -131,6 +151,8 @@ class WorkingPaperCtrl extends Controller
         if (count($Employees) == 0) {
             return response()->json(['message' => 'No data found.'], 400);
         }
+
+        $advances = array();
 
         //get advances of employees
         foreach ($Employees as $value) {
@@ -171,10 +193,10 @@ class WorkingPaperCtrl extends Controller
         }
 
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.workingpaper',
+            'Finance.Gardens.PrintingForms.AccountsReceivable.working-paper.workingpaper',
             ['header' => $header, 'body' => $advances]
         )->setPaper('legal', 'landscape');
 
-        return $pdf->stream('workingpaper_' . $date_periods->end_period . ".pdf");
+        return $pdf->stream('working_paper_' . $request->brcode . '_' . $request->acctcode . '_' . $request->cutoff . ".pdf");
     }
 }

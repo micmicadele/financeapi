@@ -242,7 +242,7 @@ class DepositsController extends Controller
                 // ->where('tDvChkData.checkdate', '<=', $currentDate)
                 ->where('tDvChkData.brcode', '=', $bank->brcode)
                 ->where('tDVHead.brcode', '=', $bank->brcode)
-                ->whereRaw("tDVHead.particulars NOT LIKE '%fund transfer%'")
+                ->where('tDVHead.is_fundtransfer', 0)
                 ->sum('tDvChkData.checkamount');
 
 
@@ -275,7 +275,7 @@ class DepositsController extends Controller
             $intransitFunds = DVBody::join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
                     ->where('tDvHead.brcode', '=', $brcode)
-                    ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+                    ->where('tDVHead.is_fundtransfer', 1);
             })
                 ->join('tDvChkData', function ($join) use ($brcode) {
                     $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
@@ -293,7 +293,7 @@ class DepositsController extends Controller
             $intransitFundsReceiver = DVBody::join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
                     ->where('tDvHead.brcode', '=', $brcode)
-                    ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+                    ->where('tDVHead.is_fundtransfer', 1);
             })
                 ->join('tDvChkData', function ($join) use ($brcode) {
                     $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')

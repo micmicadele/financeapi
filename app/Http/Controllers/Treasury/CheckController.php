@@ -146,7 +146,7 @@ class CheckController extends Controller
         //     foreach ($disbursement as $data) {
         //         $head = DVHead::select('tDvHead.particulars', 'tDvHead.dvnumber', 'tDvHead.brcode')
         //             ->where('tDvHead.brcode', '=', $brcode)
-        //             ->whereRaw("tDvHead.particulars NOT LIKE '%fund transfer%'")
+        //                ->where('tDVHead.is_fundtransfer', 1)
         //             ->where('tDvHead.dvnumber', '=', $data->dvnumber)
         //             ->first();
         //         if ($head) {
@@ -180,7 +180,7 @@ class CheckController extends Controller
             ->join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
                     ->where('tDvHead.brcode', '=', $brcode)
-                    ->whereRaw("tDvHead.particulars NOT LIKE '%fund transfer%'");
+                    ->where("tDvHead.is_fundtransfer", 1);
             })
             ->where('tDvChkData.accountnumber', '=', $id)
             ->where('tDvChkData.checkstatus', '=', 2)
@@ -204,7 +204,7 @@ class CheckController extends Controller
         //     ->join('tDvChkData', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
         // // ->where('tDvChkData.checkstatus', $request->checkStatus)
         //     ->where('tDvChkData.transmitfor', 'like', '%admin%')
-        //     ->where('tDVHead.particulars', 'like', '%fund transfer%')
+        //        ->where('tDVHead.is_fundtransfer', 1)
         //     ->where('tDVHead.brcode', $request->brcode)
         //     ->get();
 
@@ -244,7 +244,7 @@ class CheckController extends Controller
         //         $join->on('tChckBook.AcctCode', '=', 'tDVBody.acctcode')
         //             ->where('tChckBook.brcode', '=', $brcode);
         //     })
-        //     ->where('tDVHead.particulars', 'like', '%fund transfer%')
+        //        ->where('tDVHead.is_fundtransfer', 1)
 
         //     ->where('tDVHead.brcode', $brcode)
         //     ->where('tDvChkData.checkstatus', 2)
@@ -283,7 +283,7 @@ class CheckController extends Controller
 
 
 
-            ->where('tDVHead.particulars', 'like', '%fund transfer%')
+            ->where('tDVHead.is_fundtransfer', 1)
             ->where('tDVBody.brcode', $brcode)
             ->where('tDVBody.debit', '>', 0)
             ->where('tDvChkData.checkstatus', 2)
@@ -306,7 +306,7 @@ class CheckController extends Controller
             ->join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
                     ->where('tDvHead.brcode', '=', $brcode)
-                    ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+                    ->where('tDVHead.is_fundtransfer', 1);
             })
 
             ->join('tDvChkData', function ($join) use ($brcode) {
@@ -351,7 +351,7 @@ class CheckController extends Controller
         //     ->join('tDvHead', function ($join) use ($brcode) {
         //         $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
         //             ->where('tDvHead.brcode', '=', $brcode)
-        //             ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+        //                ->where('tDVHead.is_fundtransfer', 1);
         //     })
         //     ->join('tDVBody', function ($join) use ($brcode) {
         //         $join->on('tDVBody.dvnumber', '=', 'tDvChkData.dvnumber')
@@ -404,7 +404,7 @@ class CheckController extends Controller
             ->join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
                     ->where('tDvHead.brcode', '=', $brcode)
-                    ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+                    ->where('tDVHead.is_fundtransfer', 1);
             })
             ->join('tDvChkData', function ($join) use ($brcode) {
                 $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
@@ -433,7 +433,7 @@ class CheckController extends Controller
         //     ->join('tDvHead', function ($join) use ($brcode) {
         //         $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
         //             ->where('tDvHead.brcode', '=', $brcode)
-        //             ->whereRaw("tDvHead.particulars  LIKE '%fund transfer%'");
+        //                ->where('tDVHead.is_fundtransfer', 1);
         //     })
 
         //     ->where('tDvChkData.accountnumber', '=', $request->accountnumber)
