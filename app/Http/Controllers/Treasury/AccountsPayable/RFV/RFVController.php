@@ -228,8 +228,8 @@ class RFVController extends Controller
                     'atc_code' => $acc['atc_code'] ?? null,
                 ];
 
-                if ($acc['acctname'] === 'REVOLVING FUND') {
-                    $rfvAmt += $acc['credit'];
+                if (trim($acc['acctname']) === 'REVOLVING FUND') {
+                    $rfvAmt += (float) $acc['credit'];
                 }
 
                 RFVBody::create($rfvBody);

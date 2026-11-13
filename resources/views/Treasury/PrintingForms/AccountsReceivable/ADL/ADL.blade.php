@@ -44,7 +44,7 @@
                         </div><br />
                     </th>
                 </tr>
-                <tr style="background-color:gray">
+                <tr style="background-color:#E3E3E3">
                     <th style="font-size: 15px; font-weight: bold;  text-align: center;" align="center">Ref No</th>
                     <th style="font-size: 15px; font-weight: bold;  text-align: center;" align="center">Ref Date</th>
                     <th style="font-size: 15px; font-weight: bold;  text-align: center;" align="center">Doc No</th>
@@ -84,12 +84,12 @@
                                 {{ $row->particulars ?? '' }}
                             </td>
 
-                            <td width="15%" style="font-size:14px; padding-left:1mm;" align="right">
-                                {{ number_format($row->debit, 2) ?? '' }}
+                            <td width="15%" style="font-size:14px; padding-right:1mm;" align="right">
+                                {{ (int) $row->debit > 0 ? number_format($row->debit, 2) : '-' }}
                             </td>
 
-                            <td width="15%" style="font-size:14px; padding-left:1mm;" align="right">
-                                {{ number_format($row->credit, 2) ?? '' }}
+                            <td width="15%" style="font-size:14px; padding-right:1mm;" align="right">
+                                {{ (int) $row->credit > 0 ? number_format($row->credit, 2) : '-' }}
                             </td>
 
                         </tr>

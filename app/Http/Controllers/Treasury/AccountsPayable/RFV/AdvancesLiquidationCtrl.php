@@ -206,6 +206,16 @@ class AdvancesLiquidationCtrl extends Controller
         $jv = JvHead::where("brcode", $brcode)->orderByDesc("jvnum")->first();
         $rfv = RFVHead::where("rfvnum", $rfvnum)->where("brcode", $brcode)->first();
 
+
+        if (!empty($rfv) && $rfv?->rfvamount == 0) {
+            $rfvamount = RFVBody::where("rfvnum", $rfvnum)
+                ->where("brcode", $brcode)
+                ->where('acctname', 'REVOLVING FUND')
+                ->sum(DB::raw("credit + debit"));
+
+            $rfv->rfvamount = $rfvamount;
+        }
+
         return response()->json([
             'alform' => [],
             "recipient" => $util->trimOrNull($rfv->recipient),

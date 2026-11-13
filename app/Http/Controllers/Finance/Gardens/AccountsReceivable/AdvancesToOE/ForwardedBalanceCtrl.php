@@ -72,6 +72,7 @@ class ForwardedBalanceCtrl extends Controller
                 "Address1" => $request->address,
                 "Individual" => 1,
             ]);
+
             AdvancesLedgerNameList::create((array) [
                 'empid' => $request->EmpID,
                 'tin' => $PADDED_TIN,

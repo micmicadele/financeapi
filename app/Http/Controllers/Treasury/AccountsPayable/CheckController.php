@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Treasury;
+namespace App\Http\Controllers\Treasury\AccountsPayable;
 
 use App\Http\Controllers\Controller;
 use App\Models\Finance\DVBody;

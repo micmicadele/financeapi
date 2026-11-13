@@ -22,14 +22,18 @@ class ExtractionOfAppliedCommCtrl extends Controller
     }
     public function extractAppliedComm(Request $request)
     {
-
         $validation = Validator::make(
             $request->all(),
             [
                 'branch_code' => 'required',
-                'start_period' => 'required'
+                'start_period' => 'required',
+                'end_period' => 'required'
             ],
-            []
+            [
+                'branch_code.required' => 'Please select a branch!',
+                'start_period.required' => 'Please complete date period!',
+                'end_period.required' => 'Please complete date period!',
+            ]
         );
 
         if ($validation->fails()) {
@@ -37,8 +41,46 @@ class ExtractionOfAppliedCommCtrl extends Controller
         }
 
         //check if can connect to database before proceeding
+        $connection = $this->db_helper->getBranchIsolatedConnection($request->branch_code);
+
+        DB::connection($connection->getName())->beginTransaction();
+
+        $params = (object) [
+            'branch_code' => $request->branch_code,
+            'start_period' => $request->start_period,
+            'end_period' => $request->end_period,
+            'connection' => $connection->getName(),
+        ];
+
+
+        //fetch
+        $check_if_extracted = AppliedCommission::where('brcode', $request->branch_code)
+            ->where('wtax', '>', 0)
+            ->whereBetween(DB::raw('CAST(cadate as date)'), [$request->start_period, $request->end_period])
+            ->orderBy('contractnumber', 'desc')
+            ->orderBy('ordinal', 'desc')
+            ->get();
+
+        if (count($check_if_extracted)) {
+            return response()->json($check_if_extracted);
+        }
 
         try {
+            //extract initial commission
+            $this->gatherAppliedComm($params);
+
+            //extract bonus commission
+            $this->gatherBonusAppliedComm($params);
+
+            //fetch
+            $data = AppliedCommission::where('brcode', $request->branch_code)
+                ->where('wtax', '>', 0)
+                ->whereBetween(DB::raw('CAST(cadate as date)'), [$request->start_period, $request->end_period])
+                ->orderBy('contractnumber', 'desc')
+                ->orderBy('ordinal', 'desc')
+                ->get();
+
+            return response()->json($data);
         } catch (QueryException $e) {
             return response()->json(['message' => $e->getMessage()], 500);
         }
@@ -66,22 +108,21 @@ class ExtractionOfAppliedCommCtrl extends Controller
             return response()->json(['message' => $validation->errors()->first()], 422);
         }
 
-        //check if can connect to database before proceeding
-        $connection = $this->db_helper->getIsolatedConnection($request->brcode);
-
-        DB::connection($connection->getName())->beginTransaction();
+        DB::connection('tfinance')->beginTransaction();
 
         try {
 
-            DB::connection($connection->getName())->commit();
+            $this->saveCommission($request->details);
+
+            DB::connection('tfinance')->commit();
             return response()->json(['message' => 'Successfully saved applied commission data!'], 200);
         } catch (QueryException $e) {
-            DB::connection($connection->getName())->rollBack();
+            DB::connection('tfinance')->rollBack();
             return response()->json(['message' => $e->getMessage()], 500);
         }
     }
 
-    private function saveCommission(array $data)
+    private function saveCommission($data)
     {
         foreach ($data as $comm) {
             $commission = AppliedCommission::find($comm['uid']);
@@ -105,10 +146,10 @@ class ExtractionOfAppliedCommCtrl extends Controller
 
     private function gatherAppliedComm(object $params)
     {
-        $database = $params->database;
+        $connection = $params->connection;
 
-        $data = DB::connection('tfinance')
-            ->table($database . '.dbo.tCommApplied')
+        $data = DB::connection($connection)
+            ->table('tCommApplied')
             ->selectRaw("tCommStatement.ContractNum, tCommApplied.UniqueId, tCommApplied.BrCode, tCommApplied.CaNumber, tCommApplied.CaDate, tCommApplied.CsNumber, tCommApplied.AgentCode, tCommApplied.GrossComm, tCommApplied.Wtax, tCommApplied.NetComm, tCommApplied.ChkAmount, tCommApplied.Remarks, tAgentsProfile.TIN, tAgentsProfile.FirstName, tAgentsProfile.MiddleName, tAgentsProfile.LastName, tAgentsProfile.levelid")
             ->leftJoin('tAgentsProfile', 'tCommApplied.AgentCode', 'tAgentsProfile.AgentCode')
             ->leftJoin('tCommStatement', 'tCommApplied.CsNumber', 'tCommStatement.CsNumber')
@@ -138,8 +179,8 @@ class ExtractionOfAppliedCommCtrl extends Controller
             }
 
             //get ar book code
-            $contract_list = DB::connection('tfinance')
-                ->table($database . '.dbo.tContractList')
+            $contract_list = DB::connection($connection)
+                ->table('tContractList')
                 ->selectRaw('BookCode')
                 ->where('ContractNumber', $item->ContractNum)
                 ->first();
@@ -161,7 +202,69 @@ class ExtractionOfAppliedCommCtrl extends Controller
                 'taxrate' => $taxrate,
             ];
 
-            $transformedData[] = $details;
+            $is_dup = $this->checkIfDuplicate($details);
+
+            if ($is_dup) {
+                continue;
+            }
+
+            $this->saveCommissionData($details);
+        }
+    }
+
+    private function gatherBonusAppliedComm(object $params)
+    {
+        $connection = $params->connection;
+
+        $data = DB::connection($connection)
+            ->table('tBonusCommApplied')
+            ->selectRaw("tBonusCommStatement.ContractNum, tBonusCommApplied.UniqueId, tBonusCommApplied.BrCode, tBonusCommApplied.CaNumber, tBonusCommApplied.CaDate, tBonusCommApplied.CsNumber, tBonusCommApplied.AgentCode, tBonusCommApplied.GrossComm, tBonusCommApplied.Wtax, tBonusCommApplied.NetComm, tBonusCommApplied.ChkAmount, tBonusCommApplied.Remarks, tAgentsProfile.TIN, tAgentsProfile.FirstName, tAgentsProfile.MiddleName, tAgentsProfile.LastName, tAgentsProfile.levelid")
+            ->leftJoin('tAgentsProfile', 'tBonusCommApplied.AgentCode', 'tAgentsProfile.AgentCode')
+            ->leftJoin('tBonusCommStatement', 'tBonusCommApplied.CsNumber', 'tBonusCommStatement.CsNumber')
+            ->where('tBonusCommApplied.NetComm', '>', 0)
+            ->whereBetween(DB::raw("CAST(tBonusCommApplied.CaDate as date)"), [$params->start_period, $params->end_period])
+            ->orderBy('tBonusCommApplied.CaDate')
+            ->orderBy('tBonusCommApplied.CaNumber')
+            ->get();
+
+        foreach ($data as $item) {
+            $gross = round((float) $item->GrossComm, 2);
+            $wtax = round((float) $item->Wtax, 2);
+            $net = round((float) $item->NetComm, 2);
+
+            $taxcode = 'WI140';
+
+            $rate = round($wtax / $gross, 4);
+
+            if ($rate >= 0.02 && $rate < .1) {
+                $taxrate = 0.05;
+            } else {
+                $taxrate = 0.1;
+            }
+
+            //get ar book code
+            $contract_list = DB::connection($connection)
+                ->table('tContractList')
+                ->selectRaw('BookCode')
+                ->where('ContractNumber', $item->ContractNum)
+                ->first();
+
+            $details = (object) [
+                'contract_number' => $item->ContractNum,
+                'date' => date('Y-m-d', strtotime(str_replace([":AM", ":PM"], '', $item->CaDate))),
+                'AR_branch_code' => $contract_list ? $contract_list->BookCode : $params->branch_code,
+                'branch_code' => $params->branch_code,
+                'LevelID' => intval($item->levelid),
+                'TIN' => str_replace("-", "", trim($item->TIN)),
+                'FirstName' => str_replace('.', '', trim($item->FirstName)),
+                'MiddleName' => str_replace('.', '', trim($item->MiddleName)),
+                'LastName' => str_replace('.', '', trim($item->LastName)),
+                'Gross' => $gross,
+                'Wtax' => $wtax,
+                'Net' => $net,
+                'taxcode' => $taxcode,
+                'taxrate' => $taxrate,
+            ];
 
             $is_dup = $this->checkIfDuplicate($details);
 
@@ -209,71 +312,5 @@ class ExtractionOfAppliedCommCtrl extends Controller
         }
 
         return $is_existing;
-    }
-
-    private function gatherBonusAppliedComm(object $params)
-    {
-        $database = $params->database;
-
-        $data = DB::connection('tfinance')
-            ->table($database . '.dbo.tBonusCommApplied')
-            ->selectRaw("tBonusCommStatement.ContractNum, tBonusCommApplied.UniqueId, tBonusCommApplied.BrCode, tBonusCommApplied.CaNumber, tBonusCommApplied.CaDate, tBonusCommApplied.CsNumber, tBonusCommApplied.AgentCode, tBonusCommApplied.GrossComm, tBonusCommApplied.Wtax, tBonusCommApplied.NetComm, tBonusCommApplied.ChkAmount, tBonusCommApplied.Remarks, tAgentsProfile.TIN, tAgentsProfile.FirstName, tAgentsProfile.MiddleName, tAgentsProfile.LastName, tAgentsProfile.levelid")
-            ->leftJoin('tAgentsProfile', 'tBonusCommApplied.AgentCode', 'tAgentsProfile.AgentCode')
-            ->leftJoin('tBonusCommStatement', 'tBonusCommApplied.CsNumber', 'tBonusCommStatement.CsNumber')
-            ->where('tBonusCommApplied.NetComm', '>', 0)
-            ->whereBetween(DB::raw("CAST(tBonusCommApplied.CaDate as date)"), [$params->start_period, $params->end_period])
-            ->orderBy('tBonusCommApplied.CaDate')
-            ->orderBy('tBonusCommApplied.CaNumber')
-            ->get();
-
-        foreach ($data as $item) {
-            $gross = round((float) $item->GrossComm, 2);
-            $wtax = round((float) $item->Wtax, 2);
-            $net = round((float) $item->NetComm, 2);
-
-            $taxcode = 'WI140';
-
-            $rate = round($wtax / $gross, 4);
-
-            if ($rate >= 0.02 && $rate < .1) {
-                $taxrate = 0.05;
-            } else {
-                $taxrate = 0.1;
-            }
-
-            //get ar book code
-            $contract_list = DB::connection('tfinance')
-                ->table($database . '.dbo.tContractList')
-                ->selectRaw('BookCode')
-                ->where('ContractNumber', $item->ContractNum)
-                ->first();
-
-            $details = (object) [
-                'contract_number' => $item->ContractNum,
-                'date' => date('Y-m-d', strtotime(str_replace([":AM", ":PM"], '', $item->CaDate))),
-                'AR_branch_code' => $contract_list ? $contract_list->BookCode : $params->branch_code,
-                'branch_code' => $params->branch_code,
-                'LevelID' => intval($item->levelid),
-                'TIN' => str_replace("-", "", trim($item->TIN)),
-                'FirstName' => str_replace('.', '', trim($item->FirstName)),
-                'MiddleName' => str_replace('.', '', trim($item->MiddleName)),
-                'LastName' => str_replace('.', '', trim($item->LastName)),
-                'Gross' => $gross,
-                'Wtax' => $wtax,
-                'Net' => $net,
-                'taxcode' => $taxcode,
-                'taxrate' => $taxrate,
-            ];
-
-            $transformedData[] = $details;
-
-            $is_dup = $this->checkIfDuplicate($details);
-
-            if ($is_dup) {
-                continue;
-            }
-
-            $this->saveCommissionData($details);
-        }
     }
 }

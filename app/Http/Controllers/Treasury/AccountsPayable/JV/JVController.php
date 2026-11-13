@@ -12,6 +12,7 @@ use App\Models\Finance\JvDvDetail;
 use App\Models\Finance\JVDvAr;
 use App\Models\Finance\JvDvsharing;
 use App\Models\Finance\DVHead;
+use Exception;
 use App\Models\Finance\DVBody;
 use App\Models\Finance\HistoryAction;
 use App\Models\Treasury\DVCheckData;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Validator;
 use Throwable;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use App\Models\Libraries\Finance\TFINGLTrans;
+use Illuminate\Validation\ValidationException;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
 use App\Models\Libraries\Finance\CentralCOA;
@@ -429,7 +430,7 @@ class JVController extends Controller
                 $generatedDetailSubmit
                 && empty($request->input('entryAccountDetails', []))
             ) {
-                throw new \Exception('Generated JV details were not available for saving.');
+                throw new Exception('Generated JV details were not available for saving.');
             }
 
             if ($generatedDetailSubmit) {
@@ -479,7 +480,7 @@ class JVController extends Controller
                 'message' => 'JV data saved successfully.',
                 'jvnumber' => $jvnumber
             ]);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
 
             DB::connection('tfinance')->rollBack();
 
@@ -1892,6 +1893,23 @@ class JVController extends Controller
                 $edited,
             ) {
 
+                JvDvHead::where('brcode', $brcode)->where('jvnumber', $jvnumber)->lockForUpdate()->first();
+                $current = $this->validateJvEditable($brcode, $jvnumber);
+                if (!$current['success']) {
+                    throw ValidationException::withMessages(['jvnumber' => $current['message']]);
+                }
+                if ($request->has('entryAccounts')) {
+                    $sync = $this->jvHelper;
+                    $hasAr = JVDvAr::where('brcode', $brcode)->where('jvnumber', $jvnumber)
+                        ->where(fn($q) => $q->whereNull('cancelled')->orWhere('cancelled', '<>', 1))->exists();
+                    if ($hasAr) {
+                        $details = $request->has('entryAccountDetails') ? $request->input('entryAccountDetails')
+                            : $this->getJvBodyDetails($brcode, $jvnumber)->toArray();
+                        $sync->checkDetails($request->entryAccounts, $details);
+                        $sync->syncAr($brcode, $jvnumber, $request->entryAccounts);
+                    }
+                }
+
                 JvDvHead::where('brcode', $brcode)
                     ->where('jvnumber', $jvnumber)
                     ->update([
@@ -1971,7 +1989,9 @@ class JVController extends Controller
             });
 
             return $this->fetchJvData($brcode, $jvnumber);
-        } catch (\Exception $e) {
+        } catch (ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first(), 'errors' => $e->errors()], 422);
+        } catch (Exception $e) {
 
             return response()->json([
                 'success' => false,
@@ -2319,7 +2339,7 @@ class JVController extends Controller
                 'success' => true,
                 'message' => 'JV Detail successfully saved.'
             ]);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
 
             DB::connection('tfinance')->rollBack();
 
@@ -2386,6 +2406,19 @@ class JVController extends Controller
 
         try {
 
+            JvDvHead::where('brcode', $brcode)->where('jvnumber', $request->jvnumber)->lockForUpdate()->first();
+            $head = JvDvHead::where('brcode', $brcode)->where('jvnumber', $request->jvnumber)->first();
+            $this->validateEntryAccounts($request->entryArDetails);
+            if ($head) {
+                $editable = $this->validateJvEditable($brcode, $request->jvnumber);
+                if (!$editable['success']) {
+                    throw ValidationException::withMessages(['jvnumber' => $editable['message']]);
+                }
+                $main = JvDvBody::where('brcode', $brcode)->where('jvnumber', $request->jvnumber)
+                    ->where(fn($q) => $q->whereNull('cancelled')->orWhere('cancelled', '<>', 1))->get()->toArray();
+                $this->jvHelper->matchAr($main, $request->entryArDetails);
+            }
+
             JVDvAr::where('brcode', $brcode)
                 ->where('jvnumber', $request->jvnumber)
                 ->delete();
@@ -2403,7 +2436,7 @@ class JVController extends Controller
                     'credit'         => $this->normalizeAmount($detail['credit'] ?? 0),
 
                     'contractnumber' => $detail['contractnumber'] ?? '',
-                    'contractyear'   => $detail['contractyear'],
+                    'contractyear'   => $detail['contractyear'] ?? null,
 
                     'plantype'       => $detail['plantype'] ?? null,
                     'areaid'         => $detail['areaid'] ?? null,
@@ -2419,7 +2452,10 @@ class JVController extends Controller
                 'success' => true,
                 'message' => 'JV AR Details saved successfully.'
             ]);
-        } catch (\Exception $e) {
+        } catch (ValidationException $e) {
+            DB::connection('tfinance')->rollBack();
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first(), 'errors' => $e->errors()], 422);
+        } catch (Exception $e) {
 
             DB::connection('tfinance')->rollBack();
 
@@ -2501,7 +2537,7 @@ class JVController extends Controller
             ->sum(fn($item) => $this->normalizeAmount($item['credit'] ?? 0));
 
         if (round($totalDebit, 2) !== round($totalCredit, 2)) {
-            throw new \Exception(
+            throw new Exception(
                 'Total Debit and Total Credit must be balanced.'
             );
         }
@@ -2511,7 +2547,7 @@ class JVController extends Controller
                 $this->normalizeAmount($account['debit'] ?? 0) <= 0 &&
                 $this->normalizeAmount($account['credit'] ?? 0) <= 0
             ) {
-                throw new \Exception(
+                throw new Exception(
                     'Debit and Credit cannot both be zero.'
                 );
             }
@@ -2874,7 +2910,7 @@ class JVController extends Controller
         $data = $request->validate(['brcode' => 'required|string', 'bank' => 'required|string']);
         return response()->json(DVCheckData::where('brcode', $data['brcode'])
             ->where('bank', $data['bank'])
-            ->where(fn ($query) => $query->whereNull('checkstatus')->orWhere('checkstatus', '<>', 4))
+            ->where(fn($query) => $query->whereNull('checkstatus')->orWhere('checkstatus', '<>', 4))
             ->orderBy('checknumber')
             ->get(['uid', 'checknumber', 'dvnumber', 'checkamount', 'checkstatus']));
     }

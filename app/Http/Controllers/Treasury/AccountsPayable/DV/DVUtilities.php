@@ -911,6 +911,8 @@ class DVUtilities extends Controller
             if (!isset($combined[$acctcode])) {
                 $combined[$acctcode] = ['acctcode' => $acctcode, 'debit' => 0, 'credit' => 0];
             }
+
+
             $combined[$acctcode]['debit'] += $entry['debit'];
             $combined[$acctcode]['credit'] += $entry['credit'];
         }
@@ -935,9 +937,11 @@ class DVUtilities extends Controller
 
             $acc['acctname'] = $accountDetails->acctname ?? 'NOT DEFINED';
 
+            $valid_entry = false;
+
             if ((float) $acc['debit'] > 0) {
                 $totalDebit += (float) $acc['debit'];
-                $finalResult[] = $acc;
+                $valid_entry = true;
             }
 
             //if cash account add to vouchers payable
@@ -955,11 +959,15 @@ class DVUtilities extends Controller
                         $vouchersPayable += (float) $acc['credit'];
                     } else {
                         $totalCredit += (float) $acc['credit'];
-                        $finalResult[] = $acc;
+                        $valid_entry = true;
                     }
                 } else {
                     $vouchersPayable += (float) $acc['credit'];
                 }
+            }
+
+            if ($valid_entry) {
+                $finalResult[] = $acc;
             }
         }
 
@@ -1035,42 +1043,53 @@ class DVUtilities extends Controller
     {
         $referenceNumbers = explode(',', $details->refnumber);
 
-        //remove 0 and trim all rrfnumbers
         $references = array_values(array_filter(array_map(function ($value) {
-            return (trim($value)) ? (trim($value)) : null;
+            return trim($value);
         }, $referenceNumbers)));
 
-        //check if data exists
-        $certQuery = CertificationHead::select('description', 'remarks', 'supplier', 'tin')
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
-            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp']);
+        $certQuery = CertificationHead::select(
+            'CertNumber',
+            'description',
+            'remarks',
+            'supplier',
+            'tin'
+        )
+            ->whereIn(
+                DB::raw('CAST(SUBSTRING(CertNumber, 5, 8) AS numeric)'),
+                $references
+            )
+            ->whereRaw("LEFT(LTRIM(CertNumber), 3) <> ?", ['tmp']);
 
         if ($details->brcode == '003') {
             $certQuery->whereIn('brcode', ['003', '400', '001']);
-        } else if ($details->brcode == '700') {
-            $certQuery->whereIn('brcode', ['705']);
+        } elseif ($details->brcode == '700') {
+            $certQuery->whereIn('brcode', ['705', '700']);
         } else {
             $certQuery->where('brcode', $details->brcode);
         }
 
-        $certHead = $certQuery->first();
+        $certHead = $certQuery->get();
 
+
+        $particulars = '';
+
+        // Get actual certificate numbers from CertificationHead
+        $certNumbers = $certHead->pluck('CertNumber')->toArray();
+
+        // Query CertificationBody using actual CertNumbers
         $poRefQuery = CertificationBody::select('PoNumber')
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
-            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
+            ->whereIn('CertNumber', $certNumbers)
             ->where('PoNumber', '!=', '');
 
         if ($details->brcode == '003') {
             $poRefQuery->whereIn('brcode', ['003', '400', '001']);
-        } else if ($details->brcode == '700') {
-            $poRefQuery->whereIn('brcode', ['705']);
+        } elseif ($details->brcode == '700') {
+            $poRefQuery->whereIn('brcode', ['705', '700']);
         } else {
             $poRefQuery->where('brcode', $details->brcode);
         }
 
-        $certBody = $poRefQuery
-            ->distinct()
-            ->get();
+        $certBody = $poRefQuery->distinct()->get();
 
         $POReferences = [];
 
@@ -1078,8 +1097,12 @@ class DVUtilities extends Controller
             $POReferences[] = $item->PoNumber;
         }
 
-        $certHead['particulars'] = ($certHead?->description ? $certHead->description : ($certHead->remarks ?? '')) . (count($POReferences) > 0 ? ' (PO Ref#: ' . implode(',', $POReferences) . ')' : '');
-        //
+        $particulars = $certHead->map(function ($cert) use ($POReferences) {
+            return ($cert->description ?: ($cert->remarks ?? ''))
+                . (count($POReferences) > 0
+                    ? ' (PO Ref#: ' . implode(',', $POReferences) . ')'
+                    : '');
+        });
 
         $poQuery = PurchaseHead::select('Terms')
             ->whereIn('PONumber', $POReferences);
@@ -1087,7 +1110,7 @@ class DVUtilities extends Controller
         if ($details->brcode == '003') {
             $poQuery->whereIn('brcode', ['003', '400', '001']);
         } else if ($details->brcode == '700') {
-            $poQuery->whereIn('brcode', ['705']);
+            $poQuery->whereIn('brcode', ['705', '700']);
         } else {
             $poQuery->where('brcode', $details->brcode);
         }
@@ -1102,17 +1125,17 @@ class DVUtilities extends Controller
             }
         }
 
-        $certHead['particulars'] .= (count($terms) > 0 ? ' (Terms: ' . implode(',', $terms) . ')' : '');
+        $particulars .= (count($terms) > 0 ? ' (Terms: ' . implode(',', $terms) . ')' : '');
 
         $joRefQuery = CertificationBody::select('JoNumber')
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
+            ->whereIn('CertNumber', $certNumbers)
             ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
             ->where('JoNumber', '!=', '');
 
         if ($details->brcode == '011') {
             $joRefQuery->whereIn('brcode', ['001']);
         } else if ($details->brcode == '700') {
-            $joRefQuery->whereIn('brcode', ['705']);
+            $joRefQuery->whereIn('brcode', ['705', '700']);
         } else {
             $joRefQuery->where('brcode', $details->brcode);
         }
@@ -1127,16 +1150,16 @@ class DVUtilities extends Controller
             $JOReferences[] = $item->JoNumber;
         }
 
-        $certHead['particulars'] .= (count($JOReferences) > 0 ? ' (JO Ref#: ' . implode(',', $JOReferences) . ')' : '');
+        $particulars .= (count($JOReferences) > 0 ? ' (JO Ref#: ' . implode(',', $JOReferences) . ')' : '');
 
         $certMain = CertificationAcctEntry::selectRaw("acctcode, SUM(debit) as debit, SUM(credit) as credit")
-            ->whereRaw("(TRY_CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
+            ->whereIn('CertNumber', $certNumbers)
             ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp']);
 
         if ($details->brcode == '011') {
             $certMain->whereIn('brcode', ['011', '400', '001']);
         } else if ($details->brcode == '700') {
-            $certMain->whereIn('brcode', ['705']);
+            $certMain->whereIn('brcode', ['705', '700']);
         } else {
             $certMain->where('brcode', $details->brcode);
         }
@@ -1191,7 +1214,7 @@ class DVUtilities extends Controller
                 if ($details->brcode == '001') {
                     $cashAccQuery->whereIn('brcode', ['011', '400', '001']);
                 } else if ($details->brcode == '700') {
-                    $cashAccQuery->whereIn('brcode', ['705']);
+                    $cashAccQuery->whereIn('brcode', ['705', '700']);
                 } else {
                     $cashAccQuery->where('brcode', $details->brcode);
                 }
@@ -1231,12 +1254,12 @@ class DVUtilities extends Controller
             'entries' => $finalResult,
             'payees' => [
                 [
-                    'payee' => $certHead['supplier'],
-                    'tin' => $certHead['tin'],
+                    'payee' => $certHead->first()?->supplier,
+                    'tin' => $certHead->first()?->tin,
                     'amount' => $vouchersPayable,
                 ]
             ],
-            'particulars' => $certHead['particulars'],
+            'particulars' => $particulars,
         ], 200);
     }
 

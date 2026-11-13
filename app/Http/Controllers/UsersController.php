@@ -52,8 +52,8 @@ class UsersController extends Controller
             MenuChild::select("menu_parent.parent_code", "menu_child.child_code", "menu_child.child_name", "menu_parent.parent_name")
                 ->leftJoin("menu_parent", "menu_parent.parent_code", "=", "menu_child.parent_code")
                 ->where("menu_parent.system_name", $system)
-                ->orderBy("parent_name")
-                ->orderBy("child_name")
+                ->orderBy("parent_code")
+                ->orderBy("child_code")
                 ->get()
         );
     }
@@ -65,14 +65,13 @@ class UsersController extends Controller
             ->join("menu_user", "menu_user.child_code", "=", "menu_child.child_code")
             ->where("menu_parent.system_name", $system)
             ->where("menu_user.EmpId", $empid)
-            ->orderBy("parent_name")
-            ->orderBy("child_name")
+            ->orderBy("parent_code")
+            ->orderBy("child_code")
             ->get();
 
         $user = Users::select("EmpID", "Role as System")->find($empid);
         return response()->json(["menu" => $menu, "user" => $user]);
     }
-
 
     public function saveUserMenu(Request $request)
     {
@@ -80,7 +79,6 @@ class UsersController extends Controller
             'emp_id' => 'required',
         ]);
     }
-
 
     //
     public function getUserInfo($id)
