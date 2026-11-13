@@ -366,6 +366,10 @@ class DVController extends Controller
                 //check if with project id
                 $projectID = intval($dvDetail[0]?->projectid);
 
+                DVBodyDetail::where('dvnumber', '=', $tempDVNumber)
+                    ->where('brcode', '=', $request->brcode)
+                    ->delete();
+
                 foreach ($dvDetail as $detail) {
 
                     //check taxpayer
@@ -608,9 +612,9 @@ class DVController extends Controller
             ->delete();
 
         //detail
-        DVBodyDetail::where('dvnumber', '=', $dvnumber)
-            ->where('brcode', '=', $brcode)
-            ->delete();
+        // DVBodyDetail::where('dvnumber', '=', $dvnumber)
+        //     ->where('brcode', '=', $brcode)
+        //     ->delete();
 
         DvBodyAdvances::where('dvnumber', '=', $dvnumber)
             ->where('brcode', '=', $brcode)
@@ -866,7 +870,6 @@ class DVController extends Controller
             return response()->json(['message' => $e->getMessage()], 400);
         }
     }
-
 
     public function getDVDetails(Request $request)
     {
