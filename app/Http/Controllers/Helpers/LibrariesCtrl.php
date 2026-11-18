@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Helpers;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
 use App\Http\Controllers\UsersController;
+use App\Models\Finance\JvDvHead;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
@@ -529,6 +530,29 @@ class LibrariesCtrl extends Controller
 
     public function getAccounts($brcode)
     {
+        return $this->fetchAccounts($brcode);
+    }
+
+    public function getJvAccounts(Request $request, $brcode)
+    {
+        $validated = $request->validate([
+            'bookdate' => 'nullable|date',
+            'chksharing' => 'sometimes|array|max:500',
+            'chksharing.*' => 'required|string|max:100',
+        ]);
+
+        $sharingNumbers = array_values(array_unique(array_map('trim', $validated['chksharing'] ?? [])));
+        if (!empty($validated['bookdate'])) {
+            $period = Carbon::parse($validated['bookdate'])->format('Y-m');
+            $sharingNumbers[] = $period . '-04';
+            $sharingNumbers[] = $period . '-05';
+        }
+
+        return $this->fetchAccounts($brcode, $sharingNumbers);
+    }
+
+    private function fetchAccounts($brcode, ?array $sharingNumbers = null)
+    {
         $branch = LBBranch::select('BrLoc', 'company', 'mydb')
             ->where('BrCode', '=', $brcode)
             ->first();
@@ -559,6 +583,29 @@ class LibrariesCtrl extends Controller
                 if (isset($additional_queries[$branch->company])) {
                     $query->whereRaw($additional_queries[$branch->company]);
                 }
+            })
+            ->when($sharingNumbers !== null && $branch->company == 'EGMPC', function ($query) use ($brcode, $sharingNumbers) {
+                // Check the selected period's 04/05 JVs as well as explicit legacy sharing numbers.
+                if ($sharingNumbers !== [] && JvDvHead::where('brcode', $brcode)
+                    ->whereIn('jvnumber', $sharingNumbers)->exists()) {
+                    $query->whereRaw("LEFT(acctcode, 2) NOT IN ('90')")
+                        ->whereRaw("LEFT(acctcode, 4) NOT IN ('1000', '1100')");
+                }
+            })
+            ->when(trim((string) $brcode) === '003', function ($query) {
+                $query->where('acctname', 'not like', '% MAIN %')
+                    ->where('acctname', 'not like', 'MAIN %')
+                    ->where('acctname', 'not like', '% MAIN')
+                    ->where('acctname', '<>', 'MAIN');
+            })
+            ->when($branch->company === 'EGMPC', function ($query) use ($brcode) {
+                // Read branch assignments from the legacy COA, retaining NULL and unmatched accounts.
+                $query->whereNotExists(function ($subquery) use ($brcode) {
+                    $subquery->selectRaw('1')
+                        ->from('lbCoA as legacy_coa')
+                        ->whereColumn('legacy_coa.acctcode', 'lb_central_coa.acctcode')
+                        ->where('legacy_coa.bookcode', trim((string) $brcode));
+                });
             })
             ->distinct()
             ->orderBy('acctname', 'asc')

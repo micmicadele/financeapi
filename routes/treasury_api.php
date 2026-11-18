@@ -8,6 +8,7 @@ use App\Http\Controllers\Treasury\AccountsPayable\DV\CheckPrepController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JvApprovalRequestController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\AdvancesLiquidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\RFVController;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\RfvUnpostingRequestController;
@@ -233,6 +234,7 @@ Route::group(
 
                 Route::get('/cancellation-checks', [JVController::class, 'cancellationChecks']);
                 Route::get('/alljv', [JVController::class, 'getAllJV']);
+                Route::get('/accounts/{brcode}', [LibrariesCtrl::class, 'getJvAccounts']);
                 Route::post('/extract-rrf', [JVController::class, 'extractRrf']);
                 Route::post('/reverse-jv', [JVController::class, 'reverseJv']);
                 Route::post('/transfer-expense', [JVController::class, 'transferExpense']);
