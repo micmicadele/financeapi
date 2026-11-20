@@ -1189,27 +1189,23 @@ class DVController extends Controller
             ->where('brcode', $dv->brcode)
             ->groupBy('acctcode', 'acctname');
 
-        $debit = (clone $bodyQuery)
-            ->havingRaw('SUM(debit) > 0')
+        $body = (clone $bodyQuery)
+            ->havingRaw('SUM(debit) > 0 OR SUM(credit) > 0')
             ->get()
             ->toArray();
 
-        $credit = (clone $bodyQuery)
-            ->havingRaw('SUM(credit) > 0')
-            ->get()
-            ->toArray();
-
-        if (count(array_merge($credit, $debit)) == 0) {
+        if (count($body) == 0) {
             return response()->json(['message' => 'No Data Found'], 400);
         }
 
         $helper = new UtilitiesController();
 
-        $fixedCredit = $helper->arrayFixer($credit);
+        $fixedBody = $helper->arrayFixer($body);
+
 
         $pdf = Pdf::loadView(
             'Treasury.PrintingForms.AccountsPayable.DV.DV',
-            ['header' => $header, 'body' => array_merge($debit, $fixedCredit), 'signatories' => $signatories, 'payees' => $payees]
+            ['header' => $header, 'body' => ($fixedBody), 'signatories' => $signatories, 'payees' => $payees]
         )->setPaper('letter', 'portrait');
 
         return $pdf->stream('dv_' . $request->brcode . '_' . $request->dvnumber . ".pdf");
