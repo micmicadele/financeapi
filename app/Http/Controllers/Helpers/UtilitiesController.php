@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Helpers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use NumberToWords\NumberToWords;
@@ -320,7 +321,7 @@ class UtilitiesController extends Controller
 
     public function arrayFixer($codes)
     {
-        if ($codes instanceof \Illuminate\Support\Collection) {
+        if ($codes instanceof Collection) {
             $codes = $codes->toArray();
         }
 

@@ -1191,13 +1191,11 @@ class DVController extends Controller
 
         $debit = (clone $bodyQuery)
             ->havingRaw('SUM(debit) > 0')
-            ->havingRaw('SUM(credit) = 0')
             ->get()
             ->toArray();
 
         $credit = (clone $bodyQuery)
             ->havingRaw('SUM(credit) > 0')
-            ->havingRaw('SUM(debit) = 0')
             ->get()
             ->toArray();
 
