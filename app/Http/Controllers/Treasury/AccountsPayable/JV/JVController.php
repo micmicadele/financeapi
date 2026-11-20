@@ -1898,17 +1898,6 @@ class JVController extends Controller
                 if (!$current['success']) {
                     throw ValidationException::withMessages(['jvnumber' => $current['message']]);
                 }
-                if ($request->has('entryAccounts')) {
-                    $sync = $this->jvHelper;
-                    $hasAr = JVDvAr::where('brcode', $brcode)->where('jvnumber', $jvnumber)
-                        ->where(fn($q) => $q->whereNull('cancelled')->orWhere('cancelled', '<>', 1))->exists();
-                    if ($hasAr) {
-                        $details = $request->has('entryAccountDetails') ? $request->input('entryAccountDetails')
-                            : $this->getJvBodyDetails($brcode, $jvnumber)->toArray();
-                        $sync->checkDetails($request->entryAccounts, $details);
-                        $sync->syncAr($brcode, $jvnumber, $request->entryAccounts);
-                    }
-                }
 
                 JvDvHead::where('brcode', $brcode)
                     ->where('jvnumber', $jvnumber)
@@ -2414,9 +2403,6 @@ class JVController extends Controller
                 if (!$editable['success']) {
                     throw ValidationException::withMessages(['jvnumber' => $editable['message']]);
                 }
-                $main = JvDvBody::where('brcode', $brcode)->where('jvnumber', $request->jvnumber)
-                    ->where(fn($q) => $q->whereNull('cancelled')->orWhere('cancelled', '<>', 1))->get()->toArray();
-                $this->jvHelper->matchAr($main, $request->entryArDetails);
             }
 
             JVDvAr::where('brcode', $brcode)
