@@ -76,7 +76,7 @@
                         </td>
 
                         <td width="7%" style="font-size:11px; padding:1mm; font-weight: bold;" align="right">
-                            {{ number_format($row->vouchers_payable, 2) ?? '' }}
+                            {{ $row->vouchers_payable != '-' && $row->vouchers_payable ? number_format($row->vouchers_payable, 2) : '-' }}
                         </td>
 
                         <td width="33%" style="font-size:11px; padding:1mm;" align="left">
@@ -92,7 +92,8 @@
                         </td>
 
                         <td width="7%" style="font-size:11px; padding:1mm; font-weight: bold;" align="right">
-                            {{ number_format($row->check_amount, 2) ?? '' }}
+                            {{ $row->check_amount != '-' && $row->check_amount ? number_format($row->check_amount, 2) : '-' }}
+
                         </td>
 
                         <td width="7%" style="font-size:11px; padding:1mm; font-weight: bold;" align="left">

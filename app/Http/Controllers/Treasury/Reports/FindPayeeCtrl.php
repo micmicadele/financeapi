@@ -120,7 +120,7 @@ class FindPayeeCtrl extends Controller
         return $payee_data;
     }
 
-    private function getDVDetails(object $params)
+    private function getDVDetails(object &$params)
     {
 
         //fetch vp
@@ -130,7 +130,7 @@ class FindPayeeCtrl extends Controller
             ->whereRaw('tDvBody.acctcode IN (SELECT acctcode from ' . $params->my_database . '.dbo.lbCashAccts)')
             ->first();
 
-        $params->vouchers_payable = $vouchers_payable->amount ?? 0;
+        $params->vouchers_payable = $vouchers_payable->amount ?? '-';
 
         //determine payee
         $params->payee = $this->evaluatePayee($params);
@@ -140,7 +140,7 @@ class FindPayeeCtrl extends Controller
         return $params;
     }
 
-    private function evaluatePayee(object $params)
+    private function evaluatePayee(object &$params)
     {
         $payee = $params->payee;
 
@@ -181,14 +181,17 @@ class FindPayeeCtrl extends Controller
                 if ($prepared_on != '') {
                     $status = "PRE [" . $prepared_on . "]";
                 }
+                break;
             case 1:
                 if ($released_on != '') {
                     $status = "REL [" . $released_on . "]";
                 }
+                break;
             case 2:
                 if ($cleared_on != '') {
                     $status = "CLE [" . $cleared_on . "]";
                 }
+                break;
             case 4:
                 $jv = DVCheckData::select('jvnumber')
                     ->leftJoin('tJvDvHead', function ($join) {
@@ -206,6 +209,7 @@ class FindPayeeCtrl extends Controller
                     $status = 'C A N C E L L E D ' . $jv_stat;
                     $params->check_amount = 0;
                 }
+                break;
             case 5:
                 $status = 'NO CHECK';
                 $params->check_date = '';
