@@ -593,10 +593,16 @@ class LibrariesCtrl extends Controller
                 }
             })
             ->when(trim((string) $brcode) === '003', function ($query) {
-                $query->where('acctname', 'not like', '% MAIN %')
-                    ->where('acctname', 'not like', 'MAIN %')
-                    ->where('acctname', 'not like', '% MAIN')
-                    ->where('acctname', '<>', 'MAIN');
+                // Allow advances to EGMPC MAIN for LIPA only.
+                $query->where(function ($query) {
+                    $query->where('acctcode', '100 900-01')
+                        ->orWhere(function ($query) {
+                            $query->where('acctname', 'not like', '% MAIN %')
+                                ->where('acctname', 'not like', 'MAIN %')
+                                ->where('acctname', 'not like', '% MAIN')
+                                ->where('acctname', '<>', 'MAIN');
+                        });
+                });
             })
             ->when($branch->company === 'EGMPC', function ($query) use ($brcode) {
                 // Read branch assignments from the legacy COA, retaining NULL and unmatched accounts.
