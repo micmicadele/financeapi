@@ -68,17 +68,9 @@ class DVHelperCtrl extends Controller
             $brcode = '004';
         }
 
-        $branchDetails = LBBranch::selectRaw("BusName as RegName, Add1 as Address, CONCAT(wtTin, wtbrcode) AS TIN")
+        $branchDetails = LBBranch::selectRaw("BusName as RegName, City as Address, CONCAT(wtTin, wtbrcode) AS TIN")
             ->where('BrCode', '=', $brcode)
             ->first();
-
-        if ($brcode == '004') {
-            $secondaryDetails = LBBranch::selectRaw("Add1 as Address")
-                ->where('BrCode', '=', '001')
-                ->first();
-
-            $branchDetails->Address = $secondaryDetails->Address;
-        }
 
         return $branchDetails ?? (object) ['RegName' => '', 'Address' => '', 'TIN' => '', 'zipcode' => ''];
     }
