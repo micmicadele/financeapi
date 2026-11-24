@@ -306,13 +306,14 @@ class TakeUpSharingService
                     str_starts_with($row['acctcode'], $item['prefix'])
                 );
 
-                if ($definition === null) {
-                    return null;
-                }
-
-                return $this->jvEntry($definition['code'], $definition['name'], $row['debit'], $row['credit']);
+                return $this->jvEntry(
+                    $definition['code'] ?? $row['acctcode'],
+                    $definition['name'] ?? $row['acctname'],
+                    $row['debit'],
+                    $row['credit']
+                );
             })
-            ->filter(fn($row) => $row !== null && ($row['debit'] != 0.0 || $row['credit'] != 0.0))
+            ->filter(fn($row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
             ->values();
     }
 
@@ -461,7 +462,7 @@ class TakeUpSharingService
     {
         return function ($query) use ($column) {
             $query
-                ->whereRaw("LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906')")
+                ->whereRaw("LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906', '907')")
                 ->orWhereRaw("LEFT({$column}, 4) IN ('1000', '1100')");
         };
     }
@@ -470,7 +471,7 @@ class TakeUpSharingService
     {
         return function ($query) use ($column) {
             $query
-                ->whereRaw("LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906')")
+                ->whereRaw("LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906', '907')")
                 ->orWhereRaw("LEFT({$column}, 4) = '1000'")
                 ->orWhereRaw("LEFT({$column}, 4) = '1100'");
         };
@@ -479,7 +480,7 @@ class TakeUpSharingService
     private function accountOrderSql(string $column): string
     {
         return "CASE
-            WHEN LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906') THEN 1
+            WHEN LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906', '907') THEN 1
             WHEN LEFT({$column}, 4) = '1000' THEN 2
             WHEN LEFT({$column}, 4) = '1100' THEN 3
             ELSE 4
