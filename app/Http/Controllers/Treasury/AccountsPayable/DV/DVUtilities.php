@@ -18,6 +18,7 @@ use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\DVUtility;
 use App\Models\Libraries\Finance\DVUtilitySignatories;
+use App\Models\Libraries\Finance\TaxPayers;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\LBCashAccounts;
 use App\Models\Treasury\CashAccounts;
@@ -141,8 +142,6 @@ class DVUtilities extends Controller
         }
 
         try {
-
-
             $supplierDetails = explode(' [', $request->supplier);
             $supplierName = trim($supplierDetails[0]);
             $supplierTIN = isset($supplierDetails[1]) ? rtrim($supplierDetails[1], ']') : '';
@@ -689,9 +688,9 @@ class DVUtilities extends Controller
             ->whereIn('rrfnum', $references)
             ->first();
 
-        if (empty($exists)) {
-            return response()->json(['message' => 'No data found, please try again.'], 404);
-        }
+        // if (empty($exists)) {
+        //     return response()->json(['message' => 'No data found, please try again.'], 404);
+        // }
 
         $previouslyExtrcted = [];
 
@@ -754,6 +753,10 @@ class DVUtilities extends Controller
             ->where('dvnumber', '!=', $details->dvnumber)
             ->where('cancelled', 0)
             ->where('certno', '<>', '');
+
+        if (substr($details->brcode, 0, 1) == 7) {
+            $query->whereYear('dvdate', '>', 2022);
+        }
 
         if ($details->brcode == '001') {
             $query->whereIn('brcode', ['011', '400']);
@@ -864,7 +867,7 @@ class DVUtilities extends Controller
         }
     }
 
-    private function fetchRRF($details)
+    private function fetchRRF(object $details)
     {
         $referenceNumbers = explode(',', $details->refnumber);
         $particulars = "REPLENISHMENT OF REVOLVING FUND #" . implode(", ", $referenceNumbers);
@@ -908,6 +911,8 @@ class DVUtilities extends Controller
             if (!isset($combined[$acctcode])) {
                 $combined[$acctcode] = ['acctcode' => $acctcode, 'debit' => 0, 'credit' => 0];
             }
+
+
             $combined[$acctcode]['debit'] += $entry['debit'];
             $combined[$acctcode]['credit'] += $entry['credit'];
         }
@@ -932,9 +937,11 @@ class DVUtilities extends Controller
 
             $acc['acctname'] = $accountDetails->acctname ?? 'NOT DEFINED';
 
+            $valid_entry = false;
+
             if ((float) $acc['debit'] > 0) {
                 $totalDebit += (float) $acc['debit'];
-                $finalResult[] = $acc;
+                $valid_entry = true;
             }
 
             //if cash account add to vouchers payable
@@ -952,11 +959,15 @@ class DVUtilities extends Controller
                         $vouchersPayable += (float) $acc['credit'];
                     } else {
                         $totalCredit += (float) $acc['credit'];
-                        $finalResult[] = $acc;
+                        $valid_entry = true;
                     }
                 } else {
                     $vouchersPayable += (float) $acc['credit'];
                 }
+            }
+
+            if ($valid_entry) {
+                $finalResult[] = $acc;
             }
         }
 
@@ -966,7 +977,7 @@ class DVUtilities extends Controller
             $vouchersPayable = (float) $totalDebit - (float) $totalCredit;
         }
 
-        if ($details->Company == "CREMATORY" || $details->Company == "KIA" || $details->Company == "VENTURES" || $details->Company == 'GARDEN PAWS') {
+        if ($details->company == "CREMATORY" || $details->company == "KIA" || $details->company == "VENTURES" || $details->company == 'GARDEN PAWS') {
             $acctcode = '200 200';
         }
 
@@ -979,54 +990,106 @@ class DVUtilities extends Controller
 
         $finalResult[] = $payableEntry;
 
+        $payees = [];
+
+        //check if rrf exists
+        $rfvNonJV = RFVHead::selectRaw("recipient, rfvamount")
+            ->where('tRfvHead.brcode', $details->brcode)
+            ->where('tRfvHead.cancelled', '=', 0)
+            ->where('tRfvHead.jvnum', '=', 0)
+            ->whereIn('tRfvHead.rrfnum', $references)
+            ->get()
+            ->toArray();
+
+        $rfvWithJV = RFVHead::selectRaw("recipient, rfvamount")
+            ->where('tRfvHead.brcode', $details->brcode)
+            ->where('tRfvHead.cancelled', '=', 0)
+            ->where('tRfvHead.jvnum', '>', 0)
+            ->whereIn('tRfvHead.rrfnum', $references)
+            ->get()
+            ->toArray();
+
+        foreach (array_merge($rfvNonJV, $rfvWithJV) as $entry) {
+            $recipient = trim($entry['recipient']);
+            $amount = (float) $entry['rfvamount'];
+
+            if (!in_array($recipient, $payees)) {
+                //check if in ttaxpayer
+
+                $details = TaxPayers::select('TIN')
+                    ->where('RegName', $recipient)
+                    ->first();
+
+                if (empty($details)) {
+                    continue;
+                }
+
+                $payees[] = [
+                    'payee' => $recipient,
+                    'tin' => $details->TIN ?? 'xxx',
+                    'amount' => $amount,
+                ];
+            }
+        }
+
         return response()->json([
             'entries' => $finalResult,
-            'payee' => '',
-            'tin' => '',
+            'payees' => $payees,
             'particulars' => $particulars,
         ], 200);
     }
 
-    private function fetchCert($details)
+    private function fetchCert(object $details)
     {
         $referenceNumbers = explode(',', $details->refnumber);
 
-        //remove 0 and trim all rrfnumbers
         $references = array_values(array_filter(array_map(function ($value) {
-            return (trim($value)) ? (trim($value)) : null;
+            return trim($value);
         }, $referenceNumbers)));
 
-        //check if data exists
-        $certQuery = CertificationHead::select('description', 'remarks', 'supplier', 'tin')
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
-            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp']);
+        $certQuery = CertificationHead::select(
+            'CertNumber',
+            'description',
+            'remarks',
+            'supplier',
+            'tin'
+        )
+            ->whereIn(
+                DB::raw('CAST(SUBSTRING(CertNumber, 5, 8) AS numeric)'),
+                $references
+            )
+            ->whereRaw("LEFT(LTRIM(CertNumber), 3) <> ?", ['tmp']);
 
-        if ($details->brcode == '011') {
-            $certQuery->whereIn('brcode', ['011', '400', '001']);
-        } else if ($details->brcode == '700') {
-            $certQuery->whereIn('brcode', ['705']);
+        if ($details->brcode == '003') {
+            $certQuery->whereIn('brcode', ['003', '400', '001']);
+        } elseif ($details->brcode == '700') {
+            $certQuery->whereIn('brcode', ['705', '700']);
         } else {
             $certQuery->where('brcode', $details->brcode);
         }
 
-        $certHead = $certQuery->first();
+        $certHead = $certQuery->get();
 
+
+        $particulars = '';
+
+        // Get actual certificate numbers from CertificationHead
+        $certNumbers = $certHead->pluck('CertNumber')->toArray();
+
+        // Query CertificationBody using actual CertNumbers
         $poRefQuery = CertificationBody::select('PoNumber')
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
-            ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
+            ->whereIn('CertNumber', $certNumbers)
             ->where('PoNumber', '!=', '');
 
-        if ($details->brcode == '011') {
-            $poRefQuery->whereIn('brcode', ['011', '400', '001']);
-        } else if ($details->brcode == '700') {
-            $poRefQuery->whereIn('brcode', ['705']);
+        if ($details->brcode == '003') {
+            $poRefQuery->whereIn('brcode', ['003', '400', '001']);
+        } elseif ($details->brcode == '700') {
+            $poRefQuery->whereIn('brcode', ['705', '700']);
         } else {
             $poRefQuery->where('brcode', $details->brcode);
         }
 
-        $certBody = $poRefQuery
-            ->distinct()
-            ->get();
+        $certBody = $poRefQuery->distinct()->get();
 
         $POReferences = [];
 
@@ -1034,16 +1097,20 @@ class DVUtilities extends Controller
             $POReferences[] = $item->PoNumber;
         }
 
-        $certHead['particulars'] = ($certHead?->description ? $certHead->description : ($certHead->remarks ?? '')) . (count($POReferences) > 0 ? ' (PO Ref#: ' . implode(',', $POReferences) . ')' : '');
-        //
+        $particulars = $certHead->map(function ($cert) use ($POReferences) {
+            return ($cert->description ?: ($cert->remarks ?? ''))
+                . (count($POReferences) > 0
+                    ? ' (PO Ref#: ' . implode(',', $POReferences) . ')'
+                    : '');
+        });
 
         $poQuery = PurchaseHead::select('Terms')
             ->whereIn('PONumber', $POReferences);
 
-        if ($details->brcode == '011') {
-            $poQuery->whereIn('brcode', ['011', '400', '001']);
+        if ($details->brcode == '003') {
+            $poQuery->whereIn('brcode', ['003', '400', '001']);
         } else if ($details->brcode == '700') {
-            $poQuery->whereIn('brcode', ['705']);
+            $poQuery->whereIn('brcode', ['705', '700']);
         } else {
             $poQuery->where('brcode', $details->brcode);
         }
@@ -1058,17 +1125,17 @@ class DVUtilities extends Controller
             }
         }
 
-        $certHead['particulars'] .= (count($terms) > 0 ? ' (Terms: ' . implode(',', $terms) . ')' : '');
+        $particulars .= (count($terms) > 0 ? ' (Terms: ' . implode(',', $terms) . ')' : '');
 
         $joRefQuery = CertificationBody::select('JoNumber')
-            ->whereRaw("(CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
+            ->whereIn('CertNumber', $certNumbers)
             ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp'])
             ->where('JoNumber', '!=', '');
 
         if ($details->brcode == '011') {
             $joRefQuery->whereIn('brcode', ['001']);
         } else if ($details->brcode == '700') {
-            $joRefQuery->whereIn('brcode', ['705']);
+            $joRefQuery->whereIn('brcode', ['705', '700']);
         } else {
             $joRefQuery->where('brcode', $details->brcode);
         }
@@ -1083,16 +1150,16 @@ class DVUtilities extends Controller
             $JOReferences[] = $item->JoNumber;
         }
 
-        $certHead['particulars'] .= (count($JOReferences) > 0 ? ' (JO Ref#: ' . implode(',', $JOReferences) . ')' : '');
+        $particulars .= (count($JOReferences) > 0 ? ' (JO Ref#: ' . implode(',', $JOReferences) . ')' : '');
 
         $certMain = CertificationAcctEntry::selectRaw("acctcode, SUM(debit) as debit, SUM(credit) as credit")
-            ->whereRaw("(TRY_CAST(SUBSTRING(CertNumber, 5, 8) AS numeric) IN (" . implode(',', $references) . "))")
+            ->whereIn('CertNumber', $certNumbers)
             ->whereRaw("LEFT(LTRIM(CertNumber),3) <> ? ", ['tmp']);
 
         if ($details->brcode == '011') {
             $certMain->whereIn('brcode', ['011', '400', '001']);
         } else if ($details->brcode == '700') {
-            $certMain->whereIn('brcode', ['705']);
+            $certMain->whereIn('brcode', ['705', '700']);
         } else {
             $certMain->where('brcode', $details->brcode);
         }
@@ -1147,7 +1214,7 @@ class DVUtilities extends Controller
                 if ($details->brcode == '001') {
                     $cashAccQuery->whereIn('brcode', ['011', '400', '001']);
                 } else if ($details->brcode == '700') {
-                    $cashAccQuery->whereIn('brcode', ['705']);
+                    $cashAccQuery->whereIn('brcode', ['705', '700']);
                 } else {
                     $cashAccQuery->where('brcode', $details->brcode);
                 }
@@ -1185,13 +1252,18 @@ class DVUtilities extends Controller
 
         return response()->json([
             'entries' => $finalResult,
-            'payee' => $certHead['supplier'],
-            'tin' => $certHead['tin'],
-            'particulars' => $certHead['particulars'],
+            'payees' => [
+                [
+                    'payee' => $certHead->first()?->supplier,
+                    'tin' => $certHead->first()?->tin,
+                    'amount' => $vouchersPayable,
+                ]
+            ],
+            'particulars' => $particulars,
         ], 200);
     }
 
-    private function fetchRPCF($details)
+    private function fetchRPCF(object $details)
     {
         $referenceNumbers = explode(',', $details->refnumber);
 
@@ -1293,9 +1365,182 @@ class DVUtilities extends Controller
 
         return response()->json([
             'entries' => $finalResult,
-            'payee' => '',
-            'tin' => 'xxx',
+            'payees' => [],
             'particulars' => '',
         ], 200);
+    }
+
+    public function advancesFromEntries()
+    {
+        return (array) [
+            'CREMATORY' => (array) [
+                '001' => (array) ['acctcode' => '200 600', 'acctname' => 'ADVANCES FROM HO/BRANCHES'],
+                '011' => (array) ['acctcode' => '200 600-01', 'acctname' => 'ADVANCES FROM EGMPC MAIN'],
+                '002' => (array) ['acctcode' => '200 600-02', 'acctname' => 'ADVANCES FROM BINAN'],
+                '003' => (array) ['acctcode' => '200 600-03', 'acctname' => 'ADVANCES FROM LIPA CITY EGMPC'],
+                '004' => (array) ['acctcode' => '200 600-04', 'acctname' => 'ADVANCES FROM BATANGAS'],
+                '005' => (array) ['acctcode' => '200 600-05', 'acctname' => 'ADVANCES FROM EGMPC DAGUPAN'],
+                '009' => (array) ['acctcode' => '200 600-06', 'acctname' => 'ADVANCES FROM PENAFRANCIA'],
+                '010' => (array) ['acctcode' => '200 600-07', 'acctname' => "ADVANCES FROM BLOSSOMVILLE REALTY DEV'T CORP."],
+                '018' => (array) ['acctcode' => '200 600-08', 'acctname' => 'ADVANCES FROM EGMPC STA ROSA'],
+                '019' => (array) ['acctcode' => '200 600-09', 'acctname' => 'ADVANCES FROM EGMPC CONCEPCION'],
+                '020' => (array) ['acctcode' => '200 600-10', 'acctname' => 'ADVANCES FROM EGMPC CABUYAO'],
+                '006' => (array) ['acctcode' => '200 600-12', 'acctname' => 'ADVANCES FROM ECC-BAESA'],
+                '007' => (array) ['acctcode' => '200 600-13', 'acctname' => 'ADVANCES FROM ECC-BINAN'],
+                '008' => (array) ['acctcode' => '200 600-14', 'acctname' => 'ADVANCES FROM ECC DAGUPAN'],
+                '901' => (array) ['acctcode' => '200 600-15', 'acctname' => 'ADVANCES FROM ECC BALAGTAS'],
+                '021' => (array) ['acctcode' => '200 600-16', 'acctname' => 'ADVANCES FROM EGMPC CDO'],
+                '902' => (array) ['acctcode' => '200 600-18', 'acctname' => 'ADVANCES FROM ECC-NAGA'],
+                '904' => (array) ['acctcode' => '200 600-19', 'acctname' => 'ADVANCES FROM ECC-CDO'],
+                '905' => (array) ['acctcode' => '200 600-20', 'acctname' => 'ADVANCES FROM ECC-LIPA'],
+                '700' => (array) ['acctcode' => '200 700-01', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-CDO'],
+                '702' => (array) ['acctcode' => '200 700-02', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-NAGA'],
+                '703' => (array) ['acctcode' => '200 700-03', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-CABUYAO'],
+                '907' => (array) ['acctcode' => '200 700-05', 'acctname' => 'ADVANCES FROM ECC-STA ROSA'],
+                '500' => (array) ['acctcode' => '200 700-06', 'acctname' => 'ADVANCES FROM PRIME LEGACY'],
+                '701' => (array) ['acctcode' => '200 700-08', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-BATANGAS'],
+                '704' => (array) ['acctcode' => '200 700-09', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-CABANATUAN'],
+                '906' => (array) ['acctcode' => '200 700-10', 'acctname' => 'ADVANCES FROM ECC-CABANATUAN'],
+                '706' => (array) ['acctcode' => '200 700-11', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-DIVISORIA'],
+            ],
+            'GARDEN PAWS' => (array)  [
+                '001' => (array) ['acctcode' => '200 600', 'acctname' => 'ADVANCES FROM HO/BRANCHES'],
+                '011' => (array) ['acctcode' => '200 600-01', 'acctname' => 'ADVANCES FROM EGMPC MAIN'],
+                '002' => (array) ['acctcode' => '200 600-02', 'acctname' => 'ADVANCES FROM BIÑAN'],
+                '003' => (array) ['acctcode' => '200 600-03', 'acctname' => 'ADVANCES FROM LIPA CITY EGMPC'],
+                '004' => (array) ['acctcode' => '200 600-04', 'acctname' => 'ADVANCES FROM BATANGAS'],
+                '005' => (array) ['acctcode' => '200 600-05', 'acctname' => 'ADVANCES FROM EGMPC DAGUPAN'],
+                '009' => (array) ['acctcode' => '200 600-06', 'acctname' => 'ADVANCES FROM PENAFRANCIA'],
+                '010' => (array) ['acctcode' => '200 600-07', 'acctname' => "ADVANCES FROM BLOSSOMVILLE REALTY DEV'T CORP."],
+                '018' => (array) ['acctcode' => '200 600-08', 'acctname' => 'ADVANCES FROM EGMPC STA ROSA'],
+                '019' => (array) ['acctcode' => '200 600-09', 'acctname' => 'ADVANCES FROM EGMPC CONCEPCION'],
+                '020' => (array) ['acctcode' => '200 600-10', 'acctname' => 'ADVANCES FROM EGMPC CABUYAO'],
+                '006' => (array) ['acctcode' => '200 600-12', 'acctname' => 'ADVANCES FROM ECC-BAESA'],
+                '007' => (array) ['acctcode' => '200 600-13', 'acctname' => 'ADVANCES FROM ECC- BINAN'],
+                '008' => (array) ['acctcode' => '200 600-14', 'acctname' => 'ADVANCES FROM ECC DAGUPAN'],
+                '901' => (array) ['acctcode' => '200 600-15', 'acctname' => 'ADVANCES FROM ECC BALAGTAS'],
+                '021' => (array) ['acctcode' => '200 600-16', 'acctname' => 'ADVANCES FROM EGMPC CDO'],
+                '200' => (array) ['acctcode' => '200 600-18', 'acctname' => 'ADVANCES FROM BATANGAS VENTURES PROPERTIES AND MANAGEMENT CORP.'],
+                '902' => (array) ['acctcode' => '200 600-19', 'acctname' => 'ADVANCES FROM ECC-NAGA'],
+                '904' => (array) ['acctcode' => '200 600-20', 'acctname' => 'ADVANCES FROM ECC-CDO'],
+                '905' => (array) ['acctcode' => '200 600-21', 'acctname' => 'ADVANCES FROM ECC-LIPA'],
+                '907' => (array) ['acctcode' => '200 600-23', 'acctname' => 'ADVANCES FROM ECC-STA ROSA'],
+                '906' => (array) ['acctcode' => '200 600-24', 'acctname' => 'ADVANCES FROM ECC-CABANATUAN'],
+                '500' => (array) ['acctcode' => '200 600-25', 'acctname' => 'ADVANCES FROM PRIME LEGACY'],
+                '700' => (array) ['acctcode' => '200 600-26', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-CDO'],
+                '702' => (array) ['acctcode' => '200 600-27', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-NAGA'],
+                '703' => (array) ['acctcode' => '200 600-28', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-CABUYAO'],
+                '701' => (array) ['acctcode' => '200 600-29', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-BATANGAS'],
+                '704' => (array) ['acctcode' => '200 600-30', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-CABANATUAN'],
+                '706' => (array) ['acctcode' => '200 600-31', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-DIVISORIA'],
+                '023' => (array) ['acctcode' => '200 600-32', 'acctname' => 'ADVANCES FROM ETERNAL PARK GROUP-LIPA'],
+                '600' => (array) ['acctcode' => '200 600-33', 'acctname' => 'ADVANCES FROM GARDEN PAWS CORPORATION - STA ROSA'],
+                '000' => (array) ['acctcode' => '200 600-34', 'acctname' => 'ADVANCES FROM EGMPC OPOL'],
+                '022' => (array) ['acctcode' => '200 600-35', 'acctname' => 'ADVANCES FROM EGMPC - PACOL NAGA CITY'],
+                '601' => (array) ['acctcode' => '200 600-36', 'acctname' => 'ADVANCES FROM GARDEN PAWS CORPORATION - BAESA'],
+                '604' => (array) ['acctcode' => '200 600-37', 'acctname' => 'ADVANCES FROM GARDEN PAWS-CONCEPCION'],
+                '707' => (array) ['acctcode' => '200 600-39', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP.-BINAN'],
+                '603' => (array) ['acctcode' => '202 600-38', 'acctname' => 'ADVANCES FROM GARDEN PAWS-BIÑAN'],
+                '606' => (array) ['acctcode' => '202 600-39', 'acctname' => 'ADVANCES FROM GARDEN PAWS-CABANATUAN'],
+            ],
+            'EGMPC' => (array) [
+                '001' => (array) ['acctcode' => '200 1000', 'acctname' => 'ADVANCES FROM HO/BRANCHES'],
+                '011' => (array) ['acctcode' => '200 1000-01', 'acctname' => 'ADVANCES FROM EGMPC BAESA'],
+                '002' => (array) ['acctcode' => '200 1000-02', 'acctname' => 'ADVANCES FROM BINAN'],
+                '003' => (array) ['acctcode' => '200 1000-03', 'acctname' => 'ADVANCES FROM LIPA CITY EGMPC'],
+                '004' => (array) ['acctcode' => '200 1000-04', 'acctname' => 'ADVANCES FROM BATANGAS'],
+                '005' => (array) ['acctcode' => '200 1000-05', 'acctname' => 'ADVANCES FROM EGMPC DAGUPAN'],
+                '006' => (array) ['acctcode' => '200 1000-06', 'acctname' => 'ADVANCES FROM ECC-BAESA'],
+                '007' => (array) ['acctcode' => '200 1000-07', 'acctname' => 'ADVANCES FROM ECC- BINAN'],
+                '008' => (array) ['acctcode' => '200 1000-08', 'acctname' => 'ADVANCES FROM ECC DAGUPAN'],
+                '009' => (array) ['acctcode' => '200 1000-09', 'acctname' => 'ADVANCES FROM PENAFRANCIA'],
+                '010' => (array) ['acctcode' => '200 1000-10', 'acctname' => "ADVANCES FROM BLOSSOMVILLE REALTY DEV'T CORP."],
+                '018' => (array) ['acctcode' => '200 1000-11', 'acctname' => 'ADVANCES FROM EGMPC STA ROSA'],
+                '019' => (array) ['acctcode' => '200 1000-12', 'acctname' => 'ADVANCES FROM EGMPC CONCEPCION'],
+                '020' => (array) ['acctcode' => '200 1000-13', 'acctname' => 'ADVANCES FROM CABUYAO VENTURES'],
+                '021' => (array) ['acctcode' => '200 1000-14', 'acctname' => 'ADVANCES FROM EGMPC-CDO INC.'],
+                '901' => (array) ['acctcode' => '200 1000-15', 'acctname' => 'ADVANCES FROM ECC-BATANGAS'],
+                '902' => (array) ['acctcode' => '200 1000-16', 'acctname' => 'ADVANCES FROM ECC-NAGA'],
+                '905' => (array) ['acctcode' => '200 1000-17', 'acctname' => 'ADVANCES FROM ECC LIPA'],
+                '907' => (array) ['acctcode' => '200 1000-18', 'acctname' => 'ADVANCES FROM ECC STA ROSA'],
+                '000' => (array) ['acctcode' => '200 1000-20', 'acctname' => 'ADVANCES FROM EGMPC OPOL'],
+                '023' => (array) ['acctcode' => '200 1000-21', 'acctname' => 'ADVANCES FROM ETERNAL PARK GROUP-LIPA'],
+                '600' => (array) ['acctcode' => '200 1000-24', 'acctname' => 'ADVANCES FROM GARDEN PAWS CORP-STA ROSA'],
+                '601' => (array) ['acctcode' => '200 1000-25', 'acctname' => 'ADVANCES FROM GARDEN PAWS CORP-BAESA'],
+                '606' => (array) ['acctcode' => '200 1000-27', 'acctname' => 'ADVANCES FROM GARDEN PAWS CORP-CABANATUAN'],
+                '024' => (array) ['acctcode' => '200 1000-28', 'acctname' => 'ADVANCES FROM ETERNAL PARK GROUP-TINGGA ITAAS'],
+                '706' => (array) ['acctcode' => '200 1100-55', 'acctname' => 'ADVANCES FROM ECMC DIVISORIA'],
+            ],
+            'KIA' => (array) [
+                '001' => (array) ['acctcode' => '200 600', 'acctname' => 'ADVANCES FROM HO/BRANCHES'],
+                '011' => (array) ['acctcode' => '200 600-01', 'acctname' => 'ADVANCES FROM EGMPC MAIN'],
+                '002' => (array) ['acctcode' => '200 600-02', 'acctname' => 'ADVANCES FROM BIÑAN'],
+                '003' => (array) ['acctcode' => '200 600-03', 'acctname' => 'ADVANCES FROM LIPA CITY EGMPC'],
+                '004' => (array) ['acctcode' => '200 600-04', 'acctname' => 'ADVANCES FROM BATANGAS'],
+                '005' => (array) ['acctcode' => '200 600-05', 'acctname' => 'ADVANCES FROM EGMPC DAGUPAN'],
+                '009' => (array) ['acctcode' => '200 600-06', 'acctname' => 'ADVANCES FROM PENAFRANCIA'],
+                '010' => (array) ['acctcode' => '200 600-07', 'acctname' => 'ADVANCES FROM BLOSSOMVILLE REALTY DEV'],
+                '018' => (array) ['acctcode' => '200 600-08', 'acctname' => 'ADVANCES FROM EGMPC STA ROSA'],
+                '019' => (array) ['acctcode' => '200 600-09', 'acctname' => 'ADVANCES FROM EGMPC CONCEPCION'],
+                '020' => (array) ['acctcode' => '200 600-10', 'acctname' => 'ADVANCES FROM EGMPC CABUYAO'],
+                '006' => (array) ['acctcode' => '200 600-12', 'acctname' => 'ADVANCES FROM ECC-BAESA'],
+                '007' => (array) ['acctcode' => '200 600-13', 'acctname' => 'ADVANCES FROM ECC- BINAN'],
+                '008' => (array) ['acctcode' => '200 600-14', 'acctname' => 'ADVANCES FROM ECC DAGUPAN'],
+                '021' => (array) ['acctcode' => '200 600-16', 'acctname' => 'ADVANCES FROM EGMPC CDO'],
+                '902' => (array) ['acctcode' => '200 600-18', 'acctname' => 'ADVANCES FROM ECC-NAGA'],
+                '700' => (array) ['acctcode' => '200 700', 'acctname' => 'ADVANCES FROM ECMC - CDO'],
+                '702' => (array) ['acctcode' => '200 700-01', 'acctname' => 'ADVANCES FROM ECMC - NAGA'],
+                '703' => (array) ['acctcode' => '200 700-02', 'acctname' => 'ADVANCES FROM ECMC - CABUYAO'],
+                '905' => (array) ['acctcode' => '201 700-03', 'acctname' => 'ADVANCES FROM ECC-LIPA'],
+                '704' => (array) ['acctcode' => '201 700-06', 'acctname' => 'ADVANCES FROM ECMC-CABANATUAN'],
+            ],
+            'MORTUARY' => (array) [
+                '001' => (array) ['acctcode' => '200 600', 'acctname' => 'ADVANCES FROM HO/BRANCHES'],
+                '011' => (array) ['acctcode' => '200 600-01', 'acctname' => 'ADVANCES FROM EGMPC BAESA'],
+                '002' => (array) ['acctcode' => '200 600-02', 'acctname' => 'ADVANCES FROM BINAN'],
+                '003' => (array) ['acctcode' => '200 600-03', 'acctname' => 'ADVANCES FROM LIPA CITY EGMPC'],
+                '004' => (array) ['acctcode' => '200 600-04', 'acctname' => 'ADVANCES FROM BATANGAS'],
+                '005' => (array) ['acctcode' => '200 600-05', 'acctname' => 'ADVANCES FROM EGMPC DAGUPAN'],
+                '006' => (array) ['acctcode' => '200 600-06', 'acctname' => 'ADVANCES FROM ECC-BAESA'],
+                '007' => (array) ['acctcode' => '200 600-07', 'acctname' => 'ADVANCES FROM ECC- BINAN'],
+                '008' => (array) ['acctcode' => '200 600-08', 'acctname' => 'ADVANCES FROM ECC DAGUPAN'],
+                '009' => (array) ['acctcode' => '200 600-09', 'acctname' => 'ADVANCES FROM PENAFRANCIA'],
+                '010' => (array) ['acctcode' => '200 600-10', 'acctname' => 'ADVANCES FROM BLOSSOMVILLE REALTY DEV'],
+                '018' => (array) ['acctcode' => '200 600-11', 'acctname' => 'ADVANCES FROM EGMPC STA ROSA'],
+                '019' => (array) ['acctcode' => '200 600-12', 'acctname' => 'ADVANCES FROM EGMPC CONCEPCION'],
+                '020' => (array) ['acctcode' => '200 600-13', 'acctname' => 'ADVANCES FROM EGMPC CABUYAO'],
+                '021' => (array) ['acctcode' => '200 600-14', 'acctname' => 'ADVANCES FROM EGMP CDO INC.'],
+                '702' => (array) ['acctcode' => '200 600-15', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY - NAGA CITY'],
+                '700' => (array) ['acctcode' => '200 600-16', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP. - CDO'],
+                '703' => (array) ['acctcode' => '200 600-17', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP. - CABUYAO'],
+                '701' => (array) ['acctcode' => '200 600-18', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP. - BATANGAS'],
+                '902' => (array) ['acctcode' => '200 600-19', 'acctname' => 'ADVANCES FROM ECC NAGA'],
+                '704' => (array) ['acctcode' => '200 600-20', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP - CABANATUAN'],
+                '706' => (array) ['acctcode' => '200 600-21', 'acctname' => 'ADVANCES FROM ETERNAL CHAPEL AND MORTUARY CORP. - DIVISORIA'],
+                '901' => (array) ['acctcode' => '200 600-22', 'acctname' => 'ADVANCES FROM ECC BALAGTAS'],
+                '904' => (array) ['acctcode' => '200 600-23', 'acctname' => 'ADVANCES FROM ECC CDO'],
+                '500' => (array) ['acctcode' => '200 600-25', 'acctname' => 'ADVANCES FROM PRIME LEGACY'],
+                '000' => (array) ['acctcode' => '200 600-26', 'acctname' => 'ADVANCES FROM EGMPC OPOL'],
+                '022' =>  (array) ['acctcode' => '200 600-27', 'acctname' => 'ADVANCES FROM EGMPC PACOL'],
+
+            ],
+            'VENTURES' => (array) [
+                '001' => (array) ['acctcode' => '200 600', 'acctname' => 'ADVANCES FROM HO/BRANCHES'],
+                '011' => (array) ['acctcode' => '200 600-01', 'acctname' => 'ADVANCES FROM EGMPC MAIN'],
+                '002' => (array) ['acctcode' => '200 600-02', 'acctname' => 'ADVANCES FROM BINAN'],
+                '003' => (array) ['acctcode' => '200 600-03', 'acctname' => 'ADVANCES FROM LIPA CITY EGMPC'],
+                '004' => (array) ['acctcode' => '200 600-04', 'acctname' => 'ADVANCES FROM BATANGAS'],
+                '005' => (array) ['acctcode' => '200 600-05', 'acctname' => 'ADVANCES FROM EGMPC DAGUPAN'],
+                '009' => (array) ['acctcode' => '200 600-06', 'acctname' => 'ADVANCES FROM PENAFRANCIA'],
+                '010' => (array) ['acctcode' => '200 600-07', 'acctname' => 'ADVANCES FROM BLOSSOMVILLE REALTY DEVT CORP.'],
+                '018' => (array) ['acctcode' => '200 600-08', 'acctname' => 'ADVANCES FROM EGMPC STA ROSA'],
+                '019' => (array) ['acctcode' => '200 600-09', 'acctname' => 'ADVANCES FROM EGMPC CONCEPCION'],
+                '020' => (array) ['acctcode' => '200 600-10', 'acctname' => 'ADVANCES FROM EGMPC CABUYAO'],
+                '021' => (array) ['acctcode' => '200 600-11', 'acctname' => 'ADVANCES FROM EGMPC-CDO'],
+                '006' => (array) ['acctcode' => '200 600-12', 'acctname' => 'ADVANCES FROM ECC-BAESA'],
+                '007' => (array) ['acctcode' => '200 600-13', 'acctname' => 'ADVANCES FROM ECC- BINAN'],
+                '008' => (array) ['acctcode' => '200 600-14', 'acctname' => 'ADVANCES FROM ECC DAGUPAN'],
+            ],
+        ];
     }
 }

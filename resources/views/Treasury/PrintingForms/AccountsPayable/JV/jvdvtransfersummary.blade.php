@@ -108,7 +108,7 @@
     <div class="header">
         {{ $header->branchName }}
         <br>
-        DETAILED LIST OF HEAD OFFICE EXPENSES TO BE TRANSFERRED FROM BRANCH TO BAESA
+        DETAILED LIST OF HEAD OFFICE EXPENSES TO BE TRANSFERRED FROM BRANCH TO LIPA
         <br>
         FOR THE MONTH OF {{ $header->period }}
     </div>
@@ -118,62 +118,58 @@
             <tr>
                 <th class="account">ACCOUNT TITLE</th>
                 @foreach ($branches as $branch)
-                    <th class="branch-heading">
-                        {{ strtoupper(trim($branch->branchLocation ?? $branch->brcode ?? '')) }}
-                    </th>
+                <th class="branch-heading">
+                    {{ strtoupper(trim($branch->branchLocation ?? $branch->brcode ?? '')) }}
+                </th>
                 @endforeach
                 <th>TOTAL</th>
             </tr>
         </thead>
         <tbody>
             @foreach ($sections as $section)
-                <tr>
-                    <td class="department" colspan="{{ count($branches) + 2 }}">
-                        {{ $section['code'] }} - {{ $section['label'] }}
-                    </td>
-                </tr>
+            <tr>
+                <td class="department" colspan="{{ count($branches) + 2 }}">
+                    {{ $section['code'] }} - {{ $section['label'] }}
+                </td>
+            </tr>
 
-                @foreach ($section['rows'] as $row)
-                    <tr>
-                        <td>{{ $row['acctname'] }}</td>
-                        @foreach ($branches as $branch)
-                            @php
-                                $branchCode = trim($branch->brcode ?? '');
-                                $amount = round(floatval($row['amounts'][$branchCode] ?? 0), 2);
-                            @endphp
-                            <td class="amount">{{ $amount == 0.0 ? '-' : number_format($amount, 2) }}</td>
-                        @endforeach
-                        <td class="amount"><b>{{ number_format($row['total'], 2) }}</b></td>
-                    </tr>
+            @foreach ($section['rows'] as $row)
+            <tr>
+                <td>{{ $row['acctname'] }}</td>
+                @foreach ($branches as $branch)
+                @php
+                $branchCode = trim($branch->brcode ?? '');
+                $amount = round(floatval($row['amounts'][$branchCode] ?? 0), 2);
+                @endphp
+                <td class="amount">{{ $amount == 0.0 ? '-' : number_format($amount, 2) }}</td>
                 @endforeach
+                <td class="amount"><b>{{ number_format($row['total'], 2) }}</b></td>
+            </tr>
+            @endforeach
 
-                <tr class="rule">
-                    <td colspan="{{ count($branches) + 2 }}"></td>
-                </tr>
-                <tr class="subtotal">
-                    <td class="label">SUB-TOTAL</td>
-                    @foreach ($branches as $branch)
-                        @php
-                            $branchCode = trim($branch->brcode ?? '');
-                            $amount = round(floatval($section['totals'][$branchCode] ?? 0), 2);
-                        @endphp
-                        <td class="amount">{{ number_format($amount, 2) }}</td>
-                    @endforeach
-                    <td class="amount">{{ number_format($section['total'], 2) }}</td>
-                </tr>
-                <tr>
-                    <td colspan="{{ count($branches) + 2 }}" style="height:6px;"></td>
-                </tr>
+            <tr class="rule">
+                <td colspan="{{ count($branches) + 2 }}"></td>
+            </tr>
+            <tr class="subtotal">
+                <td class="label">SUB-TOTAL</td>
+                @foreach ($branches as $branch)
+                @php
+                $branchCode = trim($branch->brcode ?? '');
+                $amount = round(floatval($section['totals'][$branchCode] ?? 0), 2);
+                @endphp
+                <td class="amount">{{ number_format($amount, 2) }}</td>
+                @endforeach
+                <td class="amount">{{ number_format($section['total'], 2) }}</td>
+            </tr>
+            <tr>
+                <td colspan="{{ count($branches) + 2 }}" style="height:6px;"></td>
+            </tr>
             @endforeach
 
             <tr class="grand-total">
                 <td class="label">GRAND TOTAL</td>
                 @foreach ($branches as $branch)
-                    @php
-                        $branchCode = trim($branch->brcode ?? '');
-                        $amount = round(floatval($grandTotals[$branchCode] ?? 0), 2);
-                    @endphp
-                    <td class="amount">{{ number_format($amount, 2) }}</td>
+                <td class="amount">{{ number_format($grandTotals[trim($branch->brcode ?? '')] ?? 0, 2) }}</td>
                 @endforeach
                 <td class="amount">{{ number_format($grandTotal, 2) }}</td>
             </tr>

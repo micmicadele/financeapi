@@ -60,13 +60,13 @@ $logo = 'pet.png';
         <header>
             <table style="width: 100%; margin-top:5mm;">
                 <tr>
-                    <td style="background-color:#666666; text-align: left; font-size: 18px; font-weight: bold; padding-left:15px; height:10mm; width:7%;"></td>
+                    <td style="background-color:#666666; text-align: left; font-size: 18px; font-weight: bold; padding-left:15px; height:10mm; width:5%;"></td>
                     <td
-                        style="background-color:#999999; text-align:left; font-size:18px; font-weight:bold; padding-left:15px; height:10mm; width:93%;">
+                        style="background-color:#999999; text-align:left; font-size:18px; font-weight:bold; padding-left:15px; height:10mm; width:60%;">
                         JOURNAL VOUCHER
                     </td>
                     <td
-                        style="background-color:#999999; text-align: left; font-size: 30px; font-weight: bold; padding-left:15px; height:10mm; width:45%;">
+                        style="background-color:#999999; text-align: right; font-size: 26px; font-weight: bold; padding-right:5mm; height:10mm; width:35%; white-space: nowrap;">
                         NO. {{ $header->jvnumber }}
                     </td>
                 </tr>
@@ -96,7 +96,7 @@ $logo = 'pet.png';
                     style=" text-align: left; font-size: 12px; font-weight: bold; padding-left:15px; height:6mm; width:70%;">
                 </td>
                 <td
-                    style="font-size:30px; color:red; letter-spacing:7px; text-align:left; padding-top:0; padding-left:75mm;">
+                    style="font-size:30px; color:red; letter-spacing:3px; text-align:left; padding-top:0; padding-left:75mm;">
                     {{ $header->cancelledLabel ?: $header->draftLabel }}
                 </td>
             </tr>

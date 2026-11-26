@@ -10,7 +10,7 @@ class AdvancesLedgerBody extends Model
     use HasFactory;
     protected $table = 'tAdvLedgerBody';
     protected $connection = 'tfinance';
-
+    protected $primaryKey = 'uid';
     protected $fillable = [
         "myuid",
         "refdates",
@@ -23,6 +23,5 @@ class AdvancesLedgerBody extends Model
         "endbal",
         "cutoffdate"
     ];
-
     public $timestamps = false;
 }

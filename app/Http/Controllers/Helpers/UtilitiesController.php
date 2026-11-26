@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Helpers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use NumberToWords\NumberToWords;
@@ -37,7 +38,7 @@ class UtilitiesController extends Controller
             $library = new LibrariesCtrl;
             $branch = $library->getBranchDetails($brcode);
 
-            $ip = $branch->ipadd;
+            $ip = trim($branch->ipadd);
             $dbName = $db != "" ? $db : "IARS_" . $brcode;
             $dbName = $dbName != "" && $brcode == "018" ? "IARS" : $dbName;
 
@@ -256,7 +257,6 @@ class UtilitiesController extends Controller
 
         if ($and and ($b or $c)) {
             $word .= $word ? ' ' : '';
-            $word .= 'AND';
         }
 
         if ($b > 1) {
@@ -321,7 +321,7 @@ class UtilitiesController extends Controller
 
     public function arrayFixer($codes)
     {
-        if ($codes instanceof \Illuminate\Support\Collection) {
+        if ($codes instanceof Collection) {
             $codes = $codes->toArray();
         }
 

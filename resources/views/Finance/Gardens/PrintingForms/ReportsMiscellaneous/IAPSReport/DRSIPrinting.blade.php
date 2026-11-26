@@ -40,7 +40,8 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
+    => $footer])
     @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.drsi-header-main')
     @php
     // initialize
@@ -51,7 +52,7 @@
     @endphp
     <page>
         <!-- Define header and footer blocks before your content -->
-        <table style="font-size:11px; position:relative;  height:7mm;top:2mm; color:#222;">
+        <table style="font-size:11px; position:relative;  height:7mm;top:6mm; color:#222;">
             @foreach($body as $drsiData)
             @php
             $rowcounter++;
@@ -67,8 +68,9 @@
                 <td width='33mm' style="text-align: center;">{{$drsiData['dvnumber']}}</td>
             </tr>
             @endforeach
+
         </table>
-        <hr>
+
 
         </div>
     </page>

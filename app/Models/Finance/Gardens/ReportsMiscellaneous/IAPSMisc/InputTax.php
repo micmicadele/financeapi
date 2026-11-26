@@ -31,6 +31,7 @@ class InputTax extends Model
         'gtcappurchase',
         'gtothpurchase',
         'inputamt',
+        'isDeleted',
         'tinuid',
         'modified'
     ];

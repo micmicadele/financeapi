@@ -10,15 +10,13 @@ use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\SJHead;
 use App\Models\Libraries\Finance\HoAcct;
-use App\Models\Finance\tCrjBody;
 use App\Models\Finance\tCrjHead;
 use App\Models\Finance\Tdvbodydetail;
-use App\Models\Finance\tfin_gltrans;
 use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
-use App\Models\Finance\tSjBody;
 use App\Models\Finance\tSjHead;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINBudget;
 use App\Models\Libraries\Finance\TFINGeneralLedger;
@@ -29,25 +27,23 @@ use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
-use Dompdf\FrameDecorator\Table;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\MockObject\Stub\ReturnStub;
 
 class GeneralLedger extends Controller
 {
     public function getChart(Request $request)
     {
+        $request->validate([
+            "brcode" => "required",
+            "cutoffdate" => "required",
+        ]);
+
         try {
             $today = Carbon::today()->format("m/d/Y");
             $rem = $request->userId . ' | ' . $today;
             $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
-
-            $request->validate([
-                "brcode" => "required",
-                "cutoffdate" => "required",
-            ]);
 
             $postedRecord = TFINGLTrans::where('brcode', $request->brcode)
                 ->whereDate('cutoffdate', '=', $cutoffdate)
@@ -122,6 +118,12 @@ class GeneralLedger extends Controller
 
     public function updateChart(Request $request)
     {
+        $request->validate([
+            'brcode'    => 'required',
+            'type'      => 'required',
+            'row'       => 'required'
+        ]);
+
         $brcode = $request->brcode;
         $type = $request->type;
         $rowDetails = $request->row;
@@ -510,7 +512,7 @@ class GeneralLedger extends Controller
         $cutoffdate = date('Y-m-d', strtotime($request->date_from));
         $cutoffdate2 = Carbon::parse($request->date_to)->startOfMonth()->toDateString();
         //-- Chart of Accounts
-        $ledgerData = tFin_GlTrans::where('brcode', $request->brcode)
+        $ledgerData = TFINGLTrans::where('brcode', $request->brcode)
             ->whereBetween('cutoffdate', [$request->date_from, $request->date_to])
             ->when($acctcode, function ($query) use ($acctcode) {
                 $query->where('acctcode', $acctcode);
@@ -2007,7 +2009,7 @@ class GeneralLedger extends Controller
                 ->whereDate('cutoffdate', $disDate)
                 ->where('posted', 1)
                 ->first();
-            if ($rschk) {
+            if (!$rschk) {
                 $unposted .= ' > ' . date("F", strtotime($disDate)) . ' ';
             }
         }
@@ -2018,8 +2020,10 @@ class GeneralLedger extends Controller
         $rsfin = TFINGeneralLedger::join('lbCoA', 'tfin_gl.acctcode', 'lbCoA.acctcode')
             ->select('tfin_gl.acctcode', 'lbCoA.acctname', DB::raw('SUM(debit) as dr'), DB::raw('SUM (credit) as cr'))
             ->where('tfin_gl.brcode', $brcode)
-            ->where('debit', '!=', 0)
-            ->orWhere('credit', '!=', 0)
+            ->where(function ($q) {
+                $q->where('debit', '!=', 0)
+                    ->orWhere('credit', '!=', 0);
+            })
             ->whereBetween(DB::raw('cast(cutoffdate as date)'), [$dateFrom, $dateTo])
             ->where(function ($query) {
                 $query->where('tfin_gl.remarks', '<>', '')
@@ -2028,7 +2032,7 @@ class GeneralLedger extends Controller
             ->groupBy('tfin_gl.acctcode', 'lbCoA.acctname')
             ->get();
 
-        if ($rsfin) {
+        if (!$rsfin->isEmpty()) {
             foreach ($rsfin as $row) {
                 $acctcode = trim($row->acctcode);
                 $subcode = floatval(substr($acctcode, 0, 4));

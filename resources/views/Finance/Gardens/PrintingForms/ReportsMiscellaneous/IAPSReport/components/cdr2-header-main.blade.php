@@ -2,8 +2,10 @@
  <header>
      <table style="font-size: 11px; border-bottom: solid 1px black; width: 100%;">
          <td>
-             <div><b>CHECK REGISTER BOOK - {{ $header['branch_name'] }}</b></div>
-             <div style="text-transform: uppercase;font-size:12px"><b>FOR THE MONTH OF {{$header['month']}} </b></div>
+             <div><b>CHECK REGISTER BOOK</b></div>
+             <div style="text-transform: uppercase;font-size:12px"><b>{{ $header['branch_name'] }}</b></div>
+             <div style="text-transform: uppercase;font-size:12px"><b>FOR THE MONTH OF
+                     {{$header['month'].' '. $header['year'] }} </b></div>
              <div style="text-transform: uppercase;font-size:12px"><b>PERIOD COVERAGE: </b>{{ $header['period'] }}</div>
          </td>
      </table>

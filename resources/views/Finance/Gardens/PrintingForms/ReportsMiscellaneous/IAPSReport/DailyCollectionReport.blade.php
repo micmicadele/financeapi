@@ -40,7 +40,8 @@
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
+    => $footer])
     @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.dcr-header-main')
     @php
     // initialize
@@ -83,41 +84,41 @@
             @endphp
             @endif
             <tr>
-                <td width='20mm' height='16' style='text-align: center;'>
+                <td width='20mm' style='text-align: center;'>
                     {{ Carbon::parse($data['Date'])->format('M-d-y') }}
                 </td>
-                <td width='10mm' height='16' style='text-align: center;'>
+                <td width='13mm' style='text-align: center;'>
                     {{ $data['ContractNumber'] }}
                 </td>
-                <td width='95mm' height='16' style='text-align: left;'>
+                <td width='90mm' style='text-align: left;'>
                     {{ ($data['Buyer']) }}
                 </td>
-                <td width='17mm' height='16' style='text-align: right;'>
+                <td width='13mm' style='text-align: left;'>
                     {{ $data['ORNum'] }}
                 </td>
-                <td width='17mm' height='16' style='text-align: right;'>
+                <td width='13mm' style='text-align: left;'>
                     {{ $data['CheckNum'] }}
                 </td>
-                <td width='15mm' height='16' style='text-align: right;'>
+                <td width='21mm' style='text-align: right;'>
                     {{ $data['Cash'] == 0 ? '--' : number_format($data['Cash'],2) }}
                 </td>
 
-                <td width='15mm' height='16' style='text-align: right;'>
+                <td width='21mm' style='text-align: right;'>
                     {{ $data['Full']  == 0 ? '--' : number_format($data['Full'],2)}}
                 </td>
 
-                <td width='22mm' height='16' style='text-align: right;'>
+                <td width='21mm' style='text-align: right;'>
                     {{ ($data['Install']) == 0 ? '--' :number_format( $data['Install'],2) }}
                 </td>
 
-                <td width='22mm' height='16' style='text-align: right;'>
+                <td width='21mm' style='text-align: right;'>
                     {{ ($data['Downp']) ==0 ? '--' :number_format($data['Downp'],2) }}
                 </td>
 
-                <td width='15mm' height='16' style='text-align: right;'>
+                <td width='15mm' style='text-align: right;'>
                     {{ ($data['Evat']) == 0? '--' :number_format($data['Evat'],2)}}
                 </td>
-                <td width='27mm' height='16' style='text-align: right;'>
+                <td width='20mm' style='text-align: left;'>
                     @if(!empty($data['AcctCode']) && count($data['AcctCode']) > 0)
                     @foreach ($data['AcctCode'] as $acc)
                     {{$acc}} <br />
@@ -133,13 +134,13 @@
                     @endphp
                     @endif
                 </td>
-                <td width='26.5mm' height='16' style='text-align: right;'>
+                <td width='20mm' style='text-align: right;'>
                     @foreach ($data['cDebit'] as $debit)
                     {{$debit != '' ? number_format($debit,2) : '-'}} <br />
                     @endforeach
                 </td>
 
-                <td width='26.5mm' height='16' style='text-align: right;'>
+                <td width='20mm' style='text-align: right;'>
                     @foreach ($data['cCredit'] as $credit)
                     {{$credit != '' ? number_format($credit,2) : '-'}} <br />
                     @endforeach
@@ -147,21 +148,20 @@
             </tr>
             @endforeach
             <tr>
-
-                <td colspan="20">
+                <td colspan="13">
                     <hr />
                 </td>
             </tr>
             <tr>
                 <td colspan="5" align='right'><b>GRAND TOTAL : </b></td>
-                <td width="14mm" align='right'>{{number_format($totalCash,2)}}</td>
-                <td width="14mm" align='right'>{{number_format($totalFull,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalInstall,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalDownP,2)}}</td>
+                <td width="23mm" align='right'>{{number_format($totalCash,2)}}</td>
+                <td width="23mm" align='right'>{{number_format($totalFull,2)}}</td>
+                <td width="22mm" align='right'>{{number_format($totalInstall,2)}}</td>
+                <td width="22mm" align='right'>{{number_format($totalDownP,2)}}</td>
                 <td width="15mm" align='right'>{{number_format($totalEvat,2)}}</td>
-                <td width="27mm" align='right'>&nbsp;</td>
-                <td width="25mm" align='right'>{{number_format($totalDr,2)}}</td>
-                <td width="25mm" align='right'>{{number_format($totalCr,2)}}</td>
+                <td width="20mm" align='right'>&nbsp;</td>
+                <td width="20mm" align='right'>{{number_format($totalDr,2)}}</td>
+                <td width="20mm" align='right'>{{number_format($totalCr,2)}}</td>
             </tr>
         </table>
         </div>

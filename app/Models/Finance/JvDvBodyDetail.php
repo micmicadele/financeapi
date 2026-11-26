@@ -15,6 +15,7 @@ class JvDvBodyDetail extends Model
     protected $connection = 'tfinance';
 
     protected $table = 'tJvDvBodyDetail';
+    protected $primaryKey = 'uid';
 
     protected $fillable = [
         'brcode',
@@ -30,6 +31,8 @@ class JvDvBodyDetail extends Model
         'remarks',
         'uid',
         'atc_code',
+        'cancelled',
+        'canceldate',
     ];
 
     public function headForBranch()

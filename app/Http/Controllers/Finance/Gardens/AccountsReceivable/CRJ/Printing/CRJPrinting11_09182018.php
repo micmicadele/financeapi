@@ -4,31 +4,33 @@ namespace App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\Printing;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRJ\CashReceiptsJournalHelpers;
+use App\Http\Controllers\Helpers\StringHelperCtrl;
 use App\Models\Finance\CRJHead;
 use App\Models\Finance\CRJjvEntry;
 use App\Models\Finance\CRJLot;
 use App\Models\Finance\CRJLotDetail;
 use App\Models\Finance\CRJSundries;
-use App\Models\Finance\ORSource;
 use App\Models\Finance\SJHead;
+use App\Models\Finance\tExpand;
+use App\Services\Finance\AccountsReceivable\CRJ\CRJCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 
 class CRJPrinting11_09182018 extends Controller
 {
     private CashReceiptsJournalHelpers $helpers;
 
-    public function __construct()
+    public function __construct(private readonly CRJCacheService $cache)
     {
         $this->helpers = new CashReceiptsJournalHelpers();
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // Entry point – POST (params from request body, not URL)
-    // ──────────────────────────────────────────────────────────────────────────
 
-    public function CRJPrinting11_09182018(Request $request)
+    // BOOK ENTRIES TO UI, ORIGINAL LOTS IN PRINTING
+    public function CRJPrinting11_09182018(Request $request): Response
     {
         set_time_limit(0);
         ini_set('memory_limit', '10G');
@@ -38,7 +40,8 @@ class CRJPrinting11_09182018 extends Controller
             'brcode'       => 'required|string',
             'start_period' => 'required|date',
             'end_period'   => 'required|date',
-            'user_id'      => 'required|string',
+            'user_id'      => 'required',
+            'force'        => 'nullable|boolean',
         ]);
 
         $companyCode = trim($validated['company_code']);
@@ -49,9 +52,13 @@ class CRJPrinting11_09182018 extends Controller
         $jvno        = date('Y-m', strtotime($date1));
         $repyear     = (int) date('Y', strtotime($date2));
         $rem         = $userId . ' [' . date('mdYHi') . ']';
+        // force=true (RECALCULATE) bypasses the cache read so the report is recomputed (and JV
+        // entries re-generated) from the freshly-extracted tables; the cache is overwritten below.
+        $force       = $request->boolean('force');
 
-        $db1 = ($brcode === '018') ? 'IARS' : 'IARS_' . $brcode;
+        $db1        = ($brcode === '018') ? 'IARS' : 'IARS_' . $brcode;
         $lotTypeMap = $this->loadLotTypeMap($db1);
+        $expandMap  = $this->loadExpandMap($brcode);
 
         $totals = [
             'gprlot'          => 0.0,
@@ -70,10 +77,26 @@ class CRJPrinting11_09182018 extends Controller
         ];
 
         if (!$this->hasCrjHeadRecords($brcode, $date1, $date2)) {
-            return response()->json(['message' => 'Cash Receipt Journal is not found.'], 404);
+            return response()->json(['message' => 'Cash Receipts Journal is not found.'], 404);
         }
 
-        $coaTemplate = $this->buildChartOfAccountsMap($brcode, $date1, $date2);
+        // Layer 3 — serve cached PDF directly (no DB calls, no JV writes)
+        $cachedPdfPath = $force ? null : $this->cache->getPdfPath($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2);
+        if ($cachedPdfPath !== null) {
+            return response()->file($cachedPdfPath, ['Content-Type' => 'application/pdf']);
+        }
+
+        // Layer 2 — serve pre-computed view data (skips all DB queries and JV writes)
+        $cachedView = $force ? null : $this->cache->getViewData($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2);
+        if ($cachedView !== null) {
+            $pdf = Pdf::loadView(
+                'Finance.PrintingForms.CRJ.crj-print11-naga',
+                $cachedView
+            )->setPaper('folio', 'landscape');
+            return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
+        }
+
+        $coaTemplate = $this->helpers->buildChartOfAccountsMap($brcode, $date1, $date2, ['100 200-01', '400 200-01', '200 500-01'], 1);
 
         $crjRows = CRJHead::select(
             'uid',
@@ -88,7 +111,7 @@ class CRJPrinting11_09182018 extends Controller
             ->whereNotIn('uid', function ($query) use ($brcode) {
                 $query->select('fin_tbl_crjhead_1.uid')
                     ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjhead_1.brcode', $brcode)
                     ->where(function ($q) use ($brcode) {
                         $q->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -99,26 +122,26 @@ class CRJPrinting11_09182018 extends Controller
             ->whereBetween('ordate', [$date1, $date2])
             ->where('brcode', $brcode)
             ->orderBy('orsource')
+            ->orderBy('ordate')
             ->orderBy('ornumber')
             ->get();
 
         // Build all CRJ entry objects up-front (one pass)
         $crjEntries = [];
         foreach ($crjRows as $row) {
-            $crjEntries[] = $this->buildCrjEntry($row, $brcode, $db1, $lotTypeMap);
+            $crjEntries[] = $this->buildCrjEntry($row, $brcode, $db1, $lotTypeMap, $expandMap);
         }
 
         $branchDetails = $this->helpers->getBranch($brcode);
         $orsourceData  = [];
         $jv1arrdetails = [];
+        $jv3arrdetails = [];
 
         $uniqueSources = array_unique(array_column($crjEntries, 'orsrc'));
 
         foreach ($uniqueSources as $source) {
             $source     = trim($source);
-            $sourceName = strtoupper(trim(
-                ORSource::where('sourcecode', $source)->value('sourcename') ?? ''
-            ));
+            $sourceName = $this->cache->getOrSourceName($source);
 
             // COA map is re-zeroed per source inside buildBookEntries
             $coaMap = $coaTemplate;
@@ -138,10 +161,9 @@ class CRJPrinting11_09182018 extends Controller
                     $source,
                     $lotTypeMap,
                     $jv1arrdetails,
+                    $jv3arrdetails,
                     $totals['gprlot'],
-                    $totals['gprcrypt'],
                     $totals['output'],
-                    $totals['evat_crypt'],
                     $contyear
                 );
 
@@ -183,19 +205,35 @@ class CRJPrinting11_09182018 extends Controller
                     $totals['disc_crypt']
                 );
 
+                $planPlusCombined = null;
+                if (!empty($planData['grand_total']) || !empty($plusData['grand_total'])) {
+                    $ppcKeys = ['gcol11', 'gcol21', 'gcol31', 'gcol41', 'gcol51', 'gcol61', 'gcol71', 'gcol81', 'gcol91', 'gcol101'];
+                    $ppc = [];
+                    foreach ($ppcKeys as $k) {
+                        $pv  = (float) str_replace(',', '', $planData['grand_total'][$k] ?? '0');
+                        $xv  = (float) str_replace(',', '', $plusData['grand_total'][$k] ?? '0');
+                        $sum = $pv + $xv;
+                        $ppc[$k] = $sum != 0 ? number_format($sum, 2) : '-';
+                    }
+                    $planPlusCombined = $ppc;
+                }
+
                 $gpc = [
-                    'lots' => $lotData      ?? [],
-                    'plan' => $planData     ?? [],
-                    'plus' => $plusData     ?? [],
-                    'disc' => $discountData ?? [],
+                    'lots'               => !empty($lotData['sections']) ? $lotData  : null,
+                    'plan'               => !empty($planData['rows'])    ? $planData : null,
+                    'plus'               => !empty($plusData['rows'])    ? $plusData : null,
+                    'disc'               => null,
+                    'plan_plus_combined' => $planPlusCombined,
                 ];
             }
 
-            $key = $source . '^' . $sourceName;
-            $orsourceData[$key] = [
-                'orsource' => $orSourceResult,
-                'accounts' => $bookEntries,
-                'gpc'      => $gpc,
+            $orsourceData[$source] = [
+                'source_code' => $source,
+                'source_name' => $sourceName,
+                'orsource'    => $orSourceResult,
+                'accounts'    => $bookEntries,
+                'gpc'         => $gpc,
+                'area_disc'   => !empty($discountData['sections']) ? $discountData : null,
             ];
         }
 
@@ -210,13 +248,15 @@ class CRJPrinting11_09182018 extends Controller
             return response()->json(['message' => 'Error persisting JV entries: ' . $e->getMessage()], 500);
         }
 
-        $breakdown = $this->buildBreakdown($jv1arrdetails);
+        $breakdown     = $this->buildBreakdown($jv1arrdetails);
+        $breakdown_jv3 = $this->buildBreakdownJv3($jv3arrdetails);
 
         $header = [
             'draft'          => '',
             'jvno'           => $jvno . '-01',
-            'title'          => 'CASH RECEIPT JOURNAL - LOTS',
-            'print_name'     => 'CASH RECEIPT JOURNAL - LOTS',
+            'jvno_3'         => $jvno . '-03',
+            'title'          => 'CASH RECEIPTS JOURNAL',
+            'print_name'     => 'CASH RECEIPTS JOURNAL',
             'branch_details' => $branchDetails['branch_name'],
             'start_period'   => $date1,
             'end_period'     => $date2,
@@ -224,24 +264,32 @@ class CRJPrinting11_09182018 extends Controller
             'covered_period' => 'COVERED PERIOD ' . date('F Y', strtotime($date1)),
         ];
 
-        $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.Lot2.crj-lot',
-            ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'jv_info' => $jvInfo]
-        )->setPaper('folio', 'landscape');
+        $viewData = ['header' => $header, 'body' => $orsourceData, 'breakdown' => $breakdown, 'breakdown_jv3' => $breakdown_jv3, 'jv_info' => $jvInfo];
 
-        return $pdf->stream('CRJ-LOTS_' . $date2 . '.pdf');
+        // return response()->json($viewData);
+
+        $pdfBytes = Pdf::loadView(
+            'Finance.Gardens.PrintingForms.AccountsReceivable.CRJ.crj-print11-naga',
+            $viewData
+        )->setPaper('folio', 'landscape')->output();
+
+        $this->cache->storeViewData($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2, $viewData);
+        $this->cache->storePdf($brcode, $companyCode, 'crjprint11_09182018', $date1, $date2, $pdfBytes);
+
+        return response($pdfBytes, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="CRJ-LOTS_' . $date2 . '.pdf"',
+        ]);
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // Guard – mirrors legacy first SQL
-    // ──────────────────────────────────────────────────────────────────────────
 
     private function hasCrjHeadRecords(string $brcode, string $date1, string $date2): bool
     {
         return CRJHead::whereNotIn('uid', function ($query) use ($brcode) {
             $query->select('fin_tbl_crjhead_1.uid')
                 ->from('fin_tbl_crjhead as fin_tbl_crjhead_1')
-                ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
+                ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjhead_1.areaid', '=', 'fin_tbl_areagpr.areaid')
                 ->where('fin_tbl_crjhead_1.brcode', $brcode)
                 ->where(function ($q) use ($brcode) {
                     $q->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -254,83 +302,51 @@ class CRJPrinting11_09182018 extends Controller
             ->exists();
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // Lot-type map: areaid → 'crypt'|'entombment' (O(1) vs O(n) per entry)
-    // ──────────────────────────────────────────────────────────────────────────
-
+    // tExpand check in resolveLotType() handles EPI crypt before this map.
     private function loadLotTypeMap(string $db1): array
     {
         $rows = DB::table("{$db1}.dbo.tLots")
             ->selectRaw('RTRIM(AreaId) as AreaId, RTRIM(LotType) as LotType')
-            ->whereIn('LotType', ['entombment', 'crypt'])
+            ->whereRaw("LOWER(RTRIM(LotType)) IN ('entombment', 'crypt')")
             ->distinct()
             ->get();
 
         $map = [];
         foreach ($rows as $row) {
-            $map[strtolower(trim($row->AreaId))] = strtolower(trim($row->LotType));
+            $map[strtolower(trim($row->AreaId))] = $row->LotType;
         }
 
         return $map;
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // COA map keyed by acctcode for O(1) lookup – includes crypt accounts
-    // ──────────────────────────────────────────────────────────────────────────
-
-    private function buildChartOfAccountsMap(string $brcode, string $date1, string $date2): array
+    private function loadExpandMap(string $brcode): array
     {
-        $rows = CRJSundries::select('fin_tbl_crjsundries.acctcode', 'lbCoA.acctname')
-            ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
-            ->leftJoin('lbCoA', 'lbCoA.acctcode', '=', 'fin_tbl_crjsundries.acctcode')
-            ->whereNotIn('fin_tbl_crjsundries.acctcode', ['100 200-01', '400 200-01', '200 500-01'])
-            ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
-            ->where('fin_tbl_crjhead.brcode', $brcode)
-            ->orderBy('fin_tbl_crjsundries.acctcode')
-            ->distinct()
+        $rows = tExpand::where('BrCode', $brcode)
+            ->where('BookCode', $brcode)
             ->get();
 
         $map = [];
         foreach ($rows as $row) {
-            $code = $row->acctcode;
-            $name = is_null($row->acctname)
-                ? ''
-                : trim(str_replace(["'", '/'], ['`', '|'], $row->acctname));
-            $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
+            $areaId       = strtolower(trim($row->AreaId));
+            $map[$areaId] = $row->reporttag === 'EPI' ? 'epi' : 'crypt';
         }
-
-        foreach (
-            [
-                '100 200-01' => 'CONTRACTS RECEIVABLE LOT',
-                '100 200-04' => 'CONTRACTS RECEIVABLE CRYPT',
-                '100 200-07' => 'CONTRACTS RECEIVABLE EPI CRYPT',
-                '400 200-01' => 'INTEREST INCOME - LOT',
-                '400 200-02' => 'INTEREST INCOME - CRYPT',
-                '200 500-01' => 'EVAT - OUTPUT TAX',
-            ] as $code => $name
-        ) {
-            $map[$code] = ['acctcode' => $code, 'acctname' => $name, 'debit' => 0.0, 'credit' => 0.0];
-        }
-
         return $map;
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // CRJ entry builder – one object per CRJHead row
     // Removes redundant inner CRJHead::select('uid') re-query from legacy
-    // ──────────────────────────────────────────────────────────────────────────
-
-    private function buildCrjEntry(object $row, string $brcode, string $db1, array $lotTypeMap): array
+    private function buildCrjEntry(object $row, string $brcode, string $db1, array $lotTypeMap, array $expandMap): array
     {
         $headuid    = $row->uid;
         $orsource   = $row->orsource;
         $ornumber   = $row->ornumber;
         $orstatus   = trim($row->orstatus);
         $contnumber = trim($row->contractnumber);
-        $payee      = str_replace('`', "'", ucwords(strtolower($row->payee)));
+        $payee      = StringHelperCtrl::toProperCase(str_replace('`', "'", $row->payee));
         $ordate     = substr($row->ordate, 0, 10);
         $amount     = round((float) $row->amount, 2);
-        $ltype      = $this->resolveLotType($contnumber, $brcode, $db1, $headuid, $lotTypeMap);
+        $ltype      = $this->resolveLotType($contnumber, $brcode, $db1, $headuid, $lotTypeMap, $expandMap);
 
         $coltype   = [];
         $principal = [];
@@ -389,16 +405,14 @@ class CRJPrinting11_09182018 extends Controller
         ];
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // Lot-type resolver: epi → SJHead, crypt/entombment → pre-loaded map (O(1))
-    // ──────────────────────────────────────────────────────────────────────────
-
     private function resolveLotType(
         string $contnumber,
         string $brcode,
         string $db1,
         int    $headuid,
-        array  $lotTypeMap
+        array  $lotTypeMap,
+        array  $expandMap
     ): string {
         // 1. SJHead EPI flag
         $epi = SJHead::where('contno', $contnumber)
@@ -410,7 +424,7 @@ class CRJPrinting11_09182018 extends Controller
             return 'epi';
         }
 
-        // 2. Classify by crypt/entombment via pre-loaded map
+        // 2. Get areaid from CRJLotDetail
         $lotDetail = CRJLotDetail::select('areaid')
             ->where('headuid', $headuid)
             ->first();
@@ -420,27 +434,32 @@ class CRJPrinting11_09182018 extends Controller
         }
 
         $areaid = strtolower(trim($lotDetail->areaid));
-        $ltype  = $lotTypeMap[$areaid] ?? '';
 
-        // 3. Fallback: IARS tLots EPI tag
+        // 3. tExpand check: SJ-independent EPI crypt classification
+        if (isset($expandMap[$areaid])) {
+            return $expandMap[$areaid];
+        }
+
+        // 4. Pre-loaded lot-type map (areaid-keyed, from IARS tLots)
+        $ltype = $lotTypeMap[$areaid] ?? '';
+
+        // 5. Fallback: direct IARS tLots query
         if ($ltype === '') {
-            $epiLot = DB::table("{$db1}.dbo.tLots")
+            $lot = DB::table("{$db1}.dbo.tLots")
+                ->selectRaw("LOWER(RTRIM(LotType)) as ltype")
                 ->where('AreaId', $areaid)
-                ->where('LotType', 'epi')
+                ->whereRaw("LOWER(RTRIM(LotType)) IN ('epi', 'crypt', 'entombment')")
                 ->first();
 
-            if ($epiLot) {
-                return 'epi';
+            if ($lot) {
+                return $lot->ltype;
             }
         }
 
         return $ltype;
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // OR-source detail rows with running totals
-    // ──────────────────────────────────────────────────────────────────────────
-
     private function buildOrSourceData(array $crjEntries, string $source): array
     {
         $rows      = [];
@@ -468,63 +487,70 @@ class CRJPrinting11_09182018 extends Controller
                 ? $entry['orstatus']
                 : $entry['contnum'];
 
-            $rows[] = [
-                'ordate'    => $entry['ordate'],
-                'ornum'     => $entry['ornum'],
-                'contnum'   => $contnumPrint,
-                'payee'     => $entry['payee'],
-                'paytype'   => $entry['paytype'],
-                'principal' => $entry['principal'],
-                'interest'  => $entry['interest'],
-                'acctcode'  => $entry['acctcode'],
-                'debit'     => $entry['debit'],
-                'credit'    => $entry['credit'],
-                'evat'      => $evat != 0.0 ? round($evat, 2) : 0,
-            ];
+            $paymentLines = [];
+            foreach ($entry['paytype'] as $i => $type) {
+                $prin = (float) ($entry['principal'][$i] ?? 0);
+                $intr = (float) ($entry['interest'][$i]  ?? 0);
+                $detailPri += $prin;
+                $detailInt += $intr;
+                $paymentLines[] = [
+                    'type'      => strtoupper($type),
+                    'principal' => $this->helpers->formatOrDash($prin),
+                    'interest'  => $this->helpers->formatOrDash($intr),
+                ];
+            }
 
-            foreach ($entry['principal'] as $v) {
-                $detailPri += (float) $v;
+            $sundryLines = [];
+            foreach ($entry['acctcode'] as $i => $code) {
+                $dr = (float) ($entry['debit'][$i]  ?? 0);
+                $cr = (float) ($entry['credit'][$i] ?? 0);
+                $detailDr += $dr;
+                $detailCr += $cr;
+                $sundryLines[] = [
+                    'code'   => $code,
+                    'debit'  => $this->helpers->formatOrDash($dr),
+                    'credit' => $this->helpers->formatOrDash($cr),
+                ];
             }
-            foreach ($entry['interest']  as $v) {
-                $detailInt += (float) $v;
-            }
-            foreach ($entry['debit']     as $v) {
-                $detailDr  += (float) $v;
-            }
-            foreach ($entry['credit']    as $v) {
-                $detailCr  += (float) $v;
-            }
+
+            $rowCount = max(1, count($paymentLines), count($sundryLines));
+            while (count($paymentLines) < $rowCount) $paymentLines[] = null;
+            while (count($sundryLines)  < $rowCount) $sundryLines[]  = null;
+
+            $rows[] = [
+                'ordate'         => $entry['ordate'],
+                'ornum'          => $entry['ornum'],
+                'contractnumber' => $contnumPrint,
+                'payee'          => $entry['payee'],
+                'evat'           => $this->helpers->formatOrDash($evat),
+                'row_count'      => $rowCount,
+                'payment_lines'  => $paymentLines,
+                'sundry_lines'   => $sundryLines,
+            ];
         }
 
         return [
             'data'    => $rows,
             'summary' => [
-                'principal' => (float) $detailPri,
-                'interest'  => (float) $detailInt,
-                'debit'     => (float) $detailDr,
-                'credit'    => (float) $detailCr,
-                'evat'      => (float) $totalEvat,
+                'principal' => $this->helpers->formatOrDash($detailPri),
+                'interest'  => $this->helpers->formatOrDash($detailInt),
+                'debit'     => $this->helpers->formatOrDash($detailDr),
+                'credit'    => $this->helpers->formatOrDash($detailCr),
+                'evat'      => $this->helpers->formatOrDash($totalEvat),
             ],
         ];
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // Book-entries (COA) block – O(entries) via keyed map
     // Fixes O(n²): legacy did foreach($newcoa) inside foreach($crjEntries)
-    // Handles lot / crypt / epi / entombment account segregation
-    // ──────────────────────────────────────────────────────────────────────────
-
+    // All lot types share 100 200-01 / 400 200-01 — no crypt/EPI segregation (matches naga-james legacy)
     private function buildBookEntries(array $crjEntries, string $source, array &$coaMap): array
     {
-        $sumPrin     = 0.0;  // lot + entombment → 100 200-01
-        $sumCrypt    = 0.0;  // crypt            → 100 200-04
-        $sumEpi      = 0.0;  // epi              → 100 200-07
-        $sumInte     = 0.0;  // lot interest     → 400 200-01
-        $sumICrypt   = 0.0;  // crypt interest   → 400 200-02
-        $sumIEpi     = 0.0;  // epi interest     → 400 200-02
-        $sumVat      = 0.0;  // EVAT output      → 200 500-01
-        $sumDr       = 0.0;
-        $sumCr       = 0.0;
+        $sumPrin = 0.0;  // all principal → 100 200-01
+        $sumInte = 0.0;  // all interest  → 400 200-01
+        $sumVat  = 0.0;  // EVAT output   → 200 500-01
+        $sumDr   = 0.0;
+        $sumCr   = 0.0;
 
         // Reset balances for this source pass
         foreach ($coaMap as &$entry) {
@@ -538,36 +564,22 @@ class CRJPrinting11_09182018 extends Controller
                 continue;
             }
 
-            $ltype = trim($suma['ltype']);
-
             foreach ($suma['principal'] as $v) {
-                $amt = (float) $v;
-                match ($ltype) {
-                    'crypt'   => $sumCrypt += $amt,
-                    'epi'     => $sumEpi   += $amt,
-                    default   => $sumPrin  += $amt,
-                };
-                $sumCr += $amt;
+                $amt     = (float) $v;
+                $sumPrin += $amt;
+                $sumCr   += $amt;
             }
 
             foreach ($suma['interest'] as $v) {
-                $amt = (float) $v;
-                match ($ltype) {
-                    'crypt'   => $sumICrypt += $amt,
-                    'epi'     => $sumIEpi   += $amt,
-                    default   => $sumInte   += $amt,
-                };
-                $sumCr += $amt;
+                $amt     = (float) $v;
+                $sumInte += $amt;
+                $sumCr   += $amt;
             }
 
             foreach ($suma['intvat'] as $v) {
-                $amt = (float) $v;
-                match ($ltype) {
-                    'crypt'   => $sumICrypt -= $amt,
-                    'epi'     => $sumIEpi   -= $amt,
-                    default   => $sumInte   -= $amt,
-                };
-                $sumVat += $amt;
+                $amt     = (float) $v;
+                $sumInte -= $amt;
+                $sumVat  += $amt;
             }
 
             foreach (array_keys($suma['acctcode']) as $h) {
@@ -594,10 +606,7 @@ class CRJPrinting11_09182018 extends Controller
         foreach (
             [
                 '100 200-01' => $sumPrin,
-                '100 200-04' => $sumCrypt,
-                '100 200-07' => $sumEpi,
                 '400 200-01' => $sumInte,
-                '400 200-02' => $sumICrypt + $sumIEpi,
                 '200 500-01' => $sumVat,
             ] as $code => $value
         ) {
@@ -620,29 +629,22 @@ class CRJPrinting11_09182018 extends Controller
             $accountRows[] = [
                 'acctcode' => $entry['acctcode'],
                 'acctname' => $entry['acctname'],
-                'pdr'      => $dr != 0 ? $dr : 0,
-                'pcr'      => $cr != 0 ? $cr : 0,
+                'pdr'      => $this->helpers->formatOrDash($dr),
+                'pcr'      => $this->helpers->formatOrDash($cr),
             ];
-        }
-
-        if (empty($accountRows)) {
-            return [];
         }
 
         return [
             'data'    => $accountRows,
             'summary' => [
-                'debit'  => (float) $sumDr,
-                'credit' => (float) $sumCr,
+                'debit'  => $this->helpers->formatOrDash($sumDr),
+                'credit' => $this->helpers->formatOrDash($sumCr),
             ],
         ];
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // JV persistence – called once after OR-source loop, wrapped in transaction
-    // Fixes: original createJournalVoucher() had no DB::beginTransaction/commit
-    // ──────────────────────────────────────────────────────────────────────────
-
+    // Matches crjprint11-naga-james.php: LOT + PLAN only, no crypt accounts in JV
     private function persistJvEntries(
         string $brcode,
         string $date1,
@@ -656,21 +658,14 @@ class CRJPrinting11_09182018 extends Controller
         $jvno2 = $jvno . '-03';
         $jvInfo = [$jvno1 => [], $jvno2 => []];
 
-        $gprlot     = $totals['gprlot'];
-        $gprcrypt   = $totals['gprcrypt'];
-        $gprentomb  = $totals['gprentomb'];
-        $gprplan    = $totals['gprplan'];
-        $output     = $totals['output'];
-        $disc       = $totals['discount'];
-        $discCrypt  = $totals['disc_crypt'];
-        $discEntomb = $totals['disc_entomb'];
-        $vatDisc    = $totals['vat_disc'];
-        $vatDiscCrypt  = $totals['vat_disc_crypt'];
-        $evatCrypt  = $totals['evat_crypt'];
-        $evatEntomb = $totals['evat_entomb'];
-        $evatPlan   = $totals['evat_plan'];
+        $gprlot  = $totals['gprlot'];
+        $gprplan = $totals['gprplan'];
+        $output  = $totals['output'];
+        $disc    = $totals['discount'];
+        $vatDisc = $totals['vat_disc'];
+        $evatPlan = $totals['evat_plan'];
 
-        if (!($gprlot > 0 || $gprplan > 0 || $gprcrypt > 0 || $gprentomb > 0 || $output > 0 || $disc > 0)) {
+        if (!($gprlot > 0 || $gprplan > 0 || $output > 0 || $disc > 0)) {
             return;
         }
 
@@ -681,77 +676,49 @@ class CRJPrinting11_09182018 extends Controller
             ->where('expansion', 0)
             ->delete();
 
-        // JV #1 – Realization of GPR
-        if ($gprlot > 0 || $gprentomb > 0) {
-            $debit = $gprlot + $gprentomb;
-            CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '200 400-01', 'UNREALIZED GROSS PROFIT LOT', $debit, 0.0, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $debit, 0.0);
-        }
-        if ($gprcrypt > 0) {
-            CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '200 400-04', 'UNREALIZED GROSS PROFIT CRYPT', $gprcrypt, 0.0, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('200 400-04', 'UNREALIZED GROSS PROFIT CRYPT', $gprcrypt, 0.0);
+        // JV #1 – Realization of GPR (LOT + PLAN only)
+        if ($gprlot > 0) {
+            CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '200 400-01', 'UNREALIZED GROSS PROFIT LOT', $gprlot, 0.0, 0, $rem));
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $gprlot, 0.0);
         }
         if ($gprplan > 0) {
             CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $gprplan, 0.0, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $gprplan, 0.0);
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $gprplan, 0.0);
+        }
+        if ($gprlot > 0 || $gprplan > 0) {
+            if ($gprlot > 0) {
+                CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '400 100-09', 'REALIZED GROSS PROFIT - LOT', 0.0, $gprlot, 0, $rem));
+                $jvInfo[$jvno1][] = $this->helpers->jvLine('400 100-09', 'REALIZED GROSS PROFIT - LOT', 0.0, $gprlot);
+            }
+            if ($gprplan > 0) {
+                CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan, 0, $rem));
+                $jvInfo[$jvno1][] = $this->helpers->jvLine('400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan);
+            }
+            $tot = $gprlot + $gprplan;
+            $jvInfo[$jvno1][] = $this->helpers->jvLine('', 'TOTAL', $tot, $tot);
         }
 
-        if ($gprlot > 0 || $gprentomb > 0) {
-            $credit = $gprlot + $gprentomb;
-            CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '400 100-09', 'REALIZED GROSS PROFIT - LOT', 0.0, $credit, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('400 100-09', 'REALIZED GROSS PROFIT - LOT', 0.0, $credit);
-        }
-        if ($gprcrypt > 0) {
-            CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '400 100-10', 'REALIZED GROSS PROFIT - CRYPT', 0.0, $gprcrypt, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('400 100-10', 'REALIZED GROSS PROFIT - CRYPT', 0.0, $gprcrypt);
-        }
-        if ($gprplan > 0) {
-            CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno1, '400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan, 0, $rem));
-            $jvInfo[$jvno1][] = $this->jvLine('400 100-11', 'REALIZED GROSS PROFIT - PLAN', 0.0, $gprplan);
-        }
-
-        if ($gprlot > 0 || $gprcrypt > 0 || $gprentomb > 0 || $gprplan > 0) {
-            $tot = $gprlot + $gprcrypt + $gprentomb + $gprplan;
-            $jvInfo[$jvno1][] = $this->jvLine('', 'TOTAL', $tot, $tot);
-        }
-
-        // JV #3 – Adjustments on rebates and discounts
-        if ($output > 0 || $disc > 0 || $discCrypt > 0 || $evatCrypt > 0) {
-            $ugpCrypt  = $discCrypt   + $vatDiscCrypt + $evatCrypt;
-            $ugpEntomb = $discEntomb  + $evatEntomb;
-            $ugpLot    = $disc        + $vatDisc     + $output    + $ugpEntomb;
-            $ugpPlan   = $evatPlan;
+        // JV #3 – Adjustment on rebates and discounts (matches legacy naga: all EVAT into one LOT bucket)
+        $allEvat = $output + $evatPlan;
+        if ($allEvat > 0 || $disc > 0) {
+            $ugpLot = $disc + $vatDisc + $allEvat;
 
             if ($ugpLot > 0) {
-                CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '200 400-01', 'UNREALIZED GROSS PROFIT LOT', $ugpLot, 0.0, 0, $rem));
-                $jvInfo[$jvno2][] = $this->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $ugpLot, 0.0);
-            }
-            if ($ugpCrypt > 0) {
-                CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '200 400-04', 'UNREALIZED GROSS PROFIT CRYPT', $ugpCrypt, 0.0, 0, $rem));
-                $jvInfo[$jvno2][] = $this->jvLine('200 400-04', 'UNREALIZED GROSS PROFIT CRYPT', $ugpCrypt, 0.0);
-            }
-            if ($ugpPlan > 0) {
-                CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $ugpPlan, 0.0, 0, $rem));
-                $jvInfo[$jvno2][] = $this->jvLine('200 400-02', 'UNREALIZED GROSS PROFIT PLAN', $ugpPlan, 0.0);
+                CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '200 400-01', 'UNREALIZED GROSS PROFIT LOT', $ugpLot, 0.0, 0, (string) $vatDisc));
+                $jvInfo[$jvno2][] = $this->helpers->jvLine('200 400-01', 'UNREALIZED GROSS PROFIT LOT', $ugpLot, 0.0);
             }
         }
-
-        $disTotalDiscount = $disc + $discCrypt + $discEntomb;
-        if ($disTotalDiscount > 0) {
-            $credit = $disTotalDiscount + $vatDisc + $vatDiscCrypt;
-            CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '502 210', 'REBATES AND DISCOUNTS', 0.0, $credit, 0, $rem));
-            $jvInfo[$jvno2][] = $this->jvLine('502 210', 'REBATES AND DISCOUNTS', 0.0, $credit);
+        if ($disc > 0) {
+            CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '502 210', 'REBATES AND DISCOUNTS', 0.0, $disc + $vatDisc, 0, $rem));
+            $jvInfo[$jvno2][] = $this->helpers->jvLine('502 210', 'REBATES AND DISCOUNTS', 0.0, $disc + $vatDisc);
         }
-
-        $disTotalOutput = $output + $evatCrypt + $evatEntomb + $evatPlan;
-        if ($disTotalOutput > 0) {
-            CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '200 500-01', 'EVAT - OUTPUT TAX', 0.0, $disTotalOutput, 0, $rem));
-            $jvInfo[$jvno2][] = $this->jvLine('200 500-01', 'EVAT - OUTPUT TAX', 0.0, $disTotalOutput);
+        if ($allEvat > 0) {
+            CRJjvEntry::create($this->jvEntryData($brcode, $date1, $date2, $jvno2, '200 500-01', 'EVAT - OUTPUT TAX', 0.0, $allEvat, 0, $rem));
+            $jvInfo[$jvno2][] = $this->helpers->jvLine('200 500-01', 'EVAT - OUTPUT TAX', 0.0, $allEvat);
         }
-
-        if ($output > 0 || $disc > 0 || $discCrypt > 0) {
-            $tot = $disTotalDiscount + $vatDisc + $vatDiscCrypt + $disTotalOutput;
-            $jvInfo[$jvno2][] = $this->jvLine('', 'TOTAL', $tot, $tot);
+        if ($allEvat > 0 || $disc > 0) {
+            $tot = $disc + $vatDisc + $allEvat;
+            $jvInfo[$jvno2][] = $this->helpers->jvLine('', 'TOTAL', $tot, $tot);
         }
     }
 
@@ -782,58 +749,77 @@ class CRJPrinting11_09182018 extends Controller
         ];
     }
 
-    private function jvLine(string $acctcode, string $acctname, float $debit, float $credit): array
-    {
-        return [
-            'acctcode' => $acctcode,
-            'acctname' => $acctname,
-            'debit'    => $debit  != 0 ? number_format($debit,  2) : '-',
-            'credit'   => $credit != 0 ? number_format($credit, 2) : '-',
-        ];
-    }
-
-    // ──────────────────────────────────────────────────────────────────────────
-    // Breakdown of per-year lot/plan profits (jv1arrdetails → view table)
-    // Removes the dead $jv3_details variable from the legacy file
-    // ──────────────────────────────────────────────────────────────────────────
-
     private function buildBreakdown(array $jv1arrdetails): array
     {
         if (empty($jv1arrdetails)) {
             return [];
         }
-
         sort($jv1arrdetails);
-        $txonlot  = 0.0;
-        $txonplan = 0.0;
-        $rows     = [];
+        $txonlot = $txonplan = $txonplanplus = 0.0;
+        $rows    = [];
 
         foreach ($jv1arrdetails as $row) {
-            $xonlot  = max(0.0, (float) $row['onlot']);
-            $xonplan = max(0.0, (float) $row['onplan']);
-            $txonlot  += $xonlot;
-            $txonplan += $xonplan;
-
+            $xonlot      = max(0.0, (float) $row['onlot']);
+            $xonplan     = max(0.0, (float) $row['onplan']);
+            $xonplanplus = max(0.0, (float) ($row['onplanplus'] ?? 0.0));
+            $txonlot      += $xonlot;
+            $txonplan     += $xonplan;
+            $txonplanplus += $xonplanplus;
             $rows[] = [
-                'xcontyear' => $row['contyear'],
-                'xonlot'    => $xonlot  != 0 ? number_format($xonlot,  2) : '-',
-                'xonplan'   => $xonplan != 0 ? number_format($xonplan, 2) : '-',
+                'xcontyear'   => $row['contyear'],
+                'xonlot'      => $xonlot      != 0 ? number_format($xonlot,      2) : '-',
+                'xonplan'     => $xonplan     != 0 ? number_format($xonplan,     2) : '-',
+                'xonplanplus' => $xonplanplus != 0 ? number_format($xonplanplus, 2) : '-',
             ];
         }
 
         $rows[] = [
-            'xcontyear' => 'TOTAL',
-            'xonlot'    => $txonlot  != 0 ? number_format($txonlot,  2) : '-',
-            'xonplan'   => $txonplan != 0 ? number_format($txonplan, 2) : '-',
+            'xcontyear'   => 'TOTAL',
+            'xonlot'      => $txonlot      != 0 ? number_format($txonlot,      2) : '-',
+            'xonplan'     => $txonplan     != 0 ? number_format($txonplan,     2) : '-',
+            'xonplanplus' => $txonplanplus != 0 ? number_format($txonplanplus, 2) : '-',
         ];
 
         return $rows;
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // Gross profit – LOT (crypt/entombment aware, same query structure as legacy)
-    // ──────────────────────────────────────────────────────────────────────────
+    private function buildBreakdownJv3(array $jv3arrdetails): array
+    {
+        if (empty($jv3arrdetails)) {
+            return [];
+        }
+        sort($jv3arrdetails);
+        $txonlot = 0.0;
+        $rows    = [];
 
+        foreach ($jv3arrdetails as $row) {
+            $xlot            = (float) $row['onlot'];
+            $xonlotdisc      = (float) $row['onlotdisc'];
+            $xgpr            = (float) $row['gpr'];
+            $evat1           = ($xlot - $xonlotdisc) * 12 / 112;
+            $evat2           = $xonlotdisc * 12 / 112;
+            $discNetOfPcfVat = ($xonlotdisc * 0.9) - $evat2;
+            $xonlot          = $evat1 + $evat2 + ($discNetOfPcfVat * $xgpr);
+            $txonlot         += $xonlot;
+            $rows[] = [
+                'xcontyear'   => $row['contyear'],
+                'xonlot'      => $xonlot > 0 ? number_format($xonlot, 2) : '-',
+                'xonplan'     => '-',
+                'xonplanplus' => '-',
+            ];
+        }
+
+        $rows[] = [
+            'xcontyear'   => 'TOTAL',
+            'xonlot'      => $txonlot != 0 ? number_format($txonlot, 2) : '-',
+            'xonplan'     => '-',
+            'xonplanplus' => '-',
+        ];
+
+        return $rows;
+    }
+
+    // Gross profit – LOT (all lot types → same bucket; no crypt/EPI segregation)
     private function lotGrossProfitComputation(
         string $brcode,
         int    $repyear,
@@ -842,23 +828,25 @@ class CRJPrinting11_09182018 extends Controller
         string $source,
         array  $lotTypeMap,
         array  &$jv1arrdetails,
+        array  &$jv3arrdetails,
         float  &$totalgprlot,
-        float  &$totalgprcrypt,
         float  &$totaloutput,
-        float  &$totalevat_crypt,
         int    &$contyear
     ): array {
+        // RTRIM/CAST/ñ-normalization + contractyear>0 + orsource pushed into SQL: matches
+        // naga-james truth L477 exactly (prevents duplicate area/year blocks from
+        // un-normalized areaname casing/whitespace, and drops contractyear=0/NULL rows).
         $lotRows = CRJLotDetail::select(
-            'fin_tbl_crjlot_detail.areaid',
-            'fin_tbl_crjlot_detail.orsource',
-            'fin_tbl_crjlot_detail.areaname',
-            'fin_tbl_crjlot_detail.contractyear'
+            DB::raw("RTRIM(fin_tbl_crjlot_detail.orsource) as orsource"),
+            DB::raw("RTRIM(fin_tbl_crjlot_detail.areaid) as areaid"),
+            DB::raw("REPLACE(REPLACE(RTRIM(fin_tbl_crjlot_detail.areaname), 'ñ', 'N'), 'Ñ', 'N') as areaname"),
+            DB::raw("CAST(fin_tbl_crjlot_detail.contractyear as INT) as contractyear")
         )
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjlot_detail.headuid', function ($q) use ($brcode) {
                 $q->select('headuid')
                     ->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -867,61 +855,63 @@ class CRJPrinting11_09182018 extends Controller
             })
             ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
             ->where('fin_tbl_crjhead.brcode', $brcode)
-            ->orderBy('fin_tbl_crjlot_detail.orsource')
-            ->orderBy('fin_tbl_crjlot_detail.areaname')
-            ->orderBy('fin_tbl_crjlot_detail.contractyear')
+            ->where('fin_tbl_crjlot_detail.orsource', $source)
+            ->whereRaw('CAST(fin_tbl_crjlot_detail.contractyear as INT) > 0')
+            ->orderBy('orsource')
+            ->orderBy('areaname')
+            ->orderBy('contractyear')
             ->distinct()
             ->get();
 
-        $gprLotData  = [];
-        $prevAreaid  = '';
-        $area        = '';
-        $header      = 0;
+        $sections       = [];
+        $currentSection = null;
+        $prevAreaid     = '';
+        $tempContyear   = null;
+        $header         = 0;
 
-        $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0.0;
-        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = $gcolx1 = 0.0;
+        $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = $col82 = 0.0;
+        $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = $gcol61 = $gcol71 = $gcol81 = $gcol91 = $gcol101 = $gcolx1 = $gcol82 = 0.0;
 
         foreach ($lotRows as $row) {
-            if (trim($row->orsource) !== $source) {
-                continue;
-            }
-
             $contyear   = (int) $row->contractyear;
             $rowAreaid  = strtolower(trim($row->areaid));
             $areaname   = trim($row->areaname);
             $disLtype   = $lotTypeMap[$rowAreaid] ?? 'lot';
 
+            // Duplicate (areaid, contractyear) guard — matches naga-james tempcontyear dedup
+            if ($contyear === $tempContyear && $prevAreaid === $rowAreaid) {
+                continue;
+            }
+            $tempContyear = $contyear;
+
             if ($header > 0 && $prevAreaid !== $rowAreaid) {
-                $gprLotData[$area]['subtotal'] = [
-                    'col11' => $col11,
-                    'col21' => $col21,
-                    'col31' => $col31,
-                    'col41' => $col41,
-                    'col51' => $col51,
-                    'col61' => $col61,
-                    'col71' => $col71,
-                    'col81' => $col81,
-                    'col91' => $col91,
-                    'colx1' => $colx1,
-                    'col101' => $col101,
+                $currentSection['subtotal'] = [
+                    'col11'  => $col11  != 0 ? number_format($col11,  2) : '-',
+                    'col21'  => $col21  != 0 ? number_format($col21,  2) : '-',
+                    'col31'  => $col31  != 0 ? number_format($col31,  2) : '-',
+                    'col41'  => $col41  != 0 ? number_format($col41,  2) : '-',
+                    'col51'  => $col51  != 0 ? number_format($col51,  2) : '-',
+                    'col61'  => $col61  != 0 ? number_format($col61,  2) : '-',
+                    'col71'  => $col71  != 0 ? number_format($col71,  2) : '-',
+                    'col81'  => $col81  != 0 ? number_format($col81,  2) : '-',
+                    'col91'  => $col91  != 0 ? number_format($col91,  2) : '-',
+                    'colx1'  => $colx1  != 0 ? number_format($colx1,  2) : '-',
+                    'col101' => $col101 != 0 ? number_format($col101, 2) : '-',
+                    'col_int1' => $col82 != 0 ? number_format($col82, 2) : '-',
                 ];
-                $area = '';
-                $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = 0.0;
+                $sections[] = $currentSection;
+                $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = $colx1 = $col82 = 0.0;
             }
 
             if ($prevAreaid !== $rowAreaid) {
-                $prevAreaid = $rowAreaid;
-                $area       = $rowAreaid . '-' . $areaname;
-            }
-
-            if (!isset($gprLotData[$area])) {
-                $gprLotData[$area] = ['data' => [], 'subtotal' => []];
+                $prevAreaid     = $rowAreaid;
+                $currentSection = ['label' => trim($row->areaid) . ' - ' . $areaname, 'rows' => [], 'subtotal' => []];
             }
 
             [$gpr, $devcost] = $this->helpers->getGprDevcostByAreaId($brcode, $rowAreaid, $contyear, $repyear);
 
             // Total cash principal for this area/year
-            $cash = $this->getTotalPayType($brcode, $rowAreaid, $contyear, $source, $date1, $date2, 'cash');
+            $cash = $this->helpers->getCRJLotDetailPrincipal($brcode, $source, $rowAreaid, $contyear, $date1, $date2, 'cash');
             $cashlot = 0;
 
             // Count lots paid in cash (replicates legacy logic exactly)
@@ -958,19 +948,7 @@ class CRJPrinting11_09182018 extends Controller
                 }
             }
 
-            $rscount2 = CRJLotDetail::selectRaw('SUM(addlot) AS total1, SUM(dedlot) AS total2, SUM(newpcf) AS total3')
-                ->whereIn('headuid', function ($q) use ($brcode, $source, $date1, $date2) {
-                    $q->select('uid')->from('fin_tbl_crjhead')
-                        ->where('brcode', $brcode)->where('orsource', $source)
-                        ->whereBetween('ordate', [$date1, $date2]);
-                })
-                ->where('contractyear', $contyear)->where('orsource', $source)
-                ->where('brcode', $brcode)->where('areaid', $rowAreaid)->where('paytype', 'cash')
-                ->first();
-
-            $addlot = (int) ($rscount2->total1 ?? 0);
-            $dedlot = (int) ($rscount2->total2 ?? 0);
-            $newpcf = (int) ($rscount2->total3 ?? 0);
+            [$addlot, $dedlot, $newpcf] = $this->helpers->getCashLotAdjustments($brcode, $source, $rowAreaid, $contyear, $date1, $date2);
 
             $cashPcf         = $newpcf != 0 ? (float) $newpcf : round($cash * 0.1, 2);
             $cashVat         = $cash - round($cash / 1.12, 2);
@@ -978,47 +956,18 @@ class CRJPrinting11_09182018 extends Controller
             $cashNetOfPcfVat = $cash - ($cashPcf + $cashVat);
             $cashGrossProfit = $cashNetOfPcfVat - $cashDev;
 
-            // Discount from rebates account (502 210) matched by area/year
-            $disc = 0.0;
-            $rsornya = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
-                ->whereIn('headuid', function ($q) use ($brcode, $source, $date1, $date2) {
-                    $q->select('uid')->from('fin_tbl_crjhead')
-                        ->where('brcode', $brcode)->where('orsource', $source)
-                        ->whereBetween('ordate', [$date1, $date2]);
-                })
-                ->where('acctcode', '502 210')->where('orsource', $source)->where('brcode', $brcode)
-                ->get();
-
-            foreach ($rsornya as $rownya) {
-                $rstotalnya = CRJLotDetail::select('areaid', 'contractyear')
-                    ->where('orsource', $rownya['orsource'])
-                    ->where('ornumber', $rownya['ornumber'])
-                    ->first();
-                if (
-                    $rstotalnya
-                    && strtolower(trim($rstotalnya->areaid)) === $rowAreaid
-                    && (int) $rstotalnya->contractyear === $contyear
-                ) {
-                    $disc += (float) $rownya['debit'] - (float) $rownya['credit'];
-                }
-            }
-
-            $fp   = $this->getTotalPayType($brcode, $rowAreaid, $contyear, $source, $date1, $date2, 'fp');
-            $dp   = $this->getTotalPayType($brcode, $rowAreaid, $contyear, $source, $date1, $date2, 'dp');
-            $inst = $this->getTotalPayType($brcode, $rowAreaid, $contyear, $source, $date1, $date2, 'installment');
+            $disc = $this->helpers->computeRebateDiscount($brcode, $source, $rowAreaid, $contyear, $date1, $date2);
+            $fp   = $this->helpers->getCRJLotDetailPrincipal($brcode, $source, $rowAreaid, $contyear, $date1, $date2, 'fp');
+            $dp   = $this->helpers->getCRJLotDetailPrincipal($brcode, $source, $rowAreaid, $contyear, $date1, $date2, 'dp');
+            $inst         = $this->helpers->getCRJLotDetailPrincipal($brcode, $source, $rowAreaid, $contyear, $date1, $date2, 'installment');
+            $instInterest = $this->helpers->getCRJLotDetailInterest($brcode, $source, $rowAreaid, $contyear, $date1, $date2, 'installment');
 
             $instPcf         = round(($dp + $fp + $inst - $disc) * 0.1, 2);
             $instVat         = ($dp + $fp + $inst - $disc) - round(($dp + $fp + $inst - $disc) / 1.12, 2);
             $instGrossProfit = round((($dp + $fp + $inst - $disc) - ($instPcf + $instVat)) * $gpr, 2);
 
-            if ($disLtype === 'crypt') {
-                $totalgprcrypt   += $cashGrossProfit + $instGrossProfit;
-                $totalevat_crypt += $cashVat + $instVat;
-            } else {
-                // lot and entombment share the same GPR bucket
-                $totalgprlot  += $cashGrossProfit + $instGrossProfit;
-                $totaloutput  += $cashVat + $instVat;
-            }
+            $totalgprlot += $cashGrossProfit + $instGrossProfit;
+            $totaloutput += $cashVat + $instVat;
 
             $col1    = round($cash, 2);
             $col2    = round($cashPcf + $cashVat, 2);
@@ -1029,7 +978,7 @@ class CRJPrinting11_09182018 extends Controller
             $col7    = round($inst, 2);
             $col8    = round($instPcf + $instVat, 2);
             $col9a   = round($dp + $fp + $inst, 2);
-            $coldisc = round($disc, 4);
+            $coldisc = round($disc, 2);
             $col9    = round($gpr, 4);
             $col10   = round($instGrossProfit, 2);
 
@@ -1044,6 +993,7 @@ class CRJPrinting11_09182018 extends Controller
             $col101 += $instGrossProfit;
             $col91  += $dp + $fp + $inst;
             $colx1  += $disc;
+            $col82  += $instInterest;
 
             $gcol11  += $cash;
             $gcol21  += ($cashPcf + $cashVat);
@@ -1056,69 +1006,75 @@ class CRJPrinting11_09182018 extends Controller
             $gcol101 += $instGrossProfit;
             $gcol91  += $dp + $fp + $inst;
             $gcolx1  += $disc;
+            $gcol82  += $instInterest;
 
             if ($contyear >= 1976) {
                 $this->upsertJv1ArDetail($jv1arrdetails, $contyear, $cashGrossProfit + $instGrossProfit, 0.0);
+                $this->upsertJv3ArDetail($jv3arrdetails, $contyear, $gpr, $cash + $dp + $fp + $inst, $disc);
 
-                $gprLotData[$area]['data'][] = [
+                $currentSection['rows'][] = [
                     'contyear' => $contyear,
-                    'col1'     => $col1,
-                    'col2'    => $col2,
-                    'col3'  => $col3,
-                    'col4'     => $col4,
-                    'col5'    => $col5,
-                    'col6'  => $col6,
-                    'col7'     => $col7,
-                    'col9a'   => $col9a,
-                    'coldisc' => $coldisc,
-                    'col8'     => $col8,
-                    'col9'    => $col9,
-                    'col10' => $col10,
+                    'col1'     => $col1    != 0 ? number_format($col1,    2) : '-',
+                    'col2'     => $col2    != 0 ? number_format($col2,    2) : '-',
+                    'col3'     => $col3    != 0 ? number_format($col3,    2) : '-',
+                    'col4'     => $col4    != 0 ? number_format($col4,    2) : '-',
+                    'col5'     => $col5    != 0 ? number_format($col5,    2) : '-',
+                    'col6'     => $col6    != 0 ? number_format($col6,    2) : '-',
+                    'col7'     => $col7    != 0 ? number_format($col7,    2) : '-',
+                    'col9a'    => $col9a   != 0 ? number_format($col9a,   2) : '-',
+                    'coldisc'  => $coldisc != 0 ? number_format($coldisc, 2) : '-',
+                    'col8'     => $col8    != 0 ? number_format($col8,    2) : '-',
+                    'col9'         => $col9         != 0 ? number_format($col9,         2) : '-',
+                    'col10'        => $col10        != 0 ? number_format($col10,        2) : '-',
+                    'col_interest' => $instInterest != 0 ? number_format($instInterest, 2) : '-',
                 ];
             }
 
             $header++;
-
-            $gprLotData[$area]['subtotal'] = [
-                'col11' => $col11,
-                'col21' => $col21,
-                'col31' => $col31,
-                'col41' => $col41,
-                'col51' => $col51,
-                'col61' => $col61,
-                'col71' => $col71,
-                'col81' => $col81,
-                'col91' => $col91,
-                'colx1' => $colx1,
-                'col101' => $col101,
-            ];
         }
 
-        if (isset($gprLotData[$area]['data'])) {
-            $gprLotData['grand_total'] = [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-                'gcol61' => $gcol61,
-                'gcol71' => $gcol71,
-                'gcol81' => $gcol81,
-                'gcol91' => $gcol91,
-                'gcolx1' => $gcolx1,
-                'gcol101' => $gcol101,
+        // Flush last section
+        if ($currentSection !== null) {
+            $currentSection['subtotal'] = [
+                'col11'  => $col11  != 0 ? number_format($col11,  2) : '-',
+                'col21'  => $col21  != 0 ? number_format($col21,  2) : '-',
+                'col31'  => $col31  != 0 ? number_format($col31,  2) : '-',
+                'col41'  => $col41  != 0 ? number_format($col41,  2) : '-',
+                'col51'  => $col51  != 0 ? number_format($col51,  2) : '-',
+                'col61'  => $col61  != 0 ? number_format($col61,  2) : '-',
+                'col71'  => $col71  != 0 ? number_format($col71,  2) : '-',
+                'col81'  => $col81  != 0 ? number_format($col81,  2) : '-',
+                'col91'  => $col91  != 0 ? number_format($col91,  2) : '-',
+                'colx1'  => $colx1  != 0 ? number_format($colx1,  2) : '-',
+                'col101' => $col101 != 0 ? number_format($col101, 2) : '-',
+                'col_int1' => $col82 != 0 ? number_format($col82, 2) : '-',
             ];
+            $sections[] = $currentSection;
         }
 
-        return $gprLotData;
+        return [
+            'sections'    => $sections,
+            'grand_total' => [
+                'gcol11' => $gcol11 > 0 ? number_format($gcol11, 2) : '-',
+                'gcol21' => $gcol21 > 0 ? number_format($gcol21, 2) : '-',
+                'gcol31' => $gcol31 > 0 ? number_format($gcol31, 2) : '-',
+                'gcol41' => $gcol41 > 0 ? number_format($gcol41, 2) : '-',
+                'gcol51' => $gcol51 > 0 ? number_format($gcol51, 2) : '-',
+                'gcol61' => $gcol61 > 0 ? number_format($gcol61, 2) : '-',
+                'gcol71' => $gcol71 > 0 ? number_format($gcol71, 2) : '-',
+                'gcol91' => $gcol91 > 0 ? number_format($gcol91, 2) : '-',
+                'gcolx1' => $gcolx1 > 0 ? number_format($gcolx1, 2) : '-',
+                'gcol81'  => $gcol81  > 0 ? number_format($gcol81,  2) : '-',
+                'gcol101' => $gcol101 > 0 ? number_format($gcol101, 2) : '-',
+                'gcol82'  => $gcol82  > 0 ? number_format($gcol82,  2) : '-',
+            ],
+            'show_interest' => true,
+        ];
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // Gross profit – PLAN (Trivantage)
     // Fixes: original added $total_vat_plan twice per year iteration
     // Removes: dead $ggcol accumulators
-    // ──────────────────────────────────────────────────────────────────────────
-
     private function planGrossProfitComputation(
         string $brcode,
         int    $repyear,
@@ -1130,10 +1086,7 @@ class CRJPrinting11_09182018 extends Controller
         float  &$totalevat_plan,
         float  &$totalgprplan
     ): array {
-        $totalevat_plan = 0.0;
-        $totalgprplan   = 0.0;
-
-        $planGprData = ['data' => [], 'subtotal' => [], 'grandtotal' => []];
+        $planGprData = ['rows' => [], 'subtotal' => [], 'grand_total' => []];
         $disyr       = (int) date('Y');
 
         $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = 0.0;
@@ -1214,58 +1167,55 @@ class CRJPrinting11_09182018 extends Controller
             if ($yr >= 1976) {
                 $this->upsertJv1ArDetail($jv1arrdetails, $yr, 0.0, $instProfit);
 
-                $planGprData['data'][] = [
+                $planGprData['rows'][] = [
                     'yr'    => $yr,
-                    'col1'  => $col1,
-                    'col2'  => $col2,
-                    'col3'  => $col3,
-                    'col4'  => $col4,
-                    'col5'  => $col5,
-                    'col6'  => $col6,
-                    'col7'  => $col7,
-                    'col7a' => $col7a,
-                    'col8'  => $col8,
-                    'col9'  => $col9,
-                    'col10' => $col10,
+                    'col1'  => $col1  != 0 ? number_format($col1,  2) : '-',
+                    'col2'  => $col2  != 0 ? number_format($col2,  2) : '-',
+                    'col3'  => $col3  != 0 ? number_format($col3,  2) : '-',
+                    'col4'  => $col4  != 0 ? number_format($col4,  2) : '-',
+                    'col5'  => $col5  != 0 ? number_format($col5,  2) : '-',
+                    'col6'  => $col6  != 0 ? number_format($col6,  2) : '-',
+                    'col7'  => $col7  != 0 ? number_format($col7,  2) : '-',
+                    'col7a' => $col7a != 0 ? number_format($col7a, 2) : '-',
+                    'col8'  => $col8  != 0 ? number_format($col8,  2) : '-',
+                    'col9'  => $col9  != 0 ? number_format($col9,  2) : '-',
+                    'col10' => $col10 != 0 ? number_format($col10, 2) : '-',
                 ];
             }
         }
 
-        if (!empty($planGprData['data'])) {
-            $planGprData['subtotal'][] = [
-                'col11' => $col11,
-                'col21' => $col21,
-                'col31' => $col31,
-                'col41' => $col41,
-                'col51' => $col51,
-                'col61' => $col61,
-                'col71' => $col71,
-                'col81' => $col81,
-                'col91' => $col91,
-                'col101' => $col101,
+        if (!empty($planGprData['rows'])) {
+            $planGprData['subtotal'] = [
+                'col11'  => $col11  != 0 ? number_format($col11,  2) : '-',
+                'col21'  => $col21  != 0 ? number_format($col21,  2) : '-',
+                'col31'  => $col31  != 0 ? number_format($col31,  2) : '-',
+                'col41'  => $col41  != 0 ? number_format($col41,  2) : '-',
+                'col51'  => $col51  != 0 ? number_format($col51,  2) : '-',
+                'col61'  => $col61  != 0 ? number_format($col61,  2) : '-',
+                'col71'  => $col71  != 0 ? number_format($col71,  2) : '-',
+                'col81'  => $col81  != 0 ? number_format($col81,  2) : '-',
+                'col91'  => $col91  != 0 ? number_format($col91,  2) : '-',
+                'col101' => $col101 != 0 ? number_format($col101, 2) : '-',
             ];
-            $planGprData['grandtotal'][] = [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-                'gcol61' => $gcol61,
-                'gcol71' => $gcol71,
-                'gcol81' => $gcol81,
-                'gcol91' => $gcol91,
-                'gcol101' => $gcol101,
+            $planGprData['grand_total'] = [
+                'gcol11'  => $gcol11  != 0 ? number_format($gcol11,  2) : '-',
+                'gcol21'  => $gcol21  != 0 ? number_format($gcol21,  2) : '-',
+                'gcol31'  => $gcol31  != 0 ? number_format($gcol31,  2) : '-',
+                'gcol41'  => $gcol41  != 0 ? number_format($gcol41,  2) : '-',
+                'gcol51'  => $gcol51  != 0 ? number_format($gcol51,  2) : '-',
+                'gcol61'  => $gcol61  != 0 ? number_format($gcol61,  2) : '-',
+                'gcol71'  => $gcol71  != 0 ? number_format($gcol71,  2) : '-',
+                'gcol81'  => $gcol81  != 0 ? number_format($gcol81,  2) : '-',
+                'gcol91'  => $gcol91  != 0 ? number_format($gcol91,  2) : '-',
+                'gcol101' => $gcol101 != 0 ? number_format($gcol101, 2) : '-',
             ];
         }
 
         return $planGprData;
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // Gross profit – PLUS (Trivantage Plus)
     // Same double-vat and triple-accumulator fixes as plan
-    // ──────────────────────────────────────────────────────────────────────────
-
     private function plusGrossProfitComputation(
         string $brcode,
         int    $repyear,
@@ -1277,10 +1227,7 @@ class CRJPrinting11_09182018 extends Controller
         float  &$totalgprplan,
         float  &$totalevat_plan
     ): array {
-        $totalgprplan   = 0.0;
-        $totalevat_plan = 0.0;
-
-        $plusGprData = ['data' => [], 'subtotal' => [], 'grand_total' => []];
+        $plusGprData = ['rows' => [], 'subtotal' => [], 'grand_total' => []];
         $disyr       = (int) date('Y');
 
         $col11 = $col21 = $col31 = $col41 = $col51 = $col61 = $col71 = $col81 = $col91 = $col101 = 0.0;
@@ -1289,10 +1236,10 @@ class CRJPrinting11_09182018 extends Controller
         for ($yr = 1990; $yr <= $disyr; $yr++) {
             [$gprPlus,] = $this->helpers->getGprDevcostByAreaName($brcode, 'TRIVANTAGE PLUS', $yr, $contyear, $repyear);
 
-            [$totaldr1, $totalcr1] = $this->getTrivantagePlusDrCr($brcode, $repyear, $source, $date1, $date2, 'cash');
-            [$totaldr2, $totalcr2] = $this->getTrivantagePlusDrCr($brcode, $repyear, $source, $date1, $date2, 'dp');
-            [$totaldr3, $totalcr3] = $this->getTrivantagePlusDrCr($brcode, $repyear, $source, $date1, $date2, 'fp');
-            [$totaldr4, $totalcr4] = $this->getTrivantagePlusDrCr($brcode, $repyear, $source, $date1, $date2, 'installment');
+            [$totaldr1, $totalcr1] = $this->getTrivantagePlusDrCr($brcode, $yr, $source, $date1, $date2, 'cash');
+            [$totaldr2, $totalcr2] = $this->getTrivantagePlusDrCr($brcode, $yr, $source, $date1, $date2, 'dp');
+            [$totaldr3, $totalcr3] = $this->getTrivantagePlusDrCr($brcode, $yr, $source, $date1, $date2, 'fp');
+            [$totaldr4, $totalcr4] = $this->getTrivantagePlusDrCr($brcode, $yr, $source, $date1, $date2, 'installment');
 
             if (
                 $totaldr1 == 0 && $totalcr1 == 0 &&
@@ -1359,61 +1306,58 @@ class CRJPrinting11_09182018 extends Controller
             $gcol101 += $instProfit;
 
             if ($yr >= 1976) {
-                $this->upsertJv1ArDetail($jv1arrdetails, $yr, 0.0, $instProfit);
+                $this->upsertJv1ArDetail($jv1arrdetails, $yr, 0.0, 0.0, $instProfit);
 
-                $plusGprData['data'][] = [
+                $plusGprData['rows'][] = [
                     'yr'    => $yr,
-                    'col1'  => $col1,
-                    'col2'  => $col2,
-                    'col3'  => $col3,
-                    'col4'  => $col4,
-                    'col5'  => $col5,
-                    'col6'  => $col6,
-                    'col7'  => $col7,
-                    'col7a' => $col7a,
-                    'col8'  => $col8,
-                    'col9'  => $col9,
-                    'col10' => $col10,
+                    'col1'  => $col1  != 0 ? number_format($col1,  2) : '-',
+                    'col2'  => $col2  != 0 ? number_format($col2,  2) : '-',
+                    'col3'  => $col3  != 0 ? number_format($col3,  2) : '-',
+                    'col4'  => $col4  != 0 ? number_format($col4,  2) : '-',
+                    'col5'  => $col5  != 0 ? number_format($col5,  2) : '-',
+                    'col6'  => $col6  != 0 ? number_format($col6,  2) : '-',
+                    'col7'  => $col7  != 0 ? number_format($col7,  2) : '-',
+                    'col7a' => $col7a != 0 ? number_format($col7a, 2) : '-',
+                    'col8'  => $col8  != 0 ? number_format($col8,  2) : '-',
+                    'col9'  => $col9  != 0 ? number_format($col9,  2) : '-',
+                    'col10' => $col10 != 0 ? number_format($col10, 2) : '-',
                 ];
             }
         }
 
-        if (!empty($plusGprData['data'])) {
-            $plusGprData['subtotal'][] = [
-                'col11' => $col11,
-                'col21' => $col21,
-                'col31' => $col31,
-                'col41' => $col41,
-                'col51' => $col51,
-                'col61' => $col61,
-                'col71' => $col71,
-                'col81' => $col81,
-                'col91' => $col91,
-                'col101' => $col101,
+        if (!empty($plusGprData['rows'])) {
+            $plusGprData['subtotal'] = [
+                'col11'  => $col11  != 0 ? number_format($col11,  2) : '-',
+                'col21'  => $col21  != 0 ? number_format($col21,  2) : '-',
+                'col31'  => $col31  != 0 ? number_format($col31,  2) : '-',
+                'col41'  => $col41  != 0 ? number_format($col41,  2) : '-',
+                'col51'  => $col51  != 0 ? number_format($col51,  2) : '-',
+                'col61'  => $col61  != 0 ? number_format($col61,  2) : '-',
+                'col71'  => $col71  != 0 ? number_format($col71,  2) : '-',
+                'col81'  => $col81  != 0 ? number_format($col81,  2) : '-',
+                'col91'  => $col91  != 0 ? number_format($col91,  2) : '-',
+                'col101' => $col101 != 0 ? number_format($col101, 2) : '-',
             ];
-            $plusGprData['grand_total'][] = [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
-                'gcol61' => $gcol61,
-                'gcol71' => $gcol71,
-                'gcol81' => $gcol81,
-                'gcol91' => $gcol91,
-                'gcol101' => $gcol101,
+            $plusGprData['grand_total'] = [
+                'gcol11'  => $gcol11  != 0 ? number_format($gcol11,  2) : '-',
+                'gcol21'  => $gcol21  != 0 ? number_format($gcol21,  2) : '-',
+                'gcol31'  => $gcol31  != 0 ? number_format($gcol31,  2) : '-',
+                'gcol41'  => $gcol41  != 0 ? number_format($gcol41,  2) : '-',
+                'gcol51'  => $gcol51  != 0 ? number_format($gcol51,  2) : '-',
+                'gcol61'  => $gcol61  != 0 ? number_format($gcol61,  2) : '-',
+                'gcol71'  => $gcol71  != 0 ? number_format($gcol71,  2) : '-',
+                'gcol81'  => $gcol81  != 0 ? number_format($gcol81,  2) : '-',
+                'gcol91'  => $gcol91  != 0 ? number_format($gcol91,  2) : '-',
+                'gcol101' => $gcol101 != 0 ? number_format($gcol101, 2) : '-',
             ];
         }
 
         return $plusGprData;
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // Gross profit – DISCOUNT
     // Fixes: $discount_subtotal was set but never used (dead code)
     // Adds crypt lot-type bucket
-    // ──────────────────────────────────────────────────────────────────────────
-
     private function discountGrossProfitComputation(
         string $brcode,
         int    $repyear,
@@ -1436,7 +1380,7 @@ class CRJPrinting11_09182018 extends Controller
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjlot_detail.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjlot_detail.headuid', function ($q) use ($brcode) {
                 $q->select('headuid')->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -1451,11 +1395,10 @@ class CRJPrinting11_09182018 extends Controller
             ->distinct()
             ->get();
 
-        $discountGprData = [];
-        $prevAreaid      = '';
-        $area            = '';
-        $printba         = false;
-        $header          = 0;
+        $sections       = [];
+        $currentSection = null;
+        $prevAreaid     = '';
+        $hasDiscount    = false;
 
         $col11 = $col21 = $col31 = $col41 = $col51 = 0.0;
         $gcol11 = $gcol21 = $gcol31 = $gcol41 = $gcol51 = 0.0;
@@ -1470,61 +1413,37 @@ class CRJPrinting11_09182018 extends Controller
             $areaname    = trim($row->areaname);
             $disLtype    = $lotTypeMap[$rowAreaid] ?? 'lot';
 
-            if ($header > 0 && $prevAreaid !== $rowAreaid) {
-                if (!empty($discountGprData[$area]['data'])) {
-                    $discountGprData[$area]['subtotal'] = [
-                        'col11' => $col11,
-                        'col21' => $col21,
-                        'col31' => $col31,
-                        'col41' => $col41,
-                        'col51' => $col51,
+            // Flush completed section on area boundary
+            if ($prevAreaid !== '' && $prevAreaid !== $rowAreaid) {
+                if ($currentSection !== null && !empty($currentSection['rows'])) {
+                    $currentSection['subtotal'] = [
+                        'col11' => $col11 != 0 ? number_format($col11, 2) : '-',
+                        'col21' => $col21 != 0 ? number_format($col21, 2) : '-',
+                        'col31' => $col31 != 0 ? number_format($col31, 2) : '-',
+                        'col41' => $col41 != 0 ? number_format($col41, 2) : '-',
+                        'col51' => $col51 != 0 ? number_format($col51, 2) : '-',
                     ];
+                    $sections[] = $currentSection;
                 }
                 $col11 = $col21 = $col31 = $col41 = $col51 = 0.0;
             }
 
             if ($prevAreaid !== $rowAreaid) {
-                $prevAreaid = $rowAreaid;
-                $area       = $rowAreaid . '-' . $areaname;
-            }
-
-            if (!isset($discountGprData[$area])) {
-                $discountGprData[$area] = ['data' => [], 'subtotal' => []];
+                $prevAreaid     = $rowAreaid;
+                $currentSection = ['label' => trim($row->areaid) . ' - ' . $areaname, 'rows' => [], 'subtotal' => []];
             }
 
             [$gpr,] = $this->helpers->getGprDevcostByAreaId($brcode, $rowAreaid, $rowContyear, $repyear);
 
-            $discyear = 0.0;
-            $rsornya  = CRJSundries::select('orsource', 'ornumber', 'debit', 'credit')
-                ->whereIn('headuid', function ($q) use ($brcode, $source, $date1, $date2) {
-                    $q->select('uid')->from('fin_tbl_crjhead')
-                        ->where('brcode', $brcode)->where('orsource', $source)
-                        ->whereBetween('ordate', [$date1, $date2]);
-                })
-                ->where('acctcode', '502 210')->where('orsource', $source)->where('brcode', $brcode)
-                ->get();
-
-            foreach ($rsornya as $rownya) {
-                $rstotalnya = CRJLotDetail::select('areaid', 'contractyear')
-                    ->where('orsource', $rownya['orsource'])
-                    ->where('ornumber', $rownya['ornumber'])
-                    ->first();
-                if (
-                    $rstotalnya
-                    && strtolower(trim($rstotalnya->areaid)) === $rowAreaid
-                    && (int) $rstotalnya->contractyear === $rowContyear
-                ) {
-                    $discyear += (float) $rownya['debit'] - (float) $rownya['credit'];
-                }
-            }
+            $discyear = $this->helpers->computeRebateDiscount($brcode, $source, $rowAreaid, $rowContyear, $date1, $date2);
 
             if ($discyear != 0) {
-                $printba   = true;
-                $discPcf   = round($discyear * 0.1, 2);
-                $discVat   = $discyear - round($discyear / 1.12, 2);
-                $discNet   = $discyear - ($discPcf + $discVat);
-                $discGpr   = round($discNet * $gpr, 2);
-                $discNetd  = $discyear - $discGpr - $discVat;
+                $hasDiscount = true;
+                $discPcf     = round($discyear * 0.1, 2);
+                $discVat     = $discyear - round($discyear / 1.12, 2);
+                $discNet     = $discyear - ($discPcf + $discVat);
+                $discGpr     = round($discNet * $gpr, 2);
+                $discNetd    = $discyear - $discGpr - $discVat;
 
                 if ($disLtype === 'crypt') {
                     $total_vat_disc_crypt += $discVat;
@@ -1552,86 +1471,73 @@ class CRJPrinting11_09182018 extends Controller
                 $gcol41 += $discGpr;
                 $gcol51 += $discNetd;
 
-                $discountGprData[$area]['data'][] = [
+                $currentSection['rows'][] = [
                     'contyear' => $rowContyear,
-                    'col1' => $col1,
-                    'col2' => $col2,
-                    'col3' => $col3,
-                    'col4' => $col4,
-                    'col5' => $col5,
-                    'col6' => $col6,
-                ];
-            }
-
-            $header++;
-
-            if (!empty($discountGprData[$area]['data'])) {
-                $discountGprData[$area]['subtotal'] = [
-                    'col11' => $col11,
-                    'col21' => $col21,
-                    'col31' => $col31,
-                    'col41' => $col41,
-                    'col51' => $col51,
+                    'col1'     => $col1 != 0 ? number_format($col1, 2) : '-',
+                    'col2'     => $col2 != 0 ? number_format($col2, 2) : '-',
+                    'col3'     => $col3 != 0 ? number_format($col3, 2) : '-',
+                    'col4'     => $col4 != 0 ? number_format($col4, 2) : '-',
+                    'col5'     => $col5 != 0 ? number_format($col5, 2) : '-',
+                    'col6'     => $col6 != 0 ? number_format($col6, 2) : '-',
                 ];
             }
         }
 
-        if ($printba && isset($discountGprData[$area]['data'])) {
-            $discountGprData['grandtotal'] = [
-                'gcol11' => $gcol11,
-                'gcol21' => $gcol21,
-                'gcol31' => $gcol31,
-                'gcol41' => $gcol41,
-                'gcol51' => $gcol51,
+        // Flush last section
+        if ($currentSection !== null && !empty($currentSection['rows'])) {
+            $currentSection['subtotal'] = [
+                'col11' => $col11 != 0 ? number_format($col11, 2) : '-',
+                'col21' => $col21 != 0 ? number_format($col21, 2) : '-',
+                'col31' => $col31 != 0 ? number_format($col31, 2) : '-',
+                'col41' => $col41 != 0 ? number_format($col41, 2) : '-',
+                'col51' => $col51 != 0 ? number_format($col51, 2) : '-',
             ];
+            $sections[] = $currentSection;
         }
 
-        return array_filter($discountGprData, fn($item) => is_array($item) && !empty($item['data']));
+        if (!$hasDiscount) {
+            return [];
+        }
+
+        return [
+            'sections'    => $sections,
+            'grand_total' => [
+                'gcol11' => $gcol11 != 0 ? number_format($gcol11, 2) : '-',
+                'gcol21' => $gcol21 != 0 ? number_format($gcol21, 2) : '-',
+                'gcol31' => $gcol31 != 0 ? number_format($gcol31, 2) : '-',
+                'gcol41' => $gcol41 != 0 ? number_format($gcol41, 2) : '-',
+                'gcol51' => $gcol51 != 0 ? number_format($gcol51, 2) : '-',
+            ],
+        ];
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // upsertJv1ArDetail – O(1) amortised; replaces O(n) linear scan + insert
-    // ──────────────────────────────────────────────────────────────────────────
-
-    private function upsertJv1ArDetail(array &$jv1arrdetails, int $yr, float $onlot, float $onplan): void
+    private function upsertJv1ArDetail(array &$jv1arrdetails, int $yr, float $onlot, float $onplan, float $onplanplus = 0.0): void
     {
         foreach ($jv1arrdetails as &$entry) {
             if ((int) $entry['contyear'] === $yr) {
-                $entry['onlot']  += $onlot;
-                $entry['onplan'] += $onplan;
+                $entry['onlot']      += $onlot;
+                $entry['onplan']     += $onplan;
+                $entry['onplanplus'] += $onplanplus;
                 return;
             }
         }
-
-        $jv1arrdetails[] = ['contyear' => $yr, 'onlot' => $onlot, 'onplan' => $onplan];
+        $jv1arrdetails[] = ['contyear' => $yr, 'onlot' => $onlot, 'onplan' => $onplan, 'onplanplus' => $onplanplus];
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
+    private function upsertJv3ArDetail(array &$jv3arrdetails, int $yr, float $gpr, float $onlot, float $onlotdisc): void
+    {
+        foreach ($jv3arrdetails as &$entry) {
+            if ((int) $entry['contyear'] === $yr) {
+                $entry['gpr']       = ($entry['gpr'] + $gpr) / 2;
+                $entry['onlot']     += $onlot;
+                $entry['onlotdisc'] += $onlotdisc;
+                return;
+            }
+        }
+        $jv3arrdetails[] = ['contyear' => $yr, 'gpr' => $gpr, 'onlot' => $onlot, 'onlotdisc' => $onlotdisc];
+    }
+
     // Query helpers (extracted from legacy public methods)
-    // ──────────────────────────────────────────────────────────────────────────
-
-    private function getTotalPayType(
-        string $brcode,
-        string $areaid,
-        int    $contyear,
-        string $source,
-        string $date1,
-        string $date2,
-        string $paytype
-    ): float {
-        $result = CRJLotDetail::selectRaw('SUM(principal) as total')
-            ->whereIn('headuid', function ($q) use ($brcode, $source, $date1, $date2) {
-                $q->select('uid')->from('fin_tbl_crjhead')
-                    ->where('brcode', $brcode)->where('orsource', $source)
-                    ->whereBetween('ordate', [$date1, $date2]);
-            })
-            ->where('contractyear', $contyear)->where('orsource', $source)
-            ->where('paytype', $paytype)->where('brcode', $brcode)->where('areaid', $areaid)
-            ->first();
-
-        return round((float) ($result->total ?? 0), 2);
-    }
-
     private function getTotalDrCr(
         string $brcode,
         int    $yr,
@@ -1647,7 +1553,7 @@ class CRJPrinting11_09182018 extends Controller
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjsundries.headuid', function ($q) use ($brcode) {
                 $q->select('headuid')->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -1674,7 +1580,7 @@ class CRJPrinting11_09182018 extends Controller
 
     private function getTrivantagePlusDrCr(
         string $brcode,
-        int    $repyear,
+        int    $yr,
         string $source,
         string $date1,
         string $date2,
@@ -1687,7 +1593,7 @@ class CRJPrinting11_09182018 extends Controller
             ->leftJoin('fin_tbl_crjhead', 'fin_tbl_crjsundries.headuid', '=', 'fin_tbl_crjhead.uid')
             ->whereNotIn('fin_tbl_crjsundries.headuid', function ($q) use ($brcode) {
                 $q->select('fin_tbl_crjlot_detail.headuid')->from('fin_tbl_crjlot_detail')
-                    ->leftJoin('fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
+                    ->leftJoin('TFINANCE.dbo.fin_tbl_areagpr as fin_tbl_areagpr', 'fin_tbl_crjlot_detail.areaid', '=', 'fin_tbl_areagpr.areaid')
                     ->where('fin_tbl_crjlot_detail.brcode', $brcode)
                     ->where(function ($sub) use ($brcode) {
                         $sub->where('fin_tbl_areagpr.bookcode', '<>', $brcode)
@@ -1698,8 +1604,8 @@ class CRJPrinting11_09182018 extends Controller
             ->whereBetween('fin_tbl_crjhead.ordate', [$date1, $date2])
             ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage gold')
             ->where('fin_tbl_crjsundries.remarks', '<>', 'trivantage')
-            ->where('fin_tbl_crjsundries.acctcode', '100 200-02')
-            ->where('fin_tbl_crjsundries.contractyear', $repyear)
+            ->where('fin_tbl_crjsundries.acctcode', '100 200-03')
+            ->where('fin_tbl_crjsundries.contractyear', $yr)
             ->where('fin_tbl_crjlot_detail.paytype', $paytype)
             ->where('fin_tbl_crjsundries.orsource', $source)
             ->where('fin_tbl_crjsundries.remarks', '<>', '')

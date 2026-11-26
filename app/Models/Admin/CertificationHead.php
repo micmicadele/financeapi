@@ -12,5 +12,9 @@ class CertificationHead extends Model
     protected $table = "tCertificationHead";
     public $primaryKey = "CertNumber";
 
+    protected $casts = [
+        'CertNumber' => 'string',
+    ];
+
     public $timestamps = false;
 }

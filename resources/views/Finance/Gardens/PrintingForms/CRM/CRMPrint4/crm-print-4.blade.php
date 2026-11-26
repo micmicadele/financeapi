@@ -1,160 +1,131 @@
-<!doctype html>
-
 <html lang="en">
 <meta charset="UTF-8">
-<title>CONTRACT RECEIVABLE MONITORING - BALANCE CHECKER</title>
+<title>{{ $header['pdf_name'] }}</title>
 
 <head>
-    {{-- <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"> --}}
     @include('Finance.Gardens.PrintingForms.CRM.components.crm-css')
 
     <style>
         @page {
-            margin: 5mm 20px 36px;
+            margin: 30px 20px 20px;
+        }
+
+        header {
+            position: fixed;
+            top: -20px;
+            left: 0px;
+            right: 0px;
         }
 
         footer {
             position: fixed;
-            bottom: -40px;
+            bottom: -20px;
             left: 0px;
             right: 0px;
-            height: 30px;
+            height: 20px;
+        }
+
+        .table-container {
+            width: 100%;
+            border-spacing: 0;
+            font-size: 10px;
+        }
+
+        .table-container thead tr th {
+            height: 16px;
+            border: 1px solid black;
+            background-color: #f2f2f2;
+        }
+
+        .table-container tbody tr td {
+            padding: 3px;
         }
     </style>
 </head>
 
 <body>
-    @include('Finance.components.page-footer', ['footer_details' => $footer_details])
+    @include('Finance.components.page-footer')
+    @include('Finance.Gardens.PrintingForms.CRM.components.crm-header')
+
     @php
-        // initialize
-        $page_count = 0;
-        $row_count = 0;
-        $rowcounter = 1;
-
-        sort($arrsl);
-
-        $tRunBal = $tRunBalTriv = $tEndBal = $tTrivEndBal = $tdifflot = $tdiffplan = 0;
+        if (!function_exists('formatNumber')) {
+            function formatNumber($num)
+            {
+                return !is_null($num) && is_numeric($num) ? number_format($num, 2) : '';
+            }
+        }
     @endphp
 
-    {{-- 28 rows --}}
-
-    <table class="w-full border-spacing-none border-collapse text-sm">
-        @if (count($arrsl) > 0)
-            @foreach ($arrsl as $row)
-                @php
-                    $contno = $row['contno'];
-                    $RunBal = $row['RunBal'];
-                    $RunBalTriv = $row['RunBalTriv'];
-                    $EndBal = $row['EndBal'];
-                    $TrivEndBal = $row['TrivEndBal'];
-                    $difflot = $row['difflot'];
-                    $diffplan = $row['diffplan'];
-
-                    $tRunBal += (float) $RunBal;
-                    $tRunBalTriv += (float) $RunBalTriv;
-                    $tEndBal += (float) $EndBal;
-                    $tTrivEndBal += (float) $TrivEndBal;
-                    $tdifflot += (float) $difflot;
-                    $tdiffplan += (float) $diffplan;
-                @endphp
-
-                @if ($row_count == 0 || $page_count == 0)
-                    @include('Finance.Gardens.PrintingForms.CRM.components.crm4-header-main')
-                    @php
-                        $page_count++;
-                    @endphp
-                @endif
-
-                <tr>
-                    <td class="border pa-xs" align='left'>{{ $contno }}</td>
-                    <td class="border pa-xs" align='right'>{{ number_format($RunBal, 2) }}</td>
-                    <td class="border pa-xs" align='right'>{{ number_format($RunBalTriv, 2) }}</td>
-                    <td class="border pa-xs" align='right'>{{ number_format($EndBal, 2) }}</td>
-                    <td class="border pa-xs" align='right'>{{ number_format($TrivEndBal, 2) }}</td>
-                    <td class="border pa-xs" align='right'><b>{{ number_format($difflot, 2) }}</b></td>
-                    <td class="border pa-xs" align='right'><b>{{ number_format($diffplan, 2) }}</b></td>
-                </tr>
-                @php
-                    $row_count++;
-                    if ($row_count >= 28) {
-                        echo '<tr><td colspan="7"><div class="page_break"></div></td></tr>';
-                        $row_count = 0;
-                    }
-                @endphp
-            @endforeach
-        @endif
-
-        @if ($row_count == 0 || $page_count == 0)
-            @include('Finance.Gardens.PrintingForms.CRM.components.crm4-header-main')
-            @php
-                $page_count++;
-            @endphp
-        @endif
-
-        <tr>
-            <td class="font-bold pa-xs" align='right'>TOTAL: </td>
-            <td class="border-bottom pa-xs" align='right'>{{ number_format($tRunBal, 2) }}</td>
-            <td class="border-bottom pa-xs" align='right'>{{ number_format($tRunBalTriv, 2) }}</td>
-            <td class="border-bottom pa-xs" align='right'>{{ number_format($tEndBal, 2) }}</td>
-            <td class="border-bottom pa-xs" align='right'>{{ number_format($tTrivEndBal, 2) }}</td>
-            <td class="border-bottom pa-xs" align='right'><b>{{ number_format($tdifflot, 2) }}</b></td>
-            <td class="border-bottom pa-xs" align='right'><b>{{ number_format($tdiffplan, 2) }}</b></td>
-        </tr>
-
-        @php
-            $row_count++;
-        @endphp
-        @if ($row_count >= 28)
+    <table class="table-container">
+        <thead>
             <tr>
-                <td colspan="7">
-                    <div class="page_break"></div>
-                </td>
+                <th rowspan='2' width='136' height='20'>CONTRACT NUMBER</th>
+                <th colspan='2' height='20'>SL</th>
+                <th colspan='2' height='20'>CRM</th>
+                <th colspan='2' height='20'>DIFFERENCE</th>
             </tr>
-            @include('Finance.Gardens.PrintingForms.CRM.components.crm4-header-main')
-            @php
-                $row_count = 0;
-            @endphp
-        @endif
-
-
-        @if (count($comparison) > 0)
             <tr>
-                <td colspan="7" class="text-sm pa-xs">You may also review the following contract number(s) that are
-                    not
-                    included in CRM but have a record from the CRJ source:
-                </td>
+                <th width='68' height='16'>LOT / EPI</th>
+                <th width='68' height='16'>PLAN</th>
+                <th width='68' height='16'>LOT / EPI</th>
+                <th width='68' height='16'>PLAN</th>
+                <th width='68' height='16'>LOT / EPI</th>
+                <th width='68' height='16'>PLAN</th>
             </tr>
-
-            @foreach ($comparison as $index => $compare)
-                @php
-                    if ($index % 12 == 0) {
-                        $row_count++;
-                        echo '<tr><td colspan="7" class="text-sm pa-xs">';
-                    }
-                    echo $compare->contractnumber;
-                    if ($index > 0 && $index != count($comparison) - 1) {
-                        echo ', ';
-                    }
-                    if (count($comparison) - 1 == $index) {
-                        echo '.';
-                    }
-                    if ($index % 12 == 11) {
-                        echo '</td></tr>';
-                    }
-                @endphp
-                @if ($row_count >= 28)
+        </thead>
+        <tbody>
+            @if ($is_balance == true)
+                @foreach ($myarray as $data)
                     <tr>
-                        <td colspan="7">
-                            <div class="page_break"></div>
-                        </td>
+                        <td class="text-center">{{ $data['contno'] }}</td>
+                        <td class="text-right">{{ formatNumber($data['RunBal']) }}</td>
+                        <td class="text-right">{{ formatNumber($data['RunBalTriv']) }}</td>
+                        <td class="text-right">{{ formatNumber($data['EndBal']) }}</td>
+                        <td class="text-right">{{ formatNumber($data['TrivEndBal']) }}</td>
+                        <td class="text-right">{{ formatNumber($data['difflot']) }}</td>
+                        <td class="text-right">{{ formatNumber($data['diffplan']) }}</td>
                     </tr>
-                    @include('Finance.Gardens.PrintingForms.CRM.components.crm4-header-main')
-                    @php
-                        $row_count = 0;
-                    @endphp
-                @endif
-            @endforeach
-        @endif
+                @endforeach
+                <tr>
+                    <td></td>
+                    <td colspan="6" height="6" style="border: 0">
+                        <hr />
+                    </td>
+                </tr>
+                <tr>
+                    <td class="text-right font-bold">TOTAL</td>
+                    <td class="text-right">{{ formatNumber($totals?->runbal) }}</td>
+                    <td class="text-right">{{ formatNumber($totals?->runbaltriv) }}</td>
+                    <td class="text-right">{{ formatNumber($totals?->endbal) }}</td>
+                    <td class="text-right">{{ formatNumber($totals?->trivendbal) }}</td>
+                    <td class="text-right">{{ formatNumber($totals?->lot) }}</td>
+                    <td class="text-right">{{ formatNumber($totals?->plan) }}</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td colspan="6" height="6" style="border: 0">
+                        <hr />
+                    </td>
+                </tr>
+            @endif
+
+            @php
+                if (count($contractnumbers) > 0) {
+                    $count = 0;
+                    echo '<tr><td colspan="7" class="font-bold">NOTICE!</td></tr>';
+                    echo '<tr> <td colspan="7">You may also review the following contract number(s) that are not included in CRM but have a record from the CRJ source:</td> </tr>';
+                    echo '<tr><td colspan="7" style="text-align: justify;">';
+                    foreach ($contractnumbers as $contract) {
+                        if ($count > 0) {
+                            echo ', ';
+                        }
+                        echo $contract;
+                        $count++;
+                    }
+                    echo '</td></tr>';
+                }
+            @endphp
+        </tbody>
     </table>
 
 </body>

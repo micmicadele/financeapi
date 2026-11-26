@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Treasury\AccountsPayable\RFV;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Treasury\AccountsPayable\VoucherEditGuard;
 use App\Http\Controllers\Helpers\UtilitiesController;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Finance\Gardens\AccountsPayable\RFVHead;
@@ -31,7 +32,10 @@ class AdvancesLiquidationCtrl extends Controller
             ->join("tHOacct", "trfvhead.brcode", "=", "tHOacct.brcode")
             ->whereBetween("tjvhead.jvdate", [$request->datefrom, $request->dateto])
             ->where("tHOacct.empid", $request->empid);
-        return response()->json($request->brcode == "1234" ? $initial_data->get() : $initial_data->where("trfvhead.brcode", $request->brcode)->get());
+        if ($request->filled('brcode') && $request->brcode !== '1234') {
+            $initial_data->where('trfvhead.brcode', $request->brcode);
+        }
+        return response()->json($initial_data->get());
     }
 
     public function cancelAL(Request $request)
@@ -102,9 +106,17 @@ class AdvancesLiquidationCtrl extends Controller
 
     public function saveAL(Request $request)
     {
+        if ($request->jvnum) {
+            VoucherEditGuard::branch($request, $request->brcode);
+        }
         try {
             $jvnum = $request->jvnum ?? $this->getMaxJV($request->brcode);
             DB::connection("tfinance")->transaction(function () use ($request, $jvnum) {
+                if ($request->jvnum) {
+                    $head = JvHead::where('jvnum', $jvnum)->where('brcode', $request->brcode)
+                        ->where('rfvnum', $request->rfvnum)->lockForUpdate()->first();
+                    VoucherEditGuard::check($request, $head, 'AL');
+                }
                 $intial_rfv = RFVHead::where("rfvnum", $request->rfvnum)->where("brcode", $request->brcode);
                 $rfv = (clone $intial_rfv)->select("posted")->first();
                 $jvdate = Carbon::parse($request->datenow);
@@ -125,7 +137,7 @@ class AdvancesLiquidationCtrl extends Controller
                 } else {
                     JvHead::where("jvnum", $jvnum)->where("brcode", $request->brcode)->update([
                         "jvdate" => (clone $jvdate)->format("Y-m-d"),
-                        "amount" => $request->rfvamount,
+                        "amount" => str_replace(',', '', $request->rfvamount),
                         "editedby" => $request->empid . ' ("' . (clone $jvdate)->format("m/d/Y") . '" ' . date('H:i:s') . ')',
                         "particular" => $request->particular,
                         "checkedby" => $request->checkedby,
@@ -157,6 +169,8 @@ class AdvancesLiquidationCtrl extends Controller
             $message = $request->jvnum ? "Please Re-Print AL No. $request->jvnum and RRF No. $request->rfvnum in the branch." : "Successfully Save!";
 
             return response()->json(["message" => $message, "status" => 201, "jvnum" => $jvnum]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             return response()->json(["message" => $e->getMessage(), "status" => 401]);
         }
@@ -170,14 +184,12 @@ class AdvancesLiquidationCtrl extends Controller
         if ((clone $initial_query)->count() == 0) return response()->json(["message" => "No record found..", "status" => 401]);
         if ((clone $initial_query)->count() < 2) return response()->json(["message" => "Can't create AL..", "status" => 401]);
 
-        if ($branch->company == "KIA") $second_query = (clone $initial_query)->where("acctcode", "100 200-03")->count();
-        else if ($branch->company == "MORTUARY" || $branch->company == "VENTURES") $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "100 200-03", "100 500-01", "100 500-02", "100 500-03"])->count();
-        else $second_query = (clone $initial_query)->whereIN("acctcode", ["100 300", "01213"])->count();
+        $second_query = (clone $initial_query)->where("acctname", "like", "%Advances%")->count();
 
         if ($second_query == 0) return response()->json(["message" => "Can't create AL..", "status" => 401]);
 
-        $jv = JvHead::selectRaw("posted, jvnum")->where("rfvnum", $rfvnum)->where("brcode", $brcode)->where("cancelled", 1)->first();
-        if (!$jv) return response()->json(["message" => "Continue", "status" => 201]);
+        $jv = JvHead::selectRaw("posted, jvnum, cancelled")->where("rfvnum", $rfvnum)->where("brcode", $brcode)->orderbyDesc("jvdate")->first();
+        if (!$jv || $jv->cancelled == 1) return response()->json(["message" => "Continue", "status" => 201]);
 
         if ($jv->posted == 1) return response()->json(["message" => "AL already posted..", "status" => 401]);
         return response()->json(["message" => "There's an existing record..", "status" => 401]);
@@ -194,6 +206,16 @@ class AdvancesLiquidationCtrl extends Controller
         $jv = JvHead::where("brcode", $brcode)->orderByDesc("jvnum")->first();
         $rfv = RFVHead::where("rfvnum", $rfvnum)->where("brcode", $brcode)->first();
 
+
+        if (!empty($rfv) && $rfv?->rfvamount == 0) {
+            $rfvamount = RFVBody::where("rfvnum", $rfvnum)
+                ->where("brcode", $brcode)
+                ->where('acctname', 'REVOLVING FUND')
+                ->sum(DB::raw("credit + debit"));
+
+            $rfv->rfvamount = $rfvamount;
+        }
+
         return response()->json([
             'alform' => [],
             "recipient" => $util->trimOrNull($rfv->recipient),
@@ -206,6 +228,39 @@ class AdvancesLiquidationCtrl extends Controller
             "approvedby" => $jv ? $util->trimOrNull($jv->approvedby) : "",
             "approvedpos" => $jv ? $util->trimOrNull($jv->approvedpos) : "",
         ]);
+    }
+
+    public function getAL(Request $request, string $rfvnum, string $brcode, string $jvnum)
+    {
+        $brcode = VoucherEditGuard::branch($request, $brcode);
+        $editableHead = JvHead::where('jvnum', $jvnum)->where('brcode', $brcode)
+            ->where('rfvnum', $rfvnum)->first();
+        VoucherEditGuard::check($request, $editableHead, 'AL');
+        $util = new UtilitiesController;
+        $head = JvHead::selectRaw("RTRIM(recipient) as recipient, RTRIM(particular) as particular, RTRIM(particular) as description, CAST(amount as float) as rfvamount, RTRIM(preparedby) as preparedby, RTRIM(preparedpos) as preparedpos, RTRIM(checkedby) as checkedby, RTRIM(checkedpos) as checkedpos, RTRIM(approvedby) as approvedby, RTRIM(approvedpos) as approvedpos, RTRIM(lbbranch.BrLoc) as branch")
+            ->leftJoin("pis.dbo.lbbranch", "lbbranch.brcode", "=", "tjvhead.brcode")
+            ->where("tjvhead.brcode", $brcode)
+            ->where("jvnum", $jvnum)
+            ->where("rfvnum", $rfvnum)
+            ->first();
+        if (!$head || empty($head) || $head == null) return response()->json(["message" => "No AL found!"], 400);
+
+        $body = JvBody::where("brcode", $brcode)->where("jvnum", $jvnum)->get();
+        if (count($body) <= 0) return response()->json(["message" => "No AL found!"], 400);
+
+        $alform = collect($body)->map(function ($item) use ($util) {
+            $item->acctcode = $util->trimOrNull($item?->acctcode);
+            $item->acctname = $util->trimOrNull($item?->acctname);
+            $item->paidto = $util->trimOrNull($item?->paidto);
+            $item->particulars = $util->trimOrNull($item?->details);
+            $item->gross = $item->gross ?? 0;
+            $item->debit = $item->debit ?? 0;
+            $item->credit = $item->credit ?? 0;
+
+            return $item;
+        });
+
+        return response()->json([...$head->toArray(), "alform" => $alform]);
     }
 
     public function getCOA($brcode)

@@ -42,10 +42,6 @@
 </head>
 
 <body>
-    @php
-        $page_count = 0;
-        $row_count = 0;
-    @endphp
     @include('Finance.components.page-footer')
     @include('Finance.Gardens.PrintingForms.CRM.components.crm-header')
     <table class="table-container">
@@ -56,27 +52,27 @@
                 </th>
             </tr>
             <tr>
-                <th rowspan='2' width='21mm'>Contract<br />Numbers</th>
-                <th rowspan='2' width='21mm'>Contract<br />Date</th>
+                <th rowspan='2' width='16mm'>Contract<br />Numbers</th>
+                <th rowspan='2' width='16mm'>Contract<br />Date</th>
                 <th colspan='7'>Beginning Balance</th>
                 <th colspan='4'>Cash Receipt Journal</th>
-                <th rowspan='2' width='21mm'>Adjustment <br /> Entry</th>
-                <th rowspan='2' width='21mm'>Cancelled Amount</th>
-                <th rowspan='2' width='21mm'>Ending Balance</th>
+                <th rowspan='2' width='17mm'>Adjustment <br /> Entry</th>
+                <th rowspan='2' width='17mm'>Cancelled Amount</th>
+                <th rowspan='2' width='17mm'>Ending Balance</th>
                 <th rowspan='2' width='21mm'>Remarks</th>
             </tr>
             <tr>
-                <th width='16mm'>Forward</th>
-                <th width='16mm'>Recall</th>
-                <th width='16mm'>Restruc</th>
-                <th width='16mm'>Transfer</th>
-                <th width='16mm'>Upgrd</th>
-                <th width='16mm'>Downgrd</th>
-                <th width='16mm'>SJ</th>
-                <th width='16mm'>Cash</th>
-                <th width='16mm'>FP</th>
-                <th width='16mm'>DP</th>
-                <th width='16mm'>Inst</th>
+                <th width='18mm'>Forward</th>
+                <th width='18mm'>Recall</th>
+                <th width='18mm'>Restruc</th>
+                <th width='18mm'>Transfer</th>
+                <th width='18mm'>Upgrd</th>
+                <th width='18mm'>Downgrd</th>
+                <th width='18mm'>SJ</th>
+                <th width='18mm'>Cash</th>
+                <th width='18mm'>FP</th>
+                <th width='18mm'>DP</th>
+                <th width='18mm'>Inst</th>
             </tr>
         </thead>
         <tbody>

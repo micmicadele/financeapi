@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Helpers;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Helpers\UtilitiesCtrl;
 use App\Http\Controllers\UsersController;
+use App\Models\Finance\JvDvHead;
 use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\Finance\LBCoa;
@@ -18,6 +19,18 @@ use Illuminate\Support\Facades\DB;
 
 class LibrariesCtrl extends Controller
 {
+
+    public function getOptions()
+    {
+        $data = LBBranch::select('company', 'mydb')
+            ->where('company', '!=', 'CONSTRUCTION')
+            ->distinct('company')
+            ->orderBy('company', 'asc')
+            ->get();
+
+        return response()->json($data);
+    }
+
     public function filterTaxPayers($search)
     {
         $atc_codes = [];
@@ -90,6 +103,67 @@ class LibrariesCtrl extends Controller
         }
 
         return response()->json($employees);
+    }
+
+    // Same PIS source as getEmployees(), without the EmpID<4000 cutoff —
+    // Kia/PLMI staff can fall outside that range. Used by the Kia Menu
+    // Creator's employee picker.
+    public function getKiaEmployees()
+    {
+        $employees = Employee::selectRaw("
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
+                EmpID,
+                Positn
+            ")
+            ->where('eRem', '=', 'Active')
+            ->orderBy('Lname', 'asc')
+            ->get();
+
+        foreach ($employees as $emp) {
+            $emp->wname = str_replace('ï¿½', 'Ñ', $emp->wname);
+        }
+
+        return response()->json($employees);
+    }
+    public function getVenturesEmployees()
+    {
+        $employees = Employee::selectRaw("
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
+                EmpID,
+                Positn
+            ")
+            ->where('eRem', '=', 'Active')
+            ->orderBy('Lname', 'asc')
+            ->get();
+
+        foreach ($employees as $emp) {
+            $emp->wname = str_replace('ï¿½', 'Ñ', $emp->wname);
+        }
+
+        return response()->json($employees);
+    }
+    // Single-employee display-name lookup, e.g. to show who is granting access.
+    public function getEmployeeById($empid)
+    {
+        if (!is_numeric($empid)) {
+            return response()->json(['EmpID' => $empid, 'wname' => '', 'Positn' => '']);
+        }
+
+        $employee = Employee::selectRaw("
+                CONCAT(RTRIM(Lname), ', ',RTRIM(Fname), ' ', LEFT(Mname,1),'.') as wname,
+                EmpID,
+                Positn
+            ")
+            ->where('EmpID', '=', $empid)
+            ->first();
+
+        if (!$employee) {
+            return response()->json(['EmpID' => $empid, 'wname' => '', 'Positn' => '']);
+        }
+
+        $employee->wname = str_replace('ï¿½', 'Ñ', $employee->wname);
+
+        return response()->json($employee);
     }
 
     public function getAllBranch()
@@ -420,7 +494,7 @@ class LibrariesCtrl extends Controller
             $brcode = '004';
         }
 
-        $branchDetails = LBBranch::selectRaw("BusName as RegName, Add1 as Address, CONCAT(wtTin, wtbrcode) AS TIN")
+        $branchDetails = LBBranch::selectRaw("BusName as RegName, Add1 as Address, CONCAT(wtTin, wtbrcode) AS TIN, Company")
             ->where('BrCode', '=', $brcode)
             ->first();
 
@@ -432,7 +506,7 @@ class LibrariesCtrl extends Controller
             $branchDetails->Address = $secondaryDetails->Address;
         }
 
-        return $branchDetails ?? (object) ['RegName' => '', 'Address' => '', 'TIN' => '', 'zipcode' => ''];
+        return $branchDetails ?? (object) ['RegName' => '', 'Address' => '', 'TIN' => '', 'zipcode' => '', 'Company' => ''];
     }
 
     public function fetchTaxPayerDetails($tin)
@@ -455,6 +529,29 @@ class LibrariesCtrl extends Controller
     }
 
     public function getAccounts($brcode)
+    {
+        return $this->fetchAccounts($brcode);
+    }
+
+    public function getJvAccounts(Request $request, $brcode)
+    {
+        $validated = $request->validate([
+            'bookdate' => 'nullable|date',
+            'chksharing' => 'sometimes|array|max:500',
+            'chksharing.*' => 'required|string|max:100',
+        ]);
+
+        $sharingNumbers = array_values(array_unique(array_map('trim', $validated['chksharing'] ?? [])));
+        if (!empty($validated['bookdate'])) {
+            $period = Carbon::parse($validated['bookdate'])->format('Y-m');
+            $sharingNumbers[] = $period . '-04';
+            $sharingNumbers[] = $period . '-05';
+        }
+
+        return $this->fetchAccounts($brcode, $sharingNumbers);
+    }
+
+    private function fetchAccounts($brcode, ?array $sharingNumbers = null)
     {
         $branch = LBBranch::select('BrLoc', 'company', 'mydb')
             ->where('BrCode', '=', $brcode)
@@ -487,6 +584,36 @@ class LibrariesCtrl extends Controller
                     $query->whereRaw($additional_queries[$branch->company]);
                 }
             })
+            ->when($sharingNumbers !== null && $branch->company == 'EGMPC', function ($query) use ($brcode, $sharingNumbers) {
+                // Check the selected period's 04/05 JVs as well as explicit legacy sharing numbers.
+                if ($sharingNumbers !== [] && JvDvHead::where('brcode', $brcode)
+                    ->whereIn('jvnumber', $sharingNumbers)->exists()) {
+                    $query->whereRaw("LEFT(acctcode, 2) NOT IN ('90')")
+                        ->whereRaw("LEFT(acctcode, 4) NOT IN ('1000', '1100')");
+                }
+            })
+            ->when(trim((string) $brcode) === '003', function ($query) {
+                // Allow advances to EGMPC MAIN for LIPA only.
+                $query->where(function ($query) {
+                    $query->where('acctcode', '100 900-01')
+                        ->orWhere(function ($query) {
+                            $query->where('acctname', 'not like', '% MAIN %')
+                                ->where('acctname', 'not like', 'MAIN %')
+                                ->where('acctname', 'not like', '% MAIN')
+                                ->where('acctname', '<>', 'MAIN');
+                        });
+                });
+            })
+            ->when($branch->company === 'EGMPC', function ($query) use ($brcode) {
+                // Read branch assignments from the legacy COA, retaining NULL and unmatched accounts.
+                $query->whereNotExists(function ($subquery) use ($brcode) {
+                    $subquery->selectRaw('1')
+                        ->from('lbCoA as legacy_coa')
+                        ->whereColumn('legacy_coa.acctcode', 'lb_central_coa.acctcode')
+                        ->where('legacy_coa.bookcode', trim((string) $brcode));
+                });
+            })
+            ->distinct()
             ->orderBy('acctname', 'asc')
             ->get();
 

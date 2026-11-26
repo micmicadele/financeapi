@@ -20,9 +20,8 @@
 
         body {
             font-family: Arial, sans-serif;
-            margin: 5px;
+            margin: 2px;
             padding: 0;
-            margin-bottom: 10mm;
         }
 
         footer {
@@ -35,7 +34,7 @@
 
         .divider {
             border-top: 2px dashed black;
-            margin: 8px 0;
+            margin: 5px 0;
         }
 
         .page-number:before {
@@ -75,14 +74,25 @@
 
         .signature-block {
             border-collapse: separate;
-            border-spacing: 5px;
-            line-height: 1;
-            padding: 1;
-            margin: 0.5;
+            border-spacing: 3px;
+            line-height: 0.9;
+            padding: 0;
+            margin: 0;
+            page-break-inside: avoid;
         }
 
         .signature-block td {
             padding: 0;
+        }
+
+        .rfv-footer {
+            page-break-inside: avoid;
+        }
+
+        .detail-row td {
+            padding-top: 1px !important;
+            padding-bottom: 1px !important;
+            line-height: 0.9;
         }
     </style>
 
@@ -90,38 +100,38 @@
 
 <body>
     @php
-$logo = 'eg.png';
+        $logo = 'eg.png';
 
-$remarks = $rfv_head['remarks'] ?? ($rfv_head->remarks ?? '');
+        $remarks = $rfv_head['remarks'] ?? ($rfv_head->remarks ?? '');
 
-$rowsPerPage = 10;
+        $rowsPerPage = 12;
 
-// reduce 1 row per 100 characters
-$reduction = floor(strlen($remarks) / 100);
+        // reduce 1 row per 100 characters
+        $reduction = floor(strlen($remarks) / 100);
 
-$rowsPerPage = max(1, $rowsPerPage - $reduction);
+        $rowsPerPage = max(1, $rowsPerPage - $reduction);
 
-$chunks = $final->chunk($rowsPerPage);
-$grandDebit = $final->sum('debit');
-$grandCredit = $final->sum('credit');
-$chknumber = '';
-if (!empty($body) && is_iterable($body)) {
-    foreach ($body as $rfv_head) {
-        $chknumber = $rfv_head->chknumber ?? ($rfv_head['chknumber'] ?? $chknumber);
-    }
-}
+        $chunks = $final->chunk($rowsPerPage);
+        $grandDebit = $final->sum('debit');
+        $grandCredit = $final->sum('credit');
+        $chknumber = '';
+        if (!empty($body) && is_iterable($body)) {
+            foreach ($body as $rfv_head) {
+                $chknumber = $rfv_head->chknumber ?? ($rfv_head['chknumber'] ?? $chknumber);
+            }
+        }
 
-if (trim($header->company) == 'VENTURES') {
-    $logo = 'batven.png';
-} elseif (trim($header->company) == 'CREMATORY') {
-    $logo = 'ecc.png';
-} elseif (trim($header->company) == 'MORTUARY') {
-    $logo = 'chapels.png';
-} elseif (trim($header->company) == 'KIA') {
-    $logo = 'plmi.png';
-} elseif (trim($header->company) == 'GARDEN PAWS') {
-    $logo = 'pet.png';
-}
+        if (trim($header->company) == 'VENTURES') {
+            $logo = 'batven.png';
+        } elseif (trim($header->company) == 'CREMATORY') {
+            $logo = 'ecc.png';
+        } elseif (trim($header->company) == 'MORTUARY') {
+            $logo = 'chapels.png';
+        } elseif (trim($header->company) == 'KIA') {
+            $logo = 'plmi.png';
+        } elseif (trim($header->company) == 'GARDEN PAWS') {
+            $logo = 'pet.png';
+        }
 
     @endphp
 
@@ -223,11 +233,11 @@ if (trim($header->company) == 'VENTURES') {
 
 
                         <tr style="font-size: 12px;">
-                            <th colspan="2" style="text-align:right; border: 1px solid black; padding: 2px;">TOTAL:
+                            <th colspan="2" style="text-align:right; border: 1px solid black; padding: 1px;">TOTAL:
                             </th>
-                            <th style="text-align:right; border: 1px solid black; padding: 2px;">
+                            <th style="text-align:right; border: 1px solid black; padding: 1px;">
                                 {{ number_format($displayDebit, 2) }}</th>
-                            <th style="text-align:right; border: 1px solid black; padding: 2px;">
+                            <th style="text-align:right; border: 1px solid black; padding: 1px;">
                                 {{ number_format($displayCredit, 2) }}</th>
                         </tr>
                     </tbody>
@@ -248,7 +258,7 @@ if (trim($header->company) == 'VENTURES') {
 
                 {{-- Signatories --}}
                 <table class="signature-block">
-                    <tr style="font-size: 10px;">
+                    <tr style="font-size: 9px;">
                         <td><strong>Prepared By</strong></td>
                         <td><strong>Audited By</strong></td>
                         <td><strong>Checked By</strong></td>
@@ -258,22 +268,32 @@ if (trim($header->company) == 'VENTURES') {
                     <tr>
                         <td colspan="1">&nbsp;</td>
                     </tr>
-                    <tr style="font-size: 10px; text-align: center;">
-                        <td style="width: 20%; border-top: 1px solid black;">
+                    <tr style="font-size: 8px; text-align: center;">
+                        <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
                             {{ $signatories->preparedby }}
                             <br />
                             {{ $signatories->preparedbyposition }}
                         </td>
-                        <td style="width: 20%; border-top: 1px solid black;">{{ $signatories->auditedby }}
+
+                        <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                            {{ $signatories->auditedby }}
                             <br />
                             {{ $signatories->auditedbyposition }}
                         </td>
-                        <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->checkedby }}<br /> {{ $signatories->checkedbyposition }}</td>
-                        <td style="width: 20%; border-top: 1px solid black;">
-                            {{ $signatories->approvedby }}<br />
-                            {{ $signatories->approvedbyposition }}</td>
-                        <td style="width: 20%; border-top: 1px solid black;"></td>
+
+                        <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                            {{ $signatories->checkedby }}
+                            <br />
+                            {{ $signatories->checkedbyposition }}
+                        </td>
+
+                        <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;">
+                            {{ $signatories->approvedby }}
+                            <br />
+                            {{ $signatories->approvedbyposition }}
+                        </td>
+
+                        <td style="width: 20%; border-top: 1px solid black; padding-top: 8px;"></td>
                     </tr>
 
                 </table>

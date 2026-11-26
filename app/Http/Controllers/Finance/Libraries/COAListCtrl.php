@@ -3,46 +3,26 @@
 namespace App\Http\Controllers\Finance\Libraries;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Helpers\LibrariesCtrl;
-use App\Http\Controllers\Treasury\AccountsReceivable\Utils\CHAPELSORCtrl;
-use App\Http\Controllers\Treasury\AccountsReceivable\Utils\CREMORCtrl;
-use App\Http\Controllers\Treasury\AccountsReceivable\Utils\EGORCtrl;
-use App\Http\Controllers\Treasury\AccountsReceivable\Utils\PAWORCtrl;
-use App\Http\Controllers\Treasury\AccountsReceivable\Utils\VENTURESORCtrl;
+use App\Models\Libraries\Finance\CentralCOA;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class COAListCtrl extends Controller
 {
-    //
-    protected $libraries;
-    protected $egOR;
-    protected $pawOR;
-    protected $cremOR;
-    protected $chapelsOR;
-    protected $venturesOR;
-
-    public function __construct()
-    {
-        $this->libraries = new LibrariesCtrl();
-        $this->egOR = new EGORCtrl();
-        $this->pawOR = new PAWORCtrl();
-        $this->cremOR = new CREMORCtrl();
-        $this->chapelsOR = new CHAPELSORCtrl();
-        $this->venturesOR = new VENTURESORCtrl();
-    }
-
     public function getBranchAccounts(Request $request)
     {
         $validation = Validator::make(
             $request->all(),
             [
-                'brcode' => 'required',
-                'empid' => 'required',
+                'mydb' => 'required',
+                'UserID' => 'required',
             ],
             [
-                'brcode.required' => 'Branch Code is required.',
-                'empid.required' => 'You are not authenticated, please re-login.',
+                'mydb.required' => 'Please select a company.',
+                'UserID.required' => 'You are not authenticated, please re-login.',
             ]
         );
 
@@ -50,22 +30,127 @@ class COAListCtrl extends Controller
             return response()->json(['message' => $validation->errors()->first()], 422);
         }
 
-        //check company
-        $branchDetails = $this->libraries->getBranchDetails($request->brcode);
+        $company =  $request->mydb == 'EGMPC' ? 'GARDENS' : $request->mydb;
 
-        switch ($branchDetails->Company) {
-            case 'EGMPC':
-                return $this->egOR->getBranchAccounts($request);
-            case 'GARDEN PAWS':
-                return $this->pawOR->getBranchAccounts($request);
-            case 'CREMATORY':
-                return $this->cremOR->getBranchAccounts($request);
-            case 'MORTUARY':
-                return $this->chapelsOR->getBranchAccounts($request);
-            case 'VENTURES':
-                return $this->venturesOR->getBranchAccounts($request);
-            default:
-                return response()->json(['message' => 'Company not recognized. Please try again and if issue persists contact MIS.'], 400);
+        $data = CentralCOA::select('acctname', 'acctcode')
+            ->where('eg_group', $company)
+            ->orderBy('acctcode')
+            ->orderBy('acctname')
+            ->get();
+
+        return response()->json($data);
+    }
+
+    public function saveNewAccount(Request $request)
+    {
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'mydb' => 'required',
+                'acctname' => 'required',
+                'acctcode' => 'required',
+                'UserID' => 'required',
+            ],
+            [
+                'mydb.required' => 'Please select a company.',
+                'acctname.required' => 'Please indicate account name.',
+                'acctcode.required' => 'Please indicate account code.',
+                'UserID.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 422);
+        }
+
+        $company =  $request->mydb == 'EGMPC' ? 'GARDENS' : $request->mydb;
+
+        $is_duplicate = $this->checkIfDuplicate($request->all(), $company);
+
+        if ($is_duplicate) {
+            return response()->json(['message' => 'Duplicate entry found, please double check and try again!'], 422);
+        }
+
+        try {
+
+            $data = CentralCOA::select('acctname', 'acctcode')
+                ->where('acctcode', $request['acctcode'])
+                ->where('eg_group', $company)
+                ->first();
+
+            if (!empty($data)) {
+                return response()->json(['message' => 'Duplicate entry found, please double check and try again!'], 422);
+            }
+
+            CentralCOA::create([
+                'acctname' => $request['acctname'],
+                'acctcode' => $request['acctcode'],
+                'eg_group' => $company,
+            ]);
+
+            return response()->json(['message' => 'New account has been saved.']);
+        } catch (QueryException $e) {
+            return response()->json(['message' => $e->getMessage()], 500);
+        }
+    }
+
+
+    private function checkIfDuplicate(array $request, string $company)
+    {
+        $status = false;
+
+        $data = CentralCOA::select('acctname', 'acctcode')
+            ->where('acctcode', '=', $request['acctcode'])
+            ->where('eg_group', $company)
+            ->first();
+
+        if (!empty($data)) {
+            $status = true;
+        }
+
+        return $status;
+    }
+
+    public function printCOAList(Request $request)
+    {
+        set_time_limit(0);
+
+        $validation = Validator::make(
+            $request->all(),
+            [
+                'company' => 'required',
+                'UserID' => 'required',
+            ],
+            [
+                'company.required' => 'Please select a company.',
+                'UserID.required' => 'You are not authenticated, please re-login.',
+            ]
+        );
+
+        if ($validation->fails()) {
+            return response()->json(['message' => $validation->errors()->first()], 422);
+        }
+
+        try {
+
+            $codes = CentralCOA::select('acctcode', 'acctname')
+                ->where('eg_group', $request->company)
+                ->orderBy('acctcode')
+                ->get();
+
+            $pdf = Pdf::loadView(
+                'Finance.Libraries.COAList',
+                [
+                    'data' => (array) [
+                        'company' => $request->company,
+                        'body' => $codes,
+                    ]
+                ]
+            )->setPaper('letter', 'portrait');
+
+            return $pdf->stream('coa_list_' . $request->company . 'pdf');
+        } catch (QueryException $e) {
+            return response()->json(['message' => $e->getMessage()], 500);
         }
     }
 }

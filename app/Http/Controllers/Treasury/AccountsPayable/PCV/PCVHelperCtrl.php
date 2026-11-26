@@ -52,7 +52,7 @@ class PCVHelperCtrl extends Controller
             $new_data = [
                 'prepared' => [
                     'name' => $prepared[0],
-                    'position' => $prepared[1]
+                    'position' => end($prepared)
                 ],
                 'checked' => [
                     'name' => $checked[0],
@@ -69,7 +69,7 @@ class PCVHelperCtrl extends Controller
             }
 
             $signatories['preparedBy']['name'] = $new_data['prepared']['wname'];
-            $signatories['preparedBy']['position'] = isset($prepared[1]) ? $prepared[1] : '';
+            $signatories['preparedBy']['position'] = end($prepared) ?: '';
 
             $signatories['checkedBy']['name'] = $new_data['checked']['wname'];
             $signatories['checkedBy']['position'] = isset($checked[1]) ? $checked[1] : '';
@@ -84,9 +84,9 @@ class PCVHelperCtrl extends Controller
     public function getRRFSignatories($BrCode, $empid)
     {
         $signatories = [
-            'preparedBy' => ['name' => '', 'position' => ''],
-            'checkedBy' => ['name' => '', 'position' => ''],
-            'notedBy' => ['name' => '', 'position' => ''],
+            'preparedBy' => ['name' => '', 'position' => '', 'empid' => ''],
+            'checkedBy' => ['name' => '', 'position' => '', 'empid' => ''],
+            'notedBy' => ['name' => '', 'position' => '', 'empid' => ''],
         ];
 
         $getUserDetails = Employee::select('lbBranch.BrCode')
@@ -123,6 +123,7 @@ class PCVHelperCtrl extends Controller
             $preparedEmp = $this->getEmployeeName($preparedName);
             $signatories['preparedBy']['name'] = $preparedEmp->empname ?? $preparedName;
             $signatories['preparedBy']['position'] = $preparedPos ? $preparedPos : ($preparedEmp->positn ?? '');
+            $signatories['preparedBy']['empid'] = $preparedEmp->empid ?? '';
 
             // Checked By
             $checkedName = trim($checkedArr[0] ?? '');
@@ -130,6 +131,7 @@ class PCVHelperCtrl extends Controller
             $checkedEmp = $this->getEmployeeName($checkedName);
             $signatories['checkedBy']['name'] = $checkedEmp->empname ?? $checkedName;
             $signatories['checkedBy']['position'] = $checkedPos ?  $checkedPos : ($checkedEmp->positn ?? '');
+            $signatories['checkedBy']['empid'] = $checkedEmp->empid ?? '';
 
             // Noted By
             $notedName = trim($notedArr[0] ?? '');
@@ -137,9 +139,39 @@ class PCVHelperCtrl extends Controller
             $notedEmp = $this->getEmployeeName($notedName);
             $signatories['notedBy']['name'] = $notedEmp->empname ?? $notedName;
             $signatories['notedBy']['position'] = $notedPos ? $notedPos : ($notedEmp->positn ?? '');
+            $signatories['notedBy']['empid'] = $notedEmp->empid ?? '';
         }
 
         return $signatories;
+    }
+
+    // Prefill for the pre-post signatories dialog (Prepared / Checked / Noted by).
+    // Returns the current default so the dialog opens pre-filled and editable.
+    public function getRrfSignatory($brcode, $empid)
+    {
+        return response()->json($this->getRRFSignatories($brcode, $empid));
+    }
+
+    public function resolveRrfSignatories(array $reqSig): array
+    {
+        $roles = ['preparedBy', 'checkedBy', 'notedBy'];
+        $out = [];
+
+        foreach ($roles as $role) {
+            $empid = trim($reqSig[$role]['empid'] ?? '');
+            $name  = trim($reqSig[$role]['name'] ?? '');
+            $pos   = trim($reqSig[$role]['position'] ?? '');
+
+            if ($empid !== '') {
+                $emp = $this->getEmployeeName($empid);
+                $name = $emp->empname ?? $name;
+                $pos  = $pos !== '' ? $pos : ($emp->positn ?? '');
+            }
+
+            $out[$role] = ['name' => $name, 'position' => $pos, 'empid' => $empid];
+        }
+
+        return $out;
     }
 
     public function getPCVNumber($BrCode)
@@ -175,7 +207,7 @@ class PCVHelperCtrl extends Controller
         return $emp_details;
     }
 
-    public function filterTaxPayers($filter, $search)
+    public function filterTaxPayers(string $filter, string $search)
     {
         $atc_codes = [];
         $tax_payers = TaxPayers::select('RegName', 'TIN', 'atc_code');
@@ -339,7 +371,7 @@ class PCVHelperCtrl extends Controller
         return $initial ? $initial . '.' : '';
     }
 
-    public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb)
+    public function getAcctcodes(string $brcode, string $tmprrfnumber, int $type, string $mydb, ?string $company = null)
     {
         $accQuery = PCVHead::select('tpcvbody.acctcode')
             ->leftJoin('tpcvbody', function ($join) {
@@ -351,13 +383,19 @@ class PCVHelperCtrl extends Controller
             ->where('tpcvhead.brcode', $brcode)
             ->where('tpcvhead.rrfnum', $tmprrfnumber);
 
-        if ($type == 1) {
-            $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) {
-                $query->select('acctcode')->from('TFINANCE.dbo.lbcashaccts');
+        if ($type == 1 || $mydb == 'PAWSEG' || $mydb == 'CREMATORY') {
+            $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) use ($company) {
+                $query->select('acctcode')
+                    ->from('TFINANCE.dbo.lbcashaccts')
+                    ->where(function ($w) use ($company) {
+                        $w->whereNull('company')->orWhere('company', $company);
+                    });
             });
         } else {
             $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) use ($mydb, $brcode) {
-                $query->select('acctcode')->from("$mydb.dbo.tCashAccts")->where('brcode', $brcode);
+                $query->select('acctcode')
+                    ->from("$mydb.dbo.tCashAccts")
+                    ->where('brcode', $brcode);
             });
         }
 

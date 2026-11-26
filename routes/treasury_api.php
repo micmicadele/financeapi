@@ -1,19 +1,26 @@
 <?php
 
-use App\Http\Controllers\Finance\Gardens\AccountsPayable\RFVCtrl;
-use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntryCtrl;
+use App\Http\Controllers\Treasury\Transactions\DebitCreditMemo\MemoEntryCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSExtractionCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSMiscPrintingCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSPrintingCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\CheckPrepController;
+use App\Http\Controllers\Treasury\AccountsPayable\JV\JVController;
+use App\Http\Controllers\Treasury\AccountsPayable\JV\JvApprovalRequestController;
+use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\AdvancesLiquidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\RFVController;
-use App\Http\Controllers\Treasury\CheckController;
-use App\Http\Controllers\Treasury\DepositsController;
+use App\Http\Controllers\Treasury\AccountsPayable\RFV\RfvUnpostingRequestController;
+use App\Http\Controllers\Treasury\AccountsPayable\CheckController;
+use App\Http\Controllers\Treasury\Libraries\ApproverProfilesController;
+use App\Http\Controllers\Treasury\Transactions\DepositsController;
+use App\Http\Controllers\Treasury\Libraries\ApproversController;
 use App\Http\Controllers\Treasury\Libraries\BankController;
 use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
-use App\Http\Controllers\Treasury\Libraries\ApproversController;
 use App\Http\Controllers\Treasury\NotificationController;
 use App\Http\Controllers\UsersController;
-use App\Http\Controllers\Treasury\AccountsPayable\JV\JVController;
-use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
+use App\Http\Middleware\AuditJvActions;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -21,7 +28,7 @@ Route::group(
     function () {
         Route::get('/dashboard/info', [UsersController::class, "getDashboard"]);
         Route::get('treasury/all ', [UsersController::class, "getAllUsers"]);
-        Route::get('/branch-access/{EmpID}', [UsersController::class, 'getBranches']);
+        Route::get('/branch-access/{EmpID}/{program}', [UsersController::class, 'getBranches']);
         Route::get('menu/{id}/{system}', [UsersController::class, 'getUserMenu']);
         Route::get('/menu/{system}', [UsersController::class, "getMenu"]);
         Route::get('/menu-access/{empid}/{system}', [UsersController::class, "getMenuAccess"]);
@@ -31,6 +38,11 @@ Route::group(
 );
 
 Route::group(['prefix' => 'treasury'], function () {
+    Route::get('/approver-profiles', [ApproverProfilesController::class, 'index']);
+    Route::post('/approver-profiles', [ApproverProfilesController::class, 'store']);
+    Route::get('/rfv/unposting-requests', [RfvUnpostingRequestController::class, 'index']);
+    Route::post('/rfv/unposting-requests', [RfvUnpostingRequestController::class, 'store']);
+    Route::post('/rfv/unposting-requests/{id}/decision', [RfvUnpostingRequestController::class, 'decide']);
     Route::post('/alldata', [RFVController::class, 'fetchAllData']);
     Route::post('newrfv/{brCode}', [RFVController::class, 'newRFV']);
     Route::post('printrfv/{rrfnumber}/{brCode}', [RFVController::class, 'printRFV']);
@@ -138,8 +150,10 @@ Route::group(
             Route::get('/for-release/data', [CheckPrepController::class, "getForRelease"]);
             Route::get('/for-release', [CheckPrepController::class, "forReleaseCheckPrep"]);
             Route::get('/transmit', [CheckPrepController::class, "getTransmitDV"]);
+            Route::get('/dv/payee/{brcode}/{dvnumber}', [CheckPrepController::class, "getDVPayees"]);
             Route::get('/dv/{brcode}/{dvnumber}', [CheckPrepController::class, "getDvDetails"]);
 
+            Route::post('/extract', [CheckPrepController::class, "extractChecks"]);
             Route::post('/print', [CheckPrepController::class, "printCheckPrep"]);
             Route::post('/save', [CheckPrepController::class, "saveCheckPrep"]);
             Route::post('/transmit', [CheckPrepController::class, "saveTransmit"]);
@@ -163,11 +177,11 @@ Route::group(["prefix" => "al"], function () {
     Route::get('/coa/{brcode}', [AdvancesLiquidationCtrl::class, "getCOA"]);
     Route::get('/check/{rfv}/{brcode}', [AdvancesLiquidationCtrl::class, "checkIfValid"]);
     Route::get('/initial-data/{rfv}/{brcode}', [AdvancesLiquidationCtrl::class, "getInitialData"]);
+    Route::get('/get-data/{rfv}/{brcode}/{jvnum}', [AdvancesLiquidationCtrl::class, "getAL"]);
 
     Route::post('/cancel', [AdvancesLiquidationCtrl::class, "cancelAL"]);
     Route::post('/save', [AdvancesLiquidationCtrl::class, "saveAL"]);
 });
-
 
 Route::group(
     ['prefix' => '/debit-credit-memo'],
@@ -183,7 +197,7 @@ Route::group(
         Route::post('/save-balance', [MemoEntryCtrl::class, 'balanceSave']);
         Route::patch('/update-dcmemo/id-{dmcmnum}', [MemoEntryCtrl::class, 'update']);
 
-        // fetch0
+        // fetch
         Route::get('/previous-signatory', [MemoEntryCtrl::class, 'getPreviousSignatory']);
         Route::get('/companies/branch-{brcode}', [MemoEntryCtrl::class, 'getCompanies']);
         Route::get('/employee-advances/empid-{empid}', [MemoEntryCtrl::class, 'getEmployeeAdvances']);
@@ -215,10 +229,12 @@ Route::group(
     function () {
 
         Route::group(
-            ['prefix' => 'jv'],
+            ['prefix' => 'jv', 'middleware' => [AuditJvActions::class]],
             function () {
 
+                Route::get('/cancellation-checks', [JVController::class, 'cancellationChecks']);
                 Route::get('/alljv', [JVController::class, 'getAllJV']);
+                Route::get('/accounts/{brcode}', [LibrariesCtrl::class, 'getJvAccounts']);
                 Route::post('/extract-rrf', [JVController::class, 'extractRrf']);
                 Route::post('/reverse-jv', [JVController::class, 'reverseJv']);
                 Route::post('/transfer-expense', [JVController::class, 'transferExpense']);
@@ -232,15 +248,142 @@ Route::group(
                 Route::post('/reports/jvar-print', [JVController::class, 'printJvAr']);
                 Route::post('/save', [JVController::class, 'saveJvData']);
                 Route::post('/fetch/{brcode}/{jvnumber}', [JVController::class, 'fetchJvData']);
+                Route::post('fetch-detail', [JVController::class, 'fetchJvBodyDetails']);
+                Route::post('/fetch-complete-jv-details', [JVController::class, 'fetchCompleteJvDetails']);
+                Route::post('/fetch-ar-detail', [JVController::class, 'fetchJvArDetails']);
+                Route::post('/fetch-complete-jv-ar-details', [JVController::class, 'fetchCompleteJvArDetails']);
                 Route::put('/update/{brcode}/{jvnumber}', [JVController::class, 'updateJvData']);
                 Route::post('/dv-preview', [JVController::class, 'getDVPreview']);
                 Route::get('bank-accounts/{brcode}', [JVHelperCtrl::class, 'getBanks']);
+                Route::post('save/detail', [JVController::class, 'saveJvDvBodyDetail']);
+                Route::post('save/jvdvar', [JVController::class, 'saveJvDvAr']);
+                Route::post('/check-jv-exists', [JVController::class, 'checkJvExists']);
 
-                Route::post('/delete', [JVController::class, 'deleteJV']);
+                Route::post('/check-cutoff', [JVController::class, 'checkCutoffPostedAPI']);
+                // Delete JV is disabled. Use Cancel for voiding JV transactions.
+                // Route::post('/delete', [JVController::class, 'deleteJV']);
                 Route::post('/cancel', [JVController::class, 'cancelJV']);
                 Route::post('/unpost', [JVController::class, 'unpostJV']);
                 Route::post('/postjv', [JVController::class, 'postJV']);
+                Route::get('/approval-requests', [JvApprovalRequestController::class, 'index']);
+                Route::post('/approval-requests', [JvApprovalRequestController::class, 'store']);
+                Route::post('/approval-requests/{id}/approve', [JvApprovalRequestController::class, 'approve']);
+                Route::post('/approval-requests/{id}/disapprove', [JvApprovalRequestController::class, 'disapprove']);
+                // Route::post('/contract/{brcode}', [JVHelperCtrl::class, 'getContract']);
+
+                Route::get('/default-signatories/{brcode}', [JVHelperCtrl::class, 'getDefaultSignatories']);
+                Route::post('/default-signatories', [JVHelperCtrl::class, 'saveDefaultSignatories']);
+                Route::get('/area/{brcode}', [JVHelperCtrl::class, 'getAreaName']);
             }
         );
+    }
+);
+
+// Jp IAPS Report
+Route::group(
+    ['prefix' => 'reports-miscellaneous'],
+    function () {
+        Route::group(
+            ['prefix' => 'iaps-reports'],
+            function () {
+                Route::post('print/PCV', [IAPSPrintingCtrl::class, 'printPCVReport']);
+                // RFV
+                Route::post('print/RFRB', [IAPSPrintingCtrl::class, 'printRRF']);
+                Route::post('print/RFVSum', [IAPSPrintingCtrl::class, 'printRFV']);
+                Route::post('print/CRB', [IAPSPrintingCtrl::class, 'printCrb']);
+
+                // RFV
+
+                // VRB
+                Route::post('print/VRB', [IAPSPrintingCtrl::class, 'printVRB']);
+                Route::post('print/VRB1', [IAPSPrintingCtrl::class, 'vrbPrint1']);
+                //
+
+                // JVRB
+                Route::post('print/JVRB', [IAPSPrintingCtrl::class, 'JVRBPrint']);
+                Route::post('print/JVRB1', [IAPSPrintingCtrl::class, 'printJVRB1']);
+
+                // CRB
+                Route::post('print/CRB', [IAPSPrintingCtrl::class, 'checkRegisterBook']);
+                Route::post('print/CRB2', [IAPSPrintingCtrl::class, 'checkRegisterBook2']);
+                Route::post('print/CRB3', [IAPSPrintingCtrl::class, 'checkRegisterBook3']);
+                Route::post('print/CRB4', [IAPSPrintingCtrl::class, 'checkRegisterBook4']);
+                Route::post('print/OC', [IAPSPrintingCtrl::class, 'checkRegisterBook5']);
+
+                // Schedule of Check Disbursement
+                Route::post('print/SCD', [IAPSPrintingCtrl::class, 'chkRelSched']);
+
+                // Cash Flow Report
+                Route::post('print/CFR', [IAPSPrintingCtrl::class, 'cashFlowReport']);
+
+                // Schedule Advances
+                Route::post('print/SA', [IAPSPrintingCtrl::class, 'printScAdvances']);
+                Route::post('print/advance1', [IAPSPrintingCtrl::class, 'printScAdvances1']);
+                Route::post('print/advance2', [IAPSPrintingCtrl::class, 'printScAdvances2']);
+
+                // Daily Collection Report
+                Route::post('print/DCR', [IAPSPrintingCtrl::class, 'printDcr']);
+
+                // JV Monitoring
+                Route::post('print/JVM', [IAPSPrintingCtrl::class, 'jvmPrint']);
+
+                // DV Monitoring
+                Route::post('print/DVM', [IAPSPrintingCtrl::class, 'dvmPrint']);
+
+                // DR SI Monitoring
+                Route::post('print/DRSI', [IAPSPrintingCtrl::class, 'drsiPrinting']);
+
+                // Debit Credit Memo
+                Route::post('print/DMCM', [IAPSMiscPrintingCtrl::class, 'debitcreditMemoPrint']);
+
+                // Input Tax
+                Route::post('print/ITP', [IAPSMiscPrintingCtrl::class, 'printInputTax']);
+
+                // WTAX
+
+                Route::post('print/WTP', [IAPSMiscPrintingCtrl::class, 'printWTax']);
+
+                // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
+                Route::post('extract/PCV', [IAPSExtractionCtrl::class, 'extractPcvReport']);
+
+                Route::post('extract/RFRB', [IAPSExtractionCtrl::class, 'extractRrfReport']);
+                Route::post('extract/RFVSum', [IAPSExtractionCtrl::class, 'extractRFV']);
+                Route::post('extract/RFVCRB', [IAPSExtractionCtrl::class, 'extractRfvCd']);
+
+                Route::post('extract/VRB', [IAPSExtractionCtrl::class, 'extractVRB']);
+                Route::post('extract/VRB1', [IAPSExtractionCtrl::class, 'extractVrb1']);
+
+                Route::post('extract/JVRB', [IAPSExtractionCtrl::class, 'extractJVRB']);
+                Route::post('extract/JVRB1', [IAPSExtractionCtrl::class, 'extjvrb1']);
+
+                Route::post('extract/CRB', [IAPSExtractionCtrl::class, 'extractCDR']);
+                Route::post('extract/CRB2', [IAPSExtractionCtrl::class, 'extractcrb2']);
+                Route::post('extract/CRB3', [IAPSExtractionCtrl::class, 'extractcrb3']);
+                Route::post('extract/CRB4', [IAPSExtractionCtrl::class, 'extractCrb4']);
+
+                Route::post('extract/SCD', [IAPSExtractionCtrl::class, 'extractSCD']);
+
+                Route::post('extract/OC', [IAPSExtractionCtrl::class, 'extractCRB5']);
+
+                Route::post('extract/CFR', [IAPSExtractionCtrl::class, 'extractCFR']);
+
+                Route::post('extract/SA', [IAPSExtractionCtrl::class, 'extractScAdvances']);
+                Route::post('extract/advances1', [IAPSExtractionCtrl::class, 'extractAdvances1']);
+                Route::post('extract/advances2', [IAPSExtractionCtrl::class, 'extractAdvances2']);
+
+                Route::post('extract/DCR', [IAPSExtractionCtrl::class, 'extractDcr']);
+                Route::post('extract/JVM', [IAPSExtractionCtrl::class, 'extractJvm']);
+                Route::post('extract/DVM', [IAPSExtractionCtrl::class, 'extractDvm']);
+                Route::post('extract/DRSI', [IAPSExtractionCtrl::class, 'extractDrSi']);
+                Route::post('extract/CFR', [IAPSExtractionCtrl::class, 'extractCFR']);
+            }
+        );
+        //    Route::group(['prefix'=>'schedule-sales'],
+        //     function(){
+        //         Route::post('extractSC', [ScheduleSalesDiscountScController::class, 'extractScheduleSalesDiscountSC']);
+        //         Route::post('printSC', [ScheduleSalesDiscountScController::class, 'printScheduleSalesDiscountSC']);
+
+        //     }
+        //    );
     }
 );

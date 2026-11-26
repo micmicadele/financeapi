@@ -1,25 +1,25 @@
 <?php
 
-
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\CRM\ContractReceivableMonitoringCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
 use App\Http\Controllers\Finance\Gardens\BudgetCompliance\ReconciliationListing\ReconciliationListingCtrl;
 use App\Http\Controllers\Finance\Gardens\BudgetCompliance\ScheduleSalesDiscountSC\ScheduleSalesDiscountScController;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\Cashflow\MainExtractionCtrl;
-use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPositionCtr;
+use App\Http\Controllers\Finance\Gardens\FinanceStatement\FinancialPositionCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\GeneralLedger;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\StatementOfIncome;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\TrialBalance\TrialBalanceCtrl;
 use App\Http\Controllers\Finance\Gardens\FinanceStatement\UGPController;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSExtractionCtrl;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSMiscExtractionCtrl;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSMiscPrintingCtrl;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSPrintingCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSExtractionCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSMiscExtractionCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSMiscPrintingCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSPrintingCtrl;
 use App\Http\Controllers\Finance\PrintCtrl;
 use Illuminate\Support\Facades\Route;
 
 require __DIR__ . "/denmark_routes.php";
 require __DIR__ . "/kerby_routes.php";
+require __DIR__ . "/kia_routes.php";
 
 Route::post('print', [PrintCtrl::class, "print"]);
 
@@ -52,11 +52,11 @@ Route::group(
         // other contract
         Route::get('/crm-other-contract/{brcode}/{date_from}/{date_to}', [ContractReceivableMonitoringCtrl::class, 'otherContract']); //crmprint4 working
 
-        Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBrach']);
+        Route::get('/branch/{brcode}/{empid}', [ContractReceivableMonitoringCtrl::class, 'getBranch']);
         Route::post('/expansion', [ContractReceivableMonitoringCtrl::class, 'expansionCRM']);
         Route::post('/add', [ContractReceivableMonitoringCtrl::class, 'addContract']);
         Route::post('/cancel', [ContractReceivableMonitoringCtrl::class, 'cancelContract']);
-        Route::post('/unpost', [ContractReceivableMonitoringCtrl::class, 'unpostCotract']);
+        Route::post('/unpost', [ContractReceivableMonitoringCtrl::class, 'unpostContract']);
         Route::post('/post', [ContractReceivableMonitoringCtrl::class, 'postContract']);
         Route::post('/recall', [ContractReceivableMonitoringCtrl::class, 'recallContract']);
         Route::post('/extract', [ContractReceivableMonitoringCtrl::class, 'extractContract']);
@@ -102,9 +102,9 @@ Route::group(['prefix' => 'fs'], function () {
 
     Route::group(['prefix' => 'income_statement'], function () {
         Route::get('/{brcode}/{cutoffdate}', [StatementOfIncome::class, 'getStatementOfIncomeData']);
-        Route::get('/print', [StatementOfIncome::class, "printStatementOfIncome"]);
-        Route::get('/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
-        Route::get('/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
+        Route::post('/print', [StatementOfIncome::class, "printStatementOfIncome"]);
+        Route::post('/print/sched/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeSchedule"]);
+        Route::post('/printa/{brcode}/{cutoffdate}/{acctcode}', [StatementOfIncome::class, "printStatementOfIncomeIntermentA"]);
     });
 
     //UGP Analysis
@@ -112,9 +112,9 @@ Route::group(['prefix' => 'fs'], function () {
 
     // Statement of Financial Position
     Route::group(['prefix' => 'financial_position'], function () {
-        Route::get('/extract/{brcode}/{cutoff}', [FinancialPositionCtr::class, "extractFinancialPosition"]);
-        Route::get('/asset/{brcode}/{cutoff}', [FinancialPositionCtr::class, "printFinancialPositionAsset"]);
-        Route::post('/modify', [FinancialPositionCtr::class, "modifyRecord"]);
+        Route::get('/extract/{brcode}/{cutoff}', [FinancialPositionCtrl::class, "extractFinancialPosition"]);
+        Route::post('/asset/{brcode}/{cutoff}', [FinancialPositionCtrl::class, "printFinancialPositionAsset"]);
+        Route::post('/modify', [FinancialPositionCtrl::class, "modifyRecord"]);
     });
 
     //GL
@@ -192,76 +192,75 @@ Route::group(
                 Route::post('print/CRB4', [IAPSPrintingCtrl::class, 'checkRegisterBook4']);
                 Route::post('print/OC', [IAPSPrintingCtrl::class, 'checkRegisterBook5']);
 
-
-
-
                 // Schedule of Check Disbursement
                 Route::post('print/SCD', [IAPSPrintingCtrl::class, 'chkRelSched']);
 
                 // Cash Flow Report
                 Route::post('print/CFR', [IAPSPrintingCtrl::class, 'cashFlowReport']);
 
-    // Schedule Advances
-    Route::post('print/SA', [IAPSPrintingCtrl::class, 'printScAdvances']);
-    Route::post('print/advance1', [IAPSPrintingCtrl::class, 'printScAdvances1']);
-    Route::post('print/advance2', [IAPSPrintingCtrl::class, 'printScAdvances2']);
+                // Schedule Advances
+                Route::post('print/SA', [IAPSPrintingCtrl::class, 'printScAdvances']);
+                Route::post('print/advance1', [IAPSPrintingCtrl::class, 'printScAdvances1']);
+                Route::post('print/advance2', [IAPSPrintingCtrl::class, 'printScAdvances2']);
 
-     // Daily Collection Report
-    Route::post('print/DCR', [IAPSPrintingCtrl::class, 'printDcr']);
+                // Daily Collection Report
+                Route::post('print/DCR', [IAPSPrintingCtrl::class, 'printDcr']);
 
-    // JV Monitoring
-    Route::post('print/JVM', [IAPSPrintingCtrl::class, 'jvmPrint']);
+                // JV Monitoring
+                Route::post('print/JVM', [IAPSPrintingCtrl::class, 'jvmPrint']);
 
-     // DV Monitoring
-    Route::post('print/DVM', [IAPSPrintingCtrl::class, 'dvmPrint']);
+                // DV Monitoring
+                Route::post('print/DVM', [IAPSPrintingCtrl::class, 'dvmPrint']);
 
-     // DR SI Monitoring
-    Route::post('print/DRSI', [IAPSPrintingCtrl::class, 'drsiPrinting']);
+                // DR SI Monitoring
+                Route::post('print/DRSI', [IAPSPrintingCtrl::class, 'drsiPrinting']);
 
-    // Debit Credit Memo
-    Route::post('print/DMCM', [IAPSMiscPrintingCtrl::class, 'debitcreditMemoPrint']);
+                // Debit Credit Memo
+                Route::post('print/DMCM', [IAPSMiscPrintingCtrl::class, 'debitcreditMemoPrint']);
 
-    // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
-    Route::post('extract/PCV', [IAPSExtractionCtrl::class, 'extractPcvReport']);
-    Route::post('extract/RFRB', [IAPSExtractionCtrl::class, 'extractRrfReport']);
-    Route::post('extract/VRB', [IAPSExtractionCtrl::class, 'extractVRB']);
-    Route::post('extract/CRB', [IAPSExtractionCtrl::class, 'extractCDR']);
-    Route::post('extract/JVRB', [IAPSExtractionCtrl::class, 'extractJVRB']);
-    Route::post('extract/SCD', [IAPSExtractionCtrl::class, 'extractSCD']);
-    Route::post('extract/OC', [IAPSExtractionCtrl::class, 'extractCRB5']);
-    Route::post('extract/SA', [IAPSExtractionCtrl::class, 'extractScAdvances']);
-    Route::post('extract/DCR', [IAPSExtractionCtrl::class, 'extractDcr']);
-    Route::post('extract/JVM', [IAPSExtractionCtrl::class, 'extractJvm']);
-    Route::post('extract/DVM', [IAPSExtractionCtrl::class, 'extractDvm']);
-    Route::post('extract/DRSI', [IAPSExtractionCtrl::class, 'extractDrSi']);
-    Route::post('extract/CFR', [IAPSExtractionCtrl::class, 'extractCFR']);
-    Route::post('extract/DMCM', [IAPSMiscExtractionCtrl::class, 'debitcreditMemoExtract']);
-    Route::post('extract/ITP', [IAPSMiscExtractionCtrl::class, 'inputTaxProoflistExtract']);
+                // Input Tax
+                Route::post('print/ITP', [IAPSMiscPrintingCtrl::class, 'printInputTax']);
 
+                // WTAX
 
-    // Saving
-    Route::post('save/ITP', [IAPSMiscExtractionCtrl::class, 'saveInputTax']);
+                Route::post('print/WTP', [IAPSMiscPrintingCtrl::class, 'printWTax']);
 
+                // Route::post('extractInputTax', [IAPSReportsCtrl::class, 'intaxProoflist']);
+                Route::post('extract/PCV', [IAPSExtractionCtrl::class, 'extractPcvReport']);
+                Route::post('extract/RFRB', [IAPSExtractionCtrl::class, 'extractRrfReport']);
+                Route::post('extract/VRB', [IAPSExtractionCtrl::class, 'extractVRB']);
+                Route::post('extract/CRB', [IAPSExtractionCtrl::class, 'extractCDR']);
+                Route::post('extract/JVRB', [IAPSExtractionCtrl::class, 'extractJVRB']);
+                Route::post('extract/SCD', [IAPSExtractionCtrl::class, 'extractSCD']);
+                Route::post('extract/OC', [IAPSExtractionCtrl::class, 'extractCRB5']);
+                Route::post('extract/SA', [IAPSExtractionCtrl::class, 'extractScAdvances']);
+                Route::post('extract/DCR', [IAPSExtractionCtrl::class, 'extractDcr']);
+                Route::post('extract/JVM', [IAPSExtractionCtrl::class, 'extractJvm']);
+                Route::post('extract/DVM', [IAPSExtractionCtrl::class, 'extractDvm']);
+                Route::post('extract/DRSI', [IAPSExtractionCtrl::class, 'extractDrSi']);
+                Route::post('extract/CFR', [IAPSExtractionCtrl::class, 'extractCFR']);
 
+                Route::post('extract/DMCM', [IAPSMiscExtractionCtrl::class, 'debitcreditMemoExtract']);
+                Route::post('extract/ITP', [IAPSMiscExtractionCtrl::class, 'inputTaxProoflistExtract']);
+                Route::post('extract/WTP', [IAPSMiscExtractionCtrl::class, 'extractWtaxProoflist']);
+                Route::post('getinfo/prooflist', [IAPSMiscExtractionCtrl::class, 'getInfo']);
 
+                // Saving
+                Route::post('save/ITP', [IAPSMiscExtractionCtrl::class, 'saveInputTax']);
+                Route::post('save/WTP', [IAPSMiscExtractionCtrl::class, 'saveWTax']);
 
+                // CSV
+                Route::post('csv/DMCM', [IAPSMiscPrintingCtrl::class, 'csvDMCM']);
 
+                // Input Tax
+                Route::post('csv/ITP', [IAPSMiscPrintingCtrl::class, 'csvInputTax']);
 
-
-
-   }
-  );
-//    Route::group(['prefix'=>'schedule-sales'],
-//     function(){
-//         Route::post('extractSC', [ScheduleSalesDiscountScController::class, 'extractScheduleSalesDiscountSC']);
-//         Route::post('printSC', [ScheduleSalesDiscountScController::class, 'printScheduleSalesDiscountSC']);
-
-        //     }
-        //    );
+                // WTAX
+                Route::post('csv/WTP', [IAPSMiscPrintingCtrl::class, 'csvWtax']);
+            }
+        );
     }
 );
-
-
 
 Route::group(
     ['prefix' => 'financial-statement'],

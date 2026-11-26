@@ -263,9 +263,12 @@
 
                                 @php
                                     $total_credit += floatval($total_vp);
+
+                                    $vp_code_eg = ['EGMPC', 'MORTUARY', 'GARDEN PAWS'];
                                 @endphp
                                 <tr>
-                                    <td width="48mm" align="left" style="padding-left:2mm;">200 100</td>
+                                    <td width="48mm" align="left" style="padding-left:2mm;">
+                                        {{ in_array($header->company, $vp_code_eg) ? '200 100' : '200 200' }}</td>
                                     <td width="158mm" align="left" style="padding-left:2mm;">VOUCHERS PAYABLE</td>
                                     <td width="23mm" align="right" style="padding-right:2mm;"> &nbsp;</td>
                                     <td width="23mm" align="right" style="padding-right:2mm;">

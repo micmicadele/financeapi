@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\DB;
 
 class TakeUpSharingService
 {
-    private const HO_BRANCH = '011';
+    private const HO_BRANCH = '003';
 
-    private const MAIN_BRANCHES = ['011', '001'];
+    private const MAIN_BRANCHES = ['003', '001'];
 
     private const LEGACY_BLOCKED_BRANCHES = ['004', '005'];
 
@@ -198,6 +198,7 @@ class TakeUpSharingService
             ->whereRaw('MONTH(tJvDvHead.bookdate) = ?', [self::BRANCH_COMPLETENESS_PERIOD_MONTH])
             ->whereRaw('YEAR(tJvDvHead.bookdate) = ?', [self::BRANCH_COMPLETENESS_PERIOD_YEAR])
             ->where('tJvDvHead.cancelled', 0)
+            ->where('tJvDvBody.cancelled', 0)
             ->where($this->expenseAccountPredicate('tJvDvBody.acctcode'))
             ->distinct();
 
@@ -217,41 +218,41 @@ class TakeUpSharingService
     {
         $myjvno = substr($jvno, 0, 7);
 
-        // Group 901-906, 1000, and 1100 accounts in one query
-        // instead of repeating loops.
-        return JvDvsharing::query()
+        // Preserve each sharing record for preview and JV body detail storage.
+        $query = JvDvsharing::query()
             ->selectRaw('source as branchCode')
             ->selectRaw('acctcode')
-            ->selectRaw('MAX(acctname) as acctname')
-            ->selectRaw('ROUND(SUM(COALESCE(debit, 0)), 2) as debit')
-            ->selectRaw('ROUND(SUM(COALESCE(credit, 0)), 2) as credit')
+            ->addSelect('uid', 'jvno', 'acctname', 'debit', 'credit')
             ->whereRaw('LEFT(jvno, 7) = ?', [$myjvno])
             ->where('brcode', $brcode)
-            ->where('source', '<>', self::HO_BRANCH)
+            ->where('source', '<>', self::HO_BRANCH);
+
+        return JvDvsharing::applyCancelledFilter($query)
             ->where($this->sharingAccountPredicate('acctcode'))
-            ->groupBy('source', 'acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))
             ->orderBy('acctcode')
+            ->orderBy('source')
+            ->orderBy('uid')
             ->get()
             ->map(fn($row) => $this->normalizeSharingRow($row));
     }
 
     private function branchSharingRows(string $brcode, string $jvno): Collection
     {
-        // Group by account code first so duplicate rows are combined.
-        return JvDvsharing::query()
+        // Duplicate account codes can represent separate source records.
+        $query = JvDvsharing::query()
             ->selectRaw('? as branchCode', [self::HO_BRANCH])
             ->selectRaw('acctcode')
-            ->selectRaw('MAX(acctname) as acctname')
-            ->selectRaw('ROUND(SUM(COALESCE(debit, 0)), 2) as debit')
-            ->selectRaw('ROUND(SUM(COALESCE(credit, 0)), 2) as credit')
+            ->addSelect('uid', 'jvno', 'acctname', 'debit', 'credit')
             ->where('jvno', $jvno)
             ->where('brcode', $brcode)
-            ->where('source', self::HO_BRANCH)
+            ->where('source', self::HO_BRANCH);
+
+        return JvDvsharing::applyCancelledFilter($query)
             ->where($this->sharingAccountPredicate('acctcode'))
-            ->groupBy('acctcode')
             ->orderByRaw($this->accountOrderSql('acctcode'))
             ->orderBy('acctcode')
+            ->orderBy('uid')
             ->get()
             ->map(fn($row) => $this->normalizeSharingRow($row));
     }
@@ -266,7 +267,7 @@ class TakeUpSharingService
     private function buildBranchTakeUpEntries(string $brcode, Collection $sharingRows): Collection
     {
         $rows = $this->expenseDebitEntries($sharingRows);
-        $total = round($rows->sum(fn(array $row) => $row['debit']), 2);
+        $total = round($rows->sum(fn(array $row) => $this->netAmount($row)), 2);
 
         if ($total != 0.0) {
             $rows->push($this->jvEntry('700 540', 'MANAGEMENT FEE', 0, $total));
@@ -296,13 +297,23 @@ class TakeUpSharingService
 
     private function expenseDebitEntries(Collection $sharingRows): Collection
     {
-        return $this->expenseDebitDefinitions()
-            ->map(function (array $definition) use ($sharingRows) {
-                $total = $this->sumNetForPrefixes($sharingRows, [$definition['prefix']], strlen($definition['prefix']));
+        // Map each source record to its posting account; Apply JV combines them.
+        $definitions = $this->expenseDebitDefinitions();
 
-                return $this->jvEntry($definition['code'], $definition['name'], $total, 0);
+        return $sharingRows
+            ->map(function (array $row) use ($definitions) {
+                $definition = $definitions->first(fn(array $item) =>
+                    str_starts_with($row['acctcode'], $item['prefix'])
+                );
+
+                return $this->jvEntry(
+                    $definition['code'] ?? $row['acctcode'],
+                    $definition['name'] ?? $row['acctname'],
+                    $row['debit'],
+                    $row['credit']
+                );
             })
-            ->filter(fn(array $row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
+            ->filter(fn($row) => $row['debit'] != 0.0 || $row['credit'] != 0.0)
             ->values();
     }
 
@@ -323,6 +334,7 @@ class TakeUpSharingService
     private function advanceCreditDefinitions(): Collection
     {
         return collect([
+            ['branch' => '011', 'code' => '200 1000-01', 'name' => 'ADVANCES FROM EGMPC BAESA'],
             ['branch' => '003', 'code' => '200 1000-03', 'name' => 'ADVANCES FROM LIPA CITY EGMPC'],
             ['branch' => '004', 'code' => '200 1000-04', 'name' => 'ADVANCES FROM BATANGAS'],
             ['branch' => '005', 'code' => '200 1000-05', 'name' => 'ADVANCES FROM EGMPC DAGUPAN'],
@@ -353,8 +365,17 @@ class TakeUpSharingService
             'branchCode' => '',
             'acctcode' => $acctcode,
             'acctname' => $acctname,
-            'debit' => round($debit, 2),
-            'credit' => round($credit, 2),
+            ...$this->postingAmounts($debit, $credit),
+        ];
+    }
+
+    private function postingAmounts(float $debit, float $credit): array
+    {
+        // Move signed adjustments to the opposite side without netting away
+        // the expense detail or changing its effect on the account balance.
+        return [
+            'debit' => round(max($debit, 0) + max(-$credit, 0), 2),
+            'credit' => round(max($credit, 0) + max(-$debit, 0), 2),
         ];
     }
 
@@ -363,7 +384,7 @@ class TakeUpSharingService
         return $sharingRows
             ->map(fn(array $row) => [
                 'source' => $brcode,
-                'brcode' => $brcode,
+                'brcode' => $row['branchCode'],
                 'jvnumber' => $jvno,
                 'acctcode' => $row['acctcode'],
                 'acctname' => $row['acctname'],
@@ -379,14 +400,17 @@ class TakeUpSharingService
             ->values()
             ->map(fn(array $row, int $index) => [
                 'id' => 'takeup-sharing-detail-' . ($index + 1),
+                'sourceUid' => $row['sourceUid'],
+                'branchCode' => $row['branchCode'],
+                'sourceJvNo' => $row['sourceJvNo'],
                 'acctcode' => $row['acctcode'],
                 'acctname' => $row['acctname'],
                 'taxpayer' => '',
                 'tin' => '',
                 'particulars' => '',
                 'gross' => '',
-                'debit' => $row['debit'],
-                'credit' => $row['credit'],
+                'remarks' => 'Source branch ' . $row['branchCode'] . ', JV ' . $row['sourceJvNo'],
+                ...$this->postingAmounts($row['debit'], $row['credit']),
             ]);
     }
 
@@ -402,6 +426,8 @@ class TakeUpSharingService
     private function normalizeSharingRow(object $row): array
     {
         return [
+            'sourceUid' => $row->uid,
+            'sourceJvNo' => trim((string) $row->jvno),
             'branchCode' => trim((string) $row->branchCode),
             'acctcode' => trim((string) $row->acctcode),
             'acctname' => trim((string) $row->acctname),
@@ -436,7 +462,7 @@ class TakeUpSharingService
     {
         return function ($query) use ($column) {
             $query
-                ->whereRaw("LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906')")
+                ->whereRaw("LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906', '907')")
                 ->orWhereRaw("LEFT({$column}, 4) IN ('1000', '1100')");
         };
     }
@@ -445,7 +471,7 @@ class TakeUpSharingService
     {
         return function ($query) use ($column) {
             $query
-                ->whereRaw("LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906')")
+                ->whereRaw("LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906', '907')")
                 ->orWhereRaw("LEFT({$column}, 4) = '1000'")
                 ->orWhereRaw("LEFT({$column}, 4) = '1100'");
         };
@@ -454,7 +480,7 @@ class TakeUpSharingService
     private function accountOrderSql(string $column): string
     {
         return "CASE
-            WHEN LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906') THEN 1
+            WHEN LEFT({$column}, 3) IN ('901', '902', '903', '904', '905', '906', '907') THEN 1
             WHEN LEFT({$column}, 4) = '1000' THEN 2
             WHEN LEFT({$column}, 4) = '1100' THEN 3
             ELSE 4

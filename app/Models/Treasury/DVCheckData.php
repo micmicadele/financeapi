@@ -13,9 +13,7 @@ class DVCheckData extends Model
     protected $connection = 'tfinance';
     protected $table = "tDvChkData";
     public $primaryKey = "uid";
-
     public $timestamps = false;
-
     public $fillable = [
         "brcode",
         "dvnumber",

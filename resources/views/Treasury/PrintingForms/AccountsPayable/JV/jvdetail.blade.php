@@ -62,11 +62,11 @@
                 <tr>
                     <td style="background-color:#666666; text-align: left; font-size: 18px; font-weight: bold; padding-left:15px; height:10mm; width:5%;"></td>
                     <td
-                        style="background-color:#999999; text-align:left; font-size:18px; font-weight:bold; padding-left:10px; height:10mm; width:65%;">
+                        style="background-color:#999999; text-align:left; font-size:18px; font-weight:bold; padding-left:10px; height:10mm; width:62%;">
                         DETAIL JOURNAL VOUCHER
                     </td>
                     <td
-                        style="background-color:#999999; text-align: left; font-size: 26px; font-weight: bold; padding-left:10px; height:10mm; width:25%;">
+                        style="background-color:#999999; text-align: right; font-size: 24px; font-weight: bold; padding-right:5mm; height:10mm; width:33%; white-space: nowrap;">
                         NO. {{ $header->jvnumber }}
                     </td>
                 </tr>

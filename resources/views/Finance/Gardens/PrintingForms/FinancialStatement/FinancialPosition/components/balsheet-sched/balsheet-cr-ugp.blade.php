@@ -1,4 +1,4 @@
-    <table border=1 style="font-size:12px; position:relative; width:100%; height:7mm; left:0mm; top:25mm; color:#222;">
+    <table style="font-size:12px; width:100%; color:#222;">
         @php
             $tempareaid = '';
             $ttotal = $ttotal1 = $ttotal2 = 0;
@@ -44,7 +44,7 @@
                     <td colspan="5" height="4"></td>
                 </tr>
                 <tr>
-                    <td width='150'>{{ $areaname }}</td>
+                    <td width='250'>{{ $areaname }}</td>
                     <td width='100' align='center'>{{ $contyr }}</td>
                     <td width='100' align='right'>{{ $total }}</td>
                     <td width='100' align='right'>{{ $total1 }} </td>
@@ -52,7 +52,7 @@
                 </tr>
             @else
                 <tr>
-                    <td width='150'>&nbsp;</td>
+                    <td width='250'>&nbsp;</td>
                     <td width='100' align='center'>{{ $contyr }}</td>
                     <td width='100' align='right'>{{ $total }}</td>
                     <td width='100' align='right'>{{ $total1 }} </td>
@@ -88,10 +88,10 @@
         </tr>
 
         <tr>
-            <td width='150'>&nbsp;</td>
+            <td width='250'>&nbsp;</td>
             <td width='100' align='right'><b>TOTAL</b></td>
-            <td width='100' align='right'><b>{{ $ttotal }}</b></td>
-            <td width='100' align='right'><b>{{ $ttotal1 }}</b></td>
-            <td width='100' align='right'><b>{{ $ttotal2 }}</b></td>
+            <td width='100' align='right' style="border-top: 1px solid black;"><b>{{ $ttotal }}</b></td>
+            <td width='100' align='right' style="border-top: 1px solid black;"><b>{{ $ttotal1 }}</b></td>
+            <td width='100' align='right' style="border-top: 1px solid black;"><b>{{ $ttotal2 }}</b></td>
         </tr>
     </table>
