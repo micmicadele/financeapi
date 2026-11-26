@@ -220,21 +220,31 @@ class DepositsController extends Controller
         $currentDate = Carbon::now()->format('Y-m-d');
         $array = [];
 
-        $banks = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber', 'bankid')
-            ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber', 'bankid') // Group by the alias expression
-            ->orderBy('BankName') // Order by the original column name 'acctname'
-            // ->where('acctname', '!=', 'tokwa')
-            // ->where('acctcode', '!=', 'tokwa')
+        $query = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber', 'bankid')
+            ->groupBy('acctcode', 'BegBal', 'acctname', 'brcode', 'acctnumber', 'bankid')
+            ->orderBy('BankName')
             ->whereRaw("acctcode NOT LIKE '%tokwa%'")
-            ->where('brcode', '!=', '999')
-            ->where('brcode', '=', $brcode)
-
-            ->get();
+            ->where('brcode', '!=', '999');
+        
+        // Handle "ALL" branch case
+        if ($brcode !== 'ALL') {
+            $query->where('brcode', '=', $brcode);
+        }
+        
+        $banks = $query->get();
 
         // return $banks;
         $array = [];
         foreach ($banks as $bank) {
             $brcode = $bank->brcode;
+            
+            // Fetch branch details for branch name display
+            $branchDetails = LBBranch::select('company', 'BrLoc')
+                ->where('brcode', $bank->brcode)
+                ->first();
+            
+            $branchName = $branchDetails ? "{$branchDetails->company} - {$branchDetails->BrLoc}" : $bank->brcode;
+            
             $dvTotal = DVCheckData::where('tDvChkData.checkstatus', 2)
                 ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
                 ->where('tDvChkData.accountnumber', $bank->acctnumber)
@@ -334,6 +344,7 @@ class DepositsController extends Controller
                 'AcctNum' => $bank->acctnumber,
                 'BegBal' => $bank->BegBal,
                 'BankName' => $bank->BankName,
+                'BranchName' => $branchName,
                 'TotalDV' => $dvTotal,
                 'TotalReleasedCheck' => $releasedTotal,
                 'TotalForReleaseCheck' => $forRealeaseTotal,
