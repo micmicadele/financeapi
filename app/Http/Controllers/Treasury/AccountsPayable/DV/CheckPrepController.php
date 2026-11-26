@@ -379,7 +379,17 @@ class CheckPrepController extends Controller
             $column = json_decode($request->column);
             $titles = ["disbursement" => "List Of Disbursements", "fundReceipt" => "List Of Fund Transfer Receipts", "releasedCheck" => "List Of Released Checks"];
             $head->title = $titles[$head->type];
-            $head->branch_details = LBBranch::where("brcode", $head->brcode)->first();
+            
+            // Handle "ALL" branch case
+            if ($head->brcode !== 'ALL') {
+                $head->branch_details = LBBranch::where("brcode", $head->brcode)->first();
+            } else {
+                // For "ALL" branches, create a generic header
+                $head->branch_details = (object)[
+                    'BrLoc' => 'All Branches',
+                    'Company' => 'All Branches'
+                ];
+            }
 
             return Pdf::loadView("Treasury.PrintingForms.Dashboard.DashboardColumn", ["head" => $head, "body" => $body, "column" => $column])->setPaper("polio", "landscape")->stream("BankAccountReport.pdf");
         } catch (\Exception $e) {
@@ -491,7 +501,17 @@ class CheckPrepController extends Controller
         try {
             $body = json_decode($request->body);
             $header = json_decode($request->header);
-            $header->branch_details = LBBranch::where("brcode", $header->brcode)->first();
+            
+            // Handle "ALL" branch case
+            if ($header->brcode !== 'ALL') {
+                $header->branch_details = LBBranch::where("brcode", $header->brcode)->first();
+            } else {
+                // For "ALL" branches, create a generic header
+                $header->branch_details = (object)[
+                    'BrLoc' => 'All Branches',
+                    'Company' => 'All Branches'
+                ];
+            }
 
             return Pdf::loadView("Treasury.PrintingForms.Dashboard.BankAccountReport", ["head" => $header, "body" => $body])->setPaper("polio", "landscape")->stream("BankAccountReport.pdf");
         } catch (\Exception $e) {
