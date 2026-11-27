@@ -66,11 +66,13 @@ class CheckController extends Controller
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
-    public function getChecks($id, $brcode)
+    public function getChecks($id, $brcode, Request $request)
     {
+        // Get date range from query parameters
+        $dateFrom = $request->query('date_from');
+        $dateTo = $request->query('date_to');
 
-
-        $check = DVCheckData::select(
+        $query = DVCheckData::select(
             'tDvChkData.accountnumber',
             'tDvChkData.checkstatus',
             'tDvChkData.checkdate',
@@ -88,8 +90,14 @@ class CheckController extends Controller
             ->where('tDvChkData.checkstatus', '=', 1)
             ->where('tDvChkData.brcode', '=', $brcode)
             ->whereNull('tDvChkData.isScheduled')
-            ->orderBy('tDvChkData.uid', 'DESC')
-            ->get();
+            ->orderBy('tDvChkData.uid', 'DESC');
+        
+        // Apply date range filter if provided
+        if ($dateFrom && $dateTo) {
+            $query->whereBetween('tDvHead.dvdate', [$dateFrom, $dateTo]);
+        }
+        
+        $check = $query->get();
 
         if ($check) {
             return response()->json($check);
@@ -97,9 +105,13 @@ class CheckController extends Controller
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
-    public function getReleasedChecks($id, $brcode)
+    public function getReleasedChecks($id, $brcode, Request $request)
     {
-        $check = DVCheckData::select(
+        // Get date range from query parameters
+        $dateFrom = $request->query('date_from');
+        $dateTo = $request->query('date_to');
+
+        $query = DVCheckData::select(
             'tDvChkData.accountnumber',
             'tDvChkData.checkstatus',
             'tDvChkData.checkdate',
@@ -118,55 +130,30 @@ class CheckController extends Controller
             ->where('tDvChkData.brcode', '=', $brcode)
             ->where('tDvChkData.isScheduled', '=', 'true')
             ->orderBy('tDvChkData.schedule_date', 'DESC')
-            ->orderBy('tDvChkData.uid', 'DESC')
-            ->get();
+            ->orderBy('tDvChkData.uid', 'DESC');
+        
+        // Apply date range filter if provided
+        if ($dateFrom && $dateTo) {
+            $query->whereBetween('tDvHead.dvdate', [$dateFrom, $dateTo]);
+        }
+        
+        $check = $query->get();
 
         if ($check) {
             return response()->json($check);
         }
         return response()->json(['message' => 'No Record Found'], 400);
     }
-    public function getDisbursements($id, $brcode)
+    public function getDisbursements($id, $brcode, Request $request)
     {
         set_time_limit(0);
         $currentDate = Carbon::now()->format('Y-m-d');
+        
+        // Get date range from query parameters
+        $dateFrom = $request->query('date_from');
+        $dateTo = $request->query('date_to');
 
-        /**Working but slow */
-        // $disbursement = DVCheckData::select('tDvChkData.accountnumber', 'tDvChkData.checkstatus', 'tDvChkData.checkdate', 'tDvChkData.checkamount', 'tDvChkData.dvnumber', 'tDvChkData.checknumber')
-        //     ->where('tDvChkData.accountnumber', '=', $id)
-        //     ->where('tDvChkData.checkstatus', '=', 2)
-        //     ->where('tDvChkData.brcode', '=', $brcode)
-        //     ->orderBy('tDvChkData.uid', 'DESC')
-        //     ->get();
-
-        // $array = [];
-
-        // if (count($disbursement) > 0) {
-
-        //     foreach ($disbursement as $data) {
-        //         $head = DVHead::select('tDvHead.particulars', 'tDvHead.dvnumber', 'tDvHead.brcode')
-        //             ->where('tDvHead.brcode', '=', $brcode)
-        //                ->where('tDVHead.is_fundtransfer', 1)
-        //             ->where('tDvHead.dvnumber', '=', $data->dvnumber)
-        //             ->first();
-        //         if ($head) {
-        //             $array[] = [
-        //                 'parcilulars' => $head->particulars,
-        //                 'brcode' => $brcode,
-        //                 'accountnumber' => $data->accountnumber,
-        //                 'checkstatus' => $data->checkstatus,
-        //                 'checkamount' => $data->checkamount,
-        //                 'dvnumber' => $data->dvnumber,
-        //                 'checknumber' => $data->checknumber,
-        //                 'checkdate' => $data->checkdate,
-        //             ];
-
-        //         }
-        //     }
-
-        //     return response()->json($array);
-        // }
-        $disbursement = DVCheckData::select(
+        $query = DVCheckData::select(
             'tDvChkData.accountnumber',
             'tDvChkData.checkstatus',
             'tDvChkData.checkdate',
@@ -186,8 +173,14 @@ class CheckController extends Controller
             ->where('tDvChkData.checkstatus', '=', 2)
             ->where('tDvChkData.brcode', '=', $brcode)
             ->orderBy('tDvChkData.updated_date', 'DESC')
-            ->orderBy('tDvChkData.uid', 'DESC')
-            ->get();
+            ->orderBy('tDvChkData.uid', 'DESC');
+        
+        // Apply date range filter if provided
+        if ($dateFrom && $dateTo) {
+            $query->whereBetween('tDvHead.dvdate', [$dateFrom, $dateTo]);
+        }
+        
+        $disbursement = $query->get();
 
         if (count($disbursement) > 0) {
             return response()->json($disbursement);
@@ -198,64 +191,11 @@ class CheckController extends Controller
 
     public function getTransferChecks(Request $request)
     {
-
-
-        // $check = DVHead::select('tDVHead.dvnumber', 'tDvChkData.checkdate', 'tDvChkData.checknumber', 'tDvChkData.checkamount', 'tDvChkData.dvnumber')
-        //     ->join('tDvChkData', 'tDvChkData.dvnumber', '=', 'tDVHead.dvnumber')
-        // // ->where('tDvChkData.checkstatus', $request->checkStatus)
-        //     ->where('tDvChkData.transmitfor', 'like', '%admin%')
-        //        ->where('tDVHead.is_fundtransfer', 1)
-        //     ->where('tDVHead.brcode', $request->brcode)
-        //     ->get();
-
-        // $check = FundTransfer::select('check_amount as checkamount', 'check_date as checkdate', 'check_number as checknumber', 'particulars', 'accountnumber_to as accountnumber', 'accountnumber_from', 'accountnumber_to', 'bankname_from', 'bankname_to', 'status', 'id')
-
-        //     ->where('status', '=', '1')
-        //     ->where('accountnumber_from', '=', $request->accountnumber)
-        //     ->get();
-        // return $request->all();
-
         $brcode = $request->brcode;
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
 
-
-
-        // $dv = DVHead::select(
-        //     'tDVBody.acctcode',
-        //     'tDVBody.dvnumber',
-        //     'tDVBody.debit',
-        //     'tDVBody.credit',
-        //     'tDVBody.brcode',
-        //     'tDVHead.particulars',
-        //     'tDvChkData.checkdate',
-        //     'tDvChkData.checknumber',
-        //     'tDvChkData.checkamount',
-        //     'tChckBook.AcctNum as to_accountnumber',
-        //     'tChckBook.BankName as to_acctname'
-        // )
-        //     ->join('tDVBody', function ($join) use ($brcode) {
-        //         $join->on('tDVBody.dvnumber', '=', 'tDVHead.dvnumber')
-        //             ->where('tDVBody.brcode', $brcode);
-        //     })
-        //     ->join('tDvChkData', function ($join) use ($brcode) {
-        //         $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
-        //             ->where('tDvChkData.brcode', $brcode);
-        //     })
-        //     ->join('tChckBook', function ($join) use ($brcode) {
-        //         $join->on('tChckBook.AcctCode', '=', 'tDVBody.acctcode')
-        //             ->where('tChckBook.brcode', '=', $brcode);
-        //     })
-        //        ->where('tDVHead.is_fundtransfer', 1)
-
-        //     ->where('tDVHead.brcode', $brcode)
-        //     ->where('tDvChkData.checkstatus', 2)
-        //     ->where('tDVBody.debit', '>', 0)
-        //     ->where('tDVBody.brcode', $brcode)
-        //     ->where('tDvChkData.accountnumber', $request->accountnumber)
-        //     ->get();
-
-        // return response()->json($dv);
-
-        $dv = DVBody::select(
+        $query = DVBody::select(
             'tDVBody.acctcode',
             'tDVBody.dvnumber',
             'tDVBody.debit',
@@ -280,127 +220,32 @@ class CheckController extends Controller
                 $join->on('tChckBook.AcctCode', '=', 'tDVBody.acctcode')
                     ->where('tChckBook.brcode', '=', $brcode);
             })
-
-
-
             ->where('tDVHead.is_fundtransfer', 1)
             ->where('tDVBody.brcode', $brcode)
             ->where('tDVBody.debit', '>', 0)
             ->where('tDvChkData.checkstatus', 2)
-            ->where('tDvChkData.accountnumber', $request->accountnumber)
+            ->where('tDvChkData.accountnumber', $request->accountnumber);
+        
+        // Apply date range filter if provided
+        if ($dateFrom && $dateTo) {
+            $query->whereBetween('tDVHead.dvdate', [$dateFrom, $dateTo]);
+        }
 
+        $dv = $query->get();
 
-
-            ->where('tDVHead.brcode', $brcode)
-            ->get();
-
-        return response()->json($dv);
-
-
-
-
-        $check = DVBody::select('tDVBody.acctcode', 'tDVBody.dvnumber', 'tDVBody.debit', 'tDVBody.credit', 'tDVBody.brcode', 'tDvHead.particulars', 'tDvChkData.checkdate', 'tDvChkData.checknumber', 'tDvChkData.checkamount', 'tChckBook.AcctNum as to_accountnumber', 'tChckBook.BankName as to_acctname')
-
-
-
-            ->join('tDvHead', function ($join) use ($brcode) {
-                $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
-                    ->where('tDvHead.brcode', '=', $brcode)
-                    ->where('tDVHead.is_fundtransfer', 1);
-            })
-
-            ->join('tDvChkData', function ($join) use ($brcode) {
-                $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
-                    ->where('tDvChkData.brcode', '=', $brcode);
-            })
-
-            ->join('tChckBook', function ($join) use ($brcode) {
-                $join->on('tChckBook.AcctCode', '=', 'tDVBody.acctcode')
-                    ->where('tChckBook.brcode', '=', $brcode);
-            })
-
-            ->where('tDvChkData.checkstatus', '=', 2)
-            ->where('tDVBody.acctcode', '=', $request->accountcode)
-
-            ->where('tDvChkData.accountnumber', '=', $request->accountnumber)
-
-
-            ->where('tDVBody.debit', '>', 0)
-            ->where('tDVBody.brcode', '=', $brcode)
-
-
-            // ->where('tDVBody.credit', '>', 0)
-            // ->whereDate('tDvHead.dvdate', '>=', Carbon::now()->subDays(3)) //added condition to filter checks from the last 3 days
-
-            ->get();
-
-        // $brcode = $request->brcode;
-        // $check = DVCheckData::select(
-        //     'tDvChkData.accountnumber',
-        //     'tDvChkData.checkstatus',
-        //     'tDvChkData.checkdate',
-        //     'tDvChkData.checkamount',
-        //     'tDvChkData.dvnumber',
-        //     'tDvChkData.checknumber',
-        //     'tDvHead.particulars',
-        //     'tDvHead.brcode',
-        //     'tDVBody.acctcode',
-        //     'trea_tbl_banks.acctnumber as to_accountnumber',
-        //     'trea_tbl_banks.acctname as to_acctname'
-        // )
-        //     ->join('tDvHead', function ($join) use ($brcode) {
-        //         $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
-        //             ->where('tDvHead.brcode', '=', $brcode)
-        //                ->where('tDVHead.is_fundtransfer', 1);
-        //     })
-        //     ->join('tDVBody', function ($join) use ($brcode) {
-        //         $join->on('tDVBody.dvnumber', '=', 'tDvChkData.dvnumber')
-        //             ->where('tDVBody.brcode', '=', $brcode);
-
-        //     })
-
-        //     ->join('trea_tbl_banks', function ($join) use ($brcode) {
-        //         $join->on('trea_tbl_banks.acctcode', '=', 'tDVBody.acctcode')
-        //             ->where('trea_tbl_banks.brcode', '=', $brcode);
-
-        //     })
-        // // ->join('trea_tbl_banks', 'trea_tbl_banks.acctcode', '=', 'tDVBody.acctcode')
-
-        //     ->where('tDvChkData.accountnumber', '=', $request->accountnumber)
-        //     ->where('tDvChkData.checkstatus', '=', 2)
-        //     ->where('tDvChkData.brcode', '=', $brcode)
-        //     ->orderBy('tDvChkData.uid', 'DESC')
-        //     ->get();
-
-        if (count($check) > 0) {
-            return response()->json($check);
+        if (count($dv) > 0) {
+            return response()->json($dv);
         }
         return response()->json(['message' => 'No Record Found'], 400);
     }
 
     public function getFundReceipts(Request $request)
     {
-        $currentDate = Carbon::now()->format('Y-m-d');
-
-        // $intransitFundsReceiver = DVHead::select('tDvBody.debit', 'tDVHead.dvnumber', 'tDVHead.particulars', 'tDvHead.dvdate')
-        //     ->join('tDvBody', 'tDvBody.dvnumber', '=', 'tDVHead.dvnumber')
-        //     ->join('tChckBook', 'tChckBook.AcctCode', '=', 'tDvBody.acctcode')
-        //     ->where('tChckBook.BrCode', '=', $brcode)
-
-        // // ->where('tChckBook.transmitfor', 'like', '%admin%')
-        //     ->where('tChckBook.AcctCode', '=', $id)
-        //     ->where('tDvBody.debit', '>', 0)
-        //     ->orderBy('tDvHead.dvdate', 'desc')
-        //     ->get();
-
-        // $intransitFundsReceiver = FundTransfer::select('check_amount as checkamount', 'check_date as checkdate', 'check_number as checknumber', 'particulars', 'accountnumber_to as accountnumber', 'accountnumber_from', 'accountnumber_to', 'bankname_from', 'bankname_to', 'status', 'id')
-
-        // // ->where('status', '=', '1')
-        //     ->where('accountnumber_to', '=', $request->accountnumber)
-        //     ->get();
         $brcode = $request->brcode;
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
 
-        $check = DVBody::select('tDVBody.acctcode', 'tDVBody.dvnumber', 'tDVBody.debit', 'tDVBody.credit', 'tDVBody.brcode', 'tDvHead.particulars', 'tDvChkData.checkdate', 'tDvChkData.checknumber', 'tDvChkData.checkamount', 'tDvChkData.bank as from_acctname')
+        $query = DVBody::select('tDVBody.acctcode', 'tDVBody.dvnumber', 'tDVBody.debit', 'tDVBody.credit', 'tDVBody.brcode', 'tDvHead.particulars', 'tDvChkData.checkdate', 'tDvChkData.checknumber', 'tDvChkData.checkamount', 'tDvChkData.bank as from_acctname')
             ->join('tDvHead', function ($join) use ($brcode) {
                 $join->on('tDvHead.dvnumber', '=', 'tDVBody.dvnumber')
                     ->where('tDvHead.brcode', '=', $brcode)
@@ -410,37 +255,18 @@ class CheckController extends Controller
                 $join->on('tDvChkData.dvnumber', '=', 'tDVBody.dvnumber')
                     ->where('tDvChkData.brcode', '=', $brcode);
             })
-
             ->where('tDvChkData.checkstatus', '=', 5)
             ->where('tDVBody.acctcode', '=', $request->accountcode)
             ->where('tDVBody.debit', '>', 0)
             ->where('tDVBody.brcode', '=', $brcode)
-            ->orderBy('tDvChkData.updated_date', 'DESC')
-            ->get();
-
-        // return response()->json($check);
-
-        // $check = DVCheckData::select(
-        //     'tDvChkData.accountnumber',
-        //     'tDvChkData.checkstatus',
-        //     'tDvChkData.checkdate',
-        //     'tDvChkData.checkamount',
-        //     'tDvChkData.dvnumber',
-        //     'tDvChkData.checknumber',
-        //     'tDvHead.particulars',
-        //     'tDvHead.brcode'
-        // )
-        //     ->join('tDvHead', function ($join) use ($brcode) {
-        //         $join->on('tDvHead.dvnumber', '=', 'tDvChkData.dvnumber')
-        //             ->where('tDvHead.brcode', '=', $brcode)
-        //                ->where('tDVHead.is_fundtransfer', 1);
-        //     })
-
-        //     ->where('tDvChkData.accountnumber', '=', $request->accountnumber)
-        //     ->where('tDvChkData.checkstatus', '=', 5)
-        //     ->where('tDvChkData.brcode', '=', $brcode)
-        //     ->orderBy('tDvChkData.uid', 'DESC')
-        //     ->get();
+            ->orderBy('tDvChkData.updated_date', 'DESC');
+        
+        // Apply date range filter if provided
+        if ($dateFrom && $dateTo) {
+            $query->whereBetween('tDvHead.dvdate', [$dateFrom, $dateTo]);
+        }
+        
+        $check = $query->get();
 
         if (count($check) > 0) {
             return response()->json($check);
