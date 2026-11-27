@@ -31,6 +31,32 @@
         .page-number:before {
             content: "Page: " counter(page);
         }
+
+        /* Totals row styling - Light highlight */
+        tr.totals-row {
+            background-color: #FFFACD !important;
+            font-weight: bold;
+        }
+
+        tr.totals-row td {
+            background-color: #FFFACD !important;
+            font-weight: bold;
+            padding: 8px 4px;
+        }
+
+        /* Prevent text wrapping in numeric cells */
+        td.text-right {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: clip;
+        }
+
+        /* Prevent text wrapping in center aligned cells */
+        td.text-center {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: clip;
+        }
     </style>
 </head>
 
@@ -46,11 +72,25 @@
 
     <header>
         <table class="w-full border-bottom" style="font-size: 14px">
-            <td>
-                <div class="font-bold uppercase">{{ $head->title }}</div>
-                <div class="uppercase">{{ $head->branch_details->BrLoc }}</div>
-                <div style="font-style: italic;">Printed Date: {{ now()->format('F d, Y') }}</div>
-            </td>
+            <tr>
+                <td style="width: 50%;">
+                    <div class="font-bold uppercase">{{ $head->title }}</div>
+                    <div class="uppercase">{{ $head->branch_details->BrLoc }}</div>
+                    <div style="font-style: italic;">Printed Date: {{ now()->format('F d, Y') }}</div>
+                </td>
+                <td style="width: 50%; text-align: right; vertical-align: top;">
+                    @if(isset($head->dateRange) && $head->dateRange)
+                        <div style="margin-top: 0px; font-size: 12px;">
+                            @php
+                                $dateFrom = is_array($head->dateRange) ? ($head->dateRange['from'] ?? 'N/A') : ($head->dateRange->from ?? 'N/A');
+                                $dateTo = is_array($head->dateRange) ? ($head->dateRange['to'] ?? 'N/A') : ($head->dateRange->to ?? 'N/A');
+                            @endphp
+                            <span style="font-weight: 500;">Date From:</span> {{ $dateFrom }} <br>
+                            <span style="font-weight: 500;">Date To:</span> {{ $dateTo }}
+                        </div>
+                    @endif
+                </td>
+            </tr>
         </table>
     </header>
 
@@ -73,20 +113,37 @@
         </thead>
         <tbody>
             @foreach ($body as $info)
-                <tr>
-                    <td class="pa-xs">{{ $info->BankName }}</td>
-                    <td class="pa-xs text-center">{{ $info->AcctNum }}</td>
-                    <td class="pa-xs text-center">{{ $info->AcctCode }}</td>
-                    <td class="pa-xs text-right">{{ formatPrice($info->BegBal) }}</td>
-                    <td class="pa-xs text-right">{{ formatPrice($info->Daily) }}</td>
-                    <td class="pa-xs text-right">{{ formatPrice($info->TotalIntransitReceivedFunds) }}</td>
-                    <td class="pa-xs text-right">{{ formatPrice($info->TotalDV) }}</td>
-                    <td class="pa-xs text-right">{{ formatPrice($info->BankBalance) }}</td>
-                    <td class="pa-xs text-right">{{ formatPrice($info->TotalIntransitFunds) }}</td>
-                    <td class="pa-xs text-right">{{ formatPrice($info->TotalForReleaseCheck) }}</td>
-                    <td class="pa-xs text-right">{{ formatPrice($info->TotalReleasedCheck) }}</td>
-                    <td class="pa-xs text-right">{{ formatPrice($info->AdjustedBalance) }}</td>
-                </tr>
+                @if ($info->BranchName === 'TOTALS')
+                    <tr class="totals-row">
+                        <td class="pa-xs" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;"><strong>TOTAL:</strong> {{ $info->BankName }}</td>
+                        <td class="pa-xs text-center" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ $info->AcctNum }}</td>
+                        <td class="pa-xs text-center" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ $info->AcctCode }}</td>
+                        <td class="pa-xs text-right" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ formatPrice($info->BegBal) }}</td>
+                        <td class="pa-xs text-right" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ formatPrice($info->Daily) }}</td>
+                        <td class="pa-xs text-right" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ formatPrice($info->TotalIntransitReceivedFunds) }}</td>
+                        <td class="pa-xs text-right" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ formatPrice($info->TotalDV) }}</td>
+                        <td class="pa-xs text-right" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ formatPrice($info->BankBalance) }}</td>
+                        <td class="pa-xs text-right" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ formatPrice($info->TotalIntransitFunds) }}</td>
+                        <td class="pa-xs text-right" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ formatPrice($info->TotalForReleaseCheck) }}</td>
+                        <td class="pa-xs text-right" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ formatPrice($info->TotalReleasedCheck) }}</td>
+                        <td class="pa-xs text-right" style="font-weight: bold; background-color: #FFFACD; white-space: nowrap;">{{ formatPrice($info->AdjustedBalance) }}</td>
+                    </tr>
+                @else
+                    <tr>
+                        <td class="pa-xs">{{ $info->BankName }}</td>
+                        <td class="pa-xs text-center" style="white-space: nowrap;">{{ $info->AcctNum }}</td>
+                        <td class="pa-xs text-center" style="white-space: nowrap;">{{ $info->AcctCode }}</td>
+                        <td class="pa-xs text-right" style="white-space: nowrap;">{{ formatPrice($info->BegBal) }}</td>
+                        <td class="pa-xs text-right" style="white-space: nowrap;">{{ formatPrice($info->Daily) }}</td>
+                        <td class="pa-xs text-right" style="white-space: nowrap;">{{ formatPrice($info->TotalIntransitReceivedFunds) }}</td>
+                        <td class="pa-xs text-right" style="white-space: nowrap;">{{ formatPrice($info->TotalDV) }}</td>
+                        <td class="pa-xs text-right" style="white-space: nowrap;">{{ formatPrice($info->BankBalance) }}</td>
+                        <td class="pa-xs text-right" style="white-space: nowrap;">{{ formatPrice($info->TotalIntransitFunds) }}</td>
+                        <td class="pa-xs text-right" style="white-space: nowrap;">{{ formatPrice($info->TotalForReleaseCheck) }}</td>
+                        <td class="pa-xs text-right" style="white-space: nowrap;">{{ formatPrice($info->TotalReleasedCheck) }}</td>
+                        <td class="pa-xs text-right" style="white-space: nowrap;">{{ formatPrice($info->AdjustedBalance) }}</td>
+                    </tr>
+                @endif
             @endforeach
         </tbody>
     </table>

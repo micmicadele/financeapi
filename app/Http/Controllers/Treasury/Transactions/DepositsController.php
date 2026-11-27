@@ -214,10 +214,15 @@ class DepositsController extends Controller
         return $this->resultChecker($banks);
     }
 
-    public function getReport($brcode)
+    public function getReport($brcode, Request $request)
     {
         set_time_limit(0);
         $currentDate = Carbon::now()->format('Y-m-d');
+        
+        // Get date range from request, default to current month
+        $dateFrom = $request->query('date_from') ? Carbon::createFromFormat('Y-m-d', $request->query('date_from'))->format('Y-m-d') : Carbon::now()->startOfMonth()->format('Y-m-d');
+        $dateTo = $request->query('date_to') ? Carbon::createFromFormat('Y-m-d', $request->query('date_to'))->format('Y-m-d') : Carbon::now()->endOfMonth()->format('Y-m-d');
+        
         $array = [];
 
         $query = Bank::select('acctcode', 'BegBal', 'acctname as BankName', 'brcode', 'acctnumber', 'bankid')
@@ -248,10 +253,10 @@ class DepositsController extends Controller
             $dvTotal = DVCheckData::where('tDvChkData.checkstatus', 2)
                 ->join('tDVHead', 'tDVHead.dvnumber', '=', 'tDvChkData.dvnumber')
                 ->where('tDvChkData.accountnumber', $bank->acctnumber)
-                // ->where('tDvChkData.checkdate', '<=', $currentDate)
                 ->where('tDvChkData.brcode', '=', $bank->brcode)
                 ->where('tDVHead.brcode', '=', $bank->brcode)
                 ->where('tDVHead.is_fundtransfer', 0)
+                ->whereBetween('tDVHead.dvdate', [$dateFrom, $dateTo])
                 ->sum('tDvChkData.checkamount');
 
 
@@ -264,8 +269,7 @@ class DepositsController extends Controller
                 ->where('tDvChkData.checkstatus', '=', 1)
                 ->where('tDvChkData.brcode', '=', $brcode)
                 ->where('tDvChkData.isScheduled', '=', 'true')
-                // ->where('tDvBody.debit', '>', 0)
-
+                ->whereBetween('tDVHead.dvdate', [$dateFrom, $dateTo])
                 ->orderBy('tDvChkData.uid', 'DESC')
                 ->sum('tDvChkData.checkamount');
 
@@ -277,6 +281,7 @@ class DepositsController extends Controller
                 ->where('tDvChkData.checkstatus', '=', 1)
                 ->where('tDvChkData.brcode', '=', $brcode)
                 ->whereNull('tDvChkData.isScheduled')
+                ->whereBetween('tDVHead.dvdate', [$dateFrom, $dateTo])
                 ->orderBy('tDvChkData.uid', 'DESC')
                 ->sum('tDvChkData.checkamount');
 
@@ -295,8 +300,7 @@ class DepositsController extends Controller
                 ->where('tDvChkData.accountnumber', '=', $bank->acctnumber)
                 ->where('tDVBody.debit', '>', 0)
                 ->where('tDVBody.brcode', '=', $brcode)
-                ->whereDate('tDvHead.dvdate', '>=', Carbon::now()->subDays(3))  //added condition to filter checks from the last 3 days
-
+                ->whereBetween('tDvHead.dvdate', [$dateFrom, $dateTo])  // Use date range filter instead of hardcoded 3 days
                 ->sum('tDvChkData.checkamount');
 
             $intransitFundsReceiver = DVBody::join('tDvHead', function ($join) use ($brcode) {
@@ -313,20 +317,14 @@ class DepositsController extends Controller
                 ->where('tDVBody.acctcode', '=', $bank->acctcode)
                 ->where('tDVBody.debit', '>', 0)
                 ->where('tDVBody.brcode', '=', $brcode)
+                ->whereBetween('tDvHead.dvdate', [$dateFrom, $dateTo])
                 ->sum('tDvChkData.checkamount');
 
 
-            // Get deposits summary if needed date
-            // $deposits = Deposits::where('acctcode', trim($bank->acctcode))
-            //     ->selectRaw('
-            //         SUM(CASE WHEN CAST(collectiondate AS DATE) = ? THEN amount ELSE 0 END) as sum_with_date,
-            //         SUM(amount) as total_sum
-            //     ', [$currentDate])
-            //     ->where('status', 'Approved')
-            //     ->first();
-
+            // Get deposits summary with date range filter
             $deposits = Deposits::where('acctcode', trim($bank->acctcode))
                 ->where('status', 'Approved')
+                ->whereBetween('collectiondate', [$dateFrom, $dateTo])
                 ->selectRaw('SUM(CAST(amount AS DECIMAL(15,2))) as total_sum')
                 ->first();
 

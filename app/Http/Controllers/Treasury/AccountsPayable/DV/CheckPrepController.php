@@ -397,6 +397,14 @@ class CheckPrepController extends Controller
                 ];
             }
 
+            // Add date range if provided
+            if ($request->dateFrom && $request->dateTo) {
+                $head->dateRange = (object)[
+                    'from' => $request->dateFrom,
+                    'to' => $request->dateTo
+                ];
+            }
+
             return Pdf::loadView("Treasury.PrintingForms.Dashboard.DashboardColumn", ["head" => $head, "body" => $body, "column" => $column])->setPaper("polio", "landscape")->stream("BankAccountReport.pdf");
         } catch (\Exception $e) {
             return response()->json(["message" => "Error: " . $e->getMessage(), "status" => 401], 401);
@@ -521,6 +529,14 @@ class CheckPrepController extends Controller
                 $header->branch_details = (object)[
                     'BrLoc' => 'All Branches',
                     'Company' => 'All Branches'
+                ];
+            }
+
+            // Add date range if provided
+            if ($request->dateFrom && $request->dateTo) {
+                $header->dateRange = (object)[
+                    'from' => $request->dateFrom,
+                    'to' => $request->dateTo
                 ];
             }
 
