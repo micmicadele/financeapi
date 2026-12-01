@@ -458,72 +458,64 @@ class IAPSPrintingCtrl extends Controller
 
     public function printCrb(Request $request)
     {
-        $final_data = [];
-        $bankName   = "";
-        $data       = [];
-        $getCrb     = CheckBook::selectRaw("DISTINCT(bankname) as bankname,acctnum")
-            ->where('brcode', $request->brcode)
-            ->orderby('bankname')
-            ->get();
+        $request->validate([
+            'brcode' => 'required|string|size:3',
+            'dateFrom' => 'required|date',
+            'dateTo' => 'required|date|after_or_equal:dateFrom',
+        ]);
+        $branches = in_array($request->brcode, ['001', '011']) ? ['001', '011'] : [$request->brcode];
+        // Use each bank once, even when it has multiple checkbook accounts.
+        $banks = CheckBook::whereIn('brcode', $branches)
+            ->select('bankname')->distinct()->orderBy('bankname')->pluck('bankname');
+        $bankReports = [];
+        $grandTotal = 0;
 
-        foreach ($getCrb as $row) {
-            $head1      = "no";
-            $getRfvHead = RFVHead::select('*', DB::raw('COALESCE(jvnum,0) as jvnum'))
-                ->where('brcode', $request->brcode)
-                ->where('bankname', $row->bankname)
-                ->where('cancelled', 0)
-                ->where('chknumber', '<>', '')
-                ->whereNotNull('chknumber')
-                ->whereBetween('chkdate', [$request->dateFrom, $request->dateTo])
-                ->orderby('chknumber')
-                ->orderby('chkdate')
-                ->get();
+        foreach ($banks as $bank) {
+            $vouchers = RFVHead::whereIn('brcode', $branches)
+                ->where('bankname', $bank)->where('cancelled', 0)
+                ->whereNotNull('chknumber')->where('chknumber', '<>', '')
+                ->where('chkdate', '>=', Carbon::parse($request->dateFrom)->startOfDay())
+                // SQL Server datetime rounds 23:59:59.999 into the following day.
+                ->where('chkdate', '<', Carbon::parse($request->dateTo)->addDay()->startOfDay())
+                ->orderBy('chknumber')->orderBy('chkdate')->get();
+            if ($vouchers->isEmpty()) {
+                continue;
+            }
 
-            if (count($getRfvHead) > 0) {
-                foreach ($getRfvHead as $rfvData) {
-                    if ($head1 == "no") {
-                        $bankName = $row->bankname;
-                        $head1    = "yes";
-                    }
-                    $payee = trim(str_replace("xxx", "", $rfvData->recipient));
-                    if (($pos = strpos($payee, "[")) !== false) {
-                        $payee = substr($payee, 0, $pos);
-                    }
-                    $getTag = TagCheck::selectRaw("TagId,Cancelled,releasetag")
-                        ->where('BrCode', $request->brcode)
-                        ->where('ChkNum', $rfvData->chknumber)
-                        ->where('BankName', $bankName)
-                        ->where('rfvNum', $rfvData->rfvnum)
-                        ->first();
-                    $cstat = "";
-                    if ($getTag->TagId <= 0) {
-                        $cstat = "FOR PRINTING";
-                    }
-                    if ($getTag->TagId == 1) {
-                        $cstat = "PREPARED";
-                    }
-                    if ($getTag->releasetag == 1) {
-                        $cstat = "RELEASED";
-                    }
-
-                    $final_data['ChkDate']   = $rfvData->chkdate;
-                    $final_data['Payee']     = "C A N C E L L E D";
-                    $final_data['RFVNum']    = "";
-                    $final_data['ChkAmount'] = 0;
-                    $final_data['ChkNum']    = $rfvData->chknumber;
-                    $final_data['CStat']     = "CANCELLED";
-
-                    if ($rfvData->Cancelled == 0) {
-                        $final_data['Payee']      = $payee;
-                        $final_data['RFVNum']     = $rfvData->rfvnum;
-                        $final_data['ChkAmount'] += $rfvData->rfvamount;
-                        $final_data['CStat']      = $cstat;
-                    }
-                    array_push($data, $final_data);
+            $rows = [];
+            $bankTotal = 0;
+            foreach ($vouchers as $voucher) {
+                $tag = TagCheck::where('BrCode', $voucher->brcode)
+                    ->where('BankName', $bank)->where('ChkNum', $voucher->chknumber)
+                    ->where('rfvNum', $voucher->rfvnum)->orderBy('uid')->first();
+                $status = 'FOR PRINTING';
+                if (($tag->TagId ?? 0) == 1) {
+                    $status = 'PREPARED';
                 }
+                if (($tag->releasetag ?? 0) == 1) {
+                    $status = 'RELEASED';
+                }
+                $cancelled = ($tag->Cancelled ?? 0) > 0;
+                $payee = trim(str_replace('xxx', '', $voucher->recipient ?? ''));
+                $payee = trim(explode('[', $payee)[0]);
+                $amount = round((float) $voucher->rfvamount, 2);
+                // The supplied legacy report includes tag-cancelled amounts in bank totals.
+                $bankTotal += $amount;
+                $rows[] = [
+                    'date' => $voucher->chkdate,
+                    'payee' => $cancelled ? 'CANCELLED' : $payee,
+                    'rfvnumber' => $cancelled ? '' : $voucher->rfvnum,
+                    'checknumber' => $voucher->chknumber,
+                    'amount' => $cancelled ? 0 : $amount,
+                    'status' => $cancelled ? 'CANCELLED' : $status,
+                ];
+            }
+            $bankReports[] = ['bank' => trim($bank), 'rows' => $rows, 'total' => round($bankTotal, 2)];
+            if ($bankTotal > 0) {
+                $grandTotal += $bankTotal;
             }
         }
-        // return $data;
+        $grandTotal = round($grandTotal, 2);
         $branch = LBBranch::select('paycoref', 'BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
@@ -539,7 +531,7 @@ class IAPSPrintingCtrl extends Controller
 
         $pdf = Pdf::loadView(
             'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.RFVCDPrint',
-            ['header' => $header, 'body' => $data, 'footer' => $footer, 'bank' => $bankName]
+            compact('header', 'footer', 'bankReports', 'grandTotal')
         )->setPaper('legal', 'portrait');
         return $pdf->stream('rfvcdprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
     }
@@ -1418,7 +1410,7 @@ class IAPSPrintingCtrl extends Controller
         if ($include_jv == 'yes') {
             $getJvDvHead = tJvDvHead::where('brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderby('jvdate')
                 ->orderby('jvnumber')
                 ->first();
@@ -1432,7 +1424,7 @@ class IAPSPrintingCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderby('acctcode')
                 ->get();
 
@@ -1445,7 +1437,7 @@ class IAPSPrintingCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderby('acctcode')
                 ->get();
 
@@ -1458,7 +1450,7 @@ class IAPSPrintingCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderby('acctcode')
                 ->get();
 
@@ -1471,7 +1463,7 @@ class IAPSPrintingCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderby('acctcode')
                 ->get();
 
@@ -1479,7 +1471,7 @@ class IAPSPrintingCtrl extends Controller
         } else {
             $getJvDvHead = tJvDvHead::where('brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('jvnumber', [$exclude_jv])
                 ->orderby('jvdate')
                 ->orderby('jvnumber')
@@ -1494,7 +1486,7 @@ class IAPSPrintingCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
                 ->orderby('acctcode')
                 ->get();
@@ -1508,7 +1500,7 @@ class IAPSPrintingCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
                 ->orderby('acctcode')
                 ->get();
@@ -1522,7 +1514,7 @@ class IAPSPrintingCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
                 ->orderby('acctcode')
                 ->get();
@@ -1536,7 +1528,7 @@ class IAPSPrintingCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
                 ->orderby('acctcode')
                 ->get();
@@ -1594,7 +1586,7 @@ class IAPSPrintingCtrl extends Controller
                         ->where('tJvDvHead.brcode', $request->brcode)
                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                         ->where('acctcode', $account)
-                        ->where('cancelled', 0)
+                        ->where('tJvDvHead.cancelled', 0)
                         ->first();
                 } else {
                     $getJvBody = tJvDvBody::select(DB::raw('SUM(debit) as total1'), DB::raw('SUM(credit) as total2'))
@@ -1605,7 +1597,7 @@ class IAPSPrintingCtrl extends Controller
                         ->where('tJvDvHead.brcode', $request->brcode)
                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                         ->where('acctcode', $account)
-                        ->where('cancelled', 0)
+                        ->where('tJvDvHead.cancelled', 0)
                         ->first();
                 }
                 $debit  = ! $getJvBody || is_null($getJvBody->total1) ? 0 : $getJvBody->total1;
@@ -1631,7 +1623,7 @@ class IAPSPrintingCtrl extends Controller
                     })
                     ->where('tJvDvBody.brcode', $request->brcode)
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->where('acctcode', $acct)
                     ->first();
             } else {
@@ -1643,7 +1635,7 @@ class IAPSPrintingCtrl extends Controller
                     ->where('tJvDvBody.brcode', $request->brcode)
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                     ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->where('acctcode', $acct)
                     ->first();
             }
@@ -1920,7 +1912,7 @@ class IAPSPrintingCtrl extends Controller
                             })
                             ->where('tJvDvHead.brcode', $request->brcode)
                             ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                            ->where('cancelled', 0)
+                            ->where('tJvDvHead.cancelled', 0)
                             ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acctcode])
                             ->get();
                     } else {
@@ -1931,7 +1923,7 @@ class IAPSPrintingCtrl extends Controller
                             })
                             ->where('tJvDvHead.brcode', $request->brcode)
                             ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                            ->where('cancelled', 0)
+                            ->where('tJvDvHead.cancelled', 0)
                             ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acctcode])
                             ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
                             ->get();
@@ -1950,7 +1942,7 @@ class IAPSPrintingCtrl extends Controller
                                     })
                                     ->where('tJvDvBody.brcode', $request->brcode)
                                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                                    ->where('cancelled', 0)
+                                    ->where('tJvDvHead.cancelled', 0)
                                     ->where('acctcode', $acct->acctcode)
                                     ->first();
                             } else {
@@ -1962,7 +1954,7 @@ class IAPSPrintingCtrl extends Controller
                                     ->where('tJvDvBody.brcode', $request->brcode)
                                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                                     ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                                    ->where('cancelled', 0)
+                                    ->where('tJvDvHead.cancelled', 0)
                                     ->where('acctcode', $acct->acctcode)
                                     ->first();
                             }
@@ -1997,7 +1989,7 @@ class IAPSPrintingCtrl extends Controller
                                 })
                                 ->where('tJvDvBody.brcode', $request->brcode)
                                 ->whereBetween('tJvDvHead.bookdate', [$request->dateFrom, $request->dateTo])
-                                ->where('cancelled', 0)
+                                ->where('tJvDvHead.cancelled', 0)
                                 ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acct])
                                 ->get();
                             if (count($getAcct) > 0) {
@@ -2012,7 +2004,7 @@ class IAPSPrintingCtrl extends Controller
                                 ->where('tJvDvBody.brcode', $request->brcode)
                                 ->whereBetween('tJvDvHead.bookdate', [$request->dateFrom, $request->dateTo])
                                 ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                                ->where('cancelled', 0)
+                                ->where('tJvDvHead.cancelled', 0)
                                 ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acct])
                                 ->get();
                             if (count($getAcct) > 0) {
@@ -2038,7 +2030,7 @@ class IAPSPrintingCtrl extends Controller
                                         })
                                         ->where('tJvDvBody.brcode', $request->brcode)
                                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                                        ->where('cancelled', 0)
+                                        ->where('tJvDvHead.cancelled', 0)
                                         ->where('acctcode', $act->acctcode)
                                         ->first();
                                 } else {
@@ -2050,7 +2042,7 @@ class IAPSPrintingCtrl extends Controller
                                         ->where('tJvDvBody.brcode', $request->brcode)
                                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                                         ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                                        ->where('cancelled', 0)
+                                        ->where('tJvDvHead.cancelled', 0)
                                         ->where('acctcode', $act->acctcode)
                                         ->first();
                                 }
@@ -2110,7 +2102,7 @@ class IAPSPrintingCtrl extends Controller
                     })
                     ->where('tJvDvHead.brcode', $request->brcode)
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->whereNotNull('contractyear')
                     ->where('tJvDvAr.acctcode', $acctcode)
                     ->orderby('contractyear')
@@ -2123,7 +2115,7 @@ class IAPSPrintingCtrl extends Controller
                     })
                     ->where('tJvDvHead.brcode', $request->brcode)
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->whereNotNull('contractyear')
                     ->where('tJvDvGpc.acctcode', $acctcode)
                     ->orderby('contractyear')
@@ -2143,7 +2135,7 @@ class IAPSPrintingCtrl extends Controller
                     })
                     ->where('tJvDvHead.brcode', $request->brcode)
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->whereNotNull('contractyear')
                     ->where('tJvDvAr.acctcode', $acctcode)
                     ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
@@ -2158,7 +2150,7 @@ class IAPSPrintingCtrl extends Controller
                     ->where('tJvDvHead.brcode', $request->brcode)
                     ->whereNotNull('contractyear')
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->where('tJvDvGpc.acctcode', $acctcode)
                     ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
                     ->orderby('contractyear')
@@ -2187,7 +2179,7 @@ class IAPSPrintingCtrl extends Controller
                             })
                             ->where('tJvDvAr.brcode', $request->brcode)
                             ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                            ->where('cancelled', 0)
+                            ->where('tJvDvHead.cancelled', 0)
                             ->whereNotNull('contractyear')
                             ->where('acctcode', $acctcode)
                             ->where('tJvDvAr.contractyear', $cYear->contractyear)
@@ -2201,7 +2193,7 @@ class IAPSPrintingCtrl extends Controller
                             ->where('tJvDvGpc.brcode', $request->brcode)
                             ->whereNotNull('contractyear')
                             ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                            ->where('cancelled', 0)
+                            ->where('tJvDvHead.cancelled', 0)
                             ->where('acctcode', $acctcode)
                             ->where('tJvDvGpc.contractyear', $cYear->contractyear)
                             ->first();
@@ -2215,7 +2207,7 @@ class IAPSPrintingCtrl extends Controller
                             ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                             ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
                             ->whereNotNull('contractyear')
-                            ->where('cancelled', 0)
+                            ->where('tJvDvHead.cancelled', 0)
                             ->where('acctcode', $acctcode)
                             ->where('tJvDvAr.contractyear', $cYear->contractyear)
                             ->first();
@@ -2229,7 +2221,7 @@ class IAPSPrintingCtrl extends Controller
                             ->whereNotNull('contractyear')
                             ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                             ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                            ->where('cancelled', 0)
+                            ->where('tJvDvHead.cancelled', 0)
                             ->where('acctcode', $acctcode)
                             ->where('tJvDvGpc.contractyear', $cYear->contractyear)
                             ->first();
@@ -2292,7 +2284,7 @@ class IAPSPrintingCtrl extends Controller
                     ->where('tJvDvHead.brcode', $request->brcode)
                     ->whereNotNull('contractyear')
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->where('tJvDvAr.acctcode', $acctcode)
                     ->orderby('contractyear')
                     ->get();
@@ -2305,7 +2297,7 @@ class IAPSPrintingCtrl extends Controller
                     ->where('tJvDvHead.brcode', $request->brcode)
                     ->whereNotNull('contractyear')
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->where('tJvDvGpc.acctcode', $acctcode)
                     ->orderby('contractyear')
                     ->get();
@@ -2325,7 +2317,7 @@ class IAPSPrintingCtrl extends Controller
                     ->where('tJvDvHead.brcode', $request->brcode)
                     ->whereNotNull('contractyear')
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->where('tJvDvAr.acctcode', $acctcode)
                     ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
                     ->orderby('contractyear')
@@ -2339,7 +2331,7 @@ class IAPSPrintingCtrl extends Controller
                     ->where('tJvDvHead.brcode', $request->brcode)
                     ->whereNotNull('contractyear')
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->where('tJvDvGpc.acctcode', $acctcode)
                     ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
                     ->orderby('contractyear')
@@ -2368,7 +2360,7 @@ class IAPSPrintingCtrl extends Controller
                         })
                         ->where('tJvDvAr.brcode', $request->brcode)
                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                        ->where('cancelled', 0)
+                        ->where('tJvDvHead.cancelled', 0)
                         ->where('acctcode', $acctcode)
                         ->where('tJvDvAr.contractyear', $cYear->contractyear)
                         ->first();
@@ -2380,7 +2372,7 @@ class IAPSPrintingCtrl extends Controller
                         })
                         ->where('tJvDvGpc.brcode', $request->brcode)
                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                        ->where('cancelled', 0)
+                        ->where('tJvDvHead.cancelled', 0)
                         ->where('acctcode', $acctcode)
                         ->where('tJvDvGpc.contractyear', $cYear->contractyear)
                         ->first();
@@ -2393,7 +2385,7 @@ class IAPSPrintingCtrl extends Controller
                         ->where('tJvDvAr.brcode', $request->brcode)
                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                         ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                        ->where('cancelled', 0)
+                        ->where('tJvDvHead.cancelled', 0)
                         ->where('acctcode', $acctcode)
                         ->where('tJvDvAr.contractyear', $cYear->contractyear)
                         ->first();
@@ -2406,7 +2398,7 @@ class IAPSPrintingCtrl extends Controller
                         ->where('tJvDvGpc.brcode', $request->brcode)
                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                         ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                        ->where('cancelled', 0)
+                        ->where('tJvDvHead.cancelled', 0)
                         ->where('acctcode', $acctcode)
                         ->where('tJvDvGpc.contractyear', $cYear->contractyear)
                         ->first();
@@ -2457,44 +2449,6 @@ class IAPSPrintingCtrl extends Controller
         $looping     = new ForLooping();
         $data        = [];
         $final_data  = [];
-        $getJvDetail = tJvDvHead::select(DB::raw('SUM(debit) as jvdetaildr'), DB::raw('SUM(credit) as jvdetailcr'))
-            ->join('tJvDvBodyDetail', function ($join) {
-                $join->on('tJvDvHead.brcode', '=', 'tJvDvBodyDetail.brcode')
-                    ->on('tJvDvHead.jvnumber', '=', 'tJvDvBodyDetail.jvnumber');
-            })
-            ->where('tJvDvHead.brcode', $request->brcode)
-            ->where('cancelled', 0)
-            ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-            ->first();
-
-        if (! $getJvDetail) {
-            return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false], 400);
-        }
-
-        if ($getJvDetail->jvdetaildr != $getJvDetail->jvdetailcr) {
-            $getJvDetails = tJvDvHead::selectRaw('DISTINCT(tJvDvBodyDetail.jvnumber)')
-                ->join('tJvDvBodyDetail', function ($join) {
-                    $join->on('tJvDvHead.brcode', '=', 'tJvDvBodyDetail.brcode')
-                        ->on('tJvDvHead.dvnumber', '=', 'tJvDvBodyDetail.dvnumber');
-                })
-                ->where('tDvHead.brcode', $request->brcode)
-                ->where('cancelled', 0)
-                ->whereBetween('dvdate', [$request->dateFrom, $request->dateTo])
-                ->where('tJvDvBodyDetail.jvnumber', '!=', '')
-                ->get();
-
-            if (count($getJvDetails) > 0) {
-                foreach ($getJvDetails as $jvNumber) {
-                    DB::table('tJvDvBodyDetail')->insertUsing(
-                        ['brcode', 'jvnumber', 'acctcode', 'debit', 'credit'],
-                        DB::table('tJvDvBody')
-                            ->select('brcode', 'jvnumber', 'acctcode', 'debit', 'credit')
-                            ->where('brcode', $request->brcode)
-                            ->whereNotIn('id', DB::table('tJvDvBodyDetail')->select('acctcode')->where('jvnumber', $jvNumber->jvnumber)->where('brcode', $request->brcode))
-                    );
-                }
-            }
-        }
         $getBrLoc = LBBranch::select('company')
             ->where('brcode', $request->brcode)
             ->first();
@@ -2509,7 +2463,7 @@ class IAPSPrintingCtrl extends Controller
         if ($include_jv == 'yes') {
             $getJvDv = tJvDvHead::where('brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderByRaw('RIGHT(jvnumber, 3) ASC')
                 ->orderBy('jvdate', 'ASC')
                 ->get();
@@ -2517,7 +2471,7 @@ class IAPSPrintingCtrl extends Controller
         } else {
             $getJvDv = tJvDvHead::where('brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('jvnumber', [$exclude_jv])
                 ->orderByRaw('RIGHT(jvnumber, 3) ASC')
                 ->orderBy('jvdate', 'ASC')
@@ -2554,7 +2508,7 @@ class IAPSPrintingCtrl extends Controller
                         ->where('jvnumber', $jvData->jvnumber)
                         ->orderby('acctcode')
                         ->get();
-                    if (count($getJvDvBody) == 0) {
+                    if ($getJvDvBody->isEmpty() || round($getJvDvBody->sum('debit') - $getJvDvBody->sum('credit'), 2) != 0) {
                         $getJvDvBody = tJvDvBody::where('brcode', $request->brcode)
                             ->where('jvnumber', $jvData->jvnumber)
                             ->orderby('acctcode')
@@ -2596,11 +2550,12 @@ class IAPSPrintingCtrl extends Controller
             }
         }
 
-        $branch = LBBranch::select('paycoref')
+        $branch = LBBranch::select('BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
+            'year'        => Carbon::parse($request->dateFrom)->format('Y'),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
         ];
 
@@ -2617,35 +2572,34 @@ class IAPSPrintingCtrl extends Controller
 
     public function checkRegisterBook(Request $request)
     {
-        $brcode = "";
-        if ($request->brcode == "001" || $request->brcode == "011") {
-            $brcode = "'001', '011'";
-        } else {
-            $brcode = $request->brcode;
-        }
+        $branches = in_array($request->brcode, ['001', '011'])
+            ? ['001', '011']
+            : [$request->brcode];
 
+        $originalBranch = trim((string) $request->input('origbrcode', $request->brcode));
         $data         = [];
-        $getcheckData = CheckBook::selectRaw("DISTINCT bankname,acctnum")
-            ->whereRaw("brcode IN ( ? )" . [$brcode])
+        $getcheckData = CheckBook::select('bankname')->distinct()
+            ->whereIn('brcode', $branches)
             ->orderby('bankname')
             ->get();
 
-        if (empty($getcheckData)) {
+        if ($getcheckData->isEmpty()) {
             return response()->json(['message' => 'No Record Found', 'Row' => [], 'success' => false], 400);
         }
 
         foreach ($getcheckData as $chkData) {
-            $getDvChkData = DVCheckData::whereIN('brcode', [$brcode])
+            $getDvChkData = DVCheckData::whereIn('brcode', $branches)
                 ->where('bank', $chkData->bankname)
                 ->whereBetween('checkdate', [$request->dateFrom, $request->dateTo])
                 ->where('checkstatus', '<', 5)
                 ->orderby('checknumber')
                 ->orderby('checkdate')
                 ->get();
-            if (empty($getDvChkData)) {
-                continue;
-            }
             foreach ($getDvChkData as $dvCdata) {
+                $dvCdata->payee = trim(str_replace('xxx', '', $dvCdata->payee ?? ''));
+                $dvCdata->payee = trim(explode('[', $dvCdata->payee)[0]);
+                $dvCdata->cancelledfrom = strtolower(trim($dvCdata->cancelledfrom ?? ''));
+                $dvCdata->checkamount = round((float) $dvCdata->checkamount, 2);
                 $dvCdata->cstat = "";
                 switch ($dvCdata->checkstatus) {
                     case 0:
@@ -2669,7 +2623,7 @@ class IAPSPrintingCtrl extends Controller
                 if ($dvCdata->checkstatus == 4 && $dvCdata->cancelledfrom != 'jv') {
                     $dvCdata->cstat       = "";
                     $dvCdata->checkamount = 0;
-                    $dvCdata->payee       = "";
+                    $dvCdata->payee       = "C A N C E L L E D";
                 }
                 $data[$chkData->bankname][] =
                     [
@@ -2682,8 +2636,8 @@ class IAPSPrintingCtrl extends Controller
                         'CStat'    => $dvCdata->cstat,
                     ];
             }
-            if ($request->brcode != '001') {
-                $getRfvHead = RFVHead::where('brcode', $request->brcode)
+            if ($originalBranch != '001') {
+                $getRfvHead = RFVHead::whereIn('brcode', $branches)
                     ->where('bankname', $chkData->bankname)
                     ->where('cancelled', 0)
                     ->where('chknumber', '<>', '')
@@ -2693,42 +2647,35 @@ class IAPSPrintingCtrl extends Controller
                     ->orderby('chkdate')
                     ->get();
 
+                $prevchknum = 0;
                 foreach ($getRfvHead as $rfvData) {
-                    $prevchknum     = 0;
                     $rfvData->cstat = "RELEASED";
                     $payee          = trim(str_replace("xxx", "", $rfvData->recipient));
                     if (($pos = strpos($payee, "[")) !== false) {
                         $payee = substr($payee, 0, $pos);
                     }
-                    if ($prevchknum == 0) {
-                        $prevchknum = $rfvData->chknumber;
-                    } else {
-                        $chkNum = $prevchknum + 1;
-                        $loop   = $rfvData->chknumber - $chkNum;
-                        if ($loop > 0 && $loop <= 10) {
-                            for ($ix = 0; $ix <= $loop; $ix++) {
-                                $newchknum         = $prevchknum + $ix;
-                                $getCancelledCheck = CancelledCheck::whereIn('brcode', [$brcode])
-                                    ->where(DB::raw("CAST(chknum as numeric(20,0))"), $newchknum)
-                                    ->where('bankname', $rfvData->bankname)
-                                    ->first();
-                                if ($getCancelledCheck) {
-                                    $data[$chkData->bankname][] =
-                                        [
-                                            'Date'     => $getCancelledCheck->canceldate,
-                                            'Payee'    => "C A N C E L L E D",
-                                            'RFV'      => '',
-                                            'DV'       => '',
-                                            'CK'       => $getCancelledCheck->chknum,
-                                            'CheckAmt' => '',
-                                            'CStat'    => 'CANCELLED',
-                                        ];
-                                }
+                    $checkNumber = (int) $rfvData->chknumber;
+                    $missingCount = $checkNumber - $prevchknum - 1;
+                    if ($prevchknum > 0 && $missingCount > 0 && $missingCount <= 10) {
+                        for ($missing = $prevchknum + 1; $missing < $checkNumber; $missing++) {
+                            $cancelled = CancelledCheck::whereIn('brcode', $branches)
+                                ->where('bankname', $chkData->bankname)
+                                ->whereRaw('CAST(chknum AS numeric(20,0)) = ?', [$missing])
+                                ->first();
+                            if ($cancelled) {
+                                $data[$chkData->bankname][] = [
+                                    'Date' => $cancelled->canceldate,
+                                    'Payee' => 'C A N C E L L E D',
+                                    'RFV' => '',
+                                    'DV' => '',
+                                    'CK' => $cancelled->chknum,
+                                    'CheckAmt' => 0,
+                                    'CStat' => 'CANCELLED',
+                                ];
                             }
-                            $prevchknum = $newchknum;
-                            continue;
                         }
                     }
+                    $prevchknum = $checkNumber;
 
                     $data[$chkData->bankname][] =
                         [
@@ -2736,12 +2683,16 @@ class IAPSPrintingCtrl extends Controller
                             'Payee'    => $payee,
                             'RFV'      => $rfvData->rfvnum,
                             'DV'       => '',
-                            'CK'       => $rfvData->chknum,
-                            'CheckAmt' => $rfvData->rfvamount,
+                            'CK'       => $rfvData->chknumber,
+                            'CheckAmt' => round((float) $rfvData->rfvamount, 2),
                             'CStat'    => $rfvData->cstat,
                         ];
                 }
             }
+        }
+
+        if (empty($data)) {
+            return response()->json(['message' => 'No Record Found', 'Row' => [], 'success' => false], 400);
         }
 
         $branch = LBBranch::select('paycoref', 'BrLoc')
@@ -2766,32 +2717,29 @@ class IAPSPrintingCtrl extends Controller
 
     public function checkRegisterBook2(Request $request)
     {
-        $brcode = "";
-        $data   = [];
-        if ($request->brcode == "001" || $request->brcode == "011") {
-            $brcode = "'001','011'";
-        } else {
-            $brcode = $request->brcode;
-        }
+        $branches = in_array($request->brcode, ['001', '011'])
+            ? ['001', '011']
+            : [$request->brcode];
+        $data = [];
 
-        $getBankNames = CheckBook::selectRaw("DISTINCT bankname, acctnum")
-            ->whereRaw("brcode IN ( ? )" . [$brcode])
+        $getBankNames = CheckBook::select('bankname')->distinct()
+            ->whereIn('brcode', $branches)
             ->orderby('bankname')
             ->get();
 
-        if (empty($getBankNames)) {
+        if ($getBankNames->isEmpty()) {
             return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false], 400);
         }
 
         foreach ($getBankNames as $bank) {
-            $getdvCheckData = DVCheckData::where('brcode', $brcode)
+            $getdvCheckData = DVCheckData::whereIn('brcode', $branches)
                 ->where('bank', $bank->bankname)
                 ->whereBetween('releasedon', [$request->dateFrom, $request->dateTo])
                 ->where('checkstatus', 1)
                 ->orderby('checknumber')
                 ->get();
 
-            if (! empty($getdvCheckData)) {
+            if ($getdvCheckData->isNotEmpty()) {
                 foreach ($getdvCheckData as $chkData) {
                     $payee = trim(str_replace("xxx", "", $chkData->payee));
                     if (($pos = strpos($payee, "[")) !== false) {
@@ -2807,6 +2755,10 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
         }
+        if (empty($data)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false], 400);
+        }
+
         $branch = LBBranch::select('paycoref', 'BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
@@ -2829,32 +2781,29 @@ class IAPSPrintingCtrl extends Controller
 
     public function checkRegisterBook3(Request $request)
     {
-        $brcode = "";
-        $data   = [];
-        if ($request->brcode == "001" || $request->brcode == "011") {
-            $brcode = "'001','011'";
-        } else {
-            $brcode = $request->brcode;
-        }
+        $branches = in_array($request->brcode, ['001', '011'])
+            ? ['001', '011']
+            : [$request->brcode];
+        $data = [];
 
-        $getBankNames = CheckBook::selectRaw("DISTINCT bankname, acctnum")
-            ->whereRaw("brcode IN ( ? )" . [$brcode])
+        $getBankNames = CheckBook::select('bankname')->distinct()
+            ->whereIn('brcode', $branches)
             ->orderby('bankname')
             ->get();
 
-        if (empty($getBankNames)) {
+        if ($getBankNames->isEmpty()) {
             return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false], 400);
         }
 
         foreach ($getBankNames as $bank) {
-            $getdvCheckData = DVCheckData::where('brcode', $brcode)
+            $getdvCheckData = DVCheckData::whereIn('brcode', $branches)
                 ->where('bank', $bank->bankname)
                 ->whereBetween('clearedon', [$request->dateFrom, $request->dateTo])
                 ->where('checkstatus', 2)
                 ->orderby('checknumber')
                 ->get();
 
-            if (! empty($getdvCheckData)) {
+            if ($getdvCheckData->isNotEmpty()) {
                 foreach ($getdvCheckData as $chkData) {
                     $payee = trim(str_replace("xxx", "", $chkData->payee));
                     if (($pos = strpos($payee, "[")) !== false) {
@@ -2871,6 +2820,10 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
         }
+        if (empty($data)) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false], 400);
+        }
+
         $branch = LBBranch::select('paycoref', 'BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
@@ -2894,32 +2847,27 @@ class IAPSPrintingCtrl extends Controller
 
     public function checkRegisterBook4(Request $request)
     {
-        $brcode = "";
-        $data   = [];
-        if ($request->brcode == "001" || $request->brcode == "011") {
-            $brcode = "'001','011'";
-        } else {
-            $brcode = $request->brcode;
-        }
+        $branches = in_array($request->brcode, ['001', '011'])
+            ? ['001', '011']
+            : [$request->brcode];
+        $data = [];
 
-        $getBankNames = CheckBook::selectRaw("DISTINCT bankname, acctnum")
-            ->whereRaw("brcode IN ( ? )" . [$brcode])
+        $getBankNames = CheckBook::select('bankname')->distinct()
+            ->whereIn('brcode', $branches)
             ->orderby('bankname')
             ->get();
 
-        if (empty($getBankNames)) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false], 400);
-        }
 
+        // Legacy CRB4 uses released checks despite its cancelled-checks title.
         foreach ($getBankNames as $bank) {
-            $getdvCheckData = DVCheckData::whereRaw("brcode IN ( ? )" . [$brcode])
+            $getdvCheckData = DVCheckData::whereIn('brcode', $branches)
                 ->where('bank', $bank->bankname)
-                ->whereBetween('cancelledon', [$request->dateFrom, $request->dateTo])
-                ->where('checkstatus', 4)
+                ->whereBetween('releasedon', [$request->dateFrom, $request->dateTo])
+                ->where('checkstatus', 1)
                 ->orderby('checknumber')
                 ->get();
 
-            if (! empty($getdvCheckData)) {
+            if ($getdvCheckData->isNotEmpty()) {
                 foreach ($getdvCheckData as $chkData) {
                     $payee = trim(str_replace("xxx", "", $chkData->payee));
                     if (($pos = strpos($payee, "[")) !== false) {
@@ -2936,6 +2884,7 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
         }
+
 
         $branch = LBBranch::select('paycoref', 'BrLoc')
             ->where('BrCode', $request->brcode)->first();
@@ -3093,11 +3042,12 @@ class IAPSPrintingCtrl extends Controller
         if (empty($data)) {
             return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false]);
         }
-        $branch = LBBranch::select('paycoref')
+        $branch = LBBranch::select('BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
+            'year'        => Carbon::parse($request->dateFrom)->format('Y'),
             'title'       => "CHECK DISBURSEMENT SCHEDULE",
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
         ];
@@ -3115,26 +3065,21 @@ class IAPSPrintingCtrl extends Controller
 
     public function checkRegisterBook5(Request $request)
     {
-        $brcode = "";
-        $data   = [];
-        if ($request->brcode == "001" || $request->brcode == "011") {
-            $brcode = "'001','011'";
-        } else {
-            $brcode = $request->brcode;
-        }
+        $branches = in_array($request->brcode, ['001', '011']) ? ['001', '011'] : [$request->brcode];
+        $data = [];
 
-        $getBankNames = CheckBook::selectRaw("DISTINCT bankname, acctnum")
-            ->whereRaw("brcode IN ( ? )" . [$brcode])
+        $getBankNames = CheckBook::select('bankname')->distinct()
+            ->whereIn('brcode', $branches)
             ->orderby('bankname')
             ->get();
 
-        if (empty($getBankNames)) {
+        if ($getBankNames->isEmpty()) {
             return response()->json(['message' => 'No Record Found', 'Rows' => []]);
         }
         $pastMonth = Carbon::parse($request->dateFrom)->subMonth(6)->format('Y-m-d');
 
         foreach ($getBankNames as $bank) {
-            $getdvCheckData = DVCheckData::whereRaw("brcode IN ( ? )" . [$brcode])
+            $getdvCheckData = DVCheckData::whereIn('brcode', $branches)
                 ->where('bank', $bank->bankname)
                 ->where('checkdate', '<', $pastMonth)
                 ->where(function ($query) use ($request) {
@@ -3143,7 +3088,7 @@ class IAPSPrintingCtrl extends Controller
                 })
                 ->get();
 
-            if (! empty($getdvCheckData)) {
+            if ($getdvCheckData->isNotEmpty()) {
                 foreach ($getdvCheckData as $chkData) {
                     $payee = trim(str_replace("xxx", "", $chkData->payee));
                     if (($pos = strpos($payee, "[")) !== false) {
@@ -3160,14 +3105,14 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
 
-            $getdvCheckData = DVCheckData::whereIN('brcode', [$brcode])
+            $getdvCheckData = DVCheckData::whereIn('brcode', $branches)
                 ->where('bank', $bank->bankname)
                 ->whereBetween('checkdate', [$pastMonth, $request->dateTo])
                 ->where('checkstatus', '<=', 3)
                 ->orderby('checknumber')
                 ->get();
 
-            if (! empty($getdvCheckData)) {
+            if ($getdvCheckData->isNotEmpty()) {
                 foreach ($getdvCheckData as $chkData) {
                     $payee = trim(str_replace("xxx", "", $chkData->payee));
                     if (($pos = strpos($payee, "[")) !== false) {
@@ -3190,25 +3135,25 @@ class IAPSPrintingCtrl extends Controller
                 }
             }
         }
-        $branch = LBBranch::select('paycoref')
+        $branch = LBBranch::select('BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
-            'title'       => "CHECK DISBURSEMENT SCHEDULE",
-            'branch_name' => ! $branch ? '' : $branch->paycoref,
+            'title'       => "LIST OF OUTSTANDING CHECKS",
+            'branch_name' => ! $branch ? '' : $branch->BrLoc,
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
             'year'        => Carbon::parse($request->dateFrom)->format("Y"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
         ];
 
         $footer['draft']          = 'Run Date: ';
-        $footer['print_name']     = "CHECK DISBURSEMENT SCHEDULE";
+        $footer['print_name']     = "LIST OF OUTSTANDING CHECKS";
         $footer['covered_period'] = 'Covered Period: ' . Carbon::parse($request->dateFrom)->format("m/d/Y") . ' - ' . Carbon::parse($request->dateTo)->format("m/d/Y");
 
         $pdf = Pdf::loadView(
-            'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.CDRPrint3',
+            'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.OutstandingChecks',
             ['header' => $header, 'body' => $data, 'footer' => $footer]
         )->setPaper('legal', 'portrait');
-        return $pdf->stream('cdprint4' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+        return $pdf->stream('outstanding-checks-' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
     }
 
     public function cashFlowReport(Request $request)
