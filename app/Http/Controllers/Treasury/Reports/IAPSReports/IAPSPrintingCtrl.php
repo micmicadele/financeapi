@@ -3973,11 +3973,11 @@ class IAPSPrintingCtrl extends Controller
             ->where('Cancelled', '!=', 1)
             ->first();
 
-        $branch = LBBranch::select('BusName')
+        $branch = LBBranch::select('BusName', 'BrLoc')
             ->where('BrCode', $request->brcode)->first();
         $header = [
-            'title'       => "WEEKLY COLLECTION REPORT - HEAD OFFICE TREASURY",
-            'branch_name' => ! $branch ? '' : $branch->BusName,
+            'title'       => "DAILY COLLECTION REPORT",
+            'branch_name' => ! $branch ? '' : ($branch->BrLoc ?: $branch->BusName),
             'month'       => Carbon::parse($request->dateFrom)->format("F"),
             'year'        => Carbon::parse($request->dateFrom)->format("Y"),
             'period'      => Carbon::parse($request->dateFrom)->format('m/d/Y') . ' to ' . Carbon::parse($request->dateTo)->format('m/d/Y'),
