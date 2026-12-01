@@ -3647,8 +3647,8 @@ class IAPSPrintingCtrl extends Controller
             ->orderBy('acctcode')
             ->orderBy('acctname')
             ->get();
-        if (empty($getData)) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false]);
+        if ($getData->isEmpty()) {
+            return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false], 400);
         }
         $final_data = [];
         $summary    = [];
@@ -3682,7 +3682,7 @@ class IAPSPrintingCtrl extends Controller
                     ];
                     $summary[$data->acctcode]  = [
                         'acctcode'    => $data->acctcode,
-                        'particulars' => $dvData->payee,
+                        'particulars' => $data->acctname,
                         'debit'       => $totalDr,
                         'credit'      => $totalCr,
                     ];
@@ -3709,7 +3709,7 @@ class IAPSPrintingCtrl extends Controller
             'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.ScAdvances',
             ['header' => $header, 'body' => $final_data, 'summary' => $summary, 'footer' => $footer]
         )->setPaper('legal', 'portrait');
-        return $pdf->stream('advances' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+        return $pdf->stream('advances-dv-' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
     }
 
     public function printScAdvances1(Request $request)
@@ -3727,7 +3727,7 @@ class IAPSPrintingCtrl extends Controller
             ->orderBy('acctcode')
             ->orderBy('acctname')
             ->get();
-        if (empty($getData)) {
+        if ($getData->isEmpty()) {
             return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
         }
         $final_data = [];
@@ -3743,8 +3743,8 @@ class IAPSPrintingCtrl extends Controller
                 ->where('tJvDvBody.acctcode', $data->acctcode)
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('tJvDvHead.bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
-                ->where('temporaryjv', 0)
+                ->where('tJvDvHead.cancelled', 0)
+                ->where('tJvDvHead.temporaryjv', 0)
                 ->orderby('tJvDvHead.jvnumber')
                 ->get();
             if (count($getJvData) > 0) {
@@ -3760,7 +3760,7 @@ class IAPSPrintingCtrl extends Controller
                     ];
                     $summary[$data->acctcode]  = [
                         'acctcode'    => $data->acctcode,
-                        'particulars' => $jvData->particulars,
+                        'particulars' => $data->acctname,
                         'debit'       => $totalDr,
                         'credit'      => $totalCr,
                     ];
@@ -3787,7 +3787,7 @@ class IAPSPrintingCtrl extends Controller
             'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.ScAdvances1',
             ['header' => $header, 'body' => $final_data, 'summary' => $summary, 'footer' => $footer]
         )->setPaper('legal', 'portrait');
-        return $pdf->stream('advances' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+        return $pdf->stream('advances-jv-' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
     }
 
     public function printScAdvances2(Request $request)
@@ -3815,7 +3815,7 @@ class IAPSPrintingCtrl extends Controller
             ->orderBy('acctcode')
             ->orderBy('acctname')
             ->get();
-        if (empty($getData)) {
+        if ($getData->isEmpty()) {
             return response()->json(['message' => 'No Record Found', 'Rows' => []], 400);
         }
         $final_data = [];
@@ -3846,7 +3846,7 @@ class IAPSPrintingCtrl extends Controller
                     ];
                     $summary[$data->acctcode]  = [
                         'acctcode'    => $data->acctcode,
-                        'particulars' => $orData->contractnumber,
+                        'particulars' => $data->acctname,
                         'debit'       => $totalDr,
                         'credit'      => $totalCr,
                     ];
@@ -3872,7 +3872,7 @@ class IAPSPrintingCtrl extends Controller
             'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.ScAdvances2',
             ['header' => $header, 'body' => $final_data, 'summary' => $summary, 'footer' => $footer]
         )->setPaper('legal', 'portrait');
-        return $pdf->stream('advances' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+        return $pdf->stream('advances-crj-' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
     }
     public function printDcr(Request $request)
     {
@@ -4114,7 +4114,7 @@ class IAPSPrintingCtrl extends Controller
             ->get();
 
         if (count($getInvoice) == 0) {
-            return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false]);
+            return response()->json(['message' => 'No DRSI records found for the selected branch and period.', 'Rows' => [], 'success' => false], 400);
         }
 
         $branch = LBBranch::select('BrLoc')
@@ -4135,6 +4135,6 @@ class IAPSPrintingCtrl extends Controller
             'Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.DRSIPrinting',
             ['header' => $header, 'body' => $getInvoice, 'footer' => $footer]
         )->setPaper('legal', 'landscape');
-        return $pdf->stream('dvmprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
+        return $pdf->stream('drsiprint' . $request->dateFrom . ' - ' . $request->dateTo . ".pdf");
     }
 }

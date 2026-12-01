@@ -1299,7 +1299,7 @@ class IAPSExtractionCtrl extends Controller
         if ($include_jv == "yes") {
             $getJvDvHead = tJvDvHead::where('brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderby('jvdate')
                 ->orderby('jvnumber')
                 ->first();
@@ -1309,7 +1309,7 @@ class IAPSExtractionCtrl extends Controller
         } else {
             $getJvDvHead = tJvDvHead::where('brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('jvnumber', [$exclude_jv])
                 ->orderby('jvdate')
                 ->orderby('jvnumber')
@@ -1327,7 +1327,7 @@ class IAPSExtractionCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderby('acctcode')
                 ->get();
 
@@ -1340,7 +1340,7 @@ class IAPSExtractionCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderby('acctcode')
                 ->get();
 
@@ -1353,7 +1353,7 @@ class IAPSExtractionCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderby('acctcode')
                 ->get();
 
@@ -1366,7 +1366,7 @@ class IAPSExtractionCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderby('acctcode')
                 ->get();
 
@@ -1379,7 +1379,7 @@ class IAPSExtractionCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
                 ->orderby('acctcode')
                 ->get();
@@ -1393,7 +1393,7 @@ class IAPSExtractionCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
                 ->orderby('acctcode')
                 ->get();
@@ -1407,7 +1407,7 @@ class IAPSExtractionCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
                 ->orderby('acctcode')
                 ->get();
@@ -1421,7 +1421,7 @@ class IAPSExtractionCtrl extends Controller
                 })
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
                 ->orderby('acctcode')
                 ->get();
@@ -1479,7 +1479,7 @@ class IAPSExtractionCtrl extends Controller
                         ->where('tJvDvHead.brcode', $request->brcode)
                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                         ->where('acctcode', $account)
-                        ->where('cancelled', 0)
+                        ->where('tJvDvHead.cancelled', 0)
                         ->first();
                 } else {
                     $getJvBody = tJvDvBody::select(DB::raw('SUM(debit) as total1'), DB::raw('SUM(credit) as total2'))
@@ -1490,7 +1490,7 @@ class IAPSExtractionCtrl extends Controller
                         ->where('tJvDvHead.brcode', $request->brcode)
                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                         ->where('acctcode', $account)
-                        ->where('cancelled', 0)
+                        ->where('tJvDvHead.cancelled', 0)
                         ->first();
                 }
                 $debit  = ! $getJvBody || is_null($getJvBody->total1) ? 0 : $getJvBody->total1;
@@ -1516,7 +1516,7 @@ class IAPSExtractionCtrl extends Controller
                     })
                     ->where('tJvDvBody.brcode', $request->brcode)
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->where('acctcode', $acct)
                     ->first();
             } else {
@@ -1528,7 +1528,7 @@ class IAPSExtractionCtrl extends Controller
                     ->where('tJvDvBody.brcode', $request->brcode)
                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                     ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                    ->where('cancelled', 0)
+                    ->where('tJvDvHead.cancelled', 0)
                     ->where('acctcode', $acct)
                     ->first();
             }
@@ -1805,7 +1805,7 @@ class IAPSExtractionCtrl extends Controller
                             })
                             ->where('tJvDvHead.brcode', $request->brcode)
                             ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                            ->where('cancelled', 0)
+                            ->where('tJvDvHead.cancelled', 0)
                             ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acctcode])
                             ->get();
                     } else {
@@ -1816,7 +1816,7 @@ class IAPSExtractionCtrl extends Controller
                             })
                             ->where('tJvDvHead.brcode', $request->brcode)
                             ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                            ->where('cancelled', 0)
+                            ->where('tJvDvHead.cancelled', 0)
                             ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acctcode])
                             ->whereNotIn('tJvDvHead.jvnumber', [$exclude_jv])
                             ->get();
@@ -1835,7 +1835,7 @@ class IAPSExtractionCtrl extends Controller
                                     })
                                     ->where('tJvDvBody.brcode', $request->brcode)
                                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                                    ->where('cancelled', 0)
+                                    ->where('tJvDvHead.cancelled', 0)
                                     ->where('acctcode', $acct->acctcode)
                                     ->first();
                             } else {
@@ -1847,7 +1847,7 @@ class IAPSExtractionCtrl extends Controller
                                     ->where('tJvDvBody.brcode', $request->brcode)
                                     ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                                     ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                                    ->where('cancelled', 0)
+                                    ->where('tJvDvHead.cancelled', 0)
                                     ->where('acctcode', $acct->acctcode)
                                     ->first();
                             }
@@ -1882,7 +1882,7 @@ class IAPSExtractionCtrl extends Controller
                                 })
                                 ->where('tJvDvBody.brcode', $request->brcode)
                                 ->whereBetween('tJvDvHead.bookdate', [$request->dateFrom, $request->dateTo])
-                                ->where('cancelled', 0)
+                                ->where('tJvDvHead.cancelled', 0)
                                 ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acct])
                                 ->get();
                             if (count($getAcct) > 0) {
@@ -1897,7 +1897,7 @@ class IAPSExtractionCtrl extends Controller
                                 ->where('tJvDvBody.brcode', $request->brcode)
                                 ->whereBetween('tJvDvHead.bookdate', [$request->dateFrom, $request->dateTo])
                                 ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                                ->where('cancelled', 0)
+                                ->where('tJvDvHead.cancelled', 0)
                                 ->whereRaw("LEFT(acctcode, ?) = ?", [$lencde, $acct])
                                 ->get();
                             if (count($getAcct) > 0) {
@@ -1924,7 +1924,7 @@ class IAPSExtractionCtrl extends Controller
                                         })
                                         ->where('tJvDvBody.brcode', $request->brcode)
                                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                                        ->where('cancelled', 0)
+                                        ->where('tJvDvHead.cancelled', 0)
                                         ->where('acctcode', $acct->acctcode)
                                         ->first();
                                 } else {
@@ -1936,7 +1936,7 @@ class IAPSExtractionCtrl extends Controller
                                         ->where('tJvDvBody.brcode', $request->brcode)
                                         ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
                                         ->whereNotIn("tJvDvHead.jvnumber", [$exclude_jv])
-                                        ->where('cancelled', 0)
+                                        ->where('tJvDvHead.cancelled', 0)
                                         ->where('acctcode', $acct->acctcode)
                                         ->first();
                                 }
@@ -1982,7 +1982,7 @@ class IAPSExtractionCtrl extends Controller
                     ->on('tJvDvHead.jvnumber', '=', 'tJvDvBodyDetail.jvnumber');
             })
             ->where('tJvDvHead.brcode', $request->brcode)
-            ->where('cancelled', 0)
+            ->where('tJvDvHead.cancelled', 0)
             ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
             ->first();
         if (! $getJvDetail) {
@@ -1995,7 +1995,7 @@ class IAPSExtractionCtrl extends Controller
                         ->on('tJvDvHead.dvnumber', '=', 'tJvDvBodyDetail.dvnumber');
                 })
                 ->where('tDvHead.brcode', $request->brcode)
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereBetween('dvdate', [$request->dateFrom, $request->dateTo])
                 ->where('tJvDvBodyDetail.jvnumber', '!=', '')
                 ->get();
@@ -2026,7 +2026,7 @@ class IAPSExtractionCtrl extends Controller
         if ($include_jv == 'yes') {
             $getJvDv = tJvDvHead::where('brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->orderByRaw('RIGHT(jvnumber, 3) ASC')
                 ->orderBy('jvdate', 'ASC')
                 ->get();
@@ -2034,7 +2034,7 @@ class IAPSExtractionCtrl extends Controller
         } else {
             $getJvDv = tJvDvHead::where('brcode', $request->brcode)
                 ->whereBetween('bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
+                ->where('tJvDvHead.cancelled', 0)
                 ->whereNotIn('jvnumber', [$exclude_jv])
                 ->orderByRaw('RIGHT(jvnumber, 3) ASC')
                 ->orderBy('jvdate', 'ASC')
@@ -2249,21 +2249,15 @@ class IAPSExtractionCtrl extends Controller
 
     public function extractcrb2(Request $request)
     {
-        $brcode = "";
-        $data   = [];
-        if ($request->brcode == "001" || $request->brcode == "011") {
-            $brcode = "'001','011'";
-        } else {
-            $brcode = $request->brcode;
-        }
-
-        $getBankNames = CheckBook::selectRaw("DISTINCT bankname, acctnum")
-            ->whereRaw("brcode IN ( ? )" . [$brcode])
-            ->orderby('bankname')
+        $branches = in_array($request->brcode, ['001', '011']) ? ['001', '011'] : [$request->brcode];
+        $data = [];
+        $getBankNames = CheckBook::select('bankname')->distinct()
+            ->whereIn('brcode', $branches)
+            ->orderBy('bankname')
             ->get();
 
         foreach ($getBankNames as $bank) {
-            $getdvCheckData = DVCheckData::whereRaw("brcode IN (" . $brcode . ")")
+            $getdvCheckData = DVCheckData::whereIn('brcode', $branches)
                 ->where('bank', $bank->bankname)
                 ->whereBetween('releasedon', [$request->dateFrom, $request->dateTo])
                 ->where('checkstatus', 1)
@@ -2639,6 +2633,7 @@ class IAPSExtractionCtrl extends Controller
             return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false]);
         }
         $final_data = [];
+        $summary = [];
 
         foreach ($getData as $data) {
 
@@ -2657,7 +2652,17 @@ class IAPSExtractionCtrl extends Controller
                 ->orderby('tDvHead.dvnumber')
                 ->get();
             if (count($getDvData) > 0) {
+                $totalDr = 0;
+                $totalCr = 0;
                 foreach ($getDvData as $dvData) {
+                    $totalDr += $dvData->debit;
+                    $totalCr += $dvData->credit;
+                    $summary[$data->acctcode] = [
+                        'acctcode' => $data->acctcode,
+                        'particulars' => $data->acctname,
+                        'debit' => number_format($totalDr, 2),
+                        'credit' => number_format($totalCr, 2),
+                    ];
 
                     $final_data[] = [
                         'acctname'    => $data->acctname,
@@ -2673,7 +2678,7 @@ class IAPSExtractionCtrl extends Controller
         }
 
         if (count($final_data) > 0) {
-            return response()->json(['message' => 'Record Found', 'Rows' => $final_data, 'success' => true]);
+            return response()->json(['message' => 'Record Found', 'Rows' => $final_data, 'Summary' => array_values($summary), 'success' => true]);
         } else {
             return response()->json(['message' => 'No data found', 'Rows' => [], 'success' => false]);
         }
@@ -2711,8 +2716,8 @@ class IAPSExtractionCtrl extends Controller
                 ->where('tJvDvBody.acctcode', $data->acctcode)
                 ->where('tJvDvHead.brcode', $request->brcode)
                 ->whereBetween('tJvDvHead.bookdate', [$request->dateFrom, $request->dateTo])
-                ->where('cancelled', 0)
-                ->where('temporaryjv', 0)
+                ->where('tJvDvHead.cancelled', 0)
+                ->where('tJvDvHead.temporaryjv', 0)
                 ->orderby('tJvDvHead.jvnumber')
                 ->get();
             if (count($getJvData) > 0) {
@@ -2726,9 +2731,9 @@ class IAPSExtractionCtrl extends Controller
                         'debit'       => number_format($jvData->debit, 2),
                         'credit'      => number_format($jvData->credit, 2),
                     ];
-                    $summary[]  = [
+                    $summary[$data->acctcode] = [
                         'acctcode'    => $data->acctcode,
-                        'particulars' => $jvData->particulars,
+                        'particulars' => $data->acctname,
                         'debit'       => number_format($totalDr, 2),
                         'credit'      => number_format($totalCr, 2),
                     ];
@@ -2736,7 +2741,7 @@ class IAPSExtractionCtrl extends Controller
             }
         }
         if (count($final_data) > 0) {
-            return response()->json(['message' => 'Record Found', 'Rows' => $final_data, 'Summary' => $summary, 'success' => true]);
+            return response()->json(['message' => 'Record Found', 'Rows' => $final_data, 'Summary' => array_values($summary), 'success' => true]);
         } else {
             return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false]);
         }
@@ -2796,9 +2801,9 @@ class IAPSExtractionCtrl extends Controller
                         'debit'       => number_format($orData->debit, 2),
                         'credit'      => number_format($orData->credit, 2),
                     ];
-                    $summary[]  = [
+                    $summary[$data->acctcode] = [
                         'acctcode'    => $data->acctcode,
-                        'particulars' => $orData->contractnumber,
+                        'particulars' => $data->acctname,
                         'debit'       => number_format($totalDr, 2),
                         'credit'      => number_format($totalCr, 2),
                     ];
@@ -2806,7 +2811,7 @@ class IAPSExtractionCtrl extends Controller
             }
         }
         if (count($final_data) > 0) {
-            return response()->json(['message' => 'Record Found', 'Rows' => $final_data, 'Summary' => $summary, 'success' => true]);
+            return response()->json(['message' => 'Record Found', 'Rows' => $final_data, 'Summary' => array_values($summary), 'success' => true]);
         } else {
             return response()->json(['message' => 'No Record Found', 'Rows' => [], 'success' => false]);
         }
@@ -3237,6 +3242,7 @@ class IAPSExtractionCtrl extends Controller
                             $summaryArr[$headData['acctcode']] = [
                                 "AcctCode"  => $headData['acctcode'],
                                 "AcctTitle" => $headData['acctname'],
+                                "AcctName"  => $headData['acctname'],
                                 "Debit"     => 0,
                                 "Credit"    => $totalCr,
                             ];
@@ -3285,6 +3291,7 @@ class IAPSExtractionCtrl extends Controller
                         $summaryArr[$headData['acctcode']] = [
                             "AcctCode"  => $headData['acctcode'],
                             "AcctTitle" => $headData['acctname'],
+                            "AcctName"  => $headData['acctname'],
                             "Debit"     => $totalDr,
                             "Credit"    => 0,
                         ];
@@ -3395,6 +3402,7 @@ class IAPSExtractionCtrl extends Controller
                         $summaryArr[$headData['acctcode']]  = [
                             "AcctCode"  => $headData['acctcode'],
                             "AcctTitle" => $headData['acctname'],
+                            "AcctName"  => $headData['acctname'],
                             "Debit"     => $totalDr,
                             "Credit"    => $totalCr,
                         ];
@@ -3432,6 +3440,7 @@ class IAPSExtractionCtrl extends Controller
                         $summaryArr[$headData['acctcode']]  = [
                             "AcctCode"  => $headData['acctcode'],
                             "AcctTitle" => $headData['acctname'],
+                            "AcctName"  => $headData['acctname'],
                             "Debit"     => $totalDr,
                             "Credit"    => $totalCr,
                         ];
