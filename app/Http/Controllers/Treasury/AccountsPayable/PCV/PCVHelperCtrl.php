@@ -356,6 +356,10 @@ class PCVHelperCtrl extends Controller
         } elseif ($company == "KIA") {
             $rfvcode = "100 100-02-02";
             $vpcode = "200 200";
+        } elseif ($company == "CREMATORY") {
+            $vpcode = "200 200";
+        } elseif ($company == "GARDEN PAWS") {
+            $vpcode = "200 200";
         }
     }
 

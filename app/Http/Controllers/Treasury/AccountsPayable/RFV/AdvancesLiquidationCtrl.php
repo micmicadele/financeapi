@@ -206,7 +206,6 @@ class AdvancesLiquidationCtrl extends Controller
         $jv = JvHead::where("brcode", $brcode)->orderByDesc("jvnum")->first();
         $rfv = RFVHead::where("rfvnum", $rfvnum)->where("brcode", $brcode)->first();
 
-
         if (!empty($rfv) && $rfv?->rfvamount == 0) {
             $rfvamount = RFVBody::where("rfvnum", $rfvnum)
                 ->where("brcode", $brcode)
@@ -276,8 +275,10 @@ class AdvancesLiquidationCtrl extends Controller
         $head = RFVHead::selectRaw("tjvhead.*, tjvhead.jvdate, trfvhead.chkdate, trfvhead.rfvdate, trfvhead.chknumber")
             ->join("tjvhead", function ($query) {
                 $query->on("trfvhead.rfvnum", "=", "tjvhead.rfvnum")
-                    ->on("trfvhead.jvnum", "=", "tjvhead.jvnum");
+                    ->on("trfvhead.jvnum", "=", "tjvhead.jvnum")
+                    ->on("trfvhead.brcode", "=", "tjvhead.brcode");
             })
+            ->where('trfvhead.brcode', $request->brcode)
             ->where("trfvhead.rfvnum", $request->rfvnum)
             ->where("tjvhead.jvnum", $request->jvnum)
             ->first();
@@ -293,10 +294,5 @@ class AdvancesLiquidationCtrl extends Controller
         $branch = LBBranch::where("brcode", $request->brcode)->first();
 
         return Pdf::loadView("Treasury.PrintingForms.AccountsPayable.AdvancesLiquidation", ["head" => $head, "body" => $body, "branch" => $branch])->setPaper("letter", "portrait")->stream("advances-liquidation.pdf");
-    }
-
-    public function compute($acctcode, $tin)
-    {
-        $regacts = RegAtcs::select("rate")->where("atc_code", $acctcode);
     }
 }

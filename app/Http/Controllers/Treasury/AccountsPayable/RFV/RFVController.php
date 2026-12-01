@@ -1404,12 +1404,11 @@ class RFVController extends Controller
             $advsupplier = "100 500-01";
             $advconstructor = "";
         } else if ($header->company == "CREMATORY") {
-            $rfvcode = "";
             $vpcode = "200 200";
-            $wtax = "";
-            $advsupplier = "";
-            $advconstructor = "";
+        } else if ($header->company == "GARDEN PAWS") {
+            $vpcode = "200 200";
         }
+
 
         $signatory = (object) [
             'rrfpreparedby' => '',
@@ -1739,11 +1738,10 @@ class RFVController extends Controller
             $advsupplier = "100 500-01";
             $advconstructor = "";
         } else if ($header->company == "CREMATORY") {
-            $rfvcode = "";
             $vpcode = "200 200";
-            $wtax = "";
-            $advsupplier = "";
-            $advconstructor = "";
+        } else if ($header->company == "GARDEN PAWS") {
+
+            $vpcode = "200 200";
         }
 
         $signatory = (object) [
