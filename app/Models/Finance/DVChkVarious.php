@@ -9,8 +9,8 @@ class DVChkVarious extends Model
 {
     use HasFactory;
 
-    protected $table = 'tDvChkVarious';
     protected $connection = 'tfinance';
+    protected $table = 'tDvChkVarious';
     protected $primaryKey = 'uid';
 
     protected $fillable = [

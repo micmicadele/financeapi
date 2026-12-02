@@ -25,5 +25,6 @@ class HistoryAction extends Model
         'particulars',
         'empid',
         'reason',
+        'audit_data',
     ];
 }

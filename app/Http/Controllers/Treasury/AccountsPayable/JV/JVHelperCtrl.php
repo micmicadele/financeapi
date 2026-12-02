@@ -19,6 +19,7 @@ use App\Traits\JV\GeneratesEncodedEdited;
 
 use App\Models\Treasury\DVCheckData;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Models\Treasury\CheckBook;
 use App\Models\Finance\areaGPR;
 
@@ -69,26 +70,8 @@ class JVHelperCtrl extends Controller
                 throw new \Exception('Only pending temporary JV records can be posted.');
             }
 
-            $checkNo = trim($jv->checkno ?? '');
-            $bank = trim($jv->bank ?? '');
-            $cancelDv = trim($jv->canceldv ?? '');
-
-            if (!empty($checkNo)) {
-                DVCheckData::where('brcode', $brcode)
-                    ->where('bank', $bank)
-                    ->where('checknumber', $checkNo)
-                    ->update([
-                        'prevchkstat' => DB::raw('checkstatus'),
-                        'checkstatus' => 4,
-                        'cancelledfrom' => 'jv',
-                        'cancelledby' => $jvnumber,
-                        'cancelledon' => now(),
-                    ]);
-            }
-
-
-            if (!empty($cancelDv)) {
-            }
+            app(\App\Services\Treasury\AccountsPayable\JV\CancelJvChecksService::class)
+                ->cancel($brcode, $jv->bank, $jv->checkno, $jv->bookdate, $jvnumber);
 
             $updated = $this->activeJvHeadQuery($brcode, $jvnumber)
                 ->update([
@@ -142,7 +125,7 @@ class JVHelperCtrl extends Controller
             $checkNo = trim($jv->checkno ?? '');
             $bank = trim($jv->bank ?? '');
 
-            if (!empty($checkNo)) {
+            if ($bank !== '' && $checkNo !== '') {
                 DVCheckData::where('brcode', $brcode)
                     ->where('bank', $bank)
                     ->where('checknumber', $checkNo)
@@ -238,17 +221,21 @@ class JVHelperCtrl extends Controller
                     ]);
             }
 
-            //cancel check please
-            DVCheckData::where('brcode', $jv->brcode)
-                ->where('dvnumber', $jv->dvnumber)
-                ->where('checknumber', $jv->checkno)
-                ->update([
-                    'checkstatus' => 4,
-                    'prevchkstat' => DB::raw('checkstatus'),
-                    'cancelledby' => $empid,
-                    'cancelledon' => date('Y-m-d'),
-                ]);
+            $bank = trim((string) ($jv->bank ?? ''));
+            $checkNo = trim((string) ($jv->checkno ?? ''));
 
+            if ($bank !== '' && $checkNo !== '') {
+                DVCheckData::where('brcode', $jv->brcode)
+                    ->where('dvnumber', $jv->dvnumber)
+                    ->where('bank', $bank)
+                    ->where('checknumber', $checkNo)
+                    ->update([
+                        'checkstatus' => 4,
+                        'prevchkstat' => DB::raw('checkstatus'),
+                        'cancelledby' => $empid,
+                        'cancelledon' => date('Y-m-d'),
+                    ]);
+            }
 
             $this->saveHistoryAction(
                 $brcode,
@@ -465,6 +452,10 @@ class JVHelperCtrl extends Controller
         string $empid,
         ?string $reason = null
     ): void {
+        // The JV route audit records complete before/after state in the outer transaction.
+        if (request()->attributes->get('jv_audit_managed')) {
+            return;
+        }
         $jv = JvDvHead::where('brcode', $brcode)
             ->where('jvnumber', $jvnumber)
             ->first();
@@ -518,16 +509,109 @@ class JVHelperCtrl extends Controller
         ]);
     }
 
-    public function getAreaName($brcode)
+    public function getAreaName(Request $request, $brcode)
     {
+        $validated = $request->validate([
+            'bookcode' => 'required|string',
+        ]);
+
+        $brcode = trim($brcode);
+        if ($brcode === '001') {
+            $brcode = $validated['bookcode'];
+        }
+
         $areaNames = areaGPR::where('brcode', $brcode)
+            ->where('bookcode', $validated['bookcode'])
             ->select('areaname')
             ->distinct()
+            ->orderBy('areaname')
             ->pluck('areaname');
 
         return response()->json([
             'brcode' => $brcode,
             'areanames' => $areaNames,
         ]);
+    }
+
+    public function syncAr(string $branch, string $number, array $main): void
+    {
+        $query = DB::connection('tfinance')->table('tJvDvAr')
+            ->where('brcode', $branch)->where('jvnumber', $number)
+            ->where(fn ($q) => $q->whereNull('cancelled')->orWhere('cancelled', '<>', 1));
+        $rows = $query->lockForUpdate()->get()->map(fn ($row) => (array) $row)->all();
+        foreach ($this->matchAr($main, $rows, true) as $row) {
+            $original = collect($rows)->firstWhere('uid', $row['uid']);
+            if ($this->toCents($original['debit']) !== $this->toCents($row['debit']) || $this->toCents($original['credit']) !== $this->toCents($row['credit'])) {
+                (clone $query)->where('uid', $row['uid'])->update([
+                    'debit' => $row['debit'], 'credit' => $row['credit'],
+                ]);
+            }
+        }
+    }
+
+    public function matchAr(array $main, array $ar, bool $allowSummaryUpdate = false, bool $allowMissingAccounts = true): array
+    {
+        $mainGroups = collect($main)->groupBy(fn ($row) => trim($row['acctcode']));
+        $result = [];
+        foreach (collect($ar)->groupBy(fn ($row) => trim($row['acctcode'])) as $code => $rows) {
+            $accounts = $mainGroups->get($code, collect());
+            if ($accounts->isEmpty()) {
+                if ($allowMissingAccounts) {
+                    array_push($result, ...$rows->all());
+                    continue;
+                }
+                $this->arError("AR account {$code} was removed or replaced. Reconcile JV GPC Details before updating.");
+            }
+            $debit = $accounts->sum(fn ($row) => $this->toCents($row['debit'] ?? 0));
+            $credit = $accounts->sum(fn ($row) => $this->toCents($row['credit'] ?? 0));
+            $same = $debit === $rows->sum(fn ($row) => $this->toCents($row['debit'] ?? 0))
+                && $credit === $rows->sum(fn ($row) => $this->toCents($row['credit'] ?? 0));
+            if (!$same) {
+                $summary = $allowSummaryUpdate && $rows->count() === 1 && $accounts->count() === 1;
+                foreach ($rows as $row) {
+                    foreach (['contractnumber', 'contractyear', 'areaid', 'plantype'] as $field) {
+                        if (trim((string) ($row[$field] ?? '')) !== '') {
+                            $summary = false;
+                        }
+                    }
+                }
+                if (!$summary) {
+                    $this->arError("JV GPC Details for account {$code} do not match the main debit/credit. Submit a matching breakdown; amounts cannot be allocated automatically.");
+                }
+                $row = $rows->first();
+                $row['debit'] = $debit / 100;
+                $row['credit'] = $credit / 100;
+                $result[] = $row;
+            } else {
+                array_push($result, ...$rows->all());
+            }
+        }
+        return $result;
+    }
+
+    public function checkDetails(array $main, array $details): void
+    {
+        // Detail rows may split an account by taxpayer; compare account totals without changing those rows.
+        try {
+            $this->matchAr($main, $details, false, false);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages([
+                'entryAccountDetails' => 'JV Details must match the corresponding main debit/credit amounts before updating.',
+            ]);
+        }
+    }
+
+    private function toCents($value): int
+    {
+        $value = str_replace(',', '', (string) ($value ?? 0));
+        if (!is_numeric($value) || (float) $value < 0) {
+            $this->arError('JV amounts must be non-negative numbers.');
+        }
+        return (int) round((float) $value * 100);
+    }
+
+    private function arError(string $message): void
+    {
+        throw ValidationException::withMessages(['entryArDetails' => $message]);
     }
 }

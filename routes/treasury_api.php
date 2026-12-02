@@ -1,22 +1,26 @@
 <?php
 
-use App\Http\Controllers\Finance\Gardens\DebitCreditMemo\MemoEntryCtrl;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSExtractionCtrl;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSMiscPrintingCtrl;
-use App\Http\Controllers\Finance\Gardens\ReportsMiscellaneous\IAPSReports\IAPSPrintingCtrl;
+use App\Http\Controllers\Treasury\Transactions\DebitCreditMemo\MemoEntryCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSExtractionCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSMiscPrintingCtrl;
+use App\Http\Controllers\Treasury\Reports\IAPSReports\IAPSPrintingCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\CheckPrepController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JvApprovalRequestController;
 use App\Http\Controllers\Treasury\AccountsPayable\JV\JVHelperCtrl;
+use App\Http\Controllers\Helpers\LibrariesCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\AdvancesLiquidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\RFV\RFVController;
-use App\Http\Controllers\Treasury\CheckController;
-use App\Http\Controllers\Treasury\DepositsController;
+use App\Http\Controllers\Treasury\AccountsPayable\RFV\RfvUnpostingRequestController;
+use App\Http\Controllers\Treasury\AccountsPayable\CheckController;
+use App\Http\Controllers\Treasury\Libraries\ApproverProfilesController;
+use App\Http\Controllers\Treasury\Transactions\DepositsController;
 use App\Http\Controllers\Treasury\Libraries\ApproversController;
 use App\Http\Controllers\Treasury\Libraries\BankController;
 use App\Http\Controllers\Treasury\Libraries\BankLibraryController;
 use App\Http\Controllers\Treasury\NotificationController;
 use App\Http\Controllers\UsersController;
+use App\Http\Middleware\AuditJvActions;
 use Illuminate\Support\Facades\Route;
 
 Route::group(
@@ -34,6 +38,11 @@ Route::group(
 );
 
 Route::group(['prefix' => 'treasury'], function () {
+    Route::get('/approver-profiles', [ApproverProfilesController::class, 'index']);
+    Route::post('/approver-profiles', [ApproverProfilesController::class, 'store']);
+    Route::get('/rfv/unposting-requests', [RfvUnpostingRequestController::class, 'index']);
+    Route::post('/rfv/unposting-requests', [RfvUnpostingRequestController::class, 'store']);
+    Route::post('/rfv/unposting-requests/{id}/decision', [RfvUnpostingRequestController::class, 'decide']);
     Route::post('/alldata', [RFVController::class, 'fetchAllData']);
     Route::post('newrfv/{brCode}', [RFVController::class, 'newRFV']);
     Route::post('printrfv/{rrfnumber}/{brCode}', [RFVController::class, 'printRFV']);
@@ -141,8 +150,10 @@ Route::group(
             Route::get('/for-release/data', [CheckPrepController::class, "getForRelease"]);
             Route::get('/for-release', [CheckPrepController::class, "forReleaseCheckPrep"]);
             Route::get('/transmit', [CheckPrepController::class, "getTransmitDV"]);
+            Route::get('/dv/payee/{brcode}/{dvnumber}', [CheckPrepController::class, "getDVPayees"]);
             Route::get('/dv/{brcode}/{dvnumber}', [CheckPrepController::class, "getDvDetails"]);
 
+            Route::post('/extract', [CheckPrepController::class, "extractChecks"]);
             Route::post('/print', [CheckPrepController::class, "printCheckPrep"]);
             Route::post('/save', [CheckPrepController::class, "saveCheckPrep"]);
             Route::post('/transmit', [CheckPrepController::class, "saveTransmit"]);
@@ -218,10 +229,12 @@ Route::group(
     function () {
 
         Route::group(
-            ['prefix' => 'jv'],
+            ['prefix' => 'jv', 'middleware' => [AuditJvActions::class]],
             function () {
 
+                Route::get('/cancellation-checks', [JVController::class, 'cancellationChecks']);
                 Route::get('/alljv', [JVController::class, 'getAllJV']);
+                Route::get('/accounts/{brcode}', [LibrariesCtrl::class, 'getJvAccounts']);
                 Route::post('/extract-rrf', [JVController::class, 'extractRrf']);
                 Route::post('/reverse-jv', [JVController::class, 'reverseJv']);
                 Route::post('/transfer-expense', [JVController::class, 'transferExpense']);
@@ -277,7 +290,7 @@ Route::group(
                 // RFV
                 Route::post('print/RFRB', [IAPSPrintingCtrl::class, 'printRRF']);
                 Route::post('print/RFVSum', [IAPSPrintingCtrl::class, 'printRFV']);
-                Route::post('print/CRB', [IAPSPrintingCtrl::class, 'printCrb']);
+                Route::post('print/RFVCRB', [IAPSPrintingCtrl::class, 'printCrb']);
 
                 // RFV
 

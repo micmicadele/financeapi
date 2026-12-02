@@ -11,6 +11,7 @@ use App\Models\Finance\DVChkVarious;
 use App\Models\Finance\DVHead;
 use App\Models\Finance\Gardens\AccountsPayable\RFVBody;
 use App\Models\Gardens\IAPSReports\RFVHead;
+use App\Models\Libraries\Finance\HoAcct;
 use App\Models\Libraries\PIS\LBBranch;
 use App\Models\Treasury\CheckBook;
 use App\Models\Treasury\DVCheckData;
@@ -19,7 +20,9 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class CheckPrepController extends Controller
 {
@@ -73,14 +76,14 @@ class CheckPrepController extends Controller
         return response()->json(DVCheckData::where([["checknumber", $request->checknumber], ["bank", $request->bank], ["accountnumber", $request->accountnumber]])->first());
     }
 
-    public function getVariousPayee($brcode, $dvnumber)
+    public function getVariousPayee(string $brcode, string $dvnumber)
     {
         $list = [];
-        $various = DVChkVarious::selectRaw("payee, tin, SUM(amount) AS amount")
+        $various = DVChkVarious::selectRaw("payee, tin, amount")
             ->where("brcode", $brcode)
             ->where("dvnumber", $dvnumber)
-            ->groupBy("payee", "tin")
             ->get();
+
         if (count($various) <= 0) return [];
 
         foreach ($various as $obj) {
@@ -90,9 +93,10 @@ class CheckPrepController extends Controller
                 ->where("payee", $obj->payee)
                 ->where("checkstatus", "<", 3)
                 ->first();
-            if ($dvcheck) continue;
 
-            $paid = round($dvcheck->checkamount, 2);
+            if (empty($dvcheck)) continue;
+
+            $paid = round($dvcheck?->checkamount ?? 0, 2);
             $balance = 0;
 
             if ($paid > $obj->amount) {
@@ -100,12 +104,14 @@ class CheckPrepController extends Controller
             } else if ($paid < $obj->amount) {
                 $balance = $obj->amount - $paid;
             }
+
             array_push($list, ["payee" => $obj->payee, "tin" => $obj->tin, "amt" => $balance]);
         }
+
         return $list;
     }
 
-    public function getDvDetails($brcode, $dvnumber)
+    public function getDvDetails(string $brcode, string $dvnumber)
     {
         $branch = LBBranch::select("company")->where("brcode", $brcode)->first();
         $paid = DVCheckData::where("brcode", $brcode)->where("dvnumber", intval($dvnumber))->where("checkstatus", "<", 3)->sum("checkamount");
@@ -126,7 +132,7 @@ class CheckPrepController extends Controller
             ->get();
 
         if (count($dv) <= 0) {
-            return response()->json(["payee" => "", "paidamount" => 0, "dvamount" => 0, "checkamount" => 0, "tin" => "", "payees" => []]);
+            return response()->json(["payee" => "", "paidamount" => 0, "dvamount" => 0, "checkamount" => 0, "tin" => "xxx", "payees" => []]);
         }
 
         $payees = $this->getVariousPayee($brcode, $dvnumber);
@@ -178,7 +184,7 @@ class CheckPrepController extends Controller
             }
             $balance = $dvamt - $paid;
         }
-        return response()->json(["payee" => $payee, "paidamount" => $paid, "dvamount" => $dvamt, "tin" => $tin, "checkamount" => $balance, "payees" => $payees]);
+        return response()->json(["payee" => $payee, "paidamount" => $paid, "dvamount" => $dvamt, "tin" => $tin ?? 'xxx', "checkamount" => $balance, "payees" => $payees]);
     }
 
     // Will check if checknumber has been previously used for other or selected DV
@@ -379,7 +385,25 @@ class CheckPrepController extends Controller
             $column = json_decode($request->column);
             $titles = ["disbursement" => "List Of Disbursements", "fundReceipt" => "List Of Fund Transfer Receipts", "releasedCheck" => "List Of Released Checks"];
             $head->title = $titles[$head->type];
-            $head->branch_details = LBBranch::where("brcode", $head->brcode)->first();
+            
+            // Handle "ALL" branch case
+            if ($head->brcode !== 'ALL') {
+                $head->branch_details = LBBranch::where("brcode", $head->brcode)->first();
+            } else {
+                // For "ALL" branches, create a generic header
+                $head->branch_details = (object)[
+                    'BrLoc' => 'All Branches',
+                    'Company' => 'All Branches'
+                ];
+            }
+
+            // Add date range if provided
+            if ($request->dateFrom && $request->dateTo) {
+                $head->dateRange = (object)[
+                    'from' => $request->dateFrom,
+                    'to' => $request->dateTo
+                ];
+            }
 
             return Pdf::loadView("Treasury.PrintingForms.Dashboard.DashboardColumn", ["head" => $head, "body" => $body, "column" => $column])->setPaper("polio", "landscape")->stream("BankAccountReport.pdf");
         } catch (\Exception $e) {
@@ -496,7 +520,25 @@ class CheckPrepController extends Controller
         try {
             $body = json_decode($request->body);
             $header = json_decode($request->header);
-            $header->branch_details = LBBranch::where("brcode", $header->brcode)->first();
+            
+            // Handle "ALL" branch case
+            if ($header->brcode !== 'ALL') {
+                $header->branch_details = LBBranch::where("brcode", $header->brcode)->first();
+            } else {
+                // For "ALL" branches, create a generic header
+                $header->branch_details = (object)[
+                    'BrLoc' => 'All Branches',
+                    'Company' => 'All Branches'
+                ];
+            }
+
+            // Add date range if provided
+            if ($request->dateFrom && $request->dateTo) {
+                $header->dateRange = (object)[
+                    'from' => $request->dateFrom,
+                    'to' => $request->dateTo
+                ];
+            }
 
             return Pdf::loadView("Treasury.PrintingForms.Dashboard.BankAccountReport", ["head" => $header, "body" => $body])->setPaper("polio", "landscape")->stream("BankAccountReport.pdf");
         } catch (\Exception $e) {
@@ -508,5 +550,133 @@ class CheckPrepController extends Controller
     public function deleteTransmitted($empid)
     {
         return DvCheckTransmit::where("sessionid", $empid)->delete();
+    }
+
+    //check extraction for check prep
+    public function extractChecks(Request $request)
+    {
+        $validation = Validator::make($request->all(), [
+            'UserID' => 'required',
+            'start_period' => 'required',
+            'end_period' => 'required',
+            'type' => 'required|in:summary,detailed',
+        ], [
+            'UserID.required' => 'You are not authorized to make this request, please try again!',
+            'start_period.required' => 'Please indicate complete date period!',
+            'end_period.required' => 'Please indicate complete date period!',
+            'type.required' => 'Please indicate the type of data you want to extract',
+            'type.in' => 'Invalid extraction type.',
+        ]);
+
+        if ($validation->fails()) {
+            return response()->json([
+                'message' => $validation->errors()->first()
+            ], 422);
+        }
+
+        $access = HoAcct::query()
+            ->where('program', 'treasury')
+            ->where('empid', $request->UserID)
+            ->select('brcode');
+
+        try {
+
+            $query = DVCheckData::query()
+                ->join('tDvHead as dv', function ($join) {
+                    $join->on('dv.dvnumber', '=', 'tDvChkData.dvnumber')
+                        ->on('dv.brcode', '=', 'tDvChkData.brcode');
+                })
+                ->leftJoin(
+                    'PIS.dbo.lbBranch as branch',
+                    'dv.brcode',
+                    '=',
+                    'branch.BrCode'
+                )
+                ->whereBetween(
+                    'tDvChkData.checkdate',
+                    [$request->start_period, $request->end_period]
+                )
+                ->whereIn('dv.brcode', $access);
+
+            // Check status filter
+            if ($request->filled('checkstatus')) {
+                $query->where(
+                    'tDvChkData.checkstatus',
+                    $request->checkstatus
+                );
+            }
+
+            if ($request->type === 'detailed') {
+
+                $query->selectRaw("
+            branch.BrLoc,
+            tDvChkData.bank,
+            tDvChkData.accountnumber,
+            dv.dvnumber,
+            dv.dvdate,
+            tDvChkData.checknumber,
+            CAST(tDvChkData.checkdate AS date) AS checkdate,
+            CASE
+                WHEN tDvChkData.checkstatus = 0 THEN 'Prepared'
+                WHEN tDvChkData.checkstatus = 1 THEN 'Released'
+                WHEN tDvChkData.checkstatus = 2 THEN 'Cleared'
+                WHEN tDvChkData.checkstatus = 3 THEN 'Bounced'
+                WHEN tDvChkData.checkstatus = 4 THEN 'Cancelled'
+                WHEN tDvChkData.checkstatus = 5 THEN 'Transmitted'
+                ELSE 'Unknown'
+            END AS check_status,
+            dv.particulars,
+            tDvChkData.checkamount
+        ");
+
+                $data = $query
+                    ->orderBy('branch.BrLoc')
+                    ->orderBy('tDvChkData.bank')
+                    ->orderBy('tDvChkData.accountnumber')
+                    ->orderBy('tDvChkData.checkdate')
+                    ->orderBy('tDvChkData.checknumber')
+                    ->get();
+            } else {
+
+                $query->selectRaw("
+            branch.BrLoc,
+            tDvChkData.bank,
+            tDvChkData.accountnumber,
+            SUM(tDvChkData.checkamount) AS checkamount
+        ");
+
+                $data = $query
+                    ->groupBy(
+                        'branch.BrLoc',
+                        'tDvChkData.bank',
+                        'tDvChkData.accountnumber'
+                    )
+                    ->orderBy('branch.BrLoc')
+                    ->orderBy('tDvChkData.bank')
+                    ->orderBy('tDvChkData.accountnumber')
+                    ->get();
+            }
+
+            return response()->json(
+                $data
+            );
+        } catch (QueryException | Exception $e) {
+            report($e);
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function getDVPayees(string $brcode, string $dvnumber)
+    {
+        $dvnum = str_pad((int) $dvnumber, 8, "0", STR_PAD_LEFT);
+        $various = DVChkVarious::selectRaw('payee, payee as label, payee as value')
+            ->where('dvnumber', '=', $dvnum)
+            ->where('brcode', '=', $brcode)
+            ->distinct()
+            ->get();
+
+        return response()->json($various);
     }
 }

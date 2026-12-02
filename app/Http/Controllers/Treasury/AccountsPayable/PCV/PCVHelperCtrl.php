@@ -52,7 +52,7 @@ class PCVHelperCtrl extends Controller
             $new_data = [
                 'prepared' => [
                     'name' => $prepared[0],
-                    'position' => $prepared[1]
+                    'position' => end($prepared)
                 ],
                 'checked' => [
                     'name' => $checked[0],
@@ -69,7 +69,7 @@ class PCVHelperCtrl extends Controller
             }
 
             $signatories['preparedBy']['name'] = $new_data['prepared']['wname'];
-            $signatories['preparedBy']['position'] = isset($prepared[1]) ? $prepared[1] : '';
+            $signatories['preparedBy']['position'] = end($prepared) ?: '';
 
             $signatories['checkedBy']['name'] = $new_data['checked']['wname'];
             $signatories['checkedBy']['position'] = isset($checked[1]) ? $checked[1] : '';
@@ -207,7 +207,7 @@ class PCVHelperCtrl extends Controller
         return $emp_details;
     }
 
-    public function filterTaxPayers($filter, $search)
+    public function filterTaxPayers(string $filter, string $search)
     {
         $atc_codes = [];
         $tax_payers = TaxPayers::select('RegName', 'TIN', 'atc_code');
@@ -356,6 +356,10 @@ class PCVHelperCtrl extends Controller
         } elseif ($company == "KIA") {
             $rfvcode = "100 100-02-02";
             $vpcode = "200 200";
+        } elseif ($company == "CREMATORY") {
+            $vpcode = "200 200";
+        } elseif ($company == "GARDEN PAWS") {
+            $vpcode = "200 200";
         }
     }
 
@@ -371,7 +375,7 @@ class PCVHelperCtrl extends Controller
         return $initial ? $initial . '.' : '';
     }
 
-    public function getAcctcodes($brcode, $tmprrfnumber, $type, $mydb, $company = null)
+    public function getAcctcodes(string $brcode, string $tmprrfnumber, int $type, string $mydb, ?string $company = null)
     {
         $accQuery = PCVHead::select('tpcvbody.acctcode')
             ->leftJoin('tpcvbody', function ($join) {
@@ -383,7 +387,7 @@ class PCVHelperCtrl extends Controller
             ->where('tpcvhead.brcode', $brcode)
             ->where('tpcvhead.rrfnum', $tmprrfnumber);
 
-        if ($type == 1) {
+        if ($type == 1 || $mydb == 'PAWSEG' || $mydb == 'CREMATORY') {
             $accQuery->whereNotIn('tpcvbody.acctcode', function ($query) use ($company) {
                 $query->select('acctcode')
                     ->from('TFINANCE.dbo.lbcashaccts')

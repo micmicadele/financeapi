@@ -96,7 +96,9 @@ class JvDvsharing extends Model
             ->select(
                 DB::raw('RTRIM(source) as source'),
                 DB::raw('RTRIM(acctcode) as acctcode'),
-                DB::raw('ROUND(SUM(COALESCE(debit, 0) - COALESCE(credit, 0)), 2) as amount')
+                DB::raw('ROUND(SUM(COALESCE(debit, 0) - COALESCE(credit, 0)), 2) as amount'),
+                DB::raw('ROUND(SUM(CASE WHEN debit > 0 THEN debit ELSE 0 END + CASE WHEN credit < 0 THEN -credit ELSE 0 END), 2) as debit_amount'),
+                DB::raw('ROUND(SUM(CASE WHEN credit > 0 THEN credit ELSE 0 END + CASE WHEN debit < 0 THEN -debit ELSE 0 END), 2) as credit_amount')
             )
             ->where('source', '<>', $sourceBrcode)
             ->where('jvno', '>=', $periodStart)

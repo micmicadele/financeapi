@@ -6,12 +6,12 @@ use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\Outstan
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\AdvancesToOE\WorkingPaperCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\Printing\SJUnpostCtrl;
 use App\Http\Controllers\Finance\Gardens\AccountsReceivable\SalesJournal\SalesJournalCtrl;
+use App\Http\Controllers\Finance\Gardens\Reports\ExtractionOfAppliedCommCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\AccountDetail\AccountDetailListingCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVConsolidationCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVController;
+use App\Http\Controllers\Treasury\AccountsPayable\DV\DVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\DV\DVUtilities;
-use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVController;
-use App\Http\Controllers\Treasury\AccountsPayable\PCV\PCVHelperCtrl;
 use App\Http\Controllers\Treasury\AccountsPayable\SIDRMonitoring\SIDRMonitoringController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\ORController;
 use App\Http\Controllers\Treasury\AccountsReceivable\OfficialReceipt\OREditingCtrl;
@@ -23,52 +23,33 @@ use Illuminate\Support\Facades\Route;
 Route::group(
     ['prefix' => '/accounts-payable'],
     function () {
-        //pcv
+
+        //aoe
         Route::group(
-            ['prefix' => '/petty-cash-voucher'],
+            ['prefix' => '/advances-to-oe'],
             function () {
-                Route::get('/', [PCVController::class, 'index']);
-                Route::post('/filter-dashboard', [PCVController::class, 'filterDashboard']);
+                Route::get('/advances-ledger-names', [ForwardedBalanceCtrl::class, 'getAdvancesLedgerNameList']);
+                Route::post('/add-transactions', [ForwardedBalanceCtrl::class, 'addAdvances']);
+                Route::post('/add-ledger-names', [ForwardedBalanceCtrl::class, 'addNameToList']);
+                Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'getOutstandingBalance']);
+                Route::patch('/post-balance/{uid}', [ForwardedBalanceCtrl::class, 'postBalance']);
+                Route::patch('/delete-balance/{uid}', [ForwardedBalanceCtrl::class, 'deleteBalance']);
+                Route::patch('/update-advances-details/{uid}', [ForwardedBalanceCtrl::class, 'updateAdvances']);
+                Route::delete('/delete-transaction/{uid}', [ForwardedBalanceCtrl::class, 'deleteTransaction']);
 
-                // utilities
+                //printing for AOE
                 Route::group(
-                    ['prefix' => '/utilities'],
+                    ['prefix' => '/printing-forms'],
                     function () {
-                        Route::get('/employees', [PCVHelperCtrl::class, 'getEmployees']);
-                        Route::get('/cash-accounts', [PCVHelperCtrl::class, 'getCashAccounts']);
-                        Route::get('/coa/company-{company}', [PCVHelperCtrl::class, 'getCOAList']);
-                        Route::get('/ho-coa', [PCVHelperCtrl::class, 'getHOCOA']);
-                        Route::get('/other-coa/brcode-{BrCode}', [PCVHelperCtrl::class, 'getOtherDBCOA']);
-                        Route::get('/branches/empid-{empid}', [PCVHelperCtrl::class, 'getIAPSBranches']);
-                        Route::get('/previous-signatory/brcode-{BrCode}', [PCVHelperCtrl::class, 'getPreviousSignatory']);
-                        Route::get('/rrf-signatory/brcode-{brcode}/emp-{empid}', [PCVHelperCtrl::class, 'getRrfSignatory']);
-                        Route::get('/tax-payers/filter-by-{type}/search-{search}', [PCVHelperCtrl::class, 'filterTaxPayers']);
-                        Route::get('/atc/tin-{tin}', [PCVHelperCtrl::class, 'getATC']);
-                        Route::get('/rate/taxcode-{type}/tin-{search}', [PCVHelperCtrl::class, 'getRate']);
-                    }
-                );
-
-                // transactions
-                Route::group(
-                    ['prefix' => '/transactions'],
-                    function () {
-                        Route::patch('/update/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'update']);
-                        Route::get('/edit/brcode-{brcode}/pcvnum-{pcvnum}', [PCVController::class, 'edit']);
-                        Route::get('/pcv-number/brcode-{BrCode}', [PCVController::class, 'create']);
-                        Route::post('/pre-print1', [PCVController::class, 'prePrint1']);
-                        Route::post('/print-pcv', [PCVController::class, 'printPCV']);
-                        Route::post('/pre-post1', [PCVController::class, 'prePost1']);
-                        Route::post('/print-ho', [PCVController::class, 'printHeadOffice']);
-                        Route::post('/print-2', [PCVController::class, 'print2']);
-                        Route::post('/print-3', [PCVController::class, 'print3']);
-                        Route::post('/post-ho', [PCVController::class, 'postHeadOffice']);
-                        Route::post('/post-2', [PCVController::class, 'post2']);
-                        Route::post('/cancel', [PCVController::class, 'cancelPCV']);
-                        Route::post('/save', [PCVController::class, 'savePCV']);
+                        Route::post('/working-paper', [WorkingPaperCtrl::class, 'printWorkingPaper']);
+                        Route::post('/outstanding-balance', [OutstandingBalanceCtrl::class, 'printOutstandingBalance']);
+                        Route::post('/outstanding-balance-detailed', [OutstandingBalanceCtrl::class, 'printOutstandingDetailed']);
+                        Route::post('/forwarded-balance-per-employee', [ForwardedBalanceCtrl::class, 'printPerEmployeeForwarded']);
                     }
                 );
             }
         );
+
 
         // dv
         Route::group(
@@ -99,7 +80,9 @@ Route::group(
                         // util
                         Route::post('/fetch-consolidation-details', [DVConsolidationCtrl::class, 'fetchConsolidation']);
                         Route::post('/fetch-complete-dv-details', [DVController::class, 'fetchDetailsFromExistingDV']);
+                        Route::post('/save-attached-documents', [DVHelperCtrl::class, 'uploadDocument']);
                         Route::post('/fetch-reference-details', [DVUtilities::class, 'extractDocumentDetails']);
+                        Route::post('/fetch-checking-accounts', [DVHelperCtrl::class, 'extractCheckingAccounts']);
                         Route::post('/fetch-util-suppliers', [DVUtilities::class, 'getSuppliers']);
                         Route::post('fetch-reference', [DVUtilities::class, 'fetchDetails']);
                         Route::post('/fetch-var', [DVUtilities::class, 'getVar']);
@@ -167,32 +150,6 @@ Route::group(
 Route::group(
     ['prefix' => '/accounts-receivable'],
     function () {
-
-        //aoe
-        Route::group(
-            ['prefix' => '/advances-to-oe'],
-            function () {
-                Route::get('/advances-ledger-names', [ForwardedBalanceCtrl::class, 'getAdvancesLedgerNameList']);
-                Route::post('/add-transactions', [ForwardedBalanceCtrl::class, 'addAdvances']);
-                Route::post('/add-ledger-names', [ForwardedBalanceCtrl::class, 'addNameToList']);
-                Route::post('/outstanding-advances', [OutstandingBalanceCtrl::class, 'getOutstandingBalance']);
-                Route::patch('/post-balance/{uid}', [ForwardedBalanceCtrl::class, 'postBalance']);
-                Route::patch('/delete-balance/{uid}', [ForwardedBalanceCtrl::class, 'deleteBalance']);
-                Route::patch('/update-advances-details/{uid}', [ForwardedBalanceCtrl::class, 'updateAdvances']);
-                Route::delete('/delete-transaction/{uid}', [ForwardedBalanceCtrl::class, 'deleteTransaction']);
-
-                //printing for AOE
-                Route::group(
-                    ['prefix' => 'printing-forms'],
-                    function () {
-                        Route::get('/working-paper/{brcode}/{acctcode}/{year}/{month}', [WorkingPaperCtrl::class, 'printWorkingPaper']);
-                        Route::get('/outstanding-balance/{brcode}/{acctcode}/{year}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingBalance']);
-                        Route::get('/outstanding-balance-detailed/{empid}/{tin}/{brcode}/{acctcode}/{month}', [OutstandingBalanceCtrl::class, 'printOutstandingDetailed']);
-                        Route::post('/forwarded-balance-per-employee', [ForwardedBalanceCtrl::class, 'printPerEmployeeForwarded']);
-                    }
-                );
-            }
-        );
 
         //sales journal
         Route::group(
@@ -297,6 +254,15 @@ Route::group(
             ['prefix' => '/find-payee'],
             function () {
                 Route::post('/extract-data', [FindPayeeCtrl::class, 'extractData']);
+            }
+        );
+
+        //applied comm
+        Route::group(
+            ['prefix' => '/applied-commission'],
+            function () {
+                Route::post('/extract', [ExtractionOfAppliedCommCtrl::class, 'extractAppliedComm']);
+                Route::post('/save', [ExtractionOfAppliedCommCtrl::class, 'saveAppliedCommission']);
             }
         );
     }

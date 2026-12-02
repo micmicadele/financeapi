@@ -16,6 +16,7 @@ use App\Models\Finance\tJvDvBody;
 use App\Models\Finance\tJvDvBodyDetail;
 use App\Models\Finance\tJvDvHead;
 use App\Models\Finance\tSjHead;
+use App\Models\Libraries\Finance\CentralCOA;
 use App\Models\Libraries\Finance\LBCoa;
 use App\Models\Libraries\Finance\TFINBudget;
 use App\Models\Libraries\Finance\TFINGeneralLedger;
@@ -34,15 +35,15 @@ class GeneralLedger extends Controller
 {
     public function getChart(Request $request)
     {
+        $request->validate([
+            "brcode" => "required",
+            "cutoffdate" => "required",
+        ]);
+
         try {
             $today = Carbon::today()->format("m/d/Y");
             $rem = $request->userId . ' | ' . $today;
             $cutoffdate = Carbon::parse($request->cutoffdate)->startOfMonth()->toDateString();
-
-            $request->validate([
-                "brcode" => "required",
-                "cutoffdate" => "required",
-            ]);
 
             $postedRecord = TFINGLTrans::where('brcode', $request->brcode)
                 ->whereDate('cutoffdate', '=', $cutoffdate)
@@ -117,6 +118,12 @@ class GeneralLedger extends Controller
 
     public function updateChart(Request $request)
     {
+        $request->validate([
+            'brcode'    => 'required',
+            'type'      => 'required',
+            'row'       => 'required'
+        ]);
+
         $brcode = $request->brcode;
         $type = $request->type;
         $rowDetails = $request->row;
