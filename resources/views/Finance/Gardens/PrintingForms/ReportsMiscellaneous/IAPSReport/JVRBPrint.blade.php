@@ -1,280 +1,132 @@
 <!doctype html>
-
 <html lang="en">
-<meta charset="UTF-8">
-<title>VRB</title>
-
 <head>
-    <!-- <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"> -->
-
+    <meta charset="UTF-8">
+    <title>Journal Voucher Summary</title>
     <style>
-    /** Define the margins of your page **/
-    @page {
-        margin: 70px 25px;
-    }
-
-    body {
-        font-family: 'Poppins', sans-serif;
-    }
-
-    header {
-        position: fixed;
-        top: -60px;
-        left: 0px;
-        right: 0px;
-        height: 50px;
-    }
-
-    footer {
-        position: fixed;
-        bottom: -60px;
-        left: 0px;
-        right: 0px;
-        height: 20px;
-    }
-
-    .page-number:before {
-        content: "Page: "counter(page);
-    }
+        @page { margin: 100px 24px 55px; }
+        body { margin: 0; font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #222; }
+        header { position: fixed; top: -78px; left: 0; right: 0; }
+        footer { position: fixed; bottom: -40px; left: 0; right: 0; height: 20px; }
+        .page-number:before { content: "Page: " counter(page); }
+        .report-title { margin: 0 0 5px; font-family: Arial, sans-serif; font-size: 18px; font-weight: bold; }
+        .report-branch { margin-bottom: 5px; font-family: Arial, sans-serif; font-size: 12px; text-transform: uppercase; }
+        .report-period { font-family: Arial, sans-serif; font-size: 10px; }
+        .report-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .report-table thead { display: table-header-group; }
+        .report-table tr { page-break-inside: avoid; }
+        .report-table th { padding: 7px 3px; background: #e9edf0; border: 1px solid #c7cdd2; font-size: 9px; }
+        .report-table td { padding: 6px 3px; border: 1px solid #dce0e3; vertical-align: top; line-height: 1.5; overflow-wrap: break-word; }
+        .alternate { background: #f7f8f9; }
+        .report-table .group-start td { border-top: 2px solid #aeb7bf; }
+        .center { text-align: center; }
+        .amount { text-align: right; white-space: nowrap; }
+        .empty { text-align: center; color: #666; }
+        .section { page-break-before: always; }
+        .section-title { background: #f0f2f4; font-weight: bold; text-align: center; }
     </style>
 </head>
-
 <body>
-    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
-    => $footer])
-    @php
-    // initialize
-
-    $rowcounter = 0;
-    $titlecounter = 1;
-    $subrowcounter = 0;
-    $subtitlecounter = 1;
-    $totalSumCredit = 0;
-    $totalSumDebit = 0;
-    use Carbon\Carbon;
-    @endphp
-    <page backtop="35mm" backbottom="5mm" backleft="1mm" backright="1mm">
-        @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.jvrb-header-main')
-        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:9mm;">
-            @foreach ($body as $title => $data)
-            @php
-            $totalDebit =0;
-            $totalCredit =0;
-            @endphp
-            @if($title !='First' && $title !='DIRECT COST')
-            <tr>
-                <td colspan="4" style="text-align: center;"><b>{{$title}}</b></td>
-            </tr>
-            @endif
-            @if($title == 'DIRECT COST')
-            @foreach($data as $title2 => $drCost)
-            @php
-            $totalSubCredit = 0;
-            $totalSubDebit = 0;
-            @endphp
-            <tr>
-                <td colspan="4" style="text-align: center;"><b>{{$title2}}</b></td>
-            </tr>
-
-            @foreach($drCost as $acct)
-            @php
-            $totalSubCredit += $acct['Credit'];
-            $totalSubDebit += $acct['Debit'];
-            $subrowcounter++
-            @endphp
-            <tr>
-                <td width='20mm'>{{$acct['AcctCode']}}</td>
-                <td width='121.5mm'>{{$acct['AcctName']}}</td>
-                <td style="text-align: right;" width='29mm'>{{number_format($acct['Debit'], 2)}}</td>
-                <td style="text-align: right;" width='29mm'>{{number_format($acct['Credit'], 2)}}</td>
-            </tr>
-            @if($subrowcounter == count($drCost))
-            @php
-            $subrowcounter = 0;
-            $totalDebit += $totalSubDebit;
-            $totalCredit +=$totalSubCredit;
-            @endphp
-            <tr>
-                <td colspan="2" style="text-align: right;"><b>SUB-TOTAL:</b></td>
-                <td style="text-align: right;"><b>{{number_format($totalSubDebit, 2)}}</b></td>
-                <td style="text-align: right;"><b>{{number_format($totalSubCredit, 2)}}</b></td>
-            </tr>
-            @endif
-            @endforeach
-            @if($subtitlecounter == count($data))
-            <tr>
-                <td colspan="2" style="text-align: right;"><b>TOTAL:</b></td>
-                <td style="text-align: right;"><b>{{number_format($totalDebit, 2)}}</b></td>
-                <td style="text-align: right;"><b>{{number_format($totalCredit, 2)}}</b></td>
-            </tr>
-        </table>
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details' => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.jvrb-header-main')
+    @forelse ($body as $title => $data)
         @php
-        $titlecounter++;
+            $totalDebit = 0;
+            $totalCredit = 0;
+            $groups = $title == 'DIRECT COST' ? $data : ['' => $data];
         @endphp
-        <div style="page-break-after: always;"></div>
-        @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.jvrb-header-main')
-        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:9mm;">
-            @endif
-            @php
-            $subtitlecounter++;
-
-            @endphp
-            @endforeach
-
-
-
-            @else
-            @foreach($data as $acct)
-            @php
-            $totalCredit += $acct['Credit'];
-            $totalDebit += $acct['Debit'];
-            $rowcounter++
-            @endphp
-            <tr>
-                <td width='20mm'>{{$acct['AcctCode']}}</td>
-                <td width='121.5mm'>{{$acct['AcctName']}}</td>
-                <td style="text-align: right;" width='29mm'>{{number_format($acct['Debit'], 2)}}</td>
-                <td style="text-align: right;" width='29mm'>{{number_format($acct['Credit'], 2)}}</td>
-            </tr>
-
-            @if($rowcounter == 46)
+        <table class="report-table {{ $loop->first ? '' : 'section' }}">
+            <thead>
+                @if ($title != 'First')
+                    <tr><th colspan="4" class="section-title">{{ $title }}</th></tr>
+                @endif
+                <tr>
+                    <th style="width: 18%;">ACCOUNT CODE</th>
+                    <th style="width: 46%;">ACCOUNT NAME</th>
+                    <th style="width: 18%;">DEBIT</th>
+                    <th style="width: 18%;">CREDIT</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($groups as $group => $items)
+                    @php
+                        $subTotalDebit = 0;
+                        $subTotalCredit = 0;
+                    @endphp
+                    @if ($group !== '')
+                        <tr class="section-title"><td colspan="4">{{ $group }}</td></tr>
+                    @endif
+                    @forelse ($items as $item)
+                        <tr class="{{ $loop->even ? 'alternate' : '' }}">
+                            <td>{{ $item['AcctCode'] }}</td>
+                            <td>{{ $item['AcctName'] }}</td>
+                            <td class="amount">{{ $item['Debit'] == 0 ? '-' : number_format($item['Debit'], 2) }}</td>
+                            <td class="amount">{{ $item['Credit'] == 0 ? '-' : number_format($item['Credit'], 2) }}</td>
+                        </tr>
+                        @php
+                            $subTotalDebit += $item['Debit'];
+                            $subTotalCredit += $item['Credit'];
+                        @endphp
+                    @empty
+                        <tr><td colspan="4" class="empty">No entries in this section.</td></tr>
+                    @endforelse
+                    @if ($title == 'DIRECT COST')
+                        <tr class="group-start">
+                            <td colspan="2" class="amount"><strong>SUBTOTAL</strong></td>
+                            <td class="amount">{{ $subTotalDebit == 0 ? '-' : number_format($subTotalDebit, 2) }}</td>
+                            <td class="amount">{{ $subTotalCredit == 0 ? '-' : number_format($subTotalCredit, 2) }}</td>
+                        </tr>
+                    @endif
+                    @php
+                        $totalDebit += $subTotalDebit;
+                        $totalCredit += $subTotalCredit;
+                    @endphp
+                @endforeach
+                <tr class="group-start">
+                    <td colspan="2" class="amount"><strong>TOTAL</strong></td>
+                    <td class="amount"><strong>{{ $totalDebit == 0 ? '-' : number_format($totalDebit, 2) }}</strong></td>
+                    <td class="amount"><strong>{{ $totalCredit == 0 ? '-' : number_format($totalCredit, 2) }}</strong></td>
+                </tr>
+            </tbody>
         </table>
-        <div style="page-break-after: always;"></div>
-        @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.jvrb-header-main')
-        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:9mm;">
-            @endif
+    @empty
+        <p class="empty">No records found for this period.</p>
+    @endforelse
 
-            @if($rowcounter == count($data))
-            <tr>
-                <td colspan="2" style="text-align: right;"><b>TOTAL:</b></td>
-                <td style="text-align: right;"><b>{{number_format($totalDebit, 2)}}</b></td>
-                <td style="text-align: right;"><b>{{number_format($totalCredit, 2)}}</b></td>
-            </tr>
+    @foreach (['CONTRACT RECEIVABLES' => $data2, 'UNREALIZED GROSS PROFIT' => $data3] as $section => $summaries)
+        <table class="report-table section">
+            <thead>
+                <tr><th colspan="3">{{ $section }}</th></tr>
+                <tr><th style="width: 40%;">YEAR</th><th style="width: 30%;">DEBIT</th><th style="width: 30%;">CREDIT</th></tr>
+            </thead>
+            <tbody>
+                @forelse ($summaries as $title => $years)
+                    @php
+                        $totalDebit = 0;
+                        $totalCredit = 0;
+                    @endphp
+                    <tr class="section-title"><td colspan="3">{{ $title }}</td></tr>
+                    @foreach ($years as $year)
+                        <tr>
+                            <td class="center">{{ $year['Year'] }}</td>
+                            <td class="amount">{{ $year['Debit'] == 0 ? '-' : number_format($year['Debit'], 2) }}</td>
+                            <td class="amount">{{ $year['Credit'] == 0 ? '-' : number_format($year['Credit'], 2) }}</td>
+                        </tr>
+                        @php
+                            $totalDebit += $year['Debit'];
+                            $totalCredit += $year['Credit'];
+                        @endphp
+                    @endforeach
+                    <tr class="group-start">
+                        <td class="amount"><strong>TOTAL</strong></td>
+                        <td class="amount"><strong>{{ $totalDebit == 0 ? '-' : number_format($totalDebit, 2) }}</strong></td>
+                        <td class="amount"><strong>{{ $totalCredit == 0 ? '-' : number_format($totalCredit, 2) }}</strong></td>
+                    </tr>
+                @empty
+                    <tr><td colspan="3" class="empty">No records found for this period.</td></tr>
+                @endforelse
+            </tbody>
         </table>
-        @php
-        $rowcounter =0;
-        $titlecounter++;
-        @endphp
-
-        @if($titlecounter <= count($body)) <div style="page-break-after: always;">
-            </div>
-            @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.jvrb-header-main')
-            <table style="font-size:11px; position:relative; width:100%; height:7mm; left:0mm; top:9mm;">
-                @endif
-                @endif
-                @endforeach
-                <!-- 2nd foreach -->
-                @endif
-                <!-- end if of DIRECT COST -->
-
-
-                @endforeach
-                <!-- end of 1st foreach -->
-            </table>
-
-
-            <div style="page-break-after: always;"></div>
-            <header>
-                <div style='position:absolute; width:100%; height:5mm; left:0mm; top:0mm; font-size:12px;'><b>JOURNAL
-                        VOUCHER [CONTRACT RECEIVABLES] - {{ $header['branch_name'] }}</b></div>
-                <div style='position:absolute; width:100%; height:5mm; left:0mm; top:3mm; font-size:12px;'><b>FOR THE
-                        MONTH OF {{$header['month']}} </b></div>
-                <div style='position:absolute; width:100%; height:5mm; left:0mm; top:7mm; font-size:12px;'><b>PERIOD
-                        COVERAGE: </b>{{ $header['period'] }}</div>
-                <div style="position:absolute; width:100%; height:7mm; left:0mm; top:11mm;"></div>
-            </header>
-            <table style='font-size:11px; width:50%;' border="1" cellpadding="0" cellspacing="0">
-                @foreach($data2 as $title => $summary)
-                @php
-                $totalSumCredit = 0;
-                $totalSumDebit = 0;
-                @endphp
-                <tr>
-                    <td colspan="3">{{$title}}</td>
-                </tr>
-                <tr>
-                    <td style="text-align: center;">YEAR</td>
-                    <td style="text-align: center;">DEBIT</td>
-                    <td style="text-align: center;">CREDIT</td>
-                </tr>
-                @foreach($summary as $year)
-                <tr>
-                    <td style="text-align: center;">{{$year['Year']}}</td>
-                    <td style="text-align: right;">{{number_format($year['Debit'],2)}}</td>
-                    <td style="text-align: right;">{{number_format($year['Credit'],2)}}</td>
-                </tr>
-                @php
-                $totalSumCredit += $year['Credit'];
-                $totalSumDebit += $year['Debit'];
-                @endphp
-                @endforeach
-
-                @endforeach
-                <tr>
-                    <td style="text-align: center;"><b>TOTAL :</b></td>
-                    <td style="text-align: right;">{{number_format($totalSumDebit,2)}}</td>
-                    <td style="text-align: right;">{{number_format($totalSumCredit,2)}}</td>
-                </tr>
-            </table>
-            <div style="page-break-after: always;"></div>
-            <header>
-                <div style='position:absolute; width:100%; height:5mm; left:0mm; top:0mm; font-size:12px;'><b>JOURNAL
-                        VOUCHER [UNREALIZED GROSS PROFIT] - {{ $header['branch_name'] }}</b></div>
-                <div style='position:absolute; width:100%; height:5mm; left:0mm; top:3mm; font-size:12px;'><b>FOR THE
-                        MONTH OF {{$header['month']}} </b></div>
-                <div style='position:absolute; width:100%; height:5mm; left:0mm; top:7mm; font-size:12px;'><b>PERIOD
-                        COVERAGE: </b>{{ $header['period'] }}</div>
-                <div style="position:absolute; width:100%; height:7mm; left:0mm; top:11mm;"></div>
-            </header>
-            <table style='font-size:11px; width:50%;' border="1" cellpadding="0" cellspacing="0">
-                @php
-                $totalSumCredit = 0;
-                $totalSumDebit = 0;
-                $yearRowCounter = 0;
-                @endphp
-                @foreach($data3 as $title => $summary)
-
-                <tr>
-                    <td colspan="3">{{$title}}</td>
-                </tr>
-                <tr>
-                    <td style="text-align: center;">YEAR</td>
-                    <td style="text-align: center;">DEBIT</td>
-                    <td style="text-align: center;">CREDIT</td>
-                </tr>
-                @foreach($summary as $year)
-                @php
-                $yearRowCounter++;
-                @endphp
-                <tr>
-                    <td style="text-align: center;">{{$year['Year']}}</td>
-                    <td style="text-align: right;"><b>{{number_format($year['Debit'],2)}}</b></td>
-                    <td style="text-align: right;"><b>{{number_format($year['Credit'],2)}}</b></td>
-                </tr>
-                @php
-                $totalSumCredit += $year['Credit'];
-                $totalSumDebit += $year['Debit'];
-                @endphp
-                @endforeach
-                <tr>
-                    <td style="text-align: center;"><b>TOTAL :</b></td>
-                    <td style="text-align: right;"><b>{{number_format($totalSumDebit,2)}}</b></td>
-                    <td style="text-align: right;"><b>{{number_format($totalSumCredit,2)}}</b></td>
-                </tr>
-                @endforeach
-                <!-- <tr>
-                    <td style="text-align: center;"><b>TOTAL :</b></td>
-                    <td style="text-align: right;">{{number_format($totalSumDebit,2)}}</td>
-                    <td style="text-align: right;">{{number_format($totalSumCredit,2)}}</td>
-                </tr> -->
-            </table>
-    </page>
-
-
-    <!-- Other Page -->
-
-
-
+    @endforeach
 </body>
-
 </html>

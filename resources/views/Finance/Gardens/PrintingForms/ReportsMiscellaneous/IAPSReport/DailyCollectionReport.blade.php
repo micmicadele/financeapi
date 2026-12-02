@@ -1,219 +1,126 @@
 <!doctype html>
-
 <html lang="en">
-<meta charset="UTF-8">
-<title>Daily Collection Report</title>
-
 <head>
-    <!-- <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"> -->
-
+    <meta charset="UTF-8">
+    <title>{{ $header['title'] }}</title>
     <style>
-    /** Define the margins of your page **/
-    @page {
-        margin: 70px 25px;
-    }
-
-    body {
-        font-family: 'Poppins', sans-serif;
-    }
-
-    header {
-        position: fixed;
-        top: -60px;
-        left: 0px;
-        right: 0px;
-        height: 50px;
-    }
-
-    footer {
-        position: fixed;
-        bottom: -60px;
-        left: 0px;
-        right: 0px;
-        height: 20px;
-    }
-
-    .page-number:before {
-        content: "Page: "counter(page);
-    }
+        @page { margin: 110px 24px 55px; }
+        body { margin: 0; font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #222; }
+        header { position: fixed; top: -88px; left: 0; right: 0; }
+        footer { position: fixed; bottom: -40px; left: 0; right: 0; height: 20px; }
+        .page-number:before { content: "Page: " counter(page); }
+        .report-title { margin: 0 0 5px; font-family: Arial, sans-serif; font-size: 20px; font-weight: bold; }
+        .report-branch { margin-bottom: 5px; font-family: Arial, sans-serif; font-size: 14px; text-transform: uppercase; }
+        .report-period { font-family: Arial, sans-serif; font-size: 11px; }
+        .report-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .report-table thead { display: table-header-group; }
+        .report-table tr { page-break-inside: avoid; }
+        .report-table th { padding: 7px 3px; background: #e9edf0; border: 1px solid #c7cdd2; font-size: 9px; }
+        .report-table td { padding: 6px 3px; border: 1px solid #dce0e3; vertical-align: top; line-height: 1.4; overflow-wrap: break-word; }
+        .alternate { background: #f7f8f9; }
+        .report-table .receipt-start td { border-top: 2px solid #bac3ca; }
+        .report-table .total td { font-weight: bold; background: #e9edf0; border-top: 2px solid #aeb7bf; }
+        .center { text-align: center; }
+        .amount { text-align: right; white-space: nowrap; }
+        .empty { text-align: center; color: #666; }
+        .summary { page-break-before: always; }
+        .summary .report-table { font-size: 12px; }
+        .summary .report-table th { font-size: 10px; }
+        h2 { font-size: 15px; margin: 0 0 12px; }
+        .collection-totals { width: 40%; margin-top: 18px; margin-left: auto; }
     </style>
 </head>
-
 <body>
-    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
-    => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details' => $footer])
     @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.dcr-header-main')
     @php
-    // initialize
-
-    $rowcounter = 0;
-    $totalCash = 0;
-    $totalFull=0;
-    $totalInstall=0;
-    $totalDownP=0;
-    $totalEvat=0;
-    $totalCr=0;
-    $totalDr=0;
-    $sumDr=0;
-    $sumCr=0;
-    use Carbon\Carbon;
+        $amountText = static fn ($value) => round((float) $value, 2) == 0 ? '-' : number_format((float) $value, 2);
+        $totals = array_fill_keys(['Cash', 'Full', 'Install', 'Downp', 'Evat', 'nDebit', 'nCredit'], 0);
     @endphp
-    <page>
-        <!-- Define header and footer blocks before your content -->
-        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:-1mm; top:15mm; color:#222;">
-            @foreach ($body as $data)
-            @php
-
-            $totalCash+= $data['Cash'];
-            $totalFull += $data['Full'];
-            $totalInstall += $data['Install'];
-            $totalDownP+= $data['Downp'];
-            $totalEvat += $data['Evat'];
-            $totalCr+=$data['nCredit'];
-            $totalDr+=$data['nDebit'];
-
-            @endphp
-            @if($rowcounter >= 26)
+    <table class="report-table">
+        <thead>
             <tr>
-                <td colspan="20">
-                    <div style="page-break-after: always;"></div>
-                </td>
+                <th style="width: 6%;" rowspan="2">DATE</th>
+                <th style="width: 7%;" rowspan="2">CONTRACT NUMBER</th>
+                <th style="width: 16%;" rowspan="2">BUYER / CUSTOMER</th>
+                <th style="width: 6%;" rowspan="2">OR NUMBER</th>
+                <th style="width: 6%;" rowspan="2">CHECK NUMBER</th>
+                <th style="width: 8%;" rowspan="2">CASH IN BANK</th>
+                <th style="width: 7%;" rowspan="2">FULL PAYMENT</th>
+                <th style="width: 7%;" rowspan="2">INSTALLMENT</th>
+                <th style="width: 7%;" rowspan="2">DOWNPAYMENT</th>
+                <th style="width: 6%;" rowspan="2">EVAT</th>
+                <th style="width: 24%;" colspan="3">SUNDRIES</th>
             </tr>
-            @php
-            $rowcounter = 1;
-            @endphp
-            @endif
-            <tr>
-                <td width='20mm' style='text-align: center;'>
-                    {{ Carbon::parse($data['Date'])->format('M-d-y') }}
-                </td>
-                <td width='13mm' style='text-align: center;'>
-                    {{ $data['ContractNumber'] }}
-                </td>
-                <td width='90mm' style='text-align: left;'>
-                    {{ ($data['Buyer']) }}
-                </td>
-                <td width='13mm' style='text-align: left;'>
-                    {{ $data['ORNum'] }}
-                </td>
-                <td width='13mm' style='text-align: left;'>
-                    {{ $data['CheckNum'] }}
-                </td>
-                <td width='21mm' style='text-align: right;'>
-                    {{ $data['Cash'] == 0 ? '--' : number_format($data['Cash'],2) }}
-                </td>
-
-                <td width='21mm' style='text-align: right;'>
-                    {{ $data['Full']  == 0 ? '--' : number_format($data['Full'],2)}}
-                </td>
-
-                <td width='21mm' style='text-align: right;'>
-                    {{ ($data['Install']) == 0 ? '--' :number_format( $data['Install'],2) }}
-                </td>
-
-                <td width='21mm' style='text-align: right;'>
-                    {{ ($data['Downp']) ==0 ? '--' :number_format($data['Downp'],2) }}
-                </td>
-
-                <td width='15mm' style='text-align: right;'>
-                    {{ ($data['Evat']) == 0? '--' :number_format($data['Evat'],2)}}
-                </td>
-                <td width='20mm' style='text-align: left;'>
-                    @if(!empty($data['AcctCode']) && count($data['AcctCode']) > 0)
-                    @foreach ($data['AcctCode'] as $acc)
-                    {{$acc}} <br />
-
-                    @php
-                    $rowcounter++;
-                    @endphp
-
+            <tr><th>ACCT. CODE</th><th>DEBIT</th><th>CREDIT</th></tr>
+        </thead>
+        <tbody>
+            @forelse ($body as $receipt)
+                @php
+                    foreach ($totals as $key => $value) { $totals[$key] += $receipt[$key]; }
+                    $lineCount = max(1, count($receipt['AcctCode']), count($receipt['cDebit']), count($receipt['cCredit']));
+                    $shade = $loop->even ? 'alternate' : '';
+                @endphp
+                @for ($line = 0; $line < $lineCount; $line++)
+                    <tr class="{{ $shade }} {{ $line === 0 ? 'receipt-start' : '' }}">
+                        <td class="center">{{ $line === 0 && !empty($receipt['Date']) ? \Carbon\Carbon::parse($receipt['Date'])->format('m/d/Y') : '' }}</td>
+                        <td>{{ $line === 0 ? $receipt['ContractNumber'] : '' }}</td>
+                        <td>{{ $line === 0 ? $receipt['Buyer'] : '' }}</td>
+                        <td class="center">{{ $receipt['ORNum'] }}</td>
+                        <td>{{ $line === 0 ? $receipt['CheckNum'] : '' }}</td>
+                        @foreach (['Cash', 'Full', 'Install', 'Downp', 'Evat'] as $key)
+                            <td class="amount">{{ $line === 0 ? $amountText($receipt[$key]) : '' }}</td>
+                        @endforeach
+                        <td>{{ $receipt['AcctCode'][$line] ?? '' }}</td>
+                        <td class="amount">{{ $amountText($receipt['cDebit'][$line] ?? 0) }}</td>
+                        <td class="amount">{{ $amountText($receipt['cCredit'][$line] ?? 0) }}</td>
+                    </tr>
+                @endfor
+            @empty
+                <tr><td colspan="13" class="empty">No collections found for this period.</td></tr>
+            @endforelse
+            <tr class="total">
+                <td colspan="5" class="amount">GRAND TOTAL</td>
+                @foreach (['Cash', 'Full', 'Install', 'Downp', 'Evat'] as $key)
+                    <td class="amount">{{ $amountText($totals[$key]) }}</td>
+                @endforeach
+                <td></td>
+                <td class="amount">{{ $amountText($totals['nDebit']) }}</td>
+                <td class="amount">{{ $amountText($totals['nCredit']) }}</td>
+            </tr>
+        </tbody>
+    </table>
+    @if (count($body))
+        <div class="summary">
+            <h2>SUMMARY OF DEPOSITORY</h2>
+            <table class="report-table">
+                <thead><tr>
+                    <th style="width: 18%;">GL CODE</th><th style="width: 50%;">DESCRIPTION</th>
+                    <th style="width: 16%;">DEBIT</th><th style="width: 16%;">CREDIT</th>
+                </tr></thead>
+                <tbody>
+                    @php $sumDr = 0; $sumCr = 0; @endphp
+                    @foreach ($summary as $account)
+                        @php $sumDr += $account['Debit']; $sumCr += $account['Credit']; @endphp
+                        <tr class="{{ $loop->even ? 'alternate' : '' }}">
+                            <td>{{ $account['GLCode'] }}</td><td>{{ $account['GLName'] }}</td>
+                            <td class="amount">{{ $amountText($account['Debit']) }}</td>
+                            <td class="amount">{{ $amountText($account['Credit']) }}</td>
+                        </tr>
                     @endforeach
-                    @else
-                    @php
-                    $rowcounter++;
-                    @endphp
-                    @endif
-                </td>
-                <td width='20mm' style='text-align: right;'>
-                    @foreach ($data['cDebit'] as $debit)
-                    {{$debit != '' ? number_format($debit,2) : '-'}} <br />
-                    @endforeach
-                </td>
-
-                <td width='20mm' style='text-align: right;'>
-                    @foreach ($data['cCredit'] as $credit)
-                    {{$credit != '' ? number_format($credit,2) : '-'}} <br />
-                    @endforeach
-                </td>
-            </tr>
-            @endforeach
-            <tr>
-                <td colspan="13">
-                    <hr />
-                </td>
-            </tr>
-            <tr>
-                <td colspan="5" align='right'><b>GRAND TOTAL : </b></td>
-                <td width="23mm" align='right'>{{number_format($totalCash,2)}}</td>
-                <td width="23mm" align='right'>{{number_format($totalFull,2)}}</td>
-                <td width="22mm" align='right'>{{number_format($totalInstall,2)}}</td>
-                <td width="22mm" align='right'>{{number_format($totalDownP,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalEvat,2)}}</td>
-                <td width="20mm" align='right'>&nbsp;</td>
-                <td width="20mm" align='right'>{{number_format($totalDr,2)}}</td>
-                <td width="20mm" align='right'>{{number_format($totalCr,2)}}</td>
-            </tr>
-        </table>
+                    <tr class="total"><td colspan="2" class="amount">TOTAL</td>
+                        <td class="amount">{{ $amountText($sumDr) }}</td><td class="amount">{{ $amountText($sumCr) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <table class="report-table collection-totals">
+                <tbody>
+                    <tr><td>CASH</td><td class="amount">{{ $amountText($Amount->Amount ?? 0) }}</td></tr>
+                    <tr><td>CHECK</td><td class="amount">{{ $amountText($Amount->ChkAmount ?? 0) }}</td></tr>
+                    <tr class="total"><td>TOTAL COLLECTIONS</td><td class="amount">{{ $amountText(($Amount->Amount ?? 0) + ($Amount->ChkAmount ?? 0)) }}</td></tr>
+                </tbody>
+            </table>
         </div>
-
-        <table style="font-size:11px; position:relative;  height:7mm;top:15mm; color:#222;" width=50%>
-            <tr>
-                <th colspan="4" style="text-align: center;background-color: #E3E3E3;">SUMMARY OF DEPOSITORY</th>
-            </tr>
-            <tr>
-                <th width='20mm' style="background:#E3E3E3;"><b>GL CODE</b></th>
-                <th width='115mm' style="background:#E3E3E3;"><b>DESCRIPTION</b></th>
-                <th width='20mm' style="background:#E3E3E3;"><b>DEBIT</b></th>
-                <th width='20mm' style="background:#E3E3E3;"><b>CREDIT</b></th>
-            </tr>
-            @foreach ($summary as $sumAct => $sumData)
-            @php
-            $sumDr += $sumData['Debit'];
-            $sumCr += $sumData['Credit'];
-            @endphp
-            <tr>
-                <td>{{$sumData['GLCode']}}</td>
-                <td>{{$sumData['GLName']}}</td>
-                <td style="text-align: right;">{{number_format($sumData['Debit'],2)}}</td>
-                <td style="text-align: right;">{{number_format($sumData['Credit'],2)}}</td>
-            </tr>
-            @endforeach
-            <tr>
-                <td colspan="2" style="text-align: right;">
-                    TOTAL:
-                </td>
-                <td style="text-align: right;">
-                    {{number_format($sumDr,2)}}
-                </td>
-                <td style="text-align: right;">
-                    {{number_format($sumCr,2)}}
-                </td>
-            </tr>
-            <tr>
-                <td>CASH: </td>
-                <td>{{number_format($Amount->Amount,2)}}</td>
-            </tr>
-            <tr>
-                <td>CHECK: </td>
-                <td>{{number_format($Amount->ChkAmount,2)}}</td>
-            </tr>
-            <tr>
-                <td>TOTAL: </td>
-                <td>{{number_format($Amount->ChkAmount + $Amount->Amount,2)}}</td>
-            </tr>
-        </table>
-    </page>
-
+    @endif
 </body>
-
 </html>

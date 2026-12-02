@@ -1,217 +1,110 @@
 <!doctype html>
-
 <html lang="en">
-<meta charset="UTF-8">
-<title>CDR</title>
-
 <head>
-    <!-- <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"> -->
-
+    <meta charset="UTF-8">
+    <title>Check Register Book</title>
     <style>
-    /** Define the margins of your page **/
-    @page {
-        margin: 70px 25px;
-    }
-
-    body {
-        font-family: 'Poppins', sans-serif;
-    }
-
-    header {
-        position: fixed;
-        top: -60px;
-        left: 0px;
-        right: 0px;
-        height: 50px;
-    }
-
-    footer {
-        position: fixed;
-        bottom: -60px;
-        left: 0px;
-        right: 0px;
-        height: 20px;
-    }
-
-    .page-number:before {
-        content: "Page: "counter(page);
-    }
+        @page { margin: 24px 24px 55px; }
+        body { margin: 0; font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #222; }
+        header { position: fixed; top: -78px; left: 0; right: 0; }
+        footer { position: fixed; bottom: -40px; left: 0; right: 0; height: 20px; }
+        .page-number:before { content: "Page: " counter(page); }
+        .report-title { margin: 0 0 5px; font-family: Arial, sans-serif; font-size: 18px; font-weight: bold; }
+        .report-branch { margin-bottom: 5px; font-family: Arial, sans-serif; font-size: 12px; text-transform: uppercase; }
+        .report-period { font-family: Arial, sans-serif; font-size: 10px; }
+        .report-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .report-table thead { display: table-header-group; }
+        .report-table tr { page-break-inside: avoid; }
+        .report-table th { padding: 7px 3px; background: #e9edf0; border: 1px solid #c7cdd2; font-size: 9px; }
+        .report-table td { padding: 6px 3px; border: 1px solid #dce0e3; vertical-align: top; line-height: 1.5; overflow-wrap: break-word; }
+        .alternate { background: #f7f8f9; }
+        .report-table .group-start td { border-top: 2px solid #aeb7bf; }
+        .center { text-align: center; }
+        .amount { text-align: right; white-space: nowrap; }
+        .empty { text-align: center; color: #666; }
+        .section { page-break-before: always; }
+        .section-title { background: #f0f2f4; font-weight: bold; }
+        .report-heading { text-align: left; }
+        .report-table th.report-heading { border: 0; background: white; padding: 0 0 16px; font-weight: normal; }
     </style>
 </head>
-
 <body>
-    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
-    => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details' => $footer])
+    @php $bankTotals = []; $grandTotal = 0; @endphp
+    <table class="report-table">
+        <thead>
+            <tr><th colspan="7" class="report-heading">
+    <div class="report-title">CHECK REGISTER BOOK</div>
+    <div class="report-branch">{{ $header['branch_name'] }}</div>
+    <div class="report-period">
+        <b>{{ $header['month'] }} {{ $header['year'] }}</b>
+        &nbsp; | &nbsp; Period coverage: {{ $header['period'] }}
+    </div>
 
-    @php
-    // initialize
-
-    $rowcounter = 0;
-    $allDatacounter = 0;
-    $overAllTotal =0;
-    use Carbon\Carbon;
-    @endphp
-    <page>
-        <!-- Define header and footer blocks before your content -->
-        @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.cdr-header-main')
-
-        <table style="font-size:11px; position:relative;  height:7mm;top:9mm; color:#222;" cellpadding="0 1"
-            cellspacing="0 1">
-
-            @foreach ($body as $bank => $data)
-            @php
-            $totalChkAmount = 0;
-            $allDatacounter++;
-            @endphp
-
+</th></tr>
             <tr>
-                <td width='121.5mm' colspan="7" height='16' style='text-align: right;'>
-                    <b><u>{{ $bank}}</u></b>
-                </td>
+                <th style="width: 13%;">CHECK DATE</th>
+                <th style="width: 29%;">PAYEE</th>
+                <th style="width: 9%;">RFV #</th>
+                <th style="width: 9%;">DV #</th>
+                <th style="width: 12%;">CHECK #</th>
+                <th style="width: 15%;">AMOUNT</th>
+                <th style="width: 13%;">STATUS</th>
             </tr>
-            @foreach($data as $check)
-            @php
-            $totalChkAmount+= $check['CheckAmt'];
-            $rowcounter++;
-            $allDatacounter++;
-            @endphp
-            <tr>
-                <td width='16mm' style='text-align: left;'>
-                    {{ Carbon::parse($check['Date'])->format('d-M')}}
-                </td>
-                <td width='105.5mm' style='text-align: left;'>
-                    {{$check['Payee'] }}
-                </td>
-                <td width='15mm' style='text-align: center;'>
-                    {{$check['RFV']}}
-                </td>
-                <td width='15mm' style='text-align: center;'>
-                    {{$check['DV']}}
-                </td>
-                <td width='12mm' style='text-align: right;'>
-                    {{$check['CK']}}
-                </td>
-                <td width='20mm' style='text-align: right;'>
-                    {{number_format($check['CheckAmt'],2)}}
-                </td>
-                <td width='13mm' style='text-align: center;'>
-                    {{$check['CStat']}}
-                </td>
-            </tr>
-            @if(( $allDatacounter % 44) == 0 && $allDatacounter != 0)
-        </table>
-        <div style="page-break-after: always;"></div>
-        @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.cdr-header-main')
-
-        <table style="font-size:11px; position:relative;  height:7mm;top:9mm; color:#222;" cellpadding="0 1"
-            cellspacing="0 1">
-            @endif
-            @if($rowcounter == count($data))
-            <tr>
-                <td style="text-align: right;" colspan="3">
-                    &nbsp;
-                </td>
-                <td style="text-align: right;" colspan="4">
-                    <b>
-                        <hr width="100" />
-                    </b>
-                </td>
-            </tr>
-            <tr>
-                <td colspan="6" width='121.5mm' height='16' style='text-align: right;'>
-                    {{number_format($totalChkAmount,2) }}
-                </td>
-                <td width='15mm' height='16' style='text-align: center;'>
-                    &nbsp;
-                </td>
-
-            </tr>
-            @php
-            $rowcounter = 0;
-
-            @endphp
-            @endif
-            @endforeach
-
-            @endforeach
-        </table>
-
-        <div style="page-break-after: always;"></div>
-        <header>
-            <table style="font-size: 11px; border-bottom: solid 1px black; width: 100%;" cellpadding="0 1"
-                cellspacing="0 1">
-                <td>
-                    <div><b>CHECK DISBURSEMENT SUMMARY - {{ $header['branch_name'] }}</b></div>
-                    <div style="text-transform: uppercase;font-size:12px"><b>FOR THE MONTH OF {{$header['month']}} </b>
-                    </div>
-                    <div style="text-transform: uppercase;font-size:12px"><b>PERIOD COVERAGE:
-                        </b>{{ $header['period'] }}</div>
-                </td>
-            </table>
-        </header>
-        <table style='font-size:10px; color:#222;'>
-            <thead>
-                <th width='100mm' height='16' rowspan="2"
-                    style='text-align: center;padding:0mm;border-right: .01mm solid #000;border-left: .01mm solid #000;border-bottom: .01mm solid #000;'
-                    bgcolor='#f2f2f2'>
-                    BANK NAME
-                </th>
-                <th width='30mm' height='16' rowspan="2"
-                    style='text-align: center;border-right: .01mm solid #000;border-bottom: .01mm solid #000;'
-                    bgcolor='#f2f2f2'>
-                    DEBIT
-                </th>
-                <th width='30mm' height='16' rowspan="2"
-                    style='text-align: center;border-right: .01mm solid #000;border-bottom: .01mm solid #000;'
-                    bgcolor='#f2f2f2'>
-                    CREDIT
-                </th>
-            </thead>
-        </table>
-        <table style='font-size:10px;'>
-            @foreach($body as $bank => $data)
-
-            @php
-            $totalAmt = 0;
-            @endphp
-            <tr>
-                <td width='100mm'>{{$bank}}</td>
-                @foreach($data as $chk)
-                @php
-                $totalAmt+= $chk['CheckAmt'];
-                @endphp
+        </thead>
+        <tbody>
+            @forelse ($body as $bank => $checks)
+                @php $bankTotal = 0; @endphp
+                <tr class="section-title"><td colspan="7" class="amount">{{ $bank }}</td></tr>
+                @foreach ($checks as $check)
+                    @php $bankTotal += $check['CheckAmt']; @endphp
+                    <tr class="{{ $loop->even ? 'alternate' : '' }}">
+                        <td>{{ empty($check['Date']) ? '' : \Carbon\Carbon::parse($check['Date'])->format('d-M-Y') }}</td>
+                        <td>{{ $check['Payee'] }}</td>
+                        <td class="center">{{ $check['RFV'] ?: '-' }}</td>
+                        <td class="center">{{ $check['DV'] ?: '-' }}</td>
+                        <td class="center">{{ $check['CK'] ?: '-' }}</td>
+                        <td class="amount">{{ $check['CheckAmt'] == 0 ? '-' : number_format($check['CheckAmt'], 2) }}</td>
+                        <td class="center">{{ $check['CStat'] }}</td>
+                    </tr>
                 @endforeach
+                @php
+                    if ($bankTotal > 0) {
+                        $bankTotals[$bank] = $bankTotal;
+                        $grandTotal += $bankTotal;
+                    }
+                @endphp
+                <tr class="group-start">
+                    <td colspan="5" class="amount"><strong>BANK TOTAL</strong></td>
+                    <td class="amount"><strong>{{ $bankTotal == 0 ? '-' : number_format($bankTotal, 2) }}</strong></td>
+                    <td></td>
+                </tr>
+            @empty
+                <tr><td colspan="7" class="empty">No checks found for this period.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
 
-                <td width='30mm' style="text-align: right;">&nbsp;</td>
-                <td width='30mm' style="text-align: right;">{{number_format($totalAmt,2)}}</td>
-            </tr>
-            @php
-            $overAllTotal += $totalAmt;
-            @endphp
+    <table class="report-table section">
+        <thead>
+            <tr><th colspan="3" class="report-heading">
+    <div class="report-title">CHECK DISBURSEMENT SUMMARY</div>
+    <div class="report-branch">{{ $header['branch_name'] }}</div>
+    <div class="report-period">
+        <b>{{ $header['month'] }} {{ $header['year'] }}</b>
+        &nbsp; | &nbsp; Period coverage: {{ $header['period'] }}
+    </div>
+
+</th></tr>
+            <tr><th style="width: 54%;">BANK NAME</th><th style="width: 23%;">DEBIT</th><th style="width: 23%;">CREDIT</th></tr>
+        </thead>
+        <tbody>
+            @foreach ($bankTotals as $bank => $amount)
+                <tr><td>{{ $bank }}</td><td class="amount">-</td><td class="amount">{{ $amount == 0 ? '-' : number_format($amount, 2) }}</td></tr>
             @endforeach
-
-            <tr>
-                <td>VOUCHERS PAYABLE</td>
-                <td style="text-align: right;">{{number_format($overAllTotal,2)}}</td>
-                <td>&nbsp;</td>
-            </tr>
-            <tr>
-                <td>&nbsp;</td>
-                <td colspan="2">
-                    <hr />
-                </td>
-            </tr>
-            <tr>
-                <td>&nbsp;</td>
-                <td style="text-align: right;">{{number_format($overAllTotal,2)}}</td>
-                <td style="text-align: right;">{{number_format($overAllTotal,2)}}</td>
-            </tr>
-        </table>
-    </page>
-
-
-
-
+            <tr><td>VOUCHERS PAYABLE</td><td class="amount">{{ $grandTotal == 0 ? '-' : number_format($grandTotal, 2) }}</td><td class="amount">-</td></tr>
+            <tr class="group-start"><td><strong>TOTAL</strong></td><td class="amount"><strong>{{ $grandTotal == 0 ? '-' : number_format($grandTotal, 2) }}</strong></td><td class="amount"><strong>{{ $grandTotal == 0 ? '-' : number_format($grandTotal, 2) }}</strong></td></tr>
+        </tbody>
+    </table>
 </body>
-
 </html>

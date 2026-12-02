@@ -1,207 +1,191 @@
 <!doctype html>
-
 <html lang="en">
-<meta charset="UTF-8">
-<title>RFVSumReport</title>
 
 <head>
-    <!-- <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"> -->
-
+    <meta charset="UTF-8">
+    <title>Revolving Fund Voucher Summary</title>
     <style>
-    /** Define the margins of your page **/
-    @page {
-        margin: 70px 25px;
-    }
+        @page {
+            margin: 78px 28px 55px;
+        }
 
-    body {
-        font-family: 'Poppins', sans-serif;
-    }
+        body {
+            margin: 0;
+            font-family: DejaVu Sans, sans-serif;
+            font-size: 8px;
+            color: #222;
+        }
 
-    header {
-        position: fixed;
-        top: -60px;
-        left: 0px;
-        right: 0px;
-        height: 50px;
-    }
+        header {
+            position: fixed;
+            top: -54px;
+            left: 0;
+            right: 0;
+        }
 
-    footer {
-        position: fixed;
-        bottom: -60px;
-        left: 0px;
-        right: 0px;
-        height: 20px;
-    }
+        footer {
+            position: fixed;
+            bottom: -40px;
+            left: 0;
+            right: 0;
+            height: 20px;
+        }
 
-    .page-number:before {
-        content: "Page: "counter(page);
-    }
+        .page-number:before {
+            content: "Page: " counter(page);
+        }
+
+        .report-title,
+        .report-month {
+            font-size: 11px;
+            font-weight: normal;
+            line-height: 1.1;
+        }
+
+        .report-period {
+            font-size: 7px;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .report-table thead {
+            display: table-header-group;
+        }
+
+        .report-table tr {
+            page-break-inside: avoid;
+        }
+
+        .report-table th {
+            padding: 7px 3px;
+            background: #e9edf0;
+            border: 1px solid #c7cdd2;
+            font-size: 7px;
+        }
+
+        .report-table td {
+            padding: 6px 3px;
+            border: 1px solid #dce0e3;
+            vertical-align: top;
+            line-height: 1.5;
+            overflow-wrap: break-word;
+        }
+
+        .alternate {
+            background: #f7f8f9;
+        }
+
+        .report-table .group-start td {
+            border-top: 2px solid #aeb7bf;
+        }
+
+        .center {
+            text-align: center;
+        }
+
+        .amount {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .empty {
+            text-align: center;
+            color: #666;
+        }
     </style>
 </head>
 
 <body>
-    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details'
-    => $footer])
+    @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.page-footer', ['footer_details' => $footer])
     @include('Finance.Gardens.PrintingForms.ReportsMiscellaneous.IAPSReport.components.rfvsum-header-main')
     @php
-    // initialize
-
-    $rowcounter = 0;
-    $totalRF=0;
-    $totalDrVCost=0;
-    $totalMktg=0;
-    $totalGen= 0;
-    $totalPark=0;
-    $totalHead=0;
-    $totalConfi=0;
-    $totalCentral=0;
-    $totalProv=0;
-    $totalCr=0;
-    $totalDr=0;
-    use Carbon\Carbon;
+    $totals = array_fill_keys(['rf', 'drcost', 'mkt', 'gen', 'park', 'head', 'confi', 'central', 'prov', 'nDebit', 'nCredit'], 0);
     @endphp
-    <page>
-        <!-- Define header and footer blocks before your content -->
-        <table style="font-size:11px; position:relative; width:100%; height:7mm; left:-1mm; top:15mm; color:#222;"
-            cellspacing="0 1" cellpadding="0 1">
-            @foreach ($body as $data)
+    <table class="report-table">
+        <thead>
+            <tr>
+                <th style="width: 3%;" rowspan="2">DATE</th>
+                <th style="width: 5%;" rowspan="2">NUMBER</th>
+                <th style="width: 12%;" rowspan="2">PAYEE</th>
+                <th style="width: 6%;" rowspan="2">CHK NO.</th>
+                <th style="width: 7%;" rowspan="2">CHK DATE</th>
+                <th style="width: 5%;" rowspan="2">RF (100 100-02-54)</th>
+                <th style="width: 5%;" rowspan="2">DIRECT COST (500)</th>
+                <th style="width: 5%;" rowspan="2">MKTG & SELLING (600)</th>
+                <th style="width: 5%;" rowspan="2">GEN & ADMIN (700)</th>
+                <th style="width: 5%;" rowspan="2">PARK OPER. (800)</th>
+                <th style="width: 5%;" rowspan="2">HEAD OFFICE (900)</th>
+                <th style="width: 5%;" rowspan="2">CONFI EXP (1000)</th>
+                <th style="width: 5%;" rowspan="2">CENTRAL (1100)</th>
+                <th style="width: 5%;" rowspan="2">PROV FOR INC. TAX (1200)</th>
+                <th style="width: 22%;" colspan="3">SUNDRIES</th>
+            </tr>
+            <tr>
+                <th>ACCT. CODE</th>
+                <th>DEBIT</th>
+                <th>CREDIT</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($body as $data)
             @php
-
-            $totalRF+= $data['rf'];
-            $totalDrVCost += $data['drcost'];
-            $totalMktg += $data['mkt'];
-            $totalGen+= $data['gen'];
-            $totalPark += $data['park'];
-            $totalHead+=$data['head'];
-            $totalConfi+=$data['confi'];
-            $totalCentral+=$data['central'];
-            $totalProv+=$data['prov'];
-            $totalCr+=$data['nCredit'];
-            $totalDr+=$data['nDebit'];
-
+            foreach ($totals as $key => $amount) {
+            $totals[$key] += $data[$key];
+            }
             @endphp
-            @if($rowcounter >= 28)
-            <tr>
-                <td colspan="23">
-                    <div style="page-break-after: always;"></div>
-                </td>
-            </tr>
-            @php
-            $rowcounter = 1;
-            @endphp
-            @endif
-            <tr>
-                <td width='12mm' style='text-align: center;'>
-                    {{ Carbon::parse($data['Date'])->format('d')  }}
-                </td>
-                <td width='12mm' style='text-align: center;'>
-                    {{ $data['rfvnumber'] }}
-                </td>
-                <td width='60mm' style='text-align: left;'>
-                    {{ ($data['Payee']) }}
-                </td>
-                <td width='20mm' style='text-align: center;'>
-                    {{ ($data['chkNo']) }}
-                </td>
-                <td width='14mm' style='text-align: left;'>
-                    {{  Carbon::parse($data['chkDate'])->format('m/d/Y') }}
-                </td>
-                <td width='15mm' style='text-align: right;'>
-                    {{ $data['rf'] == 0 ? '' : number_format($data['rf'],2) }}
-                </td>
-                <td width='15mm' style='text-align: right;'>
-                    {{ $data['drcost'] == 0 ? '' : number_format($data['drcost'],2) }}
-                </td>
-
-                <td width='16mm' style='text-align: right;'>
-                    {{ $data['mkt']  == 0 ? '' : number_format($data['mkt'],2)}}
-                </td>
-
-                <td width='16mm' style='text-align: right;'>
-                    {{ ($data['gen']) == 0 ? '' : number_format($data['gen'],2) }}
-                </td>
-
-                <td width='15mm' style='text-align: right;'>
-                    {{ ($data['park']) ==0 ? '' :number_format($data['park'],2) }}
-                </td>
-
-                <td width='15mm' style='text-align: right;'>
-                    {{ ($data['head']) == 0? '' :number_format($data['head'],2)}}
-                </td>
-
-                <td width='16mm' style='text-align: right;'>
-                    {{ ($data['confi']) == 0? '' : number_format($data['confi'],2) }}
-                </td>
-
-                <td width='16mm' style='text-align: right;'>
-                    {{ ($data['central']) == 0 ? '' : number_format($data['central'],2)}}
-                </td>
-
-                <td width='16mm' style='text-align: right;'>
-                    {{ ($data['prov']) == 0 ? '' : number_format($data['prov'],2)}}
-                </td>
-                <td width='28mm' style='text-align: left;'>
-                    @if(!empty($data['AcctCode']) && count($data['AcctCode']) > 0)
-                    @foreach ($data['AcctCode'] as $acc)
-                    {{$acc}} <br />
-                    @php
-                    $rowcounter++;
-                    @endphp
-                    @endforeach
-                    @else
-                    @php
-                    $rowcounter++;
-                    @endphp
-                    @endif
-                </td>
-                <td width='25mm' style='text-align: right;'>
-                    @foreach ($data['cDebit'] as $debit)
-                    {{$debit != '' && $debit > 0 ? number_format($debit,2) : '--'}} <br />
+            <tr class="{{ $loop->even ? 'alternate' : '' }}">
+                <td class="center">{{ empty($data['Date']) ? '' : \Carbon\Carbon::parse($data['Date'])->format('d') }}</td>
+                <td class="center">{{ $data['rfvnumber'] }}</td>
+                <td>{{ $data['Payee'] }}</td>
+                <td>{{ $data['chkNo'] }}</td>
+                <td class="center">{{ empty($data['chkDate']) ? '' : \Carbon\Carbon::parse($data['chkDate'])->format('m/d/Y') }}</td>
+                @foreach (['rf', 'drcost', 'mkt', 'gen', 'park', 'head', 'confi', 'central', 'prov'] as $key)
+                <td class="amount">{{ $data[$key] == 0 ? '-' : number_format($data[$key], 2) }}</td>
+                @endforeach
+                <td>
+                    @foreach ($data['AcctCode'] ?? [] as $account)
+                    <div>{{ $account }}</div>
                     @endforeach
                 </td>
-
-                <td width='25mm' style='text-align: right;'>
-                    @foreach ($data['cCredit'] as $credit)
-                    {{$credit != '' && $credit > 0 ? number_format($credit,2) : '--'}} <br />
+                <td class="amount">
+                    @foreach ($data['cDebit'] ?? [] as $amount)
+                    <div>{{ (float) $amount == 0 ? '-' : number_format($amount, 2) }}</div>
+                    @endforeach
+                </td>
+                <td class="amount">
+                    @foreach ($data['cCredit'] ?? [] as $amount)
+                    <div>{{ (float) $amount == 0 ? '-' : number_format($amount, 2) }}</div>
                     @endforeach
                 </td>
             </tr>
-            @endforeach
+            @empty
             <tr>
-
-                <td colspan="23">
-                    <hr />
-                </td>
+                <td colspan="17" class="empty">No records found for this period.</td>
             </tr>
-            <tr>
-                <td colspan="5" align='right'><b>TOTAL : </b></td>
-                <td width="14mm" align='right'>{{number_format($totalRF,2)}}</td>
-                <td width="14mm" align='right'>{{number_format($totalDrVCost,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalMktg,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalGen,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalPark,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalHead,2)}}</td>
-                <td width="15mm" align='right'>{{number_format($totalConfi,2)}}</td>
-                <td width="14mm" align='right'>{{number_format($totalCentral,2)}}</td>
-                <td width="14mm" align='right'>{{number_format($totalProv,2)}}</td>
+            @endforelse
+            <tr class="group-start">
+                <td colspan="5" class="amount"><strong>TOTAL</strong></td>
+                @foreach (['rf', 'drcost', 'mkt', 'gen', 'park', 'head', 'confi', 'central', 'prov'] as $key)
+                <td class="amount"><strong>{{ $totals[$key] == 0 ? '-' : number_format($totals[$key], 2) }}</strong></td>
+                @endforeach
+                <td></td>
+                <td class="amount">{{ $totals['nDebit'] == 0 ? '-' : number_format($totals['nDebit'], 2) }}</td>
+                <td class="amount">{{ $totals['nCredit'] == 0 ? '-' : number_format($totals['nCredit'], 2) }}</td>
             </tr>
-            <tr>
-                @php
-                $totalDebits = $totalDrVCost + $totalMktg + $totalGen + $totalPark + $totalHead + $totalConfi
-                + $totalCentral + $totalProv + $totalDr;
-                $totalCredits = $totalRF + $totalCr;
-                @endphp
-                <td colspan="5" align='right'><b>TOTAL DEBITS : </b></td>
-                <td width="14mm" align='right'>{{number_format($totalDebits,2)}}</td>
-            </tr>
-            <tr>
-                <td colspan="5" align='right'><b>TOTAL CREDITS : </b></td>
-                <td width="14mm" align='right'>{{number_format($totalCredits,2)}}</td>
-            </tr>
-        </table>
-        </div>
-    </page>
-
+        </tbody>
+    </table>
+    @php
+    $totalDebits = $totals['drcost'] + $totals['mkt'] + $totals['gen'] + $totals['park'] + $totals['head'] + $totals['confi'] + $totals['central'] + $totals['prov'] + $totals['nDebit'];
+    $totalCredits = $totals['rf'] + $totals['nCredit'];
+    @endphp
+    <p><strong>TOTAL DEBITS:</strong> {{ $totalDebits == 0 ? '-' : number_format($totalDebits, 2) }}</p>
+    <p><strong>TOTAL CREDITS:</strong> {{ $totalCredits == 0 ? '-' : number_format($totalCredits, 2) }}</p>
 </body>
 
 </html>
