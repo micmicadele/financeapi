@@ -2385,7 +2385,7 @@ class IAPSExtractionCtrl extends Controller
     {
         $d1   = Carbon::parse($request->dateFrom);
         $d2   = Carbon::parse($request->dateTo);
-        $dif2 = $d1->diffInDays($d2);
+        $dif2 = (int) $d1->diffInDays($d2, true);
 
         $getSched = DVCheckData::select('brcode', 'dvnumber', 'checknumber', 'bank', 'releasedby', 'checkstatus')
             ->whereNOTNULL('releasedby')
